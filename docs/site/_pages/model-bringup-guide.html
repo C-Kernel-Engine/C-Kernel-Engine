@@ -2035,6 +2035,20 @@ prefill 32 tok 49.2 ms | decode 1 tok 24.4 ms</code></pre>
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <h3 id="reverse-native-audit">Trace a checked native entry back to its circuit</h3>
+  <p>For a trusted single-entry bundle, supply the build identity hash from its build receipt.
+  The audit checks the declared operation sequence against call IR, provider maps and the calls
+  parsed from generated C by Clang. It verifies the library hash and embedded identity.</p>
+  <pre class="mb-code">python3 version/v8/scripts/audit_checked_entry_v8.py "$bundle" --identity-sha256 "$pin"
+python3 version/v8/scripts/replay_checked_entry_v8.py "$bundle" --identity-sha256 "$pin" &#92;
+  --arena input-arena.bin --expect output reference-output.bin --output replay-report</pre>
+  <p>The replay runs a two-argument arena entry in a read-only Linux root containing the probe,
+  generated library, loader and permitted C libraries. It checks raw output bytes and retains
+  the process trace and receipt. The nightly fixtures exercise Inkling projections, Drama frame
+  feedback and the BF16 projection used for DaisyRose diagnosis. Multi-entry graphs, fusions
+  and whole-model request loops require separate coverage. A component pass leaves serving,
+  REPL and full-request execution untested.</p>
+
   <h2 id="regression">14. Register regression coverage</h2>
   <p>A bring-up is done when its evidence is <em>registered</em>: wired into targets another engineer (and CI) can run. All targets below were confirmed present in the <code>Makefile</code> at the stated revision (read from source; only the doc-policy subset was executed for this page) <span class="tag tag-source">source-verified</span>:</p>
   <div class="mb-table"><table><thead><tr><th>Target</th><th>What it runs</th><th>Needs</th><th>Fail mode</th></tr></thead><tbody>
