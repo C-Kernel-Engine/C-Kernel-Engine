@@ -1191,6 +1191,10 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_selective_training.py",
         unittest_targets=("tests.test_v8_selective_training", "tests.test_v8_training_storage_contract"),
     ),
+    "strands_factored_lora_projection": TestSuite(
+        "Strands Released Rank-48 LoRA Projection", "inference",
+        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
+    ),
     "training_lora_fp32": TestSuite(
         "FP32 LoRA Authoring, Frozen Base and Native AdamW Oracle", "training",
         ROOT / "tests" / "test_v8_lora_training.py",
@@ -1226,10 +1230,6 @@ TEST_SUITES = {
     "decision_tensor_ops": TestSuite(
         "Checked Decision Tensor Operations", "kernels",
         ROOT / "tests" / "test_v8_decision_tensor_ops.py",
-    ),
-    "strands_factored_lora_projection": TestSuite(
-        "Strands Released Rank-48 LoRA Projection", "inference",
-        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
     ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
