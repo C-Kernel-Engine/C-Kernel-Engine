@@ -1,0 +1,32 @@
+<!-- TITLE: Phonon 31M English CPU and Codec Bring-up -->
+<!-- NAV: contributing -->
+
+<h1>Phonon 31M English CPU baseline and generated codec ingress</h1>
+<p>The pinned publisher runtime <code>ptts==0.8.0</code> streamed the 2,241-word
+technical summary on P3’s Intel Core i7-14700T. In Q8_0 it emitted 1,165.04 seconds
+of 24 kHz PCM in 60.52 seconds. First PCM arrived in 38 ms after submitting text
+to the loaded model. Peak RSS was 414 MiB. Closing a stream after ten chunks
+took 63 ms, and the same instance accepted a subsequent request. Repeated short
+requests produced the same duration and different PCM hashes.</p>
+<p>The benchmark uses local synthesis. It records the input hash, first PCM,
+predicted gaps from chunk arrival times, and one WAV per request. Headset
+latency, intelligibility, and coverage require a separate listening or
+transcription test.</p>
+<pre><code>RAYON_NUM_THREADS=4 uv run --no-project --with ptts==0.8.0 --with numpy \
+  python -m version.v8.tts.benchmark_phonon31m_reference \
+  --text /path/to/server_summary.txt --output /tmp/phonon-reference</code></pre>
+<p>Generated C runs the first codec boundary from 32-channel normalized
+latents to 512-channel Mimi features. Existing maps provide per-channel
+multiplication, broadcast addition and the 1x1 projection. The caller binds
+the checkpoint’s mean as a constant input. The BF16 mean and scale widen
+exactly to FP32, and the projection is FP32.</p>
+<p>On three deterministic input frames with released weights, generated
+denormalization matched PyTorch exactly and the projection’s maximum
+absolute error was 7.15e-7. The stateful Mimi decoder and generated text-to-latent
+path remain open.</p>
+<pre><code>CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
+  python -m pytest -q -s tests/test_v8_phonon31m_codec_ingress.py</code></pre>
+<p>The acceptance verifies the Safetensors SHA-256. Without these assets,
+nightly runs the synthetic cases and reports the released-weight skip.
+<a href="https://huggingface.co/gradium/phonon-31m-en/tree/8f7a37c94a4c58b04c8287300c53f11d2e208eae">Pinned checkpoint</a> ·
+<a href="https://github.com/gradium-ai/xn-ptts/tree/ece09255bee59e877e42ee50884a38ece8867738">Publisher runtime</a></p>

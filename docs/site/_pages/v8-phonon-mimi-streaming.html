@@ -1,0 +1,45 @@
+<!-- TITLE: Phonon Mimi Streaming Upsampler -->
+<!-- NAV: contributing -->
+
+<h1>Phonon Mimi streaming upsampler</h1>
+<p>Phonon 31M transforms 12.5 Hz latent frames into 200 Hz decoder features
+with a depthwise transposed convolution. The released kernel has 512
+channels, stride 16 and 32 taps. Adjacent input frames overlap by 16 output
+samples per channel. A checked generated entry uses an explicit previous-frame
+input to reconstruct that overlap and emits only the frames ready for the
+decoder transformer.</p>
+<p>The caller supplies zeros for the first request and the final accepted
+input frame when continuing a request. With the released FP32 weights, CKE
+matched PyTorch within 1.19e-7. Splitting five frames into chunks of two and
+three produced bit-identical output to processing all five together.
+Clearing history changed only the affected first 16 samples per channel. A nonfinite
+history input preserved the previous result and the entry recovered on
+the next valid call.</p>
+<p>The upsampler reuses the checked depthwise convolution with a zero-bias
+weight. The connected path transposes its output inside the generated entry and
+feeds both released Mimi transformer layers. The circuit declares the visible
+key ranges and rotary tables explicitly. Both layers use existing checked row
+projections, normalization, attention, exact GELU, and channel scaling.</p>
+<p>With two new frames and a nonzero history row, the 32 generated transformer
+rows matched PyTorch within 3.10e-6. A late-frame perturbation leaves earlier
+outputs bit-identical. An out-of-range key interval preserves the previous
+result. The connected test is a bounded window replay.</p>
+<pre><code>CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
+  python -m pytest -q -s tests/test_v8_phonon31m_mimi_upsample.py \
+    tests/test_v8_phonon31m_mimi_transformer.py</code></pre>
+<h2>Decode normalized latent rows</h2>
+<p>The fresh-state waveform harness accepts an FP32 NumPy array of shape
+<code>[frames, 32]</code>. One generated C entry denormalizes and projects it,
+upsamples, applies both Mimi transformer layers, then runs the complete
+SEANet waveform decoder. The CLI writes mono PCM16 at 24 kHz.
+Two supplied latent frames produced 3,840 samples. Before integer
+conversion, the largest waveform error against PyTorch was 1.21e-6.</p>
+<pre><code>python -m version.v8.tts.run_phonon31m_codec \
+  --checkpoint /path/to/phonon-31m-en --build-dir /path/to/codec-build \
+  --latents /path/to/normalized-latents.npy --wav /path/to/output.wav
+
+CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
+  python -m pytest -q -s tests/test_v8_phonon31m_seanet_waveform.py</code></pre>
+<p>These runs exercise a fresh codec state with supplied latent inputs.
+The text conditioner, native latent generation and state across PCM chunks
+remain separate.</p>
