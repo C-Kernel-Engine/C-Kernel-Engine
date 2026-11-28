@@ -12,7 +12,7 @@
   "impl": {
     "function": "audio_glu_split_channel_major_f32",
     "c_declaration": "int audio_glu_split_channel_major_f32(const float *input, float *output, int channels, int frames);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": ["src/kernels/audio_kernels.c", "src/ck_threadpool.c", "src/ckernel_strict.c"]
   },
   "modes": {"inference": true, "training": false, "backward": false},
   "numerical_capabilities": [{

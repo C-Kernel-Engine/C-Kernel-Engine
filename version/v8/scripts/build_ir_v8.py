@@ -5424,6 +5424,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "layernorm_rows_param_checked": "layernorm",
     "audio_conv1d_checked": "audio_conv1d_checked",
     "audio_conv1d_depthwise_checked": "audio_conv1d_depthwise_checked",
+    "audio_glu": "audio_glu",
     "audio_conv1d_dilated_checked": "audio_conv1d_dilated_checked",
     "sinusoidal_features_checked": "sinusoidal_features_checked",
     "sinusoidal_constant_tables_checked": "sinusoidal_constant_tables_checked",
