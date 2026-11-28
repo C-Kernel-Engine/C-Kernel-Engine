@@ -5522,6 +5522,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "swiglu_bf16_checked": "swiglu_bf16_checked",
     "rope_split_positions_bf16_checked": "rope_split_positions_bf16_checked",
     "attention_ranges_checked": "attention_ranges_checked",
+    "attention_relative_ranges_checked": "attention_relative_ranges_checked",
     "indexed_scale_checked": "indexed_scale_checked",
     "diffusion_vp_ddpm_step_checked": "diffusion_vp_ddpm_step_checked",
     "diffusion_vp_ddim_step_checked": "diffusion_vp_ddim_step_checked",
