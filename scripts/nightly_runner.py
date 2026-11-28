@@ -1235,6 +1235,10 @@ TEST_SUITES = {
         "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
         ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
     ),
+    "decision_karpo_native_text": TestSuite(
+        "Karpo Native Text Decisions and Request Recovery", "inference",
+        ROOT / "tests" / "test_v8_karpo_text_harness.py", pytest=True,
+    ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
