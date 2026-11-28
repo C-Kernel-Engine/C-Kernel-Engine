@@ -1850,6 +1850,10 @@ TEST_SUITES = {
         "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
         ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
     ),
+    "nemotron_asr_waveform_harness": TestSuite(
+        "Nemotron ASR Generated Audio Frontend and WAV Harness", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_waveform.py", pytest=True, timeout_sec=300,
+    ),
     "nemotron_asr_conformer_stack": TestSuite(
         "Nemotron ASR Generated Conformer Stack", "inference",
         ROOT / "tests" / "test_v8_nemotron_asr_conformer_stack.py", pytest=True,
