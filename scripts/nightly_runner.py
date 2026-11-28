@@ -1166,6 +1166,10 @@ TEST_SUITES = {
         "training", ROOT / "tests" / "test_v8_scoring_training.py",
         unittest_targets=("tests.test_v8_scoring_training",),
     ),
+    "training_prefix_loss_composition": TestSuite(
+        "Karpo Generated Prefix Loss, Gradients and AdamW",
+        "training", ROOT / "tests" / "test_v8_prefix_loss_training.py", pytest=True,
+    ),
     "training_grouped_loss_composition": TestSuite(
         "FP32 Grouped Decision Loss, Indexed Scorer and Native AdamW",
         "training", ROOT / "tests" / "test_v8_grouped_loss_training.py",
