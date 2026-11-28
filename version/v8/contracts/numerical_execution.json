@@ -1065,6 +1065,42 @@
       "position_transform": null,
       "description": "Checked row selection from two FP32 sources using i32 indices. A -1 index omits that source, preserving exact single-source values; two selected sources use one FP32 addition. No reduction or heap allocation; rejection leaves output unchanged."
     },
+    "elu_strided_f32_checked_system_expm1f": {
+      "operator_family": "elu",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "finite_nonnegative_identity_negative_expm1f"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "ELU with alpha one. Preserve finite nonnegative values and apply expm1f to negative values. Check strided buffers before publishing valid rows."
+    },
     "tanh_strided_f32_checked_system_tanhf": {
       "operator_family": "tanh",
       "status": "validated",
