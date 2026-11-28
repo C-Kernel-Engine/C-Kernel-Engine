@@ -1118,6 +1118,22 @@ read one synthetic image exactly and stopped normally. On a second image, both Q
 HTTP dropped a digit; the direct JSON response also included Markdown fences. This verifies the
 attachment path, not broad OCR accuracy, numerical parity, or model-requested uploads.
 The isolated vision service does not replace text or speech serving.</p>
+<h3>Choose the encoder resolution for document OCR</h3>
+<p>The low-cost Qwen3-VL 8B image profile compiled at 224 by 128 pixels misread the year
+<code>2026</code> as <code>2020</code> on the public receipt. Pinned llama.cpp read the original
+512-by-512 PNG correctly, but reproduced the wrong year when given CKE's prepared 224-by-128 RGB
+input. Holding the CKE decoder and projector weights fixed, a 512-by-512 generated encoder with
+256 merged rows read all eight receipt fields correctly through Pi and stopped normally.</p>
+<p>For this square receipt fixture, the generated bridge builder can target 256 merged image rows
+using <code>--image-path tests/fixtures/nano_vl_ocr/receipt.png --image-min-tokens 256
+--image-max-tokens 256</code> with the matching projector GGUF and decoder. Pin the resulting
+encoder separately and check its compiled geometry before serving. Use the same image and prompt
+when comparing bundles; this experiment isolates a geometry limitation, not general OCR accuracy.</p>
+<pre><code>python -m server.vision_http --profile /path/to/ocr-profile.json \
+  --threads 6 --min-encoder-short-edge 512</code></pre>
+<p>The opt-in guard rejects an undersized or unknown compiled encoder geometry before the server
+listens. It does not change resizing, impose a minimum on input files, or guarantee effective text
+resolution after padding. Higher resolution also means more visual rows and more model work.</p>
 </section>
 
 <section id="image-answer-acceptance">

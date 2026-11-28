@@ -133,8 +133,13 @@ class OwnedStreamingResponse(StreamingResponse):
                     await self.cleanup()
 
 
-def create_app(profile, *, threads=4, memory=32<<30, command=None, verify_reference=False):
+def create_app(profile, *, threads=4, memory=32<<30, command=None, verify_reference=False,
+               min_encoder_short_edge=None):
     from server.vision_bundle import RADIO_SCHEMA, load
+    if min_encoder_short_edge is not None and (
+        type(min_encoder_short_edge) is not int or min_encoder_short_edge <= 0
+    ):
+        raise ValueError('minimum encoder short edge must be a positive integer')
     pinned=load(profile)
     if verify_reference and pinned.get('schema') == RADIO_SCHEMA:
         raise ValueError('reference replay is not supported by the Nemotron vision profile')
@@ -151,6 +156,17 @@ def create_app(profile, *, threads=4, memory=32<<30, command=None, verify_refere
                         readiness['reference_replay']=verify_reference
                     elif event['type']=='error': raise RuntimeError('vision preflight failed')
         if not readiness: raise RuntimeError('missing preflight result')
+        if min_encoder_short_edge is not None:
+            caps = readiness.get('capabilities')
+            geometry = caps.get('image_geometry') if isinstance(caps, dict) else None
+            if (not isinstance(geometry, list) or len(geometry) != 2
+                    or any(type(value) is not int or value <= 0 for value in geometry)):
+                raise RuntimeError('vision preflight did not report valid compiled encoder geometry')
+            width, height = geometry
+            if min(width, height) < min_encoder_short_edge:
+                raise RuntimeError(f'compiled encoder geometry {width}x{height} falls below the '
+                                   f'{min_encoder_short_edge}-pixel minimum short edge')
+            readiness['min_encoder_short_edge'] = min_encoder_short_edge
         try:
             yield
         finally:
@@ -257,10 +273,16 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profile',required=True);parser.add_argument('--port',type=int,default=8120)
     parser.add_argument('--threads',type=int,default=4)
+    parser.add_argument('--min-encoder-short-edge', type=int,
+                        help='Refuse startup if either compiled encoder dimension is below this pixel count')
     parser.add_argument('--verify-reference',action='store_true',help='Replay direct generated prefill and require exact initial logits; adds work')
     args=parser.parse_args()
     if args.threads<1:parser.error('threads must be positive')
+    if args.min_encoder_short_edge is not None and args.min_encoder_short_edge <= 0:
+        parser.error('minimum encoder short edge must be positive')
     import uvicorn
-    uvicorn.run(create_app(args.profile,threads=args.threads,verify_reference=args.verify_reference),host='127.0.0.1',port=args.port,timeout_graceful_shutdown=5)
+    uvicorn.run(create_app(args.profile, threads=args.threads, verify_reference=args.verify_reference,
+                           min_encoder_short_edge=args.min_encoder_short_edge),
+                host='127.0.0.1', port=args.port, timeout_graceful_shutdown=5)
 
 if __name__=='__main__':main()
