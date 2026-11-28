@@ -19,16 +19,27 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "counts",
       "dtype": "i32",
       "shape": [
         "R"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
+  "weights": [],
   "outputs": [
     {
       "name": "output",
@@ -36,7 +47,12 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "dims": [
@@ -142,5 +158,6 @@
       "tests/test_v8_karpo_readout.py"
     ],
     "oracle": "Independent PyTorch softmax over each allowed prefix."
-  }
+  },
+  "operation_interface": "softmax.prefix_rows.fp32.v1"
 }
