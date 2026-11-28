@@ -4,6 +4,7 @@
 #include "ckernel_audio.h"
 
 #include <limits.h>
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -26,6 +27,92 @@ static int checked_span(size_t rows, size_t stride, size_t width,
     }
     *result = prefix + width;
     return 1;
+}
+
+struct lstm_span {
+    uintptr_t start;
+    uintptr_t end;
+};
+
+static int float_span(const float *pointer, size_t count, struct lstm_span *span)
+{
+    size_t bytes;
+    const uintptr_t start = (uintptr_t)pointer;
+    if (!start || start % _Alignof(float) || !checked_product(count, sizeof(float), &bytes) ||
+        start > UINTPTR_MAX - bytes)
+        return 0;
+    *span = (struct lstm_span){start, start + bytes};
+    return 1;
+}
+
+static int spans_overlap(struct lstm_span a, struct lstm_span b)
+{
+    return a.start < b.end && b.start < a.end;
+}
+
+int audio_lstm_step_out_of_place_f32(
+    const float *input, const float *hidden_in, const float *cell_in,
+    const float *weight_ih, const float *weight_hh, const float *bias_ih, const float *bias_hh,
+    float *hidden_out, float *cell_out, float *workspace, size_t workspace_bytes,
+    int input_size, int hidden_size)
+{
+    if (input_size <= 0 || hidden_size <= 0 || hidden_size > INT_MAX / 4)
+        return -2;
+    const size_t width = (size_t)hidden_size;
+    size_t gate_count, workspace_count, required, input_weights, hidden_weights;
+    if (!checked_product(width, 4, &gate_count) ||
+        !checked_product(width, 6, &workspace_count) ||
+        !checked_product(workspace_count, sizeof(float), &required) ||
+        !checked_product(gate_count, (size_t)input_size, &input_weights) ||
+        !checked_product(gate_count, width, &hidden_weights) || workspace_bytes < required)
+        return -2;
+    const float *input_buffers[] = {
+        input, hidden_in, cell_in, weight_ih, weight_hh, bias_ih, bias_hh,
+    };
+    const size_t counts[] = {
+        (size_t)input_size, width, width, input_weights, hidden_weights, gate_count, gate_count,
+    };
+    struct lstm_span writable[3];
+    if (!float_span(hidden_out, width, &writable[0]) ||
+        !float_span(cell_out, width, &writable[1]) ||
+        !float_span(workspace, workspace_count, &writable[2]))
+        return -1;
+    for (size_t i = 0; i < 3; ++i)
+        for (size_t j = 0; j < i; ++j)
+            if (spans_overlap(writable[i], writable[j]))
+                return -1;
+    for (size_t i = 0; i < sizeof(counts) / sizeof(counts[0]); ++i) {
+        struct lstm_span source;
+        if (!float_span(input_buffers[i], counts[i], &source))
+            return -1;
+        for (size_t j = 0; j < 3; ++j)
+            if (spans_overlap(source, writable[j]))
+                return -1;
+    }
+    for (int i = 0; i < input_size; ++i)
+        if (!isfinite(input[i]))
+            return -1;
+    for (size_t i = 0; i < width; ++i)
+        if (!isfinite(hidden_in[i]) || !isfinite(cell_in[i]))
+            return -1;
+
+    const size_t state_bytes = width * sizeof(float);
+    float *hidden = workspace;
+    float *cell = hidden + width;
+    float *gates = cell + width;
+    memcpy(hidden, hidden_in, state_bytes);
+    memcpy(cell, cell_in, state_bytes);
+    const int result = audio_lstm_step_f32(
+        input, weight_ih, weight_hh, bias_ih, bias_hh, hidden, cell, hidden,
+        gates, gate_count * sizeof(float), input_size, hidden_size);
+    if (result)
+        return result;
+    for (size_t i = 0; i < width; ++i)
+        if (!isfinite(hidden[i]) || !isfinite(cell[i]))
+            return -1;
+    memcpy(hidden_out, hidden, state_bytes);
+    memcpy(cell_out, cell, state_bytes);
+    return 0;
 }
 
 int audio_lstm_bidirectional_scan_f32(
