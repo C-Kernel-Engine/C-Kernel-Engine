@@ -1227,6 +1227,10 @@ TEST_SUITES = {
         "Checked Decision Tensor Operations", "kernels",
         ROOT / "tests" / "test_v8_decision_tensor_ops.py",
     ),
+    "strands_factored_lora_projection": TestSuite(
+        "Strands Released Rank-48 LoRA Projection", "inference",
+        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
+    ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
