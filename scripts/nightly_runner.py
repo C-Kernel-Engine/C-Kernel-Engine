@@ -1850,6 +1850,10 @@ TEST_SUITES = {
         "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
         ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
     ),
+    "phonon31m_text_backbone": TestSuite(
+        "Phonon 31M Generated Text Backbone and First Frame", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_backbone.py", pytest=True,
+    ),
     "phonon31m_lsd_flow": TestSuite(
         "Phonon 31M Generated LSD Step and Waveform", "inference",
         ROOT / "tests" / "test_v8_phonon31m_lsd_flow.py", pytest=True,
