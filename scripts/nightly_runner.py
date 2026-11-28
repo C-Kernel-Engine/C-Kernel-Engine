@@ -802,6 +802,10 @@ TEST_SUITES = {
         "Phonon 31M Generated Streaming Mimi Upsample", "inference",
         ROOT / "tests" / "test_v8_phonon31m_mimi_upsample.py", pytest=True,
     ),
+    "tts_phonon31m_mimi_transformer": TestSuite(
+        "Phonon 31M Generated Mimi Upsample and Transformer", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_transformer.py", pytest=True,
+    ),
     "tts_ming3_generated_dit_fp32": TestSuite(
         "Ming3 Full Generated DiT FP32 Composition", "inference",
         ROOT / "tests" / "test_v8_ming3_dit.py",
