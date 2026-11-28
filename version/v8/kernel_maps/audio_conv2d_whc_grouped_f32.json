@@ -15,7 +15,7 @@
   "impl": {
     "function": "audio_conv2d_whc_grouped_f32",
     "c_declaration": "int audio_conv2d_whc_grouped_f32(const float *input, const float *weight, const float *bias, float *output, int input_width, int input_height, int input_channels, int output_channels, int kernel_width, int kernel_height, int stride_width, int stride_height, int padding_width, int padding_height, int groups, int output_width, int output_height);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": ["src/kernels/audio_kernels.c", "src/ck_threadpool.c", "src/ckernel_strict.c"]
   },
   "modes": {"inference": true, "training": false, "backward": false},
   "numerical_capabilities": [{
