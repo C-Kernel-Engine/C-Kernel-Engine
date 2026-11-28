@@ -798,6 +798,14 @@ TEST_SUITES = {
         "Drama 3 Generated Reference-Code PCM", "inference",
         ROOT / "tests" / "test_v8_drama3_codec_waveform.py", timeout_sec=240, pytest=True,
     ),
+    "tts_phonon31m_mimi_upsample": TestSuite(
+        "Phonon 31M Generated Streaming Mimi Upsample", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_upsample.py", pytest=True,
+    ),
+    "tts_phonon31m_mimi_transformer": TestSuite(
+        "Phonon 31M Generated Mimi Upsample and Transformer", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_transformer.py", pytest=True,
+    ),
     "tts_ming3_generated_dit_fp32": TestSuite(
         "Ming3 Full Generated DiT FP32 Composition", "inference",
         ROOT / "tests" / "test_v8_ming3_dit.py",
@@ -2299,6 +2307,12 @@ TEST_SUITES = {
         "Pi One-Shot Vision Attachment Contract",
         "inference",
         ROOT / "server" / "tests" / "test_pi_vision_once.py",
+        timeout_sec=120,
+    ),
+    "v8_vision_repl_contract": TestSuite(
+        "Vision REPL History and Cancellation Contract",
+        "inference",
+        ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
     ),
     "v8_hidden_export_extents": TestSuite(
