@@ -5929,6 +5929,42 @@
       "position_transform": null,
       "description": "Gather left row by index; concatenate left, right, FP32 product, absolute FP32 difference in that order. Nonoverlapping caller buffers; rejected calls leave output unchanged. No fast-math."
     },
+    "indexed_scaled_dot_rows_fp64_accum_f32_v1": {
+      "operator_family": "indexed_scaled_dot_rows_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp64",
+        "evaluation_order": "ascending_channels_fp64_product_sum_then_fp32_scale"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "activation_intermediate_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "ascending_index",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Index the matching query row, multiply and sum in FP64 in ascending channel order. Round the dot product, then multiply by an explicit FP32 scale. Reject invalid indices, nonfinite results and overlapping writable buffers."
+    },
     "indexed_cosine_rows_checked_ordered_f32_v1": {
       "operator_family": "indexed_cosine_rows_checked",
       "status": "validated",
