@@ -1,0 +1,28 @@
+<!-- TITLE: Nemotron Streaming ASR Generated RNNT Scoring -->
+<!-- NAV: contributing -->
+
+<h1>Nemotron Streaming ASR generated RNNT scoring</h1>
+<p>The <a href="https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b/tree/ebe59e5a817142986528bbbee5dba8db7b38ed50">pinned NVIDIA release</a>
+uses a cache-aware FastConformer and an RNNT prediction network. The generated
+CKE circuit consumes paired encoder and predictor rows. Existing maps declare
+the encoder projection, row addition, ReLU and vocabulary projection.</p>
+<p>The PyTorch reference on Ryzen streamed a 2.16-second, 16 kHz reading of
+“Hello from CKE.” Modes with six and one lookahead tokens returned the same
+transcript. The one-token mode returned empty text on silence, and replaying
+the first request reproduced its transcript on the same loaded model. The
+processor supplied 49 then 56 mel frames in the six-token mode and 9 then 16
+in the one-token mode.</p>
+<p>Generated C replayed seven supplied encoder and predictor pairs. Every
+one of the 7,175 logits matched an independent FP64 projection oracle with
+FP32 stores between operations. The maximum difference against PyTorch’s
+FP32 reduction was 3.05e-5, and all blank and token choices agreed. This
+certifies the scoring boundary. CKE’s convolution and attention cache,
+stateful prediction and full streaming transcription still need validation.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_reference \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-asr-reference
+
+CK_NEMOTRON_ASR_RNNT_REFERENCE=/tmp/nemotron-asr-reference \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_rnnt_joint.py</code></pre>
+<p>The reference environment uses PyTorch, Transformers 5.15.1 and librosa.
+Nightly includes a synthetic generated-C test and reports the released-weight
+comparison as a skip unless the reference directory is provided.</p>
