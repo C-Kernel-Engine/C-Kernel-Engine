@@ -110,3 +110,17 @@ be exercised together.</p>
 
 CK_NEMOTRON_ASR_CONFORMER_REFERENCE=/tmp/nemotron-block.npz \
   python -m pytest -q -s tests/test_v8_nemotron_asr_conformer_block.py</code></pre>
+<h2>Connect all 24 Conformer blocks</h2>
+<p>One generated entry passes each block output directly into the next.
+Each block has its own K/V and convolution history. The harness reuses
+the generated histories across the first and continuation chunks.</p>
+<p>The released 24-block output matched PyTorch within 2.09e-7 maximum
+absolute error for two chunks at lookaheads one and six on Ryzen.
+The harness supplies post-subsampling hidden rows, positions and
+visibility. Cache eviction and a complete recording through the connected acoustic
+and RNNT stages remain open.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_relative_attention --stack \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-stack.npz
+
+CK_NEMOTRON_ASR_CHECKPOINT=/path/to/nemotron CK_NEMOTRON_ASR_STACK_REFERENCE=/tmp/nemotron-stack.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_conformer_stack.py</code></pre>

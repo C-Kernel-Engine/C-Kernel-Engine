@@ -9,7 +9,9 @@ import numpy as np
 from version.v8.scripts.capture_nemotron_asr_streaming_reference import MODEL_SHA256, digest
 
 
-def capture(checkpoint, audio, output, *, block=False):
+def capture(checkpoint, audio, output, *, block=False, stack=False):
+    if block and stack:
+        raise ValueError("choose one capture boundary")
     import torch
     from transformers import AutoProcessor, NemotronAsrStreamingForRNNT
 
@@ -24,7 +26,7 @@ def capture(checkpoint, audio, output, *, block=False):
     model = NemotronAsrStreamingForRNNT.from_pretrained(checkpoint, local_files_only=True).eval()
     layer = model.encoder.layers[0]
     attention = layer.self_attn
-    packet = {name: getattr(attention, name).detach().numpy() for name in ("bias_u", "bias_v")}
+    packet = {} if stack else {name: getattr(attention, name).detach().numpy() for name in ("bias_u", "bias_v")}
 
     if block:
         for name, tensor in layer.state_dict().items():
@@ -42,11 +44,19 @@ def capture(checkpoint, audio, output, *, block=False):
     def keep_context(_module, inputs):
         packet[key + "context"] = inputs[0][0].detach().numpy().copy()
 
-    handles = [getattr(attention, module).register_forward_hook(keep(suffix))
-               for module, suffix in (("q_proj", "q"), ("k_proj", "k"), ("v_proj", "v"),
-                                      ("relative_k_proj", "relative"))]
-    handles.append(attention.register_forward_pre_hook(keep_mask, with_kwargs=True))
-    handles.append(attention.o_proj.register_forward_pre_hook(keep_context))
+    def keep_stack_input(_module, inputs, kwargs):
+        packet[key + "input"] = inputs[0][0].numpy().copy()
+        packet[key + "relative_input"] = kwargs["position_embeddings"][0].numpy().copy()
+        packet[key + "mask"] = kwargs["attention_mask"][0, 0].numpy().copy()
+
+    if stack:
+        handles = [layer.register_forward_pre_hook(keep_stack_input, with_kwargs=True)]
+    else:
+        handles = [getattr(attention, module).register_forward_hook(keep(suffix))
+                   for module, suffix in (("q_proj", "q"), ("k_proj", "k"), ("v_proj", "v"),
+                                          ("relative_k_proj", "relative"))]
+        handles.append(attention.register_forward_pre_hook(keep_mask, with_kwargs=True))
+        handles.append(attention.o_proj.register_forward_pre_hook(keep_context))
     if block:
         def keep_layer_input(_module, inputs, kwargs):
             packet[key + "block_input"] = inputs[0][0].numpy().copy()
@@ -70,6 +80,8 @@ def capture(checkpoint, audio, output, *, block=False):
                     result = model.encoder(rows, past_key_values=cache, padding_cache=padding,
                                            use_cache=True, num_lookahead_tokens=lookahead)
                     cache, padding = result.past_key_values, result.padding_cache
+                    if stack:
+                        packet[key + "output"] = result.last_hidden_state[0].numpy().copy()
     finally:
         for handle in handles:
             handle.remove()
@@ -82,6 +94,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "audio", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
-    parser.add_argument("--block", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--block", action="store_true")
+    modes.add_argument("--stack", action="store_true")
     args = parser.parse_args()
-    print(capture(args.checkpoint, args.audio, args.output, block=args.block))
+    print(capture(args.checkpoint, args.audio, args.output, block=args.block, stack=args.stack))
