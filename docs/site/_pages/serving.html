@@ -338,6 +338,23 @@ The report records the selected arithmetic.</p>
   --checkpoint &quot;$checkpoint&quot; --endpoint http://127.0.0.1:8391/v1 \
   --session-library build/libck_session_v8.so --output-dir &quot;$evidence&quot; \
   --max-abs &quot;$logit_max_abs&quot; --max-rmse &quot;$logit_max_rmse&quot;</pre>
+<h3>Arete-27B on the same generated path</h3>
+<p>Use the <a href="https://huggingface.co/NousResearch/Arete-27B/tree/108f0afbdcfaa1ceeda4a635004304dfff6d4da2">pinned Arete checkpoint</a>
+with the build commands above and a distinct bundle directory. Set the server
+model name to <code>arete-27b-bf16</code> and pass
+<code>--checkpoint-profile arete</code> to the acceptance command.
+The profile selects the Arete checkpoint hashes and conversation cases.
+The importer and compiler reuse the existing dense Qwen circuit and maps.</p>
+<p>On Ryzen the generated BF16 runtime matched both publisher prompt token
+sequences and returned <code>Hello, CKE.</code> and <code>7</code> with EOS.
+One prefill and four teacher-forced continuation steps on the first prompt
+selected the same token IDs as Transformers 5.15.1 and PyTorch 2.13.
+Maximum logit error was 0.328125 on prefill and 0.1875 across those continuation
+steps. This sample does not establish the complete serving or numerical gate.</p>
+<p>Set <code>CK_ARETE_BF16_ACCEPTANCE</code> to run the optional Arete profile in
+nightly. Use the same option keys as the DaisyRose configuration. The runner
+selects the profile and output directory.</p>
+
 <p>For the optional asset-backed nightly row, set
 <code>CK_DAISYROSE_BF16_ACCEPTANCE</code> to a JSON file with the command option
 names as keys without leading dashes. The runner supplies the output directory.
