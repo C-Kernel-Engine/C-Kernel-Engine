@@ -778,6 +778,10 @@ TEST_SUITES = {
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",
     ),
+    "nemotron_asr_streaming_rnnt_joint": TestSuite(
+        "Nemotron Streaming ASR Generated RNNT Joint", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_rnnt_joint.py", pytest=True,
+    ),
     "tts_drama3_codec_rvq": TestSuite(
         "Drama 3 Generated Semantic and Residual Codebook Reconstruction", "inference",
         ROOT / "tests" / "test_v8_drama3_codec_rvq.py", pytest=True,
