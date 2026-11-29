@@ -1211,6 +1211,10 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_selective_training.py",
         unittest_targets=("tests.test_v8_selective_training", "tests.test_v8_training_storage_contract"),
     ),
+    "strands_factored_lora_projection": TestSuite(
+        "Strands Released Rank-48 LoRA Projection", "inference",
+        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
+    ),
     "training_lora_fp32": TestSuite(
         "FP32 LoRA Authoring, Frozen Base and Native AdamW Oracle", "training",
         ROOT / "tests" / "test_v8_lora_training.py",
@@ -2331,6 +2335,12 @@ TEST_SUITES = {
         ROOT / "server" / "tests" / "test_vision_nemotron.py",
         timeout_sec=120,
     ),
+    "v8_vision_http_admission": TestSuite(
+        "Vision HTTP Admission and Worker Lifecycle",
+        "inference",
+        ROOT / "server" / "tests" / "test_vision_http.py",
+        timeout_sec=120,
+    ),
     "v8_pi_vision_attachment": TestSuite(
         "Pi One-Shot Vision Attachment Contract",
         "inference",
@@ -2412,6 +2422,19 @@ TEST_SUITES = {
         "Vision Encoder Accuracy Contract",
         "parity",
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
+    ),
+    "vision_encoder_resize_manifest_contract": TestSuite(
+        "Vision Encoder Resize Manifest Capacity",
+        "parity",
+        ROOT / "tests" / "test_v8_native_bridge_host.py",
+        unittest_targets=tuple(
+            "tests.test_v8_native_bridge_host.V8NativeBridgeHostTests." + name
+            for name in (
+                "test_bridge_prepare_encoder_runtime_applies_activation_and_geometry_overrides",
+                "test_encoder_geometry_does_not_mask_conflicting_source_capacity",
+            )
+        ),
+        timeout_sec=120,
     ),
     "mtmd_capture_layout": TestSuite(
         "MTMD Strided Capture Layout",

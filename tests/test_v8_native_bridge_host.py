@@ -4222,7 +4222,7 @@ class V8NativeBridgeHostTests(unittest.TestCase):
         self.assertEqual(runtime["embed_dim"], 1536)
         self.assertEqual(runtime["so_path"], so_path)
 
-    def test_bridge_prepare_encoder_runtime_applies_activation_overrides(self) -> None:
+    def test_bridge_prepare_encoder_runtime_applies_activation_and_geometry_overrides(self) -> None:
         with tempfile.TemporaryDirectory(prefix="v8_bridge_encoder_overrides_") as tmpdir:
             tmp = Path(tmpdir)
             gguf_path = tmp / "encoder.gguf"
@@ -4230,15 +4230,20 @@ class V8NativeBridgeHostTests(unittest.TestCase):
             output_dir = tmp / "encoder"
 
             manifest = {
+                "context_length": 2304,
                 "config": {
                     "model": "qwen3_vl_vision",
                     "arch": "qwen3_vl_vision",
+                    "context_length": 2304,
+                    "context_len": 2304,
+                    "max_seq_len": 2304,
                     "embed_dim": 1536,
                     "image_size": 96,
                     "image_height": 96,
                     "image_width": 96,
                     "spatial_merge_size": 2,
-                    "patch_size": 14,
+                    "patch_size": 16,
+                    "image_resize_rounding_policy": "half_away_from_zero",
                     "activation_preference_by_op": {"branch_fc1": "fp32"},
                 }
             }
@@ -4261,6 +4266,10 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 return json.loads(json.dumps(manifest)), manifest_path, bump_path, config_path
 
             def fake_build_ir(argv: list[str]) -> int:
+                resolved = json.loads(manifest_path.read_text(encoding="utf-8"))
+                capacity = bridge_runner_v8.build_ir_v8._resolve_declared_context(resolved)
+                self.assertEqual(capacity, 128)
+                self.assertEqual(resolved["config"]["context_len"], capacity)
                 bridge_runner_v8._json_write(layout_path, {"config": {"embed_dim": 1536}})
                 bridge_runner_v8._json_write(lowered_path, {})
                 bridge_runner_v8._json_write(call_path, {})
@@ -4277,12 +4286,16 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 return so_dst
 
             with mock.patch.object(bridge_runner_v8, "_run_converter", side_effect=fake_run_converter), \
+                 mock.patch.object(bridge_runner_v8, "_image_source_size", return_value=(224, 112)), \
                  mock.patch.object(bridge_runner_v8.build_ir_v8, "main", side_effect=fake_build_ir), \
                  mock.patch.object(bridge_runner_v8.codegen_v8, "main", side_effect=fake_codegen_main), \
                  mock.patch.object(bridge_runner_v8, "_compile_generated_model", side_effect=fake_compile_generated_model):
                 bridge_runner_v8._prepare_encoder_runtime(
                     gguf_path,
                     output_dir,
+                    image_path=tmp / "test.png",
+                    image_min_tokens=32,
+                    image_max_tokens=64,
                     activation_overrides={"out_proj": "q8", "mlp_down": "q8"},
                 )
 
@@ -4291,6 +4304,14 @@ class V8NativeBridgeHostTests(unittest.TestCase):
             self.assertEqual(prefs["branch_fc1"], "fp32")
             self.assertEqual(prefs["out_proj"], "q8")
             self.assertEqual(prefs["mlp_down"], "q8")
+
+    def test_encoder_geometry_does_not_mask_conflicting_source_capacity(self) -> None:
+        source = {"context_length": 2304, "config": {"context_length": 128, "max_seq_len": 128}}
+        config = dict(source["config"])
+        with self.assertRaisesRegex(RuntimeError, "conflicting context capacities"):
+            bridge_runner_v8._apply_encoder_geometry(source, config, {"context_length": 256})
+        self.assertEqual(source["context_length"], 2304)
+        self.assertEqual(config["context_length"], 128)
 
     def test_bridge_prepare_decoder_runtime_reuses_cached_artifacts(self) -> None:
         with tempfile.TemporaryDirectory(prefix="v8_bridge_decoder_reuse_") as tmpdir:

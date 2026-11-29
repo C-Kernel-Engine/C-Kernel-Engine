@@ -1,0 +1,193 @@
+{
+  "Drama 3": [
+    {
+      "path": "version/v8/tts/drama3_native_harness.py",
+      "symbol": "Session.synthesize",
+      "kind": "Python scheduling",
+      "stage": "The public speech request drives prefill, frame advancement, EOS and feedback in Python.",
+      "next": "Prioritize a bounded native frame driver. Check identical frame IDs, EOS, cancellation and repeated requests before text-to-WAV acceptance.",
+      "source_sha256": "e58b0f75fb259f7adb2dc076d216bd8fc5f49f709e3334b994299aced5dd3c95",
+      "priority": "high"
+    },
+    {
+      "path": "version/v8/tts/drama3_native_harness.py",
+      "symbol": "Session.frame",
+      "kind": "Python state updates",
+      "stage": "The tower runs natively; Python supplies positions and copies new K/V rows into the next prefix.",
+      "next": "Bind cache writes and advancement to the native request; compare live cache and position after each frame.",
+      "source_sha256": "214ce597e94c5393b85e6a1613660e952774633692d65252535b1e4b058fb07f"
+    },
+    {
+      "path": "version/v8/tts/drama3_native_harness.py",
+      "symbol": "speech_token",
+      "kind": "Python arithmetic",
+      "stage": "Semantic-token selection applies a repetition rule, argmax and EOS comparison in Python.",
+      "next": "Compare audio_argmax_first_f32 with the required tie and repeat-suppression behavior. Add a new provider only for a demonstrated gap.",
+      "source_sha256": "5d7778691887ddd619098130b9acdced11b1ee10465fa40257ebd278d5e602d4"
+    },
+    {
+      "path": "version/v8/tts/drama3_native_harness.py",
+      "symbol": "Session.waveform",
+      "kind": "Python preparation",
+      "stage": "Python stages codec IDs, including a clamp on residual codes, before invoking the waveform entry.",
+      "next": "Pin the code-range rule and compare native codec ingress and PCM.",
+      "source_sha256": "7b8a31209a6e93df57217564beddb24a1905d4e32c3ffe647e360a079b861dd2"
+    }
+  ],
+  "Whisper": [
+    {
+      "path": "version/v8/scripts/run_whisper_v8.py",
+      "symbol": "_decoder_worker",
+      "kind": "Python scheduling",
+      "stage": "The decoder worker masks logits, selects tokens with NumPy and calls generated decode one step at a time.",
+      "next": "Compare token IDs and timestamp boundaries through a native decode loop.",
+      "source_sha256": "02b014ae2d4aecbb1a87d3ae62b8ee08c6eada1dc6d956cf40e8439e81a32f79"
+    }
+  ],
+  "Parakeet": [
+    {
+      "path": "version/v8/scripts/run_parakeet_native_v8.py",
+      "symbol": "ParakeetSession.encoder_block",
+      "kind": "Python scheduling",
+      "stage": "This runner calls the encoder suboperations from Python. Other generated component lanes exist.",
+      "next": "Exercise the same WAV with the generated encoder in the public request path.",
+      "source_sha256": "ba6b4b16e1ac54623c350f14362f7643dff8fe390a4d15be9f48fb97c7cae8b8"
+    },
+    {
+      "path": "version/v8/scripts/run_parakeet_native_v8.py",
+      "symbol": "ParakeetSession.decode",
+      "kind": "Python scheduling",
+      "stage": "This TDT runner schedules joint and prediction steps in Python.",
+      "next": "Compare tokens, durations and state against the generated TDT route.",
+      "source_sha256": "32932895a83235f25b8a16440c0d9123da9200b90bb0336eb581ac69b5712970"
+    }
+  ],
+  "Inkling 2 Mini": [
+    {
+      "path": "version/v8/scripts/replay_inkling2_text_loop_v8.py",
+      "symbol": "main",
+      "kind": "Diagnostic loop",
+      "stage": "The greedy replay chooses IDs and calls the generated append entry from Python. This finding applies to the replay command.",
+      "next": "Trace a fresh request through the deployed endpoint before assigning production debt.",
+      "source_sha256": "002fc8d003bac0b53deb28a731ee59bf5a42a6933d999914796841325f2c925e"
+    }
+  ],
+  "Bison": [
+    {
+      "path": "version/v8/decision/run_bison_backbone.py",
+      "symbol": "run",
+      "kind": "Python preparation",
+      "stage": "The backbone is invoked as a compiled entry. Python deduplicates tokens and scales selected embedding rows before invocation.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "268a80738ddcb82c8e5cd106ddb29ce12a210b3a30d6c51b1bacbec87130365c"
+    }
+  ],
+  "Groundhog": [
+    {
+      "path": "version/v8/decision/run_bison_backbone.py",
+      "symbol": "run",
+      "kind": "Python preparation",
+      "stage": "The backbone is invoked as a compiled entry. Python deduplicates tokens and scales selected embedding rows before invocation.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "268a80738ddcb82c8e5cd106ddb29ce12a210b3a30d6c51b1bacbec87130365c"
+    }
+  ],
+  "Clef": [
+    {
+      "path": "version/v8/decision/run_native_clef.py",
+      "symbol": "run",
+      "kind": "Python scheduling",
+      "stage": "The diagnostic request joins backbone features, head packaging and option scoring in Python.",
+      "next": "Check the backbone-to-head handoff through a resident native request.",
+      "source_sha256": "394eb22e5ea93c3dc553e29daf97dbd4aa3ae89c5ab3c99564e52ba081d2ae34"
+    }
+  ],
+  "Kokoro": [
+    {
+      "path": "version/v8/tts/speak_kokoro_text.py",
+      "symbol": "synthesize",
+      "kind": "Python scheduling",
+      "stage": "The document host coordinates checked chunks and the native speech worker.",
+      "next": "Test long-text planning, cancellation and recovery separately from waveform arithmetic.",
+      "source_sha256": "4a1f6624f5777f828c43a11f4f02871bc4af008fdefbbbf4a4eb76bfe13f54c6"
+    }
+  ],
+  "Qwen3-TTS": [
+    {
+      "path": "version/v8/tts/qwen3_tts_pinned_session.py",
+      "symbol": "PinnedQwenSession._synthesize_checked",
+      "kind": "Native delegation",
+      "stage": "Python stages request buffers and invokes the native frame and codec driver.",
+      "next": "Trace text preparation and the public command separately from the native frame loop.",
+      "source_sha256": "d6708e07c1a8567b6ee3a6548c0d2d83b790247ce4376535b0101788e5014040"
+    }
+  ],
+  "Ming3-TTS": [
+    {
+      "path": "version/v8/tts/run_ming3_native_v8.py",
+      "symbol": "NativeMingSession._synthesize",
+      "kind": "Native delegation",
+      "stage": "The session binds a native latent driver, checks cancellation and invokes the decoder.",
+      "next": "Trace the public paragraph host as well as the single-utterance path.",
+      "source_sha256": "fdd7dbb3e52211f5392199977d38f39559e92bdcf1ab835eaec730b2d2d4d37f"
+    },
+    {
+      "path": "version/v8/tts/run_ming3_paragraph_v8.py",
+      "symbol": "main",
+      "kind": "Python scheduling",
+      "stage": "The paragraph command iterates over planned text chunks and assembles output in Python.",
+      "next": "Measure segment continuity and validate a native document host if required.",
+      "source_sha256": "422f4d349e9a4abcbd874a403b610d0d9fed30e6f603737e3e4efb05e8cd2fe5"
+    }
+  ],
+  "Nemotron Sigma": [
+    {
+      "path": "version/v8/scripts/run_sigma_text_v8.py",
+      "symbol": "SigmaTextSession.generate",
+      "kind": "Native delegation",
+      "stage": "Python prepares token IDs and installs a stop callback; the seeded generation call is native.",
+      "next": "Exercise the native request separately from tokenization and stop-string callbacks.",
+      "source_sha256": "ed7f9140b8ef135ddb4f30abb8faa222d587a462338d8c3369a1c74e8ddec534"
+    }
+  ],
+  "Cohere Transcribe": [
+    {
+      "path": "version/v8/scripts/certify_cohere_generated_standalone_v8.py",
+      "symbol": "certify",
+      "kind": "Native delegation",
+      "stage": "The verifier launches a native WAV-to-text host and checks tokens and transcript.",
+      "next": "Retain dependency and output evidence for the deployed artifact.",
+      "source_sha256": "6186bebbfce9a8fc486d88df2f3cd122b7632f483f3896274e7e7c6cfa4fe6d2"
+    }
+  ],
+  "DaisyRose": [
+    {
+      "path": "server/daisyrose_bf16_acceptance.py",
+      "symbol": "check_http",
+      "kind": "Acceptance harness",
+      "stage": "The profile supplies cases to the HTTP harness, which checks replies and loaded identity across lifecycle tests.",
+      "next": "Trace the loaded serving bundle for a complete request.",
+      "source_sha256": "239c4e98450384f847cb5d0624382571d1c8ff70c8930368e1d1b2d521f2913f"
+    }
+  ],
+  "Nemotron Nano VL": [
+    {
+      "path": "version/v8/scripts/nemotron_vl_checked_v8.py",
+      "symbol": "compile_weighted_projector",
+      "kind": "Component authoring",
+      "stage": "The image projector has a checked build path. This function establishes its build boundary only.",
+      "next": "Trace image preprocessing, prefix transfer and decoder continuation through the live model.",
+      "source_sha256": "e1eb49cb6395b40e8d5c4999e8f09f238a4da30b0967feb1326adcd37c4b8a97"
+    }
+  ],
+  "Shared text serving": [
+    {
+      "path": "server/session_v8.py",
+      "symbol": "SessionV8.generate",
+      "kind": "Native delegation",
+      "stage": "The shared wrapper calls native generation and processes streamed tokens and stop markers in Python.",
+      "next": "Verify an individual artifact and its request path before crediting a family.",
+      "source_sha256": "a27f8813959f0e37340be87321cd8d734c2b577756a9091cbce64615fe456282"
+    }
+  ]
+}
