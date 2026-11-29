@@ -237,13 +237,11 @@ def test_generated_query_clip_and_relative_bank(tmp_path):
                    query_clip=2.0, relative_clip=1.2)
 
 
-def test_released_query_clip_and_relative_bank(tmp_path, released_request):
+@pytest.fixture(scope="module")
+def released_attention(released_request):
     torch = pytest.importorskip("torch")
     from safetensors import safe_open
-    from version.v8.decision.build_inkling_decision_bf16_relative import build_circuit
-
     token_ids, ingress_weights = released_request
-    graph, config, schema = build_circuit(len(token_ids))
     weights = dict(ingress_weights)
     fields = {
         "q_clip.weight": ("q_l2_clip.scale", "dd123357018376428e40a7c2c2732db55db99daf468862e2629ac7cd1f819612"),
@@ -257,5 +255,116 @@ def test_released_query_clip_and_relative_bank(tmp_path, released_request):
             assert value.dtype == torch.bfloat16
             assert hashlib.sha256(value.view(torch.uint16).numpy().tobytes()).hexdigest() == digest
             weights[name] = value.T.contiguous() if name == "relative_bank.weight" else value.float()
-        check_relative(tmp_path, graph, config, schema, weights, token_ids,
-                       query_clip=22.627416997969522, relative_clip=8.0)
+    return token_ids, weights
+
+
+def test_released_query_clip_and_relative_bank(tmp_path, released_attention):
+    from version.v8.decision.build_inkling_decision_bf16_relative import build_circuit
+
+    token_ids, weights = released_attention
+    graph, config, schema = build_circuit(len(token_ids))
+    check_relative(tmp_path, graph, config, schema, weights, token_ids,
+                   query_clip=22.627416997969522, relative_clip=8.0)
+
+
+def check_kv(tmp_path, graph, config, schema, weights, token_ids, *, key_clip):
+    from math import sqrt
+    torch = pytest.importorskip("torch")
+    import torch.nn.functional as F
+
+    dtype = {"BF16": torch.uint16, "F32": torch.float32}
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path, graph, {name: value.contiguous().view(dtype[schema[name][1]]).numpy()
+                          for name, value in weights.items()}, schema, source_config=config,
+    )
+    ids = view("ids", np.int32)
+    rows = len(token_ids)
+    heads, _, dim = view("k_ready", np.uint16).shape
+    channels, taps = weights["k_conv.weight"].shape
+    observed_history = {port: np.zeros((taps - 1, channels), np.float32) for port in ("k", "v")}
+    for port in observed_history:
+        view(port + "_history").fill(0)
+
+    def convolution(port, history, raw):
+        weight = weights[port + "_conv.weight"][:, None, :]
+        packed = torch.cat((history, raw.float())).T[None].contiguous()
+        return ((F.conv1d(packed, weight, groups=channels)[0].T + raw.float()) / sqrt(taps + 1)).bfloat16()
+
+    def normalize(port, convolved):
+        head_rows = convolved.float().reshape(rows, heads, dim)
+        if port == "k":
+            bound = key_clip / (torch.linalg.vector_norm(head_rows, dim=-1, keepdim=True) + 1e-6)
+            normalized = head_rows * bound.clamp(max=1)
+        else:
+            normalized = head_rows * torch.rsqrt(head_rows.square().mean(-1, keepdim=True) + 1e-6)
+        return normalized.bfloat16().transpose(0, 1).contiguous()
+
+    def bf16(name):
+        return torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
+
+    def compare(actual, expected, label):
+        delta = (actual.float() - expected.float()).abs().max().item()
+        print(f"{label} max_abs={delta:.8g}")
+        torch.testing.assert_close(actual.float(), expected.float(), atol=2e-4, rtol=8e-3)
+
+    reference_history = {port: torch.zeros(taps - 1, channels) for port in observed_history}
+    for index, chunk in enumerate((token_ids, token_ids[::-1].copy())):
+        ids[:] = chunk
+        assert run(arena, len(arena)) == 0
+        normalized = reference_norm(torch, weights["embed.weight"][chunk.tolist()], weights["embed_norm.weight"])
+        normalized = reference_norm(torch, normalized, weights["input_layernorm.weight"])
+        for port in observed_history:
+            native_raw = bf16(port)
+            reference_raw = F.linear(normalized, weights[f"{port}_proj.weight"])
+            native_history = torch.from_numpy(observed_history[port])
+            expected_conv = convolution(port, reference_history[port], reference_raw)
+            compare(bf16(port + "_conv"), convolution(port, native_history, native_raw),
+                    f"chunk {index} {port} same-input convolution")
+            compare(bf16(port + "_ready"), normalize(port, bf16(port + "_conv")),
+                    f"chunk {index} {port} same-input normalization")
+            compare(bf16(port + "_ready"), normalize(port, expected_conv), f"chunk {index} {port} connected")
+            observed_history[port] = torch.cat((native_history, native_raw.float()))[-(taps - 1):].numpy()
+            reference_history[port] = torch.cat((reference_history[port], reference_raw.float()))[-(taps - 1):]
+            np.testing.assert_array_equal(view(port + "_history"), observed_history[port])
+        saved = {port: view(port + "_ready", np.uint16).copy() for port in observed_history}
+        ids[-1] = config["vocab_size"]
+        assert run(arena, len(arena)) != 0
+        for port in observed_history:
+            np.testing.assert_array_equal(view(port + "_history"), observed_history[port])
+            np.testing.assert_array_equal(view(port + "_ready", np.uint16), saved[port])
+
+
+def test_generated_bf16_kv_two_chunks(tmp_path):
+    torch = pytest.importorskip("torch")
+    from version.v8.decision.build_inkling_decision_bf16_kv import build_circuit
+
+    graph, config, schema = build_circuit(
+        2, vocabulary=17, width=12, heads=4, kv_heads=2, head_dim=6, relative_dim=3,
+        band=7, taps=4, key_clip=2.0,
+    )
+    rng = torch.Generator().manual_seed(1683)
+    weights = {name: torch.randn(shape, generator=rng).to(torch.bfloat16 if kind == "BF16" else torch.float32)
+               for name, (shape, kind) in schema.items()}
+    check_kv(tmp_path, graph, config, schema, weights, np.array([2, 16], np.int32), key_clip=2.0)
+
+
+def test_released_bf16_kv_two_chunks(tmp_path, released_attention):
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+    from version.v8.decision.build_inkling_decision_bf16_kv import build_circuit
+
+    token_ids, attention_weights = released_attention
+    graph, config, schema = build_circuit(len(token_ids))
+    weights = dict(attention_weights)
+    fields = {
+        "k": "ac8c00652efb2e9b241ff66a7ca93b9e01c1ef1cff896f10b4a15e23629a3093",
+        "v": "0452354aa4d094f37a2a43a5d27cb40ee94371d5123fcd209b7ffd6f6f3987f0",
+    }
+    root = Path(os.environ["CK_INKLING_DECISION_CHECKPOINT"])
+    with safe_open(root / "model-00001-of-00013.safetensors", framework="pt", device="cpu") as store:
+        for port, digest in fields.items():
+            value = store.get_tensor(f"layers.0.attn.{port}_sconv.weight")
+            assert value.dtype == torch.float32
+            assert hashlib.sha256(value.numpy().tobytes()).hexdigest() == digest
+            weights[f"{port}_conv.weight"] = value.squeeze(1)
+        check_kv(tmp_path, graph, config, schema, weights, token_ids, key_clip=22.627416997969522)

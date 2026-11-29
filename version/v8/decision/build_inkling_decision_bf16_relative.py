@@ -4,6 +4,7 @@ from math import isfinite, prod
 
 from version.v8.decision.build_inkling_decision_bf16_ingress import build_circuit as ingress
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
+from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_conversion
 
 
 def build_circuit(rows, *, heads=24, kv_heads=8, head_dim=128, relative_dim=16, band=1024,
@@ -29,13 +30,7 @@ def build_circuit(rows, *, heads=24, kv_heads=8, head_dim=128, relative_dim=16, 
         return name
 
     def convert(name, source, shape, dtype):
-        kind = "widen_bf16_checked" if dtype == "fp32" else "narrow_f32_bf16_checked"
-        elements = prod(shape)
-        ops.append({
-            "id": name, "op": kind, "kernel": kind, "returns_status": True,
-            "graph_slots": {"inputs": {"input": source}, "outputs": {"out": buffer(name, shape, dtype)}},
-            "params": {"N": elements, "call_constants": {"elements": elements}},
-        })
+        ops.append(bf16_conversion(name, source, buffer(name, shape, dtype), prod(shape), dtype))
         return name
 
     def clip(source, dim, cap, output_shape):
