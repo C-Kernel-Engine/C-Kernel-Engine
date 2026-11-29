@@ -2578,6 +2578,17 @@ def _load_image_file(
     }
 
 
+def _apply_encoder_geometry(
+    manifest: dict[str, Any], config: dict[str, Any], geometry: dict[str, Any]
+) -> None:
+    # Reject inconsistent source metadata before replacing a valid declared capacity.
+    build_ir_v8._resolve_declared_context(manifest)
+    config.update(geometry)
+    manifest["context_length"] = geometry["context_length"]
+    if "context_len" in config:
+        config["context_len"] = geometry["context_length"]
+
+
 def _prepare_encoder_runtime(
     gguf_path: Path,
     output_dir: Path,
@@ -2596,7 +2607,8 @@ def _prepare_encoder_runtime(
         config.setdefault("image_height", base_image)
         config.setdefault("image_width", base_image)
         if image_path is not None:
-            config.update(
+            _apply_encoder_geometry(
+                manifest, config,
                 _qwen3vl_geometry_overrides(
                     config,
                     image_path,
@@ -2608,7 +2620,7 @@ def _prepare_encoder_runtime(
         config.setdefault("spatial_merge_size", 3)
         config.setdefault("spatial_merge_factor", int(config.get("spatial_merge_size", 3) or 3) ** 2)
         if image_path is not None:
-            config.update(_gemma4_geometry_overrides(config, image_path))
+            _apply_encoder_geometry(manifest, config, _gemma4_geometry_overrides(config, image_path))
     config = _apply_activation_preference_overrides(config, activation_overrides)
     manifest["config"] = config
     _json_write(manifest_path, manifest)
@@ -2785,7 +2797,7 @@ def _prepare_prebuilt_encoder_geometry_runtime(
             f"geometry-adapted encoder circuit is unavailable: {encoder_model!r}"
         )
     manifest["template"] = circuit
-    config.update(_cohere_compass_geometry_overrides(config, image_path))
+    _apply_encoder_geometry(manifest, config, _cohere_compass_geometry_overrides(config, image_path))
     geometry_identity = {
         "source_manifest_sha256": hashlib.sha256(
             source_manifest_path.read_bytes()
