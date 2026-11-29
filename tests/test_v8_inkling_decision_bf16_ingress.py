@@ -1,5 +1,6 @@
 """Exercise generated BF16 token lookup and layer-zero projection parity."""
 
+import ctypes as C
 import hashlib
 import json
 import os
@@ -348,13 +349,12 @@ def test_generated_bf16_kv_two_chunks(tmp_path):
     check_kv(tmp_path, graph, config, schema, weights, np.array([2, 16], np.int32), key_clip=2.0)
 
 
-def test_released_bf16_kv_two_chunks(tmp_path, released_attention):
+@pytest.fixture(scope="module")
+def released_kv(released_attention):
     torch = pytest.importorskip("torch")
     from safetensors import safe_open
-    from version.v8.decision.build_inkling_decision_bf16_kv import build_circuit
 
     token_ids, attention_weights = released_attention
-    graph, config, schema = build_circuit(len(token_ids))
     weights = dict(attention_weights)
     fields = {
         "k": "ac8c00652efb2e9b241ff66a7ca93b9e01c1ef1cff896f10b4a15e23629a3093",
@@ -367,4 +367,159 @@ def test_released_bf16_kv_two_chunks(tmp_path, released_attention):
             assert value.dtype == torch.float32
             assert hashlib.sha256(value.numpy().tobytes()).hexdigest() == digest
             weights[f"{port}_conv.weight"] = value.squeeze(1)
-        check_kv(tmp_path, graph, config, schema, weights, token_ids, key_clip=22.627416997969522)
+    return token_ids, weights
+
+def test_released_bf16_kv_two_chunks(tmp_path, released_kv):
+    from version.v8.decision.build_inkling_decision_bf16_kv import build_circuit
+
+    token_ids, weights = released_kv
+    graph, config, schema = build_circuit(len(token_ids))
+    check_kv(tmp_path, graph, config, schema, weights, token_ids, key_clip=22.627416997969522)
+
+
+
+def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, window, caps, check_provider=False):
+    from math import sqrt
+    torch = pytest.importorskip("torch")
+    import torch.nn.functional as F
+
+    dtype = {"BF16": torch.uint16, "F32": torch.float32}
+    exports = ("ck_gqa_relative_sink_checked_bf16",) if check_provider else ()
+    run, arena, view, library = compile_checked_weight_graph(
+        tmp_path, graph, {name: value.contiguous().view(dtype[schema[name][1]]).numpy()
+                          for name, value in weights.items()}, schema, source_config=config,
+        extra_exports=exports,
+    )
+    view("ids", np.int32)[:] = token_ids
+    for port in ("k", "v"):
+        view(port + "_history").fill(0)
+    assert run(arena, len(arena)) == 0
+
+    def bf16(name):
+        return torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
+
+    def clipped(value, cap):
+        factor = (cap / (torch.linalg.vector_norm(value, dim=-1, keepdim=True) + 1e-6)).clamp(max=1)
+        return (value * factor).bfloat16()
+
+    rows, heads, dim = bf16("q_clip").shape
+    kv_heads = bf16("k_ready").shape[0]
+    distances = torch.arange(rows)[:, None] - torch.arange(rows)[None, :]
+
+    def reference_attention(query, keys, values, bank, sink):
+        bank = bank.transpose(0, 1)
+        qk = query.transpose(0, 1) @ keys.repeat_interleave(heads // kv_heads, dim=0).transpose(-1, -2)
+        scale = dim ** -0.5
+        relative = bank.gather(-1, distances.clamp(0, bank.shape[-1] - 1).expand(heads, -1, -1))
+        relative = relative.masked_fill((distances < 0) | (distances >= bank.shape[-1]), 0)
+        scores = qk * scale + relative
+        mask = distances >= 0
+        if window:
+            mask &= distances < window
+        scores = scores.masked_fill(~mask, -torch.inf)
+        probs = torch.softmax(torch.cat((scores, sink.T.unsqueeze(-1)), dim=-1).float(), dim=-1)
+        return (probs[..., :-1].bfloat16() @ values.repeat_interleave(heads // kv_heads, dim=0)).transpose(0, 1)
+
+    def compare(name, reference, label):
+        actual = bf16(name).float()
+        print(f"{name} {label} max_abs={(actual - reference.float()).abs().max().item():.8g}")
+        torch.testing.assert_close(actual, reference.float(), atol=2e-3, rtol=1.6e-2)
+
+    def gated(context, gate):
+        return (context.reshape(rows, heads * dim).float() * torch.sigmoid(gate.float())).bfloat16()
+
+    compare("attention_context", reference_attention(*(bf16(name) for name in
+            ("q_clip", "k_ready", "v_ready", "relative_logits", "sink"))), "same input")
+    compare("gated_context", gated(bf16("attention_context"), bf16("attention_gate")), "same input")
+    compare("attention_output", F.linear(bf16("gated_context"), weights["out_proj.weight"]), "same input")
+    x = reference_norm(torch, weights["embed.weight"][token_ids.tolist()], weights["embed_norm.weight"])
+    x = reference_norm(torch, x, weights["input_layernorm.weight"])
+    projected = {name: F.linear(x, weights[name + "_proj.weight"]) for name in ("q", "k", "v", "relative", "sink")}
+    q = clipped(projected["q"].float().reshape(rows, heads, dim) * weights["q_clip.weight"], caps[0])
+    rel = projected["relative"].float().reshape(rows, *weights["relative_clip.weight"].shape)
+    rel = F.linear(clipped(rel * weights["relative_clip.weight"], caps[1]), weights["relative_bank.weight"])
+
+    kv = {}
+    for port in ("k", "v"):
+        filters = weights[port + "_conv.weight"]
+        raw = projected[port].float()
+        prepared = F.conv1d(F.pad(raw.T[None].contiguous(), (filters.shape[1] - 1, 0)),
+                            filters[:, None, :], groups=filters.shape[0])[0].T
+        value = ((raw + prepared) / sqrt(filters.shape[1] + 1)).bfloat16().float().reshape(rows, kv_heads, dim)
+        if port == "k":
+            value = clipped(value, caps[2])
+        else:
+            value = (value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-6)).bfloat16()
+        kv[port] = value.transpose(0, 1)
+    context = reference_attention(q, kv["k"], kv["v"], rel, projected["sink"])
+    gate = F.linear(x, weights["gate_proj.weight"])
+    compare("attention_context", context, "connected")
+    compare("attention_output", F.linear(gated(context, gate), weights["out_proj.weight"]), "connected")
+
+    if check_provider:
+        provider = library.ck_gqa_relative_sink_checked_bf16
+        provider.argtypes = [C.c_void_p, C.c_size_t] * 8 + [C.c_size_t] * 8
+        provider.restype = C.c_int
+        inputs = [view(name, np.uint16).copy() for name in ("q_clip", "k_ready", "v_ready", "relative_logits", "sink")]
+        output = np.full((rows, heads, dim), 0x3f80, np.uint16)
+        scores = np.empty(rows, np.float32)
+        staged = np.empty_like(output)
+        band = inputs[3].shape[-1]
+
+        def native(*, result=output, workspace=scores, position=0):
+            arguments = [item for array in (*inputs, result, workspace, staged)
+                         for item in (array.ctypes.data, array.size)]
+            return provider(*arguments, rows, heads, kv_heads, dim, rows, position, band, window)
+
+        assert native() == 0
+        np.testing.assert_array_equal(output, view("attention_context", np.uint16))
+        snapshot = output.copy()
+        inputs[2][:, -1, :] = 0x4040
+        assert native() == 0
+        np.testing.assert_array_equal(output[:-1], snapshot[:-1])
+        assert np.any(output[-1] != snapshot[-1])
+        snapshot = output.copy()
+        assert native(workspace=scores[:1]) == -2
+        assert native(position=rows) == -2
+        assert native(result=inputs[0]) == -2
+        inputs[0][-1, -1, -1] = 0x7fc0
+        assert native() == -3
+        np.testing.assert_array_equal(output, snapshot)
+
+
+def test_generated_bf16_relative_context(tmp_path):
+    torch = pytest.importorskip("torch")
+    from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit
+
+    caps = (2.0, 1.2, 2.0)
+    graph, config, schema = build_circuit(
+        4, vocabulary=17, width=12, heads=4, kv_heads=2, head_dim=6, relative_dim=3, band=2, window=3,
+        query_clip=caps[0], relative_clip=caps[1], key_clip=caps[2],
+    )
+    rng = torch.Generator().manual_seed(1731)
+    weights = {name: torch.randn(shape, generator=rng).to(torch.bfloat16 if kind == "BF16" else torch.float32)
+               for name, (shape, kind) in schema.items()}
+    check_attention(tmp_path, graph, config, schema, weights, np.array([2, 16, 0, 2], np.int32), window=3, caps=caps, check_provider=True)
+
+
+def test_released_bf16_relative_context(tmp_path, released_kv):
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+    from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit
+
+    token_ids, kv_weights = released_kv
+    graph, config, schema = build_circuit(len(token_ids))
+    weights = dict(kv_weights)
+    fields = {
+        "gate_proj.weight": ("gate_attn.weight", "8598a89a1d5f8b104eb067e4f9792d8142e5fe3648b5245d3804d86b5b68297b"),
+        "out_proj.weight": ("wo_ud.weight", "61f06d28dfd126e05303f2725ca3d840b2e9a557b65519e942d1e87659cf572a"),
+    }
+    root = Path(os.environ["CK_INKLING_DECISION_CHECKPOINT"])
+    with safe_open(root / "model-00001-of-00013.safetensors", framework="pt", device="cpu") as store:
+        for name, (field, digest) in fields.items():
+            value = store.get_tensor("layers.0.attn." + field)
+            assert value.dtype == torch.bfloat16
+            assert hashlib.sha256(value.view(torch.uint16).numpy().tobytes()).hexdigest() == digest
+            weights[name] = value
+    check_attention(tmp_path, graph, config, schema, weights, token_ids, window=1024,
+                    caps=(22.627416997969522, 8.0, 22.627416997969522))

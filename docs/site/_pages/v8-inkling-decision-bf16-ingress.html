@@ -58,3 +58,17 @@ shorter than the stored history.</p>
 <p>The prepared K/V arrays cover the latest chunk. Retaining
 attention-cache positions across calls and computing the full
 attention context remain separate milestones.</p>
+<h2>Run the layer-zero prefill attention sublayer</h2>
+<p>A checked BF16 provider now consumes the prepared query, keys,
+values, distance bank and sink. Its circuit records the BF16 rounding
+boundaries for the QK product, scaling, bias addition, probabilities
+and value product. Softmax statistics use FP32. The generated entry
+then applies the sigmoid output gate and projects back to the model width.</p>
+<p>For the released 19-token fixture, the context was bit-identical to
+the independent PyTorch replay. The max absolute error at the gated
+output projection was 0.00024414062. A synthetic windowed case covers
+out-of-band distances, future-token isolation, insufficient scratch,
+invalid position, and rejected aliased or nonfinite inputs.</p>
+<p>This is the full attention sublayer for a bounded fresh prefill.
+The post-attention convolution, residual and experts, and persistent
+attention positions remain separate milestones.</p>

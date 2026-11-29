@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 608,
+      "total": 609,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -131,7 +131,7 @@
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 2,
         "gemv": 15,
-        "gqa_relative_sink_checked": 2,
+        "gqa_relative_sink_checked": 3,
         "group_limited_topk_router": 2,
         "grouped_cross_entropy_checked": 2,
         "grouped_softmax_weighted_rows_checked": 1,
@@ -59936,6 +59936,425 @@
       "notes": "OpenMP-parallel version of gemv_q8_0_q8_0 for single-stream decode throughput.",
       "name": "gemv_q8_0_q8_0_parallel_omp",
       "_source_file": "gemv_q8_0_q8_0_parallel_omp.json"
+    },
+    {
+      "id": "gqa_relative_sink_checked_bf16",
+      "op": "gqa_relative_sink_checked",
+      "operation_interface": "attention.gqa.relative_band_sink.checked.bf16.v1",
+      "variant": "materialized_bf16_logits_and_probabilities",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "attention.gqa.relative_band_sink.checked.bf16.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "weights": [],
+      "dims": [
+        "T",
+        "H",
+        "KV",
+        "D",
+        "S",
+        "B"
+      ],
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "bf16",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_capacity_stride",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "bf16",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_capacity_stride",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "relative",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H",
+            "B"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "sink",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "S"
+          ],
+          "size_bytes": "4 * S",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "staged",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H",
+            "D"
+          ],
+          "size_bytes": "2 * T * H * D",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "impl": {
+        "function": "ck_gqa_relative_sink_checked_bf16",
+        "sources": [
+          "src/kernels/gqa_relative_sink_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_gqa_relative_sink_checked_bf16( const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements, const uint16_t *value, size_t value_elements, const uint16_t *relative, size_t relative_elements, const uint16_t *sink, size_t sink_elements, uint16_t *output, size_t output_elements, float *scores, size_t score_elements, uint16_t *staged, size_t staged_elements, size_t tokens, size_t heads, size_t kv_heads, size_t dim, size_t capacity, size_t position, size_t relative_extent, size_t window);"
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "key_elements",
+            "source": "runtime:key_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "value_elements",
+            "source": "runtime:value_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "relative",
+            "source": "activation:relative",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:relative"
+            ]
+          },
+          {
+            "name": "relative_elements",
+            "source": "runtime:relative_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "sink",
+            "source": "activation:sink",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:sink"
+            ]
+          },
+          {
+            "name": "sink_elements",
+            "source": "runtime:sink_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scores",
+            "source": "scratch:scores",
+            "cast": "float*"
+          },
+          {
+            "name": "score_elements",
+            "source": "runtime:score_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "staged",
+            "source": "scratch:staged",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "staged_elements",
+            "source": "runtime:staged_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kv_heads",
+            "source": "runtime:kv_heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "dim",
+            "source": "runtime:dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "runtime:position",
+            "value_type": "size_t"
+          },
+          {
+            "name": "relative_extent",
+            "source": "runtime:relative_extent",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window",
+            "source": "runtime:window",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "tokens",
+          "H": "heads",
+          "KV": "kv_heads",
+          "D": "dim",
+          "S": "capacity",
+          "B": "relative_extent"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": 1,
+            "width": "query_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "tokens",
+              "heads",
+              "dim"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "tokens",
+              "heads",
+              "dim"
+            ]
+          },
+          {
+            "pointer": "key",
+            "elements": "key_elements",
+            "rows": 1,
+            "width": "key_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "kv_heads",
+              "capacity",
+              "dim"
+            ]
+          },
+          {
+            "pointer": "value",
+            "elements": "value_elements",
+            "rows": 1,
+            "width": "value_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "kv_heads",
+              "capacity",
+              "dim"
+            ]
+          },
+          {
+            "pointer": "relative",
+            "elements": "relative_elements",
+            "rows": 1,
+            "width": "relative_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "tokens",
+              "heads",
+              "relative_extent"
+            ]
+          },
+          {
+            "pointer": "sink",
+            "elements": "sink_elements",
+            "rows": 1,
+            "width": "sink_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "tokens",
+              "heads"
+            ]
+          },
+          {
+            "pointer": "scores",
+            "elements": "score_elements",
+            "rows": 1,
+            "width": "score_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "capacity"
+            ]
+          },
+          {
+            "pointer": "staged",
+            "elements": "staged_elements",
+            "rows": 1,
+            "width": "staged_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "tokens",
+              "heads",
+              "dim"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_inkling_decision_bf16_ingress.py"
+        ],
+        "oracle": "Independent PyTorch BF16 attention with explicit relative bias and sink"
+      },
+      "notes": "Causal grouped-query attention with BF16 rounding after the QK product, scale, relative addition, softmax probabilities and value projection. Softmax statistics and dot products use FP32. The sink absorbs mass with zero value. Output is staged until the entire call succeeds.",
+      "name": "gqa_relative_sink_checked_bf16",
+      "_source_file": "gqa_relative_sink_checked_bf16.json"
     },
     {
       "id": "gqa_relative_sink_checked_f32",
