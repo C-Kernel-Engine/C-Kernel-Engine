@@ -2329,6 +2329,11 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_long_kv_offset_codegen.py",
         timeout_sec=120,
     ),
+    "v8_ocria_latin_host_contract": TestSuite(
+        "OCRia Latin Hybrid Host Contract (No Model Assets)",
+        "inference", ROOT / "tests" / "test_v8_ocria_latin_hybrid.py",
+        unittest_targets=("tests.test_v8_ocria_latin_hybrid",),
+    ),
     "v8_instella_mla_bf16_phases": TestSuite(
         "Instella MLA BF16 Arithmetic",
         "inference",
