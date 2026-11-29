@@ -2422,6 +2422,12 @@ TEST_SUITES = {
         "parity",
         ROOT / "tests" / "test_v8_numeric_parity_qwen3vl_mmproj.py",
     ),
+    "v8_qwen35_import_policy": TestSuite(
+        "Qwen Hybrid GGUF Import and Stop Policy",
+        "inference",
+        ROOT / "tests" / "test_v8_qwen35_policy.py",
+        timeout_sec=120,
+    ),
     "vision_encoder_accuracy_contract": TestSuite(
         "Vision Encoder Accuracy Contract",
         "parity",
