@@ -3340,6 +3340,12 @@ void gated_deltanet_chunked_bf16_prefill_forward(
     float *out, void *workspace, int rows, int num_heads, int group_count,
     int state_dim, float norm_eps);
 
+/* Q and K are normalized FP32 rows. Beta contains logits for FP32 sigmoid. */
+void gated_deltanet_chunked_fp32_qk_beta_prefill_forward(
+    const float *q, const float *k, const float *v, const float *g, const float *beta,
+    const float *state_in, float *state_out, float *out, void *workspace,
+    int rows, int heads, int groups, int width);
+
 void gated_deltanet_pytorch_grouped_bf16_prefill_forward(
                                                const float *q,
                                                const float *k,
