@@ -147,3 +147,43 @@ confidence boundary, with the same IDs and text. That prototype replicates
 full recognizer arenas and weights; it is not a production mode.
 Treat packed pointwise projection and workspace reuse as the next
 steps, and retest crop scheduling once workspace per worker is bounded.
+
+## One-core attribution
+
+On the same Ryzen CPU 0, with an idle SMT sibling, one intra-op thread,
+BLAS capped at one, and 60 warmed full receipt runs, CKE measured
+86.15 ms (19.16 detector, 63.02 Latin) and ORT 20.76 ms (3.39 detector,
+14.00 Latin). Each averaged one busy core and had no active worker
+threads. `perf stat` recorded about 29.49B versus 7.57B user cycles and
+124.15B versus 27.65B user instructions, including process startup.
+CKE's cycle samples were 41.2% pointwise and 30.4% other grouped
+convolutions. Annotating the hot pointwise loop showed YMM broadcasts,
+loads, and `vfmadd231ps`: FP32 SIMD is active.
+
+With ORT graph optimization disabled, the receipt took 47.07 ms instead
+of 20.83 ms in a separate run. Used IDs and text agreed. That switch
+changes multiple optimizations, not just quantization. The optimized
+graph used 29 `QLinearConv` and 11 `QLinearAdd` nodes for Latin, and
+blocked channel layouts in the detector. On a synthetic capturable
+head fixture using its real 192-by-792 weights and 128 input positions,
+isolated warm ORT `QLinearConv` took 37.33 us, versus 267.65 us for the
+current CKE FP32 convolution alone. Requantizing CKE's output matched
+all 101,376 output bytes for that fixture. Sampling the isolated ORT
+node and disassembling its hot addresses confirmed ZMM `vpdpbusds` with
+weight reuse across several input rows. This is a different arithmetic
+path; the one fixture does not establish general exact equivalence.
+
+CKE had about 4.81x as many demand-L2 data requests in a separate
+counter pass, but a higher L2 hit ratio (97.5% vs 93.3%). These counters
+include the whole pipeline and cannot isolate a kernel or prove
+bandwidth saturation. Do not infer a prefetch deficiency or peak FMA
+utilization from them. A proper roofline needs a per-operation
+measurement against a bandwidth ceiling for the actual residency level
+and separate FP32 and U8xI8 compute ceilings.
+
+Next acceptance experiment: a packed U8xI8 pointwise provider with an
+independent integer reference, identical logical operands, explicit
+accumulation/requantization semantics and portable fallback. Compare
+packing cost, cycles, cache traffic and output bytes independently
+from the connected OCR task. Evaluate blocked FP32 detector convolution
+separately.
