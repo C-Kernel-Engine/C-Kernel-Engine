@@ -358,3 +358,41 @@ matching boxes, IDs and text in an A/B/A request sequence. Both engines
 pass all 12 expected facts. Prior ORT confidence differences are unchanged.
 These two fixtures meet a 1.5x latency target, not full timing parity
 or general accuracy certification.
+
+## ThinkStation P3: physical P and E cores
+
+The Intel Core i7-14700T exposes AVX2/FMA and VEX AVX-VNNI on both core
+types, but no AVX-512. The prior AVX2/FMA build still used scalar
+fallbacks for HWC convolution and for the recognizer's INT8 dot
+product. On eight P-cores that build took about 255 / 198 ms for
+receipt / cheque, despite producing the same text as ORT.
+
+Build with `--target-isa avx_vnni` on an admitted host, retaining
+`--byte-activations --detector-channel-layout` and the width buckets.
+The existing maps and accumulator contracts are unchanged. The new
+target emits YMM VEX `vpdpbusd` for byte pointwise ops. The 256-bit
+vector paths also cover affine byte operations, spatial convolution,
+FP32 HWC convolution and checked residual add. No ISA assumption
+about AVX-512 is made in the P3 build.
+
+Warm full OCR medians, same physical CPU affinity, thread count,
+images and crop widths in CKE and ORT 1.31.1. P-core tests pin one
+hardware thread per physical core:
+
+| Core set | Receipt CKE / ORT | Cheque CKE / ORT |
+| --- | ---: | ---: |
+| 1 P | 43.11 / 25.21 ms | 39.54 / 21.23 ms |
+| 2 P | 35.64 / 20.77 ms | 30.48 / 17.68 ms |
+| 2 E | 56.45 / 36.36 ms | 48.62 / 30.21 ms |
+| 8 P | 25.11 / 18.61 ms | 21.18 / 13.92 ms |
+| 4 P + 4 E | 26.05 / 20.45 ms | 22.09 / 15.24 ms |
+
+A separate reversed-order check used one backend per process. Eight
+P-cores reproduced 25.07 / 17.46 ms and 20.79 / 14.45 ms; 4P+4E
+reproduced 26.16 / 19.38 ms and 21.93 / 15.20 ms. Eight P-cores are
+faster in absolute terms even where adding E-cores lowers the ratio
+relative to ORT. CKE's 8P detector remains roughly 6.8-7.0 ms vs
+2.2-2.4 ms for ORT. The Ryzen ratio does not carry across unchanged in
+the single- or dual-core cases. Both fixtures retained matching CTC
+IDs and text across the sweep; the ORT confidence differences
+are unchanged.

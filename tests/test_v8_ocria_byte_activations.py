@@ -59,12 +59,12 @@ class ByteActivationsTest(unittest.TestCase):
         config = {**LATIN_CONFIG,'activation_buffer_dtypes': {
             k: 'u8' for k in ('quant','spatial','dot','add')}}
         targets = ['portable']
-        try:
-            checked_target_flags('avx512_vnni')
-        except ValueError:
-            pass
-        else:
-            targets.append('avx512_vnni')
+        for candidate in ('avx_vnni', 'avx512_vnni'):
+            try:
+                checked_target_flags(candidate)
+            except ValueError:
+                continue
+            targets.append(candidate)
         inputs = (np.arange(p,dtype=np.float32)-9)*0.5
         qx = np.rint(inputs).astype(np.int64)
         windows = np.lib.stride_tricks.sliding_window_view(np.pad(qx,1),3)

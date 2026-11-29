@@ -393,7 +393,8 @@ def main():
     create.add_argument('--latin-bucket-width', type=int, action='append', default=[])
     create.add_argument('--detector-channel-layout', action='store_true',
                         help='use the detector channel-contiguous FP32 circuit with fused ReLU')
-    create.add_argument('--target-isa', choices=('portable', 'avx2_fma', 'avx512_vnni'), default='portable')
+    create.add_argument('--target-isa', choices=('portable', 'avx2_fma', 'avx_vnni', 'avx512_vnni'),
+                        default='portable')
     modes = create.add_mutually_exclusive_group()
     modes.add_argument('--packed-pointwise', action='store_true',
                         help='opt in to the affine INT8 recognizer pointwise provider')

@@ -51,12 +51,12 @@ class HWCDetectorTest(unittest.TestCase):
         expected = np.where(expected < 0,-np.float32(0),expected)
         up = expected.repeat(2,axis=0).repeat(2,axis=1)
         targets = ['portable']
-        try:
-            checked_target_flags('avx512_vnni')
-        except ValueError:
-            pass
-        else:
-            targets.append('avx512_vnni')
+        for candidate in ('avx2_fma', 'avx512_vnni'):
+            try:
+                checked_target_flags(candidate)
+            except ValueError:
+                continue
+            targets.append(candidate)
         for isa in targets:
             with self.subTest(isa=isa), tempfile.TemporaryDirectory() as temp:
                 fn, arena, view, _ = compile_checked_weight_graph(Path(temp),circuit,stored,dec,

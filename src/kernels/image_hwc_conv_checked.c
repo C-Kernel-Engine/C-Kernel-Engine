@@ -4,7 +4,7 @@
 #include <stdatomic.h>
 #include <string.h>
 
-#if defined(__AVX512F__)
+#if defined(__AVX2__) || defined(__AVX512F__)
 #include <immintrin.h>
 #endif
 
@@ -24,6 +24,13 @@ static inline float finish(float x, int relu, int *bad)
 }
 
 #if defined(__AVX512F__)
+typedef __m512 image_vec;
+typedef __mmask16 image_mask;
+enum { IMAGE_LANES = 16 };
+#define image_broadcast _mm512_set1_ps
+#define image_fma _mm512_fmadd_ps
+#define image_load _mm512_maskz_loadu_ps
+
 static inline void write16(float *dst, __m512 x, __mmask16 valid, int relu, int *bad)
 {
     if (relu) {
@@ -40,6 +47,33 @@ static inline __mmask16 lanes(size_t n)
 {
     return n >= 16 ? (__mmask16)0xffff : (__mmask16)((1u<<n)-1);
 }
+#elif defined(__AVX2__) && defined(__FMA__)
+typedef __m256 image_vec;
+typedef __m256i image_mask;
+enum { IMAGE_LANES = 8 };
+#define image_broadcast _mm256_set1_ps
+#define image_fma _mm256_fmadd_ps
+
+static inline image_mask lanes(size_t n)
+{
+    return _mm256_cmpgt_epi32(_mm256_set1_epi32((int)n),_mm256_setr_epi32(0,1,2,3,4,5,6,7));
+}
+
+static inline image_vec image_load(image_mask mask, const float *src)
+{
+    return _mm256_maskload_ps(src,mask);
+}
+
+static inline void write16(float *dst, image_vec x, image_mask valid, int relu, int *bad)
+{
+    if (relu) {
+        const __m256 mag = _mm256_andnot_ps(_mm256_set1_ps(-0.0f),x);
+        const __m256 nonfinite = _mm256_cmp_ps(mag,_mm256_set1_ps(FLT_MAX),_CMP_NLE_UQ);
+        *bad |= _mm256_movemask_ps(_mm256_and_ps(nonfinite,_mm256_castsi256_ps(valid))) != 0;
+        x = _mm256_blendv_ps(x,_mm256_set1_ps(-0.0f),_mm256_cmp_ps(x,_mm256_setzero_ps(),_CMP_LT_OQ));
+    }
+    _mm256_maskstore_ps(dst,valid,x);
+}
 #endif
 
 static void pointwise(size_t begin, size_t end, void *context)
@@ -47,21 +81,21 @@ static void pointwise(size_t begin, size_t end, void *context)
     struct image_conv *a = context;
     int bad = 0;
     size_t p = begin;
-#if defined(__AVX512F__)
+#if defined(__AVX512F__) || (defined(__AVX2__) && defined(__FMA__))
     for (; end-p >= 4; p += 4) {
         const float *x = a->input+p*a->ic;
         float *y = a->output+p*a->oc;
         size_t c = 0;
-        for (; c < a->oc; c += 16) {
-            const __mmask16 mask = lanes(a->oc-c);
-            const __m512 b = _mm512_maskz_loadu_ps(mask,a->bias+c);
-            __m512 s0=b,s1=b,s2=b,s3=b;
+        for (; c < a->oc; c += IMAGE_LANES) {
+            const image_mask mask = lanes(a->oc-c);
+            const image_vec b = image_load(mask,a->bias+c);
+            image_vec s0=b,s1=b,s2=b,s3=b;
             for (size_t k = 0; k < a->ic; ++k) {
-                const __m512 w = _mm512_maskz_loadu_ps(mask,a->weight+k*a->oc+c);
-                s0 = _mm512_fmadd_ps(_mm512_set1_ps(x[k]),w,s0);
-                s1 = _mm512_fmadd_ps(_mm512_set1_ps(x[k+a->ic]),w,s1);
-                s2 = _mm512_fmadd_ps(_mm512_set1_ps(x[k+2*a->ic]),w,s2);
-                s3 = _mm512_fmadd_ps(_mm512_set1_ps(x[k+3*a->ic]),w,s3);
+                const image_vec w = image_load(mask,a->weight+k*a->oc+c);
+                s0 = image_fma(image_broadcast(x[k]),w,s0);
+                s1 = image_fma(image_broadcast(x[k+a->ic]),w,s1);
+                s2 = image_fma(image_broadcast(x[k+2*a->ic]),w,s2);
+                s3 = image_fma(image_broadcast(x[k+3*a->ic]),w,s3);
             }
             write16(y+c,s0,mask,a->relu,&bad);
             write16(y+c+a->oc,s1,mask,a->relu,&bad);
@@ -87,10 +121,10 @@ static void spatial(size_t begin, size_t end, void *context)
     for (size_t p=begin; p < end; ++p) {
         const int y0=(int)(p/a->ow*a->sy)-(int)a->py, x0=(int)(p%a->ow*a->sx)-(int)a->px;
         size_t c = 0;
-#if defined(__AVX512F__)
-        for (; c < a->oc; c += 16) {
-            const __mmask16 mask = lanes(a->oc-c);
-            __m512 v = _mm512_maskz_loadu_ps(mask,a->bias+c);
+#if defined(__AVX512F__) || (defined(__AVX2__) && defined(__FMA__))
+        for (; c < a->oc; c += IMAGE_LANES) {
+            const image_mask mask = lanes(a->oc-c);
+            image_vec v = image_load(mask,a->bias+c);
             for (size_t ky=0; ky<a->kh; ++ky) {
                 const size_t y=(size_t)(y0+(int)ky);
                 if (y >= a->ih) continue;
@@ -98,8 +132,8 @@ static void spatial(size_t begin, size_t end, void *context)
                     const size_t x=(size_t)(x0+(int)kx);
                     if (x >= a->iw) continue;
                     const float *in = a->input+(y*a->iw+x)*a->ic;
-                    const __m512 value = a->ic==1 ? _mm512_set1_ps(*in) : _mm512_maskz_loadu_ps(mask,in+c);
-                    v = _mm512_fmadd_ps(value,_mm512_maskz_loadu_ps(mask,a->weight+(ky*a->kw+kx)*a->oc+c),v);
+                    const image_vec value = a->ic==1 ? image_broadcast(*in) : image_load(mask,in+c);
+                    v = image_fma(value,image_load(mask,a->weight+(ky*a->kw+kx)*a->oc+c),v);
                 }
             }
             write16(a->output+p*a->oc+c,v,mask,a->relu,&bad);
