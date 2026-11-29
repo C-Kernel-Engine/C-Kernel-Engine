@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 610,
+      "total": 612,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -140,6 +140,8 @@
         "hyper_connection_mix": 3,
         "hyper_stream_expand": 2,
         "hyper_stream_inject": 2,
+        "image_nearest2x_chw_checked": 1,
+        "image_sigmoid_checked": 1,
         "indexed_cosine_rows_backward_checked": 1,
         "indexed_cosine_rows_checked": 1,
         "indexed_normalized_dot_backward_checked": 1,
@@ -23163,7 +23165,9 @@
         "function": "audio_conv2d_whc_grouped_f32",
         "c_declaration": "int audio_conv2d_whc_grouped_f32(const float *input, const float *weight, const float *bias, float *output, int input_width, int input_height, int input_channels, int output_channels, int kernel_width, int kernel_height, int stride_width, int stride_height, int padding_width, int padding_height, int groups, int output_width, int output_height);",
         "sources": [
-          "src/kernels/audio_kernels.c"
+          "src/kernels/audio_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -65172,6 +65176,255 @@
       "notes": "Explicit FP16 operand-storage boundary; ordinary im2patch remains available for FP32 contracts.",
       "name": "im2patch_fp16_round_f32",
       "_source_file": "im2patch_fp16_round_f32.json"
+    },
+    {
+      "id": "image_nearest2x_chw_f32",
+      "op": "image_nearest2x_chw_checked",
+      "operation_interface": "image_nearest2x_chw_checked.f32.v1",
+      "variant": "dense_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "O"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "impl": {
+        "function": "image_nearest2x_chw_f32",
+        "c_declaration": "int image_nearest2x_chw_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t rows, size_t columns);",
+        "sources": [
+          "src/kernels/image_plane_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "columns",
+            "source": "runtime:columns",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "rows",
+              "columns"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "rows",
+              "columns",
+              4
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ocria_generated_detector.py"
+        ],
+        "oracle": "NumPy axis repeats"
+      },
+      "name": "image_nearest2x_chw_f32",
+      "_source_file": "image_nearest2x_chw_f32.json"
+    },
+    {
+      "id": "image_sigmoid_f32",
+      "op": "image_sigmoid_checked",
+      "operation_interface": "image_sigmoid_checked.f32.v1",
+      "variant": "dense_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "impl": {
+        "function": "image_sigmoid_f32",
+        "c_declaration": "int image_sigmoid_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements);",
+        "sources": [
+          "src/kernels/image_plane_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "elements"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "elements",
+              1
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ocria_generated_detector.py"
+        ],
+        "oracle": "NumPy sigmoid"
+      },
+      "name": "image_sigmoid_f32",
+      "_source_file": "image_sigmoid_f32.json"
     },
     {
       "id": "indexed_cosine_rows_backward_checked_f32",
