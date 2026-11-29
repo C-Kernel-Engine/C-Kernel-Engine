@@ -12,14 +12,16 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.tts.build_phonon31m_seanet_waveform import build_circuit, build_from_latents
 
 
-def reference(torch, values, weights, *, stride, heads, rates, cos, sin):
+def reference(torch, values, weights, *, stride, heads, rates, cos, sin, window=None):
     import torch.nn.functional as F
 
     width = values.shape[0]
     kernel = torch.from_numpy(weights["upsample.weight"])
     values = F.conv_transpose1d(values[None], kernel, stride=stride, groups=width)[0, :, stride:-stride]
     rows = values.shape[-1]
-    allowed = torch.ones(rows, rows, dtype=torch.bool).tril()
+    indices = torch.arange(rows)
+    distance = indices[:, None] - indices
+    allowed = (distance >= 0) & (distance < (window or rows))
     layers = torch_transformer(torch, values.T.contiguous(), weights, heads, cos, sin, allowed)
     values = torch.from_numpy(layers[-1].T.copy())[None]
 
