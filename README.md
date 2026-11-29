@@ -8,7 +8,9 @@
 
 C-Kernel-Engine (CKE) is a C-first compiler, kernel library, and runtime for transformer inference and training on CPUs. It turns model weights, explicit circuits, and kernel capability maps into inspectable generated C rather than hiding execution behind a general-purpose framework.
 
-New to the project? Start with [What Is the C Kernel Engine?](https://www.shivasnotes.com/blog/5889/What-Is-the-C-Kernel-Engine), then use this README as the map from the ideas to the [documentation](https://c-kernel-engine.github.io/C-Kernel-Engine/) and [source code](https://github.com/C-Kernel-Engine/C-Kernel-Engine).
+**Using CKE?** Start with the [official user documentation](https://cke.antshiv.com/) for Linux setup, your first prompt, and the [model directory](https://cke.antshiv.com/guides/models).
+
+**Contributing to CKE?** The [contributor documentation on GitHub Pages](https://c-kernel-engine.github.io/C-Kernel-Engine/) covers circuits, IR lowering, kernel selection, X-Ray, and [nightly test results](https://c-kernel-engine.github.io/C-Kernel-Engine/test-report.html). For the project's background, read [What Is the C Kernel Engine?](https://www.shivasnotes.com/blog/5889/What-Is-the-C-Kernel-Engine).
 
 The project is built around a practical thesis:
 
@@ -56,15 +58,9 @@ For an AI coding agent, this two-sentence prompt is sufficient:
 
 ### Run More Models Now
 
-CKE's current v8 inference surface spans **text, vision, and audio**. Text uses
-generated decoder runtimes, Qwen3-VL and Qwen3.6-VL add generated vision
-encoder/bridge paths, and Whisper Tiny, Base, and Small use generated FP32 audio
-frontend, encoder, and decoder runtimes. Each lane retains its own evidence and
-certification boundary.
-
-Text models use the same generated-runtime entry point. This example downloads
-the public Gemma3 artifact on first use; the table below provides direct
-Hugging Face references for the other runnable lanes:
+For a first run, choose a small text model from the table below. For images,
+recordings, speech synthesis, or decision scores, see the [user model directory](https://cke.antshiv.com/guides/models)
+and the [additional model families](#additional-model-families) below.
 
 ```bash
 version/v8/scripts/cks-v8-run run \
@@ -110,6 +106,24 @@ directly runnable substitute.
 The [v8 runbook](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html)
 is the source of truth for complete commands, artifact prerequisites, current
 limitations, vision/audio inputs, and long-context operation.
+
+### Additional model families
+
+Some families have a user-facing command or service. Others have a verified
+stage that contributors can reproduce. Follow the linked guide or result for
+the tested checkpoint and its limits.
+
+| Task | Family | What has run |
+|---|---|---|
+| Text generation | Inkling 2 Mini Q8_0 | Generated-C text preview and long-context replay. See the tested artifact and answer-quality limits in the [Inkling guide](https://cke.antshiv.com/guides/inkling). |
+| Text serving | DaisyRose-27B and Arete 27B BF16 | Generated C served pinned short requests. Each checkpoint has its own prompt and reference checks. [DaisyRose serving](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1204) · [Arete acceptance](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1243) |
+| Recurrent and diffusion text generation | RWKV-7 and Nemotron Sigma-3B | RWKV-7 has a short-prompt run and recurrent-state tests. Sigma has a seeded native generation loop and a persistent text REPL with cancellation recovery. [RWKV-7 evidence](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1177) · [Sigma REPL](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
+| Image questions | Nemotron Nano VL | A pinned 12B decoder and RADIO vision encoder/projector accepted uploaded images through a local HTTP service. [Tested bundle and request](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1230) |
+| Transcription | Whisper Large-v3 and Nemotron Streaming ASR | Large-v3 matched 62 speech tokens and the reference transcript on the tested recording. Nemotron’s generated RNNT scoring stage takes supplied encoder and predictor rows. [Large-v3 recording](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1090) · [Nemotron scoring](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1245) |
+| Speech synthesis | Kokoro 82M, Ming3 TTS 0.5B, Qwen3-TTS | Kokoro, Ming3, and Qwen3-TTS CustomVoice have produced WAVs. Qwen3-TTS Base separately matched the first frame’s 16 speaker-conditioned codec IDs. [Speech guide](https://cke.antshiv.com/guides/speech) · [Ming3 speaker trial](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1212) · [Qwen Base scope](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1213) |
+| Speech generation and codec components | Fish Audio Drama 3 and Phonon 31M | Drama 3 has a repeatable text-to-WAV harness with Python coordinating generated frame and codec calls. Phonon has generated Mimi codec ingress and streaming upsampler replay on released weights. [Drama 3 harness](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1236) · [Phonon upsampler](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1248) |
+| Decision scores | Clef-Flash, Bison-1, Groundhog-1 | Clef-Flash scores supplied features and supports head-only training. Bison and Groundhog have bounded generated BF16 decision-score replays. [Clef-Flash guide](https://cke.antshiv.com/guides/model-clef-flash-decision-head) · [Bison backbone and readout](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1208) · [Groundhog scores](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1218) |
+| Decision-model components | Karpo and Strands | Karpo has generated readout scoring and training on supplied features. Strands has independent replay of two released LoRA projections. [Karpo training](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1244) · [Strands projections](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1247) |
 
 ## Model Support and Evidence
 
