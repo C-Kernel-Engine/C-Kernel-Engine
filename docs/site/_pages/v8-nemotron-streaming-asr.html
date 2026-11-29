@@ -51,3 +51,31 @@ The capture stores a six-lookahead example as <code>lk6_acoustic</code>
 and a one-lookahead example as <code>lk1_acoustic</code>. The registered
 synthetic test also exercises first-index tie handling, forced advancement
 at the symbol limit and recovery after a rejected frame.</p>
+<h2>Cached acoustic subsampling</h2>
+<p>The generated stem reuses the checked FP32 Conv2D and ReLU providers.
+The caller supplies frequency padding and an explicit time prefix with two
+zero rows for the first chunk, or the previous mel row for continuation.
+With released weights, CKE matches both first and continuation chunks at
+both lookaheads within 3.34e-6. Clearing the previous row changes only the
+first continuation output row.</p>
+<p>The complete subsampling entry then connects frequency padding, all
+three convolution stages, the token layout conversion and the final 1,024-wide
+projection. It takes three explicit state prefixes. Passing the last input
+row for each stage from the first call into the next call preserves the
+publisher's cache behavior on both released chunk geometries. Before the final
+projection the largest error is 3.82e-5. The largest projected absolute
+error is 6.10e-4, within the test's combined absolute and relative bounds.
+An invalid deep cache row leaves the last output intact and valid replay
+is bit-identical. The 24 Conformer blocks and the native mel front end are
+the remaining acoustic path.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_stem \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-stem.npz
+
+CK_NEMOTRON_ASR_STEM_REFERENCE=/tmp/nemotron-stem.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py
+
+python -m version.v8.scripts.capture_nemotron_asr_streaming_stem --complete \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-subsampling.npz
+
+CK_NEMOTRON_SUBSAMPLING_REFERENCE=/tmp/nemotron-subsampling.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py</code></pre>

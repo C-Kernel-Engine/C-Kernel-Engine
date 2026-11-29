@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 613,
+      "total": 615,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -162,7 +162,7 @@
         "last_valid_row_checked": 1,
         "layernorm": 8,
         "layout_convert": 2,
-        "layout_transform": 1,
+        "layout_transform": 3,
         "leaky_relu_strided_checked": 1,
         "linear_rows_backward_train_f32": 1,
         "linear_rows_bf16_checked": 3,
@@ -23164,7 +23164,9 @@
         "function": "audio_conv2d_whc_grouped_f32",
         "c_declaration": "int audio_conv2d_whc_grouped_f32(const float *input, const float *weight, const float *bias, float *output, int input_width, int input_height, int input_channels, int output_channels, int kernel_width, int kernel_height, int stride_width, int stride_height, int padding_width, int padding_height, int groups, int output_width, int output_height);",
         "sources": [
-          "src/kernels/audio_kernels.c"
+          "src/kernels/audio_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -36539,6 +36541,107 @@
       },
       "name": "channel_scale_rows_checked_f32",
       "_source_file": "channel_scale_rows_checked_f32.json"
+    },
+    {
+      "id": "channel_time_transpose_f32_checked",
+      "op": "layout_transform",
+      "operation_interface": "layout.channel_time_transpose.fp32.v1",
+      "variant": "checked_fp32_copy",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "C*W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "channels",
+        "rows",
+        "width"
+      ],
+      "impl": {
+        "function": "channel_time_transpose_f32_checked",
+        "c_declaration": "int channel_time_transpose_f32_checked(const float *input, float *output, size_t channels, size_t rows, size_t width);",
+        "sources": [
+          "src/kernels/strided_unary_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron_asr_streaming_stem.py"
+        ]
+      },
+      "name": "channel_time_transpose_f32_checked",
+      "_source_file": "channel_time_transpose_f32_checked.json"
     },
     {
       "id": "ck_attention_project_head_major_quant",
@@ -93420,6 +93523,145 @@
       "notes": "Mean cross entropy over the active prefix of each fixed-width row. Targets are local option columns. Suffix logits are ignored and suffix gradients are exactly zero. FP64 ordered reductions, FP32 outputs, scratch of groups * columns + 1 floats.",
       "name": "prefix_cross_entropy_checked_f32",
       "_source_file": "prefix_cross_entropy_checked_f32.json"
+    },
+    {
+      "id": "prefix_pad_channel_rows_f32_checked",
+      "op": "layout_transform",
+      "operation_interface": "layout.prefix_pad_channel_rows.fp32.v1",
+      "variant": "checked_fp32_copy",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "rows",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "prefix",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "P",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T+P",
+            "W+L+R"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "channels",
+        "row_count",
+        "prefix_count",
+        "width",
+        "left",
+        "right"
+      ],
+      "impl": {
+        "function": "prefix_pad_channel_rows_f32_checked",
+        "c_declaration": "int prefix_pad_channel_rows_f32_checked(const float *rows, const float *prefix, float *output, size_t channels, size_t row_count, size_t prefix_count, size_t width, size_t left, size_t right);",
+        "sources": [
+          "src/kernels/strided_unary_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "rows",
+            "source": "activation:rows",
+            "cast": "const float*",
+            "ports": [
+              "input:rows"
+            ]
+          },
+          {
+            "name": "prefix",
+            "source": "activation:prefix",
+            "cast": "const float*",
+            "ports": [
+              "input:prefix"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "row_count",
+            "source": "dim:row_count"
+          },
+          {
+            "name": "prefix_count",
+            "source": "dim:prefix_count"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          },
+          {
+            "name": "left",
+            "source": "dim:left"
+          },
+          {
+            "name": "right",
+            "source": "dim:right"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron_asr_streaming_stem.py"
+        ]
+      },
+      "name": "prefix_pad_channel_rows_f32_checked",
+      "_source_file": "prefix_pad_channel_rows_f32_checked.json"
     },
     {
       "id": "prefix_softmax_rows_checked_f32",
