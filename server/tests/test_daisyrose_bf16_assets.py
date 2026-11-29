@@ -1,4 +1,4 @@
-"""Run the pinned DaisyRose acceptance against a configured native endpoint."""
+"""Run pinned dense Qwen acceptance against a configured native endpoint."""
 import json
 import os
 from pathlib import Path
@@ -8,19 +8,23 @@ import sys
 import pytest
 
 
-def test_real_served_daisyrose_bf16(tmp_path):
-    configuration = os.environ.get("CK_DAISYROSE_BF16_ACCEPTANCE")
+@pytest.mark.parametrize(("profile", "variable"), [
+    ("daisyrose", "CK_DAISYROSE_BF16_ACCEPTANCE"),
+    ("arete", "CK_ARETE_BF16_ACCEPTANCE"),
+])
+def test_real_served_dense_qwen_bf16(tmp_path, profile, variable):
+    configuration = os.environ.get(variable)
     if not configuration:
-        pytest.skip("CK_DAISYROSE_BF16_ACCEPTANCE is not configured")
+        pytest.skip(f"{variable} is not configured")
     options = json.loads(Path(configuration).read_text())
     required = {"bundle", "checkpoint", "endpoint", "session-library", "max-abs", "max-rmse"}
     if not required <= options.keys() or options.keys() - (
         required | {"model", "oracle-threads", "oracle-attention"}
     ):
-        pytest.fail("invalid DaisyRose acceptance configuration")
+        pytest.fail(f"invalid {profile} acceptance configuration")
     output = tmp_path / "evidence"
     command = [sys.executable, "-m", "server.daisyrose_bf16_acceptance",
-               "--output-dir", str(output)]
+               "--checkpoint-profile", profile, "--output-dir", str(output)]
     for key, value in options.items():
         command.extend((f"--{key}", str(value)))
     result = subprocess.run(command, check=False)

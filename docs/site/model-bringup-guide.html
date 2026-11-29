@@ -1255,6 +1255,16 @@
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <h3 id="dsl-ad-hoc-code-check">Review the DSL ad hoc code check</h3>
+  <p>Open the PR job summary to see which compiler, model host, kernel and test files changed.
+  Run <code>python3 scripts/report_bringup_footprint.py origin/main HEAD --json</code> for the file-level counts.
+  When most changes are in a host script, inspect who calls the neural operations during an actual request.</p>
+  <p>The PR job and standard nightly also compile a bounded audio circuit under its original label,
+  Inkling and an unfamiliar family name. They compare provider calls, memory layout and generated C.
+  A standalone C caller exercises rejection and recovery, and a test-only family lookup swaps a provider
+  to verify that the comparison detects it. For a new family, retain a run of its own generated entry
+  and compare its outputs with the pinned reference.</p>
+
   <h2 id="example">2. Choose the example and inventory operations first</h2>
   <p>The tutorial spine is <strong>Qwen2 0.5B Instruct</strong> (<code>hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf</code>) through the current compiler: 24 layers, embed dim 896, 14 query heads with 2 KV heads (GQA), head dim 64, RoPE theta 1000000, SwiGLU MLP with intermediate size 4864, RMSNorm, tied embeddings, per-tensor mixed quantization (Q5_0 / Q8_0 / Q4_K / Q6_K / F32 across 290 tensors). It exercises the real path: circuit <code>version/v8/circuits/qwen2.json</code>, map-owned call ABIs, the region memory planner, generated C, and the native CLI.</p>
   <p>For a new model, your first deliverable is an <strong>operation inventory</strong>, not a <code>.c</code> file. Identify from the model card, config, and tensor list:</p>
@@ -2680,6 +2690,20 @@ prefill 32 tok 49.2 ms | decode 1 tok 24.4 ms</code></pre>
   </svg>
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
+
+  <h3 id="reverse-native-audit">Trace a checked native entry back to its circuit</h3>
+  <p>For a trusted single-entry bundle, supply the build identity hash from its build receipt.
+  The audit checks the declared operation sequence against call IR, provider maps and the calls
+  parsed from generated C by Clang. It verifies the library hash and embedded identity.</p>
+  <pre class="mb-code">python3 version/v8/scripts/audit_checked_entry_v8.py "$bundle" --identity-sha256 "$pin"
+python3 version/v8/scripts/replay_checked_entry_v8.py "$bundle" --identity-sha256 "$pin" &#92;
+  --arena input-arena.bin --expect output reference-output.bin --output replay-report</pre>
+  <p>The replay runs a two-argument arena entry in a read-only Linux root containing the probe,
+  generated library, loader and permitted C libraries. It checks raw output bytes and retains
+  the process trace and receipt. The nightly fixtures exercise Inkling projections, Drama frame
+  feedback and the BF16 projection used for DaisyRose diagnosis. Multi-entry graphs, fusions
+  and whole-model request loops require separate coverage. A component pass leaves serving,
+  REPL and full-request execution untested.</p>
 
   <h2 id="regression">14. Register regression coverage</h2>
   <p>A bring-up is done when its evidence is <em>registered</em>: wired into targets another engineer (and CI) can run. All targets below were confirmed present in the <code>Makefile</code> at the stated revision (read from source; only the doc-policy subset was executed for this page) <span class="tag tag-source">source-verified</span>:</p>
