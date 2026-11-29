@@ -100,6 +100,25 @@ int ck_indexed_cosine_rows_f32(const float *left,size_t left_elements,
     }
     return publish(output,scratch,rows);
 }
+int ck_indexed_scaled_dot_rows_f32(const float *left, size_t left_elements,
+    const float *right, size_t right_elements, const int32_t *indices, size_t indices_elements,
+    float *output, size_t output_elements, float *scratch, size_t scratch_elements,
+    size_t groups, size_t rows, size_t channels, float scale) {
+    if (!isfinite(scale) || !pair_check(left, left_elements, right, right_elements,
+        indices, indices_elements, output, output_elements, scratch, scratch_elements,
+        groups, rows, channels, rows)) return -1;
+    for (size_t row = 0; row < rows; ++row) {
+        const float *query = left + (size_t)indices[row] * channels;
+        const float *key = right + row * channels;
+        double sum = 0.0;
+        for (size_t channel = 0; channel < channels; ++channel)
+            sum += (double)query[channel] * key[channel];
+        if (!isfinite(sum) || fabs(sum) > FLT_MAX) return -1;
+        scratch[row] = (float)sum * scale;
+    }
+    return publish(output, scratch, rows);
+}
+
 static int scalar_check(const float *input,size_t in,float *output,size_t on) {
     return region(input,in)&&region(output,on)&&!overlap(input,in,output,on)&&isfinite(input[0]);
 }
