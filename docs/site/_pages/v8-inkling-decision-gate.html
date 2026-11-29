@@ -25,3 +25,16 @@ projection widths.</p>
 The decision checkpoint still needs native backbone output,
 loop-conditioned adapters, the halting policy, and final decision
 scores before it can answer a fresh request.</p>
+
+<h2>Final joint-schema scores</h2>
+<p>A second generated entry accepts the decision row, option rows, and
+caller-supplied evidence rows for one question. It executes the
+published cross-attention, option self-attention, residual SiLU network
+and biased pointer. Weight preparation splits packed PyTorch Q/K/V
+tensors into the mapped projection weights.</p>
+<p>For the two- and three-option published-weight tests, the maximum
+absolute difference from the publisher’s PyTorch final scores was
+7.16e-7. The tests permute options, reject an out-of-bounds span and
+verify that a valid repeat reproduces the initial scores. Backbone
+execution, generation of the evidence rows, the halting policy, and
+calibration still need connected request coverage.</p>
