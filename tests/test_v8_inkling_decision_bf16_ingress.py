@@ -393,6 +393,9 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
     view("ids", np.int32)[:] = token_ids
     for port in ("k", "v"):
         view(port + "_history").fill(0)
+    expert_ingress = "expert_input" in graph["activation_buffers"]
+    if expert_ingress:
+        view("attention_history").fill(0)
     assert run(arena, len(arena)) == 0
 
     def bf16(name):
@@ -454,7 +457,41 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
     context = reference_attention(q, kv["k"], kv["v"], rel, projected["sink"])
     gate = F.linear(x, weights["gate_proj.weight"])
     compare("attention_context", context, "connected")
-    compare("attention_output", F.linear(gated(context, gate), weights["out_proj.weight"]), "connected")
+    expected_attention = F.linear(gated(context, gate), weights["out_proj.weight"])
+    compare("attention_output", expected_attention, "connected")
+    if expert_ingress:
+        def conv(attention_output):
+            filters = weights["attn_sconv.weight"]
+            wide = attention_output.float()
+            padded = F.pad(wide.T[None].contiguous(), (filters.shape[1] - 1, 0))
+            value = F.conv1d(padded, filters[:, None, :], groups=filters.shape[0])[0].T
+            return ((value + wide) / sqrt(filters.shape[1] + 1)).bfloat16()
+
+        def mix(state, residual):
+            bank = torch.stack((state.float(), residual.float()), dim=1)
+            bank = bank * torch.rsqrt(bank.square().mean(-1, keepdim=True) + 1e-6)
+            logits = (bank @ weights["ffn_res_query.weight"]) / sqrt(bank.shape[-1])
+            return (torch.softmax(logits, dim=1).unsqueeze(-1) * bank).sum(dim=1)
+
+        compare("attention_conv", conv(bf16("attention_output")), "same input")
+        torch.testing.assert_close(
+            torch.from_numpy(view("expert_depth_mix").copy()), mix(bf16("embedded"), bf16("attention_conv")),
+            atol=2e-6, rtol=1e-5,
+        )
+        same_input = reference_norm(torch, torch.from_numpy(view("expert_depth_mix").copy()), weights["ffn_norm.weight"])
+        compare("expert_input", same_input, "same input")
+        expected_embedding = reference_norm(
+            torch, weights["embed.weight"][token_ids.tolist()], weights["embed_norm.weight"],
+        )
+        expected_mix = mix(expected_embedding, conv(expected_attention))
+        compare("expert_input", reference_norm(torch, expected_mix, weights["ffn_norm.weight"]), "connected")
+        history = view("attention_history").copy()
+        output = view("expert_input", np.uint16).copy()
+        ids = view("ids", np.int32)
+        ids[-1] = config["vocab_size"]
+        assert run(arena, len(arena)) != 0
+        np.testing.assert_array_equal(view("attention_history"), history)
+        np.testing.assert_array_equal(view("expert_input", np.uint16), output)
 
     if check_provider:
         provider = library.ck_gqa_relative_sink_checked_bf16
@@ -487,10 +524,13 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
         np.testing.assert_array_equal(output, snapshot)
 
 
-def test_generated_bf16_relative_context(tmp_path):
+@pytest.mark.parametrize("expert_ingress", [False, True], ids=["attention", "expert_ingress"])
+def test_generated_bf16_relative_context(tmp_path, expert_ingress):
     torch = pytest.importorskip("torch")
-    from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit
+    from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit as attention
+    from version.v8.decision.build_inkling_decision_bf16_expert_ingress import build_circuit as expert
 
+    build_circuit = expert if expert_ingress else attention
     caps = (2.0, 1.2, 2.0)
     graph, config, schema = build_circuit(
         4, vocabulary=17, width=12, heads=4, kv_heads=2, head_dim=6, relative_dim=3, band=2, window=3,
@@ -502,13 +542,12 @@ def test_generated_bf16_relative_context(tmp_path):
     check_attention(tmp_path, graph, config, schema, weights, np.array([2, 16, 0, 2], np.int32), window=3, caps=caps, check_provider=True)
 
 
-def test_released_bf16_relative_context(tmp_path, released_kv):
+@pytest.fixture(scope="module")
+def released_projected_attention(released_kv):
     torch = pytest.importorskip("torch")
     from safetensors import safe_open
-    from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit
 
     token_ids, kv_weights = released_kv
-    graph, config, schema = build_circuit(len(token_ids))
     weights = dict(kv_weights)
     fields = {
         "gate_proj.weight": ("gate_attn.weight", "8598a89a1d5f8b104eb067e4f9792d8142e5fe3648b5245d3804d86b5b68297b"),
@@ -521,5 +560,35 @@ def test_released_bf16_relative_context(tmp_path, released_kv):
             assert value.dtype == torch.bfloat16
             assert hashlib.sha256(value.view(torch.uint16).numpy().tobytes()).hexdigest() == digest
             weights[name] = value
+    return token_ids, weights
+
+
+@pytest.mark.parametrize("expert_ingress", [False, True], ids=["attention", "expert_ingress"])
+def test_released_bf16_relative_context(tmp_path, released_projected_attention, expert_ingress):
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+    from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit as attention
+    from version.v8.decision.build_inkling_decision_bf16_expert_ingress import build_circuit as expert
+
+    token_ids, supplied = released_projected_attention
+    weights = dict(supplied)
+    if expert_ingress:
+        fields = {
+            "attn_sconv.weight": ("layers.0.attn_sconv.weight",
+                                  "513161b1ddd2282b5ba8967c77fe1c82b4ec773f4527f4066170f40fcf2f743b"),
+            "ffn_res_query.weight": ("attn_res.mlp_queries.0",
+                                     "7f4392eb141f29ae6b65d7cdb109f7ffae9e002573e8a284724fab71c5374797"),
+            "ffn_norm.weight": ("layers.0.mlp_norm.weight",
+                                "261d28e3e735c955534083e820d3eb4d070ad1dd053f29379d82a626bbd88fbd"),
+        }
+        root = Path(os.environ["CK_INKLING_DECISION_CHECKPOINT"])
+        with safe_open(root / "model-00001-of-00013.safetensors", framework="pt", device="cpu") as store:
+            for name, (field, digest) in fields.items():
+                value = store.get_tensor(field)
+                stored = value.view(torch.uint16) if name == "ffn_norm.weight" else value
+                assert hashlib.sha256(stored.numpy().tobytes()).hexdigest() == digest
+                weights[name] = value.squeeze(1) if name == "attn_sconv.weight" else value.float()
+    build_circuit = expert if expert_ingress else attention
+    graph, config, schema = build_circuit(len(token_ids))
     check_attention(tmp_path, graph, config, schema, weights, token_ids, window=1024,
                     caps=(22.627416997969522, 8.0, 22.627416997969522))

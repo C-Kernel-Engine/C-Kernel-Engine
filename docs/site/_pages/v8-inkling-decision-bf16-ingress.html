@@ -72,3 +72,17 @@ invalid position, and rejected aliased or nonfinite inputs.</p>
 <p>This is the full attention sublayer for a bounded fresh prefill.
 The post-attention convolution, residual and experts, and persistent
 attention positions remain separate milestones.</p>
+<h2>Connect layer-zero attention to the expert inputs</h2>
+<p>The checked circuit applies the post-attention causal depthwise
+convolution, keeping its history in the arena. It rounds the
+convolution output to BF16, widens that residual and the normalized
+embedding rows, and mixes them with the learned depth-residual
+query. The MLP input RMS normalization works in FP32 before the
+circuit rounds to BF16 for the experts.</p>
+<p>On the same 19-token Ryzen replay, the convolution was bit-identical
+to PyTorch on identical inputs. The maximum absolute difference at
+the expert input was 0.00390625 for both the isolated and connected
+comparisons, within the tested tolerance of 0.002 absolute and
+0.016 relative. An invalid token preserved the previous expert input
+and convolution history. Expert routing, expert execution and the
+fixed-loop path to decision logits remain open.</p>
