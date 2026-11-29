@@ -187,3 +187,14 @@ accumulation/requantization semantics and portable fallback. Compare
 packing cost, cycles, cache traffic and output bytes independently
 from the connected OCR task. Evaluate blocked FP32 detector convolution
 separately.
+
+The first private, fixed-shape VNNI prototype on that same synthetic
+head fixture measured 53.46 us for the packed dot product plus native
+requantization, versus 256.58 us for CKE's FP32 convolution alone and
+37.35 us for ORT's quantized operator. Packing and session setup were
+outside the timed region. All 101,376 accumulators matched an
+independent int64 reference and all 101,376 U8 output bytes matched
+ORT. The padded weight panel occupied 153,600 bytes versus 608,256
+bytes for the FP32 weight matrix, before scales, bias and alignment.
+This is evidence for the quantized provider design, not a shipped
+provider or an end-to-end speedup.
