@@ -1257,6 +1257,16 @@
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <h3 id="dsl-ad-hoc-code-check">Review the DSL ad hoc code check</h3>
+  <p>Open the PR job summary to see which compiler, model host, kernel and test files changed.
+  Run <code>python3 scripts/report_bringup_footprint.py origin/main HEAD --json</code> for the file-level counts.
+  When most changes are in a host script, inspect who calls the neural operations during an actual request.</p>
+  <p>The PR job and standard nightly also compile a bounded audio circuit under its original label,
+  Inkling and an unfamiliar family name. They compare provider calls, memory layout and generated C.
+  A standalone C caller exercises rejection and recovery, and a test-only family lookup swaps a provider
+  to verify that the comparison detects it. For a new family, retain a run of its own generated entry
+  and compare its outputs with the pinned reference.</p>
+
   <h2 id="example">2. Choose the example and inventory operations first</h2>
   <p>The tutorial spine is <strong>Qwen2 0.5B Instruct</strong> (<code>hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf</code>) through the current compiler: 24 layers, embed dim 896, 14 query heads with 2 KV heads (GQA), head dim 64, RoPE theta 1000000, SwiGLU MLP with intermediate size 4864, RMSNorm, tied embeddings, per-tensor mixed quantization (Q5_0 / Q8_0 / Q4_K / Q6_K / F32 across 290 tensors). It exercises the real path: circuit <code>version/v8/circuits/qwen2.json</code>, map-owned call ABIs, the region memory planner, generated C, and the native CLI.</p>
   <p>For a new model, your first deliverable is an <strong>operation inventory</strong>, not a <code>.c</code> file. Identify from the model card, config, and tensor list:</p>
@@ -2851,6 +2861,28 @@ python -m pytest -q tests/test_v8_drama3_bf16_codebook_frame.py \
      The run establishes single-prompt synthesis. Published sampler parity,
      full-model checkpoint parity and a packaged speech session remain separate
      acceptance gates.</p>
+  <p>The generated-C harness accepts multiple plain-text requests on one loaded
+     text backbone and tower. Supply the pinned Fish checkpoint including
+     <code>codec.pth</code>, the compiled backbone directory, and the converted
+     weights directory. The harness verifies the source files it opens, uses
+     generated entries for the neural computation and writes one WAV and JSON
+     receipt per completed request.</p>
+  <pre><code>CK_BUMP_FORCE_MIXED=1 python -m version.v8.tts.drama3_native_harness \
+  --checkpoint /path/to/drama3 --bundle /path/to/generated-backbone \
+  --weights /path/to/bump --output /tmp/drama3-acceptance \
+  --text 'Hello, CKE.' --text 'Test complete.' --text 'Hello, CKE.' \
+  --max-frames 2</code></pre>
+  <p>A frame budget of two is a short length-stop test. Use a budget of 96 to
+     exercise natural termination on the pinned phrase. The harness prepares
+     the prompt-prefill and codec arenas for each request geometry. Its
+     synchronous cancellation callback is polled at generated-entry boundaries.
+     Cancellation suppresses WAV publication, and a subsequent request resets
+     decoder and tower state. A long codec call can delay cancellation.</p>
+  <p>On Ryzen, the 26, 24, and 26 token requests produced two frames each.
+     The first and third WAVs were byte-identical. In a separate run, the
+     same session rejected invalid requests, stopped after one generated
+     frame, and recovered to the exact 41-frame EOS WAV from the earlier
+     diagnostic.</p>
 
   <h2 id="xray-diagnosis">11. Diagnose divergence with X-Ray</h2>
   <p>When parity fails, do not poke at tolerances. Walk the decision tree &mdash; each branch names an owner, and the fix lands in that owner's artifact (see <a href="xray.html">the X-Ray page</a> for the full evidence model and capture-neutrality gates):</p>
@@ -3384,7 +3416,7 @@ prefill 32 tok 49.2 ms | decode 1 tok 24.4 ms</code></pre>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-11-28</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-11-29</p>
             </div>
         </div>
     </footer>

@@ -107,12 +107,13 @@ var NAVTREEINDEX7 =
 "ckernel__counter__gaussian_8h.html#ae2d01d02ec331925c00c40dcf3fb0394":[2,0,0,40,2],
 "ckernel__counter__gaussian_8h_source.html":[2,0,0,40],
 "ckernel__decision__tensor__ops_8h.html":[2,0,0,41],
-"ckernel__decision__tensor__ops_8h.html#a5d28199a889d048ce31328685d05ad60":[2,0,0,41,5],
+"ckernel__decision__tensor__ops_8h.html#a59f9aa13d71ceace58a948de0aa27cf4":[2,0,0,41,3],
+"ckernel__decision__tensor__ops_8h.html#a5d28199a889d048ce31328685d05ad60":[2,0,0,41,6],
 "ckernel__decision__tensor__ops_8h.html#a673293001b30ba095a5acc905f894e0d":[2,0,0,41,1],
 "ckernel__decision__tensor__ops_8h.html#acef7afdc810e552b8db9b72376d47f65":[2,0,0,41,0],
 "ckernel__decision__tensor__ops_8h.html#ad54110afe68eb87625181e28f5028121":[2,0,0,41,2],
-"ckernel__decision__tensor__ops_8h.html#af08f0da6cc76dfed95eff72241237d43":[2,0,0,41,4],
-"ckernel__decision__tensor__ops_8h.html#affb329750038230c55de6f165fd2012f":[2,0,0,41,3],
+"ckernel__decision__tensor__ops_8h.html#af08f0da6cc76dfed95eff72241237d43":[2,0,0,41,5],
+"ckernel__decision__tensor__ops_8h.html#affb329750038230c55de6f165fd2012f":[2,0,0,41,4],
 "ckernel__decision__tensor__ops_8h_source.html":[2,0,0,41],
 "ckernel__dtype_8h.html":[2,0,0,42],
 "ckernel__dtype_8h.html#a0e5614fcb460431bcfe32523119798b6":[2,0,0,42,8],
@@ -248,6 +249,5 @@ var NAVTREEINDEX7 =
 "ckernel__engine_8h.html#a2add3b1c15de896ef320b2628a43588f":[2,0,0,44,502],
 "ckernel__engine_8h.html#a2ae3bbf03cebc529c1e7962a7dba2568":[2,0,0,44,326],
 "ckernel__engine_8h.html#a2b1547061dcc5662b76ef3a1a84b5736":[2,0,0,44,628],
-"ckernel__engine_8h.html#a2b48c2a890de67e5830bc4239e01bd13":[2,0,0,44,144],
-"ckernel__engine_8h.html#a2b937b86e89e160c33702ec28b63ff53":[2,0,0,44,95]
+"ckernel__engine_8h.html#a2b48c2a890de67e5830bc4239e01bd13":[2,0,0,44,144]
 };

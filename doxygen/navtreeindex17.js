@@ -1,5 +1,7 @@
 var NAVTREEINDEX17 =
 {
+"gemv__omp_8h.html":[2,0,1,1,102],
+"gemv__omp_8h.html#a38918b47e39c93d7fc058a0f0d439ebf":[2,0,1,1,102,0],
 "gemv__omp_8h.html#a94b6079b432e628c11aeba41566465f3":[2,0,1,1,102,1],
 "gemv__omp_8h.html#a96750f2ef3af257cb96144deac95ba27":[2,0,1,1,102,2],
 "gemv__omp_8h_source.html":[2,0,1,1,102],
@@ -143,6 +145,8 @@ var NAVTREEINDEX17 =
 "gqa__relative__sink__checked_8c_source.html":[2,0,1,1,104],
 "grouped__cross__entropy_8c.html":[2,0,1,1,105],
 "grouped__cross__entropy_8c.html#a48163d090223ebf153ff61d31820c2e8":[2,0,1,1,105,0],
+"grouped__cross__entropy_8c.html#a74328015a807674412b593aec9f33d8f":[2,0,1,1,105,1],
+"grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7":[2,0,1,1,105,2],
 "grouped__cross__entropy_8c_source.html":[2,0,1,1,105],
 "grouped__weighted__rows_8c.html":[2,0,1,1,106],
 "grouped__weighted__rows_8c.html#a43a2bce256149887d9ed75bace12e37b":[2,0,1,1,106,2],
@@ -245,9 +249,5 @@ var NAVTREEINDEX17 =
 "hyper__connection__kernels_8c.html#af6ff1e0af1098365392123549dbd762c":[2,0,1,1,110,11],
 "hyper__connection__kernels_8c.html#afac10cd3b8fd76b0abe4d3dc71fe7982":[2,0,1,1,110,4],
 "hyper__connection__kernels_8c_source.html":[2,0,1,1,110],
-"include_2data__structures_2tries_2trie_8h.html":[2,0,0,0,0,0],
-"include_2data__structures_2tries_2trie_8h.html#a142d7df0376883bfddd8c48f008ecdcf":[2,0,0,0,0,0,3],
-"include_2data__structures_2tries_2trie_8h.html#a245a64683ba5bb40cdffa0c4a6de6980":[2,0,0,0,0,0,2],
-"include_2data__structures_2tries_2trie_8h.html#a77957858c36d4cf9efea8049948f7df3":[2,0,0,0,0,0,4],
-"include_2data__structures_2tries_2trie_8h.html#a7b254dc2cd5611e6eee69114e479266d":[2,0,0,0,0,0,7]
+"include_2data__structures_2tries_2trie_8h.html":[2,0,0,0,0,0]
 };

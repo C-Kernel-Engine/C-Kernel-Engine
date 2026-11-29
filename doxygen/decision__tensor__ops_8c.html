@@ -140,6 +140,7 @@ Functions</h2></td></tr>
 <tr class="memitem:acef7afdc810e552b8db9b72376d47f65" id="r_acef7afdc810e552b8db9b72376d47f65"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acef7afdc810e552b8db9b72376d47f65">ck_broadcast_add_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t rows, size_t channels)</td></tr>
 <tr class="memitem:a673293001b30ba095a5acc905f894e0d" id="r_a673293001b30ba095a5acc905f894e0d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a673293001b30ba095a5acc905f894e0d">ck_indexed_cosine_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels, float epsilon)</td></tr>
 <tr class="memitem:ad54110afe68eb87625181e28f5028121" id="r_ad54110afe68eb87625181e28f5028121"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad54110afe68eb87625181e28f5028121">ck_indexed_pair_features_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels)</td></tr>
+<tr class="memitem:a59f9aa13d71ceace58a948de0aa27cf4" id="r_a59f9aa13d71ceace58a948de0aa27cf4"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a59f9aa13d71ceace58a948de0aa27cf4">ck_prefix_softmax_rows_f32</a> (const float *logits, size_t logits_elements, const int32_t *counts, size_t count_elements, float *output, size_t output_elements, size_t rows, size_t columns)</td></tr>
 <tr class="memitem:affb329750038230c55de6f165fd2012f" id="r_affb329750038230c55de6f165fd2012f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#affb329750038230c55de6f165fd2012f">ck_scalar_exp_clamped_f32</a> (const float *input, size_t input_elements, float *output, size_t output_elements, float maximum)</td></tr>
 <tr class="memitem:af08f0da6cc76dfed95eff72241237d43" id="r_af08f0da6cc76dfed95eff72241237d43"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af08f0da6cc76dfed95eff72241237d43">ck_scalar_sigmoid_f32</a> (const float *input, size_t input_elements, float *output, size_t output_elements)</td></tr>
 <tr class="memitem:a5d28199a889d048ce31328685d05ad60" id="r_a5d28199a889d048ce31328685d05ad60"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5d28199a889d048ce31328685d05ad60">ck_scale_vector_f32</a> (const float *input, size_t input_elements, const float *gain, size_t gain_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t rows)</td></tr>
@@ -184,7 +185,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   32</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   33</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00038">ck_broadcast_add_rows_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00120">ck_scale_vector_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00049">pair_check()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00034">publish()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00038">ck_broadcast_add_rows_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00131">ck_prefix_softmax_rows_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00120">ck_scale_vector_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00049">pair_check()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00034">publish()</a>.</p>
 
 </div>
 </div>
@@ -548,6 +549,94 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a59f9aa13d71ceace58a948de0aa27cf4" name="a59f9aa13d71ceace58a948de0aa27cf4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a59f9aa13d71ceace58a948de0aa27cf4">&#9670;&#160;</a></span>ck_prefix_softmax_rows_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_prefix_softmax_rows_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>counts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>count_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="decision__tensor__ops_8c_source.html#l00131">131</a> of file <a class="el" href="decision__tensor__ops_8c_source.html">decision_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  133</span>                                 {</div>
+<div class="line"><span class="lineno">  134</span>    <span class="keywordtype">size_t</span> used;</div>
+<div class="line"><span class="lineno">  135</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aaa1d4d4573618cbb76f8ae1bedb1b889">product</a>(rows, columns, &amp;used) || logits_elements &lt; used ||</div>
+<div class="line"><span class="lineno">  136</span>        output_elements &lt; used || count_elements &lt; rows ||</div>
+<div class="line"><span class="lineno">  137</span>        !<a class="code hl_function" href="#a958ae5ec70dedb28b7f30716bd875a9e">region</a>(logits, logits_elements) || !<a class="code hl_function" href="#a958ae5ec70dedb28b7f30716bd875a9e">region</a>(counts, count_elements) ||</div>
+<div class="line"><span class="lineno">  138</span>        !<a class="code hl_function" href="#a958ae5ec70dedb28b7f30716bd875a9e">region</a>(output, output_elements) ||</div>
+<div class="line"><span class="lineno">  139</span>        <a class="code hl_function" href="#a455abd42d7d4b5a968634525610bdb7b">overlap</a>(output, output_elements, logits, logits_elements) ||</div>
+<div class="line"><span class="lineno">  140</span>        <a class="code hl_function" href="#a455abd42d7d4b5a968634525610bdb7b">overlap</a>(output, output_elements, counts, count_elements)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  141</span> </div>
+<div class="line"><span class="lineno">  142</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  143</span>        int32_t depth = counts[row];</div>
+<div class="line"><span class="lineno">  144</span>        <span class="keywordflow">if</span> (depth &lt; 1 || (<span class="keywordtype">size_t</span>)depth &gt; columns ||</div>
+<div class="line"><span class="lineno">  145</span>            !<a class="code hl_function" href="#ac54e22c982f2c3d280146c79b734fd42">all_finite</a>(logits + row * columns, (<span class="keywordtype">size_t</span>)depth)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  146</span>    }</div>
+<div class="line"><span class="lineno">  147</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  148</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *scores = logits + row * columns;</div>
+<div class="line"><span class="lineno">  149</span>        <span class="keywordtype">float</span> *probabilities = output + row * columns;</div>
+<div class="line"><span class="lineno">  150</span>        <span class="keywordtype">size_t</span> depth = (size_t)counts[row];</div>
+<div class="line"><span class="lineno">  151</span>        <span class="keywordtype">float</span> maximum = scores[0];</div>
+<div class="line"><span class="lineno">  152</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> column = 1; column &lt; depth; ++column)</div>
+<div class="line"><span class="lineno">  153</span>            <span class="keywordflow">if</span> (scores[column] &gt; maximum) maximum = scores[column];</div>
+<div class="line"><span class="lineno">  154</span>        <span class="keywordtype">double</span> denominator = 0.0;</div>
+<div class="line"><span class="lineno">  155</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> column = 0; column &lt; depth; ++column) {</div>
+<div class="line"><span class="lineno">  156</span>            probabilities[column] = (float)exp((<span class="keywordtype">double</span>)scores[column] - maximum);</div>
+<div class="line"><span class="lineno">  157</span>            denominator += probabilities[column];</div>
+<div class="line"><span class="lineno">  158</span>        }</div>
+<div class="line"><span class="lineno">  159</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> column = 0; column &lt; depth; ++column)</div>
+<div class="line"><span class="lineno">  160</span>            probabilities[column] = (<span class="keywordtype">float</span>)(probabilities[column] / denominator);</div>
+<div class="line"><span class="lineno">  161</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> column = depth; column &lt; columns; ++column)</div>
+<div class="line"><span class="lineno">  162</span>            probabilities[column] = 0.0f;</div>
+<div class="line"><span class="lineno">  163</span>    }</div>
+<div class="line"><span class="lineno">  164</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  165</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="decision__tensor__ops_8c_source.html#l00030">all_finite()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00011">overlap()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00015">product()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00007">region()</a>.</p>
+
+</div>
+</div>
 <a id="affb329750038230c55de6f165fd2012f" name="affb329750038230c55de6f165fd2012f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#affb329750038230c55de6f165fd2012f">&#9670;&#160;</a></span>ck_scalar_exp_clamped_f32()</h2>
 
@@ -747,7 +836,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   13</span>           (uintptr_t)b &lt; (uintptr_t)a + n * 4;</div>
 <div class="line"><span class="lineno">   14</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="audio__istft__mag__phase_8c_source.html#l00050">audio_istft_mag_phase_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00103">scalar_check()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="audio__istft__mag__phase_8c_source.html#l00050">audio_istft_mag_phase_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00131">ck_prefix_softmax_rows_f32()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00103">scalar_check()</a>.</p>
 
 </div>
 </div>
@@ -893,7 +982,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   17</span>    *n = a * b; <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   18</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00038">ck_broadcast_add_rows_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00060">ck_indexed_pair_features_f32()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00049">pair_check()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00038">ck_broadcast_add_rows_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00060">ck_indexed_pair_features_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00131">ck_prefix_softmax_rows_f32()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00049">pair_check()</a>.</p>
 
 </div>
 </div>
@@ -974,7 +1063,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">    9</span>           (uintptr_t)p &lt;= UINTPTR_MAX - n * 4;</div>
 <div class="line"><span class="lineno">   10</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00176">ck_generate_diffusion_block()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00224">ck_generate_seeded_diffusion()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00124">encode_clean()</a>, <a class="el" href="checked__diffusion__schedule_8c_source.html#l00018">region_valid()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00103">scalar_check()</a>, and <a class="el" href="checked__diffusion__session_8c_source.html#l00048">valid_session()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00176">ck_generate_diffusion_block()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00224">ck_generate_seeded_diffusion()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00131">ck_prefix_softmax_rows_f32()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00124">encode_clean()</a>, <a class="el" href="checked__diffusion__schedule_8c_source.html#l00018">region_valid()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00103">scalar_check()</a>, and <a class="el" href="checked__diffusion__session_8c_source.html#l00048">valid_session()</a>.</p>
 
 </div>
 </div>

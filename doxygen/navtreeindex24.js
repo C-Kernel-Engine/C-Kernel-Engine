@@ -1,5 +1,9 @@
 var NAVTREEINDEX24 =
 {
+"structCKModelConfig.html#ab9893d601d7e6c7b03e255fe83b4dab7":[1,0,70,19],
+"structCKModelConfig.html#ad2b6c5944307859fe26f4d915d089027":[1,0,70,18],
+"structCKModelConfig.html#add8cceba6c14fd375e8e6b4320e9df98":[1,0,70,13],
+"structCKModelConfig.html#ae7ab37061b5249887af28ef7eb481377":[1,0,70,15],
 "structCKModelConfig.html#afd04ffe4db48600b90f32904c49d73af":[1,0,70,4],
 "structCKModelRuntimeDescriptorV8.html":[1,0,71],
 "structCKModelRuntimeDescriptorV8.html#a091b5afa9a16fa6614aabe006ce8ebe8":[1,0,71,9],
@@ -245,9 +249,5 @@ var NAVTREEINDEX24 =
 "structCPUInfo.html#aaf14c11cad59d839d69e7fa7e367dd05":[1,0,92,41],
 "structCPUInfo.html#ac02376e5e445112e00ec31ff39f0bd17":[1,0,92,11],
 "structCPUInfo.html#ac41947b54c3a9b315338aee3113b5714":[1,0,92,3],
-"structCPUInfo.html#ac60a906dc4aaa71a6ca5453d6628fa2e":[1,0,92,23],
-"structCPUInfo.html#acb466a15f99116d3c9b88f2d35be4b93":[1,0,92,22],
-"structCPUInfo.html#accaf39347e29f639b10e0d99825a0ca5":[1,0,92,29],
-"structCPUInfo.html#acfedda3a3d92c0fd6dde00f5757fdf92":[1,0,92,0],
-"structCPUInfo.html#ad3efc23f84451ced9b6085cb036ceb7d":[1,0,92,25]
+"structCPUInfo.html#ac60a906dc4aaa71a6ca5453d6628fa2e":[1,0,92,23]
 };
