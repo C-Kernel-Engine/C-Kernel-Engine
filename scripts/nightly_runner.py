@@ -1130,6 +1130,7 @@ TEST_SUITES = {
         "Generated Embedded Entry and Declared Visual Layer Output", "inference",
         ROOT / "tests" / "test_v8_codegen_bridge.py",
         unittest_targets=("tests.test_v8_codegen_bridge.EmbeddedEntryContractTests",
+                          "tests.test_v8_codegen_bridge.V8CodegenBridgeTests.test_generated_visual_position_policy_is_exported_from_the_contract",
                           "tests.test_v8_codegen_bridge.V8CodegenBridgeTests.test_qwen3vl_decoder_codegen_without_prefill_layout_keeps_prefill_bridge_api"),
     ),
     "generated_composition_training": TestSuite(
@@ -2388,6 +2389,11 @@ TEST_SUITES = {
         "inference",
         ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
+    ),
+    "v8_visual_session": TestSuite(
+        "Native Visual Session Geometry and Lifecycle",
+        "inference", ROOT / "server" / "tests" / "test_visual_session.py",
+        timeout_sec=240, pytest=True,
     ),
     "v8_hidden_export_extents": TestSuite(
         "Generated Hidden Export Extents",
