@@ -328,3 +328,33 @@ CKE currently runs planar convolutions and separate activation passes.
 This evidence prioritizes blocked layout and fusion experiments over
 another vector-width change; it does not attribute the entire gap to
 any one operator.
+
+## Channel-contiguous detector and fused activations
+
+Add `--detector-channel-layout` to opt in. The graph keeps the planar
+RGB-to-gray ingress, then uses FP32 position-major activations and
+reduction-major packed weights. The 27 single-consumer convolution/ReLU
+edges are fused without changing FMA order or negative-zero behavior.
+Resize and concat use matching HWC maps. The generic checked add keeps
+two-pass rejection-before-write and vectorizes both passes on AVX-512.
+The original detector path remains buildable without the flag.
+
+Eight physical Ryzen cores with 40 warmed runs per process, alternating
+baseline and candidate, at matched recognition widths:
+
+| Image | Planar CKE | HWC CKE + vector add | ORT |
+| --- | ---: | ---: | ---: |
+| Receipt | 16.75-16.77 ms | 11.86-11.87 ms | 9.26-9.42 ms |
+| Cheque | 15.25-15.26 ms | 10.25-10.36 ms | 7.58-7.60 ms |
+
+The HWC layout and ReLU fusion alone brought detector time from about
+7.7 to 4.4 ms. Its follow-up sampled profile attributed 14.4% of cycles
+to checked addition. Vectorizing residual adds reduced detector time
+to 3.05-3.11 ms; the matched ORT detector remains around 1.4-1.5 ms.
+Detector workspace fell from 110,333,052 to 79,645,820 bytes; stored
+detector parameters stayed at 329,284 bytes. The final detector and used
+CTC confidence tensors match the previous CKE build byte-for-byte, with
+matching boxes, IDs and text in an A/B/A request sequence. Both engines
+pass all 12 expected facts. Prior ORT confidence differences are unchanged.
+These two fixtures meet a 1.5x latency target, not full timing parity
+or general accuracy certification.

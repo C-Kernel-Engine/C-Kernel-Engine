@@ -1,0 +1,178 @@
+#include "checked_float_buffer.h"
+#include "checked_parallel.h"
+#include <float.h>
+#include <stdatomic.h>
+#include <string.h>
+
+#if defined(__AVX512F__)
+#include <immintrin.h>
+#endif
+
+struct image_conv {
+    const float *input, *weight, *bias;
+    float *output;
+    size_t ih, iw, ic, ow, oc, kh, kw, sy, sx, py, px;
+    int relu;
+    atomic_int failed;
+};
+
+static inline float finish(float x, int relu, int *bad)
+{
+    if (!relu) return x;
+    *bad |= !isfinite(x);
+    return x < 0.0f ? -0.0f : x;
+}
+
+#if defined(__AVX512F__)
+static inline void write16(float *dst, __m512 x, __mmask16 valid, int relu, int *bad)
+{
+    if (relu) {
+        const __m512 mag = _mm512_castsi512_ps(_mm512_and_si512(
+            _mm512_castps_si512(x),_mm512_set1_epi32(0x7fffffff)));
+        *bad |= (valid & _mm512_cmp_ps_mask(mag,_mm512_set1_ps(FLT_MAX),_CMP_NLE_UQ)) != 0;
+        x = _mm512_mask_mov_ps(x,_mm512_cmp_ps_mask(x,_mm512_setzero_ps(),_CMP_LT_OQ),
+                               _mm512_set1_ps(-0.0f));
+    }
+    _mm512_mask_storeu_ps(dst,valid,x);
+}
+
+static inline __mmask16 lanes(size_t n)
+{
+    return n >= 16 ? (__mmask16)0xffff : (__mmask16)((1u<<n)-1);
+}
+#endif
+
+static void pointwise(size_t begin, size_t end, void *context)
+{
+    struct image_conv *a = context;
+    int bad = 0;
+    size_t p = begin;
+#if defined(__AVX512F__)
+    for (; end-p >= 4; p += 4) {
+        const float *x = a->input+p*a->ic;
+        float *y = a->output+p*a->oc;
+        size_t c = 0;
+        for (; c < a->oc; c += 16) {
+            const __mmask16 mask = lanes(a->oc-c);
+            const __m512 b = _mm512_maskz_loadu_ps(mask,a->bias+c);
+            __m512 s0=b,s1=b,s2=b,s3=b;
+            for (size_t k = 0; k < a->ic; ++k) {
+                const __m512 w = _mm512_maskz_loadu_ps(mask,a->weight+k*a->oc+c);
+                s0 = _mm512_fmadd_ps(_mm512_set1_ps(x[k]),w,s0);
+                s1 = _mm512_fmadd_ps(_mm512_set1_ps(x[k+a->ic]),w,s1);
+                s2 = _mm512_fmadd_ps(_mm512_set1_ps(x[k+2*a->ic]),w,s2);
+                s3 = _mm512_fmadd_ps(_mm512_set1_ps(x[k+3*a->ic]),w,s3);
+            }
+            write16(y+c,s0,mask,a->relu,&bad);
+            write16(y+c+a->oc,s1,mask,a->relu,&bad);
+            write16(y+c+2*a->oc,s2,mask,a->relu,&bad);
+            write16(y+c+3*a->oc,s3,mask,a->relu,&bad);
+        }
+    }
+#endif
+    for (; p < end; ++p)
+        for (size_t c = 0; c < a->oc; ++c) {
+            float v = a->bias[c];
+            for (size_t k = 0; k < a->ic; ++k)
+                v = fmaf(a->input[p*a->ic+k],a->weight[k*a->oc+c],v);
+            a->output[p*a->oc+c] = finish(v,a->relu,&bad);
+        }
+    if (bad) atomic_store_explicit(&a->failed,1,memory_order_relaxed);
+}
+
+static void spatial(size_t begin, size_t end, void *context)
+{
+    struct image_conv *a = context;
+    int bad = 0;
+    for (size_t p=begin; p < end; ++p) {
+        const int y0=(int)(p/a->ow*a->sy)-(int)a->py, x0=(int)(p%a->ow*a->sx)-(int)a->px;
+        size_t c = 0;
+#if defined(__AVX512F__)
+        for (; c < a->oc; c += 16) {
+            const __mmask16 mask = lanes(a->oc-c);
+            __m512 v = _mm512_maskz_loadu_ps(mask,a->bias+c);
+            for (size_t ky=0; ky<a->kh; ++ky) {
+                const size_t y=(size_t)(y0+(int)ky);
+                if (y >= a->ih) continue;
+                for (size_t kx=0; kx<a->kw; ++kx) {
+                    const size_t x=(size_t)(x0+(int)kx);
+                    if (x >= a->iw) continue;
+                    const float *in = a->input+(y*a->iw+x)*a->ic;
+                    const __m512 value = a->ic==1 ? _mm512_set1_ps(*in) : _mm512_maskz_loadu_ps(mask,in+c);
+                    v = _mm512_fmadd_ps(value,_mm512_maskz_loadu_ps(mask,a->weight+(ky*a->kw+kx)*a->oc+c),v);
+                }
+            }
+            write16(a->output+p*a->oc+c,v,mask,a->relu,&bad);
+        }
+#endif
+        for (; c<a->oc; ++c) {
+            float v=a->bias[c];
+            for(size_t ky=0; ky<a->kh; ++ky) {
+                const size_t y=(size_t)(y0+(int)ky);
+                if(y>=a->ih) continue;
+                for(size_t kx=0; kx<a->kw; ++kx) {
+                    const size_t x=(size_t)(x0+(int)kx);
+                    if(x>=a->iw) continue;
+                    const float in=a->input[(y*a->iw+x)*a->ic+(a->ic==1?0:c)];
+                    v=fmaf(in,a->weight[(ky*a->kw+kx)*a->oc+c],v);
+                }
+            }
+            a->output[p*a->oc+c]=finish(v,a->relu,&bad);
+        }
+    }
+    if(bad) atomic_store_explicit(&a->failed,1,memory_order_relaxed);
+}
+
+int image_conv_hwc_f32(const float *input, const float *weight, const float *bias, float *output,
+    size_t ih,size_t iw,size_t ic,size_t oh,size_t ow,size_t oc,size_t kh,size_t kw,
+    size_t sy,size_t sx,size_t py,size_t px,size_t groups,size_t relu,size_t ni,size_t nw,size_t no)
+{
+    if (!ih || ih>1024 || !iw || iw>1024 || !ic || ic>1024 || !oc || oc>1024 ||
+        !kh || kh>3 || !kw || kw>3 || !sy || sy>2 || !sx || sx>2 || py>1 || px>1 ||
+        relu>1 || ih+2*py<kh || iw+2*px<kw || oh!=(ih+2*py-kh)/sy+1 || ow!=(iw+2*px-kw)/sx+1)
+        return -1;
+    const int pw = kh==1 && kw==1 && sy==1 && sx==1 && py==0 && px==0 && groups==1;
+    if (!pw && !((groups==1 && ic==1) || (groups==ic && ic==oc))) return -1;
+    if (ni != ih*iw*ic || nw != kh*kw*oc*(pw ? ic : 1) || no != oh*ow*oc ||
+        !ck_checked_region(input,ni) || !ck_checked_region(weight,nw) ||
+        !ck_checked_region(bias,oc) || !ck_checked_region(output,no) ||
+        ck_checked_overlap(output,no,input,ni) || ck_checked_overlap(output,no,weight,nw) ||
+        ck_checked_overlap(output,no,bias,oc))
+        return -1;
+    struct image_conv a={input,weight,bias,output,ih,iw,ic,ow,oc,kh,kw,sy,sx,py,px,(int)relu,0};
+    ck_checked_parallel_for(oh*ow,64,pw?pointwise:spatial,&a);
+    /* On failure this graph's private activation arena is not published. */
+    return atomic_load_explicit(&a.failed,memory_order_relaxed) ? -1 : 0;
+}
+
+int image_nearest2x_hwc_f32(const float *input,float *output,size_t h,size_t w,size_t c,size_t ni,size_t no)
+{
+    if (!h || h>1024 || !w || w>1024 || !c || c>1024 || ni!=h*w*c || ni>SIZE_MAX/4 || no!=4*ni ||
+        !ck_checked_region(input,ni) || !ck_checked_region(output,no) ||
+        ck_checked_overlap(input,ni,output,no)) return -1;
+    for (size_t y=0; y<h; ++y) {
+        float *top=output+y*4*w*c;
+        for (size_t x=0; x<w; ++x) {
+            const float *src=input+(y*w+x)*c;
+            memcpy(top+2*x*c,src,c*4);
+            memcpy(top+(2*x+1)*c,src,c*4);
+        }
+        memcpy(top+2*w*c,top,2*w*c*4);
+    }
+    return 0;
+}
+
+int image_concat_hwc_f32(const float *left,const float *right,float *output,
+    size_t p,size_t l,size_t r,size_t oc,size_t nl,size_t nr,size_t no)
+{
+    if (!p || p>(1u<<20) || !l || l>512 || !r || r>512 || oc!=l+r ||
+        nl!=p*l || nr!=p*r || no!=p*oc ||
+        !ck_checked_region(left,nl) || !ck_checked_region(right,nr) ||
+        !ck_checked_region(output,no) || ck_checked_overlap(left,nl,output,no) ||
+        ck_checked_overlap(right,nr,output,no)) return -1;
+    for (size_t x=0; x<p; ++x) {
+        memcpy(output+x*oc,left+x*l,l*4);
+        memcpy(output+x*oc+l,right+x*r,r*4);
+    }
+    return 0;
+}
