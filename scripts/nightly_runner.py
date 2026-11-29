@@ -2383,6 +2383,19 @@ TEST_SUITES = {
         "parity",
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
     ),
+    "vision_encoder_resize_manifest_contract": TestSuite(
+        "Vision Encoder Resize Manifest Capacity",
+        "parity",
+        ROOT / "tests" / "test_v8_native_bridge_host.py",
+        unittest_targets=tuple(
+            "tests.test_v8_native_bridge_host.V8NativeBridgeHostTests." + name
+            for name in (
+                "test_bridge_prepare_encoder_runtime_applies_activation_and_geometry_overrides",
+                "test_encoder_geometry_does_not_mask_conflicting_source_capacity",
+            )
+        ),
+        timeout_sec=120,
+    ),
     "mtmd_capture_layout": TestSuite(
         "MTMD Strided Capture Layout",
         "parity",
