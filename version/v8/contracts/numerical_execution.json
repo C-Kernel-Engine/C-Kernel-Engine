@@ -1853,6 +1853,17 @@
       "position_transform": null,
       "description": "Constructs the periodic Hann window and FP32 cosine/sine tables consumed by the selected STFT provider."
     },
+    "multiply_add_rows_fp32_ordered": {
+      "operator_family": "multiply_add_rows_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "offset_then_multiply_then_add"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Pointwise FP32 factor offset, multiply and add with separate FP32 stores. Reject a nonfinite product or sum before publishing."
+    },
     "audio_stft_periodic_hann_tables_fp64_phase_fp32_store": {
       "operator_family": "audio_stft_tables",
       "status": "validated",

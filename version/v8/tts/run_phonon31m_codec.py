@@ -60,15 +60,7 @@ def load_codec_weights(checkpoint, declarations):
     return weights, mean
 
 
-def render(checkpoint, build_dir, latents):
-    if latents.dtype != np.float32 or latents.ndim != 2 or latents.shape[1] != 32:
-        raise ValueError("expected an FP32 [frames, 32] latent array")
-    graph, config, declarations = build_from_latents(len(latents))
-    weights, mean = load_codec_weights(checkpoint, declarations)
-    build_dir.mkdir(parents=True, exist_ok=True)
-    run, arena, view, _ = compile_checked_weight_graph(
-        build_dir, graph, weights, declarations, source_config=config,
-    )
+def prepare_codec_inputs(view, config, mean):
     rows, dim = config["context_length"], config["head_dim"]
     phase = np.arange(rows, dtype=np.float32)[:, None] * (
         10000.0 ** (-np.arange(0, dim, 2, dtype=np.float32) / dim)
@@ -78,11 +70,29 @@ def render(checkpoint, build_dir, latents):
     view("cosine")[:] = np.cos(phase)
     view("sine")[:] = np.sin(phase)
     view("latent_mean")[:] = mean
+
+
+def render(checkpoint, build_dir, latents):
+    if latents.dtype != np.float32 or latents.ndim != 2 or latents.shape[1] != 32:
+        raise ValueError("expected an FP32 [frames, 32] latent array")
+    graph, config, declarations = build_from_latents(len(latents))
+    weights, mean = load_codec_weights(checkpoint, declarations)
+    build_dir.mkdir(parents=True, exist_ok=True)
+    run, arena, view, _ = compile_checked_weight_graph(
+        build_dir, graph, weights, declarations, source_config=config,
+    )
+    prepare_codec_inputs(view, config, mean)
     view("latents")[:] = latents
     status = run(arena, len(arena))
     if status:
         raise RuntimeError(f"generated Phonon codec rejected the request ({status})")
     return view("pcm").reshape(-1).copy()
+
+
+def write_pcm16(destination, pcm):
+    with destination.open("xb") as output, wave.open(output, "wb") as audio:
+        audio.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+        audio.writeframes(np.rint(np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
 
 
 def main():
@@ -91,9 +101,7 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
     pcm = render(args.checkpoint, args.build_dir, np.load(args.latents, allow_pickle=False))
-    with args.wav.open("xb") as output, wave.open(output, "wb") as audio:
-        audio.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
-        audio.writeframes(np.rint(np.clip(pcm, -1, 1) * 32767).astype("<i2").tobytes())
+    write_pcm16(args.wav, pcm)
     print(f"{pcm.size} samples at 24000 Hz")
 
 

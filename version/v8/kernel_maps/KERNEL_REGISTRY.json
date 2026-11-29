@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 618,
+      "total": 619,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -191,6 +191,7 @@
         "moe_swiglu_packed_expert_mlp": 1,
         "multimodal_position_builder": 1,
         "multimodal_prefix_insert": 1,
+        "multiply_add_rows_checked": 1,
         "narrow_f32_bf16_checked": 1,
         "optimizer": 4,
         "partial_rope_concat": 3,
@@ -90564,6 +90565,246 @@
       "notes": "Model-agnostic row-strided FP32 visual-prefix insertion. It performs no arithmetic reduction and preserves source values exactly.",
       "name": "multimodal_prefix_insert_f32",
       "_source_file": "multimodal_prefix_insert_f32.json"
+    },
+    {
+      "id": "multiply_add_rows_checked_f32",
+      "op": "multiply_add_rows_checked",
+      "operation_interface": "tensor.multiply_add.contiguous.fp32.checked.v1",
+      "variant": "multiply_then_add_fp32",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "tensor.multiply_add.contiguous.fp32.checked.v1",
+        "phases": [
+          "prefill",
+          "backward"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "factor",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "addend",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "multiply_add_rows_f32_checked",
+        "c_declaration": "int multiply_add_rows_f32_checked(const float *input, size_t input_elements, const float *factor, size_t factor_elements, const float *addend, size_t addend_elements, float *output, size_t output_elements, size_t elements, float factor_offset);",
+        "sources": [
+          "src/kernels/strided_unary_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "factor",
+            "source": "activation:factor",
+            "cast": "const float*",
+            "ports": [
+              "input:factor"
+            ]
+          },
+          {
+            "name": "factor_elements",
+            "source": "runtime:factor_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "addend",
+            "source": "activation:addend",
+            "cast": "const float*",
+            "ports": [
+              "input:addend"
+            ]
+          },
+          {
+            "name": "addend_elements",
+            "source": "runtime:addend_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "factor_offset",
+            "source": "param:factor_offset"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_phonon31m_lsd_flow.py"
+        ],
+        "oracle": "Independent PyTorch with separate FP32 offset, multiply and add."
+      },
+      "notes": "Computes input * (factor + factor_offset) + addend with separate FP32 stores. Output remains untouched on rejection.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "factor",
+            "elements": "factor_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "addend",
+            "elements": "addend_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "params": [
+        {
+          "name": "factor_offset",
+          "dtype": "float32"
+        }
+      ],
+      "numerical_capabilities": [
+        {
+          "contract_id": "multiply_add_rows_fp32_ordered",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "multiply_add_rows_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "name": "multiply_add_rows_checked_f32",
+      "_source_file": "multiply_add_rows_checked_f32.json"
     },
     {
       "id": "narrow_f32_bf16_checked",

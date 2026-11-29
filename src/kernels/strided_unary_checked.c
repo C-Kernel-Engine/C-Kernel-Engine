@@ -178,3 +178,29 @@ int silu_strided_f32_checked(
         }
     return 0;
 }
+
+
+int multiply_add_rows_f32_checked(
+    const float *input, size_t input_elements, const float *factor, size_t factor_elements,
+    const float *addend, size_t addend_elements, float *output, size_t output_elements,
+    size_t elements, float factor_offset)
+{
+    if (!elements || input_elements < elements || factor_elements < elements ||
+        addend_elements < elements || output_elements < elements) return -2;
+    if (!isfinite(factor_offset) || !ck_checked_region(input, elements) ||
+        !ck_checked_region(factor, elements) || !ck_checked_region(addend, elements) ||
+        !ck_checked_region(output, elements) || ck_checked_overlap(output, elements, input, elements) ||
+        ck_checked_overlap(output, elements, factor, elements) ||
+        ck_checked_overlap(output, elements, addend, elements)) return -1;
+    for (size_t i = 0; i < elements; ++i) {
+        volatile float scale = factor[i] + factor_offset;
+        volatile float product = input[i] * scale;
+        if (!isfinite(product) || !isfinite(product + addend[i])) return -3;
+    }
+    for (size_t i = 0; i < elements; ++i) {
+        volatile float scale = factor[i] + factor_offset;
+        volatile float product = input[i] * scale;
+        output[i] = product + addend[i];
+    }
+    return 0;
+}
