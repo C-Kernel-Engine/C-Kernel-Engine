@@ -384,7 +384,10 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
     import torch.nn.functional as F
 
     dtype = {"BF16": torch.uint16, "F32": torch.float32}
+    layer = "first_layer_output" in graph["activation_buffers"]
     exports = ("ck_gqa_relative_sink_checked_bf16",) if check_provider else ()
+    if check_provider and layer:
+        exports += ("ck_routed_softcapped_experts_checked_bf16",)
     run, arena, view, library = compile_checked_weight_graph(
         tmp_path, graph, {name: value.contiguous().view(dtype[schema[name][1]]).numpy()
                           for name, value in weights.items()}, schema, source_config=config,
@@ -396,6 +399,8 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
     expert_ingress = "expert_input" in graph["activation_buffers"]
     if expert_ingress:
         view("attention_history").fill(0)
+    if layer:
+        view("mlp_history").fill(0)
     assert run(arena, len(arena)) == 0
 
     def bf16(name):
@@ -460,9 +465,9 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
     expected_attention = F.linear(gated(context, gate), weights["out_proj.weight"])
     compare("attention_output", expected_attention, "connected")
     if expert_ingress:
-        def conv(attention_output):
-            filters = weights["attn_sconv.weight"]
-            wide = attention_output.float()
+        def conv(source, field="attn_sconv.weight"):
+            filters = weights[field]
+            wide = source.float()
             padded = F.pad(wide.T[None].contiguous(), (filters.shape[1] - 1, 0))
             value = F.conv1d(padded, filters[:, None, :], groups=filters.shape[0])[0].T
             return ((value + wide) / sqrt(filters.shape[1] + 1)).bfloat16()
@@ -484,14 +489,82 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
             torch, weights["embed.weight"][token_ids.tolist()], weights["embed_norm.weight"],
         )
         expected_mix = mix(expected_embedding, conv(expected_attention))
-        compare("expert_input", reference_norm(torch, expected_mix, weights["ffn_norm.weight"]), "connected")
+        expected_expert_input = reference_norm(torch, expected_mix, weights["ffn_norm.weight"])
+        compare("expert_input", expected_expert_input, "connected")
+        if "expert_ids" in graph["activation_buffers"]:
+            ids = torch.from_numpy(view("expert_ids", np.int32).copy()).long()
+            route_weights = torch.from_numpy(view("route_weights").copy())
+            logits = torch.from_numpy(view("router_logits").copy())
+            router_weight = weights["router.weight"]
+            same_input_logits = F.linear(bf16("expert_input").float(), router_weight)
+            connected_logits = F.linear(expected_expert_input.float(), router_weight)
+            print(f"router logits connected max_abs={(logits - connected_logits).abs().max().item():.8g}")
+            torch.testing.assert_close(logits, same_input_logits, atol=2e-5, rtol=1e-5)
+            torch.testing.assert_close(logits, connected_logits, atol=1e-2, rtol=1e-2)
+            order = ids.argsort(dim=-1)
+            actual_ids = ids.gather(-1, order)
+            actual_weights = route_weights.gather(-1, order)
+            for label, reference in (("same input", same_input_logits), ("connected", connected_logits)):
+                unbiased = reference.sigmoid()
+                expected_ids = (unbiased + weights["router.bias"]).topk(ids.shape[-1]).indices.sort(dim=-1).values
+                torch.testing.assert_close(actual_ids, expected_ids)
+                expected_weights = unbiased.gather(-1, expected_ids)
+                expected_weights = 8.0 * expected_weights / expected_weights.sum(dim=-1, keepdim=True)
+                print(f"route weights {label} max_abs={(actual_weights - expected_weights).abs().max().item():.8g}")
+                atol, rtol = (2e-6, 1e-5) if label == "same input" else (3e-3, 1e-2)
+                torch.testing.assert_close(actual_weights, expected_weights, atol=atol, rtol=rtol)
+        if layer:
+            def experts(source, indices, scores):
+                output = torch.zeros_like(source, dtype=torch.float32)
+                route_outputs = torch.empty((*indices.shape, source.shape[-1]), dtype=source.dtype)
+                for expert_id in indices.unique(sorted=True).tolist():
+                    row, slot = torch.where(indices == expert_id)
+                    gate, up = F.linear(source[row], weights["experts.gate_up"][expert_id]).float().chunk(2, dim=-1)
+                    active = (4.0 * (gate / 4.0).tanh() * gate.sigmoid() * (25.0 * (up / 25.0).tanh())).bfloat16()
+                    down = F.linear(active, weights["experts.down"][expert_id])
+                    route_outputs[row, slot] = down
+                    output.index_add_(0, row, down.float() * scores[row, slot, None])
+                return route_outputs, output.bfloat16()
+
+            native_routes, native_mixture = experts(bf16("expert_input"), ids, route_weights)
+            compare("expert_output", native_routes, "same input")
+            compare("expert_mixture", native_mixture, "same input")
+            compare("mlp_conv", conv(bf16("expert_mixture"), "mlp_sconv.weight"), "same input")
+            compare("first_layer_output", (bf16("attention_conv").float() + bf16("mlp_conv").float()).bfloat16(), "same input")
+            _, connected_mixture = experts(expected_expert_input, expected_ids, expected_weights)
+            connected_attention = conv(expected_attention)
+            connected_mlp = conv(connected_mixture, "mlp_sconv.weight")
+            for name, reference, max_abs, max_rms in (
+                ("expert_mixture", connected_mixture, 0.008, 0.0006),
+                ("first_layer_output", (connected_attention.float() + connected_mlp.float()).bfloat16(), 0.016, 0.00035),
+            ):
+                # Distinctly report differences propagated through prior BF16
+                # stores. The identical-input checks above retain their bounds.
+                actual, expected = bf16(name).float(), reference.float()
+                error = (actual - expected).abs()
+                local_bound_exceeded = (error > 2e-3 + 1.6e-2 * expected.abs()).count_nonzero().item()
+                rms = error.square().mean().sqrt().item()
+                print(f"{name} connected max_abs={error.max().item():.8g} rms={rms:.8g} "
+                      f"local_bound_exceeded={local_bound_exceeded}/{error.numel()}")
+                assert error.max().item() <= max_abs and rms <= max_rms
+                if name == "first_layer_output":
+                    torch.testing.assert_close(actual, expected, atol=2e-3, rtol=1.6e-2)
+            if check_provider:
+                check_expert_rejection(library, bf16, ids, route_weights, weights)
+
         history = view("attention_history").copy()
         output = view("expert_input", np.uint16).copy()
+        if layer:
+            mlp_history = view("mlp_history").copy()
+            layer_output = view("first_layer_output", np.uint16).copy()
         ids = view("ids", np.int32)
         ids[-1] = config["vocab_size"]
         assert run(arena, len(arena)) != 0
         np.testing.assert_array_equal(view("attention_history"), history)
         np.testing.assert_array_equal(view("expert_input", np.uint16), output)
+        if layer:
+            np.testing.assert_array_equal(view("mlp_history"), mlp_history)
+            np.testing.assert_array_equal(view("first_layer_output", np.uint16), layer_output)
 
     if check_provider:
         provider = library.ck_gqa_relative_sink_checked_bf16
@@ -524,17 +597,65 @@ def check_attention(tmp_path, graph, config, schema, weights, token_ids, *, wind
         np.testing.assert_array_equal(output, snapshot)
 
 
-@pytest.mark.parametrize("expert_ingress", [False, True], ids=["attention", "expert_ingress"])
-def test_generated_bf16_relative_context(tmp_path, expert_ingress):
+def check_expert_rejection(library, bf16, ids, route_weights, weights):
+    import torch
+
+    expert = library.ck_routed_softcapped_experts_checked_bf16
+    expert.argtypes = [C.c_void_p] * 8 + [C.c_size_t] * 6 + [C.c_float] * 2 + [C.c_size_t] * 5
+    expert.restype = C.c_int
+    hidden = bf16("expert_input").view(torch.uint16).numpy()
+    selected = ids.int().numpy().copy()
+    scores = route_weights.numpy().copy()
+    gate, down = (weights[name].view(torch.uint16).numpy().copy()
+                  for name in ("experts.gate_up", "experts.down"))
+    rows, width = hidden.shape
+    expert_count, _, inner = down.shape
+    top_k = selected.shape[-1]
+    output = np.full((rows, width), 0x3f80, dtype=np.uint16)
+    routes = np.full((rows, top_k, width), 0x4000, dtype=np.uint16)
+    work = np.zeros(4 * rows * width + 2 * (4 * rows * width + 5 * rows * inner + routes.size), dtype=np.uint8)
+
+    def run_experts(*, capacity=work.size, destination=output):
+        pointers = [arr.ctypes.data for arr in (hidden, selected, scores, gate, down, destination, routes, work)]
+        return expert(*pointers, capacity, rows, width, inner, expert_count, top_k, 4.0, 25.0,
+                      hidden.size, selected.size, routes.size, gate.size, down.size)
+
+    assert run_experts(capacity=work.size - 1) == -2
+    assert run_experts(destination=hidden) == -2
+    saved = selected[-1, -1].item()
+    selected[-1, -1] = expert_count
+    assert run_experts() == -3
+    selected[-1, -1] = selected[-1, 0]
+    assert run_experts() == -3
+    selected[-1, -1] = saved
+    expert_id = int(selected.max())
+    saved = gate[expert_id, -1, -1].item()
+    gate[expert_id, -1, -1] = 0x7fc0
+    assert run_experts() != 0
+    gate[expert_id, -1, -1] = saved
+    np.testing.assert_array_equal(output, 0x3f80)
+    np.testing.assert_array_equal(routes, 0x4000)
+    assert run_experts() == 0
+    np.testing.assert_array_equal(output, bf16("expert_mixture").view(torch.uint16).numpy())
+    np.testing.assert_array_equal(routes, bf16("expert_output").view(torch.uint16).numpy())
+
+
+@pytest.mark.parametrize("stage", ["attention", "expert_ingress", "router", "layer"])
+def test_generated_bf16_relative_context(tmp_path, stage):
     torch = pytest.importorskip("torch")
     from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit as attention
     from version.v8.decision.build_inkling_decision_bf16_expert_ingress import build_circuit as expert
+    from version.v8.decision.build_inkling_decision_bf16_expert_router import build_circuit as router
+    from version.v8.decision.build_inkling_decision_bf16_first_layer import build_circuit as layer
 
-    build_circuit = expert if expert_ingress else attention
+    build_circuit = {"attention": attention, "expert_ingress": expert, "router": router, "layer": layer}[stage]
     caps = (2.0, 1.2, 2.0)
+    router_geometry = {"experts": 9, "top_k": 3} if stage in {"router", "layer"} else {}
+    if stage == "layer":
+        router_geometry["inner"] = 7
     graph, config, schema = build_circuit(
         4, vocabulary=17, width=12, heads=4, kv_heads=2, head_dim=6, relative_dim=3, band=2, window=3,
-        query_clip=caps[0], relative_clip=caps[1], key_clip=caps[2],
+        query_clip=caps[0], relative_clip=caps[1], key_clip=caps[2], **router_geometry,
     )
     rng = torch.Generator().manual_seed(1731)
     weights = {name: torch.randn(shape, generator=rng).to(torch.bfloat16 if kind == "BF16" else torch.float32)
@@ -563,16 +684,18 @@ def released_projected_attention(released_kv):
     return token_ids, weights
 
 
-@pytest.mark.parametrize("expert_ingress", [False, True], ids=["attention", "expert_ingress"])
-def test_released_bf16_relative_context(tmp_path, released_projected_attention, expert_ingress):
+@pytest.mark.parametrize("stage", ["attention", "expert_ingress", "router", "layer"])
+def test_released_bf16_relative_context(tmp_path, released_projected_attention, stage):
     torch = pytest.importorskip("torch")
     from safetensors import safe_open
     from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit as attention
     from version.v8.decision.build_inkling_decision_bf16_expert_ingress import build_circuit as expert
+    from version.v8.decision.build_inkling_decision_bf16_expert_router import build_circuit as router
+    from version.v8.decision.build_inkling_decision_bf16_first_layer import build_circuit as layer
 
     token_ids, supplied = released_projected_attention
     weights = dict(supplied)
-    if expert_ingress:
+    if stage != "attention":
         fields = {
             "attn_sconv.weight": ("layers.0.attn_sconv.weight",
                                   "513161b1ddd2282b5ba8967c77fe1c82b4ec773f4527f4066170f40fcf2f743b"),
@@ -581,14 +704,34 @@ def test_released_bf16_relative_context(tmp_path, released_projected_attention, 
             "ffn_norm.weight": ("layers.0.mlp_norm.weight",
                                 "261d28e3e735c955534083e820d3eb4d070ad1dd053f29379d82a626bbd88fbd"),
         }
+        if stage in {"router", "layer"}:
+            fields.update({
+                "router.weight": ("layers.0.mlp.gate.weight",
+                                  "d3c4ce70b00a651a2f662629b3e952b7e6dfb1f5962960ea07e119d8cbcacc5c"),
+                "router.bias": ("layers.0.mlp.gate.bias",
+                                "e9ca3f3938ca131425d7ee0c03c681a640aedd41d2f16f533f746c15ba250814"),
+            })
+        if stage == "layer":
+            fields.update({
+                "experts.gate_up": ("layers.0.mlp.experts.w13_weight",
+                                    "bfb2061feb1a0390da69ecb0a3449e41812b8adf1f5820ed626c0122dcf13886"),
+                "experts.down": ("layers.0.mlp.experts.w2_weight",
+                                 "9e964b188f44fa3650bd38a1bdf664517b9d943f6a69f4f01c6a2b9fc0d35147"),
+                "mlp_sconv.weight": ("layers.0.mlp_sconv.weight",
+                                     "edf8118fd3f4ca387e4ca43b2fdcc4fecdb551427b732acef3bd42b0ddb5c646"),
+            })
         root = Path(os.environ["CK_INKLING_DECISION_CHECKPOINT"])
         with safe_open(root / "model-00001-of-00013.safetensors", framework="pt", device="cpu") as store:
             for name, (field, digest) in fields.items():
                 value = store.get_tensor(field)
-                stored = value.view(torch.uint16) if name == "ffn_norm.weight" else value
-                assert hashlib.sha256(stored.numpy().tobytes()).hexdigest() == digest
-                weights[name] = value.squeeze(1) if name == "attn_sconv.weight" else value.float()
-    build_circuit = expert if expert_ingress else attention
+                stored = value.view(torch.uint16) if value.dtype == torch.bfloat16 else value
+                assert hashlib.sha256(stored.numpy()).hexdigest() == digest
+                if name.endswith("sconv.weight"):
+                    value = value.squeeze(1)
+                elif name == "ffn_norm.weight":
+                    value = value.float()
+                weights[name] = value
+    build_circuit = {"attention": attention, "expert_ingress": expert, "router": router, "layer": layer}[stage]
     graph, config, schema = build_circuit(len(token_ids))
     check_attention(tmp_path, graph, config, schema, weights, token_ids, window=1024,
                     caps=(22.627416997969522, 8.0, 22.627416997969522))

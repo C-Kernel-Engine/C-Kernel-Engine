@@ -86,3 +86,33 @@ comparisons, within the tested tolerance of 0.002 absolute and
 0.016 relative. An invalid token preserved the previous expert input
 and convolution history. Expert routing, expert execution and the
 fixed-loop path to decision logits remain open.</p>
+<h2>Select layer-zero experts in the generated entry</h2>
+<p>The circuit widens the BF16 expert input and projects it with the
+published FP32 router weight. The sigmoid router uses the correction
+bias to select experts and normalizes the corresponding uncorrected
+sigmoid scores before scaling. Its weight-backed map binds the
+checkpoint bias directly and uses the same arithmetic provider as the
+existing activation-backed router.</p>
+<p>On the 19-token Ryzen replay all 152 expert IDs matched PyTorch
+after pairing the scores with their expert IDs. Router logits
+differed by at most 0.000281811 through the connected entry. The
+maximum route-weight error was 7.16e-7 on identical expert inputs
+and 8.09e-5 through the connected entry. The entry ends at IDs and
+routing weights. BF16 expert dispatch and accumulation remain to be
+connected.</p>
+<h2>Execute the complete first decoder layer</h2>
+<p>The generated circuit binds the full released BF16 expert banks.
+It groups token rows by selected expert, applies BF16 gate/up and
+down projections, and computes softcapped SwiGLU with the raw gate
+as the sigmoid input. The route-weighted sum is accumulated in FP32
+in ascending expert ID order before it is stored as BF16. A second
+causal convolution and the FP32 residual addition complete the layer.</p>
+<p>On the 19-token Ryzen replay, unweighted expert projections and
+their mixture passed the identical-input PyTorch checks. The
+post-MLP convolution and final residual addition were bit-identical
+on identical inputs. Through the complete layer, the largest output
+error was 0.015625 and its RMS was 0.000279. The connected expert
+mixture exceeded the tighter local comparison on 14 of 43,776
+values. The test reports the count alongside separate maximum and
+RMS bounds for propagation from tokens. Fixed-loop execution and
+option-score parity remain open.</p>
