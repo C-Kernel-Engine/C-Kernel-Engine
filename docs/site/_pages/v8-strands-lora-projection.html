@@ -1,0 +1,26 @@
+<!-- TITLE: Strands Decider Generated LoRA Projection -->
+<!-- NAV: decisions -->
+
+<h1>Strands Decider 2B generated LoRA projection</h1>
+<p>The publisher’s CPU engine loaded the released Strands adapter and pointer
+head on the Qwen base revision named in its provenance. On Ryzen the
+two-question returns-policy fixture assigned eligibility probability 0.0614
+and selected decline with probability 0.9264. The publisher’s provenance
+identifies the base revision as inferred from Hub history at training time.</p>
+<p>CKE’s checked circuit composes the frozen base projection, separate A and B
+projections, the declared alpha-to-rank gain, and residual addition. It uses
+existing checked FP64 projections with FP32 storage between operations.
+For the Ryzen comparison, the checkpoint’s BF16 base weights were widened
+exactly to FP32 and the released FP32 rank-48 factors stayed separate.</p>
+<p>On three nonzero rows per layer, the recurrent projection matched PyTorch
+within 1.43e-6 and the full-attention query projection within 2.74e-6.
+A zero gain reproduces the base path exactly. Restoring the gain reproduces
+the adapted output in the same loaded entry.</p>
+<p>Use the <a href="https://huggingface.co/StrandsAgents/strands-decider-2B-qwen3.5-v1-2610/tree/4d27d8d7edcfd6616806c8684e20e2673684e283">pinned Strands release</a>
+and <a href="https://huggingface.co/Qwen/Qwen3.5-2B-Base/tree/b1485b2fa6dfa1287294f269f5fb618e03d52d7c">Qwen base revision</a>.</p>
+<pre><code>CK_STRANDS_BASE=/path/to/qwen-base CK_STRANDS_ADAPTER=/path/to/strands \
+  python -m pytest -q -s tests/test_v8_strands_lora_projection.py</code></pre>
+<p>The test checks the base shard and adapter hashes. Nightly runs the asset-free
+projection and marks the released-weight cases as skips when those files are
+unavailable. The full generated adapted backbone, pointer head and adapter
+optimizer comparison are separate milestones.</p>

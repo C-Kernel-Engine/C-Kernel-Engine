@@ -26,6 +26,20 @@ permissions:
   pages: write
 
 jobs:
+  reverse-native:
+    name: Reverse DSL and isolated native components
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace
+      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
+      - run: python -m unittest -v tests.test_v8_reverse_native
+
   arm-portability:
     name: ARM64 engine and numerical contracts
     runs-on: ubuntu-24.04-arm
@@ -115,6 +129,16 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_documentation_policy.py
           python3 -m unittest discover -s tests -p test_v8_vision_status_page.py
+      - name: Check model execution ownership reviews
+        run: |
+          python3 -m unittest discover -s tests -p test_v8_model_host_ownership.py
+          python3 version/v8/scripts/report_model_host_ownership_v8.py --check --json model-host-ownership.json --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-host-ownership
+          path: model-host-ownership.json
+          if-no-files-found: error
       - name: Audit committed documentation
         if: always()
         env:
@@ -144,12 +168,15 @@ jobs:
           if-no-files-found: error
 
   build-and-test:
-    needs: [arm-portability]
+    needs: [arm-portability, reverse-native]
     if: always() && !cancelled()
     name: Required nightly verdict
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require reverse DSL native component checks
+        if: needs.reverse-native.result != 'success'
+        run: exit 1
       - name: Checkout
         uses: actions/checkout@v4
         with:
