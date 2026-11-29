@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 608,
+      "total": 612,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -54,7 +54,7 @@
         "audio_istft_complex_window_checked": 2,
         "audio_istft_mag_phase": 1,
         "audio_log_mel": 4,
-        "audio_lstm": 2,
+        "audio_lstm": 3,
         "audio_mel_filters": 1,
         "audio_noise_counter_gaussian": 1,
         "audio_pad_or_truncate": 1,
@@ -118,7 +118,7 @@
         "fused_linear_bias": 3,
         "fused_mlp_block": 1,
         "fused_qkv_block": 1,
-        "gated_deltanet": 8,
+        "gated_deltanet": 10,
         "gated_shared_swiglu_expert_mlp": 4,
         "gather_rows_bf16_checked": 2,
         "geglu": 7,
@@ -149,6 +149,7 @@
         "indexed_rows_train_f32": 1,
         "indexed_rows_weight_train_f32": 1,
         "indexed_scale_checked": 1,
+        "indexed_scaled_dot_rows_checked": 1,
         "indexed_sum_rows_checked": 1,
         "kv_cache_l2_rms_append_checked": 2,
         "kv_cache_seed_checked": 1,
@@ -29157,6 +29158,305 @@
       "_source_file": "audio_lstm_step_f32.json"
     },
     {
+      "id": "audio_lstm_step_out_of_place_f32",
+      "op": "audio_lstm",
+      "operation_interface": "audio_lstm.single_step.out_of_place.pytorch_ifgo.fp32.v1",
+      "variant": "out_of_place_ifgo_fp32",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_lstm.single_step.out_of_place.pytorch_ifgo.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "I"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "hidden_in",
+          "dtype": "fp32",
+          "shape": [
+            "H"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "cell_in",
+          "dtype": "fp32",
+          "shape": [
+            "H"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight_ih",
+          "dtype": "fp32",
+          "shape": [
+            "4*H",
+            "I"
+          ],
+          "layout": "ifgo_output_feature_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "weight_hh",
+          "dtype": "fp32",
+          "shape": [
+            "4*H",
+            "H"
+          ],
+          "layout": "ifgo_output_feature_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias_ih",
+          "dtype": "fp32",
+          "shape": [
+            "4*H"
+          ],
+          "layout": "ifgo_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias_hh",
+          "dtype": "fp32",
+          "shape": [
+            "4*H"
+          ],
+          "layout": "ifgo_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "H"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "cell_out",
+          "dtype": "fp32",
+          "shape": [
+            "H"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "fp32",
+          "shape": [
+            "6*H"
+          ],
+          "size_bytes": "6 * hidden_size * 4",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "ifgo_contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "input_size",
+        "hidden_size"
+      ],
+      "impl": {
+        "function": "audio_lstm_step_out_of_place_f32",
+        "c_declaration": "int audio_lstm_step_out_of_place_f32(const float *input, const float *hidden_in, const float *cell_in, const float *weight_ih, const float *weight_hh, const float *bias_ih, const float *bias_hh, float *hidden_out, float *cell_out, float *workspace, size_t workspace_bytes, int input_size, int hidden_size);",
+        "sources": [
+          "src/kernels/audio_lstm_scan.c",
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_lstm_pytorch_ifgo_out_of_place_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "audio_lstm_step_out_of_place_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "hidden_in",
+            "source": "activation:hidden_in",
+            "cast": "const float*",
+            "ports": [
+              "input:hidden_in"
+            ]
+          },
+          {
+            "name": "cell_in",
+            "source": "activation:cell_in",
+            "cast": "const float*",
+            "ports": [
+              "input:cell_in"
+            ]
+          },
+          {
+            "name": "weight_ih",
+            "source": "weight_f:weight_ih",
+            "ports": [
+              "weight:weight_ih"
+            ]
+          },
+          {
+            "name": "weight_hh",
+            "source": "weight_f:weight_hh",
+            "ports": [
+              "weight:weight_hh"
+            ]
+          },
+          {
+            "name": "bias_ih",
+            "source": "weight_f:bias_ih",
+            "ports": [
+              "weight:bias_ih"
+            ]
+          },
+          {
+            "name": "bias_hh",
+            "source": "weight_f:bias_hh",
+            "ports": [
+              "weight:bias_hh"
+            ]
+          },
+          {
+            "name": "hidden_out",
+            "source": "output:hidden_out",
+            "cast": "float*",
+            "ports": [
+              "output:hidden_out"
+            ]
+          },
+          {
+            "name": "cell_out",
+            "source": "output:cell_out",
+            "cast": "float*",
+            "ports": [
+              "output:cell_out"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "float*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          },
+          {
+            "name": "input_size",
+            "source": "dim:input_size"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron_asr_predictor.py"
+        ]
+      },
+      "name": "audio_lstm_step_out_of_place_f32",
+      "_source_file": "audio_lstm_step_out_of_place_f32.json"
+    },
+    {
       "id": "audio_noise_counter_gaussian_f32",
       "op": "audio_noise_counter_gaussian",
       "operation_interface": "audio.noise.counter_gaussian.fp32.v1",
@@ -46889,6 +47189,605 @@
       "notes": "D=128. Serial heads and 64-token blocks, double cumulative gates cast to FP32, FP32 BLAS products, explicit triangular reduction tree, compact Q/K plus raw Q/K for the straddling scalar tail head, BF16 output RNE. BLAS arithmetic is certified with MKL_NUM_THREADS=1.",
       "name": "gated_deltanet_chunked_bf16_prefill_forward",
       "_source_file": "gated_deltanet_chunked_bf16_prefill_forward.json"
+    },
+    {
+      "id": "gated_deltanet_chunked_fp32_qk_beta_prefill_forward",
+      "runtime_dependencies": [
+        "mkl_sgemm",
+        "mkl_vsexp"
+      ],
+      "op": "gated_deltanet",
+      "operation_interface": "gated_deltanet.grouped_qk.chunk64.prefill.fp32_qk_beta.v1",
+      "variant": "fp32_normalized_qk_and_sigmoid_chunk64_bf16_output",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32_bf16_values"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "G",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "G",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "g",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "write",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "H",
+        "G",
+        "D"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_chunked_fp32_qk_beta_prefill_forward",
+        "c_declaration": "void gated_deltanet_chunked_fp32_qk_beta_prefill_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int num_heads, int group_count, int state_dim);",
+        "sources": [
+          "src/kernels/deltanet_chunked_bf16.c",
+          "src/kernels/recurrent_qk_norm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx2",
+            "requires": [
+              "avx2"
+            ],
+            "compile_flags": [
+              "-mavx2"
+            ]
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "gated_deltanet_grouped_chunk64_fp32_qk_beta_bf16_output",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "gated_deltanet_chunked_fp32_qk_beta_prefill_forward",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "hierarchical_cascade",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "source": "activation:q",
+            "cast": "const float*",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "activation:k",
+            "cast": "const float*",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "source": "activation:v",
+            "cast": "const float*",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "g",
+            "source": "activation:g",
+            "cast": "const float*",
+            "ports": [
+              "input:g"
+            ]
+          },
+          {
+            "name": "beta",
+            "source": "activation:beta",
+            "cast": "const float*",
+            "ports": [
+              "input:beta"
+            ]
+          },
+          {
+            "name": "state_in",
+            "source": "activation:state_in",
+            "cast": "const float*",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "source": "output:state_out",
+            "cast": "float*",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "out",
+            "source": "output:out",
+            "cast": "float*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:chunk_workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:ssm_time_step_rank"
+          },
+          {
+            "name": "group_count",
+            "source": "dim:ssm_group_count"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:recurrent_head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_deltanet_chunked_bf16.py"
+        ],
+        "oracle": "FP32-normalized grouped Q/K and FP32 sigmoid inputs, chunk-64 state and BF16 output."
+      },
+      "scratch": [
+        {
+          "name": "chunk_workspace",
+          "dtype": "u8",
+          "shape": [
+            558080
+          ],
+          "size_bytes": 558080,
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "notes": "The caller supplies normalized FP32 Q/K. This provider computes the beta sigmoid in FP32, keeps FP32 state, and rounds output to BF16 once. Compact Q/K groups broadcast to adjacent value heads.",
+      "name": "gated_deltanet_chunked_fp32_qk_beta_prefill_forward",
+      "_source_file": "gated_deltanet_chunked_fp32_qk_beta_prefill_forward.json"
+    },
+    {
+      "id": "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward",
+      "runtime_dependencies": [
+        "mkl_sgemm",
+        "mkl_vsexp",
+        "mkl_strsm"
+      ],
+      "op": "gated_deltanet",
+      "operation_interface": "gated_deltanet.grouped_qk.chunk64.prefill.fp32_qk_triangular.v1",
+      "variant": "fp32_qk_bf16_beta_triangular_solve_bf16_output",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32_bf16_values"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "G",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "G",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "g",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "write",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "H",
+        "G",
+        "D"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward",
+        "c_declaration": "void gated_deltanet_chunked_fp32_qk_triangular_prefill_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int num_heads, int group_count, int state_dim);",
+        "sources": [
+          "src/kernels/deltanet_chunked_bf16.c",
+          "src/kernels/recurrent_qk_norm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx2",
+            "requires": [
+              "avx2"
+            ],
+            "compile_flags": [
+              "-mavx2"
+            ]
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "gated_deltanet_grouped_chunk64_fp32_qk_bf16_beta_triangular",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "hierarchical_cascade",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "source": "activation:q",
+            "cast": "const float*",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "activation:k",
+            "cast": "const float*",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "source": "activation:v",
+            "cast": "const float*",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "g",
+            "source": "activation:g",
+            "cast": "const float*",
+            "ports": [
+              "input:g"
+            ]
+          },
+          {
+            "name": "beta",
+            "source": "activation:beta",
+            "cast": "const float*",
+            "ports": [
+              "input:beta"
+            ]
+          },
+          {
+            "name": "state_in",
+            "source": "activation:state_in",
+            "cast": "const float*",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "source": "output:state_out",
+            "cast": "float*",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "out",
+            "source": "output:out",
+            "cast": "float*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:chunk_workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:ssm_time_step_rank"
+          },
+          {
+            "name": "group_count",
+            "source": "dim:ssm_group_count"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:recurrent_head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_deltanet_chunked_bf16.py"
+        ],
+        "oracle": "PyTorch unit-lower solve on FP32-normalized Q/K, BF16 sigmoid and an FP32 initial state."
+      },
+      "scratch": [
+        {
+          "name": "chunk_workspace",
+          "dtype": "u8",
+          "shape": [
+            558080
+          ],
+          "size_bytes": 558080,
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "notes": "Consumes normalized FP32 Q/K. Beta sigmoid rounds to BF16 values before the FP32 triangular solve. The recurrent state is FP32 and outputs round once to BF16.",
+      "name": "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward",
+      "_source_file": "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward.json"
     },
     {
       "id": "gated_deltanet_llama_avx2_forward",
@@ -67517,6 +68416,327 @@
       "notes": "Apply one FP32 multiplication per valid index in input order. Reject invalid selected products or overlapping output before writing. Does not renormalize.",
       "name": "indexed_scale_checked_f32",
       "_source_file": "indexed_scale_checked_f32.json"
+    },
+    {
+      "id": "indexed_scaled_dot_rows_checked_f32",
+      "op": "indexed_scaled_dot_rows_checked",
+      "operation_interface": "tensor.indexed_scaled_dot_rows_checked.fp32.v1",
+      "variant": "ordered_fp64",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "tensor.indexed_scaled_dot_rows_checked.fp32.v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "left",
+          "dtype": "fp32",
+          "shape": [
+            "G",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "right",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "indices",
+          "dtype": "i32",
+          "shape": [
+            "R"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "X"
+          ],
+          "size_bytes": "4 * X",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "G",
+        "R",
+        "C",
+        "X"
+      ],
+      "constraints": {
+        "notes": "Positive dimensions and exact valid contiguous extents. All finite inputs; output/scratch disjoint from all inputs and each other. Rejection leaves output unchanged."
+      },
+      "impl": {
+        "function": "ck_indexed_scaled_dot_rows_f32",
+        "c_declaration": "int ck_indexed_scaled_dot_rows_f32(const float *left, size_t left_elements, const float *right, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels, float scale);",
+        "sources": [
+          "src/kernels/decision_tensor_ops.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "indexed_scaled_dot_rows_fp64_accum_f32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_indexed_scaled_dot_rows_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "left",
+            "source": "activation:left",
+            "cast": "const float*",
+            "ports": [
+              "input:left"
+            ]
+          },
+          {
+            "name": "left_elements",
+            "source": "runtime:left_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "right",
+            "source": "activation:right",
+            "cast": "const float*",
+            "ports": [
+              "input:right"
+            ]
+          },
+          {
+            "name": "right_elements",
+            "source": "runtime:right_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "indices",
+            "source": "activation:indices",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "indices_elements",
+            "source": "runtime:indices_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "groups",
+            "source": "runtime:groups",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale",
+            "source": "param:scale"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "G": "groups",
+          "R": "rows",
+          "C": "channels",
+          "X": "scratch_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "left",
+            "elements": "left_elements",
+            "rows": 1,
+            "width": "left_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "right",
+            "elements": "right_elements",
+            "rows": 1,
+            "width": "right_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "indices",
+            "elements": "indices_elements",
+            "rows": 1,
+            "width": "indices_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scratch",
+            "elements": "scratch_elements",
+            "rows": 1,
+            "width": "scratch_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_strands_pointer_head.py"
+        ]
+      },
+      "notes": "Compute the dot between right row r and left row indices[r]. Accumulate FP64, round the dot to FP32 and multiply by an explicit FP32 scale. Rejection leaves output unchanged.",
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "left",
+            "rows": "groups",
+            "width": "channels",
+            "elements": "left_elements"
+          },
+          {
+            "pointer": "right",
+            "rows": "rows",
+            "width": "channels",
+            "elements": "right_elements"
+          },
+          {
+            "pointer": "indices",
+            "rows": "rows",
+            "width": 1,
+            "elements": "indices_elements"
+          },
+          {
+            "pointer": "output",
+            "rows": "rows",
+            "width": 1,
+            "elements": "output_elements"
+          },
+          {
+            "pointer": "scratch",
+            "rows": 1,
+            "width": "scratch_elements",
+            "elements": "scratch_elements"
+          }
+        ]
+      },
+      "name": "indexed_scaled_dot_rows_checked_f32",
+      "_source_file": "indexed_scaled_dot_rows_checked_f32.json"
     },
     {
       "id": "indexed_sum_rows_checked_f32",

@@ -806,6 +806,10 @@ TEST_SUITES = {
         "Phonon 31M Generated Streaming Mimi Upsample", "inference",
         ROOT / "tests" / "test_v8_phonon31m_mimi_upsample.py", pytest=True,
     ),
+    "tts_phonon31m_mimi_transformer": TestSuite(
+        "Phonon 31M Generated Mimi Upsample and Transformer", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_transformer.py", pytest=True,
+    ),
     "tts_ming3_generated_dit_fp32": TestSuite(
         "Ming3 Full Generated DiT FP32 Composition", "inference",
         ROOT / "tests" / "test_v8_ming3_dit.py",
@@ -1247,9 +1251,17 @@ TEST_SUITES = {
         "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
         ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
     ),
+    "decision_karpo_native_text": TestSuite(
+        "Karpo Native Text Decisions and Request Recovery", "inference",
+        ROOT / "tests" / "test_v8_karpo_text_harness.py", pytest=True,
+    ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
+    ),
+    "decision_strands_pointer": TestSuite(
+        "Strands Generated Pointer Scores and Option Ownership", "inference",
+        ROOT / "tests" / "test_v8_strands_pointer_head.py", pytest=True,
     ),
     "decision_grouped_weighted_rows": TestSuite(
         "Checked Grouped Softmax Weighted Rows", "kernels",
@@ -1829,6 +1841,10 @@ TEST_SUITES = {
     "tts_kokoro_whisper_long_reply_eval": TestSuite(
         "Kokoro to Whisper Long-Reply Integrity and Critical-Fact Evaluation", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_long_reply_eval.py",
+    ),
+    "nemotron_asr_rnnt_predictor": TestSuite(
+        "Nemotron ASR Generated RNNT Prediction and LSTM State", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_predictor.py", pytest=True,
     ),
     "whisper_public_audio_spawn": TestSuite(
         "Whisper Public Audio Spawn Contract", "inference",

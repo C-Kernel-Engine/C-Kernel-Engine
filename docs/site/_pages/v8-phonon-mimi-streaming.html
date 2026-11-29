@@ -15,9 +15,16 @@ three produced bit-identical output to processing all five together.
 Clearing history changed only the affected first 16 samples per channel. A nonfinite
 history input preserved the previous result and the entry recovered on
 the next valid call.</p>
-<p>The circuit reuses the checked depthwise convolution, with a zero-bias
-weight because the released upsampler has no bias. This step expects Mimi
-features and publishes upsampled features. The transformer and SEANet
-waveform decoder remain the subsequent generated stages.</p>
+<p>The upsampler reuses the checked depthwise convolution with a zero-bias
+weight. The connected path transposes its output inside the generated entry and
+feeds both released Mimi transformer layers. The circuit declares the visible
+key ranges and rotary tables explicitly. Both layers use existing checked row
+projections, normalization, attention, exact GELU, and channel scaling.</p>
+<p>With two new frames and a nonzero history row, the 32 generated transformer
+rows matched PyTorch within 3.10e-6. A late-frame perturbation leaves earlier
+outputs bit-identical. An out-of-range key interval preserves the previous
+result. The connected test is a bounded window replay. Resident transformer
+state across calls and the SEANet waveform decoder need their own acceptance.</p>
 <pre><code>CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
-  python -m pytest -q -s tests/test_v8_phonon31m_mimi_upsample.py</code></pre>
+  python -m pytest -q -s tests/test_v8_phonon31m_mimi_upsample.py \
+    tests/test_v8_phonon31m_mimi_transformer.py</code></pre>

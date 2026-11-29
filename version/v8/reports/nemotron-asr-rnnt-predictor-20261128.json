@@ -1,0 +1,21 @@
+{
+  "schema": "cke.nemotron_asr.rnnt_predictor_replay.v1",
+  "checkpoint_revision": "ebe59e5a817142986528bbbee5dba8db7b38ed50",
+  "model_sha256": "bddd8a7300826efd19cf7e01f1c7db8402bed6786fc4c7739632894f69c71473",
+  "fixture_sha256": "6dd3df55b7e92ec24022ad5e69bc1d21abdb22970fd6c6d97c9d22862d0cef78",
+  "oracle": {"torch": "2.13.0+cpu", "transformers": "5.15.1", "hardware": "AMD Ryzen 9 9950X3D"},
+  "tokens": [1024, 297, 32, 944, 142, 42, 112, 998, 988],
+  "width": 640,
+  "hidden_layers": 2,
+  "tolerance": {"absolute": 0.00003, "relative": 0.000002},
+  "max_absolute_error": {"prediction": 0.0000042915344, "hidden_state": 0.0000043213367, "cell_state": 0.0000053942204},
+  "results": {
+    "input_state_preservation": "PASS",
+    "invalid_token_and_nonfinite_state_rejection": "PASS",
+    "reset_replay_bit_exact": "PASS",
+    "publisher_blank_cache_skip": "PASS",
+    "native_transducer_blank_schedule": "NOT_TESTED",
+    "native_acoustic_encoder": "NOT_TESTED"
+  },
+  "scope": "Generated predictor given the initial blank and subsequent token IDs from the publisher transcript. The independent oracle ran its real decoder cache."
+}

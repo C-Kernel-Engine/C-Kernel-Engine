@@ -1348,6 +1348,58 @@ class NumericalExecutionContractTests(unittest.TestCase):
                     self.assertEqual(plan["kernel"]["id"], kernel_id)
                     self.assertEqual(plan["kernel"]["function"], kernel_id)
 
+    def test_drama_fp32_delta_profile_resolves_prefill_without_changing_decode(self):
+        from version.v8.tts.build_drama3_fp32_delta_prefill import prefill_manifest
+
+        original = resolver.load_json(ROOT / "version" / "v8" / "circuits" / "qwen35.json")
+        manifest = {"config": {"artifact_scope": "fish_omni_text_backbone"}, "template": original}
+        profile = prefill_manifest(manifest)["template"]
+        original_core = original["required_numerical_contracts"]["decoder.recurrent_core_bf16_pytorch"]
+        self.assertEqual(original_core["phases"]["prefill"]["validation"], "validated")
+        expected = (
+            ("decoder.recurrent_qk_l2_norm_fp32_prefill", "prefill",
+             "recurrent_qk_l2_norm_pytorch_fp32_output"),
+            ("decoder.recurrent_core_bf16_pytorch", "prefill",
+             "gated_deltanet_chunked_fp32_qk_beta_prefill_forward"),
+            ("decoder.recurrent_qk_l2_norm_bf16_pytorch", "decode",
+             "recurrent_qk_l2_norm_pytorch_bf16_storage"),
+            ("decoder.recurrent_core_bf16_pytorch", "decode",
+             "gated_deltanet_pytorch_grouped_bf16_forward"),
+        )
+        for operation, phase, function in expected:
+            with self.subTest(operation=operation, phase=phase):
+                plan = resolver.resolve_contract(
+                    profile, self.contracts, self.kernels, operation, phase,
+                )
+                self.assertEqual(plan["kernel"]["function"], function)
+        with self.assertRaisesRegex(resolver.ContractError, "production resolution uses unvalidated"):
+            resolver.resolve_contract(
+                profile, self.contracts, self.kernels, "decoder.recurrent_core_bf16_pytorch",
+                "prefill", mode="production",
+            )
+        with self.assertRaisesRegex(ValueError, "Fish Omni"):
+            prefill_manifest({"template": original})
+
+    def test_karpo_text_profile_binds_bidirectional_attention_and_triangular_prefill(self):
+        from version.v8.decision.build_karpo_text_backbone import prefill_manifest
+
+        original = resolver.load_json(ROOT / "version" / "v8" / "circuits" / "qwen35.json")
+        manifest = {"config": {"embed_dim": 1024, "num_layers": 24, "recurrent_qkv_weight_dtype": "bf16"},
+                    "template": original}
+        profile = prefill_manifest(manifest)["template"]
+        self.assertNotIn("causal", original["contract"]["attention_contract"])
+        self.assertFalse(profile["contract"]["attention_contract"]["causal"])
+        self.assertEqual(profile["kernels"]["attn_prefill"],
+                         "attention_forward_full_head_major_gqa_sdpa_bf16_storage")
+        operation = "decoder.recurrent_core_bf16_pytorch"
+        plan = resolver.resolve_contract(profile, self.contracts, self.kernels, operation, "prefill")
+        self.assertEqual(plan["kernel"]["function"],
+                         "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward")
+        plan = resolver.resolve_contract(profile, self.contracts, self.kernels, operation, "decode")
+        self.assertEqual(plan["kernel"]["function"], "gated_deltanet_pytorch_grouped_bf16_forward")
+        with self.assertRaisesRegex(ValueError, "Karpo"):
+            prefill_manifest({"template": original})
+
     def test_qwen35_circuit_resolves_pytorch_bf16_recurrent_qk_l2(self):
         circuit_doc = resolver.load_json(
             ROOT / "version" / "v8" / "circuits" / "qwen35.json"
