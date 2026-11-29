@@ -28,30 +28,8 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def import_detector(packed, height, width):
+def checked_graph_builder(buffers):
     import numpy as np
-    import onnx
-    from onnx import helper, numpy_helper
-
-    if sha(packed) != DETECTOR_SHA256:
-        raise ValueError('not the pinned OCRia-nano 1.0.0 detector')
-    if any(type(n) is not int or not 32 <= n <= 768 or n % 32 for n in (height, width)):
-        raise ValueError('detector dimensions must be multiples of 32 between 32 and 768')
-    model = onnx.load_model_from_string(packed)
-    shape = model.graph.input[0].type.tensor_type.shape
-    for dim, size in zip(shape.dim, (1, 3, height, width), strict=True):
-        dim.dim_value = size
-    graph = onnx.shape_inference.infer_shapes(model, strict_mode=True).graph
-    shapes = {}
-    for value in (*graph.input, *graph.value_info, *graph.output):
-        dims = tuple(dim.dim_value for dim in value.type.tensor_type.shape.dim)
-        if len(dims) == 4 and dims[0] == 1 and min(dims) > 0:
-            shapes[value.name] = dims[1:]
-    constants = {n.output[0]: numpy_helper.to_array(n.attribute[0].t)
-                 for n in graph.node if n.op_type == 'Constant'}
-    weights = {w.name: numpy_helper.to_array(w) for w in graph.initializer}
-    buffers = {'pixels': {'shape': [3, height * width]}}
-    names = {graph.input[0].name: 'external:pixels'}
     used_weights, declarations, ops = {}, {}, []
 
     def op(kind, kernel, inputs, shape, constants=None, refs=None, **dims):
@@ -91,6 +69,50 @@ def import_detector(packed, height, width):
                   padding_width=px, padding_height=py, groups=groups, output_width=ow, output_height=oh,
                   C_in=ic, H_in=ih, W_in=iw, C_out=oc, H_out=oh, W_out=ow,
                   C_in_per_group=channels, K_h=kh, K_w=kw)
+
+    return op, conv, ops, used_weights, declarations
+
+
+def checked_circuit(name, buffers, ops):
+    return {
+        'version': 3, 'name': name, 'family': 'bounded_graph', 'checked_native_entry': True,
+        'activation_buffers': buffers, 'activation_bindings': {name: name for name in buffers},
+        'contract': {'runtime_invariants': {'inference_only': True, 'tokens': 1,
+                      'width': 1, 'heads': 1, 'inner': 1, 'mult': 1}},
+        'sequence': ['block'],
+        'block_types': {'block': {'sequence': ['header', 'body', 'footer'], 'header': [], 'footer': [],
+                        'body': {'type': 'dense', 'ops': ops}}},
+        'native_entry': {'function': f'ck_{name}', 'params': [
+            {'c_type': 'uint8_t *', 'name': 'arena'}, {'c_type': 'size_t', 'name': 'arena_bytes'}],
+            'arena': {'pointer': 'arena', 'bytes': 'arena_bytes'}},
+    }
+
+
+def import_detector(packed, height, width):
+    import numpy as np
+    import onnx
+    from onnx import helper, numpy_helper
+
+    if sha(packed) != DETECTOR_SHA256:
+        raise ValueError('not the pinned OCRia-nano 1.0.0 detector')
+    if any(type(n) is not int or not 32 <= n <= 768 or n % 32 for n in (height, width)):
+        raise ValueError('detector dimensions must be multiples of 32 between 32 and 768')
+    model = onnx.load_model_from_string(packed)
+    shape = model.graph.input[0].type.tensor_type.shape
+    for dim, size in zip(shape.dim, (1, 3, height, width), strict=True):
+        dim.dim_value = size
+    graph = onnx.shape_inference.infer_shapes(model, strict_mode=True).graph
+    shapes = {}
+    for value in (*graph.input, *graph.value_info, *graph.output):
+        dims = tuple(dim.dim_value for dim in value.type.tensor_type.shape.dim)
+        if len(dims) == 4 and dims[0] == 1 and min(dims) > 0:
+            shapes[value.name] = dims[1:]
+    constants = {n.output[0]: numpy_helper.to_array(n.attribute[0].t)
+                 for n in graph.node if n.op_type == 'Constant'}
+    weights = {w.name: numpy_helper.to_array(w) for w in graph.initializer}
+    buffers = {'pixels': {'shape': [3, height * width]}}
+    names = {graph.input[0].name: 'external:pixels'}
+    op, conv, ops, used_weights, declarations = checked_graph_builder(buffers)
 
     nodes = list(graph.node)
     # The two arithmetic nodes at ingress are a per-pixel RGB weighted sum.
@@ -169,18 +191,7 @@ def import_detector(packed, height, width):
             raise ValueError(f'unsupported detector operation {node.op_type}')
 
     key = graph.output[0].name
-    circuit = {
-        'version': 3, 'name': 'ocria_detector', 'family': 'bounded_graph', 'checked_native_entry': True,
-        'activation_buffers': buffers, 'activation_bindings': {name: name for name in buffers},
-        'contract': {'runtime_invariants': {'inference_only': True, 'tokens': 1,
-                      'width': 1, 'heads': 1, 'inner': 1, 'mult': 1}},
-        'sequence': ['block'],
-        'block_types': {'block': {'sequence': ['header', 'body', 'footer'], 'header': [], 'footer': [],
-                        'body': {'type': 'dense', 'ops': ops}}},
-        'native_entry': {'function': 'ck_ocria_detector', 'params': [
-            {'c_type': 'uint8_t *', 'name': 'arena'}, {'c_type': 'size_t', 'name': 'arena_bytes'}],
-            'arena': {'pointer': 'arena', 'bytes': 'arena_bytes'}},
-    }
+    circuit = checked_circuit('ocria_detector', buffers, ops)
     return circuit, used_weights, declarations, names[key], shapes[key]
 
 

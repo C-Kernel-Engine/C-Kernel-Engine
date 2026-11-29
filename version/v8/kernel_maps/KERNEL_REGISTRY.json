@@ -5,13 +5,14 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 612,
+      "total": 614,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
         "add_rows_backward_train_f32": 1,
         "add_rows_checked": 1,
         "add_stream": 2,
+        "affine_qdq_u8_checked": 1,
         "alignment_attention_dtw": 1,
         "argmax_last_row_checked": 1,
         "argmax_values_bf16_checked": 1,
@@ -91,6 +92,7 @@
         "copy_i32_span_checked": 1,
         "copy_last_logits": 1,
         "copy_last_row_checked": 1,
+        "ctc_top1_confidence_checked": 1,
         "decoder_features_sequence": 1,
         "depth_residual_mix_checked": 1,
         "diffusion_embedding_posterior_checked": 1,
@@ -1081,6 +1083,135 @@
       "notes": "Sum two token-major streams and reorder them into merged-tile traversal using the auxiliary stream as scratch.",
       "name": "add_stream_reorder_2d",
       "_source_file": "add_stream_reorder_2d.json"
+    },
+    {
+      "id": "affine_qdq_u8_f32",
+      "op": "affine_qdq_u8_checked",
+      "operation_interface": "affine_qdq_u8_checked.f32.v1",
+      "variant": "dense_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "impl": {
+        "function": "affine_qdq_u8_f32",
+        "c_declaration": "int affine_qdq_u8_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements, float scale, size_t zero_point);",
+        "sources": [
+          "src/kernels/image_plane_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale",
+            "source": "param:scale"
+          },
+          {
+            "name": "zero_point",
+            "source": "runtime:zero_point",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "elements"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "elements"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ocria_generated_latin.py"
+        ],
+        "oracle": "NumPy nearest-even UINT8 affine quantization"
+      },
+      "name": "affine_qdq_u8_f32",
+      "_source_file": "affine_qdq_u8_f32.json"
     },
     {
       "id": "alignment_attention_dtw_f32",
@@ -38154,6 +38285,167 @@
       },
       "name": "copy_last_row_checked_f32",
       "_source_file": "copy_last_row_checked_f32.json"
+    },
+    {
+      "id": "ctc_top1_confidence_f32",
+      "op": "ctc_top1_confidence_checked",
+      "operation_interface": "ctc_top1_confidence_checked.f32.v1",
+      "variant": "dense_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "ids",
+          "dtype": "i32",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "confidence",
+          "dtype": "fp32",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "impl": {
+        "function": "ctc_top1_confidence_f32",
+        "c_declaration": "int ctc_top1_confidence_f32(const float *input, size_t input_elements, int32_t *ids, size_t ids_elements, float *confidence, size_t confidence_elements, size_t classes, size_t steps);",
+        "sources": [
+          "src/kernels/image_plane_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "ids",
+            "source": "output:ids",
+            "cast": "int32_t*",
+            "ports": [
+              "output:ids"
+            ]
+          },
+          {
+            "name": "ids_elements",
+            "source": "runtime:ids_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "confidence",
+            "source": "output:confidence",
+            "cast": "float*",
+            "ports": [
+              "output:confidence"
+            ]
+          },
+          {
+            "name": "confidence_elements",
+            "source": "runtime:confidence_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "classes",
+            "source": "runtime:classes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "steps",
+            "source": "runtime:steps",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "classes",
+              "steps"
+            ]
+          },
+          {
+            "pointer": "ids",
+            "elements": "ids_elements",
+            "rows": 1,
+            "width": "ids_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "steps"
+            ]
+          },
+          {
+            "pointer": "confidence",
+            "elements": "confidence_elements",
+            "rows": 1,
+            "width": "confidence_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "steps"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ocria_generated_latin.py"
+        ],
+        "oracle": "NumPy first-maximum and normalized probability"
+      },
+      "name": "ctc_top1_confidence_f32",
+      "_source_file": "ctc_top1_confidence_f32.json"
     },
     {
       "id": "decoder_features_sequence_checked_f32",
