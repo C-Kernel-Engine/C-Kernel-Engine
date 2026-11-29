@@ -16,8 +16,7 @@ in the one-token mode.</p>
 one of the 7,175 logits matched an independent FP64 projection oracle with
 FP32 stores between operations. The maximum difference against PyTorch’s
 FP32 reduction was 3.05e-5, and all blank and token choices agreed. This
-certifies the scoring boundary. CKE’s convolution and attention cache,
-stateful prediction and full streaming transcription still need validation.</p>
+certifies the scoring boundary.</p>
 <pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_reference \
   --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-asr-reference
 
@@ -26,3 +25,29 @@ CK_NEMOTRON_ASR_RNNT_REFERENCE=/tmp/nemotron-asr-reference \
 <p>The reference environment uses PyTorch, Transformers 5.15.1 and librosa.
 Nightly includes a synthetic generated-C test and reports the released-weight
 comparison as a skip unless the reference directory is provided.</p>
+<h2>Decode captured acoustic features</h2>
+<p>The native greedy loop connects the generated predictor and joint scorer.
+A blank advances the frame while retaining the prediction. A nonblank
+advances the predictor. The configured symbol limit also bounds work per
+frame. The checked runner publishes events after the successful request.</p>
+<p>On the released 2.16-second speech fixture, the native loop matched all
+37 publisher events at each of two captured lookaheads, including the initial
+blank marker. It decoded the eight nonblank tokens to “Hello from CKE.”
+The silence capture matched 29 blank events, and the first speech request
+repeated exactly after silence. This accepts encoder features supplied by
+the independent publisher reference. Native acoustic encoding and continuous
+streaming input still need their own validation.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_rnnt_acoustic \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/rnnt-acoustic.npz
+
+CK_NEMOTRON_RNNT_ACOUSTIC_REFERENCE=/tmp/rnnt-acoustic.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_native_rnnt_decode.py
+
+python -m version.v8.scripts.run_nemotron_rnnt_acoustic \
+  --checkpoint /path/to/nemotron --build-dir /path/to/decoder-build \
+  --acoustic /path/to/encoder-rows.npy</code></pre>
+<p>The CLI input is an FP32 NumPy array of shape <code>[frames, 1024]</code>.
+The capture stores a six-lookahead example as <code>lk6_acoustic</code>
+and a one-lookahead example as <code>lk1_acoustic</code>. The registered
+synthetic test also exercises first-index tie handling, forced advancement
+at the symbol limit and recovery after a rejected frame.</p>

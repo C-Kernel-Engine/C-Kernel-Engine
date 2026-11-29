@@ -1850,6 +1850,10 @@ TEST_SUITES = {
         "Nemotron ASR Generated RNNT Prediction and LSTM State", "inference",
         ROOT / "tests" / "test_v8_nemotron_asr_predictor.py", pytest=True,
     ),
+    "nemotron_asr_native_rnnt_decode": TestSuite(
+        "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
+        ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
+    ),
     "whisper_public_audio_spawn": TestSuite(
         "Whisper Public Audio Spawn Contract", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_roundtrip.py",
