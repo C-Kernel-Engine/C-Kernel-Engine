@@ -21,6 +21,46 @@ The capture tool verifies the artifact hashes and requires a clean publisher che
 CK_KARPO_READOUT_CHECKPOINT=/path/to/karpo \
 CK_KARPO_READOUT_REFERENCE=/tmp/karpo-oracle \
   python -m pytest -q -s tests/test_v8_karpo_readout.py</code></pre>
-<p>Without asset paths, nightly runs the nonzero generated regression and
-records a skip for the released-weight test. Connected backbone parity
-and head-training acceptance are separate milestones.</p>
+<p>Without asset paths, nightly runs the nonzero generated readout regression
+and records a skip for the released-weight tests.</p>
+
+<h2>Run a fresh text decision</h2>
+<p>The local harness accepts the publisher's JSON request shape, renders the
+pinned template, and returns each question's option IDs, raw scores,
+probabilities, and selection. One process can accept multiple
+<code>--request</code> files. The host routes the marker rows between two
+generated components. The harness checks its context and question capacities
+before prefill and rejects image inputs.</p>
+
+<pre><code>python -m version.v8.decision.build_karpo_text_backbone \
+  --manifest /path/to/converted-karpo/weights_manifest.json \
+  --out /path/to/karpo-bundle --context 512
+
+python -m version.v8.decision.run_karpo_text_harness \
+  --checkpoint /path/to/karpo --publisher /path/to/publisher \
+  --bundle /path/to/karpo-bundle --weights /path/to/converted-karpo \
+  --build-dir /path/to/karpo-head --request /path/to/request.json</code></pre>
+
+<p>The x86 profile needs <code>CK_MKL_LIBRARY</code> with <code>sgemm_</code>,
+<code>strsm_</code>, and <code>vsExp</code>, and <code>CK_SLEEF_LIBRARY</code>
+with the declared SLEEF functions. The Ryzen replay supplied these from the
+PyTorch CPU shared library. The native harness itself did not import PyTorch
+or Transformers. Python uses the pinned publisher for request validation and
+template authoring.</p>
+
+<p>The two released text requests match every reference token and marker. The
+largest raw-score and probability errors were 0.0309 and 0.000329, within the
+declared bounds of 0.06 and 0.001. All four winning options agree, including
+after changing the state and reordering questions and options. Rejecting a
+long request and an image request preserved bit-identical replay of the first
+request. The report records the requests and build identities in
+<code>version/v8/reports/karpo-native-text-acceptance-20261128.json</code>.</p>
+
+<p>Use the reference capture tool with <code>--request</code> to produce
+<code>request-0</code> and <code>request-1</code> directories under a common
+reference directory. Set <code>CK_KARPO_HARNESS_ASSETS</code> to a JSON file
+with <code>checkpoint</code>, <code>publisher</code>, <code>bundle</code>,
+<code>weights</code>, and <code>reference</code> path fields, then run
+<code>python -m pytest -q -s tests/test_v8_karpo_text_harness.py</code>.
+This certifies the bounded text harness. Image decisions, network serving, and
+the native backbone's training path are separate.</p>
