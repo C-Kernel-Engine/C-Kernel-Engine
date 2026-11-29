@@ -12,6 +12,7 @@
 #include <dlfcn.h>
 #include <math.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -160,14 +161,15 @@ static void apply_chunk(chunk_workspace *w, float *state)
         state[i] = state[i] * w->gate_exp[CHUNK - 1] + w->update[i];
 }
 
-void gated_deltanet_chunked_bf16_prefill_forward(
+static void gated_deltanet_chunked_prefill(
     const float *q, const float *k, const float *v, const float *packed_qkv,
     const float *g, const float *beta, const float *state_in, float *state_out,
-    float *out, void *workspace, int rows, int heads, int groups, int width, float eps)
+    float *out, void *workspace, int rows, int heads, int groups, int width, float eps,
+    bool bf16_input_boundaries)
 {
     pthread_once(&bind_once, bind_math);
-    if (!sgemm || !vsexp || !q || !k || !v || !packed_qkv || !g || !beta ||
-        !state_in || !state_out || !out || !workspace || rows < 1 || heads < 1 ||
+    if (!sgemm || !vsexp || !q || !k || !v || !g || !beta ||
+        (!packed_qkv && bf16_input_boundaries) || !state_in || !state_out || !out || !workspace || rows < 1 || heads < 1 ||
         groups < 1 || heads % groups || width != HEAD_WIDTH) {
         fprintf(stderr, "HARD KERNEL CONTRACT FAULT: chunked BF16 DeltaNet requires MKL sgemm_ and vsExp, 128-wide heads and valid buffers\n");
         abort();
@@ -182,7 +184,7 @@ void gated_deltanet_chunked_bf16_prefill_forward(
     const size_t boundary_row = vector_limit / heads;
     const int boundary_head = (int)(vector_limit % heads);
     const int boundary_group = boundary_head / repeat;
-    const int mixed_group = boundary_head % repeat;
+    const int mixed_group = bf16_input_boundaries ? boundary_head % repeat : 0;
     const float scale = (float)(1.0 / sqrt((double)HEAD_WIDTH));
     float scalar_q[HEAD_WIDTH], scalar_k[HEAD_WIDTH];
     if (mixed_group) {
@@ -212,8 +214,9 @@ void gated_deltanet_chunked_bf16_prefill_forward(
                 if (present)
                     cumulative += g[gate_index];
                 w->cumulative_gate[row] = (float)cumulative;
-                const float factor = present
-                    ? bf16_round(1.0f / (1.0f + expf(-beta[gate_index]))) : 0.0f;
+                float factor = present ? 1.0f / (1.0f + expf(-beta[gate_index])) : 0.0f;
+                if (bf16_input_boundaries)
+                    factor = bf16_round(factor);
                 const int scalar = mixed_group && token == boundary_row &&
                     group == boundary_group && head >= boundary_head;
                 for (int d = 0; d < HEAD_WIDTH; ++d) {
@@ -237,4 +240,22 @@ void gated_deltanet_chunked_bf16_prefill_forward(
             start += valid;
         }
     }
+}
+
+void gated_deltanet_chunked_bf16_prefill_forward(
+    const float *q, const float *k, const float *v, const float *packed_qkv,
+    const float *g, const float *beta, const float *state_in, float *state_out,
+    float *out, void *workspace, int rows, int heads, int groups, int width, float eps)
+{
+    gated_deltanet_chunked_prefill(q, k, v, packed_qkv, g, beta, state_in, state_out,
+                                 out, workspace, rows, heads, groups, width, eps, true);
+}
+
+void gated_deltanet_chunked_fp32_qk_beta_prefill_forward(
+    const float *q, const float *k, const float *v, const float *g, const float *beta,
+    const float *state_in, float *state_out, float *out, void *workspace,
+    int rows, int heads, int groups, int width)
+{
+    gated_deltanet_chunked_prefill(q, k, v, NULL, g, beta, state_in, state_out,
+                                 out, workspace, rows, heads, groups, width, 0.0f, false);
 }
