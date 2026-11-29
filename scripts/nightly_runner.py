@@ -1199,6 +1199,10 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_selective_training.py",
         unittest_targets=("tests.test_v8_selective_training", "tests.test_v8_training_storage_contract"),
     ),
+    "strands_factored_lora_projection": TestSuite(
+        "Strands Released Rank-48 LoRA Projection", "inference",
+        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
+    ),
     "training_lora_fp32": TestSuite(
         "FP32 LoRA Authoring, Frozen Base and Native AdamW Oracle", "training",
         ROOT / "tests" / "test_v8_lora_training.py",
