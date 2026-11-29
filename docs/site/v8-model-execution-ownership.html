@@ -1036,7 +1036,7 @@
 <tr><td>Bison<br>Python preparation</td><td>The backbone is invoked as a compiled entry. Python deduplicates tokens and scales selected embedding rows before invocation. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/decision/run_bison_backbone.py"><code>run</code></a></td><td>Replay packed rows and option scores from a fresh request through a native frontend.</td></tr>
 <tr><td>Clef<br>Python scheduling</td><td>The diagnostic request joins backbone features, head packaging and option scoring in Python. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/decision/run_native_clef.py"><code>run</code></a></td><td>Check the backbone-to-head handoff through a resident native request.</td></tr>
 <tr><td>Cohere Transcribe<br>Native delegation</td><td>The verifier launches a native WAV-to-text host and checks tokens and transcript. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/scripts/certify_cohere_generated_standalone_v8.py"><code>certify</code></a></td><td>Retain dependency and output evidence for the deployed artifact.</td></tr>
-<tr><td>DaisyRose<br>Acceptance harness</td><td>This acceptance path exercises HTTP. Publisher reference code in this module is diagnostic. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/server/daisyrose_bf16_acceptance.py"><code>check_http</code></a></td><td>Trace the loaded serving bundle for a complete request.</td></tr>
+<tr><td>DaisyRose<br>Acceptance harness</td><td>The profile supplies cases to the HTTP harness, which checks replies and loaded identity across lifecycle tests. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/server/daisyrose_bf16_acceptance.py"><code>check_http</code></a></td><td>Trace the loaded serving bundle for a complete request.</td></tr>
 <tr><td>Drama 3<br>Python state updates</td><td>The tower runs natively; Python supplies positions and copies new K/V rows into the next prefix. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/drama3_native_harness.py"><code>Session.frame</code></a></td><td>Bind cache writes and advancement to the native request; compare live cache and position after each frame.</td></tr>
 <tr><td>Drama 3<br>Python arithmetic</td><td>Semantic-token selection applies a repetition rule, argmax and EOS comparison in Python. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/drama3_native_harness.py"><code>speech_token</code></a></td><td>Compare audio_argmax_first_f32 with the required tie and repeat-suppression behavior. Add a new provider only for a demonstrated gap.</td></tr>
 <tr><td>Drama 3<br>Python preparation</td><td>Python stages codec IDs, including a clamp on residual codes, before invoking the waveform entry. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/drama3_native_harness.py"><code>Session.waveform</code></a></td><td>Pin the code-range rule and compare native codec ingress and PCM.</td></tr>
@@ -1085,6 +1085,7 @@
 <tr><td>glm4_9b</td><td>Needs review</td><td>0</td><td>glm4_9b</td></tr>
 <tr><td>instella_moe</td><td>Needs review</td><td>0</td><td>instella_moe</td></tr>
 <tr><td>instella_moe_16b_a3b</td><td>Needs review</td><td>0</td><td>instella_moe_16b_a3b</td></tr>
+<tr><td>karpo_readout</td><td>Needs review</td><td>1</td><td>No manifest ID</td></tr>
 <tr><td>kimi_vl</td><td>Needs review</td><td>0</td><td>kimi_vl</td></tr>
 <tr><td>kimi_vl_a3b</td><td>Needs review</td><td>0</td><td>kimi_vl_a3b</td></tr>
 <tr><td>laguna</td><td>Needs review</td><td>0</td><td>laguna</td></tr>
@@ -1094,8 +1095,11 @@
 <tr><td>muse_glimmer_text</td><td>Needs review</td><td>0</td><td>muse_glimmer_text</td></tr>
 <tr><td>nanbeige</td><td>Needs review</td><td>0</td><td>nanbeige</td></tr>
 <tr><td>nemotron9</td><td>Needs review</td><td>0</td><td>nemotron9</td></tr>
+<tr><td>nemotron_asr_rnnt_joint</td><td>Needs review</td><td>1</td><td>No manifest ID</td></tr>
 <tr><td>nemotron_h</td><td>Needs review</td><td>0</td><td>nemotron_h</td></tr>
 <tr><td>nemotron_nano_9b</td><td>Needs review</td><td>0</td><td>nemotron_nano_9b</td></tr>
+<tr><td>phonon31m_codec_ingress</td><td>Needs review</td><td>1</td><td>No manifest ID</td></tr>
+<tr><td>phonon31m_mimi_upsample</td><td>Needs review</td><td>1</td><td>No manifest ID</td></tr>
 <tr><td>qwen2</td><td>Needs review</td><td>0</td><td>qwen2</td></tr>
 <tr><td>qwen3</td><td>Needs review</td><td>0</td><td>qwen3</td></tr>
 <tr><td>qwen35</td><td>Needs review</td><td>0</td><td>qwen35</td></tr>
@@ -1106,6 +1110,7 @@
 <tr><td>qwen38_27b</td><td>Needs review</td><td>0</td><td>qwen38_27b</td></tr>
 <tr><td>rwkv7</td><td>Needs review</td><td>0</td><td>rwkv7</td></tr>
 <tr><td>siglip_vit</td><td>Needs review</td><td>0</td><td>siglip_vit</td></tr>
+<tr><td>strands_pointer_head</td><td>Needs review</td><td>1</td><td>No manifest ID</td></tr>
 </tbody></table><h2>Explicit kernel references</h2>
 <p>85 distinct kernel IDs appear on operation nodes in the JSON circuit blocks. This checks registry membership. Implicit selections, Python math and ABI suitability need separate checks.</p>
 <p>All explicit IDs in this inventory resolve in the registry.</p>
