@@ -5526,6 +5526,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "rope_interleaved_partial_bf16_checked": "rope_interleaved_partial_bf16_checked",
     "swiglu_bf16_checked": "swiglu_bf16_checked",
     "rope_split_positions_bf16_checked": "rope_split_positions_bf16_checked",
+    "rope_split_interleaved_3d_bf16_checked": "rope_split_interleaved_3d_bf16_checked",
     "attention_ranges_checked": "attention_ranges_checked",
     "attention_relative_ranges_checked": "attention_relative_ranges_checked",
     "indexed_scale_checked": "indexed_scale_checked",

@@ -1,4 +1,4 @@
-"""Declare a dense GEN block with cached prefix K/V and single-axis replay positions."""
+"""Declare a dense GEN block with cached prefix K/V and explicit replay positions."""
 
 from version.v8.scripts.build_sigma_bf16_block_v8 import build_circuit as grouped_block
 
@@ -17,11 +17,18 @@ PUBLISHED = {
 }
 
 
-def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=0):
+def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216,
+                  prefix_rows=0, axis_pairs=None):
     graph, config, weights = grouped_block(rows, width=width, heads=heads, kv_heads=kv_heads,
                                             dim=dim, inner=inner, prefix_rows=prefix_rows)
     graph["name"] = "cosmos_dense_generator_block"
     graph["native_entry"]["function"] = "ck_cosmos_dense_generator_block"
+    if axis_pairs is not None:
+        if (len(axis_pairs) != 2 or any(type(n) is not int for n in axis_pairs)
+                or not 0 <= axis_pairs[0] <= (dim // 2 + 1) // 3
+                or not 0 <= axis_pairs[1] <= dim // 6):
+            raise ValueError("invalid spatial rotary pair counts")
+        graph["activation_buffers"]["positions"] = {"shape": [rows, 3]}
     ops = graph["block_types"]["block"]["body"]["ops"]
     weights.pop("gate_proj.weight")
     for section in ("activation_buffers", "activation_bindings"):
@@ -57,6 +64,11 @@ def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216
                 }},
             })
             op["graph_slots"]["inputs"]["input"] = target
+            if axis_pairs is not None:
+                provider = "rope_split_interleaved_3d_bf16_checked"
+                op.update(op=provider, kernel=provider)
+                op["params"]["call_constants"].update(
+                    position_elements=rows * 3, axis1_pairs=axis_pairs[0], axis2_pairs=axis_pairs[1])
         if label == "swiglu":
             graph["activation_buffers"]["relu2"] = {"shape": [rows, inner]}
             graph["activation_bindings"]["relu2"] = "relu2"

@@ -20,6 +20,13 @@ def reference_norm(torch, value, weight):
     return (value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-5) * weight.float()).bfloat16()
 
 
+def fixture_positions(torch, prefix, rows, three_axis):
+    positions = torch.arange(prefix, prefix + rows, dtype=torch.int32)
+    if three_axis:
+        return torch.stack((positions + 13, 2 * positions + 1400, 3 * positions + 15000), dim=-1)
+    return positions
+
+
 def reference_block(torch, x, prefix_key, prefix_value, positions, geometry, weights):
     from torch.nn import functional as F
     from torch.nn.attention import SDPBackend, sdpa_kernel
@@ -33,7 +40,13 @@ def reference_block(torch, x, prefix_key, prefix_value, positions, geometry, wei
         return F.linear(value, weights[key + "_proj.weight"])
 
     def rotate(value):
-        theta = positions[:, None].float() * weights["inv_freq"]
+        if positions.ndim == 1:
+            theta = positions[:, None].float() * weights["inv_freq"]
+        else:
+            theta = positions[:, :1].float() * weights["inv_freq"]
+            for axis, pairs in enumerate(geometry["axis_pairs"], start=1):
+                channels = slice(axis, 3 * pairs, 3)
+                theta[:, channels] = positions[:, axis:axis + 1].float() * weights["inv_freq"][channels]
         c = theta.cos().repeat(1, 2).bfloat16()[:, None]
         s = theta.sin().repeat(1, 2).bfloat16()[:, None]
         a, b = value.chunk(2, dim=-1)
@@ -69,7 +82,7 @@ def run_case(folder, torch, geometry, weights):
     x = (torch.randn((rows, width), generator=rng) * 0.25).bfloat16()
     prefix_key = (torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16()
     prefix_value = (torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16()
-    positions = torch.arange(prefix, prefix + rows, dtype=torch.int32)
+    positions = fixture_positions(torch, prefix, rows, "axis_pairs" in geometry)
     weights["inv_freq"] = 1 / 100000000.0 ** (torch.arange(0, dim, 2).float() / dim)
     raw = {name: value.numpy() if name == "inv_freq" else bits(torch, value) for name, value in weights.items()}
     run, arena, view, _ = compile_checked_weight_graph(folder, graph, raw, schema, source_config=config)
@@ -113,12 +126,33 @@ def run_case(folder, torch, geometry, weights):
     np.testing.assert_array_equal(result, baseline)
     np.testing.assert_array_equal(view("prefix_key", np.uint16), bits(torch, prefix_key.reshape(prefix, -1)))
     np.testing.assert_array_equal(view("prefix_value", np.uint16), bits(torch, prefix_value.reshape(prefix, -1)))
+    if positions.ndim == 2:
+        bound_positions = view("positions", np.int32)
+        axis1 = np.arange(dim // 2) % 3 == 1
+        axis1[geometry["axis_pairs"][0] * 3:] = False
+        lanes = np.tile(axis1, 2)
+        query = view("q_rotary", np.uint16).reshape(rows, heads, dim)
+        original_query = query.copy()
+        bound_positions[:, 1] += 53
+        assert run(arena, len(arena)) == 0
+        assert np.any(query[..., lanes] != original_query[..., lanes])
+        np.testing.assert_array_equal(query[..., ~lanes], original_query[..., ~lanes])
+        after_axis_change = result.copy()
+        bound_positions[-1, 2] = -1
+        assert run(arena, len(arena)) != 0
+        np.testing.assert_array_equal(result, after_axis_change)
+        bound_positions[:] = positions.numpy()
+        assert run(arena, len(arena)) == 0
+        np.testing.assert_array_equal(result, baseline)
     return metrics, native_time, torch_time
 
 
-def test_generated_generator_block(tmp_path):
+@pytest.mark.parametrize("axis_pairs", [None, (1, 1)])
+def test_generated_generator_block(tmp_path, axis_pairs):
     torch = pytest.importorskip("torch")
     geometry = dict(rows=4, width=15, heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3)
+    if axis_pairs:
+        geometry["axis_pairs"] = axis_pairs
     _, _, schema = build_circuit(**geometry)
     rng = torch.Generator().manual_seed(44)
     weights = {name: (torch.randn(shape, generator=rng) * 0.2).bfloat16()
@@ -127,7 +161,8 @@ def test_generated_generator_block(tmp_path):
     assert metrics["normalized"] == (0.0, 0.0)
 
 
-def test_released_cosmos_generator_block(tmp_path):
+@pytest.mark.parametrize("axis_pairs", [None, (20, 20)])
+def test_released_cosmos_generator_block(tmp_path, axis_pairs):
     archive = os.environ.get("CK_COSMOS_LAYER_ZERO")
     if not archive:
         pytest.skip("pinned Cosmos layer-zero tensor archive is required")
@@ -145,6 +180,8 @@ def test_released_cosmos_generator_block(tmp_path):
         "086877bd7a82e4aafe8cb6807054fd14bf3c99cff4b9d9137afc014c6ac8976b",
     ), strict=True))
     geometry = dict(rows=4, width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=3)
+    if axis_pairs:
+        geometry["axis_pairs"] = axis_pairs
     weights = {}
     with np.load(archive, allow_pickle=False) as data:
         for name, published in PUBLISHED.items():
@@ -153,7 +190,7 @@ def test_released_cosmos_generator_block(tmp_path):
             assert hashlib.sha256(arr.tobytes()).hexdigest() == digests[name]
             weights[name] = torch.from_numpy(arr.copy()).view(torch.bfloat16)
     metrics, native, oracle = run_case(tmp_path, torch, geometry, weights)
-    print(dict(metrics=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
+    print(dict(axis_pairs=axis_pairs, metrics=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
 
 
 def run_stack(folder, torch, layers, geometry, blocks, *, diagnose=False):
@@ -163,7 +200,7 @@ def run_stack(folder, torch, layers, geometry, blocks, *, diagnose=False):
     )
     rng = torch.Generator().manual_seed(993)
     x = (torch.randn((rows, width), generator=rng) * 0.25).bfloat16()
-    positions = torch.arange(prefix, prefix + rows, dtype=torch.int32)
+    positions = fixture_positions(torch, prefix, rows, "axis_pairs" in geometry)
     inv = 1 / 100000000.0 ** (torch.arange(0, dim, 2).float() / dim)
     packed = {"inv_freq": inv.numpy()}
     for index, weights in enumerate(blocks):
@@ -239,7 +276,8 @@ def test_generated_three_layer_stack(tmp_path):
     assert all(max_abs <= 0.014 and rmse <= 0.0025 for max_abs, rmse in metrics), metrics
 
 
-def test_released_28_layer_cosmos_generator(tmp_path):
+@pytest.mark.parametrize("axis_pairs", [None, (20, 20)])
+def test_released_28_layer_cosmos_generator(tmp_path, axis_pairs):
     import json
     from pathlib import Path
 
@@ -266,6 +304,8 @@ def test_released_28_layer_cosmos_generator(tmp_path):
     assert config["backbone_type"] == "cosmos3_edge_nemotron_dense" and config["num_hidden_layers"] == 28
     index = json.loads((folder / "diffusion_pytorch_model.safetensors.index.json").read_text())["weight_map"]
     geometry = dict(rows=2, width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=2)
+    if axis_pairs:
+        geometry["axis_pairs"] = axis_pairs
     blocks = [{} for _ in range(28)]
     for shard in set(index.values()):
         with safe_open(folder / shard, framework="pt", device="cpu") as source:
@@ -275,5 +315,5 @@ def test_released_28_layer_cosmos_generator(tmp_path):
                     if index[key] == shard:
                         weights[name] = source.get_tensor(key)
     metrics, native, oracle = run_stack(tmp_path, torch, 28, geometry, blocks, diagnose=True)
-    print(dict(layer_errors=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
+    print(dict(axis_pairs=axis_pairs, layer_errors=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
     assert metrics[-1][0] <= 0.25 and metrics[-1][1] <= 0.02, metrics

@@ -26,6 +26,15 @@
       "torch_seconds": 0.00481004174798727,
       "scope": "Four GEN rows, three supplied prefix rows, single-axis replay positions"
     },
+    "real_weight_layer_zero_three_axis": {
+      "generated_execution": "PASS",
+      "numerical_parity": "PASS",
+      "max_abs_error": 0.00390625,
+      "rmse": 0.00014442558427921404,
+      "native_seconds": 0.1261807968840003,
+      "torch_seconds": 0.004698402248322964,
+      "scope": "Released spatial pair counts on distinct three-axis positions, with synthetic hidden rows and supplied rotated prefix state"
+    },
     "real_weight_28_layer_generator": {
       "generated_execution": "PASS",
       "numerical_parity": "FAIL",
@@ -36,7 +45,23 @@
       "first_layer_exceeding_rmse_limit_one_based": 17,
       "native_seconds": 1.9628501920960844,
       "torch_seconds": 0.1273224949836731,
+      "performance": "FAIL",
+      "maximum_slowdown": 2.0,
       "scope": "Two seeded GEN rows and two supplied synthetic prefix rows per layer. One generated native entry. CPU PyTorch math replay. No whole-policy inputs or sampling."
+    },
+    "real_weight_28_layer_generator_three_axis": {
+      "generated_execution": "PASS",
+      "numerical_parity": "FAIL",
+      "max_abs_limit": 0.25,
+      "rmse_limit": 0.02,
+      "max_abs_error": 5.62890625,
+      "rmse": 0.36970585520528826,
+      "first_layer_exceeding_rmse_limit_one_based": 21,
+      "native_seconds": 1.9688077652826905,
+      "torch_seconds": 0.12711808318272233,
+      "performance": "FAIL",
+      "maximum_slowdown": 2.0,
+      "scope": "Same released GEN stack with distinct three-axis synthetic coordinates and supplied synthetic prefix state"
     },
     "packed_projection_trial": {
       "scope": "Scratch trial of the packed BF16 provider proposed in PR 1310, using an AVX2 checked build with identical released stack weights and inputs",
@@ -46,13 +71,14 @@
       "rmse": 0.44835527632857686,
       "first_numerical_difference": "Layers 1–13 match exactly. At layer 14, attention context differs by 0.0009765625 on identical Q, K and V.",
       "numerical_parity": "FAIL",
+      "performance": "FAIL",
       "provider_promoted": false
     },
     "end_to_end": "NOT_TESTED",
     "remaining": [
       "Localize BF16 drift with same-input operation replays through the connected stack.",
       "Accelerate checked BF16 projections and verify the changed provider on the same stack.",
-      "Generate observation input and UND prefix K/V, connect all-axis rotary positions, the publisher sampler, and the action readout.",
+      "Generate observation input and UND prefix K/V, connect three-axis positions across the full graph, the publisher sampler, and the action readout.",
       "Replay a pinned recorded observation to the final action tensor, verify reload, and measure full warm latency."
     ]
   },
