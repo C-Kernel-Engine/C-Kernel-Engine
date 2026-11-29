@@ -13,7 +13,7 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 
 
-def check_ingress(tmp_path, graph, config, schema, weights, token_ids, *, target_isa="portable"):
+def check_ingress(tmp_path, graph, config, schema, weights, token_ids, *, target_isa="portable", exact_norm=False):
     torch = pytest.importorskip("torch")
 
     def bits(value):
@@ -60,7 +60,7 @@ def check_ingress(tmp_path, graph, config, schema, weights, token_ids, *, target
         elif port in projection_ports:
             same_input = torch.nn.functional.linear(native_normalized, weights[f"{port}_proj.weight"])
             np.testing.assert_allclose(actual_fp32, same_input.float().numpy(), atol=2e-4, rtol=8e-3)
-        elif target_isa == "avx2":
+        elif exact_norm:
             np.testing.assert_array_equal(actual, reference)
         else:
             np.testing.assert_allclose(actual_fp32, reference_fp32, atol=2e-4, rtol=8e-3)
@@ -142,10 +142,32 @@ def test_released_bf16_tokens_and_projection(tmp_path, released_request, target_
         pytest.skip(str(error))
     token_ids, weights = released_request
     graph, config, schema = build_circuit(len(token_ids))
-    failures = check_ingress(tmp_path, graph, config, schema, weights, token_ids, target_isa=target_isa)
-    if target_isa == "portable" and failures:
-        observed_limit = {"q": 17, "k": 5, "v": 5, "relative": 3}
-        assert failures.keys() <= observed_limit.keys()
-        assert all(count <= observed_limit[port] for port, count in failures.items())
-        pytest.xfail(f"portable normalization rounding exceeds the connected projection bound: {failures}")
-    assert not failures
+    assert not check_ingress(
+        tmp_path, graph, config, schema, weights, token_ids, target_isa=target_isa, exact_norm=True,
+    )
+
+
+def test_portable_and_avx2_keep_the_same_reduction_order(tmp_path):
+    torch = pytest.importorskip("torch")
+    try:
+        checked_target_flags("avx2")
+    except ValueError as error:
+        pytest.skip(str(error))
+    graph, config, schema = build_circuit(
+        3, vocabulary=7, width=517, q_width=9, kv_width=5, relative_width=3, heads=2,
+    )
+    rng = torch.Generator().manual_seed(463)
+    weights = {name: torch.randn(shape, generator=rng).bfloat16().view(torch.uint16).numpy()
+               for name, (shape, _) in schema.items()}
+    outputs = {}
+    for isa in ("portable", "avx2"):
+        directory = tmp_path / isa
+        directory.mkdir()
+        run, arena, view, _ = compile_checked_weight_graph(
+            directory, graph, weights, schema, source_config=config, target_isa=isa,
+        )
+        view("ids", np.int32)[:] = [1, 4, 6]
+        assert run(arena, len(arena)) == 0
+        outputs[isa] = {name: view(name, np.uint16).copy() for name in ("embedded", "normalized", "q")}
+    for name, expected in outputs["avx2"].items():
+        np.testing.assert_array_equal(outputs["portable"][name], expected)

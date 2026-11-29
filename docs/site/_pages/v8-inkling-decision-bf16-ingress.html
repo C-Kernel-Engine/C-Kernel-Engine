@@ -14,14 +14,13 @@ maps the release tensor names to native weights, and compares the
 generated intermediate values with independent PyTorch operations.
 A synthetic case tests an invalid token ID, preservation of prior
 outputs, and a successful reordered call.</p>
-<p>On Ryzen, the AVX2 build matched token lookup and both normalization
-outputs bit for bit for 19 tokens. All five projections passed the
-declared tolerance. Query max absolute error was 0.001953125 and the
-relative and sink projections were bit-identical. The portable build
-had 17 query, five key, five value, and three relative outputs outside
-the connected tolerance. All projections passed when PyTorch received
-the same native normalized rows. The test retains the portable
-connected result as XFAIL and caps the observed divergence counts.</p>
+<p>On Ryzen, the portable and AVX2 builds matched token lookup and
+both normalization outputs bit for bit for 19 tokens. All five
+projections passed the declared tolerance in both builds. Query max
+absolute error was 0.001953125, and the relative and sink projections
+were bit-identical. Both builds now use the same four-stream,
+eight-lane FP32 square reduction and fold order. A 517-channel
+synthetic fixture also exercises partial-group and scalar tails.</p>
 <pre><code>ATEN_CPU_CAPABILITY=avx2 CK_INKLING_DECISION_CHECKPOINT=/path/to/inkling-decision-bf16 \
   python -m pytest -q -s tests/test_v8_inkling_decision_bf16_ingress.py</code></pre>
 <p>Use the standalone BF16 checkpoint at

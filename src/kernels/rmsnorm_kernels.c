@@ -29,7 +29,9 @@
 #endif
 
 #if defined(__AVX2__)
-static inline __m256 rmsnorm_square_avx2_no_contract(__m256 values)
+typedef __m256 rmsnorm_sum_lanes;
+
+static inline __m256 rmsnorm_square_lanes(__m256 values)
 {
 #if defined(__GNUC__) || defined(__clang__)
     __m256 squared;
@@ -44,7 +46,7 @@ static inline __m256 rmsnorm_square_avx2_no_contract(__m256 values)
 #endif
 }
 
-static inline __m256 rmsnorm_add_avx2_ordered(__m256 left, __m256 right)
+static inline __m256 rmsnorm_add_lanes(__m256 left, __m256 right)
 {
 #if defined(__GNUC__) || defined(__clang__)
     __m256 sum;
@@ -57,7 +59,7 @@ static inline __m256 rmsnorm_add_avx2_ordered(__m256 left, __m256 right)
 #endif
 }
 
-static inline __m256 rmsnorm_load_bf16_values_avx2(const float *values)
+static inline __m256 rmsnorm_load_lanes(const float *values)
 {
     _Alignas(32) float rounded[8];
     for (int lane = 0; lane < 8; ++lane) {
@@ -65,17 +67,69 @@ static inline __m256 rmsnorm_load_bf16_values_avx2(const float *values)
     }
     return _mm256_load_ps(rounded);
 }
+
+static inline rmsnorm_sum_lanes rmsnorm_zero_lanes(void)
+{
+    return _mm256_setzero_ps();
+}
+
+static inline void rmsnorm_store_lanes(float *output, rmsnorm_sum_lanes values)
+{
+    _mm256_storeu_ps(output, values);
+}
+#else
+/* Keep the same eight logical lanes without requiring x86 vector instructions. */
+typedef struct {
+    float values[8];
+} rmsnorm_sum_lanes;
+
+static inline rmsnorm_sum_lanes rmsnorm_zero_lanes(void)
+{
+    return (rmsnorm_sum_lanes){{0}};
+}
+
+static inline rmsnorm_sum_lanes rmsnorm_load_lanes(const float *values)
+{
+    rmsnorm_sum_lanes result;
+    for (int lane = 0; lane < 8; ++lane) {
+        result.values[lane] = bf16_to_float(float_to_bf16(values[lane]));
+    }
+    return result;
+}
+
+static inline rmsnorm_sum_lanes rmsnorm_square_lanes(rmsnorm_sum_lanes values)
+{
+    for (int lane = 0; lane < 8; ++lane) {
+        const volatile float square = values.values[lane] * values.values[lane];
+        values.values[lane] = square;
+    }
+    return values;
+}
+
+static inline rmsnorm_sum_lanes rmsnorm_add_lanes(rmsnorm_sum_lanes left,
+                                                  rmsnorm_sum_lanes right)
+{
+    for (int lane = 0; lane < 8; ++lane) {
+        const volatile float sum = left.values[lane] + right.values[lane];
+        left.values[lane] = sum;
+    }
+    return left;
+}
+
+static inline void rmsnorm_store_lanes(float *output, rmsnorm_sum_lanes values)
+{
+    for (int lane = 0; lane < 8; ++lane) {
+        output[lane] = values.values[lane];
+    }
+}
 #endif
 
-#if defined(__i386__) || defined(__x86_64__)
+#if defined(__SSE__)
 static inline float rmsnorm_div_f32_ordered(float numerator, float denominator)
 {
 #if defined(__GNUC__) || defined(__clang__)
-    float quotient;
-    __asm__ volatile ("vdivss %2, %1, %0"
-                      : "=x"(quotient)
-                      : "x"(numerator), "x"(denominator));
-    return quotient;
+    __asm__ volatile ("divss %1, %0" : "+x"(numerator) : "x"(denominator));
+    return numerator;
 #else
     volatile float ordered_numerator = numerator;
     volatile float ordered_denominator = denominator;
@@ -285,19 +339,17 @@ static void rmsnorm_forward_pytorch_bf16_storage_impl(const float *input,
         float *y = output + (size_t)t * (size_t)output_stride;
         float sum_sq = 0.0f;
 
-#if defined(__AVX2__)
         /* Match the installed ATen build's AVX2 floating-point cascade_sum
          * contract. It treats the
          * contiguous row as four interleaved vector streams, accumulates
          * 16-item blocks through four hierarchy levels, then folds the four
          * streams and vector lanes left-to-right. PyTorch materializes pow(2)
          * before mean(), so keep the multiply separate from accumulation.
-         * The host supports AVX-512, but this PyTorch build has AVX2 reduction
-         * providers only; provider ISA is part of the numerical contract. */
-        __m256 level[4][4];
+         * The portable provider evaluates these same logical lanes. */
+        rmsnorm_sum_lanes level[4][4];
         for (int hierarchy = 0; hierarchy < 4; ++hierarchy) {
             for (int stream = 0; stream < 4; ++stream) {
-                level[hierarchy][stream] = _mm256_setzero_ps();
+                level[hierarchy][stream] = rmsnorm_zero_lanes();
             }
         }
         int d = 0;
@@ -321,19 +373,19 @@ static void rmsnorm_forward_pytorch_bf16_storage_impl(const float *input,
             for (int block = 0; block < level_step; ++block, ++item) {
                 for (int stream = 0; stream < 4; ++stream) {
                     const int offset = (item * 4 + stream) * 8;
-                    const __m256 values = rmsnorm_load_bf16_values_avx2(x + offset);
-                    const __m256 squared = rmsnorm_square_avx2_no_contract(values);
-                    level[0][stream] = rmsnorm_add_avx2_ordered(
+                    const rmsnorm_sum_lanes values = rmsnorm_load_lanes(x + offset);
+                    const rmsnorm_sum_lanes squared = rmsnorm_square_lanes(values);
+                    level[0][stream] = rmsnorm_add_lanes(
                         level[0][stream], squared
                     );
                 }
             }
             for (int hierarchy = 1; hierarchy < 4; ++hierarchy) {
                 for (int stream = 0; stream < 4; ++stream) {
-                    level[hierarchy][stream] = rmsnorm_add_avx2_ordered(
+                    level[hierarchy][stream] = rmsnorm_add_lanes(
                         level[hierarchy][stream], level[hierarchy - 1][stream]
                     );
-                    level[hierarchy - 1][stream] = _mm256_setzero_ps();
+                    level[hierarchy - 1][stream] = rmsnorm_zero_lanes();
                 }
                 const int mask = level_mask << (hierarchy * level_power);
                 if ((item & mask) != 0) break;
@@ -342,32 +394,32 @@ static void rmsnorm_forward_pytorch_bf16_storage_impl(const float *input,
         for (; item < cascade_items; ++item) {
             for (int stream = 0; stream < 4; ++stream) {
                 const int offset = (item * 4 + stream) * 8;
-                const __m256 values = rmsnorm_load_bf16_values_avx2(x + offset);
-                const __m256 squared = rmsnorm_square_avx2_no_contract(values);
-                level[0][stream] = rmsnorm_add_avx2_ordered(
+                const rmsnorm_sum_lanes values = rmsnorm_load_lanes(x + offset);
+                const rmsnorm_sum_lanes squared = rmsnorm_square_lanes(values);
+                level[0][stream] = rmsnorm_add_lanes(
                     level[0][stream], squared
                 );
             }
         }
         for (int hierarchy = 1; hierarchy < 4; ++hierarchy) {
             for (int stream = 0; stream < 4; ++stream) {
-                level[0][stream] = rmsnorm_add_avx2_ordered(
+                level[0][stream] = rmsnorm_add_lanes(
                     level[0][stream], level[hierarchy][stream]
                 );
             }
         }
-        __m256 reduced = level[0][0];
+        rmsnorm_sum_lanes reduced = level[0][0];
         for (int stream = 1; stream < 4; ++stream) {
-            reduced = rmsnorm_add_avx2_ordered(reduced, level[0][stream]);
+            reduced = rmsnorm_add_lanes(reduced, level[0][stream]);
         }
         d = cascade_items * 4 * 8;
         for (; d + 8 <= d_model; d += 8) {
-            const __m256 values = rmsnorm_load_bf16_values_avx2(x + d);
-            const __m256 squared = rmsnorm_square_avx2_no_contract(values);
-            reduced = rmsnorm_add_avx2_ordered(reduced, squared);
+            const rmsnorm_sum_lanes values = rmsnorm_load_lanes(x + d);
+            const rmsnorm_sum_lanes squared = rmsnorm_square_lanes(values);
+            reduced = rmsnorm_add_lanes(reduced, squared);
         }
         _Alignas(32) float lanes[8];
-        _mm256_store_ps(lanes, reduced);
+        rmsnorm_store_lanes(lanes, reduced);
         volatile float ordered_sum = 0.0f;
         for (int lane = 0; lane < 8; ++lane) {
             ordered_sum = ordered_sum + lanes[lane];
@@ -375,16 +427,12 @@ static void rmsnorm_forward_pytorch_bf16_storage_impl(const float *input,
         sum_sq = ordered_sum;
         for (; d < d_model; ++d) {
             const float value = bf16_to_float(float_to_bf16(x[d]));
-            sum_sq += value * value;
+            const volatile float square = value * value;
+            const volatile float total = sum_sq + square;
+            sum_sq = total;
         }
-#else
-        for (int d = 0; d < d_model; ++d) {
-            const float value = bf16_to_float(float_to_bf16(x[d]));
-            sum_sq += value * value;
-        }
-#endif
 
-#if defined(__i386__) || defined(__x86_64__)
+#if defined(__SSE__)
         const float variance = rmsnorm_div_f32_ordered(sum_sq, (float)d_model);
         const float rstd = use_pow_inverse
             ? powf(variance + eps, -0.5f)
