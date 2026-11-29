@@ -1,5 +1,7 @@
 """Author one checked streaming Conformer block with explicit history operands."""
 
+from copy import deepcopy
+
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
@@ -153,4 +155,48 @@ def build_circuit(rows, history, *, width=1024, heads=8, inner=4096, taps=9):
     config = {"num_layers": 1, "embed_dim": width, "num_heads": heads, "num_kv_heads": heads,
               "head_dim": dim, "intermediate_size": inner, "context_length": memory,
               "max_seq_len": memory, "activation_buffer_dtypes": {"ranges": "i32"}}
+    return graph, config, weights
+
+
+def build_stack(rows, history, *, width=1024, heads=8, inner=4096, taps=9, layers=24):
+    """Repeat the same checked block with independent weights and cache ports."""
+    if type(layers) is not int or layers < 1:
+        raise ValueError("the Conformer stack needs at least one block")
+    template, config, declarations = build_circuit(rows, history, width=width, heads=heads, inner=inner, taps=taps)
+    graph = deepcopy(template)
+    graph["name"] = "nemotron_asr_conformer_stack"
+    graph["native_entry"]["function"] = "ck_nemotron_asr_conformer_stack"
+    source_ops = template["block_types"]["block"]["body"]["ops"]
+    source_buffers = template["activation_buffers"]
+    shared = {"input", "ranges", "relative_input"}
+    buffers = {name: source_buffers[name] for name in shared}
+    ops, weights = [], {}
+    source = "external:input"
+    for layer in range(layers):
+        prefix = f"l{layer}."
+        output = "output" if layer == layers - 1 else prefix + "output"
+        bindings = {name: name if name in shared else prefix + name for name in source_buffers}
+        bindings["output"] = output
+        buffers.update({bindings[name]: spec for name, spec in source_buffers.items() if name not in shared})
+        names = {name: name if name.startswith("constant.") else prefix + name for name in declarations}
+        weights.update({names[name]: spec for name, spec in declarations.items()})
+        for base in source_ops:
+            op = deepcopy(base)
+            op["id"] = f"l{layer}_" + op["id"]
+            for port, name in op["graph_slots"]["inputs"].items():
+                if name == "external:input":
+                    op["graph_slots"]["inputs"][port] = source
+                elif name.startswith("external:"):
+                    op["graph_slots"]["inputs"][port] = "external:" + bindings[name.removeprefix("external:")]
+                else:
+                    op["graph_slots"]["inputs"][port] = bindings[name]
+            op["graph_slots"]["outputs"] = {port: bindings[name]
+                                           for port, name in op["graph_slots"]["outputs"].items()}
+            if "weight_refs" in op:
+                op["weight_refs"] = {port: names[name] for port, name in op["weight_refs"].items()}
+            ops.append(op)
+        source = output
+    graph["block_types"]["block"]["body"]["ops"] = ops
+    graph["activation_buffers"] = buffers
+    graph["activation_bindings"] = {name: name for name in buffers}
     return graph, config, weights

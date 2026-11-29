@@ -11,7 +11,8 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.tts.build_phonon31m_mimi_transformer import build_circuit, build_connected
 
 
-def torch_transformer(torch, source, weights, heads, cos, sin, allowed):
+def torch_transformer(torch, source, weights, heads, cos, sin, allowed, *,
+                      weight_prefix="mimi.decoder_transformer.transformer.layers.", layer_scale=True):
     rows, width = source.shape
     dim = width // heads
     def rotate(x):
@@ -26,7 +27,7 @@ def torch_transformer(torch, source, weights, heads, cos, sin, allowed):
     layers = []
     current = source
     for index in range(sum(name.endswith("norm1.weight") for name in weights)):
-        stem = f"mimi.decoder_transformer.transformer.layers.{index}."
+        stem = f"{weight_prefix}{index}."
 
         def norm(row, name):
             return torch.nn.functional.layer_norm(
@@ -42,9 +43,11 @@ def torch_transformer(torch, source, weights, heads, cos, sin, allowed):
         v = v.view(rows, heads, dim).transpose(0, 1)
         scores = ((q @ k.transpose(-1, -2)) * (dim ** -0.5)).masked_fill(~allowed, -torch.inf)
         context = (scores.softmax(dim=-1) @ v).transpose(0, 1).reshape(rows, width)
-        current = current + linear(context, "self_attn.out_proj") * data(stem + "layer_scale_1.scale")
+        projected = linear(context, "self_attn.out_proj")
+        current = current + (projected * data(stem + "layer_scale_1.scale") if layer_scale else projected)
         hidden = torch.nn.functional.gelu(linear(norm(current, "norm2"), "linear1"))
-        current = current + linear(hidden, "linear2") * data(stem + "layer_scale_2.scale")
+        projected = linear(hidden, "linear2")
+        current = current + (projected * data(stem + "layer_scale_2.scale") if layer_scale else projected)
         layers.append(current.numpy())
     return layers
 

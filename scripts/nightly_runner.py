@@ -1456,6 +1456,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_inkling2_text_loop",),
         timeout_sec=300,
     ),
+    "inkling_decision_core_gate": TestSuite(
+        "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,
+    ),
     "inkling2_mini_gguf_import_contract": TestSuite(
         "Inkling 2 Mini GGUF Tensor and Loop Contract", "inference",
         ROOT / "tests" / "test_v8_inkling2_gguf_import_contract.py",
@@ -1865,6 +1869,38 @@ TEST_SUITES = {
     "nemotron_asr_native_rnnt_decode": TestSuite(
         "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
         ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
+    ),
+    "strands_fresh_text": TestSuite(
+        "Strands Fresh Text Decisions and Session Recovery", "inference",
+        ROOT / "tests" / "test_v8_strands_text_harness.py", pytest=True,
+    ),
+    "strands_adapted_replay": TestSuite(
+        "Strands Released Adapted Backbone and Pointer Replay", "inference",
+        ROOT / "tests" / "test_v8_strands_adapted_replay.py", pytest=True,
+    ),
+    "phonon31m_text_to_wav": TestSuite(
+        "Phonon 31M Generated Text to WAV and Frame Trajectory", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_to_wav.py", pytest=True, timeout_sec=300,
+    ),
+    "phonon31m_cached_decode": TestSuite(
+        "Phonon 31M Checked Resident Causal Decode", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_cached_decode.py", pytest=True,
+    ),
+    "phonon31m_text_backbone": TestSuite(
+        "Phonon 31M Generated Text Backbone and First Frame", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_backbone.py", pytest=True,
+    ),
+    "phonon31m_lsd_flow": TestSuite(
+        "Phonon 31M Generated LSD Step and Waveform", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_lsd_flow.py", pytest=True,
+    ),
+    "nemotron_asr_waveform_harness": TestSuite(
+        "Nemotron ASR Generated Audio Frontend and WAV Harness", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_waveform.py", pytest=True, timeout_sec=300,
+    ),
+    "nemotron_asr_conformer_stack": TestSuite(
+        "Nemotron ASR Generated Conformer Stack", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_conformer_stack.py", pytest=True,
     ),
     "nemotron_asr_conformer_block": TestSuite(
         "Nemotron ASR Generated Conformer Block With History", "inference",
@@ -2429,6 +2465,12 @@ TEST_SUITES = {
         "Qwen3-VL Encoder Input Contract",
         "parity",
         ROOT / "tests" / "test_v8_numeric_parity_qwen3vl_mmproj.py",
+    ),
+    "v8_qwen35_import_policy": TestSuite(
+        "Qwen Hybrid GGUF Import and Stop Policy",
+        "inference",
+        ROOT / "tests" / "test_v8_qwen35_policy.py",
+        timeout_sec=120,
     ),
     "vision_encoder_accuracy_contract": TestSuite(
         "Vision Encoder Accuracy Contract",

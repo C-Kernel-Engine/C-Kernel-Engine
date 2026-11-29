@@ -3251,13 +3251,15 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 mapping = {
                     1: "This",
                     2: " image",
+                    8: "<|endoftext|>",
                     9: "<|im_end|>",
                 }
                 text = "".join(mapping.get(int(token_id), f"<tok:{int(token_id)}>") for token_id in ids)
-                return text.replace("<|im_end|>", "") if skip_special else text
+                return text.replace("<|im_end|>", "").replace("<|endoftext|>", "") if skip_special else text
 
         class FakeLib:
-            def __init__(self) -> None:
+            def __init__(self, stop_id: int) -> None:
+                self.stop_id = stop_id
                 self.decode_calls = 0
                 self.ck_set_gemm_schedule = mock.Mock(return_value=0)
 
@@ -3279,7 +3281,7 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 if self.decode_calls == 0:
                     logits[2] = 7.0
                 else:
-                    logits[9] = 11.0
+                    logits[self.stop_id] = 11.0
                 self.decode_calls += 1
                 return 0
 
@@ -3293,21 +3295,30 @@ class V8NativeBridgeHostTests(unittest.TestCase):
             "vocab_size": 10,
         }
 
-        with mock.patch.object(bridge_runner_v8, "_load_decoder_lib", return_value=FakeLib()):
-            result = bridge_runner_v8._run_decoder(
-                runtime,
-                array("f", [0.0] * 16),
-                1,
-                [1, 2],
-                tokenizer=FakeTokenizer(),
-                stop_token_ids=[9],
-                max_tokens=8,
-            )
+        chat = json.loads((ROOT / "version/v8/circuits/qwen35.json").read_text())["contract"]["chat_contract"]
+        words = [b"zero", b"This", b" image", b"a", b"b", b"c", b"d", b"e", b"<|endoftext|>", b"<|im_end|>"]
+        offsets = [sum(len(word) + 1 for word in words[:i]) for i in range(len(words))]
+        special = bridge_runner_v8.convert_gguf_to_bump_v8._resolve_chat_stop_ids(
+            {"eos_token_id": 9}, chat, offsets, b"\0".join(words) + b"\0",
+        )
+        for stop_id in (8, 9):
+            with self.subTest(stop_id=stop_id):
+                with mock.patch.object(bridge_runner_v8, "_load_decoder_lib", return_value=FakeLib(stop_id)):
+                    result = bridge_runner_v8._run_decoder(
+                        runtime,
+                        array("f", [0.0] * 16),
+                        1,
+                        [1, 2],
+                        tokenizer=FakeTokenizer(),
+                        stop_token_ids=special["stop_token_ids"],
+                        min_response_tokens=chat["min_response_tokens"],
+                        max_tokens=8,
+                    )
 
-        self.assertEqual(result["generated_token_ids"], [1, 2])
-        self.assertEqual(result["generated_text"], "This image")
-        self.assertEqual(result["generated_text_raw"], "This image")
-        self.assertEqual(result["generation_stop_reason"], "stop_token")
+                self.assertEqual(result["generated_token_ids"], [1, 2])
+                self.assertEqual(result["generated_text"], "This image")
+                self.assertEqual(result["generated_text_raw"], "This image")
+                self.assertEqual(result["generation_stop_reason"], "stop_token")
 
     def test_run_decoder_generation_enforces_min_response_tokens_before_stop(self) -> None:
         class FakeTokenizer:
