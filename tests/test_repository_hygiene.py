@@ -32,7 +32,7 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_python_regression_definitions_are_unique(self):
         copies = defaultdict(list)
         failures = []
-        for folder in ("tests", "unittest"):
+        for folder in ("tests", "unittest", "server/tests"):
             paths = sorted((ROOT / folder).rglob("test_*.py"))
             self.assertTrue(paths, f"missing test inventory: {folder}")
             for path in paths:
