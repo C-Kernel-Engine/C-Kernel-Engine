@@ -43,7 +43,7 @@ def reference(torch, values, weights, *, stride, heads, rates, cos, sin, window=
     return conv(F.elu(values), f"{2 + 3 * len(rates)}.conv")[0].numpy()
 
 
-def check(torch, tmp_path, graph, config, declarations, weights, source, mean, *, stride, rates):
+def check(torch, tmp_path, graph, config, declarations, weights, source, mean, *, stride, rates, avx2_conv=False):
     frames = source.shape[0] if mean is not None else source.shape[1] - 1
     rows, dim = frames * stride, config["head_dim"]
     phase = torch.arange(rows, dtype=torch.float32)[:, None] * (
@@ -70,8 +70,13 @@ def check(torch, tmp_path, graph, config, declarations, weights, source, mean, *
     view("cosine")[:] = cos.numpy()
     view("sine")[:] = sin.numpy()
     view("ranges", np.int32)[:] = ranges
-    assert run(arena, len(arena)) == 0
     pcm = view("pcm")
+    pcm.fill(np.float32(-77))
+    status = run(arena, len(arena))
+    if avx2_conv and status == -5:
+        np.testing.assert_array_equal(pcm, -77)
+        pytest.skip("AVX2/FMA unavailable; generated codec preserved the output")
+    assert status == 0
     assert pcm.shape == expected.shape == (1, graph["contract"]["runtime_invariants"]["pcm_samples"])
     error = np.abs(pcm - expected)
     print(f"{pcm.size} samples, maximum error {error.max():.8g}, RMSE {np.sqrt(np.mean(error ** 2)):.8g}")
@@ -83,6 +88,7 @@ def check(torch, tmp_path, graph, config, declarations, weights, source, mean, *
     ingress[:] = source.numpy()
     assert run(arena, len(arena)) == 0
     np.testing.assert_array_equal(pcm, original)
+    return original
 
 
 def test_synthetic_seanet(tmp_path):
@@ -96,6 +102,28 @@ def test_synthetic_seanet(tmp_path):
     weights["upsample.zero_bias"].fill(0)
     values = torch.randn((16, 3), generator=torch.Generator().manual_seed(63))
     check(torch, tmp_path, graph, config, tensors, weights, values, None, stride=stride, rates=rates)
+
+
+def test_generated_seanet_avx2_matches_scalar(tmp_path):
+    torch = pytest.importorskip("torch")
+    torch.set_num_threads(1)
+    geometry = dict(width=16, heads=4, inner=22, filters=4, rates=(3, 2), stride=4)
+    scalar, config, tensors = build_circuit(3, **geometry)
+    accelerated, fast_config, fast_tensors = build_circuit(3, **geometry, avx2_conv=True)
+    assert fast_tensors == tensors
+    rng = np.random.default_rng(812)
+    weights = {name: rng.standard_normal(shape, dtype=np.float32) * np.float32(.15)
+               for name, (shape, _) in tensors.items()}
+    weights["upsample.zero_bias"].fill(0)
+    values = torch.randn((16, 4), generator=torch.Generator().manual_seed(34))
+    scalar_dir, fast_dir = tmp_path / "scalar", tmp_path / "avx2"
+    scalar_dir.mkdir()
+    fast_dir.mkdir()
+    arguments = dict(stride=geometry["stride"], rates=geometry["rates"])
+    expected = check(torch, scalar_dir, scalar, config, tensors, weights, values, None, **arguments)
+    actual = check(torch, fast_dir, accelerated, fast_config, tensors, weights, values, None,
+                   avx2_conv=True, **arguments)
+    np.testing.assert_array_equal(actual, expected)
 
 
 def test_released_latent_to_pcm(tmp_path):
