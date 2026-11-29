@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from version.v8.scripts.ocria_generated_detector_v8 import DETECTOR_SHA256, import_detector, sha
-from version.v8.scripts.ocria_generated_latin_v8 import CHARSET_SHA256, LATIN_CONFIG, LATIN_SHA256, import_latin
+from version.v8.scripts.ocria_generated_latin_v8 import CHARSET_SHA256, LATIN_SHA256, import_latin
 
 
 def read_pinned(path, digest):
@@ -50,12 +50,12 @@ def pack(folder, graph, weights, declarations, ports, isa, config=None):
             'generated_c_bytes': (folder/'generated.c').stat().st_size}
 
 
-def build(assets, bundle, height, width, rec_width, isa):
+def build(assets, bundle, height, width, rec_width, isa, *, packed_pointwise=False):
     det = read_pinned(assets/'det.onnx', DETECTOR_SHA256)
     rec = read_pinned(assets/'rec_latin.onnx', LATIN_SHA256)
     charset = read_pinned(assets/'rec_latin.charset.json', CHARSET_SHA256)
     dg, dw, dd, heat, shape = import_detector(det, height, width)
-    rg, rw, rd, classes = import_latin(rec, rec_width)
+    rg, rw, rd, classes, config = import_latin(rec, rec_width, packed_pointwise=packed_pointwise)
     if len(json.loads(charset)) + 1 != classes:
         raise ValueError('charset does not cover recognizer classes')
     bundle.mkdir(parents=True)
@@ -64,7 +64,7 @@ def build(assets, bundle, height, width, rec_width, isa):
         [('pixels', [1, 3, height, width], 'fp32'), (heat, [1, *shape], 'fp32')], isa)
     specs['latin'] = pack(bundle/'latin', rg, rw, rd,
         [('pixels', [1, 1, 32, rec_width], 'fp32'), ('ids', [1, rec_width//4], 'i32'),
-         ('confidence', [1, rec_width//4], 'fp32')], isa, LATIN_CONFIG)
+         ('confidence', [1, rec_width//4], 'fp32')], isa, config)
     (bundle/'charset.json').write_bytes(charset)
     (bundle/'ocria.json').write_text(json.dumps({'version': 1, 'heat': heat, **specs}, indent=2) + '\n')
 
@@ -326,7 +326,9 @@ def main():
     create.add_argument('--height', type=int, default=512)
     create.add_argument('--width', type=int, default=512)
     create.add_argument('--latin-width', type=int, default=512)
-    create.add_argument('--target-isa', choices=('portable', 'avx2_fma'), default='portable')
+    create.add_argument('--target-isa', choices=('portable', 'avx2_fma', 'avx512_vnni'), default='portable')
+    create.add_argument('--packed-pointwise', action='store_true',
+                        help='opt in to the affine INT8 recognizer pointwise provider')
     execute = sub.add_parser('run')
     execute.add_argument('bundle', type=Path)
     execute.add_argument('image', type=Path)
@@ -338,7 +340,8 @@ def main():
                          help='measure the ONNX lane in a process without loading generated libraries')
     args = parser.parse_args()
     if args.command == 'build':
-        build(args.assets, args.bundle, args.height, args.width, args.latin_width, args.target_isa)
+        build(args.assets, args.bundle, args.height, args.width, args.latin_width, args.target_isa,
+              packed_pointwise=args.packed_pointwise)
     else:
         if not 1 <= args.threads <= len(os.sched_getaffinity(0)) or not 1 <= args.repeats <= 100:
             parser.error('invalid thread or repeat count')

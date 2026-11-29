@@ -198,3 +198,47 @@ ORT. The padded weight panel occupied 153,600 bytes versus 608,256
 bytes for the FP32 weight matrix, before scales, bias and alignment.
 This is evidence for the quantized provider design, not a shipped
 provider or an end-to-end speedup.
+
+## Generated packed pointwise lane
+
+Build with `--packed-pointwise --target-isa avx512_vnni` to select all
+16 eligible pointwise calls. The checked loader requires AVX2, FMA,
+AVX-512F and VNNI before loading this target. The portable target
+implements the same integer contract without VNNI. The FP32 path
+remains the default; the other 13 recognizer convolutions and
+the detector are unchanged at the graph level.
+
+Packed model weights stay INT8. The provider quantizes the input into
+planner-owned U8 scratch, performs zero-point-corrected INT32 dot
+products, and applies per-output scales, nearest-even rounding, and
+saturation. It emits the dequantized FP32 result for remaining mixed
+precision consumers. This is not yet an all-INT8 graph. Only explicit
+single-consumer affine output edges with compatible bias and scale
+semantics are fused. No ONNX dependency is needed to run either image.
+
+On Ryzen, warmed full image-to-text medians from 25 runs at fixed
+512 recognizer width:
+
+| Physical cores | Image | FP32 baseline | Packed VNNI | ORT |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | Receipt | 86.07 ms | 70.18 ms | 21.02 ms |
+| 1 | Cheque | 58.56 ms | 49.56 ms | 14.45 ms |
+| 8 | Receipt | 38.31 ms | 35.65 ms | 11.10 ms |
+| 8 | Cheque | 27.13 ms | 25.35 ms | 8.13 ms |
+
+Both runtimes matched 8/8 and 4/4 expected facts, crop boxes, used CTC
+IDs and raw text. ORT confidence differences remain; the maximum values
+are unchanged from the FP32 baseline on both fixtures. The packed
+recognizer's stored weights went from 3,191,136 to 877,824 bytes, and
+non-weight arena space from 18,051,168 to 12,836,928 bytes.
+
+An initial serial, dynamically indexed VNNI implementation regressed
+latency. Fixed register tiling, vector input packing, removal of unused
+FP32 Q/DQ results, and parallel output panels removed that regression.
+The eight-core receipt profile puts mixed grouped FP32 convolution and
+pool worker loops ahead of the packed dot product. A separate controlled
+320-wide receipt run took 26.81 ms and retained ORT text and CTC-ID
+agreement; it cannot accept the longest cheque crop. Do not generalize
+that result to arbitrary crops. A width bucket needs a verified
+right-context guard and a full-width fallback. Other next targets are
+the remaining spatial/depthwise operators and the blocked FP32 detector.

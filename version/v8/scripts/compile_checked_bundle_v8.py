@@ -216,8 +216,8 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     offset = 4096
     for name, (shape, dtype) in declarations.items():
         w = weights[name]
-        if dtype in {"F32", "BF16"}:
-            storage_dtype = np.float32 if dtype == "F32" else np.uint16
+        if dtype in {"F32", "BF16", "I8", "I32"}:
+            storage_dtype = {"F32": np.float32, "BF16": np.uint16, "I8": np.int8, "I32": np.int32}[dtype]
             valid = list(w.shape) == shape and w.dtype == storage_dtype
         elif dtype in packed_types:
             try:

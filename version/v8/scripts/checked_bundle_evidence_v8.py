@@ -15,7 +15,13 @@ IDENTITY_SYMBOL = "ck_checked_bundle_build_identity"
 def checked_target_flags(target_isa):
     if target_isa == "portable":
         return ()
-    if target_isa not in ("avx2", "avx2_fma"):
+    profiles = {
+        "avx2": (("avx2",), ("-mavx2",)),
+        "avx2_fma": (("avx2", "fma"), ("-mavx2", "-mfma")),
+        "avx512_vnni": (("avx2", "fma", "avx512f", "avx512_vnni"),
+                         ("-mavx2", "-mfma", "-mavx512f", "-mavx512vnni")),
+    }
+    if target_isa not in profiles:
         raise ValueError("unsupported checked-bundle target ISA")
     try:
         cpuinfo = Path("/proc/cpuinfo").read_text().splitlines()
@@ -23,10 +29,10 @@ def checked_target_flags(target_isa):
         cpuinfo = []
     targets = [value.split() for key, _, value in
                (line.partition(":") for line in cpuinfo) if key.strip() == "flags"]
-    required = {"avx2", "fma"} if target_isa == "avx2_fma" else {"avx2"}
-    if not targets or not all(required.issubset(flags) for flags in targets):
+    required, flags = profiles[target_isa]
+    if not targets or not all(set(required).issubset(cpu) for cpu in targets):
         raise ValueError(f"checked-bundle target {target_isa.upper()} is unavailable on this host")
-    return ("-mavx2", "-mfma") if target_isa == "avx2_fma" else ("-mavx2",)
+    return flags
 
 
 def digest_json(value):
