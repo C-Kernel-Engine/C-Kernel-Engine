@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare an attested DaisyRose BF16 HTTP service against streamed PyTorch."""
+"""Compare an attested dense Qwen BF16 HTTP service against streamed PyTorch."""
 from __future__ import annotations
 
 import argparse
@@ -44,6 +44,20 @@ CASES = (
 )
 
 
+ARETE_CASES = (
+    ("short", [{"role": "user", "content": "Respond with exactly these words and then stop: Hello, CKE."}], "Hello, CKE."),
+    ("multi-turn", [
+        {"role": "user", "content": "Respond with exactly these words and then stop: Hello, CKE."},
+        {"role": "assistant", "content": "Hello, CKE."},
+        {"role": "user", "content": "Now reply only with the number seven."},
+    ], "7"),
+)
+PROFILES = {
+    "daisyrose": (PIN, CASES, "daisyrose-27b-bf16"),
+    "arete": (PIN.with_name("arete_checkpoint.json"), ARETE_CASES, "arete-27b-bf16"),
+}
+
+
 def compare_logits(native, oracle, *, max_abs_limit, rmse_limit):
     if native.shape != oracle.shape or native.ndim != 2 or not native.size:
         raise ValueError("native and oracle must have identical, nonempty logits geometry")
@@ -63,8 +77,8 @@ def compare_logits(native, oracle, *, max_abs_limit, rmse_limit):
     return rows
 
 
-def verify_checkpoint(checkpoint):
-    pin = json.loads(PIN.read_text())
+def verify_checkpoint(checkpoint, pin_path=PIN):
+    pin = json.loads(pin_path.read_text())
     for name, digest in pin["files"].items():
         if sha256_file(checkpoint / name) != digest:
             raise ValueError(f"publisher checkpoint digest mismatch: {name}")
@@ -157,7 +171,7 @@ def publisher_logits(checkpoint, cases, threads, *, attention="math-sdpa"):
     }
 
 
-def native_logits(bundle, contract, checkpoint):
+def native_logits(bundle, contract, checkpoint, requests=CASES):
     from transformers import AutoTokenizer
     from server.live import _render_with_chat_templates
 
@@ -201,7 +215,7 @@ def native_logits(bundle, contract, checkpoint):
             return np.stack(logits)
 
         cases, results = [], []
-        for name, messages, answer in CASES:
+        for name, messages, answer in requests:
             rendered = _render_with_chat_templates(
                 template, None, messages, None, contract, renderer_tokens=renderer_tokens,
                 tool_protocol=contract["output_protocol"],
@@ -228,7 +242,7 @@ def native_logits(bundle, contract, checkpoint):
     return cases, results
 
 
-def check_http(args, contract, report):
+def check_http(args, contract, report, requests=CASES):
     session_hash = sha256_file(args.session_library)
     endpoint = args.endpoint.rstrip("/")
     with httpx.Client(timeout=60.0) as client:
@@ -250,7 +264,7 @@ def check_http(args, contract, report):
                                   model=args.model)
         report["loaded_identity"] = before
         report["http"] = {}
-        for name, messages, answer in CASES:
+        for name, messages, answer in requests:
             report["http"][name] = chat_case(messages, answer)
         for suite in ("plain-chat", "lifecycle"):
             process = subprocess.run([
@@ -262,7 +276,7 @@ def check_http(args, contract, report):
                 "--output", str(args.output_dir / f"{suite}.json"),
             ], check=False)
             report["http"][suite] = {"pass": process.returncode == 0}
-        name, messages, answer = CASES[0]
+        name, messages, answer = requests[0]
         report["http"][f"{name}-after-lifecycle"] = chat_case(messages, answer)
         after = client.get(endpoint + "/cke/loaded-identity")
         after.raise_for_status()
@@ -275,7 +289,8 @@ def main():
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--endpoint", required=True)
-    parser.add_argument("--model", default="daisyrose-27b-bf16")
+    parser.add_argument("--checkpoint-profile", choices=tuple(PROFILES), default="daisyrose")
+    parser.add_argument("--model")
     parser.add_argument("--session-library", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--oracle-threads", type=int, default=4)
@@ -286,10 +301,12 @@ def main():
     args = parser.parse_args()
     if args.oracle_threads <= 0 or any(not np.isfinite(x) or x < 0 for x in (args.max_abs, args.max_rmse)):
         parser.error("threads must be positive and logit bounds finite and nonnegative")
+    pin_path, requests, default_model = PROFILES[args.checkpoint_profile]
+    args.model = args.model or default_model
     args.output_dir.mkdir(parents=True, exist_ok=False)
     report = {"status": "fail", "limits": {"max_abs": args.max_abs, "rmse": args.max_rmse}}
     try:
-        pin = verify_checkpoint(args.checkpoint)
+        pin = verify_checkpoint(args.checkpoint, pin_path)
         contract = load_resolved_serving(args.bundle)
         if not contract:
             raise ValueError("the generated bundle needs a resolved serving contract")
@@ -304,11 +321,11 @@ def main():
         }
         report["bundle_identity"] = contract["identity"]
         try:
-            check_http(args, contract, report)
+            check_http(args, contract, report, requests)
         except Exception as exc:
             report["http_error"] = f"{type(exc).__name__}: {exc}"
 
-        cases, actual = native_logits(args.bundle, contract, args.checkpoint)
+        cases, actual = native_logits(args.bundle, contract, args.checkpoint, requests)
         expected, oracle = publisher_logits(
             args.checkpoint, cases, args.oracle_threads, attention=args.oracle_attention,
         )
