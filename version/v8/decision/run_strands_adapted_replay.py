@@ -5,6 +5,7 @@ import ctypes as C
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -47,62 +48,117 @@ def unpack_requests(tokens, mask, option_indices, counts, *, context):
         yield np.ascontiguousarray(ids[:used], dtype=np.int32), options[:count].astype(np.intp)
 
 
-def replay(bundle, weights, head, folder, packet):
-    from safetensors.numpy import load_file
-    from server.serving_bundle import verify_runtime_dependencies
+class Session:
+    """One loaded backbone with one reusable checked pointer geometry."""
 
-    if digest(head) != HEAD_SHA256:
-        raise ValueError("unexpected Strands pointer weights")
-    manifest = json.loads((bundle / "weights_manifest.json").read_text())
-    if manifest.get("template", {}).get("name") != "qwen35_causal_triangular":
-        raise ValueError("expected the checked causal Strands prefill bundle")
-    library = bundle / "libmodel.so"
-    verify_runtime_dependencies({"runtime_dependencies": [
-        "mkl_sgemm", "mkl_strsm", "mkl_vsexp", "sleef_expf16_u10", "sleef_log1pf16_u10",
-    ]}, native_library=library)
-    lib = C.CDLL(str(library))
-    for name, args, result in (
-        ("init_with_manifest", [C.c_char_p, C.c_char_p], C.c_int),
-        ("embed_tokens", [IP, C.c_int], C.c_int), ("get_context_window", [], C.c_int),
-        ("kv_cache_reset", [], None), ("free", [], None),
-        ("get_named_activation_ptr", [C.c_char_p], C.c_size_t),
-        ("get_named_activation_nbytes", [C.c_char_p], C.c_ssize_t),
-    ):
-        call = getattr(lib, "ck_model_" + name)
-        call.argtypes, call.restype = args, result
-    if lib.ck_model_init_with_manifest(os.fsencode(weights / "weights.bump"),
-                                       os.fsencode(bundle / "weights_manifest.map")):
-        raise RuntimeError("generated Strands backbone initialization failed")
-    decide, choices, counts = [], [], []
-    try:
-        requests = list(unpack_requests(*(packet[name] for name in ("input_ids", "attention_mask", "opt_idx", "n_slots")),
-                                        context=lib.ck_model_get_context_window()))
-        for tokens, indices in requests:
+    def __init__(self, bundle, weights, head, folder):
+        from safetensors.numpy import load_file
+        from server.serving_bundle import verify_runtime_dependencies
+
+        if digest(head) != HEAD_SHA256:
+            raise ValueError("unexpected Strands pointer weights")
+        manifest = json.loads((bundle / "weights_manifest.json").read_text())
+        if manifest.get("template", {}).get("name") != "qwen35_causal_triangular":
+            raise ValueError("expected the checked causal Strands prefill bundle")
+        library = bundle / "libmodel.so"
+        verify_runtime_dependencies({"runtime_dependencies": [
+            "mkl_sgemm", "mkl_strsm", "mkl_vsexp", "sleef_expf16_u10", "sleef_log1pf16_u10",
+        ]}, native_library=library)
+        lib = C.CDLL(str(library))
+        for name, args, result in (
+            ("init_with_manifest", [C.c_char_p, C.c_char_p], C.c_int),
+            ("embed_tokens", [IP, C.c_int], C.c_int), ("get_context_window", [], C.c_int),
+            ("kv_cache_reset", [], None), ("free", [], None), ("get_active_tokens", [], C.c_int),
+            ("get_named_activation_ptr", [C.c_char_p], C.c_size_t),
+            ("get_named_activation_nbytes", [C.c_char_p], C.c_ssize_t),
+        ):
+            call = getattr(lib, "ck_model_" + name)
+            call.argtypes, call.restype = args, result
+        if lib.ck_model_init_with_manifest(os.fsencode(weights / "weights.bump"),
+                                           os.fsencode(bundle / "weights_manifest.map")):
+            lib.ck_model_free()
+            raise RuntimeError("generated Strands backbone initialization failed")
+        self.lib = lib
+        self.head = None
+        self.head_dir = None
+        self.geometry = None
+        self.folder = folder
+        try:
+            self.context = lib.ck_model_get_context_window()
+            self.weights = load_file(head)
+            folder.mkdir(parents=True, exist_ok=False)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        if self.lib is not None:
+            self.lib.ck_model_free()
+            self.lib = None
+        if self.head_dir is not None:
+            self.head = None
+            self.head_dir.cleanup()
+            self.head_dir = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def _head(self, questions, options):
+        geometry = questions, options
+        if geometry != self.geometry:
+            graph, config, schema = build_circuit(*geometry, WIDTH, POINTER)
+            build = TemporaryDirectory(prefix="head-", dir=self.folder)
+            try:
+                head = compile_checked_weight_graph(
+                    Path(build.name), graph, self.weights, schema, source_config=config,
+                )
+            except BaseException:
+                build.cleanup()
+                raise
+            self.head = head
+            if self.head_dir is not None:
+                self.head_dir.cleanup()
+            self.head_dir = build
+            self.geometry = geometry
+        return self.head
+
+    def replay(self, packet):
+        lib = self.lib
+        if lib is None:
+            raise RuntimeError("Strands session is closed")
+        requests = list(unpack_requests(
+            *(packet[name] for name in ("input_ids", "attention_mask", "opt_idx", "n_slots")),
+            context=self.context,
+        ))
+        counts = [len(indices) for _, indices in requests]
+        run, arena, view, _ = self._head(len(requests), sum(counts))
+        decide, choices = view("decide"), view("option")
+        offset = 0
+        for question, (tokens, indices) in enumerate(requests):
             lib.ck_model_kv_cache_reset()
-            if lib.ck_model_embed_tokens(tokens.ctypes.data_as(IP), len(tokens)):
+            if (lib.ck_model_embed_tokens(tokens.ctypes.data_as(IP), len(tokens))
+                    or lib.ck_model_get_active_tokens() != len(tokens)):
                 raise RuntimeError("generated Strands prefill failed")
-            payload, count = b"embedded_input", len(tokens) * WIDTH
+            payload, size = b"embedded_input", len(tokens) * WIDTH
             address = lib.ck_model_get_named_activation_ptr(payload)
-            if not address or lib.ck_model_get_named_activation_nbytes(payload) < count * 4:
+            if not address or lib.ck_model_get_named_activation_nbytes(payload) < size * 4:
                 raise RuntimeError("generated Strands hidden rows unavailable")
-            hidden = np.ctypeslib.as_array((C.c_float * count).from_address(address)).reshape(-1, WIDTH)
-            decide.append(hidden[-1].copy())
-            choices.extend(hidden[indices].copy())
-            counts.append(len(indices))
-    finally:
-        lib.ck_model_free()
+            hidden = np.ctypeslib.as_array((C.c_float * size).from_address(address)).reshape(-1, WIDTH)
+            decide[question] = hidden[-1]
+            choices[offset:offset + len(indices)] = hidden[indices]
+            offset += len(indices)
+        view("owner", np.int32)[:] = np.repeat(np.arange(len(counts)), counts)
+        if run(arena, len(arena)):
+            raise RuntimeError("generated Strands head failed")
+        return {"counts": counts, "scores": view("scores").copy(), "decide": decide.copy(), "options": choices.copy()}
 
-    graph, config, schema = build_circuit(len(decide), len(choices), WIDTH, POINTER)
-    folder.mkdir(parents=True, exist_ok=False)
-    run, arena, view, _ = compile_checked_weight_graph(
-        folder, graph, load_file(head), schema, source_config=config,
-    )
-    view("decide")[:] = decide
-    view("option")[:] = choices
-    view("owner", np.int32)[:] = np.repeat(np.arange(len(counts)), counts)
-    if run(arena, len(arena)):
-        raise RuntimeError("generated Strands head failed")
-    return {"counts": counts, "scores": view("scores").copy(), "decide": np.array(decide), "options": np.array(choices)}
+
+def replay(bundle, weights, head, folder, packet):
+    with Session(bundle, weights, head, folder) as session:
+        return session.replay(packet)
 
 
 def main():

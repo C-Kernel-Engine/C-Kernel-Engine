@@ -1854,6 +1854,10 @@ TEST_SUITES = {
         "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
         ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
     ),
+    "strands_fresh_text": TestSuite(
+        "Strands Fresh Text Decisions and Session Recovery", "inference",
+        ROOT / "tests" / "test_v8_strands_text_harness.py", pytest=True,
+    ),
     "strands_adapted_replay": TestSuite(
         "Strands Released Adapted Backbone and Pointer Replay", "inference",
         ROOT / "tests" / "test_v8_strands_adapted_replay.py", pytest=True,

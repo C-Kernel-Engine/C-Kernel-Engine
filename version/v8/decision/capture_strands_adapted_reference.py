@@ -1,6 +1,7 @@
 """Capture published Strands pointer inputs from one pinned two-question request."""
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -9,12 +10,12 @@ from version.v8.decision.prepare_strands_bf16_backbone import ADAPTER_SHA256, di
 from version.v8.decision.run_strands_adapted_replay import HEAD_SHA256
 
 
-def capture(release, base, output, *, merged=False):
+def capture(release, base, output, *, merged=False, request=None):
     import torch
     from peft import PeftModel
     from strands_decider.infer import EngineConfig, SystemOneEngine
     from strands_decider.modeling import StrandsDeciderConfig, StrandsDeciderModel, load_head_state
-    from strands_decider.schema import ChoiceQuestion, NoulQuestion
+    from strands_decider.schema import ChoiceQuestion, NoulQuestion, SystemOneRequest
     from transformers import AutoTokenizer
 
     if (digest(release / "head.safetensors") != HEAD_SHA256
@@ -53,7 +54,8 @@ def capture(release, base, output, *, merged=False):
     hooks = model.head.register_forward_hook(keep_head), model.register_forward_pre_hook(keep_inputs, with_kwargs=True)
     try:
         with torch.inference_mode():
-            result = engine.ask(state, questions)
+            result = (engine.ask(state, questions) if request is None
+                      else engine.evaluate(SystemOneRequest.model_validate(request)))
     finally:
         for hook in hooks:
             hook.remove()
@@ -70,5 +72,7 @@ if __name__ == "__main__":
     for name in ("release", "base", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--merged", action="store_true")
+    parser.add_argument("--request", type=Path)
     args = parser.parse_args()
-    print(capture(args.release, args.base, args.output, merged=args.merged))
+    request = json.loads(args.request.read_text()) if args.request is not None else None
+    print(capture(args.release, args.base, args.output, merged=args.merged, request=request))
