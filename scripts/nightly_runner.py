@@ -1854,6 +1854,10 @@ TEST_SUITES = {
         "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
         ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
     ),
+    "nemotron_asr_conformer_stack": TestSuite(
+        "Nemotron ASR Generated Conformer Stack", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_conformer_stack.py", pytest=True,
+    ),
     "nemotron_asr_conformer_block": TestSuite(
         "Nemotron ASR Generated Conformer Block With History", "inference",
         ROOT / "tests" / "test_v8_nemotron_asr_conformer_block.py", pytest=True,
