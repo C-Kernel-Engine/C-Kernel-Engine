@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 606,
+      "total": 607,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -196,6 +196,7 @@
         "ple_ngram_embed": 2,
         "position_embeddings": 7,
         "position_ids": 1,
+        "prefix_softmax_rows_checked": 1,
         "projection_bf16_train_backward": 1,
         "projection_bf16_train_bias_backward": 1,
         "projection_bf16_train_bias_forward": 1,
@@ -79503,7 +79504,11 @@
           "shape": [
             "R",
             "H"
-          ]
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         },
         {
           "name": "indices",
@@ -79511,7 +79516,11 @@
           "shape": [
             "R",
             "K"
-          ]
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         },
         {
           "name": "routing_weights",
@@ -79519,36 +79528,52 @@
           "shape": [
             "R",
             "K"
-          ]
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "weights": [
         {
-          "name": "expert_gate",
+          "name": "moe_expert_gate",
           "dtype": "bf16",
           "shape": [
             "E",
             "I",
             "H"
-          ]
+          ],
+          "layout": "expert_major_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         },
         {
-          "name": "expert_up",
+          "name": "moe_expert_up",
           "dtype": "bf16",
           "shape": [
             "E",
             "I",
             "H"
-          ]
+          ],
+          "layout": "expert_major_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         },
         {
-          "name": "expert_down",
+          "name": "moe_expert_down",
           "dtype": "bf16",
           "shape": [
             "E",
             "H",
             "I"
-          ]
+          ],
+          "layout": "expert_major_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         }
       ],
       "outputs": [
@@ -79558,7 +79583,11 @@
           "shape": [
             "R",
             "H"
-          ]
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "dims": [
@@ -79581,37 +79610,58 @@
           {
             "name": "hidden",
             "source": "activation:hidden",
-            "cast": "const float*"
+            "cast": "const float*",
+            "ports": [
+              "input:hidden"
+            ]
           },
           {
             "name": "indices",
             "source": "activation:indices",
-            "cast": "const int*"
+            "cast": "const int*",
+            "ports": [
+              "input:indices"
+            ]
           },
           {
             "name": "routing_weights",
             "source": "activation:routing_weights",
-            "cast": "const float*"
+            "cast": "const float*",
+            "ports": [
+              "input:routing_weights"
+            ]
           },
           {
             "name": "expert_gate",
             "source": "weight:moe_expert_gate",
-            "cast": "const uint16_t*"
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:moe_expert_gate"
+            ]
           },
           {
             "name": "expert_up",
             "source": "weight:moe_expert_up",
-            "cast": "const uint16_t*"
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:moe_expert_up"
+            ]
           },
           {
             "name": "expert_down",
             "source": "weight:moe_expert_down",
-            "cast": "const uint16_t*"
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:moe_expert_down"
+            ]
           },
           {
             "name": "output",
             "source": "output:output",
-            "cast": "float*"
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
           },
           {
             "name": "rows",
@@ -79637,6 +79687,7 @@
       },
       "notes": "BF16 stage storage with FP32 routing products and expert-major FP32 accumulation, rounded to BF16 at the output boundary (carried in FP32).",
       "numerical_contract": "moe_expert_bf16_stages_fp32_weighted_expert_major_sum",
+      "operation_interface": "moe_swiglu_expert.bf16_staged.fp32_route.v1",
       "name": "moe_swiglu_expert_forward_bf16_stages_f32_accum",
       "_source_file": "moe_swiglu_expert_forward_bf16_stages_f32_accum.json"
     },
@@ -91664,6 +91715,171 @@
       "notes": "Mixed-precision align-corners interpolation selected by the circuit numerical contract; no model-name dispatch is present in the compiler.",
       "name": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16",
       "_source_file": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16.json"
+    },
+    {
+      "id": "prefix_softmax_rows_checked_f32",
+      "op": "prefix_softmax_rows_checked",
+      "variant": "contiguous_fp32_stable",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "counts",
+          "dtype": "i32",
+          "shape": [
+            "R"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "C"
+      ],
+      "impl": {
+        "function": "ck_prefix_softmax_rows_f32",
+        "c_declaration": "int ck_prefix_softmax_rows_f32(const float *logits, size_t logits_elements, const int32_t *counts, size_t count_elements, float *output, size_t output_elements, size_t rows, size_t columns);",
+        "sources": [
+          "src/kernels/decision_tensor_ops.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "source": "activation:logits",
+            "cast": "const float*",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "logits_elements",
+            "source": "runtime:logits_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "counts",
+            "source": "activation:counts",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:counts"
+            ]
+          },
+          {
+            "name": "count_elements",
+            "source": "runtime:count_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "columns",
+            "source": "runtime:columns",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "notes": "Validate every active prefix before writing. Subtract the finite row maximum, store FP32 exponential terms, sum in FP64, normalize and zero the inactive suffix.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "C": "columns"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "logits",
+            "elements": "logits_elements",
+            "rows": "rows",
+            "width": "columns",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "counts",
+            "elements": "count_elements",
+            "rows": "rows",
+            "width": 1,
+            "element_bytes": 4,
+            "storage_dtype": "i32"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "columns",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_karpo_readout.py"
+        ],
+        "oracle": "Independent PyTorch softmax over each allowed prefix."
+      },
+      "operation_interface": "softmax.prefix_rows.fp32.v1",
+      "name": "prefix_softmax_rows_checked_f32",
+      "_source_file": "prefix_softmax_rows_checked_f32.json"
     },
     {
       "id": "projection_bf16_train_backward",
