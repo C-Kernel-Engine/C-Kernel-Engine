@@ -75,3 +75,76 @@ def test_generated_native_text_against_publisher(assets, tmp_path):
             session.decide({**first, "images": ["example.jpg"]})
         assert session.decide(first) == outputs[0]
     assert {"transformers", "torch"}.isdisjoint(set(sys.modules) - before)
+
+
+def test_train_fresh_text_and_reload_generated_readout(assets, tmp_path):
+    torch = pytest.importorskip("torch")
+    from safetensors.numpy import load_file, save_file
+
+    from version.v8.decision.train_karpo_readout import ReadoutTrainer, training_record
+
+    training, held_out = [request for request, _ in cases(assets)]
+    answer = {"eligible": "false", "action": "decline"}
+    with Session(assets["checkpoint"], assets["publisher"], assets["bundle"],
+                 assets["weights"], tmp_path / "head", max_questions=2) as session:
+        with pytest.raises(ValueError, match="allowed option"):
+            training_record(session, training, {**answer, "action": "unknown"})
+        record = training_record(session, training, answer)
+        _, _, _, held_out_rows = session.capture(held_out)
+        original = session.decide(held_out)
+
+    initial = load_file(assets["checkpoint"] / "readout.safetensors")["weight"]
+    hidden, counts, labels = record
+    np.testing.assert_array_equal(counts, [2, 3])
+    assert hidden.shape == (2, 1024)
+    reference = torch.tensor(initial, requires_grad=True)
+    optimizer = torch.optim.AdamW([reference], lr=.001, weight_decay=.01, foreach=False)
+
+    def expected_loss():
+        scores = torch.from_numpy(hidden) @ reference.T
+        return torch.stack([
+            torch.nn.functional.cross_entropy(row[:count][None], torch.tensor([int(label)]))
+            for row, count, label in zip(scores, counts, labels, strict=True)
+        ]).mean()
+
+    exported_path = tmp_path / "head.safetensors"
+    engine = assets["bundle"] / "libckernel_engine.so"
+    with ReadoutTrainer(tmp_path / "training", initial, len(counts), engine=engine) as trainer:
+        before = trainer.run(record)
+        assert trainer.native.ck_train_get_opt_step() == 0
+        np.testing.assert_array_equal(trainer.snapshot(), initial)
+        expected = expected_loss()
+        expected.backward()
+        observed = trainer.run(record, learning_rate=.001)
+        assert observed == before
+        assert observed == pytest.approx(expected.item(), abs=3e-6)
+        gradient = trainer.snapshot(gradient=True)
+        np.testing.assert_allclose(gradient, reference.grad.numpy(), rtol=3e-5, atol=2e-6)
+        assert np.count_nonzero(gradient[:2]) > 0
+        np.testing.assert_array_equal(gradient[3:], 0)
+        optimizer.step()
+        trained = trainer.snapshot()
+        np.testing.assert_allclose(trained, reference.detach().numpy(), rtol=3e-5, atol=3e-6)
+        after = trainer.run(record)
+        assert after < before
+        assert after == pytest.approx(expected_loss().item(), abs=3e-6)
+        invalid = hidden, counts, np.array([2, 0], dtype=np.int32)
+        with pytest.raises(ValueError, match="rejected the record"):
+            trainer.run(invalid, learning_rate=.001)
+        assert trainer.native.ck_train_get_opt_step() == 1
+        np.testing.assert_array_equal(trainer.snapshot(), trained)
+        assert trainer.run(record) == after
+        save_file({"weight": trained}, exported_path)
+        print(f"native held-in loss {before:.8g} -> {after:.8g}, gradient max error "
+              f"{np.max(np.abs(gradient - reference.grad.numpy())):.8g}")
+
+    expected_scores = (torch.from_numpy(held_out_rows) @ reference.T).detach().numpy()
+    with Session(assets["checkpoint"], assets["publisher"], assets["bundle"], assets["weights"],
+                 tmp_path / "reloaded", max_questions=2, trained_readout=exported_path) as session:
+        np.testing.assert_array_equal(session.capture(held_out)[3], held_out_rows)
+        reloaded = session.decide(held_out)
+        assert reloaded["questions"] != original["questions"]
+        assert reloaded == session.decide(held_out)
+        for index, group in enumerate(reloaded["questions"].values()):
+            scores = [item["score"] for item in group["options"]]
+            np.testing.assert_allclose(scores, expected_scores[index, :len(scores)], rtol=1e-5, atol=1e-5)
