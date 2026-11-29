@@ -2295,6 +2295,12 @@ TEST_SUITES = {
         ROOT / "server" / "tests" / "test_vision_nemotron.py",
         timeout_sec=120,
     ),
+    "v8_vision_http_admission": TestSuite(
+        "Vision HTTP Admission and Worker Lifecycle",
+        "inference",
+        ROOT / "server" / "tests" / "test_vision_http.py",
+        timeout_sec=120,
+    ),
     "v8_pi_vision_attachment": TestSuite(
         "Pi One-Shot Vision Attachment Contract",
         "inference",
