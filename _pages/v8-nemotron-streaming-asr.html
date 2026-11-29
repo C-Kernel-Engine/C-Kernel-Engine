@@ -16,8 +16,7 @@ in the one-token mode.</p>
 one of the 7,175 logits matched an independent FP64 projection oracle with
 FP32 stores between operations. The maximum difference against PyTorch’s
 FP32 reduction was 3.05e-5, and all blank and token choices agreed. This
-certifies the scoring boundary. CKE’s convolution and attention cache,
-stateful prediction and full streaming transcription still need validation.</p>
+certifies the scoring boundary.</p>
 <pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_reference \
   --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-asr-reference
 
@@ -26,3 +25,57 @@ CK_NEMOTRON_ASR_RNNT_REFERENCE=/tmp/nemotron-asr-reference \
 <p>The reference environment uses PyTorch, Transformers 5.15.1 and librosa.
 Nightly includes a synthetic generated-C test and reports the released-weight
 comparison as a skip unless the reference directory is provided.</p>
+<h2>Decode captured acoustic features</h2>
+<p>The native greedy loop connects the generated predictor and joint scorer.
+A blank advances the frame while retaining the prediction. A nonblank
+advances the predictor. The configured symbol limit also bounds work per
+frame. The checked runner publishes events after the successful request.</p>
+<p>On the released 2.16-second speech fixture, the native loop matched all
+37 publisher events at each of two captured lookaheads, including the initial
+blank marker. It decoded the eight nonblank tokens to “Hello from CKE.”
+The silence capture matched 29 blank events, and the first speech request
+repeated exactly after silence. This accepts encoder features supplied by
+the independent publisher reference. Native acoustic encoding and continuous
+streaming input still need their own validation.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_rnnt_acoustic \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/rnnt-acoustic.npz
+
+CK_NEMOTRON_RNNT_ACOUSTIC_REFERENCE=/tmp/rnnt-acoustic.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_native_rnnt_decode.py
+
+python -m version.v8.scripts.run_nemotron_rnnt_acoustic \
+  --checkpoint /path/to/nemotron --build-dir /path/to/decoder-build \
+  --acoustic /path/to/encoder-rows.npy</code></pre>
+<p>The CLI input is an FP32 NumPy array of shape <code>[frames, 1024]</code>.
+The capture stores a six-lookahead example as <code>lk6_acoustic</code>
+and a one-lookahead example as <code>lk1_acoustic</code>. The registered
+synthetic test also exercises first-index tie handling, forced advancement
+at the symbol limit and recovery after a rejected frame.</p>
+<h2>Cached acoustic subsampling</h2>
+<p>The generated stem reuses the checked FP32 Conv2D and ReLU providers.
+The caller supplies frequency padding and an explicit time prefix with two
+zero rows for the first chunk, or the previous mel row for continuation.
+With released weights, CKE matches both first and continuation chunks at
+both lookaheads within 3.34e-6. Clearing the previous row changes only the
+first continuation output row.</p>
+<p>The complete subsampling entry then connects frequency padding, all
+three convolution stages, the token layout conversion and the final 1,024-wide
+projection. It takes three explicit state prefixes. Passing the last input
+row for each stage from the first call into the next call preserves the
+publisher's cache behavior on both released chunk geometries. Before the final
+projection the largest error is 3.82e-5. The largest projected absolute
+error is 6.10e-4, within the test's combined absolute and relative bounds.
+An invalid deep cache row leaves the last output intact and valid replay
+is bit-identical. The 24 Conformer blocks and the native mel front end are
+the remaining acoustic path.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_stem \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-stem.npz
+
+CK_NEMOTRON_ASR_STEM_REFERENCE=/tmp/nemotron-stem.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py
+
+python -m version.v8.scripts.capture_nemotron_asr_streaming_stem --complete \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-subsampling.npz
+
+CK_NEMOTRON_SUBSAMPLING_REFERENCE=/tmp/nemotron-subsampling.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py</code></pre>

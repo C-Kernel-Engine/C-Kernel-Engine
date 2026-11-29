@@ -1,5 +1,9 @@
 var NAVTREEINDEX22 =
 {
+"structCKDecoderFeatures.html#ad6dac12a53b690ed08676c1845f9bb57":[1,0,38,4],
+"structCKDecoderFeatures.html#ae208d6a7d8d24007c5b07d18c1a54544":[1,0,38,3],
+"structCKDecoderFeatures.html#af8b003a874939b92aeec3dc36c04e6e3":[1,0,38,2],
+"structCKDimToken.html":[1,0,39],
 "structCKDimToken.html#a39ef233b6095ec24fa1374c9f6cd93d3":[1,0,39,0],
 "structCKDimToken.html#a64516b544f8812fc3b3c24ddb472bcb7":[1,0,39,1],
 "structCKDimToken.html#a984c6bca0fce2bd1893a21834837fc7f":[1,0,39,2],
@@ -245,9 +249,5 @@ var NAVTREEINDEX22 =
 "structCKLayerForwardParamsQ4K.html#a2b71fe14402b1fa2a52ff6d212a42a21":[1,0,56,47],
 "structCKLayerForwardParamsQ4K.html#a2ddfb5a4e6442a028d7475dc1e9266cd":[1,0,56,32],
 "structCKLayerForwardParamsQ4K.html#a31e2ba79a8c69429c6e31c20ee1c6efa":[1,0,56,17],
-"structCKLayerForwardParamsQ4K.html#a3372d9668e65bc5a77fcdb3e69547af3":[1,0,56,4],
-"structCKLayerForwardParamsQ4K.html#a35349f8d709bd6b19b8bdc1b46cbf10f":[1,0,56,49],
-"structCKLayerForwardParamsQ4K.html#a4384a52ba7c2f30d4895d3edd4321cab":[1,0,56,3],
-"structCKLayerForwardParamsQ4K.html#a5241512944a07c6e9e9beee22d05c566":[1,0,56,21],
-"structCKLayerForwardParamsQ4K.html#a52ce0d74a3fdff1ea8b04030a733fc1d":[1,0,56,45]
+"structCKLayerForwardParamsQ4K.html#a3372d9668e65bc5a77fcdb3e69547af3":[1,0,56,4]
 };

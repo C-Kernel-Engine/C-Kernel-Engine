@@ -1,5 +1,7 @@
 var NAVTREEINDEX18 =
 {
+"hybrid__attention__kernels_8c.html#ab6037a4196cc424f5a5955dbcbb712b8":[2,0,1,1,109,1],
+"hybrid__attention__kernels_8c.html#ad97e95c6a662d1189345d79dbf393008":[2,0,1,1,109,8],
 "hybrid__attention__kernels_8c.html#ae3282e911bb6a6c24111d3d61e4f0e2f":[2,0,1,1,109,10],
 "hybrid__attention__kernels_8c_source.html":[2,0,1,1,109],
 "hyper__connection__kernels_8c.html":[2,0,1,1,110],
@@ -247,7 +249,5 @@ var NAVTREEINDEX18 =
 "mega__fused__attention__prefill__q8__0_8c.html#acdd13869b94d435a14a0ada232c66e71":[2,0,1,1,0,7,1],
 "mega__fused__attention__prefill__q8__0_8c_source.html":[2,0,1,1,0,7],
 "mega__fused__outproj__mlp__prefill_8c.html":[2,0,1,1,0,8],
-"mega__fused__outproj__mlp__prefill_8c.html#a0404c43ebf752ec2c2f54ead81036f30":[2,0,1,1,0,8,6],
-"mega__fused__outproj__mlp__prefill_8c.html#a2945c133b2cc63cb2f516c55e359ffba":[2,0,1,1,0,8,2],
-"mega__fused__outproj__mlp__prefill_8c.html#a542018f104b128bf8a0076f4c70b590a":[2,0,1,1,0,8,0]
+"mega__fused__outproj__mlp__prefill_8c.html#a0404c43ebf752ec2c2f54ead81036f30":[2,0,1,1,0,8,6]
 };
