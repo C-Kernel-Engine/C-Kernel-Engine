@@ -5,7 +5,8 @@ from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 from version.v8.tts.build_phonon31m_mimi_upsample import build_circuit as build_upsample
 
 
-def build_circuit(rows, *, width=512, heads=8, inner=2048, layers=2):
+def build_circuit(rows, *, width=512, heads=8, inner=2048, layers=2,
+                  weight_prefix="mimi.decoder_transformer.transformer.layers.", layer_scale=True):
     if any(type(n) is not int or n < 1 for n in (rows, width, heads, inner, layers)):
         raise ValueError("expected positive Mimi transformer dimensions")
     dim, remainder = divmod(width, heads)
@@ -62,6 +63,8 @@ def build_circuit(rows, *, width=512, heads=8, inner=2048, layers=2):
             }})
 
     def residual(name, left, right, scale):
+        if not layer_scale:
+            return add(name, left, right)
         weights[scale] = ([width], "F32")
         scaled = emit(name + "_scale", "channel_scale_rows_checked", "channel_scale_rows_checked_f32",
             {"input": right}, width, {"R": rows, "C": width, "call_constants": {
@@ -69,8 +72,11 @@ def build_circuit(rows, *, width=512, heads=8, inner=2048, layers=2):
                 "output_elements": elements, "output_stride": width,
                 "rows": rows, "channels": width,
             }}, {"scale": scale})
+        return add(name, left, scaled)
+
+    def add(name, left, right):
         return emit(name, "add_rows_checked", "add_rows_checked_f32",
-            {"left": left, "right": scaled}, width, {"N": elements, "call_constants": {
+            {"left": left, "right": right}, width, {"N": elements, "call_constants": {
                 "left_elements": elements, "right_elements": elements,
                 "output_elements": elements, "elements": elements,
             }})
@@ -78,7 +84,7 @@ def build_circuit(rows, *, width=512, heads=8, inner=2048, layers=2):
     source = "external:input"
     for layer in range(layers):
         name = f"l{layer}_"
-        stem = f"mimi.decoder_transformer.transformer.layers.{layer}."
+        stem = f"{weight_prefix}{layer}."
         normalized = norm(name + "norm1", source, stem + "norm1")
         projected = [project(name + kind, normalized, width, width, stem + "self_attn." + kind)
                      for kind in ("q", "k", "v")]

@@ -1,6 +1,7 @@
 """Replay a generated Phonon noise-to-latent step on supplied backbone rows."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -13,7 +14,8 @@ from version.v8.tts.build_phonon31m_lsd_flow import build_flow
 from version.v8.tts.run_phonon31m_codec import CHECKPOINT_SHA256, write_pcm16
 
 
-def load_flow_weights(checkpoint, declarations):
+@contextmanager
+def released_bf16_reader(checkpoint):
     asset = checkpoint / "model.safetensors"
     with asset.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != CHECKPOINT_SHA256:
@@ -23,13 +25,21 @@ def load_flow_weights(checkpoint, declarations):
         index = json.loads(stream.read(size))
 
         def read(name):
-            entry = index["flow_lm.flow_net." + name]
+            entry = index[name]
             start, end = entry["data_offsets"]
             if entry["dtype"] != "BF16" or end - start != 2 * int(np.prod(entry["shape"])):
-                raise ValueError(f"unexpected released flow weight {name}")
+                raise ValueError(f"unexpected released BF16 weight {name}")
             stream.seek(8 + size + start)
             bits = np.frombuffer(stream.read(end - start), dtype="<u2").astype(np.uint32)
             return (bits << 16).view(np.float32).reshape(entry["shape"])
+
+        yield read
+
+
+def load_flow_weights(checkpoint, declarations):
+    with released_bf16_reader(checkpoint) as read_tensor:
+        def read(name):
+            return read_tensor("flow_lm.flow_net." + name)
 
         payloads, split = {}, {}
         for name, (shape, _) in declarations.items():
