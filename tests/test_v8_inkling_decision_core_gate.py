@@ -67,7 +67,7 @@ def test_generated_gate_grouping_and_recovery(tmp_path):
     verify_scores(tmp_path, weights, width, pointer_width, reference, atol=2e-6)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def released_heads():
     asset_dir = os.environ.get("CK_INKLING_DECISION_GATE_ASSETS")
     if not asset_dir:
@@ -105,6 +105,17 @@ def test_released_core_gate_against_publisher(tmp_path, released_heads):
     verify_scores(tmp_path, weights, 2304, 256, reference, atol=2e-5)
 
 
+def put_joint_inputs(view, rows, evidence):
+    options = len(rows) - 1
+    view("decision_and_options")[:] = rows
+    view("evidence_rows")[:] = evidence
+    view("type_ids", np.int32)[:] = [0] + [1] * options
+    view("query_span", np.int32)[:] = [[0, 1]]
+    indices = np.arange(1, options + 1, dtype=np.int32)
+    view("option_spans", np.int32)[:] = np.stack((indices, indices + 1), axis=1)
+    view("owner", np.int32).fill(0)
+
+
 def verify_joint_head(tmp_path, oracle, options, context, channels, width, heads, *, atol):
     from version.v8.decision.build_inkling_decision_joint_head import build_circuit, split_attention_weights
 
@@ -116,13 +127,7 @@ def verify_joint_head(tmp_path, oracle, options, context, channels, width, heads
     rows = rng.normal(0, 1, (options + 1, channels)).astype(np.float32)
     evidence = rng.normal(0, 1, (context, channels)).astype(np.float32)
     evidence[0] *= np.float32(1e-5)
-    view("decision_and_options")[:] = rows
-    view("evidence_rows")[:] = evidence
-    view("type_ids", np.int32)[:] = [0] + [1] * options
-    view("query_span", np.int32)[:] = [[0, 1]]
-    indices = np.arange(1, options + 1, dtype=np.int32)
-    view("option_spans", np.int32)[:] = np.stack((indices, indices + 1), axis=1)
-    view("owner", np.int32).fill(0)
+    put_joint_inputs(view, rows, evidence)
 
     def compare(option_rows):
         with torch.inference_mode():
@@ -190,3 +195,58 @@ def test_released_joint_head_against_publisher(tmp_path, released_heads, options
     oracle = namespace["JointSchemaHead"]().eval()
     oracle.load_state_dict(archive["joint_head"], strict=True)
     verify_joint_head(tmp_path, oracle, options, context, 2304, 512, 8, atol=3e-5)
+
+
+@pytest.mark.parametrize("depth", [1, 2])
+def test_generated_heads_on_released_backbone_rows(tmp_path, released_heads, depth):
+    from version.v8.decision.build_inkling_decision_joint_head import (
+        build_circuit as build_joint, split_attention_weights,
+    )
+
+    location = os.environ.get("CK_INKLING_DECISION_BACKBONE_CAPTURE")
+    if not location:
+        pytest.skip("set CK_INKLING_DECISION_BACKBONE_CAPTURE to the pinned fixed-depth oracle")
+    _, archive = released_heads
+    filename = Path(location) / f"loop-{depth}.npz"
+    expected_sha = {
+        1: "ca8b1190666dcc198749ed6eafe6fb5bd4e6241d65ac0c5220e7cfa92c17276d",
+        2: "5c9a1b0bd4ab021879019a2ac989cd1cdbec6d0a8ad7e3cdc403d25d1514963b",
+    }
+    with filename.open("rb") as stream:
+        assert hashlib.file_digest(stream, "sha256").hexdigest() == expected_sha[depth]
+    weights = {kind: {name: tensor.numpy() for name, tensor in archive[source].items()}
+               for kind, source in (("gate", "core_gate"), ("joint", "joint_head"))}
+    weights["joint"] = split_attention_weights(weights["joint"])
+    compiled = {}
+    errors = {"gate": [], "joint": []}
+    with np.load(filename, allow_pickle=False) as packet:
+        for tensor in (name for name in packet.files if name.endswith(".out")):
+            kind, position, _ = tensor.split(".")
+            prefix = f"{kind}.{position}."
+            decision, candidates = (packet[prefix + name] for name in ("in0", "in1"))
+            count = len(candidates)
+            evidence = packet[prefix + "in2"] if kind == "joint" else None
+            context = 0 if evidence is None else len(evidence)
+            key = kind, count, context
+            if key not in compiled:
+                graph, config, schema = build_circuit(1, count) if kind == "gate" else build_joint(count, context)
+                folder = tmp_path / f"{kind}-{count}-{context}"
+                folder.mkdir()
+                compiled[key] = compile_checked_weight_graph(
+                    folder, graph, weights[kind], schema, source_config=config,
+                )
+            run, arena, view, _ = compiled[key]
+            view("owner", np.int32).fill(0)
+            if kind == "gate":
+                view("decide")[0] = decision
+                view("option")[:] = candidates
+            else:
+                put_joint_inputs(view, np.vstack((decision, candidates)), evidence)
+            assert run(arena, len(arena)) == 0
+            actual, expected = view("scores").ravel(), packet[tensor].ravel()
+            errors[kind].append(float(np.abs(actual - expected).max()))
+            np.testing.assert_allclose(actual, expected, atol=2e-5 if kind == "gate" else 3e-5, rtol=0)
+            assert actual.argmax() == expected.argmax()
+    assert len(errors["gate"]) == 2 * depth
+    assert len(errors["joint"]) == 2
+    print(f"depth {depth} max gate error={max(errors['gate']):.9g}, joint error={max(errors['joint']):.9g}")
