@@ -1,0 +1,45 @@
+{
+  "model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+  "revision": "5d83992436eae1d760afd27aff78a71d676296fc",
+  "native_source": "f2d5e997c",
+  "native_provider": "avx2_fma",
+  "reference": "One private 1024-element FP32 speaker vector shared across native and publisher runs; English, no in-context reference codes or transcript.",
+  "settings": {
+    "dtype": "fp32",
+    "talker": "greedy",
+    "subtalker": "greedy",
+    "repetition_penalty": 1.05,
+    "non_streaming_mode": true,
+    "native_frame_budget": 64,
+    "publisher_max_new_tokens": 96
+  },
+  "cases": [
+    {
+      "text": "The current keeps flowing.",
+      "native_frames_compared": 64,
+      "codebook_ids_per_frame": 16,
+      "mismatches": 0,
+      "native_status": "budget exhausted, no published audio",
+      "publisher_greedy_generated_ids": 96,
+      "publisher_greedy_eos": false,
+      "publisher_streaming_text_greedy_generated_ids_including_eos": 21,
+      "publisher_nonstreaming_sampled_generated_ids_including_eos": 18,
+      "sample_seed": 37,
+      "whisper_check": "Both alternate publisher renditions transcribed as the supplied sentence, ignoring capitalization and punctuation."
+    },
+    {
+      "text": "Now turn the upper switch off.",
+      "native_frames_compared": 64,
+      "codebook_ids_per_frame": 16,
+      "mismatches": 0,
+      "native_status": "budget exhausted, no published audio",
+      "publisher_greedy_generated_ids": 96,
+      "publisher_greedy_eos": false,
+      "publisher_streaming_text_greedy_generated_ids_including_eos": 27,
+      "publisher_nonstreaming_sampled_generated_ids_including_eos": 24,
+      "sample_seed": 37,
+      "whisper_check": "Both alternate publisher renditions transcribed as the supplied sentence, ignoring capitalization and punctuation."
+    }
+  ],
+  "interpretation": "Streaming-text mode describes incremental conditioning inside Qwen. It does not imply HTTP audio streaming. Compare its prompt layout and per-step text hidden state against native implementations before advertising this capability."
+}
