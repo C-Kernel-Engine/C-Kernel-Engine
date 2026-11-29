@@ -196,3 +196,9 @@ pinned requests. The lane skips without explicit opt-in. It checks
 the capture hash, option identities, winner and raw scores. Pass
 <code>--trace</code> to the command-line harness to retain native
 hidden, routing and evidence checkpoints for X-ray analysis.</p>
+<p>To trace the publisher at the same individual request and pass count,
+run <code>capture_inkling_decision_reference</code> with
+<code>--question</code>, <code>--depth</code> and
+<code>--layer-trace</code>. Compare its capture against the native
+trace with <code>compare_inkling_decision_trace</code> to report the
+first differing layer and maximum and RMS errors per occurrence.</p>

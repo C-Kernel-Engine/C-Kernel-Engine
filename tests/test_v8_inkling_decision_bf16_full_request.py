@@ -44,3 +44,15 @@ def test_score_comparison_rejects_matching_winner_with_wrong_logits():
     assert compare_scores([0.1, 0.11], [0.11, 0.1])["status"] == "FAIL"
     with pytest.raises(ValueError, match="finite"):
         compare_scores([np.nan, 0.0], [0.1, 0.0])
+
+
+def test_trace_comparison_localizes_the_first_difference():
+    from version.v8.decision.compare_inkling_decision_trace import compare
+
+    native = {"embedded": np.array([[0x3f80]], dtype=np.uint16), "first_layer_output": np.array([[0x4000]], dtype=np.uint16)}
+    expected = {"embedded": np.array([[1.0]], dtype=np.float32), "first_layer_output": np.array([[1.5]], dtype=np.float32)}
+    report = compare(native, expected)
+    assert report["first_difference"] == "first_layer_output"
+    assert report["layers"]["first_layer_output"]["max_abs"] == 0.5
+    with pytest.raises(ValueError, match="missing first_layer_output"):
+        compare({"embedded": native["embedded"]}, expected)
