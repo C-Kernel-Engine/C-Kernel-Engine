@@ -1251,6 +1251,10 @@ TEST_SUITES = {
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
     ),
+    "decision_strands_pointer": TestSuite(
+        "Strands Generated Pointer Scores and Option Ownership", "inference",
+        ROOT / "tests" / "test_v8_strands_pointer_head.py", pytest=True,
+    ),
     "decision_grouped_weighted_rows": TestSuite(
         "Checked Grouped Softmax Weighted Rows", "kernels",
         ROOT / "tests" / "test_v8_grouped_weighted_rows.py",
@@ -1435,6 +1439,10 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_inkling2_text_loop.py",
         unittest_targets=("tests.test_v8_inkling2_text_loop",),
         timeout_sec=300,
+    ),
+    "inkling_decision_core_gate": TestSuite(
+        "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,
     ),
     "inkling2_mini_gguf_import_contract": TestSuite(
         "Inkling 2 Mini GGUF Tensor and Loop Contract", "inference",

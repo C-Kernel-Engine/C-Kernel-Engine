@@ -1,0 +1,219 @@
+{
+  "schema": "cke.drama3.fp32_delta_prefill.v1",
+  "checkpoint_revision": "78e5ab79e49aa9a25abe8799eff2c4d73a1c3216",
+  "publisher_revision": "1ff3c3ed2f80d3106a83909dd25b83129c3d816f",
+  "hardware": "AMD Ryzen 9 9950X3D",
+  "oracle": "PyTorch 2.13.0+cpu, publisher BF16 backbone",
+  "prompt": "Hello, CKE.",
+  "prompt_rows": 26,
+  "publisher_layer0_capture_sha256": "6041661b29e34e82122549a1eb26e4c43a5c2393312490136e42684c2f2ff231",
+  "publisher_frames_capture_sha256": "64bcddada56881612f9f243169bf0bc16b36dc3094469b13055f1122dec57dd3",
+  "provider": "gated_deltanet_chunked_fp32_qk_beta_prefill_forward",
+  "basis": "Both generated backbones use the same prepared BF16 weights and prompt tokens. Only prefill Q/K normalization and recurrence beta precision change.",
+  "baseline": {
+    "layer0_out": {
+      "count": 53248,
+      "equal": 23090,
+      "max_abs_error": 0.25,
+      "rmse": 0.0015155754854704372
+    },
+    "first_candidate_scores": {
+      "count": 4097,
+      "equal": 554,
+      "max_abs_error": 0.25,
+      "rmse": 0.08509573569409096
+    },
+    "native_top_two": [
+      [
+        250147,
+        13.8125
+      ],
+      [
+        248300,
+        12.5625
+      ]
+    ]
+  },
+  "diagnostic": {
+    "layer0_out": {
+      "count": 53248,
+      "equal": 50720,
+      "max_abs_error": 0.0078125,
+      "rmse": 0.0004324572146300641
+    },
+    "first_candidate_scores": {
+      "count": 4097,
+      "equal": 1266,
+      "max_abs_error": 0.125,
+      "rmse": 0.03995837760454579
+    },
+    "native_top_two": [
+      [
+        250147,
+        13.875
+      ],
+      [
+        248300,
+        12.5625
+      ]
+    ],
+    "layer0_trace": {
+      "layer_input": {
+        "count": 53248,
+        "equal": 53248,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "attn_norm": {
+        "count": 53248,
+        "equal": 53248,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "linear_attn_qkv_mixed": {
+        "count": 212992,
+        "equal": 212992,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "z": {
+        "count": 106496,
+        "equal": 106496,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "alpha": {
+        "count": 832,
+        "equal": 832,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "beta": {
+        "count": 832,
+        "equal": 832,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "gate": {
+        "count": 832,
+        "equal": 832,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "conv_output_raw": {
+        "count": 212992,
+        "equal": 212992,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "conv_output_silu": {
+        "count": 212992,
+        "equal": 212992,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "attn_output": {
+        "count": 106496,
+        "equal": 106493,
+        "max_abs_error": 7.62939453125e-06,
+        "rmse": 2.3378865837543323e-08
+      },
+      "new_state": {
+        "count": 524288,
+        "equal": 306170,
+        "max_abs_error": 1.52587890625e-05,
+        "rmse": 9.265841386253586e-08
+      },
+      "linear_attn_out": {
+        "count": 53248,
+        "equal": 53248,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "post_attn_norm": {
+        "count": 53248,
+        "equal": 53248,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "moe_router_logits": {
+        "count": 6656,
+        "equal": 6656,
+        "max_abs_error": 0.0,
+        "rmse": 0.0
+      },
+      "moe_combined_output": {
+        "count": 53248,
+        "equal": 50330,
+        "max_abs_error": 0.0078125,
+        "rmse": 0.0004039389782326903
+      },
+      "layer_out": {
+        "count": 53248,
+        "equal": 50720,
+        "max_abs_error": 0.0078125,
+        "rmse": 0.0004324572146300641
+      }
+    }
+  },
+  "publisher_top_two": [
+    [
+      250147,
+      13.9375
+    ],
+    [
+      248300,
+      12.5625
+    ]
+  ],
+  "connected_parity": "NOT_CERTIFIED",
+  "notes": "Candidate score errors use the publisher semantic candidate set. The recurrent output has three differing cells, and the remaining layer-zero output difference is first visible at the staged expert output. The existing decode precision applies to this diagnostic profile.",
+  "two_frame_harness": {
+    "checkpoint_revision": "78e5ab79e49aa9a25abe8799eff2c4d73a1c3216",
+    "text": "Hello, CKE.",
+    "text_tokens": 26,
+    "finish_reason": "length",
+    "sampling": "greedy_with_nonrepeating_retry",
+    "semantic_ids": [
+      250147,
+      249032
+    ],
+    "code_frames": [
+      [
+        2048,
+        69,
+        149,
+        225,
+        808,
+        115,
+        427,
+        402,
+        469,
+        838
+      ],
+      [
+        933,
+        740,
+        216,
+        413,
+        571,
+        785,
+        749,
+        579,
+        2,
+        213
+      ]
+    ],
+    "sample_rate": 44100,
+    "samples": 4096,
+    "prefill_seconds": 10.18508806405589,
+    "generation_seconds": 1.5912093492224813,
+    "codec_seconds": 5.928778970148414,
+    "waveform_stage_seconds": 12.464281399734318,
+    "publisher_code_matches": 20,
+    "publisher_code_total": 20,
+    "publisher_semantic_matches": 2,
+    "publisher_semantic_total": 2,
+    "wav_sha256": "2029809124470a8318c48cde32959394c2145068f6506ed8ae11dfce718cdd95"
+  }
+}
