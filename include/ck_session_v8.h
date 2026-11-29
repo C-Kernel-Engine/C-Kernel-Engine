@@ -219,6 +219,8 @@ typedef struct CKSessionVisualInputV8 {
     uint64_t prefix_float_count;
     int32_t prefix_tokens;
     int32_t prefix_width;
+    /* Positive dimensions for M-RoPE; both zero for a declared linear model.
+     * For linear positions, text_position is tokens_before_count + prefix_tokens. */
     int32_t grid_x;
     int32_t grid_y;
     int32_t text_position;

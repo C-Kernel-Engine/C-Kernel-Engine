@@ -881,9 +881,9 @@ class SessionV8:
         counts = (prefix_tokens, prefix_width, grid_x, grid_y, text_position, max_tokens)
         if any(type(n) is not int or not 0 <= n <= 0x7fffffff for n in counts):
             raise ValueError("invalid visual dimensions or budget")
-        if min(prefix_tokens, prefix_width, grid_x, grid_y, max_tokens) <= 0:
+        if min(prefix_tokens, prefix_width, max_tokens) <= 0:
             raise ValueError("visual dimensions and budget must be positive")
-        if grid_x * grid_y != prefix_tokens:
+        if (grid_x or grid_y) and grid_x * grid_y != prefix_tokens:
             raise ValueError("visual grid does not match token count")
         if not isinstance(prefix, array) or prefix.typecode != 'f' or prefix.itemsize != 4:
             raise TypeError("prefix must be an array of native float32 values")

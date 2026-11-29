@@ -185,6 +185,7 @@ typedef struct {
     forward_mixed_grid_ex_t forward_mixed_grid_ex;
     forward_segments_grid_ex_t forward_segments_grid_ex;
     get_int_t get_visual_prefix_width;
+    ck_model_get_visual_position_policy_v8_fn get_visual_position_policy;
     get_logits_t get_logits;
     get_int_t get_logits_stride;
     get_int_t get_context;
@@ -1886,6 +1887,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     resolve_symbol(api->handle, "ck_model_forward_mixed_grid_ex", (void **)&api->forward_mixed_grid_ex, false);
     resolve_symbol(api->handle, "ck_model_forward_segments_grid_ex", (void **)&api->forward_segments_grid_ex, false);
     resolve_symbol(api->handle, "ck_model_get_visual_prefix_width", (void **)&api->get_visual_prefix_width, false);
+    resolve_symbol(api->handle, "ck_model_get_visual_position_policy", (void **)&api->get_visual_position_policy, false);
     resolve_symbol(api->handle, "ck_model_get_logits", (void **)&api->get_logits, false);
     resolve_symbol(api->handle, "ck_model_get_logits_stride", (void **)&api->get_logits_stride, false);
     resolve_symbol(api->handle, "ck_model_kv_cache_enable", (void **)&api->kv_enable, false);
@@ -6056,6 +6058,19 @@ static int session_validate_visual(CKSessionV8 *session,
         !api->get_logits_stride || !api->get_active_tokens || !api->kv_reset)
         return session_error(session, CK_SESSION_V8_ERROR_CAPABILITY,
                              "loaded model lacks checked visual generation contract");
+    const int policy = api->get_visual_position_policy ? api->get_visual_position_policy() :
+        CK_MODEL_VISUAL_POSITION_MROPE_2D;
+    if (policy != CK_MODEL_VISUAL_POSITION_LINEAR &&
+        policy != CK_MODEL_VISUAL_POSITION_MROPE_2D)
+        return session_error(session, CK_SESSION_V8_ERROR_CAPABILITY,
+                             "loaded model has an unsupported visual position policy");
+    const int64_t linear_end = (int64_t)v->tokens_before_count + v->prefix_tokens;
+    const bool valid_positions = policy == CK_MODEL_VISUAL_POSITION_LINEAR ?
+        v->grid_x == 0 && v->grid_y == 0 && v->text_position == linear_end :
+        v->grid_x > 0 && v->grid_y > 0 &&
+        (int64_t)v->grid_x * v->grid_y == v->prefix_tokens &&
+        (int64_t)v->text_position >= (int64_t)v->tokens_before_count +
+            (v->grid_x > v->grid_y ? v->grid_x : v->grid_y);
     int capacity = session->context_length;
     if (api->descriptor.context_length > 0 && api->descriptor.context_length < capacity)
         capacity = api->descriptor.context_length;
@@ -6080,12 +6095,9 @@ static int session_validate_visual(CKSessionV8 *session,
         (v->tokens_after_count && !v->tokens_after) ||
         v->prefix_float_count != (uint64_t)v->prefix_tokens * (uint64_t)v->prefix_width ||
         v->prefix_float_count > SIZE_MAX / sizeof(float) ||
-        v->grid_x <= 0 || v->grid_y <= 0 ||
-        (int64_t)v->grid_x * v->grid_y != v->prefix_tokens ||
+        !valid_positions ||
         total <= 0 || total > capacity ||
         request->max_tokens > capacity - total ||
-        (int64_t)v->text_position < (int64_t)v->tokens_before_count +
-            (v->grid_x > v->grid_y ? v->grid_x : v->grid_y) ||
         (int64_t)v->text_position + v->tokens_after_count + request->max_tokens > capacity)
         return session_error(session, CK_SESSION_V8_ERROR_INVALID_ARGUMENT,
                              "invalid visual segments, geometry or capacity");

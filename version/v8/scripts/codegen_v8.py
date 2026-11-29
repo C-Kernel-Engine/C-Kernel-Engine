@@ -2026,16 +2026,29 @@ def _resolved_text_mrope_function(ir_obj: Dict[str, Any]) -> str:
 
 
 def _emit_visual_prefix_contract(config: Dict[str, Any]) -> str:
-    """Width queried by the checked host session, including deep-stack slices."""
+    """Attest the generated segmented entry's visual geometry to the host."""
     bridge = config.get("multimodal_bridge_contract")
-    if not isinstance(bridge, dict) or not str(bridge.get("prefix_policy", "")).strip():
+    if not isinstance(bridge, dict):
         return ""
+    declared = "position_policy" in bridge
+    policy = bridge.get("position_policy")
+    if not declared and not str(bridge.get("prefix_policy", "")).strip():
+        return ""
+    position_id = {
+        "linear": "CK_MODEL_VISUAL_POSITION_LINEAR",
+        "mrope_2d": "CK_MODEL_VISUAL_POSITION_MROPE_2D",
+    }.get(policy if isinstance(policy, str) else "")
+    if declared and position_id is None:
+        raise ValueError(f"invalid visual position policy: {policy!r}")
     embed_dim = int(config.get("embed_dim", 0) or 0)
     layers = int(config.get("num_deepstack_layers", 0) or 0)
     width = int(config.get("input_embed_dim", 0) or 0) or embed_dim * (1 + layers)
     if embed_dim <= 0 or layers < 0 or width < embed_dim * (1 + layers) or width > 2147483647:
         raise ValueError("invalid visual prefix row width")
-    return f"\nCK_EXPORT int ck_model_get_visual_prefix_width(void) {{ return {width}; }}\n"
+    code = f"\nCK_EXPORT int ck_model_get_visual_prefix_width(void) {{ return {width}; }}\n"
+    if position_id:
+        code += f"CK_EXPORT int ck_model_get_visual_position_policy(void) {{ return {position_id}; }}\n"
+    return code
 
 
 def _inject_decode_runtime_multimodal_fallback(
