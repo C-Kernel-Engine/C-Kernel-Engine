@@ -128,7 +128,11 @@ def run(root, state, question, folder, *, passes, trace=False):
     if status:
         raise RuntimeError(f"generated decision failure {status}")
     if trace:
-        names = ["embedded", "final_norm_wide", "decision_features", "evidence_pool", "evidence_features"]
+        names = [
+            "embedded", "normalized", "q_clip", "k_ready", "v_ready", "attention_output", "attention_conv",
+            "expert_input", "expert_mixture", "mlp_conv", "final_norm_wide",
+            "decision_features", "evidence_pool", "evidence_features",
+        ]
         for name in graph["activation_buffers"]:
             if name.endswith(("first_layer_output", "expert_ids", "route_weights", "router_logits")):
                 names.append(name)

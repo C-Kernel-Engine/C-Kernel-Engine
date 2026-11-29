@@ -12,8 +12,8 @@ from version.v8.decision.run_inkling_decision_bf16_request import compare_scores
 
 
 @pytest.mark.parametrize(("passes", "question_id", "count", "digest"), [
-    (1, "eligible", 2, "ca8b1190666dcc198749ed6eafe6fb5bd4e6241d65ac0c5220e7cfa92c17276d"),
-    (2, "action", 3, "5c9a1b0bd4ab021879019a2ac989cd1cdbec6d0a8ad7e3cdc403d25d1514963b"),
+    (1, "eligible", 2, "f70c8af5112ff18e27a97b3b9ccf4502590301dba96954329c9b6d097accad84"),
+    (2, "action", 3, "a842c0cd8ef2acddfd0ec16b8fdc653fccff6615402e061819cf5dcec1aea49b"),
 ])
 def test_released_full_request(tmp_path, passes, question_id, count, digest):
     if os.environ.get("CK_INKLING_DECISION_FULL_REQUEST") != "1":
@@ -21,6 +21,7 @@ def test_released_full_request(tmp_path, passes, question_id, count, digest):
     checkpoint = Path(os.environ["CK_INKLING_DECISION_CHECKPOINT"])
     oracle = Path(os.environ["CK_INKLING_DECISION_BACKBONE_CAPTURE"])
     data = json.loads((oracle / f"loop-{passes}.json").read_text())
+    assert list(data["questions"]) == [question_id], "expected a matching single-question publisher capture"
     with (oracle / f"loop-{passes}.npz").open("rb") as archive:
         assert hashlib.file_digest(archive, "sha256").hexdigest() == digest
         archive.seek(0)

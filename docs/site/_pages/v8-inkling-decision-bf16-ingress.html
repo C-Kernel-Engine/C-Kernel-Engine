@@ -209,3 +209,23 @@ maximum raw-score errors were 0.400867 and 0.117857 respectively.
 Both exceeded the 0.02 gate. The
 <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/inkling-decision-bf16-fresh-request-20261129.json">fresh-request report</a>
 records the raw scores, timings and checked build identities.</p>
+<p>The publisher's single-question two-pass action replay reduces the
+score difference from 0.117857 to 0.036992 with the same input
+shape. The gate still fails. Its trace matches the token embeddings
+exactly and first differs at layer zero. On the native inputs, the
+published evidence pool and joint head agree with generated C within
+1.91e-6. An isolated oneDNN experiment reduced the one-pass execution
+time to 4.1 seconds and increased its raw-score error to 0.424027.
+The checked request keeps the portable provider.</p>
+<p>In a second isolated experiment, oneDNN projection and an ordered
+FP32 normalization reduction lowered early-layer RMS error but
+increased the two-pass same-shape raw-score error from 0.036992 to
+0.101147. The opt-in gate retains the portable generated provider.</p>
+<p>Generate the matching single-question oracle packets for the
+full-request lane with <code>capture_inkling_decision_reference
+CHECKPOINT ORACLE_OUTPUT --fresh-pair --layer-trace</code>.
+Compared with those same-shape publisher batches, the portable
+generated score errors are 0.324581 for eligibility and 0.036992 for
+action. The eligibility trace has identical embeddings and input
+normalization. Its first mismatch is the clipped query at layer zero.
+The maximum error increases at the routed expert mixture.</p>
