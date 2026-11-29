@@ -79,3 +79,18 @@ python -m version.v8.scripts.capture_nemotron_asr_streaming_stem --complete \
 
 CK_NEMOTRON_SUBSAMPLING_REFERENCE=/tmp/nemotron-subsampling.npz \
   python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py</code></pre>
+<h2>Replay relative attention across the first cache boundary</h2>
+<p>The checked generated provider reuses the two-range attention reduction
+and takes projected relative keys and both query biases as explicit inputs.
+The relative score row is the query count minus one minus the query index
+plus the key index. This supports rectangular queries over cached keys.</p>
+<p>The released first-layer context passed at both lookaheads. For the first
+and continuation chunks, the maximum absolute errors were 9.54e-7 and
+1.20e-6 at lookahead one, and 1.67e-6 and 2.39e-6 at lookahead six. The
+comparison used publisher Q/K/V, masks and positions. Native cache append,
+cache eviction and the rest of the acoustic layers remain separate gates.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_relative_attention \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-relative.npz
+
+CK_NEMOTRON_ASR_RELATIVE_REFERENCE=/tmp/nemotron-relative.npz \
+  python -m pytest -q -s tests/test_v8_attention_relative_ranges_checked.py</code></pre>

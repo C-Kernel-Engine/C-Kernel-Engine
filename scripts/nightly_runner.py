@@ -1854,6 +1854,10 @@ TEST_SUITES = {
         "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
         ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
     ),
+    "nemotron_asr_relative_attention": TestSuite(
+        "Nemotron ASR Generated Streaming Relative Attention", "inference",
+        ROOT / "tests" / "test_v8_attention_relative_ranges_checked.py", pytest=True,
+    ),
     "nemotron_asr_streaming_stem": TestSuite(
         "Nemotron ASR Generated Causal Convolution Stem", "inference",
         ROOT / "tests" / "test_v8_nemotron_asr_streaming_stem.py", pytest=True,
