@@ -116,3 +116,19 @@ mixture exceeded the tighter local comparison on 14 of 43,776
 values. The test reports the count alongside separate maximum and
 RMS bounds for propagation from tokens. Fixed-loop execution and
 option-score parity remain open.</p>
+<h2>Compose the sliding prefix in one entry</h2>
+<p>The prefix keeps the initial depth-residual bank and passes each
+layer's BF16 output to the next layer. Subsequent layers mix the
+bank before attention and add the incoming partial block to the
+attention result in FP32 before the MLP mix. Each layer has distinct
+convolution state and checkpoint weights.</p>
+<p>Two- and five-layer synthetic circuits match PyTorch on depth
+mixing, partial residuals, expert selections, and output. The
+two-layer release replay executes both layers and selects the same
+experts across the two layers. Its layer-one attention context is
+bit-identical when PyTorch receives the native projected Q, K, V,
+relative scores and sinks. The connected layer-one output exceeds
+the numerical gate, with 3,192 of 43,776 values outside bounds and
+a maximum absolute error of 0.0625. The replay keeps this failure
+visible. The first full-attention layer, subsequent loop passes and
+decision heads remain separate bring-up steps.</p>
