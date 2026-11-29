@@ -104,3 +104,46 @@ and final outputs, finds peaks of 15,728,640 and 1,638,400 bytes respectively
 among declared graph buffers. Those are live-byte lower bounds, not
 implemented allocation sizes. Reuse needs to follow resolved calls and
 exclude any aliased, exported, or persistent operands that outlive a call.
+
+## Matched physical-core sweep
+
+Use the same `taskset` and `--threads` for both processes. Run native
+without `--oracle`; add `--oracle "$ASSETS" --oracle-only` for a separate
+ONNX Runtime process that does not load the generated libraries. Set
+`OPENBLAS_NUM_THREADS=1` so the shared image host does not add BLAS workers.
+`busy_core_equivalents` is warmed process CPU seconds divided by elapsed
+seconds, including spins, not useful SIMD utilization.
+
+Ryzen 9950X3D, one hardware thread per physical core, receipt image and
+55 warm iterations per backend, pinned to CPU 0 through N-1:
+
+| Cores allowed | CKE ms | ORT ms | CKE busy cores | ORT busy cores |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 86.14 | 20.88 | 1.00 | 1.00 |
+| 4 | 44.36 | 11.56 | 2.65 | 2.27 |
+| 8 | 38.52 | 11.03 | 4.31 | 3.25 |
+| 16 | 50.41 | 21.96 | 7.59 | 4.63 |
+
+The 16-core run spans both CCDs. The measurement does not separate
+cross-CCD cost from additional dispatch and synchronization. At eight
+cores, detector was 8.89 / 1.39 ms and recognition 25.60 / 6.28 ms
+(CKE / ORT). The two stages acquire CPU time in separate worker pools,
+but have the same eight physical CPUs available and run sequentially.
+In separate 25-iteration receipt processes, `perf stat` counted
+approximately 54.4 billion instructions for CKE versus 14.2 billion for
+ORT at eight cores (including startup and host processing). At 16 cores,
+CKE's context switches increased from 57,199 to 270,745 and its CPU
+migrations from 31 to 2,339. Those are scheduling symptoms, not a
+measurement of L3 misses or the cause of each switch.
+
+A diagnostic static partition of equal-sized pointwise tiles was
+effectively tied on eight cores (receipt 38.4-38.7 ms baseline, 38.5 ms
+candidate). It regressed latency on both fixtures at 16 cores and was
+not shipped. A separate diagnostic, keeping the detector at eight
+threads but assigning up to eight simultaneous crops to single-threaded
+recognizer instances, improved receipt from 38.35 to 27.97 ms and cheque
+from 27.45 to 25.95 ms. Outputs remained bitwise equal at the used CTC
+confidence boundary, with the same IDs and text. That prototype replicates
+full recognizer arenas and weights; it is not a production mode.
+Treat packed pointwise projection and workspace reuse as the next
+steps, and retest crop scheduling once workspace per worker is bounded.
