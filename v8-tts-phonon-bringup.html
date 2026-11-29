@@ -1074,6 +1074,22 @@ rows and begins with a fresh codec state.</p>
 <p>The condition has 512 columns and the noise has 32 columns. Both
 are FP32 with an equal number of rows. Text conditioning and persistent
 streaming remain open.</p>
+<h2>Verify the first frame from prepared voice and text</h2>
+<p>The 6-layer FlowLM backbone now uses the same checked transformer
+authoring as Mimi, with plain residuals and its own final normalization
+and EOS projection. The connected circuit selects the final valid
+BOS row and runs the existing flow sampler and codec.</p>
+<p>The released default voice, six text tokens for “Hello from CKE.”
+and one BOS row form a 132-row fixture. The maximum condition error
+is 1.97e-6, and the maximum raw EOS logit error is 2.87e-6. Given
+identical noise, the generated first 1,920-sample audio frame differs
+from independent PyTorch by at most 3.80e-8.</p>
+<pre><code>python -m version.v8.tts.run_phonon31m_text_backbone \
+  --checkpoint /path/to/phonon --prompt-rows prompt.npy --noise noise.npy \
+  --build-dir /tmp/phonon-first-frame --wav /tmp/phonon-first-frame.wav</code></pre>
+<p>This is a prepared-prompt diagnostic for the first 80 ms of PCM.
+Converting raw text and voice assets at the normal entry point and
+continuing to the model’s EOS still need a connected harness.</p>
     </main>
 
     <!-- SVG Viewer Overlay (shared across all pages) -->
