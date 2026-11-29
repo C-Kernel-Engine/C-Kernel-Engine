@@ -8,7 +8,7 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def native_chunk():
+def chunk_library():
     torch = pytest.importorskip("torch")
     if torch.backends.cpu.get_cpu_capability() not in {"AVX2", "AVX512"}:
         pytest.skip("the chunk-64 oracle requires an x86 PyTorch build with MKL")
@@ -21,8 +21,12 @@ def native_chunk():
     if not hasattr(math, "sgemm_") or not hasattr(math, "vsExp"):
         pytest.skip("the installed PyTorch CPU library does not expose the MKL symbols")
     os.environ.setdefault("CK_MKL_LIBRARY", str(cpu_math))
-    library = C.CDLL(str(library_path))
-    kernel = library.gated_deltanet_chunked_bf16_prefill_forward
+    return C.CDLL(str(library_path))
+
+
+@pytest.fixture(scope="module")
+def native_chunk(chunk_library):
+    kernel = chunk_library.gated_deltanet_chunked_bf16_prefill_forward
     array = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
     kernel.argtypes = [array] * 10 + [C.c_int] * 4 + [C.c_float]
     kernel.restype = None
@@ -128,3 +132,41 @@ def test_chunked_prefill_matches_pytorch_state_and_output(native_chunk, rows, gr
             np.testing.assert_array_equal(state_input, array(initial))
         np.testing.assert_array_equal(output, array(expected))
         np.testing.assert_array_equal(state, array(expected_state))
+
+@pytest.mark.parametrize("rows", [26, 65, 129])
+def test_fp32_normalized_qk_and_beta(chunk_library, rows):
+    import torch
+
+    torch.set_num_threads(1)
+    rng = torch.Generator().manual_seed(1908 + rows)
+    groups, heads, width = 4, 8, 128
+    q, k, value = [
+        torch.randn(1, rows, count, width, generator=rng).bfloat16().float()
+        for count in (groups, groups, heads)
+    ]
+    def normalize(x):
+        return x * (x.square().sum(dim=-1, keepdim=True) + 1e-6).rsqrt()
+
+    q, k = normalize(q), normalize(k)
+    g = -torch.rand((1, rows, heads), generator=rng) * .4
+    beta = torch.randn(1, rows, heads, generator=rng).bfloat16().float()
+    initial = torch.randn(1, heads, width, width, generator=rng) * .01
+    operands = (q.repeat_interleave(heads // groups, dim=2),
+                k.repeat_interleave(heads // groups, dim=2), value, g)
+    expected, state = _chunk64_pytorch_oracle(*operands, beta.sigmoid(), initial)
+    rounded, _ = _chunk64_pytorch_oracle(
+        *operands, beta.sigmoid().bfloat16().float(), initial,
+    )
+    assert (expected.float() - rounded.float()).abs().max().item() > 1e-4
+
+    kernel = chunk_library.gated_deltanet_chunked_fp32_qk_beta_prefill_forward
+    array = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
+    kernel.argtypes = [array] * 9 + [C.c_int] * 4
+    kernel.restype = None
+    workspace = np.empty(558080 // 4, dtype=np.float32)
+    observed = np.empty_like(value.numpy())
+    final = initial.numpy().copy()
+    kernel(q.numpy(), k.numpy(), value.numpy(), g.numpy(), beta.numpy(),
+           final, final, observed, workspace, rows, heads, groups, width)
+    np.testing.assert_allclose(observed, expected.float().numpy(), atol=1e-5, rtol=4e-3)
+    np.testing.assert_allclose(final, state.numpy(), atol=1e-6, rtol=2e-5)
