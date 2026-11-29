@@ -1,0 +1,278 @@
+{
+  "status": "pass",
+  "limits": {
+    "max_abs": 0.25,
+    "rmse": 0.035
+  },
+  "checkpoint": {
+    "files": {
+      "chat_template.jinja": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+      "config.json": "267485096b77d972cfe4601781fe66e9046c7b95f66fe747d02fa8b49788673d",
+      "generation_config.json": "0ceb40dd22663ead8d1122e21c5bec9fc703da974485a7e493b301e382fa7f57",
+      "model-00001-of-00018.safetensors": "eb6804a38eda4090fee4fc12be48319441ea7f87c36cf2f099f7efdbcd74fc02",
+      "model-00002-of-00018.safetensors": "4621bd6ff0a87ffcd2a3584db8a5f6641247bc4bdab57dac27a30dfa448c0499",
+      "model-00003-of-00018.safetensors": "ebe5353ec03b3228e9cd207e97317c7d675b3bf3bf70ccd280634370a486bbcf",
+      "model-00004-of-00018.safetensors": "48bf614cb7f84da74c2e3c8f63058b30abe3633e4f09d918c6afa38f3ceb37da",
+      "model-00005-of-00018.safetensors": "e36cec022ecbb96d442a783b89085c9cf4e0d06843fcb3b1308a26b0e9d8da58",
+      "model-00006-of-00018.safetensors": "656be311719e3964c2ab66c1277d0331c00188d058ab529f5374efb4626e1869",
+      "model-00007-of-00018.safetensors": "29cb9091225571110fb772ba77890ef898b83fd240358721d8d31e96ab42f679",
+      "model-00008-of-00018.safetensors": "8a9adc78910fcb5d5e3b11cbbc223e036944624a3498aeca3b60244b3cb67fe3",
+      "model-00009-of-00018.safetensors": "7318e8a95e13ccf32f0aece97a07f7440ff9e3c173e3e8d52d3585ab226fb8c6",
+      "model-00010-of-00018.safetensors": "9ffa25b14e6e21e33fa5965fa5895681d8dd65398dcde21d1836fc15473633af",
+      "model-00011-of-00018.safetensors": "ea6cc0eb35551dc38ce5e38248110a97fa7fac0770ab45434d0a280aefb485e3",
+      "model-00012-of-00018.safetensors": "9dcd9de4fa87d040f9790c8043974b5ffb875fb9e6150db18a36761ff96bab93",
+      "model-00013-of-00018.safetensors": "eb9a61264572a449c92272b4998015b4f577952ed6d0ae1b8dd1d0800243465a",
+      "model-00014-of-00018.safetensors": "bf6d30d57010a2e7579f4f84157cf647fd8184952f61c55675e6cbfed5d78c9c",
+      "model-00015-of-00018.safetensors": "58ace05f8fc00eb37b45cefd9c86e29ecfc88b111fcd2dcad327edfe5c2bfd94",
+      "model-00016-of-00018.safetensors": "69a2f6a7710657b9128158e67987ccb32a07048c14f1c53d9df5789acc9a4337",
+      "model-00017-of-00018.safetensors": "5b151885828afe95f8387e82da8309d3caea2272f69b4e1d3005c8da683ed34a",
+      "model-00018-of-00018.safetensors": "b9724d07713e624bf4534c9faea0933a74c3bd91f18031bcb1cdcf8d4286cce4",
+      "model.safetensors.index.json": "ad5f25d2fea9f027f6d1dfa98ce5ef1076716bf78872df58ba4d84cfe059219e",
+      "tokenizer.json": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+      "tokenizer_config.json": "7488550a894dcf741616126e322ea31d66cf9457b59ec5825f4c7efdced421f8"
+    },
+    "repository": "NousResearch/Arete-27B",
+    "revision": "108f0afbdcfaa1ceeda4a635004304dfff6d4da2"
+  },
+  "oracle": {
+    "torch": "2.13.0+cpu",
+    "transformers": "5.15.1",
+    "threads": 8,
+    "attention": "math-sdpa"
+  },
+  "bundle_identity": "bd05a09434b4b8db7fef4ff6c7744d0eca94aae6d9b173345162303ddbf90a70",
+  "native_reset_repeat": "bit_exact",
+  "numerical_pass": true,
+  "greedy_answer_eos_pass": true,
+  "http_pass": true,
+  "cases": [
+    {
+      "name": "short",
+      "prompt_ids": [
+        248045,
+        846,
+        198,
+        63148,
+        440,
+        6681,
+        1439,
+        4105,
+        321,
+        1179,
+        2842,
+        25,
+        21251,
+        11,
+        351,
+        3281,
+        13,
+        248046,
+        198,
+        248045,
+        74455,
+        198,
+        248068,
+        271,
+        248069,
+        271
+      ],
+      "answer_ids": [
+        9419,
+        11,
+        351,
+        3281,
+        13
+      ],
+      "logits": [
+        {
+          "phase": "prefill",
+          "step": 0,
+          "max_abs": 0.0625,
+          "rmse": 0.00015392137053218182,
+          "native_argmax": 9419,
+          "oracle_argmax": 9419,
+          "numeric_pass": true
+        },
+        {
+          "phase": "teacher_forced_decode",
+          "step": 1,
+          "max_abs": 0.125,
+          "rmse": 0.020588700249383786,
+          "native_argmax": 11,
+          "oracle_argmax": 11,
+          "numeric_pass": true
+        },
+        {
+          "phase": "teacher_forced_decode",
+          "step": 2,
+          "max_abs": 0.125,
+          "rmse": 0.022020533433322637,
+          "native_argmax": 351,
+          "oracle_argmax": 351,
+          "numeric_pass": true
+        },
+        {
+          "phase": "teacher_forced_decode",
+          "step": 3,
+          "max_abs": 0.125,
+          "rmse": 0.022601830166585186,
+          "native_argmax": 3281,
+          "oracle_argmax": 3281,
+          "numeric_pass": true
+        },
+        {
+          "phase": "teacher_forced_decode",
+          "step": 4,
+          "max_abs": 0.1875,
+          "rmse": 0.0322263409249108,
+          "native_argmax": 13,
+          "oracle_argmax": 13,
+          "numeric_pass": true
+        },
+        {
+          "phase": "teacher_forced_decode",
+          "step": 5,
+          "max_abs": 0.125,
+          "rmse": 0.023011347245468237,
+          "native_argmax": 248046,
+          "oracle_argmax": 248046,
+          "numeric_pass": true
+        }
+      ],
+      "numerical_pass": true,
+      "native_answer_eos_pass": true,
+      "oracle_answer_eos_pass": true,
+      "greedy_ids_match": true
+    },
+    {
+      "name": "multi-turn",
+      "prompt_ids": [
+        248045,
+        846,
+        198,
+        63148,
+        440,
+        6681,
+        1439,
+        4105,
+        321,
+        1179,
+        2842,
+        25,
+        21251,
+        11,
+        351,
+        3281,
+        13,
+        248046,
+        198,
+        248045,
+        74455,
+        198,
+        248068,
+        271,
+        248069,
+        271,
+        9419,
+        11,
+        351,
+        3281,
+        13,
+        248046,
+        198,
+        248045,
+        846,
+        198,
+        6820,
+        9559,
+        1132,
+        440,
+        279,
+        1324,
+        7840,
+        13,
+        248046,
+        198,
+        248045,
+        74455,
+        198,
+        248068,
+        271,
+        248069,
+        271
+      ],
+      "answer_ids": [
+        22
+      ],
+      "logits": [
+        {
+          "phase": "prefill",
+          "step": 0,
+          "max_abs": 0.03125,
+          "rmse": 8.63255239579766e-05,
+          "native_argmax": 22,
+          "oracle_argmax": 22,
+          "numeric_pass": true
+        },
+        {
+          "phase": "teacher_forced_decode",
+          "step": 1,
+          "max_abs": 0.125,
+          "rmse": 0.023833137893246585,
+          "native_argmax": 248046,
+          "oracle_argmax": 248046,
+          "numeric_pass": true
+        }
+      ],
+      "numerical_pass": true,
+      "native_answer_eos_pass": true,
+      "oracle_answer_eos_pass": true,
+      "greedy_ids_match": true
+    }
+  ],
+  "http": {
+    "short": {
+      "answer": "Hello, CKE.",
+      "finish_reason": "stop",
+      "pass": true
+    },
+    "multi-turn": {
+      "answer": "7",
+      "finish_reason": "stop",
+      "pass": true
+    },
+    "plain-chat": {
+      "pass": true
+    },
+    "lifecycle": {
+      "pass": true
+    },
+    "short-after-lifecycle": {
+      "answer": "Hello, CKE.",
+      "finish_reason": "stop",
+      "pass": true
+    }
+  },
+  "runtime_artifacts": {
+    ".ck_codegen_bundle.json": "c0467a1acfd2b0059352932cabe7155dd11d4299e93e00521ac50263737a4b76",
+    ".ck_ir_bundle.json": "6fd91b330d603560bbb5cc327b431ae084d95342841075d8225ea50223bee58f",
+    ".ck_runtime_bundle.json": "ab9b7257059449f07fe89e33d760ef43c0255b9da0ee60fb9ccde842850e171f",
+    "chat": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+    "circuit": "4ea0eed479614d8e4fea1f6b7f43701f8294010b65967381872179f16d2feef0",
+    "config.json": "1b131a37c846d9dfbf6f1ae709732fbe7b122bfdb58bbb896dcd09205acc4b40",
+    "generation_config.json": "0ceb40dd22663ead8d1122e21c5bec9fc703da974485a7e493b301e382fa7f57",
+    "layout_decode.json": "cd4196172b952420a23634ddd748e30baba512064a2841c29964c3718d5d28a1",
+    "libckernel_engine.so": "dc0996cd4fe0b1cc046c8ee0b2f7ee8fa3cf1e5e685b5ce6e456c3196a8182ad",
+    "libckernel_tokenizer.so": "b69521db219120ba0709908026c9bbad794639af82a31d11870323e5e076394b",
+    "libmodel.so": "0d8fefa8cc6b2818ac0704d8e1b5274352690208a57fce9574ae962e89cfd1e0",
+    "profile": "89543095e856e028fbc2c4659a8d8674d4c53ddda56780ed23af9e84fabe9e44",
+    "tokenizer.json": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+    "tokenizer_config.json": "7488550a894dcf741616126e322ea31d66cf9457b59ec5825f4c7efdced421f8",
+    "tools": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+    "weights.bump": "02399b2f1aa1513d15031f2242af30703ea68230dcd6f45612f8b3986d80bd35",
+    "weights_manifest.json": "a31841410250dec5555ede924a5ae6295e3476f1147109a3423ab9c0c9fe5a13",
+    "weights_manifest.map": "f5e2378a27cffc816aa98774b8bc49cc4a720c2cd4a1afed19df892b79a1205f"
+  },
+  "cpu": "AMD Ryzen 9 9950X3D",
+  "scope": "BF16 text serving, two pinned prompts, math SDPA comparison"
+}
