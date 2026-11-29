@@ -229,3 +229,8 @@ generated score errors are 0.324581 for eligibility and 0.036992 for
 action. The eligibility trace has identical embeddings and input
 normalization. Its first mismatch is the clipped query at layer zero.
 The maximum error increases at the routed expert mixture.</p>
+<p>An identical-input replay isolates the first eligibility mismatch to
+the BF16 query projection. The portable projection differs in 19 of
+107,520 values. Clipping is bit-identical with the same projected
+input. The oneDNN projection matches that operator exactly, but the
+full-request experiments still fail their score gate.</p>

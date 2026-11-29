@@ -116,7 +116,7 @@ def main():
 
             for name, module in (
                 ("embedded", base.embed_tokens), ("normalized", layer.input_layernorm),
-                ("q_clip", layer.self_attn.q_proj), ("k_ready", layer.self_attn.k_proj),
+                ("q", layer.self_attn.q_proj.linear), ("q_clip", layer.self_attn.q_proj), ("k_ready", layer.self_attn.k_proj),
                 ("v_ready", layer.self_attn.v_proj), ("attention_output", layer.self_attn.o_proj),
                 ("attention_conv", layer.post_attention_convolution), ("expert_input", layer.post_attention_layernorm),
                 ("expert_mixture", layer.mlp), ("mlp_conv", layer.post_mlp_convolution),
@@ -145,7 +145,7 @@ def main():
             if sum(occurrences.values()) != expected:
                 raise RuntimeError("publisher trace did not execute the complete fixed-depth schedule")
             np.savez(args.output / f"loop-{depth}-layers.npz", **layer_tensors)
-            if len(first_layer_tensors) != 11:
+            if len(first_layer_tensors) != 12:
                 raise RuntimeError("publisher first-layer trace did not produce all checkpoints")
             np.savez(args.output / f"loop-{depth}-first-layer.npz", **first_layer_tensors)
         print(json.dumps({"loops": depth, "elapsed_results": result}), flush=True)
