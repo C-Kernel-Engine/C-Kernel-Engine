@@ -11,7 +11,7 @@
   "impl": {
     "function": "audio_whisper_mel_filters_slaney_f32",
     "c_declaration": "int audio_whisper_mel_filters_slaney_f32(int sample_rate, int n_fft, int n_mels, float *mel_filters);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": ["src/kernels/audio_kernels.c", "src/ck_threadpool.c", "src/ckernel_strict.c"]
   },
   "modes": {"inference": true, "training": false, "backward": false},
   "numerical_capabilities": [{

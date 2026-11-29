@@ -806,6 +806,14 @@ TEST_SUITES = {
         "Phonon 31M Generated Streaming Mimi Upsample", "inference",
         ROOT / "tests" / "test_v8_phonon31m_mimi_upsample.py", pytest=True,
     ),
+    "tts_phonon31m_mimi_transformer": TestSuite(
+        "Phonon 31M Generated Mimi Upsample and Transformer", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_transformer.py", pytest=True,
+    ),
+    "tts_phonon31m_seanet_waveform": TestSuite(
+        "Phonon 31M Generated Mimi Latent-to-PCM Decoder", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_seanet_waveform.py", pytest=True,
+    ),
     "tts_ming3_generated_dit_fp32": TestSuite(
         "Ming3 Full Generated DiT FP32 Composition", "inference",
         ROOT / "tests" / "test_v8_ming3_dit.py",
@@ -1247,6 +1255,10 @@ TEST_SUITES = {
         "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
         ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
     ),
+    "decision_karpo_native_text": TestSuite(
+        "Karpo Native Text Decisions and Request Recovery", "inference",
+        ROOT / "tests" / "test_v8_karpo_text_harness.py", pytest=True,
+    ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
@@ -1435,6 +1447,10 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_inkling2_text_loop.py",
         unittest_targets=("tests.test_v8_inkling2_text_loop",),
         timeout_sec=300,
+    ),
+    "inkling_decision_core_gate": TestSuite(
+        "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,
     ),
     "inkling2_mini_gguf_import_contract": TestSuite(
         "Inkling 2 Mini GGUF Tensor and Loop Contract", "inference",
@@ -1837,6 +1853,58 @@ TEST_SUITES = {
     "tts_kokoro_whisper_long_reply_eval": TestSuite(
         "Kokoro to Whisper Long-Reply Integrity and Critical-Fact Evaluation", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_long_reply_eval.py",
+    ),
+    "nemotron_asr_rnnt_predictor": TestSuite(
+        "Nemotron ASR Generated RNNT Prediction and LSTM State", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_predictor.py", pytest=True,
+    ),
+    "nemotron_asr_native_rnnt_decode": TestSuite(
+        "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
+        ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
+    ),
+    "strands_fresh_text": TestSuite(
+        "Strands Fresh Text Decisions and Session Recovery", "inference",
+        ROOT / "tests" / "test_v8_strands_text_harness.py", pytest=True,
+    ),
+    "strands_adapted_replay": TestSuite(
+        "Strands Released Adapted Backbone and Pointer Replay", "inference",
+        ROOT / "tests" / "test_v8_strands_adapted_replay.py", pytest=True,
+    ),
+    "phonon31m_text_to_wav": TestSuite(
+        "Phonon 31M Generated Text to WAV and Frame Trajectory", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_to_wav.py", pytest=True, timeout_sec=300,
+    ),
+    "phonon31m_cached_decode": TestSuite(
+        "Phonon 31M Checked Resident Causal Decode", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_cached_decode.py", pytest=True,
+    ),
+    "phonon31m_text_backbone": TestSuite(
+        "Phonon 31M Generated Text Backbone and First Frame", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_backbone.py", pytest=True,
+    ),
+    "phonon31m_lsd_flow": TestSuite(
+        "Phonon 31M Generated LSD Step and Waveform", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_lsd_flow.py", pytest=True,
+    ),
+    "nemotron_asr_waveform_harness": TestSuite(
+        "Nemotron ASR Generated Audio Frontend and WAV Harness", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_waveform.py", pytest=True, timeout_sec=300,
+    ),
+    "nemotron_asr_conformer_stack": TestSuite(
+        "Nemotron ASR Generated Conformer Stack", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_conformer_stack.py", pytest=True,
+    ),
+    "nemotron_asr_conformer_block": TestSuite(
+        "Nemotron ASR Generated Conformer Block With History", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_conformer_block.py", pytest=True,
+    ),
+    "nemotron_asr_relative_attention": TestSuite(
+        "Nemotron ASR Generated Streaming Relative Attention", "inference",
+        ROOT / "tests" / "test_v8_attention_relative_ranges_checked.py", pytest=True,
+    ),
+    "nemotron_asr_streaming_stem": TestSuite(
+        "Nemotron ASR Generated Causal Convolution Stem", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_streaming_stem.py", pytest=True,
     ),
     "whisper_public_audio_spawn": TestSuite(
         "Whisper Public Audio Spawn Contract", "inference",
@@ -2389,6 +2457,12 @@ TEST_SUITES = {
         "Qwen3-VL Encoder Input Contract",
         "parity",
         ROOT / "tests" / "test_v8_numeric_parity_qwen3vl_mmproj.py",
+    ),
+    "v8_qwen35_import_policy": TestSuite(
+        "Qwen Hybrid GGUF Import and Stop Policy",
+        "inference",
+        ROOT / "tests" / "test_v8_qwen35_policy.py",
+        timeout_sec=120,
     ),
     "vision_encoder_accuracy_contract": TestSuite(
         "Vision Encoder Accuracy Contract",

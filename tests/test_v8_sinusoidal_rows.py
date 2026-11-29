@@ -25,6 +25,9 @@ class SinusoidalTests(unittest.TestCase):
         cls.tables = cls.lib.sinusoidal_tables_f32_checked
         cls.tables.argtypes = [P,S,P,S,ctypes.c_float,P,S,P,S,S,S]
         cls.tables.restype = ctypes.c_int
+        cls.interleaved = cls.lib.sinusoidal_interleaved_features_f32_checked
+        cls.interleaved.argtypes = cls.fn.argtypes
+        cls.interleaved.restype = ctypes.c_int
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
@@ -50,6 +53,22 @@ class SinusoidalTests(unittest.TestCase):
             self.assertNotEqual(self.tables(p.ctypes.data_as(P),p.size,f.ctypes.data_as(P),f.size,
                 1.,s.ctypes.data_as(P),s.size,s.ctypes.data_as(P),s.size,rows,columns),0)
             np.testing.assert_array_equal(s,before)
+    def test_interleaved_output_matches_separate_tables(self):
+        positions = np.array([-13, 3, 8], dtype=np.float32)
+        freq = np.array([1, 0.1, 0.001], dtype=np.float32)
+        expected = np.empty((3, 6), dtype=np.float32)
+        original = np.empty_like(expected)
+        self.assertEqual(self.call(positions, freq, original, scale=1), 0)
+        expected[:, ::2] = original[:, :3]
+        expected[:, 1::2] = original[:, 3:]
+        actual = np.full_like(expected, -99)
+        args = (positions.ctypes.data_as(P), positions.size, freq.ctypes.data_as(P), freq.size,
+                1., actual.ctypes.data_as(P))
+        self.assertNotEqual(self.interleaved(*args, actual.size - 1, 3, 3), 0)
+        np.testing.assert_array_equal(actual, -99)
+        self.assertEqual(self.interleaved(*args, actual.size, 3, 3), 0)
+        np.testing.assert_array_equal(actual, expected)
+
     def test_rejection_without_mutation_and_recovery(self):
         p=np.array([0,.4,.9], 'f4'); f=np.array([1,.01], 'f4'); y=np.full((3,4), -99., 'f4')
         for kw in ({'positions':2}, {'frequencies':1}, {'capacity':11}, {'rows':0},

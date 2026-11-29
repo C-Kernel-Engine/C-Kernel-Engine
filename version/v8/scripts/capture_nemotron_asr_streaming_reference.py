@@ -33,7 +33,7 @@ def mel_chunks(torch, processor, pcm, lookahead):
     ]
 
 
-def capture(checkpoint, audio, output):
+def capture(checkpoint, audio, output, *, emit_acoustic=False):
     import torch
     import transformers
     from transformers import AutoProcessor, NemotronAsrStreamingForRNNT
@@ -57,12 +57,28 @@ def capture(checkpoint, audio, output):
         "samples": pcm.size, "torch": torch.__version__, "transformers": transformers.__version__,
         "streams": [],
     }
+    acoustic_trace = {}
     with torch.inference_mode():
         for lookahead, silence in ((6, False), (1, False), (1, True), (6, False)):
             chunks = mel_chunks(torch, processor, np.zeros_like(pcm) if silence else pcm, lookahead)
+            captured = []
+
+            def retain_encoder(_module, _args, value):
+                captured.append(value.last_hidden_state[0].numpy().copy())
+
+            handle = model.encoder.register_forward_hook(retain_encoder) if emit_acoustic else None
             start = perf_counter()
-            result = model.generate(input_features=(chunk for chunk in chunks),
-                                    num_lookahead_tokens=lookahead, return_dict_in_generate=True)
+            try:
+                result = model.generate(input_features=(chunk for chunk in chunks),
+                                        num_lookahead_tokens=lookahead, return_dict_in_generate=True)
+            finally:
+                if handle:
+                    handle.remove()
+            if emit_acoustic:
+                case = f"lk{lookahead}" + ("_silence" if silence else "")
+                acoustic_trace[case + "_acoustic"] = np.concatenate(captured)
+                acoustic_trace[case + "_events"] = result.sequences.reshape(-1).numpy().astype(np.int32)
+
             report["streams"].append({
                 "lookahead": lookahead, "silence": silence, "chunk_frames": [c.shape[1] for c in chunks],
                 "seconds": perf_counter() - start, "tokens": result.sequences.tolist(),
@@ -83,6 +99,10 @@ def capture(checkpoint, audio, output):
     packet = output / "joint.npz"
     np.savez_compressed(packet, **tensors)
     report["joint_sha256"] = digest(packet)
+    if emit_acoustic:
+        trace = output / "acoustic.npz"
+        np.savez(trace, **acoustic_trace)
+        report["acoustic_sha256"] = digest(trace)
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     return report
 
@@ -91,5 +111,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "audio", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--emit-acoustic", action="store_true", help="save all native harness oracle rows")
     args = parser.parse_args()
-    print(json.dumps(capture(args.checkpoint, args.audio, args.output), indent=2))
+    print(json.dumps(capture(args.checkpoint, args.audio, args.output, emit_acoustic=args.emit_acoustic), indent=2))

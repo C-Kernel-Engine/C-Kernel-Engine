@@ -100,3 +100,19 @@ def execution_port(graph,buffer,*,leading_slice=None):
         start,length=leading_slice
         result['slice']={'axis':0,'start':start,'length':length};shape[0]=length
     return result
+
+
+def indexed_scaled_dot(name, left, right, indices, output, *, groups, rows, channels, scale):
+    """Declare scaled scores against a per-row owner in a checked left matrix."""
+    kind = "indexed_scaled_dot_rows_checked"
+    return {
+        "id": name, "op": kind, "kernel": kind + "_f32", "returns_status": True,
+        "graph_slots": {"inputs": {"left": left, "right": right, "indices": indices},
+                        "outputs": {"output": output}},
+        "params": {"G": groups, "R": rows, "C": channels, "X": rows,
+                   "scale": scale, "call_constants": {
+                       "left_elements": groups * channels, "right_elements": rows * channels,
+                       "indices_elements": rows, "output_elements": rows, "scratch_elements": rows,
+                       "groups": groups, "rows": rows, "channels": channels,
+                   }},
+    }
