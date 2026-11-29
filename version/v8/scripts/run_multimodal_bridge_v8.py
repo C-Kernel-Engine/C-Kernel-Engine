@@ -3245,8 +3245,8 @@ def _load_prebuilt_decoder_runtime(
     }
 
 
-def _planned_encoder_prefix_tokens(runtime: dict[str, Any]) -> int:
-    """Derive the encoder payload size from its generated layout."""
+def _planned_encoder_prefix_shape(runtime: dict[str, Any]) -> tuple[int, int]:
+    """Derive the encoder's logical (rows, width) from its generated layout."""
     layout_path = Path(runtime["layout_path"])
     layout = _load_layout(layout_path)
     offsets = _load_activation_offsets(layout_path)
@@ -3263,7 +3263,11 @@ def _planned_encoder_prefix_tokens(runtime: dict[str, Any]) -> int:
             "invalid planned encoder bridge output: "
             f"output_nbytes={output_nbytes} embed_dim={embed_dim}"
         )
-    return output_nbytes // row_nbytes
+    return output_nbytes // row_nbytes, embed_dim
+
+
+def _planned_encoder_prefix_tokens(runtime: dict[str, Any]) -> int:
+    return _planned_encoder_prefix_shape(runtime)[0]
 
 
 def _load_prebuilt_decoder_tokenizer(runtime_dir: Path) -> _TokenizerJSONAdapter:

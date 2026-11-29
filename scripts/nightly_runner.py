@@ -1130,6 +1130,7 @@ TEST_SUITES = {
         "Generated Embedded Entry and Declared Visual Layer Output", "inference",
         ROOT / "tests" / "test_v8_codegen_bridge.py",
         unittest_targets=("tests.test_v8_codegen_bridge.EmbeddedEntryContractTests",
+                          "tests.test_v8_codegen_bridge.V8CodegenBridgeTests.test_generated_visual_position_policy_is_exported_from_the_contract",
                           "tests.test_v8_codegen_bridge.V8CodegenBridgeTests.test_qwen3vl_decoder_codegen_without_prefill_layout_keeps_prefill_bridge_api"),
     ),
     "generated_composition_training": TestSuite(
@@ -2210,6 +2211,11 @@ TEST_SUITES = {
         "Kokoro Pinned Predictor Checkpoint Recapture", "kernels",
         ROOT / "tests" / "test_v8_kokoro_checkpoint_capture_live.py",
     ),
+    "repository_hygiene": TestSuite(
+        "Repository Test and Circuit Inventory Hygiene", "inference",
+        ROOT / "tests" / "test_repository_hygiene.py",
+        unittest_targets=("tests.test_repository_hygiene",),
+    ),
     "kernel_oracle_reporting": TestSuite(
         "Kernel Oracle Reporting and Registration Contracts", "kernels",
         ROOT / "tests" / "test_kernel_oracle_reporting.py",
@@ -2392,6 +2398,11 @@ TEST_SUITES = {
         "inference",
         ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
+    ),
+    "v8_visual_session": TestSuite(
+        "Native Visual Session Geometry and Lifecycle",
+        "inference", ROOT / "server" / "tests" / "test_visual_session.py",
+        timeout_sec=240, pytest=True,
     ),
     "v8_hidden_export_extents": TestSuite(
         "Generated Hidden Export Extents",
@@ -2850,6 +2861,18 @@ MAKE_TARGETS = {
         "timeout_sec": 21600,
         "redact_output": True,
     },
+    "v8_host_ownership": {
+        "name": "v8 Python Host Ownership and Explicit Kernel References",
+        "category": "inference",
+        "target": "test-v8-host-ownership",
+        "timeout_sec": 120,
+    },
+    "v8_reverse_native": {
+        "name": "v8 Reverse DSL and Python-Free Component Replay",
+        "category": "inference",
+        "target": "test-v8-reverse-native",
+        "timeout_sec": 300,
+    },
     "v8_dsl_policy": {
         "name": "v8 DSL Zero-Hardcoding Policy",
         "category": "inference",
@@ -3097,6 +3120,8 @@ NIGHTLY_PROFILES = {
         "v8_qwen38_flash_contracts",
         "v8_multimodal_ocr_contracts",
         "v8_command_a_plus_nvfp4",
+        "v8_host_ownership",
+        "v8_reverse_native",
         "v8_dsl_policy",
         "v8_template_circuit_audit",
         "v8_architecture_contracts",

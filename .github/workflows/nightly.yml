@@ -38,7 +38,16 @@ jobs:
           python-version: '3.11'
       - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace
       - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
-      - run: python -m unittest -v tests.test_v8_reverse_native
+      - name: Run isolated reverse DSL replay
+        shell: bash
+        run: python -m unittest -v tests.test_v8_reverse_native 2>&1 | tee replay.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reverse-native-replay
+          overwrite: true
+          path: replay.log
+          if-no-files-found: error
 
   arm-portability:
     name: ARM64 engine and numerical contracts
@@ -174,9 +183,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Require reverse DSL native component checks
-        if: needs.reverse-native.result != 'success'
-        run: exit 1
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -498,10 +504,18 @@ jobs:
             echo "Q4_K_M end-to-end smoke not eligible: needs 16 GiB available RAM and 18 GiB free disk"
           fi
 
+      - name: Download this run’s reverse DSL replay
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: reverse-native-replay
+          path: build/reverse-native
+
       - name: Run Nightly Test Suite
         id: run_nightly
         continue-on-error: true
         env:
+          CK_REVERSE_NATIVE_JOB_RESULT: ${{ needs.reverse-native.result }}
           # huggingface_hub/transformers pick up HF_TOKEN automatically; the
           # env var is simply empty when the secret is not configured (forks,
           # local runs), which must not break the workflow.

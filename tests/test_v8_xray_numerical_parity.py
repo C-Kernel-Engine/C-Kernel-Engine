@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import importlib.util
 import json
 import tempfile
 import ctypes
@@ -14,16 +13,14 @@ from pathlib import Path
 import numpy as np
 
 
+if __package__:
+    from .v8_diagnostic_import import load_module
+else:
+    from v8_diagnostic_import import load_module
+
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "version" / "v8" / "scripts"
-
-
-def load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 xray = load_module("xray_numerical_parity_v8", SCRIPTS / "xray_numerical_parity_v8.py")

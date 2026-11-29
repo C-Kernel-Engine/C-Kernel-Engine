@@ -72,10 +72,10 @@ def prepare_codec_inputs(view, config, mean):
     view("latent_mean")[:] = mean
 
 
-def render(checkpoint, build_dir, latents):
+def render(checkpoint, build_dir, latents, *, avx2_conv=False):
     if latents.dtype != np.float32 or latents.ndim != 2 or latents.shape[1] != 32:
         raise ValueError("expected an FP32 [frames, 32] latent array")
-    graph, config, declarations = build_from_latents(len(latents))
+    graph, config, declarations = build_from_latents(len(latents), avx2_conv=avx2_conv)
     weights, mean = load_codec_weights(checkpoint, declarations)
     build_dir.mkdir(parents=True, exist_ok=True)
     run, arena, view, _ = compile_checked_weight_graph(
@@ -99,8 +99,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "build-dir", "latents", "wav"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--codec-avx2", action="store_true", help="select checked AVX2/FMA convolution")
     args = parser.parse_args()
-    pcm = render(args.checkpoint, args.build_dir, np.load(args.latents, allow_pickle=False))
+    pcm = render(args.checkpoint, args.build_dir, np.load(args.latents, allow_pickle=False),
+                 avx2_conv=args.codec_avx2)
     write_pcm16(args.wav, pcm)
     print(f"{pcm.size} samples at 24000 Hz")
 
