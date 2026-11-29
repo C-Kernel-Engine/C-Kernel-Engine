@@ -170,3 +170,21 @@ as in the publisher's decision driver.</p>
 controllers against PyTorch. Enable the scratchpad in the native
 backbone harness with <code>--scratchpad</code>. This entry exports
 hidden rows for the next evidence and joint-head composition.</p>
+<h2>Score a fresh fixed-pass decision</h2>
+<p>The native request entry runs the BF16 backbone and scratchpad,
+selects decision and option rows, pools evidence over the released
+partition, and executes the existing generated joint head. The host
+uses the pinned tokenizer and prepares typed indices and immutable
+weights. It returns raw scores in the request's original option order.</p>
+<p>Run
+<code>python -m version.v8.decision.run_inkling_decision_bf16_request CHECKPOINT REQUEST_JSON QUESTION_ID OUTPUT --passes 1</code>.
+The JSON contains <code>state</code> and a <code>questions</code>
+mapping. The fixed-shape harness accepts up to 128 encoded tokens.
+Use <code>--expected SCORES_NPY</code> to retain the raw comparison
+and return a failure unless the maximum score difference is at
+most 0.02 and the selected option agrees.</p>
+<p>A synthetic two-pass request checks the connected score vector
+against PyTorch, option reordering, and recovery after a rejected
+token. The return-policy replay matches the publisher's token IDs,
+decision and option positions, and evidence counts for both questions.
+The fixed-pass harness covers raw option scores.</p>
