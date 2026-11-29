@@ -15,6 +15,11 @@ def bits(torch, value):
     return value.contiguous().view(torch.uint16).numpy()
 
 
+def reference_norm(torch, value, weight):
+    value = value.float()
+    return (value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-5) * weight.float()).bfloat16()
+
+
 def reference_block(torch, x, prefix_key, prefix_value, positions, geometry, weights):
     from torch.nn import functional as F
     from torch.nn.attention import SDPBackend, sdpa_kernel
@@ -22,8 +27,7 @@ def reference_block(torch, x, prefix_key, prefix_value, positions, geometry, wei
     rows, heads, kv_heads, dim = (geometry[name] for name in ("rows", "heads", "kv_heads", "dim"))
 
     def norm(value, key):
-        value = value.float()
-        return (value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-5) * weights[key].float()).bfloat16()
+        return reference_norm(torch, value, weights[key])
 
     def project(value, key):
         return F.linear(value, weights[key + "_proj.weight"])
@@ -119,7 +123,8 @@ def test_generated_generator_block(tmp_path):
     rng = torch.Generator().manual_seed(44)
     weights = {name: (torch.randn(shape, generator=rng) * 0.2).bfloat16()
                for name, (shape, dtype) in schema.items() if dtype == "BF16"}
-    run_case(tmp_path, torch, geometry, weights)
+    metrics, _, _ = run_case(tmp_path, torch, geometry, weights)
+    assert metrics["normalized"] == (0.0, 0.0)
 
 
 def test_released_cosmos_generator_block(tmp_path):
@@ -151,7 +156,7 @@ def test_released_cosmos_generator_block(tmp_path):
     print(dict(metrics=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
 
 
-def run_stack(folder, torch, layers, geometry, blocks):
+def run_stack(folder, torch, layers, geometry, blocks, *, diagnose=False):
     graph, config, schema = build_stack(layers, **geometry)
     rows, width, dim, kv_heads, prefix = (
         geometry[name] for name in ("rows", "width", "dim", "kv_heads", "prefix_rows")
@@ -178,17 +183,45 @@ def run_stack(folder, torch, layers, geometry, blocks):
     start = perf_counter()
     assert run(arena, len(arena)) == 0
     native = perf_counter() - start
+    def oracle_stack():
+        expected = []
+        state = x
+        for weights, (key, value) in zip(blocks, caches, strict=True):
+            state = reference_block(torch, state, key, value, positions, geometry, {**weights, "inv_freq": inv})["output"]
+            expected.append(state)
+        return expected
+
+    oracle_stack()
     start = perf_counter()
-    expected = []
-    for weights, (key, value) in zip(blocks, caches, strict=True):
-        x = reference_block(torch, x, key, value, positions, geometry, {**weights, "inv_freq": inv})["output"]
-        expected.append(x)
+    expected = oracle_stack()
     oracle_time = perf_counter() - start
+
+    def native_tensor(layer, name, shape):
+        copy = view(f"layer_{layer}.{name}", np.uint16).copy().reshape(shape)
+        return torch.from_numpy(copy).view(torch.bfloat16)
+
+    def error(actual, reference):
+        delta = (actual.float() - reference.float()).double()
+        return float(delta.abs().max()), float(delta.square().mean().sqrt())
+
     metrics = []
     for index, value in enumerate(expected):
-        actual = (view(f"layer_{index}.output", np.uint16).astype(np.uint32) << 16).view(np.float32)
-        error = actual.astype(np.float64) - value.float().numpy()
-        metrics.append((float(np.abs(error).max()), float(np.sqrt(np.mean(error ** 2)))))
+        metrics.append(error(native_tensor(index, "output", value.shape), value))
+    if diagnose:
+        for index in range(layers):
+            state = x if not index else native_tensor(index - 1, "output", x.shape)
+            key, value = caches[index]
+            expected = reference_block(torch, state, key, value, positions, geometry,
+                                       {**blocks[index], "inv_freq": inv})
+            stages = {name: error(native_tensor(index, name, tensor.shape), tensor)
+                      for name, tensor in expected.items()}
+            isolated_norm = {}
+            for name in ("q", "k"):
+                projected = native_tensor(index, name, (rows, -1, dim))
+                reference = reference_norm(torch, projected, blocks[index][name + "_norm.weight"])
+                isolated_norm[name] = error(native_tensor(index, name + "_norm", projected.shape), reference)
+            print(dict(layer=index + 1, same_block_input_errors=stages,
+                       same_projection_input_norm_errors=isolated_norm), flush=True)
     return metrics, native, oracle_time
 
 
@@ -241,6 +274,6 @@ def test_released_28_layer_cosmos_generator(tmp_path):
                     key = f"layers.{layer}.{published}"
                     if index[key] == shard:
                         weights[name] = source.get_tensor(key)
-    metrics, native, oracle = run_stack(tmp_path, torch, 28, geometry, blocks)
+    metrics, native, oracle = run_stack(tmp_path, torch, 28, geometry, blocks, diagnose=True)
     print(dict(layer_errors=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
     assert metrics[-1][0] <= 0.25 and metrics[-1][1] <= 0.02, metrics

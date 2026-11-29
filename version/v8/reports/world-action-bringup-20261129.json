@@ -21,9 +21,9 @@
       "generated_execution": "PASS",
       "numerical_parity": "PASS",
       "max_abs_error": 0.00390625,
-      "rmse": 0.00043792701959084924,
-      "native_seconds": 0.12712798081338406,
-      "torch_seconds": 0.0054237209260463715,
+      "rmse": 0.00016654668365470444,
+      "native_seconds": 0.1263192561455071,
+      "torch_seconds": 0.00481004174798727,
       "scope": "Four GEN rows, three supplied prefix rows, single-axis replay positions"
     },
     "real_weight_28_layer_generator": {
@@ -31,12 +31,22 @@
       "numerical_parity": "FAIL",
       "max_abs_limit": 0.25,
       "rmse_limit": 0.02,
-      "max_abs_error": 5.7265625,
-      "rmse": 0.5477148549510696,
+      "max_abs_error": 5.75,
+      "rmse": 0.5264726904527798,
       "first_layer_exceeding_rmse_limit_one_based": 17,
-      "native_seconds": 1.9742848156020045,
-      "torch_seconds": 0.1291920579969883,
+      "native_seconds": 1.9628501920960844,
+      "torch_seconds": 0.1273224949836731,
       "scope": "Two seeded GEN rows and two supplied synthetic prefix rows per layer. One generated native entry. CPU PyTorch math replay. No whole-policy inputs or sampling."
+    },
+    "packed_projection_trial": {
+      "scope": "Scratch trial of the packed BF16 provider proposed in PR 1310, using an AVX2 checked build with identical released stack weights and inputs",
+      "native_seconds": 0.5295009179972112,
+      "torch_seconds": 0.12713386211544275,
+      "max_abs_error": 8.1875,
+      "rmse": 0.44835527632857686,
+      "first_numerical_difference": "Layers 1–13 match exactly. At layer 14, attention context differs by 0.0009765625 on identical Q, K and V.",
+      "numerical_parity": "FAIL",
+      "provider_promoted": false
     },
     "end_to_end": "NOT_TESTED",
     "remaining": [

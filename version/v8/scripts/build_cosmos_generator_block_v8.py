@@ -35,7 +35,7 @@ def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216
         label = op["id"]
         if label == "gate":
             continue
-        if label in ("normalized", "post_norm"):
+        if op["op"] == "rmsnorm_rows_bf16_checked":
             op["kernel"] = name
         if label in ("q_rotary", "k_rotary"):
             port = label[0]
