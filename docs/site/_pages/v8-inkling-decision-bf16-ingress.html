@@ -1,0 +1,31 @@
+<!-- TITLE: Inkling Decision BF16 Attention Ingress -->
+<!-- NAV: decisions -->
+
+<h1>Inkling Decision BF16 attention ingress</h1>
+<p>The layer-zero generated entry takes integer token IDs, gathers
+rows from the release embedding table, and applies the embedding
+and layer normalization. It then produces BF16 query, key, value,
+relative and sink projections. Both norms round once after weighting,
+as in the publisher architecture. The entry shares the checked
+normalization and token lookup authoring used for Sigma.</p>
+<p>The test uses the same return-policy state as the fixed-depth
+decision fixture. It verifies the pinned tokenizer, tensor index and weight bytes,
+maps the release tensor names to native weights, and compares the
+generated intermediate values with independent PyTorch operations.
+A synthetic case tests an invalid token ID, preservation of prior
+outputs, and a successful reordered call.</p>
+<p>On Ryzen, the AVX2 build matched token lookup and both normalization
+outputs bit for bit for 19 tokens. All five projections passed the
+declared tolerance. Query max absolute error was 0.001953125 and the
+relative and sink projections were bit-identical. The portable build
+had 17 query, five key, five value, and three relative outputs outside
+the connected tolerance. All projections passed when PyTorch received
+the same native normalized rows. The test retains the portable
+connected result as XFAIL and caps the observed divergence counts.</p>
+<pre><code>ATEN_CPU_CAPABILITY=avx2 CK_INKLING_DECISION_CHECKPOINT=/path/to/inkling-decision-bf16 \
+  python -m pytest -q -s tests/test_v8_inkling_decision_bf16_ingress.py</code></pre>
+<p>Use the standalone BF16 checkpoint at
+<a href="https://huggingface.co/eltokh7/inkling-2-mini-decision/tree/dc334283b9a69ef68622fae41317ba9c698ab7f6">revision dc334283</a>.
+This entry ends at projection outputs. Relative attention, convolution
+state, routed experts and the fixed-loop backbone still need a
+connected BF16 replay.</p>
