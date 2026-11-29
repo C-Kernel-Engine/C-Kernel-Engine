@@ -11,32 +11,9 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.tts.build_phonon31m_mimi_transformer import build_circuit, build_connected
 
 
-def assert_replay(tmp_path, graph, config, declarations, weights, *, window, stride=None):
-    torch = pytest.importorskip("torch")
-    torch.set_num_threads(1)
-    rows = config["context_length"]
-    width, heads, dim = (config[name] for name in ("embed_dim", "num_heads", "head_dim"))
-    rng = torch.Generator().manual_seed(140)
-    if stride is None:
-        supplied = source = torch.randn(rows, width, generator=rng)
-        input_name = "input"
-    else:
-        supplied = torch.randn(width, rows // stride + 1, generator=rng)
-        convolution = torch.nn.functional.conv_transpose1d(
-            supplied[None], torch.from_numpy(weights["upsample.weight"]), stride=stride, groups=width,
-        )
-        source = convolution[0, :, stride:stride + rows].T.contiguous()
-        input_name = "chunk_with_history"
-    positions = torch.arange(rows, dtype=torch.float32) + 9
-    frequencies = 10000.0 ** (-torch.arange(0, dim, 2, dtype=torch.float32) / dim)
-    phase = positions[:, None] * frequencies
-    cos, sin = phase.cos(), phase.sin()
-    ends = torch.arange(1, rows + 1, dtype=torch.int32)
-    ranges = torch.stack(((ends - window).clamp(min=0), ends, ends, ends), dim=-1)
-    query_pos = ends.view(-1, 1)
-    key_pos = ends.view(1, -1)
-    allowed = (query_pos >= key_pos) & (query_pos - key_pos < window)
-
+def torch_transformer(torch, source, weights, heads, cos, sin, allowed):
+    rows, width = source.shape
+    dim = width // heads
     def rotate(x):
         pairs = x.reshape(rows, heads, dim // 2, 2)
         even, odd = pairs.unbind(dim=-1)
@@ -69,6 +46,36 @@ def assert_replay(tmp_path, graph, config, declarations, weights, *, window, str
         hidden = torch.nn.functional.gelu(linear(norm(current, "norm2"), "linear1"))
         current = current + linear(hidden, "linear2") * data(stem + "layer_scale_2.scale")
         layers.append(current.numpy())
+    return layers
+
+
+def assert_replay(tmp_path, graph, config, declarations, weights, *, window, stride=None):
+    torch = pytest.importorskip("torch")
+    torch.set_num_threads(1)
+    rows = config["context_length"]
+    width, heads, dim = (config[name] for name in ("embed_dim", "num_heads", "head_dim"))
+    rng = torch.Generator().manual_seed(140)
+    if stride is None:
+        supplied = source = torch.randn(rows, width, generator=rng)
+        input_name = "input"
+    else:
+        supplied = torch.randn(width, rows // stride + 1, generator=rng)
+        convolution = torch.nn.functional.conv_transpose1d(
+            supplied[None], torch.from_numpy(weights["upsample.weight"]), stride=stride, groups=width,
+        )
+        source = convolution[0, :, stride:stride + rows].T.contiguous()
+        input_name = "chunk_with_history"
+    positions = torch.arange(rows, dtype=torch.float32) + 9
+    frequencies = 10000.0 ** (-torch.arange(0, dim, 2, dtype=torch.float32) / dim)
+    phase = positions[:, None] * frequencies
+    cos, sin = phase.cos(), phase.sin()
+    ends = torch.arange(1, rows + 1, dtype=torch.int32)
+    ranges = torch.stack(((ends - window).clamp(min=0), ends, ends, ends), dim=-1)
+    query_pos = ends.view(-1, 1)
+    key_pos = ends.view(1, -1)
+    allowed = (query_pos >= key_pos) & (query_pos - key_pos < window)
+
+    layers = torch_transformer(torch, source, weights, heads, cos, sin, allowed)
 
     run, arena, view, _ = compile_checked_weight_graph(
         tmp_path, graph, weights, declarations, source_config=config,
