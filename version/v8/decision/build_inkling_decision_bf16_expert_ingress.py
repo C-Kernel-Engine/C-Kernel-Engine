@@ -4,6 +4,22 @@ from version.v8.decision.build_inkling_decision_bf16_attention import build_circ
 from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_conversion
 
 
+def causal_residual(source, history, output, weight, rows, width, taps):
+    count = rows * width
+    kind = "causal_depthwise_residual_checked"
+    return {
+        "id": output, "op": kind, "kernel": kind + "_ordered_f32", "returns_status": True,
+        "graph_slots": {"inputs": {"input": source, "history": history},
+                        "outputs": {"output": output, "history": history}},
+        "weight_refs": {"weight": weight},
+        "params": {"T": rows, "C": width, "K": taps, "H": taps - 1, "N": width, "call_constants": {
+            "input_elements": count, "weight_elements": width * taps, "history_elements": (taps - 1) * width,
+            "output_elements": count, "tokens": rows, "channels": width, "taps": taps,
+            "history_rows": taps - 1,
+        }},
+    }
+
+
 def build_circuit(rows, *, taps=4, **geometry):
     graph, config, weights = attention(rows, taps=taps, **geometry)
     graph["name"] = "inkling_decision_bf16_expert_ingress"
@@ -29,18 +45,7 @@ def build_circuit(rows, *, taps=4, **geometry):
     history = "external:" + buffer("attention_history", [taps - 1, width], "fp32", resident=True)
     convolved = buffer("attention_conv_wide", [rows, width], "fp32")
     weights["attn_sconv.weight"] = ([width, taps], "F32")
-    kind = "causal_depthwise_residual_checked"
-    ops.append({
-        "id": convolved, "op": kind, "kernel": kind + "_ordered_f32", "returns_status": True,
-        "graph_slots": {"inputs": {"input": wide, "history": history},
-                        "outputs": {"output": convolved, "history": history}},
-        "weight_refs": {"weight": "attn_sconv.weight"},
-        "params": {"T": rows, "C": width, "K": taps, "H": taps - 1, "N": width, "call_constants": {
-            "input_elements": count, "weight_elements": width * taps, "history_elements": (taps - 1) * width,
-            "output_elements": count, "tokens": rows, "channels": width, "taps": taps,
-            "history_rows": taps - 1,
-        }},
-    })
+    ops.append(causal_residual(wide, history, convolved, "attn_sconv.weight", rows, width, taps))
     rounded = convert("attention_conv", convolved, "bf16")
     residual = convert("attention_residual", rounded, "fp32")
     block_state = convert("first_block_state", "embedded", "fp32", [rows, 1, width])
