@@ -1829,6 +1829,10 @@ TEST_SUITES = {
             "tests.test_v8_kokoro_whisper_roundtrip.KokoroWhisperRoundTripTest.test_public_audio_entry_uses_importable_worker_target",
         ),
     ),
+    "nemotron_asr_streaming_rnnt_joint": TestSuite(
+        "Nemotron Streaming ASR Generated RNNT Joint", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_rnnt_joint.py", pytest=True,
+    ),
     "whisper_native_attention_alignment": TestSuite(
         "Native Selected-Attention Token Alignment", "inference",
         ROOT / "tests" / "test_v8_alignment_attention_dtw.py",
