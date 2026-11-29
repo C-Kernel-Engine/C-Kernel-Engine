@@ -1434,6 +1434,10 @@ TEST_SUITES = {
         "Inkling Decision Generated BF16 Sliding Prefix", "inference",
         ROOT / "tests" / "test_v8_inkling_decision_bf16_sliding_prefix.py", pytest=True, timeout_sec=300,
     ),
+    "inkling_decision_bf16_full_request": TestSuite(
+        "Inkling Decision Released BF16 Fresh Request", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_bf16_full_request.py", pytest=True, timeout_sec=1200,
+    ),
     "inkling2_mini_text_loop": TestSuite(
         "Inkling 2 Mini Generated Packed Text Loop", "inference",
         ROOT / "tests" / "test_v8_inkling2_text_loop.py",

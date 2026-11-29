@@ -95,7 +95,7 @@ def bind_request(view, tokens, decision_positions, evidence_spans):
     view("joint.owner", np.int32).fill(0)
 
 
-def run(root, state, question, folder, *, passes):
+def run(root, state, question, folder, *, passes, trace=False):
     import torch
     from tokenizers import Tokenizer
 
@@ -127,6 +127,15 @@ def run(root, state, question, folder, *, passes):
     status = execute(arena, len(arena))
     if status:
         raise RuntimeError(f"generated decision failure {status}")
+    if trace:
+        names = ["embedded", "final_norm_wide", "decision_features", "evidence_pool", "evidence_features"]
+        for name in graph["activation_buffers"]:
+            if name.endswith(("first_layer_output", "expert_ids", "route_weights", "router_logits")):
+                names.append(name)
+        dtypes = {"bf16": np.uint16, "i32": np.int32, "fp32": np.float32}
+        np.savez(folder / "trace.npz", **{
+            name: view(name, dtypes[config["activation_buffer_dtypes"][name]]) for name in names
+        })
     scores = view("joint.scores").ravel().copy()
     if not np.isfinite(scores).all():
         raise RuntimeError("generated option scores are nonfinite")
@@ -134,6 +143,18 @@ def run(root, state, question, folder, *, passes):
         "status": "COMPLETE", "tokens": tokens, "passes": passes, "option_keys": keys,
         "seconds": time.monotonic() - ready, "raw_scores": scores.tolist(), "selected": keys[int(scores.argmax())],
     }
+
+
+def compare_scores(scores, expected):
+    scores = np.asarray(scores, dtype=np.float32)
+    expected = np.asarray(expected, dtype=np.float32)
+    if (scores.ndim != 1 or not scores.size or scores.shape != expected.shape
+            or not np.isfinite(scores).all() or not np.isfinite(expected).all()):
+        raise ValueError("oracle scores must be finite and match the option count")
+    error = float(np.abs(scores - expected).max())
+    winner_matches = bool(scores.argmax() == expected.argmax())
+    return {"status": "PASS" if error <= 0.02 and winner_matches else "FAIL",
+            "max_abs": error, "atol": 0.02, "expected": expected.tolist(), "winner_matches": winner_matches}
 
 
 def main():
@@ -144,21 +165,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--passes", type=int, choices=(1, 2, 3), required=True)
     parser.add_argument("--expected", type=Path, help="NPY vector of independently captured scores")
+    parser.add_argument("--trace", action="store_true", help="retain native layer, routing and head-input tensors")
     args = parser.parse_args()
     request = json.loads(args.request_json.read_text())
     args.output.mkdir()
     result = run(args.checkpoint, request["state"], request["questions"][args.question_id], args.output,
-                 passes=args.passes)
+                 passes=args.passes, trace=args.trace)
     if args.expected:
-        scores = np.array(result["raw_scores"], dtype=np.float32)
-        expected = np.load(args.expected, allow_pickle=False)
-        if scores.shape != expected.shape or not np.isfinite(expected).all():
-            raise ValueError("oracle scores must be finite and match the option count")
-        error = float(np.abs(scores - expected).max())
-        status = "PASS" if error <= 0.02 and scores.argmax() == expected.argmax() else "FAIL"
-        result["comparison"] = {"status": status, "max_abs": error, "atol": 0.02,
-                                "expected": expected.tolist(), "winner_matches": scores.argmax() == expected.argmax()}
-        result["comparison"]["winner_matches"] = bool(result["comparison"]["winner_matches"])
+        result["comparison"] = compare_scores(result["raw_scores"], np.load(args.expected, allow_pickle=False))
     (args.output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result), flush=True)
     if args.expected and result["comparison"]["status"] != "PASS":

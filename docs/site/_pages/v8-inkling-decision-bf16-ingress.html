@@ -188,3 +188,11 @@ against PyTorch, option reordering, and recovery after a rejected
 token. The return-policy replay matches the publisher's token IDs,
 decision and option positions, and evidence counts for both questions.
 The fixed-pass harness covers raw option scores.</p>
+<p>Run nightly's <code>inkling_decision_bf16_full_request</code>
+lane with <code>CK_INKLING_DECISION_FULL_REQUEST=1</code>,
+<code>CK_INKLING_DECISION_CHECKPOINT</code> and
+<code>CK_INKLING_DECISION_BACKBONE_CAPTURE</code> to compare both
+pinned requests. The lane skips without explicit opt-in. It checks
+the capture hash, option identities, winner and raw scores. Pass
+<code>--trace</code> to the command-line harness to retain native
+hidden, routing and evidence checkpoints for X-ray analysis.</p>
