@@ -64,3 +64,43 @@ crop. This is a work count, not a measured cycle share. Profile those calls
 and compare a packed quantized pointwise provider next, preserving the
 existing accuracy fixtures. Review workspace liveness separately instead of
 inferring memory savings from generated code size.
+
+## AVX2 Q/DQ follow-up
+
+On Ryzen, `perf record -e cycles:u` attributed 32.8% of baseline user
+cycles to the scalar Q/DQ body, plus at least 7.7% to its clamp calls.
+Pointwise GEMM was about 17.0%. Vectorizing Q/DQ reduced its share to
+2.8% in the follow-up profile. Pointwise convolution then took 31.8%,
+other grouped convolutions 20.4%, and worker loops 21.4%. These are
+whole-process sampled shares, not a per-layer roofline.
+
+Eight physical cores, 11 warm runs per process, baseline/candidate/
+candidate/baseline ordering on the shared Ryzen host:
+
+| Image | Baseline CKE median range | AVX2 Q/DQ median range | ORT in candidate processes |
+| --- | ---: | ---: | ---: |
+| Receipt | 159.0-206.2 ms | 56.8-61.8 ms | 11.0-12.2 ms |
+| Cheque | 136.8-143.6 ms | 41.1-42.5 ms | 9.3-9.9 ms |
+
+Separate `perf stat` receipt runs (35 measured iterations) had 11369 ms
+process task-clock over 7.38 s baseline and 7068 ms over 2.55 s candidate,
+averaging 1.54 and 2.77 busy core-equivalents. These include thread
+waiting/spinning and process overhead; they do not establish useful
+FMA utilization. Generic cache-miss counts did not consistently move the
+same way across the two images. This is not an LLC or bandwidth finding.
+The two builds matched heatmaps and used CTC confidences bitwise, as
+well as boxes, IDs and text, on both fixtures.
+
+The optional X-Ray adapter
+`python version/v8/scripts/xray_onnx_qdq_v8.py PACKET/bundle.json`
+executes an independent ONNX Q/DQ graph on verified packet operands,
+reporting mismatches without graph rewrites. It is not a replacement
+for the optimized connected ONNX oracle or a native replay-fidelity check.
+
+There is no KV-cache region in either OCR arena. Named detector features
+and input account for 109,969,408 bytes and Latin features/input account
+for 17,686,528 bytes. An offline lifetime count, retaining external inputs
+and final outputs, finds peaks of 15,728,640 and 1,638,400 bytes respectively
+among declared graph buffers. Those are live-byte lower bounds, not
+implemented allocation sizes. Reuse needs to follow resolved calls and
+exclude any aliased, exported, or persistent operands that outlive a call.

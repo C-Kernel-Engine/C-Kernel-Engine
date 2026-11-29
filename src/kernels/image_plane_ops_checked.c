@@ -1,5 +1,8 @@
 #include "checked_float_buffer.h"
 #include <float.h>
+#if defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 int image_nearest2x_chw_f32(const float *input, size_t input_elements,
                            float *output, size_t output_elements,
@@ -38,10 +41,36 @@ int affine_qdq_u8_f32(const float *input, size_t input_elements,
     if (!elements || input_elements != elements || output_elements != elements ||
         !isfinite(scale) || scale <= 0 || scale > FLT_MAX / 255.0f || zero_point > 255 ||
         !ck_checked_region(input, elements) || !ck_checked_region(output, elements) ||
-        ck_checked_overlap(input, elements, output, elements) || !ck_checked_finite(input, elements))
+        ck_checked_overlap(input, elements, output, elements))
         return -1;
     const int zp = (int)zero_point;
-    for (size_t i = 0; i < elements; ++i) {
+    size_t start = 0;
+#if defined(__AVX2__)
+    const __m256i exponent = _mm256_set1_epi32(0x7f800000);
+    const size_t vector_count = elements & ~(size_t)7;
+    for (size_t i = 0; i < vector_count; i += 8) {
+        const __m256i bits = _mm256_castps_si256(_mm256_loadu_ps(input + i));
+        if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(_mm256_and_si256(bits, exponent), exponent)))
+            return -1;
+    }
+    if (!ck_checked_finite(input + vector_count, elements - vector_count))
+        return -1;
+    const __m256 qscale = _mm256_set1_ps(scale);
+    const __m256 lo = _mm256_set1_ps((float)-zp), hi = _mm256_set1_ps((float)(255-zp));
+    const __m256 positive_zero = _mm256_setzero_ps();
+    for (; start < vector_count; start += 8) {
+        const __m256 value = _mm256_div_ps(_mm256_loadu_ps(input + start), qscale);
+        const __m256 bounded = _mm256_max_ps(lo, _mm256_min_ps(hi, value));
+        const __m256 rounded = _mm256_round_ps(bounded, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+        // Scalar conversion through int produces positive zero, including at negative ties.
+        const __m256 zero = _mm256_cmp_ps(rounded, positive_zero, _CMP_EQ_OQ);
+        _mm256_storeu_ps(output + start, _mm256_mul_ps(_mm256_blendv_ps(rounded, positive_zero, zero), qscale));
+    }
+#else
+    if (!ck_checked_finite(input, elements))
+        return -1;
+#endif
+    for (size_t i = start; i < elements; ++i) {
         const float x = fmaxf(-zp, fminf(255-zp, input[i] / scale));
         const float base = floorf(x);
         int q = (int)base;
