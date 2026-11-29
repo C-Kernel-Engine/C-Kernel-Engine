@@ -75,3 +75,54 @@ def build_first_frame(rows):
                 node["graph_slots"]["inputs"][port] = "bos_condition"
     downstream[:0] = upstream_ops
     return graph, config, backbone_weights, flow_weights, codec_weights
+
+
+def build_decode(capacity, *, width=512, heads=8, inner=2048, layers=6):
+    """Use the same projections and residual graph with checked cache append."""
+    from version.v8.scripts.checked_circuit_authoring_v8 import bind_runtime_scalars, runtime_extent
+
+    if type(capacity) is not int or not 2 <= capacity <= 512:
+        raise ValueError("expected 2–512 cache slots")
+    graph, config, schema = build_circuit(1, width=width, heads=heads, inner=inner, layers=layers)
+    graph["name"] = "phonon31m_text_decode"
+    graph["native_entry"]["function"] = "ck_phonon31m_text_decode"
+    graph["runtime_lengths"] = {
+        "decode_slot": {"producer": "check_slot", "result": "valid_extent",
+                        "capacity": capacity - 1, "allow_zero": True},
+    }
+    graph["runtime_constants"] = {"value_elements": 1, "phoneme_count": 1,
+                                  "max_duration": capacity - 1, "expanded_capacity": capacity - 1}
+    shapes = graph["activation_buffers"]
+    del shapes["ranges"]
+    shapes.update(slot={"shape": [1]}, checked_slot={"shape": [1]})
+    config["activation_buffer_dtypes"] = {"slot": "i32", "checked_slot": "i32"}
+    dim = width // heads
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    ops.insert(0, runtime_extent("check_slot", "runtime_extent_sum", "slot", "decode_slot",
+                                 "checked_slot", capacity=capacity - 1))
+    for layer in range(layers):
+        prefix = f"l{layer}_"
+        attention = next(op for op in ops if op["id"] == prefix + "attention")
+        cache_k, cache_v = prefix + "cache_k", prefix + "cache_v"
+        work, staged = prefix + "work_scores", prefix + "staged"
+        for name in (cache_k, cache_v):
+            shapes[name] = {"shape": [heads, capacity, dim], "lifetime": "sequence"}
+        shapes[work], shapes[staged] = {"shape": [heads, capacity]}, {"shape": [heads, dim]}
+        attention.update(
+            op="attention_decode_append_checked", kernel="attention_decode_append_checked_f32",
+            graph_slots={
+                "inputs": {"q": prefix + "rotated_q", "k_new": prefix + "rotated_k", "v_new": prefix + "v",
+                           "cache_k": "external:" + cache_k, "cache_v": "external:" + cache_v},
+                "outputs": {"out": prefix + "attention", "work_scores": work, "staged": staged,
+                            "cache_k": "external:" + cache_k, "cache_v": "external:" + cache_v},
+            },
+            params={"H": heads, "KV": heads, "S": capacity, "D": dim, "call_constants": {
+                "q_elements": width, "k_new_elements": width, "v_new_elements": width,
+                "k_cache_elements": capacity * width, "v_cache_elements": capacity * width,
+                "score_elements": heads * capacity, "staged_output_elements": width, "output_elements": width,
+                "heads": heads, "kv_heads": heads, "cache_capacity": capacity, "head_dim": dim, "position": 0,
+            }},
+        )
+        bind_runtime_scalars(attention, position="decode_slot")
+    graph["activation_bindings"] = {name: name for name in shapes}
+    return graph, config, schema

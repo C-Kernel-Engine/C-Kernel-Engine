@@ -53,6 +53,16 @@ def sentence_replay(tmp_path_factory):
     checkpoint = Path(target)
     pcm, latent, report = synthesize(checkpoint, tmp_path_factory.mktemp("phonon_sentence") / "generated", "Hello from CKE.",
                                      seed=42, max_frames=48)
+    cached_pcm, cached_latent, cached_report = synthesize(
+        checkpoint, tmp_path_factory.mktemp("phonon_cached") / "generated", "Hello from CKE.",
+        seed=42, max_frames=48, cached=True,
+    )
+    assert (cached_report["frames"], cached_report["stop"]) == (report["frames"], report["stop"])
+    np.testing.assert_allclose(cached_report["eos_scores"], report["eos_scores"], atol=5e-4, rtol=1e-4)
+    np.testing.assert_allclose(cached_latent, latent, atol=5e-4, rtol=1e-4)
+    assert np.sqrt(np.mean((cached_pcm - pcm) ** 2)) <= 3e-5
+    print(f"generation seconds full={report['generation_seconds']:.3f} cached={cached_report['generation_seconds']:.3f}")
+    print(f"cached versus full waveform RMSE={np.sqrt(np.mean((cached_pcm - pcm) ** 2)):.9g}")
     assert report["tokens"] == [3248, 744, 840, 2567, 1459, 663]
     assert report["stop"] == "eos"
     with safe_open(checkpoint / "model.safetensors", framework="pt") as store:
