@@ -3346,6 +3346,12 @@ void gated_deltanet_chunked_fp32_qk_beta_prefill_forward(
     const float *state_in, float *state_out, float *out, void *workspace,
     int rows, int heads, int groups, int width);
 
+/* FP32 normalized Q/K, BF16 sigmoid store and unit-lower triangular solve. */
+void gated_deltanet_chunked_fp32_qk_triangular_prefill_forward(
+    const float *q, const float *k, const float *v, const float *g, const float *beta,
+    const float *state_in, float *state_out, float *out, void *workspace,
+    int rows, int heads, int groups, int width);
+
 void gated_deltanet_pytorch_grouped_bf16_prefill_forward(
                                                const float *q,
                                                const float *k,

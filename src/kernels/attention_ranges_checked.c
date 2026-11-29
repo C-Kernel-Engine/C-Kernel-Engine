@@ -34,6 +34,27 @@ static double attention_dot(const void *q, const void *k, size_t q_offset,
     return sum;
 }
 
+typedef struct {
+    const float *key;
+    size_t key_elements;
+    size_t rows;
+    const float *content_bias;
+    const float *position_bias;
+    size_t bias_elements;
+} relative_attention_f32;
+
+static double biased_attention_dot(const float *q, const float *bias, const float *k,
+                                   size_t width)
+{
+    double sum = 0.0;
+    for (size_t i = 0; i < width; ++i) {
+        const float shifted = q[i] + bias[i];
+        volatile double product = (double)shifted * k[i];
+        sum += product;
+    }
+    return sum;
+}
+
 /* Per-query visibility is two ordered, disjoint half-open key ranges.
  * An empty second range means one interval. Output commits atomically. */
 static int attention_ranges_checked(
@@ -44,7 +65,8 @@ static int attention_ranges_checked(
     void *output, size_t output_elements,
     float *scratch, size_t scratch_elements,
     size_t query_tokens, size_t memory_tokens,
-    size_t heads, size_t kv_heads, size_t head_dim, float scale, int bf16, int round_intermediates)
+    size_t heads, size_t kv_heads, size_t head_dim, float scale, int bf16,
+    int round_intermediates, const relative_attention_f32 *relative)
 {
     if (!query_tokens || !memory_tokens || memory_tokens > INT32_MAX ||
         !heads || !kv_heads || heads % kv_heads || !head_dim ||
@@ -74,6 +96,23 @@ static int attention_ranges_checked(
         if (regions_overlap(output, output_bytes, inputs[i], bytes) ||
             regions_overlap(scratch, scratch_bytes, inputs[i], bytes)) return -1;
     }
+    if (relative) {
+        if (query_tokens > memory_tokens || relative->rows < memory_tokens ||
+            relative->rows - memory_tokens < query_tokens - 1 ||
+            relative->rows > SIZE_MAX / qw || relative->key_elements < relative->rows * qw ||
+            relative->bias_elements < qw) return -2;
+        const float *extra[] = {relative->key, relative->content_bias, relative->position_bias};
+        const size_t capacities[] = {relative->key_elements, relative->bias_elements, relative->bias_elements};
+        const size_t used[] = {relative->rows * qw, qw, qw};
+        for (size_t i = 0; i < 3; ++i) {
+            if (!region_valid(extra[i], capacities[i], sizeof(float))) return -1;
+            const size_t bytes = capacities[i] * sizeof(float);
+            if (regions_overlap(output, output_bytes, extra[i], bytes) ||
+                regions_overlap(scratch, scratch_bytes, extra[i], bytes)) return -1;
+            for (size_t j = 0; j < used[i]; ++j)
+                if (!isfinite(extra[i][j])) return -1;
+        }
+    }
     for (size_t t = 0; t < query_tokens; ++t) {
         const int32_t *r = ranges + 4 * t;
         if (r[0] < 0 || r[0] > r[1] || r[1] > r[2] ||
@@ -95,9 +134,23 @@ static int attention_ranges_checked(
             float largest = -INFINITY;
             for (size_t span = 0; span < 4; span += 2) {
                 for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
-                    double dot = attention_dot(query, key, query_head, j * kw + head_offset, head_dim, bf16);
-                    if (round_intermediates) dot = bf16_to_float(float_to_bf16((float)dot));
-                    const double s = dot * scale;
+                    double s;
+                    if (relative) {
+                        const size_t offset = h * head_dim;
+                        const size_t relative_row = query_tokens - 1 - t + j;
+                        const float *q_row = (const float *)query + query_head;
+                        const float *k_row = (const float *)key + j * kw + head_offset;
+                        const float *r_row = relative->key + relative_row * qw + offset;
+                        volatile const float content = (float)biased_attention_dot(
+                            q_row, relative->content_bias + offset, k_row, head_dim) * scale;
+                        volatile const float position = (float)biased_attention_dot(
+                            q_row, relative->position_bias + offset, r_row, head_dim) * scale;
+                        s = content + position;
+                    } else {
+                        double dot = attention_dot(query, key, query_head, j * kw + head_offset, head_dim, bf16);
+                        if (round_intermediates) dot = bf16_to_float(float_to_bf16((float)dot));
+                        s = dot * scale;
+                    }
                     if (!isfinite(s) || fabs(s) > FLT_MAX) return -1;
                     scores[j] = round_intermediates ? bf16_to_float(float_to_bf16((float)s)) : (float)s;
                     if (!isfinite(scores[j])) return -1;
@@ -150,7 +203,7 @@ int ck_attention_ranges_checked_f32(
 {
     return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
         ranges, range_elements, output, output_elements, scratch, scratch_elements,
-        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0);
+        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0, NULL);
 }
 
 int ck_attention_ranges_checked_bf16(
@@ -161,7 +214,7 @@ int ck_attention_ranges_checked_bf16(
 {
     return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
         ranges, range_elements, output, output_elements, scratch, scratch_elements,
-        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 1);
+        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 1, NULL);
 }
 
 int ck_attention_ranges_checked_bf16_math(
@@ -172,5 +225,23 @@ int ck_attention_ranges_checked_bf16_math(
 {
     return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
         ranges, range_elements, output, output_elements, scratch, scratch_elements,
-        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 0);
+        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 0, NULL);
+}
+
+
+int ck_attention_relative_ranges_checked_f32(
+    const float *query, size_t query_elements, const float *key, size_t key_elements,
+    const float *value, size_t value_elements, const int32_t *ranges, size_t range_elements,
+    const float *relative_key, size_t relative_elements, size_t relative_rows,
+    const float *content_bias, const float *position_bias, size_t bias_elements,
+    float *output, size_t output_elements, float *scratch, size_t scratch_elements,
+    size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale)
+{
+    const relative_attention_f32 relative = {
+        .key = relative_key, .key_elements = relative_elements, .rows = relative_rows,
+        .content_bias = content_bias, .position_bias = position_bias, .bias_elements = bias_elements,
+    };
+    return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
+        ranges, range_elements, output, output_elements, scratch, scratch_elements,
+        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0, &relative);
 }
