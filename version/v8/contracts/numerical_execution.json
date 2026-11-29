@@ -5539,6 +5539,47 @@
       "position_transform": null,
       "description": "Channel-major FP32 InstanceNorm1d with ascending FP64 mean and biased variance over valid frames, FP32 norm weight/bias, then FP32 (1+style_gamma)*norm+style_beta. The style projection is a separate circuit operation. Caller-owned buffers, no scratch or hidden allocation; output unchanged on rejection. PyTorch 2.13 fixture and live CPU comparison are primitive evidence, not Kokoro F0/noise branch certification."
     },
+    "audio_lstm_pytorch_ifgo_out_of_place_fp32": {
+      "operator_family": "audio_lstm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "PyTorch IFGO gate order; add input and recurrent biases, ascend input dot, ascend hidden dot, then sigmoid/tanh state update"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "weighted_product",
+          "reduction_update",
+          "vector_exponential",
+          "activation_intermediate_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 PyTorch IFGO-ordered arithmetic with separate input and output state rows. Stage the update in caller scratch and publish finite state on success."
+    },
     "audio_lstm_pytorch_ifgo_single_step_fp32": {
       "operator_family": "audio_lstm",
       "status": "validated",

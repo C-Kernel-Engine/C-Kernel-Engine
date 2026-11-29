@@ -1838,6 +1838,10 @@ TEST_SUITES = {
         "Kokoro to Whisper Long-Reply Integrity and Critical-Fact Evaluation", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_long_reply_eval.py",
     ),
+    "nemotron_asr_rnnt_predictor": TestSuite(
+        "Nemotron ASR Generated RNNT Prediction and LSTM State", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_predictor.py", pytest=True,
+    ),
     "whisper_public_audio_spawn": TestSuite(
         "Whisper Public Audio Spawn Contract", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_roundtrip.py",
