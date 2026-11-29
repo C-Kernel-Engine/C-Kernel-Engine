@@ -10,7 +10,7 @@ import wave
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from version.v8.tts.capture_qwen3_tts_customvoice_oracle import verify_model_dir
+from version.v8.tts.capture_qwen3_tts_customvoice_oracle import verify_model_dir, verify_reference_code
 from version.v8.tts.qwen3_tts_base_prompt import check_speaker
 
 
@@ -63,7 +63,10 @@ def main():
         audio = read_reference(args.reference_wav)
         verify_model_dir(args.model_dir, base=True)
         import torch
+        import qwen_tts
         from qwen_tts import Qwen3TTSModel
+        verify_reference_code(Path(qwen_tts.__file__).resolve().parent)
+        torch.set_num_threads(max(1, int(os.environ.get("CKE_QWEN3_TTS_TORCH_THREADS", "4"))))
         model = Qwen3TTSModel.from_pretrained(str(args.model_dir), device_map="cpu",
                                               dtype=torch.float32, attn_implementation="eager")
         with torch.inference_mode():

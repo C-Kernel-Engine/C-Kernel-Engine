@@ -44,3 +44,27 @@ class SpeakerInputTest(unittest.TestCase):
                 save_speaker(path, vector[:31])
             np.testing.assert_array_equal(np.load(path, allow_pickle=False), vector)
             self.assertEqual(os.stat(path).st_mode & 0o077, 0)
+
+
+    @unittest.skipUnless(all(os.getenv(key) for key in (
+        "CKE_QWEN3_TTS_BASE_DIR", "CKE_QWEN3_TTS_REFERENCE_WAV", "CKE_QWEN3_TTS_EXPECTED_WAV_SHA256"
+    )), "local reference, pinned weights and an accepted waveform digest required")
+    def test_reference_reproduces_accepted_motor_sentence(self):
+        import hashlib
+        import subprocess
+        import sys
+
+        scripts = Path(__file__).resolve().parents[1] / "version/v8/tts"
+        model = os.environ["CKE_QWEN3_TTS_BASE_DIR"]
+        with tempfile.TemporaryDirectory() as temp:
+            vector = Path(temp, "speaker.npy")
+            audio = Path(temp, "motor.wav")
+            subprocess.run([sys.executable, str(scripts / "prepare_qwen3_tts_speaker.py"),
+                            "--model-dir", model, "--reference-wav",
+                            os.environ["CKE_QWEN3_TTS_REFERENCE_WAV"], "--output", str(vector)], check=True)
+            subprocess.run([sys.executable, str(scripts / "qwen3_tts_pinned_session.py"),
+                            "--runtime-prompts", "--model-dir", model, "--speaker-vector", str(vector),
+                            "--text", "Follow the current through the motor.", "--output", str(audio)],
+                           check=True)
+            self.assertEqual(hashlib.sha256(audio.read_bytes()).hexdigest(),
+                             os.environ["CKE_QWEN3_TTS_EXPECTED_WAV_SHA256"])
