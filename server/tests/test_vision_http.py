@@ -108,6 +108,24 @@ class VisionHTTPTests(unittest.TestCase):
             self.assertEqual(client.post('/v1/chat/completions',json=body()).status_code,200)
             self.assertEqual(client.post('/v1/chat/completions',json=dict(body(),verify_reference=False)).status_code,400)
 
+    def test_minimum_encoder_geometry_refuses_undersized_or_unknown_bundles(self):
+        with patch('server.vision_bundle.load', return_value={'model':'test','image_placeholder':'<image>'}):
+            for geometry in ([224,128], [1024,128], [], [512,True], ['512',512], None):
+                with self.subTest(geometry=geometry):
+                    worker = FAKE.replace("{'vision':True}", repr({'vision':True,'image_geometry':geometry}))
+                    app = create_app('unused', command=[sys.executable,'-c',worker], min_encoder_short_edge=512)
+                    with self.assertRaisesRegex(RuntimeError, 'compiled encoder geometry'):
+                        with TestClient(app):
+                            self.fail('undersized or unknown bundle became ready')
+            for invalid in (False, 0, -32, 512.0):
+                with self.assertRaises(ValueError):
+                    create_app('unused', min_encoder_short_edge=invalid)
+            worker = FAKE.replace("{'vision':True}", repr({'vision':True,'image_geometry':[512,768]}))
+            app = create_app('unused', command=[sys.executable,'-c',worker], min_encoder_short_edge=512)
+            with TestClient(app) as client:
+                self.assertTrue(client.get('/health').json()['ready'])
+                self.assertEqual(client.get('/v1/capabilities').json()['min_encoder_short_edge'],512)
+
     def test_parent_cleans_probe_and_interrupted_request_scratch(self):
         code = '''import json,os,sys
 from pathlib import Path

@@ -5,8 +5,23 @@ import json
 import numpy as np
 import pytest
 
-from server.daisyrose_bf16_acceptance import compare_logits, publisher_logits
+from server.daisyrose_bf16_acceptance import CASES, PROFILES, compare_logits, publisher_logits, verify_checkpoint
 
+
+
+def test_derivative_profiles_keep_separate_pins_and_conversations(tmp_path):
+    daisy_pin, daisy_cases, daisy_name = PROFILES["daisyrose"]
+    arete_pin, arete_cases, arete_name = PROFILES["arete"]
+    assert daisy_cases is CASES and daisy_pin != arete_pin and daisy_name != arete_name
+    assert [case[2] for case in arete_cases] == ["Hello, CKE.", "7"]
+    assert arete_cases[1][1][1] == {"role": "assistant", "content": arete_cases[0][2]}
+    pins = json.loads(arete_pin.read_text())
+    assert pins["repository"] == "NousResearch/Arete-27B"
+    assert len([name for name in pins["files"] if name.endswith(".safetensors")]) == 18
+    for name in pins["files"]:
+        (tmp_path / name).write_bytes(b"incorrect")
+    with pytest.raises(ValueError, match="publisher checkpoint digest mismatch"):
+        verify_checkpoint(tmp_path, arete_pin)
 
 def test_comparison_checks_entire_vocabulary_at_each_step():
     oracle = np.array([[2, -2, 0], [0, 3, 1]], dtype=np.float32)
