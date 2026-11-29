@@ -129,6 +129,16 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_documentation_policy.py
           python3 -m unittest discover -s tests -p test_v8_vision_status_page.py
+      - name: Check model execution ownership reviews
+        run: |
+          python3 -m unittest discover -s tests -p test_v8_model_host_ownership.py
+          python3 version/v8/scripts/report_model_host_ownership_v8.py --check --json model-host-ownership.json --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-host-ownership
+          path: model-host-ownership.json
+          if-no-files-found: error
       - name: Audit committed documentation
         if: always()
         env:
