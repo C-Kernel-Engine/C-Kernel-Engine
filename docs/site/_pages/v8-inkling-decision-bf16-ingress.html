@@ -28,3 +28,17 @@ synthetic fixture also exercises partial-group and scalar tails.</p>
 This entry ends at projection outputs. Relative attention, convolution
 state, routed experts and the fixed-loop backbone still need a
 connected BF16 replay.</p>
+<h2>Condition the query and relative score bank</h2>
+<p>The connected generated entry widens the BF16 queries and relative
+projection, applies the released per-head scales and L2 limits, and
+rounds back to BF16. It then projects the relative head rows into the
+learned 1,024-distance score bank. Weight preparation widens the
+learned scales exactly and transposes the checkpoint's relative bank
+to match the checked row-projection layout.</p>
+<p>For the released 19-token request, the query clip matched exactly on
+identical inputs and differed by at most 0.0009765625 through the full
+entry. Relative clipping was bit-identical. Relative logits met the
+declared tolerance with maximum error 0.03125 in both comparisons.
+The same test command exercises this entry, including invalid-token
+recovery. It supplies the query and relative terms that a later
+attention entry will consume.</p>

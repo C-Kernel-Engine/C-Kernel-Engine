@@ -13,6 +13,11 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 
 
+def reference_norm(torch, value, gamma):
+    wide = value.float()
+    return (wide * torch.rsqrt(wide.square().mean(-1, keepdim=True) + 1e-6) * gamma.float()).bfloat16()
+
+
 def check_ingress(tmp_path, graph, config, schema, weights, token_ids, *, target_isa="portable", exact_norm=False):
     torch = pytest.importorskip("torch")
 
@@ -22,14 +27,10 @@ def check_ingress(tmp_path, graph, config, schema, weights, token_ids, *, target
     def unpack(value):
         return (value.astype(np.uint32) << 16).view(np.float32)
 
-    def normalize(value, gamma):
-        value = value.float()
-        return (value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-6) * gamma.float()).bfloat16()
-
     expected = {}
     expected["input"] = weights["embed.weight"][token_ids.tolist()]
-    expected["embedded"] = normalize(expected["input"], weights["embed_norm.weight"])
-    expected["normalized"] = normalize(expected["embedded"], weights["input_layernorm.weight"])
+    expected["embedded"] = reference_norm(torch, expected["input"], weights["embed_norm.weight"])
+    expected["normalized"] = reference_norm(torch, expected["embedded"], weights["input_layernorm.weight"])
     for port in ("q", "k", "v", "relative", "sink"):
         expected[port] = torch.nn.functional.linear(expected["normalized"], weights[f"{port}_proj.weight"])
 
@@ -171,3 +172,90 @@ def test_portable_and_avx2_keep_the_same_reduction_order(tmp_path):
         outputs[isa] = {name: view(name, np.uint16).copy() for name in ("embedded", "normalized", "q")}
     for name, expected in outputs["avx2"].items():
         np.testing.assert_array_equal(outputs["portable"][name], expected)
+
+
+def check_relative(tmp_path, graph, config, schema, weights, token_ids, *, query_clip, relative_clip):
+    torch = pytest.importorskip("torch")
+    dtype = {"BF16": torch.uint16, "F32": torch.float32}
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path, graph, {name: value.contiguous().view(dtype[schema[name][1]]).numpy()
+                          for name, value in weights.items()}, schema, source_config=config,
+    )
+    ids = view("ids", np.int32)
+    ids[:] = token_ids
+    assert run(arena, len(arena)) == 0
+
+    def clip(raw, scale, limit):
+        wide = raw.float().reshape(len(ids), *scale.shape) * scale
+        factor = (limit / (torch.linalg.vector_norm(wide, dim=-1, keepdim=True) + 1e-6)).clamp(max=1)
+        return (wide * factor).bfloat16()
+
+    def values(name):
+        return torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
+
+    def compare(name, oracle, case):
+        observed = values(name).float().numpy().ravel()
+        expected = oracle.float().numpy().ravel()
+        print(f"{name} {case} max_abs={np.abs(observed - expected).max():.8g}")
+        np.testing.assert_allclose(observed, expected, atol=2e-4, rtol=8e-3)
+
+    first = weights["embed.weight"][ids.tolist()]
+    embedded = reference_norm(torch, first, weights["embed_norm.weight"])
+    normalized = reference_norm(torch, embedded, weights["input_layernorm.weight"])
+    for port, limit in (("q", query_clip), ("relative", relative_clip)):
+        scale = weights[f"{port}_clip.weight"]
+        name = f"{port}_clip"
+        expected = clip(torch.nn.functional.linear(normalized, weights[f"{port}_proj.weight"]), scale, limit)
+        compare(name, clip(values(port), scale, limit), "same input")
+        compare(name, expected, "connected")
+        if port == "relative":
+            compare("relative_logits", torch.nn.functional.linear(values(name), weights["relative_bank.weight"]),
+                    "same input")
+            compare("relative_logits", torch.nn.functional.linear(expected, weights["relative_bank.weight"]),
+                    "connected")
+    saved = view("relative_logits", np.uint16).copy()
+    ids[-1] = config["vocab_size"]
+    assert run(arena, len(arena)) != 0
+    np.testing.assert_array_equal(view("relative_logits", np.uint16), saved)
+    ids[:] = token_ids
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("relative_logits", np.uint16), saved)
+
+
+def test_generated_query_clip_and_relative_bank(tmp_path):
+    torch = pytest.importorskip("torch")
+    from version.v8.decision.build_inkling_decision_bf16_relative import build_circuit
+
+    graph, config, schema = build_circuit(
+        4, vocabulary=17, width=12, heads=4, kv_heads=2, head_dim=6, relative_dim=3,
+        band=7, query_clip=2.0, relative_clip=1.2,
+    )
+    rng = torch.Generator().manual_seed(1655)
+    weights = {name: torch.randn(shape, generator=rng).to(torch.bfloat16 if kind == "BF16" else torch.float32)
+               for name, (shape, kind) in schema.items()}
+    check_relative(tmp_path, graph, config, schema, weights, np.array([2, 16, 0, 2], np.int32),
+                   query_clip=2.0, relative_clip=1.2)
+
+
+def test_released_query_clip_and_relative_bank(tmp_path, released_request):
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+    from version.v8.decision.build_inkling_decision_bf16_relative import build_circuit
+
+    token_ids, ingress_weights = released_request
+    graph, config, schema = build_circuit(len(token_ids))
+    weights = dict(ingress_weights)
+    fields = {
+        "q_clip.weight": ("q_l2_clip.scale", "dd123357018376428e40a7c2c2732db55db99daf468862e2629ac7cd1f819612"),
+        "relative_clip.weight": ("rel_l2_clip.scale", "d47af9d07422077c5e104ff6681f69fcf3175b661c487ca1b956f59024f84cb9"),
+        "relative_bank.weight": ("rel_logits_proj.proj", "297369582519f73a7afb6e405b43f73b49345ccf8534464f76076b625ee0191b"),
+    }
+    root = Path(os.environ["CK_INKLING_DECISION_CHECKPOINT"])
+    with safe_open(root / "model-00001-of-00013.safetensors", framework="pt", device="cpu") as store:
+        for name, (field, digest) in fields.items():
+            value = store.get_tensor("layers.0.attn." + field)
+            assert value.dtype == torch.bfloat16
+            assert hashlib.sha256(value.view(torch.uint16).numpy().tobytes()).hexdigest() == digest
+            weights[name] = value.T.contiguous() if name == "relative_bank.weight" else value.float()
+        check_relative(tmp_path, graph, config, schema, weights, token_ids,
+                       query_clip=22.627416997969522, relative_clip=8.0)
