@@ -5563,6 +5563,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "audio_encoder_projection": "gemm",
     "audio_tdt_embedding": "embedding",
     "audio_tdt_lstm": "audio_lstm",
+    "audio_lstm_step_out_of_place": "audio_lstm",
     "audio_tdt_projection": "gemm",
     "audio_tdt_joint_add": "audio_scaled_residual_add",
     "audio_tdt_relu": "audio_relu",

@@ -1380,6 +1380,26 @@ class NumericalExecutionContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Fish Omni"):
             prefill_manifest({"template": original})
 
+    def test_karpo_text_profile_binds_bidirectional_attention_and_triangular_prefill(self):
+        from version.v8.decision.build_karpo_text_backbone import prefill_manifest
+
+        original = resolver.load_json(ROOT / "version" / "v8" / "circuits" / "qwen35.json")
+        manifest = {"config": {"embed_dim": 1024, "num_layers": 24, "recurrent_qkv_weight_dtype": "bf16"},
+                    "template": original}
+        profile = prefill_manifest(manifest)["template"]
+        self.assertNotIn("causal", original["contract"]["attention_contract"])
+        self.assertFalse(profile["contract"]["attention_contract"]["causal"])
+        self.assertEqual(profile["kernels"]["attn_prefill"],
+                         "attention_forward_full_head_major_gqa_sdpa_bf16_storage")
+        operation = "decoder.recurrent_core_bf16_pytorch"
+        plan = resolver.resolve_contract(profile, self.contracts, self.kernels, operation, "prefill")
+        self.assertEqual(plan["kernel"]["function"],
+                         "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward")
+        plan = resolver.resolve_contract(profile, self.contracts, self.kernels, operation, "decode")
+        self.assertEqual(plan["kernel"]["function"], "gated_deltanet_pytorch_grouped_bf16_forward")
+        with self.assertRaisesRegex(ValueError, "Karpo"):
+            prefill_manifest({"template": original})
+
     def test_qwen35_circuit_resolves_pytorch_bf16_recurrent_qk_l2(self):
         circuit_doc = resolver.load_json(
             ROOT / "version" / "v8" / "circuits" / "qwen35.json"
