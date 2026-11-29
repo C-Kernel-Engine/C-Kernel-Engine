@@ -5,6 +5,46 @@ import math
 from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit
 
 
+def horizontal_crop_guard(packed):
+    """Trace the rightmost input dependency of each output position."""
+    import onnx
+    from onnx import helper
+    from version.v8.scripts.ocria_generated_latin_v8 import LATIN_SHA256, sha
+
+    if sha(packed) != LATIN_SHA256:
+        raise ValueError('crop guard requires the pinned Latin graph')
+    graph = onnx.load_model_from_string(packed).graph
+    reach = {graph.input[0].name: (1, 0)}
+    for node in graph.node:
+        if not node.input or node.input[0] not in reach:
+            continue
+        step, right = reach[node.input[0]]
+        if node.op_type == 'Conv':
+            attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
+            rank = len(attrs['kernel_shape'])
+            if attrs['dilations'] != [1]*rank or attrs['pads'] != [
+                    k//2 for k in attrs['kernel_shape']]*2 or any(k % 2 == 0 for k in attrs['kernel_shape']):
+                raise ValueError('crop guard requires centered odd-kernel convolutions')
+            right += step*(attrs['kernel_shape'][-1]//2)
+            step *= attrs['strides'][-1]
+        elif node.op_type in ('Add', 'Sub'):
+            other_step, other_right = reach[node.input[1]]
+            if other_step != step:
+                raise ValueError('crop guard requires aligned local branches')
+            right = max(right, other_right)
+        elif node.op_type in ('ReduceMax','ReduceLogSumExp','ArgMax'):
+            attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
+            if attrs.get('axis', attrs.get('axes', [None])[0]) != 1:
+                raise ValueError('crop guard cannot cross a width reduction')
+        elif node.op_type not in ('QuantizeLinear','DequantizeLinear','Squeeze','Exp'):
+            raise ValueError('unexpected operation in crop guard')
+        reach[node.output[0]] = step, right
+    guards = {reach[o.name] for o in graph.output}
+    if len(guards) != 1:
+        raise ValueError('crop guard disagrees across recognizer outputs')
+    return guards.pop()
+
+
 def import_byte_circuit(graph, shapes, stored):
     import numpy as np
     from onnx import helper, numpy_helper

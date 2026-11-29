@@ -27,10 +27,11 @@ class PointwiseConvTests(unittest.TestCase):
 
     def test_grouped_tails_and_thread_override(self):
         targets = [()]
-        try:
-            targets.append(checked_target_flags('avx2_fma'))
-        except ValueError:
-            pass
+        for target in ('avx2_fma', 'avx512_vnni'):
+            try:
+                targets.append(checked_target_flags(target))
+            except ValueError:
+                pass
         threads = 2 if not hasattr(os, 'sched_getaffinity') or len(os.sched_getaffinity(0)) >= 2 else 1
         for flags in targets:
             with self.subTest(flags=flags), tempfile.TemporaryDirectory() as directory:
@@ -63,17 +64,21 @@ class PointwiseConvTests(unittest.TestCase):
                         pool = lib.ck_threadpool_global()
                     geometries = [(5, 3, 1, 1, False), (17, 3, 1, 1, True), (43, 3, 1, 1, False)]
                     geometries += [(w, 7, 3, 2, w % 2 == 0) for w in (17, 18, 19, 33, 34)]
-                    for width, height, kernel, stride, biased in geometries:
-                        padding = kernel // 2
+                    cases = [(*g, 14, 18, 2, g[2]//2) for g in geometries]
+                    cases += [(w, h, 3, stride, True, ic, oc, ic, pad)
+                              for w, h in ((17,7),(18,7),(33,1),(34,2),(35,9),(66,5),(129,7))
+                              for stride in (1,2) for ic,oc in ((1,3),(3,3),(3,6))
+                              for pad in (0,1) if min(w,h)+2*pad >= 3]
+                    for width, height, kernel, stride, biased, ic, oc, groups, padding in cases:
                         ow = (width + 2*padding - kernel)//stride + 1
                         oh = (height + 2*padding - kernel)//stride + 1
                         plane, out_plane = width*height, ow*oh
-                        pixels = (C.c_float*(14*plane))(*((i % 47 - 23)/81 for i in range(14*plane)))
-                        count = 18*7*kernel*kernel
+                        pixels = (C.c_float*(ic*plane))(*((i % 47 - 23)/81 for i in range(ic*plane)))
+                        count = oc*(ic//groups)*kernel*kernel
                         weights = (C.c_float*count)(*((i % 19 - 9)/29 for i in range(count)))
-                        bias = (C.c_float*18)(*(i/123 for i in range(18))) if biased else None
-                        expected, actual = (C.c_float*(18*out_plane))(), (C.c_float*(18*out_plane))()
-                        dims = (width, height, 14, 18, kernel, kernel, stride, stride, padding, padding, 2, ow, oh)
+                        bias = (C.c_float*oc)(*(i/123 for i in range(oc))) if biased else None
+                        expected, actual = (C.c_float*(oc*out_plane))(), (C.c_float*(oc*out_plane))()
+                        dims = (width, height, ic, oc, kernel, kernel, stride, stride, padding, padding, groups, ow, oh)
                         with patch.dict(os.environ, CK_AUDIO_DISABLE_CONV2D_WIDTH_SIMD='1'):
                             self.assertEqual(conv(pixels, weights, bias, expected, *dims), 0)
                         with patch.dict(os.environ, CK_AUDIO_DISABLE_CONV2D_WIDTH_SIMD='0'):

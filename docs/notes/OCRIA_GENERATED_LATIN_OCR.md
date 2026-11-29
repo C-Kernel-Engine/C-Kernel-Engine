@@ -285,3 +285,46 @@ Detector-only perf samples put grouped FP32 convolution at 37%,
 pointwise FP32 at 22%, and dispatch/worker loops at 25%. Optimize its
 FP32 spatial execution and scheduling separately, rather
 than quantizing it merely to match the recognizer's dtype.
+
+## Detector row execution and guarded crop widths
+
+The AVX-512 target now specializes eligible 3x3 FP32 one-input-per-group
+convolutions. Each worker processes disjoint rows. The vector interior
+avoids per-output geometry checks and the borders retain the original
+padding and accumulation order. A separate experiment widening the
+pointwise FP32 vectors did not materially improve full OCR and was not
+retained.
+
+Add `--latin-bucket-width 160 --latin-bucket-width 224 --latin-bucket-width 320`
+to a byte-activation build to enable optional shorter recognizable crops.
+The importer traces the local graph to determine the right-context
+bound: one position per four pixels, with 79 pixels of maximum right
+reach. The shortest compiled width that preserves every used position's
+support is selected. Crops not admitted by a smaller bucket continue
+through the full 512-wide entry; oversized crops are still rejected.
+The ONNX comparison uses exactly the same crop widths. Extra resident
+stages add 2.51 MB of weights and 4.76 MB of non-weight arena space in
+this three-bucket configuration; that space is reported separately.
+
+Eight physical Ryzen cores, 35 warmed runs on the final bucket build:
+
+| Image | Previous fixed-width CKE | CKE row path + buckets | ORT, same buckets |
+| --- | ---: | ---: | ---: |
+| Receipt | 22.71 ms | 16.74 ms | 9.29 ms |
+| Cheque | 17.97 ms | 15.30 ms | 7.51 ms |
+
+The detector-only row change saved about 0.9 ms at fixed width in
+alternating runs. Bucketed Latin time is 5.19 / 3.83 ms (receipt /
+cheque), versus 4.51 / 2.87 ms in ORT. The longest cheque crop falls
+back to width 512. The new path matched original fixed-width CKE
+heatmaps and used CTC confidences byte-for-byte, with identical boxes,
+IDs and text across receipt, cheque, then receipt again. The prior ORT
+cheque confidence difference is unchanged.
+
+The remaining dominant cost is detector execution: about 7.7 ms in
+CKE versus 1.4 ms in ORT. The inspected optimized ORT detector uses 40
+blocked NCHWc convolutions, with fused ReLU on 33 and sigmoid on one.
+CKE currently runs planar convolutions and separate activation passes.
+This evidence prioritizes blocked layout and fusion experiments over
+another vector-width change; it does not attribute the entire gap to
+any one operator.
