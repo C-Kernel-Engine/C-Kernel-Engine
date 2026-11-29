@@ -338,6 +338,25 @@ The report records the selected arithmetic.</p>
   --checkpoint &quot;$checkpoint&quot; --endpoint http://127.0.0.1:8391/v1 \
   --session-library build/libck_session_v8.so --output-dir &quot;$evidence&quot; \
   --max-abs &quot;$logit_max_abs&quot; --max-rmse &quot;$logit_max_rmse&quot;</pre>
+<h3>Arete-27B on the same generated path</h3>
+<p>Use the <a href="https://huggingface.co/NousResearch/Arete-27B/tree/108f0afbdcfaa1ceeda4a635004304dfff6d4da2">pinned Arete checkpoint</a>
+with the build commands above and a distinct bundle directory. Set the server
+model name to <code>arete-27b-bf16</code> and pass
+<code>--checkpoint-profile arete</code> to the acceptance command.
+The profile selects the Arete checkpoint hashes and conversation cases.
+The importer and compiler reuse the existing dense Qwen circuit and maps.</p>
+<p>On Ryzen the complete acceptance passed with a 0.25 maximum absolute
+logit error bound and 0.035 RMSE bound. The eight prefill and continuation
+checkpoints agreed on greedy IDs and EOS. Measured maxima were 0.1875 and
+0.03223 against PyTorch 2.13 with Transformers 5.15.1 and math SDPA.
+Native reset replay was bit exact. The HTTP suite passed replies, streaming,
+cancellation and recovery. The legacy CLI suppressed-thinking case followed
+a separate rendering path and exhausted its token budget.
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/arete-bf16-acceptance-20261128.json">Pinned acceptance evidence</a></p>
+<p>Set <code>CK_ARETE_BF16_ACCEPTANCE</code> to run the optional Arete profile in
+nightly. Use the same option keys as the DaisyRose configuration. The runner
+selects the profile and output directory.</p>
+
 <p>For the optional asset-backed nightly row, set
 <code>CK_DAISYROSE_BF16_ACCEPTANCE</code> to a JSON file with the command option
 names as keys without leading dashes. The runner supplies the output directory.
