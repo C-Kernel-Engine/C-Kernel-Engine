@@ -239,12 +239,12 @@ def replay_native(folder):
     return {'status': 'PASS', 'heatmap_sha256': digest, 'onnx_loaded': onnx_loaded}
 
 
-def run(detector, image, output, repeats, oracle):
+def run(detector, image, output, repeats, oracle, *, threads=1, target_isa='portable'):
     import numpy as np
     from PIL import Image, ImageOps
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
-    os.environ['CK_NUM_THREADS'] = '1'
+    os.environ['CK_NUM_THREADS'] = os.environ['CK_THREADPOOL_CAPACITY'] = str(threads)
     with Image.open(image) as source:
         if source.format not in ('PNG', 'JPEG') or source.width * source.height > 4_000_000:
             raise ValueError('expected a bounded PNG or JPEG image')
@@ -257,7 +257,8 @@ def run(detector, image, output, repeats, oracle):
     start = time.perf_counter()
     circuit, weights, declarations, heatmap, shape = import_detector(packed, height, width)
     fn, arena, view, _ = compile_checked_weight_graph(output, circuit, weights, declarations,
-                                                     provider_warnings='report', c_standard='gnu11')
+                                                     provider_warnings='report', c_standard='gnu11',
+                                                     target_isa=target_isa)
     build_seconds = time.perf_counter() - start
     view('pixels')[:] = values.reshape(3, -1)
 
@@ -269,13 +270,14 @@ def run(detector, image, output, repeats, oracle):
     def time_runs(execute):
         execute()
         trials = []
+        cpu0 = time.process_time()
         for _ in range(repeats):
             before = time.perf_counter()
             execute()
             trials.append((time.perf_counter() - before) * 1000)
-        return statistics.median(trials)
+        return statistics.median(trials), (time.process_time() - cpu0) * 1000 / sum(trials)
 
-    candidate_ms = time_runs(native)
+    candidate_ms, cke_cores = time_runs(native)
     heat = view(heatmap).reshape(1, *shape).copy()
     if not np.isfinite(heat).all() or heat.min() < 0 or heat.max() > 1:
         raise ValueError('invalid generated detector heatmap')
@@ -284,29 +286,35 @@ def run(detector, image, output, repeats, oracle):
     report = {'status': 'PASS', 'scope': 'generated detector only', 'oracle': 'NOT_TESTED',
               'heatmap_shape': list(heat.shape), 'geometry': [width, height],
               'build_load_seconds': build_seconds, 'cke_warm_median_ms': candidate_ms,
+              'cke_cpu_core_equivalents': cke_cores,
               'arena_bytes': ctypes.sizeof(arena), 'weight_payload_bytes': sum(w.nbytes for w in weights.values()),
               'generated_c_bytes': (output/'generated.c').stat().st_size,
               'library_bytes': (output/'generated.so').stat().st_size,
               'weight_file_bytes': (output/'weights.bin').stat().st_size,
-              'onnx_bytes': len(packed), 'threads': 1, 'cke_target': 'portable', 'repeats': repeats,
+              'onnx_bytes': len(packed), 'threads': threads, 'cke_target': target_isa, 'repeats': repeats,
+              'cpu_affinity': sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else None,
+              'conv_width_simd_override': os.environ.get('CK_AUDIO_DISABLE_CONV2D_WIDTH_SIMD'),
               'detector_sha256': sha(packed), 'image_sha256': sha(image.read_bytes()),
               'prepared_pixels_sha256': sha(values.tobytes())}
     if oracle:
         import onnxruntime as ort
 
         opts = ort.SessionOptions()
-        opts.intra_op_num_threads = opts.inter_op_num_threads = 1
+        opts.intra_op_num_threads = threads
+        opts.inter_op_num_threads = 1
+        opts.add_session_config_entry('session.intra_op.allow_spinning', '0')
         start = time.perf_counter()
         session = ort.InferenceSession(packed, sess_options=opts, providers=['CPUExecutionProvider'])
         report['ort_load_seconds'] = time.perf_counter() - start
         evaluate = lambda: session.run(None, {'x': values})[0]
-        report['ort_warm_median_ms'] = time_runs(evaluate)
+        report['ort_warm_median_ms'], report['ort_cpu_core_equivalents'] = time_runs(evaluate)
         expected = evaluate()
         mask_match = expected.shape == heat.shape and bool(np.array_equal(heat > .55, expected > .55))
         close = mask_match and bool(np.allclose(heat, expected, atol=TOLERANCE, rtol=TOLERANCE))
         report['oracle'] = 'PASS' if close else 'FAIL'
         report['detector_mask_exact'] = mask_match
         report['ort_version'] = ort.__version__
+        report['ort_intra_op_spinning'] = False
         report['max_abs'] = float(np.max(np.abs(heat - expected))) if expected.shape == heat.shape else None
         report['status'] = report['oracle']
     return report
@@ -318,6 +326,8 @@ def main():
         parser.add_argument('--' + name, type=Path)
     parser.add_argument('--replay', type=Path, help='Replay saved preprocessed input, without ONNX or NumPy')
     parser.add_argument('--repeats', type=int, default=5)
+    parser.add_argument('--threads', type=int, default=1)
+    parser.add_argument('--target-isa', choices=('portable', 'avx2', 'avx2_fma'), default='portable')
     parser.add_argument('--oracle', action='store_true')
     args = parser.parse_args()
     if args.replay:
@@ -333,9 +343,13 @@ def main():
         parser.error('building requires --detector, --image, and --output')
     if not 1 <= args.repeats <= 100:
         parser.error('repeats must be between 1 and 100')
+    if not 1 <= args.threads <= 64 or (hasattr(os, 'sched_getaffinity') and
+                                      args.threads > len(os.sched_getaffinity(0))):
+        parser.error('threads must fit the process CPU affinity and be at most 64')
     args.output.mkdir(parents=True, exist_ok=False)
     try:
-        report = run(args.detector, args.image, args.output, args.repeats, args.oracle)
+        report = run(args.detector, args.image, args.output, args.repeats, args.oracle,
+                     threads=args.threads, target_isa=args.target_isa)
     except (ImportError, OSError, ValueError, RuntimeError, TypeError, KeyError) as error:
         report = {'status': 'FAIL', 'error': str(error)}
     (args.output/'report.json').write_text(json.dumps(report, indent=2) + '\n')

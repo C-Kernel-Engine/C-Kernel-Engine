@@ -2396,6 +2396,11 @@ TEST_SUITES = {
         "inference", ROOT / "tests" / "test_v8_ocria_generated_detector.py",
         unittest_targets=("tests.test_v8_ocria_generated_detector",),
     ),
+    "v8_pointwise_conv_schedule": TestSuite(
+        "Pointwise Conv Geometry and Thread Schedule",
+        "kernels", ROOT / "tests" / "test_v8_pointwise_conv_schedule.py",
+        unittest_targets=("tests.test_v8_pointwise_conv_schedule",),
+    ),
     "vision_encoder_resize_manifest_contract": TestSuite(
         "Vision Encoder Resize Manifest Capacity",
         "parity",

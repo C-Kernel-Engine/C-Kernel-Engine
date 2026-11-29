@@ -4,11 +4,13 @@
  */
 
 #include "ckernel_audio.h"
+#include "ckernel_engine.h"
 #include "ck_threadpool.h"
 
 #include <math.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #if defined(__AVX2__) && defined(__FMA__)
@@ -1405,7 +1407,82 @@ typedef struct {
     int output_width;
     int output_height;
     int use_width_simd;
+    int pointwise_tiles;
 } ck_audio_conv2d_whc_f32_args_t;
+
+#if defined(__AVX2__) && defined(__FMA__)
+enum { CK_POINTWISE_SPATIAL_TILE = 128, CK_POINTWISE_CHANNEL_TILE = 4 };
+
+static void ck_audio_conv2d_pointwise_fma_tiles(int begin, int end, void *opaque)
+{
+    const ck_audio_conv2d_whc_f32_args_t *args = opaque;
+    const int plane = args->output_width * args->output_height;
+    const int ni = args->input_channels / args->groups;
+    const int no = args->output_channels / args->groups;
+    const int panels = (no - 1) / CK_POINTWISE_CHANNEL_TILE + 1;
+    for (int tile = begin; tile < end; ++tile) {
+        const int panel = tile / args->pointwise_tiles;
+        const int group = panel / panels;
+        const int channel = (panel % panels) * CK_POINTWISE_CHANNEL_TILE;
+        const int start = (tile % args->pointwise_tiles) * CK_POINTWISE_SPATIAL_TILE;
+        const int stop = plane - start < CK_POINTWISE_SPATIAL_TILE ? plane : start + CK_POINTWISE_SPATIAL_TILE;
+        const int channels = no - channel < CK_POINTWISE_CHANNEL_TILE ? no - channel : CK_POINTWISE_CHANNEL_TILE;
+        const int oc = group * no + channel;
+        const float *in = args->input + (size_t)group * ni * plane;
+        const float *w = args->weight + (size_t)oc * ni;
+        float *out = args->output + (size_t)oc * plane;
+        int s = start;
+        if (channels == CK_POINTWISE_CHANNEL_TILE) {
+            const __m256 b0 = _mm256_set1_ps(args->bias ? args->bias[oc] : 0.0f);
+            const __m256 b1 = _mm256_set1_ps(args->bias ? args->bias[oc+1] : 0.0f);
+            const __m256 b2 = _mm256_set1_ps(args->bias ? args->bias[oc+2] : 0.0f);
+            const __m256 b3 = _mm256_set1_ps(args->bias ? args->bias[oc+3] : 0.0f);
+            const float *w1 = w + ni, *w2 = w1 + ni, *w3 = w2 + ni;
+            float *out1 = out + plane, *out2 = out1 + plane, *out3 = out2 + plane;
+            for (; stop - s >= 16; s += 16) {
+                __m256 a00=b0,a01=b0,a10=b1,a11=b1,a20=b2,a21=b2,a30=b3,a31=b3;
+                const float *p = in + s;
+                /* Reuse loads across output channels without changing each sum's order. */
+                for (int k = 0; k < ni; ++k) {
+                    const __m256 x0 = _mm256_loadu_ps(p), x1 = _mm256_loadu_ps(p+8);
+                    __m256 v = _mm256_set1_ps(w[k]);
+                    a00 = _mm256_fmadd_ps(x0,v,a00); a01 = _mm256_fmadd_ps(x1,v,a01);
+                    v = _mm256_set1_ps(w1[k]);
+                    a10 = _mm256_fmadd_ps(x0,v,a10); a11 = _mm256_fmadd_ps(x1,v,a11);
+                    v = _mm256_set1_ps(w2[k]);
+                    a20 = _mm256_fmadd_ps(x0,v,a20); a21 = _mm256_fmadd_ps(x1,v,a21);
+                    v = _mm256_set1_ps(w3[k]);
+                    a30 = _mm256_fmadd_ps(x0,v,a30); a31 = _mm256_fmadd_ps(x1,v,a31);
+                    if (k + 1 < ni) p += plane;
+                }
+                _mm256_storeu_ps(out+s,a00); _mm256_storeu_ps(out+s+8,a01);
+                _mm256_storeu_ps(out1+s,a10); _mm256_storeu_ps(out1+s+8,a11);
+                _mm256_storeu_ps(out2+s,a20); _mm256_storeu_ps(out2+s+8,a21);
+                _mm256_storeu_ps(out3+s,a30); _mm256_storeu_ps(out3+s+8,a31);
+            }
+        }
+        for (int o = 0; o < channels; ++o) {
+            const float bias = args->bias ? args->bias[oc+o] : 0.0f;
+            const float *weight = w + (size_t)o * ni;
+            float *dst = out + (size_t)o * plane;
+            int x = s;
+            for (; stop - x >= 8; x += 8) {
+                __m256 sum = _mm256_set1_ps(bias);
+                for (int k = 0; k < ni; ++k)
+                    sum = _mm256_fmadd_ps(_mm256_loadu_ps(in+(size_t)k*plane+x),
+                                          _mm256_set1_ps(weight[k]), sum);
+                _mm256_storeu_ps(dst+x, sum);
+            }
+            for (; x < stop; ++x) {
+                float sum = bias;
+                for (int k = 0; k < ni; ++k)
+                    sum = fmaf(in[(size_t)k*plane+x], weight[k], sum);
+                dst[x] = sum;
+            }
+        }
+    }
+}
+#endif
 
 static void ck_audio_conv2d_whc_grouped_f32_range(
     int begin,
@@ -1426,13 +1503,16 @@ static void ck_audio_conv2d_whc_grouped_f32_range(
         const int group = output_channel / output_channels_per_group;
         const int input_channel_begin = group * input_channels_per_group;
 #if defined(__AVX2__) && defined(__FMA__)
-        const int input_x_begin = output_x - args->padding_width;
-        if (args->use_width_simd && args->stride_width == 1 &&
-            output_x + 8 <= args->output_width && index + 8 <= end &&
-            input_x_begin >= 0 &&
-            input_x_begin + 7 + args->kernel_width <= args->input_width) {
+        const int input_x_begin = output_x * args->stride_width - args->padding_width;
+        const int vector_tail = args->stride_width == 1 ? 7 : 15;
+        if (args->use_width_simd && args->stride_width <= 2 &&
+            args->output_width - output_x >= 8 && end - index >= 8 &&
+            input_x_begin >= 0 && input_x_begin <= args->input_width &&
+            args->kernel_width <= args->input_width - input_x_begin &&
+            vector_tail <= args->input_width - input_x_begin - args->kernel_width) {
             __m256 sums = _mm256_set1_ps(
                 args->bias != NULL ? args->bias[output_channel] : 0.0f);
+            const __m256i even = _mm256_setr_epi32(0, 2, 4, 6, 0, 2, 4, 6);
             for (int input_channel_offset = 0;
                  input_channel_offset < input_channels_per_group;
                  ++input_channel_offset) {
@@ -1453,8 +1533,15 @@ static void ck_audio_conv2d_whc_grouped_f32_range(
                             (((size_t)output_channel * input_channels_per_group +
                               input_channel_offset) * args->kernel_height + kernel_y) *
                             args->kernel_width + kernel_x;
+                        const float *src = args->input + input_index;
+                        __m256 samples = _mm256_loadu_ps(src);
+                        if (args->stride_width == 2) {
+                            const __m256 low = _mm256_permutevar8x32_ps(samples, even);
+                            const __m256 high = _mm256_permutevar8x32_ps(_mm256_loadu_ps(src + 8), even);
+                            samples = _mm256_permute2f128_ps(low, high, 0x20);
+                        }
                         sums = _mm256_fmadd_ps(
-                            _mm256_loadu_ps(args->input + input_index),
+                            samples,
                             _mm256_set1_ps(args->weight[weight_index]), sums);
                     }
                 }
@@ -1527,11 +1614,14 @@ int audio_conv2d_whc_grouped_f32(
         output_channels % groups != 0) {
         return -2;
     }
-    const int expected_width =
-        (input_width + 2 * padding_width - kernel_width) / stride_width + 1;
-    const int expected_height =
-        (input_height + 2 * padding_height - kernel_height) / stride_height + 1;
-    if (output_width != expected_width || output_height != expected_height) {
+    const int64_t padded_width = (int64_t)input_width + 2 * (int64_t)padding_width;
+    const int64_t padded_height = (int64_t)input_height + 2 * (int64_t)padding_height;
+    if (padded_width > INT_MAX || padded_height > INT_MAX ||
+        padded_width < kernel_width || padded_height < kernel_height ||
+        output_width != (padded_width - kernel_width) / stride_width + 1 ||
+        output_height != (padded_height - kernel_height) / stride_height + 1 ||
+        output_width > INT_MAX / output_height ||
+        output_channels > INT_MAX / (output_width * output_height)) {
         return -3;
     }
     ck_audio_conv2d_whc_f32_args_t args = {
@@ -1561,7 +1651,26 @@ int audio_conv2d_whc_grouped_f32(
     }
     const int output_elements = output_channels * output_height * output_width;
     ck_threadpool_t *pool = ck_threadpool_global();
-    int active = pool ? ck_threadpool_n_threads(pool) : 1;
+    int active = pool ? ck_get_num_threads() : 1;
+    if (pool && active > ck_threadpool_capacity(pool)) {
+        active = ck_threadpool_capacity(pool);
+    }
+#if defined(__AVX2__) && defined(__FMA__)
+    if (args.use_width_simd && kernel_width == 1 && kernel_height == 1 &&
+        stride_width == 1 && stride_height == 1 && padding_width == 0 && padding_height == 0 &&
+        output_width * output_height >= 16) {
+        args.pointwise_tiles = (output_width * output_height - 1) / CK_POINTWISE_SPATIAL_TILE + 1;
+        const int panels = (output_channels / groups - 1) / CK_POINTWISE_CHANNEL_TILE + 1;
+        const int jobs = args.pointwise_tiles * panels * groups;
+        if (active > jobs) active = jobs;
+        if (pool && active > 1) {
+            ck_threadpool_parallel_for_n(pool, active, 0, jobs, 1, ck_audio_conv2d_pointwise_fma_tiles, &args);
+        } else {
+            ck_audio_conv2d_pointwise_fma_tiles(0, jobs, &args);
+        }
+        return 0;
+    }
+#endif
     if (active > output_elements) {
         active = output_elements;
     }
