@@ -778,6 +778,10 @@ TEST_SUITES = {
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",
     ),
+    "tts_phonon31m_codec_ingress": TestSuite(
+        "Phonon 31M Generated Mimi Codec Ingress", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_codec_ingress.py", pytest=True,
+    ),
     "tts_drama3_codec_rvq": TestSuite(
         "Drama 3 Generated Semantic and Residual Codebook Reconstruction", "inference",
         ROOT / "tests" / "test_v8_drama3_codec_rvq.py", pytest=True,
@@ -1170,6 +1174,10 @@ TEST_SUITES = {
         "training", ROOT / "tests" / "test_v8_scoring_training.py",
         unittest_targets=("tests.test_v8_scoring_training",),
     ),
+    "training_prefix_loss_composition": TestSuite(
+        "Karpo Generated Prefix Loss, Gradients and AdamW",
+        "training", ROOT / "tests" / "test_v8_prefix_loss_training.py", pytest=True,
+    ),
     "training_grouped_loss_composition": TestSuite(
         "FP32 Grouped Decision Loss, Indexed Scorer and Native AdamW",
         "training", ROOT / "tests" / "test_v8_grouped_loss_training.py",
@@ -1194,6 +1202,10 @@ TEST_SUITES = {
         "Selective FP32 Training, Frozen Gradient Flow and Native AdamW", "training",
         ROOT / "tests" / "test_v8_selective_training.py",
         unittest_targets=("tests.test_v8_selective_training", "tests.test_v8_training_storage_contract"),
+    ),
+    "strands_factored_lora_projection": TestSuite(
+        "Strands Released Rank-48 LoRA Projection", "inference",
+        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
     ),
     "training_lora_fp32": TestSuite(
         "FP32 LoRA Authoring, Frozen Base and Native AdamW Oracle", "training",
@@ -1230,6 +1242,10 @@ TEST_SUITES = {
     "decision_tensor_ops": TestSuite(
         "Checked Decision Tensor Operations", "kernels",
         ROOT / "tests" / "test_v8_decision_tensor_ops.py",
+    ),
+    "decision_karpo_readout": TestSuite(
+        "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
+        ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
     ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
@@ -1820,6 +1836,10 @@ TEST_SUITES = {
         unittest_targets=(
             "tests.test_v8_kokoro_whisper_roundtrip.KokoroWhisperRoundTripTest.test_public_audio_entry_uses_importable_worker_target",
         ),
+    ),
+    "nemotron_asr_streaming_rnnt_joint": TestSuite(
+        "Nemotron Streaming ASR Generated RNNT Joint", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_rnnt_joint.py", pytest=True,
     ),
     "whisper_native_attention_alignment": TestSuite(
         "Native Selected-Attention Token Alignment", "inference",

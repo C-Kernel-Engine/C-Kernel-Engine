@@ -26,6 +26,20 @@ permissions:
   pages: write
 
 jobs:
+  reverse-native:
+    name: Reverse DSL and isolated native components
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace
+      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
+      - run: python -m unittest -v tests.test_v8_reverse_native
+
   arm-portability:
     name: ARM64 engine and numerical contracts
     runs-on: ubuntu-24.04-arm
@@ -144,12 +158,15 @@ jobs:
           if-no-files-found: error
 
   build-and-test:
-    needs: [arm-portability]
+    needs: [arm-portability, reverse-native]
     if: always() && !cancelled()
     name: Required nightly verdict
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require reverse DSL native component checks
+        if: needs.reverse-native.result != 'success'
+        run: exit 1
       - name: Checkout
         uses: actions/checkout@v4
         with:
