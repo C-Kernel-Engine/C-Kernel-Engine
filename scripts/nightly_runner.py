@@ -2317,6 +2317,11 @@ TEST_SUITES = {
         ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
     ),
+    "ocria_nano_reference_scoring": TestSuite(
+        "OCRia Reference Scoring Contracts (No Model Assets)",
+        "inference", ROOT / "tests" / "test_ocria_nano_reference.py",
+        unittest_targets=("tests.test_ocria_nano_reference",),
+    ),
     "v8_hidden_export_extents": TestSuite(
         "Generated Hidden Export Extents",
         "parity",
