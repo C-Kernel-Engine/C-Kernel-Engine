@@ -33,7 +33,7 @@ def zero_pad(name, source, channels, frames, left):
     }
 
 
-def build_circuit(frames, *, width=512, heads=8, inner=2048, filters=64, rates=(6, 5, 4), stride=16):
+def build_circuit(frames, *, width=512, heads=8, inner=2048, filters=64, rates=(6, 5, 4), stride=16, avx2_conv=False):
     """Decode a bounded projected feature chunk with a fresh transformer and SEANet."""
     if type(filters) is not int or filters < 2 or filters % 2 or not rates or any(
         type(rate) is not int or rate < 1 for rate in rates
@@ -65,6 +65,9 @@ def build_circuit(frames, *, width=512, heads=8, inner=2048, filters=64, rates=(
         weights[stem + ".bias"] = ([out_channels], "F32")
         return {"weight": stem + ".weight", "bias": stem + ".bias"}
 
+    conv_provider = ("audio_conv1d_checked_channel_major_f32_avx2_fma" if avx2_conv
+                     else "audio_conv1d_checked_channel_major_f32")
+
     def conv(name, source, inputs, outputs, rows, taps, stem):
         padded = rows + taps - 1
         if taps > 1:
@@ -74,7 +77,7 @@ def build_circuit(frames, *, width=512, heads=8, inner=2048, filters=64, rates=(
             source = pad
         count = outputs * rows
         return append(name, outputs, rows, "audio_conv1d_checked",
-            "audio_conv1d_checked_channel_major_f32", {"input": source},
+            conv_provider, {"input": source},
             {"I": inputs, "O": outputs, "T": padded, "K": taps, "U": rows, "Q": count}, {
                 "conv_input_elements": inputs * padded, "conv_input_stride": padded,
                 "conv_weight_elements": inputs * outputs * taps, "conv_bias_elements": outputs,
@@ -138,8 +141,8 @@ def build_circuit(frames, *, width=512, heads=8, inner=2048, filters=64, rates=(
     return graph, config, weights
 
 
-def build_from_latents(frames):
-    graph, config, weights = build_circuit(frames)
+def build_from_latents(frames, *, avx2_conv=False):
+    graph, config, weights = build_circuit(frames, avx2_conv=avx2_conv)
     ingress, _, latent_weights = ingress_circuit(frames)
     graph["name"] = "phonon31m_latent_to_pcm"
     graph["native_entry"]["function"] = "ck_phonon_latent_to_pcm"
