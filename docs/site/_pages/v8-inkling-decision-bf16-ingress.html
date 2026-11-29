@@ -202,3 +202,10 @@ run <code>capture_inkling_decision_reference</code> with
 <code>--layer-trace</code>. Compare its capture against the native
 trace with <code>compare_inkling_decision_trace</code> to report the
 first differing layer and maximum and RMS errors per occurrence.</p>
+<p>On Ryzen, the 35-token one-pass eligibility request selected
+<code>false</code> and the 53-token two-pass action request selected
+<code>decline</code>. Both matched the publisher's winner. Their
+maximum raw-score errors were 0.400867 and 0.117857 respectively.
+Both exceeded the 0.02 gate. The
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/inkling-decision-bf16-fresh-request-20261129.json">fresh-request report</a>
+records the raw scores, timings and checked build identities.</p>

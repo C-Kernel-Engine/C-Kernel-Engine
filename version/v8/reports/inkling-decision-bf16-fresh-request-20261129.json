@@ -1,0 +1,171 @@
+{
+  "schema": "cke.inkling_decision_bf16_fresh_request.v1",
+  "revision": "dc334283b9a69ef68622fae41317ba9c698ab7f6",
+  "reference": {
+    "pytorch": "2.13.0+cpu",
+    "transformers": "5.24.0",
+    "scope": "publisher fixed-depth decision wrapper on fresh text"
+  },
+  "native": {
+    "host": "AMD Ryzen 9 9950X3D",
+    "compiler": "GCC 15.2.0",
+    "target_isa": "portable",
+    "threads": 4,
+    "scope": "one generated request entry through raw option scores"
+  },
+  "requests": [
+    {
+      "question": "eligible",
+      "capture_sha256": "ca8b1190666dcc198749ed6eafe6fb5bd4e6241d65ac0c5220e7cfa92c17276d",
+      "build_identity_sha256": "a35ae8c56e09fdbfc6fd76431be05c4c603946d0ec8277fcf8d3a8d8116f562a",
+      "build_and_load_seconds": 278.7872242089361,
+      "arena_bytes": 51912364416,
+      "status": "COMPLETE",
+      "tokens": [
+        200024,
+        5005,
+        151338,
+        153073,
+        153939,
+        150429,
+        220,
+        68120,
+        151135,
+        13,
+        150078,
+        151162,
+        149933,
+        174979,
+        220,
+        68358,
+        151135,
+        151896,
+        13,
+        200057,
+        1583,
+        149876,
+        151162,
+        173403,
+        149887,
+        149878,
+        150583,
+        30,
+        200049,
+        316,
+        200022,
+        200049,
+        4298,
+        200022,
+        200008
+      ],
+      "passes": 1,
+      "option_keys": [
+        "false",
+        "true"
+      ],
+      "seconds": 49.78976179799065,
+      "raw_scores": [
+        -1.3197917938232422,
+        -6.888522148132324
+      ],
+      "selected": "false",
+      "comparison": {
+        "status": "FAIL",
+        "max_abs": 0.4008665084838867,
+        "atol": 0.02,
+        "expected": [
+          -1.5801063776016235,
+          -7.289388656616211
+        ],
+        "winner_matches": true
+      }
+    },
+    {
+      "question": "action",
+      "capture_sha256": "5c9a1b0bd4ab021879019a2ac989cd1cdbec6d0a8ad7e3cdc403d25d1514963b",
+      "build_identity_sha256": "b570f980bc473e2f4bf6b7359ed6daa927cc91b2dd0c01637ce5c639da1b0c64",
+      "build_and_load_seconds": 320.6027827002108,
+      "arena_bytes": 52701283136,
+      "status": "COMPLETE",
+      "tokens": [
+        200024,
+        5005,
+        151338,
+        153073,
+        153939,
+        150429,
+        220,
+        68120,
+        151135,
+        13,
+        150078,
+        151162,
+        149933,
+        174979,
+        220,
+        68358,
+        151135,
+        151896,
+        13,
+        200057,
+        1592,
+        150201,
+        149876,
+        151515,
+        152412,
+        30,
+        200049,
+        261,
+        2172,
+        25,
+        174257,
+        149878,
+        187997,
+        200022,
+        200049,
+        39119,
+        319,
+        25,
+        194784,
+        319,
+        149882,
+        149878,
+        179974,
+        200022,
+        200049,
+        104879,
+        25,
+        150059,
+        32002,
+        149876,
+        150583,
+        200022,
+        200008
+      ],
+      "passes": 2,
+      "option_keys": [
+        "refund",
+        "escalate",
+        "decline"
+      ],
+      "seconds": 114.2013674187474,
+      "raw_scores": [
+        -5.85134220123291,
+        -5.901422023773193,
+        -1.252561092376709
+      ],
+      "selected": "decline",
+      "comparison": {
+        "status": "FAIL",
+        "max_abs": 0.11785697937011719,
+        "atol": 0.02,
+        "expected": [
+          -5.7627458572387695,
+          -5.783565044403076,
+          -1.1951041221618652
+        ],
+        "winner_matches": true
+      }
+    }
+  ]
+}
