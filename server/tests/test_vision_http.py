@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 from server.vision_http import Worker, create_app, validate
@@ -25,6 +26,67 @@ else:
 '''
 
 class VisionHTTPTests(unittest.TestCase):
+    def test_native_probe_rejects_incompatible_encoder_width_before_encoder_init(self):
+        from server import live, session_v8, vision_worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            encoder, decoder = root / 'encoder', root / 'decoder'
+            encoder.mkdir()
+            decoder.mkdir()
+            (encoder / 'layout.json').write_text('{"config":{}}')
+            (decoder / 'layout_decode.json').write_text(json.dumps({'config': {
+                'context_length': 32,
+                'multimodal_bridge_contract': {
+                    'position_policy': 'mrope_2d', 'cache_policy': 'persistent_decoder_kv',
+                },
+            }}))
+            (decoder / 'chat_template.jinja').write_text('template')
+            profile = {'schema': 'cke.vision.http.v1', 'encoder': str(encoder),
+                       'decoder': str(decoder), 'image_placeholder': '<image>',
+                       'tokenizer_gguf': 'fixture', 'identity': 'pinned',
+                       'files': {'encoder/libckernel_engine.so': 'sha', 'encoder/libencoder_v8.so': 'sha'}}
+            bridge = SimpleNamespace(
+                _load_prebuilt_encoder_runtime=Mock(),
+                _planned_encoder_prefix_shape=Mock(return_value=(4, 16)),
+                _planned_encoder_prefix_tokens=Mock(return_value=4),
+                _run_encoder=Mock(),
+                _load_encoder_lib=Mock(),
+                _resolved_symbol_library=Mock(),
+                _encode_prompt_segment=Mock(return_value=[1]),
+                _segment_text_has_bos_prefix=Mock(return_value=False),
+                _local_prefix_text_pos_for_policy=Mock(),
+                _vision_prefix_position_policy=Mock(return_value='mrope_2d'),
+                _vision_prefix_decode_policy=Mock(),
+                GGUFTokenizer=Mock(),
+            )
+            bridge._load_encoder_lib.return_value.ck_model_init_with_manifest.return_value = 0
+            bridge._load_prebuilt_encoder_runtime.return_value = {
+                key: root / key for key in ('so_path', 'engine_so', 'weights_bump', 'manifest_map')
+            }
+            session = Mock()
+            model = Mock()
+            model.ck_model_get_visual_prefix_width.return_value = 8
+            emit = Mock()
+            with patch.dict(sys.modules, {'run_multimodal_bridge_v8': bridge}), \
+                    patch.object(sys, 'path', sys.path[:]), \
+                    patch('server.vision_bundle.load', return_value=profile), \
+                    patch('server.vision_bundle.sha', return_value='sha'), \
+                    patch.object(live, '_render_with_chat_templates', return_value='a<image>b'), \
+                    patch.object(session_v8.SessionV8, 'open', return_value=session), \
+                    patch('ctypes.CDLL', return_value=model):
+                with self.assertRaisesRegex(ValueError, 'planned encoder width'):
+                    vision_worker.run('unused', {'probe': True, 'threads': 1}, emit)
+                bridge._load_encoder_lib.assert_not_called()
+                bridge._run_encoder.assert_not_called()
+                emit.assert_not_called()
+                session.close.assert_called_once()
+
+                model.ck_model_get_visual_prefix_width.return_value = 16
+                vision_worker.run('unused', {'probe': True, 'threads': 1}, emit)
+                self.assertEqual(emit.call_args.args[0]['capabilities']['visual_width'], 16)
+                bridge._load_encoder_lib.assert_called_once()
+
     def test_order_and_followup(self):
         b=body();b['messages'] += [{'role':'assistant','content':'Blue'},{'role':'user','content':'Again?'}]
         messages,image,budget=validate(b,'test','<|image_pad|>')
