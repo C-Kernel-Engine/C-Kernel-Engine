@@ -28,7 +28,7 @@ def digest(path):
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
-def capture(checkpoint, publisher, output):
+def capture(checkpoint, publisher, output, request=None):
     import torch
 
     command = ["git", "-C", str(publisher)]
@@ -50,15 +50,16 @@ def capture(checkpoint, publisher, output):
     if cfg.attention != "bidirectional" or set(cfg.temperatures.values()) != {1.0}:
         raise ValueError("unexpected release attention or option temperature")
     encoder = Encoder(model.processor, cfg.codes, template(cfg.template), cfg.marker)
-    request = {
-        "state": "The store accepts returns within 30 days. This purchase was made 45 days ago.",
-        "questions": {
-            "eligible": {"type": "noul", "instructions": "Is the purchase eligible for return?"},
-            "action": {"type": "choice", "instructions": "How should the agent respond?",
-                       "criteria": {"refund": "Refund it", "decline": "Decline the return",
-                                    "escalate": "Ask a supervisor"}},
-        },
-    }
+    if request is None:
+        request = {
+            "state": "The store accepts returns within 30 days. This purchase was made 45 days ago.",
+            "questions": {
+                "eligible": {"type": "noul", "instructions": "Is the purchase eligible for return?"},
+                "action": {"type": "choice", "instructions": "How should the agent respond?",
+                           "criteria": {"refund": "Refund it", "decline": "Decline the return",
+                                        "escalate": "Ask a supervisor"}},
+            },
+        }
     part, = encoder.plan(request, 4096)
     with torch.inference_mode():
         hidden = reference_hidden(model.backbone.eval(), [part], cfg.attention, encoder.pad_id)
@@ -82,8 +83,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "publisher", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--request", type=Path, help="optional request JSON for a separate oracle replay")
     args = parser.parse_args()
-    print(json.dumps(capture(args.checkpoint, args.publisher, args.output), indent=2))
+    request = json.loads(args.request.read_text()) if args.request else None
+    print(json.dumps(capture(args.checkpoint, args.publisher, args.output, request), indent=2))
 
 
 if __name__ == "__main__":
