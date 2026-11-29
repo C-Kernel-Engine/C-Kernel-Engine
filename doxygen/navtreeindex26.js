@@ -1,5 +1,10 @@
 var NAVTREEINDEX26 =
 {
+"structck__bump__alloc__t.html#a66772500081c422f01e036ff8f6db361":[1,0,13,1],
+"structck__bump__alloc__t.html#ab1f7de12a27705ebfc6390028d494a4b":[1,0,13,6],
+"structck__bump__alloc__t.html#ac6dedb478c486e2b22066b7bef49676d":[1,0,13,4],
+"structck__bump__alloc__t.html#ac9f12cd3ed6cd33ea08e2bcabe752d9c":[1,0,13,3],
+"structck__capability__t.html":[1,0,14],
 "structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b":[1,0,14,0],
 "structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994":[1,0,14,2],
 "structck__capability__t.html#a691a1ed7473609bba2431299aab8bded":[1,0,14,4],
@@ -244,10 +249,5 @@ var NAVTREEINDEX26 =
 "system__topology_8c.html":[2,0,1,30],
 "system__topology_8c.html#a089e974347ad9291cc98080f85392a57":[2,0,1,30,19],
 "system__topology_8c.html#a314b4992493c6b32bcb3258fca5f5eca":[2,0,1,30,9],
-"system__topology_8c.html#a349f2755a1cb7361bbbe5c729985136d":[2,0,1,30,15],
-"system__topology_8c.html#a34a4d2fcf0318c8d64e4ff73e1f2e6e5":[2,0,1,30,1],
-"system__topology_8c.html#a369266c24eacffb87046522897a570d5":[2,0,1,30,0],
-"system__topology_8c.html#a3e80c10682d58f63c4fa70b98e6a7dfb":[2,0,1,30,18],
-"system__topology_8c.html#a3fd4135ab056f548986d55e3864316f2":[2,0,1,30,11],
-"system__topology_8c.html#a4367943c7d4c62e0865d1171252a6b84":[2,0,1,30,14]
+"system__topology_8c.html#a349f2755a1cb7361bbbe5c729985136d":[2,0,1,30,15]
 };
