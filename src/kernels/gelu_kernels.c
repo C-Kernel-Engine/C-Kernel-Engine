@@ -20,6 +20,7 @@
 #endif
 
 #include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <pthread.h>
 #include <dlfcn.h>
@@ -790,16 +791,71 @@ void gelu_pytorch_erf_sleef_bf16_storage(float *data, size_t n)
 #endif
 }
 
+static inline float ck_gelu_ggml_native_value(float x)
+{
+    if (x <= -10.0f) return 0.0f;
+    if (x >= 10.0f) return x;
+    return ggml_fp16_to_fp32(ck_gelu_ggml_table_f16[(uint16_t)ggml_fp32_to_fp16(x)]);
+}
+
 void gelu_ggml_native_inplace(float *data, size_t n)
 {
     pthread_once(&ck_gelu_ggml_table_once, ck_gelu_ggml_table_init);
-    for (size_t i = 0; i < n; ++i) {
-        const float x = data[i];
-        if (x <= -10.0f) data[i] = 0.0f;
-        else if (x >= 10.0f) data[i] = x;
-        else data[i] = ggml_fp16_to_fp32(
-            ck_gelu_ggml_table_f16[(uint16_t)ggml_fp32_to_fp16(x)]);
+    for (size_t i = 0; i < n; ++i) data[i] = ck_gelu_ggml_native_value(data[i]);
+}
+
+typedef struct {
+    const float *input;
+    float *output;
+    size_t tokens;
+    size_t dim;
+} ck_geglu_ggml_work_t;
+
+static void ck_geglu_ggml_rows(int ith, int nth, void *opaque)
+{
+    const ck_geglu_ggml_work_t *work = opaque;
+    const size_t width = work->tokens / (size_t)nth;
+    const size_t tail = work->tokens % (size_t)nth;
+    const size_t worker = (size_t)ith;
+    const size_t begin = worker * width + (worker < tail ? worker : tail);
+    const size_t end = begin + width + (worker < tail);
+    const size_t dim = work->dim;
+    for (size_t t = begin; t < end; ++t) {
+        const float *row = work->input + t * dim * 2;
+        float *dst = work->output + t * dim;
+        for (size_t d = 0; d < dim; ++d) {
+            const float gate = row[d];
+            dst[d] = gate <= -10.0f ? 0.0f :
+                ck_gelu_ggml_native_value(gate) * row[dim + d];
+        }
     }
+}
+
+void geglu_forward_ggml_native(const float *x, float *out, int tokens, int dim)
+{
+    if (!x || !out || tokens <= 0 || dim <= 0 ||
+        (size_t)tokens > SIZE_MAX / (2 * sizeof(float)) / (size_t)dim) return;
+    pthread_once(&ck_gelu_ggml_table_once, ck_gelu_ggml_table_init);
+    ck_geglu_ggml_work_t work = {.input = x, .output = out, .tokens = tokens, .dim = dim};
+    const size_t elements = work.tokens * work.dim;
+    const size_t grain = 32768;
+    const uintptr_t in_addr = (uintptr_t)x, out_addr = (uintptr_t)out;
+    const size_t out_bytes = elements * sizeof(float);
+    /* Ascending compaction is required when the caller overlaps the buffers. */
+    const bool overlap = in_addr <= out_addr ? out_addr - in_addr < 2 * out_bytes
+                                            : in_addr - out_addr < out_bytes;
+    if (tokens > 1 && elements >= 2 * grain && !overlap) {
+        ck_threadpool_t *pool = ck_threadpool_global();
+        int active = pool ? ck_threadpool_n_threads(pool) : 1;
+        size_t useful = elements / grain + (elements % grain != 0);
+        if (useful > work.tokens) useful = work.tokens;
+        if ((size_t)active > useful) active = (int)useful;
+        if (active > 1 && !ck_threadpool_in_dispatch(pool)) {
+            ck_threadpool_dispatch_n(pool, active, ck_geglu_ggml_rows, &work);
+            return;
+        }
+    }
+    ck_geglu_ggml_rows(0, 1, &work);
 }
 
 static void gelu_ggml_serial(float *data, size_t n)

@@ -14,7 +14,6 @@
 
 /* Reuse existing optimized GELU implementation from gelu_kernels.c. */
 extern void gelu_fast_inplace(float *data, size_t n);
-extern void gelu_ggml_native_inplace(float *data, size_t n);
 
 static ck_half ck_geglu_quick_fp16_table[1u << 16];
 static pthread_once_t ck_geglu_quick_fp16_once = PTHREAD_ONCE_INIT;
@@ -25,22 +24,6 @@ static void ck_geglu_quick_fp16_init(void)
         const float gate = CK_FP16_TO_FP32((ck_half)bits);
         const float gelu = gate * (1.0f / (1.0f + expf(-1.702f * gate)));
         ck_geglu_quick_fp16_table[bits] = CK_FP32_TO_FP16(gelu);
-    }
-}
-
-void geglu_forward_ggml_native(const float *x, float *out, int tokens, int dim)
-{
-    if (!x || !out || tokens <= 0 || dim <= 0) return;
-    /* Preserve ascending compaction when output aliases the gate/up input. */
-    for (int t = 0; t < tokens; ++t) {
-        const float *row = x + (size_t)t * (size_t)dim * 2;
-        float *dst = out + (size_t)t * dim;
-        for (int d = 0; d < dim; ++d) {
-            const float gate = row[d], up = row[dim + d];
-            float value = gate;
-            gelu_ggml_native_inplace(&value, 1);
-            dst[d] = gate <= -10.0f ? 0.0f : value * up;
-        }
     }
 }
 

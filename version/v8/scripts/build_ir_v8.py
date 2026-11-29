@@ -3713,6 +3713,14 @@ CK_EXPORT int ck_model_encode_text(const char *text, int text_len) {
     return ck_true_bpe_encode(g_model->tokenizer, text, text_len, token_buf, max_tokens);
 }
 
+/* Complete BPE output in caller-owned storage. The true BPE encoder rejects
+ * insufficient capacity instead of returning a truncated token sequence. */
+CK_EXPORT int ck_model_encode_prompt_ids(const char *text, int text_len,
+                                        int32_t *output, int capacity) {
+    if (!g_model || !g_model->tokenizer || !text || !output || capacity <= 0) return -1;
+    return ck_true_bpe_encode(g_model->tokenizer, text, text_len, output, capacity);
+}
+
 /* Count without writing past the generated context-sized token buffer. The
  * worst case is one token per input byte, plus BOS/EOS. Serving can therefore
  * reject an oversized prompt before a generation call mutates model state. */
@@ -5424,6 +5432,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "layernorm_rows_param_checked": "layernorm",
     "audio_conv1d_checked": "audio_conv1d_checked",
     "audio_conv1d_depthwise_checked": "audio_conv1d_depthwise_checked",
+    "audio_glu": "audio_glu",
     "audio_conv1d_dilated_checked": "audio_conv1d_dilated_checked",
     "sinusoidal_features_checked": "sinusoidal_features_checked",
     "sinusoidal_constant_tables_checked": "sinusoidal_constant_tables_checked",
@@ -5445,6 +5454,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "linear_rows_checked_no_bias": "linear_rows_checked_no_bias",
     "token_head_layout_checked": "token_head_layout_checked",
     "add_rows_checked": "add_rows_checked",
+    "multiply_add_rows_checked": "multiply_add_rows_checked",
     "indexed_sum_rows_checked": "indexed_sum_rows_checked",
     "silu_mul_rows_checked": "silu_mul_rows_checked",
     "softcapped_swiglu_rows_checked": "softcapped_swiglu_rows_checked",
@@ -5475,6 +5485,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "linear_rows_checked": "linear_rows_checked",
     "clip_strided_checked": "clip_strided_checked",
     "tanh_strided_checked": "tanh_strided_checked",
+    "elu_strided_checked": "elu_strided_checked",
     "audio_snake_strided_checked": "audio_snake_strided_checked",
     "audio_snake_beta_strided_checked": "audio_snake_beta_strided_checked",
     "embedding_three_table_layer_norm": "embedding_three_table_layer_norm",
@@ -5521,6 +5532,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "swiglu_bf16_checked": "swiglu_bf16_checked",
     "rope_split_positions_bf16_checked": "rope_split_positions_bf16_checked",
     "attention_ranges_checked": "attention_ranges_checked",
+    "attention_relative_ranges_checked": "attention_relative_ranges_checked",
     "indexed_scale_checked": "indexed_scale_checked",
     "diffusion_vp_ddpm_step_checked": "diffusion_vp_ddpm_step_checked",
     "diffusion_vp_ddim_step_checked": "diffusion_vp_ddim_step_checked",
@@ -5560,6 +5572,10 @@ TEMPLATE_TO_KERNEL_OP = {
     "audio_encoder_projection": "gemm",
     "audio_tdt_embedding": "embedding",
     "audio_tdt_lstm": "audio_lstm",
+    "audio_conv2d": "audio_conv2d",
+    "prefix_pad_channel_rows_checked": "layout_transform",
+    "channel_time_transpose_checked": "layout_transform",
+    "audio_lstm_step_out_of_place": "audio_lstm",
     "audio_tdt_projection": "gemm",
     "audio_tdt_joint_add": "audio_scaled_residual_add",
     "audio_tdt_relu": "audio_relu",
