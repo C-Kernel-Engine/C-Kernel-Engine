@@ -1247,6 +1247,10 @@ TEST_SUITES = {
         "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
         ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
     ),
+    "decision_karpo_native_text": TestSuite(
+        "Karpo Native Text Decisions and Request Recovery", "inference",
+        ROOT / "tests" / "test_v8_karpo_text_harness.py", pytest=True,
+    ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
@@ -1833,6 +1837,10 @@ TEST_SUITES = {
     "tts_kokoro_whisper_long_reply_eval": TestSuite(
         "Kokoro to Whisper Long-Reply Integrity and Critical-Fact Evaluation", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_long_reply_eval.py",
+    ),
+    "nemotron_asr_rnnt_predictor": TestSuite(
+        "Nemotron ASR Generated RNNT Prediction and LSTM State", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_predictor.py", pytest=True,
     ),
     "whisper_public_audio_spawn": TestSuite(
         "Whisper Public Audio Spawn Contract", "inference",

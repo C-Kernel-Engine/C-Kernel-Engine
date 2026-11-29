@@ -132,6 +132,13 @@ int audio_lstm_step_f32(
     int input_size,
     int hidden_size);
 
+/* The two output state rows are published only on success. The workspace is 6*H floats. */
+int audio_lstm_step_out_of_place_f32(
+    const float *input, const float *hidden_in, const float *cell_in,
+    const float *weight_ih, const float *weight_hh, const float *bias_ih, const float *bias_hh,
+    float *hidden_out, float *cell_out, float *workspace, size_t workspace_bytes,
+    int input_size, int hidden_size);
+
 /* Packed direction-major weights: [2, 4*H, I] and [2, 4*H, H].
  * H must be at most INT_MAX/4 because the IFGO step uses signed gate indices.
  * Output rows are [forward H, reverse H]. State is reset at each call.
