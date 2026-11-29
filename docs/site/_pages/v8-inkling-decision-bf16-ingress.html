@@ -158,3 +158,15 @@ backbone layers in one native generated entry. This is the
 standalone text backbone. The decision wrapper also applies
 the separate released scratchpad experts and evidence pooling
 before scoring options.</p>
+<h2>Execute the decision scratchpad after each core layer</h2>
+<p>The decision release ships separate scratchpad experts. In fixed-pass
+mode, prepare their pass-specific affine vectors once from the released
+loop embedding and Ada projection. The generated circuit applies the
+weighted RMS normalization, BF16 scale and shift, SwiGLU projections,
+output gain and residual for each core layer. The circuit keeps shared
+projection weights across passes. Its output keeps the final FP32 norm,
+as in the publisher's decision driver.</p>
+<p>A reduced two-pass model checks these adapters together with message
+controllers against PyTorch. Enable the scratchpad in the native
+backbone harness with <code>--scratchpad</code>. This entry exports
+hidden rows for the next evidence and joint-head composition.</p>

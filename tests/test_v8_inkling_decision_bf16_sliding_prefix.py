@@ -308,8 +308,8 @@ def test_generated_mixed_attention_and_depth_boundary(tmp_path):
         source = result
 
 
-@pytest.mark.parametrize("passes", [1, 2, 3])
-def test_generated_fixed_depth_backbone(tmp_path, passes):
+@pytest.mark.parametrize(("passes", "scratchpad"), [(1, False), (2, False), (3, False), (2, True)])
+def test_generated_fixed_depth_backbone(tmp_path, passes, scratchpad):
     torch = pytest.importorskip("torch")
     import torch.nn.functional as F
 
@@ -327,7 +327,7 @@ def test_generated_fixed_depth_backbone(tmp_path, passes):
         "mlp_gate_softcap": 4.0, "mlp_up_softcap": 25.0, "log_scaling_n_floor": 2, "log_scaling_alpha": 0.35,
     }
     ids = [2, 16, 0, 2]
-    graph, config, schema = backbone(len(ids), cfg, passes=passes)
+    graph, config, schema = backbone(len(ids), cfg, passes=passes, scratchpad_inner=7 if scratchpad else None)
     generator = torch.Generator().manual_seed(117)
     weights = {name: (0.25 * torch.randn(shape, generator=generator)).to(
         torch.bfloat16 if dtype == "BF16" else torch.float32) for name, (shape, dtype) in schema.items()}
@@ -378,10 +378,22 @@ def test_generated_fixed_depth_backbone(tmp_path, passes):
         )
         if layer:
             bank = torch.cat((bank, state.unsqueeze(1)), dim=1)
+        if scratchpad and layer in (1, 2):
+            name = f"scratchpad.{layer - 1}."
+            pass_name = name + f"pass{iteration}."
+            normed = F.rms_norm(new_state, (width,), weights[name + "norm.weight"])
+            adapted = normed * weights[pass_name + "scale"] + weights[pass_name + "shift"]
+            gate = F.linear(adapted, weights[name + "gate_proj.weight"])
+            up = F.linear(adapted, weights[name + "up_proj.weight"])
+            down = F.linear(F.silu(gate) * up, weights[name + "down_proj.weight"])
+            new_state = new_state + down * weights[pass_name + "gain"]
         state = new_state
 
-    output = (norm(read(bank, state, weights["final.query"])) * weights["final.norm"]).bfloat16().float()
-    torch.testing.assert_close(torch.from_numpy(view("final_hidden_f32")), output, atol=0.004, rtol=0.016)
+    output = norm(read(bank, state, weights["final.query"])) * weights["final.norm"]
+    if not scratchpad:
+        output = output.bfloat16().float()
+    result = graph["contract"]["runtime_invariants"]["hidden_output"]
+    torch.testing.assert_close(torch.from_numpy(view(result)), output, atol=0.004, rtol=0.016)
     if passes > 1:
         assert "slot4.k_history" in graph["activation_buffers"]
         assert "slot4.experts.gate_up" not in schema

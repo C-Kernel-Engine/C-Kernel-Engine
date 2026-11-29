@@ -94,7 +94,7 @@ def prepare_tensor(tensor, *, row=None, transform=None):
     return tensor
 
 
-def checkpoint_arrays(root, declarations, model):
+def checkpoint_arrays(root, declarations, model, *, extra_arrays=None):
     """Lazily prepare each checked tensor, keeping at most one deinterleaved bank alive."""
     import json
     from collections.abc import Mapping
@@ -105,7 +105,11 @@ def checkpoint_arrays(root, declarations, model):
     index = json.loads((root / "model.safetensors.index.json").read_text())["weight_map"]
     full_layers = set(range(model["num_hidden_layers"])) - set(model["local_layer_ids"])
     start = model["loop_config"]["core_start"]
-    bindings = {name: source_binding(name, full_layers=full_layers, core_start=start) for name in declarations}
+    extra_arrays = {} if extra_arrays is None else extra_arrays
+    if set(extra_arrays) - declarations.keys():
+        raise ValueError("unknown extra weights")
+    bindings = {name: source_binding(name, full_layers=full_layers, core_start=start)
+                for name in declarations if name not in extra_arrays}
     shards = {source: index[source] for source, _, _ in bindings.values()}
     for shard in shards.values():
         if not re.fullmatch(r"model-\d{5}-of-\d{5}\.safetensors", shard):
@@ -113,12 +117,14 @@ def checkpoint_arrays(root, declarations, model):
 
     class Arrays(Mapping):
         def __len__(self):
-            return len(bindings)
+            return len(declarations)
 
         def __iter__(self):
-            return iter(bindings)
+            return iter(declarations)
 
         def __getitem__(self, name):
+            if name in extra_arrays:
+                return extra_arrays[name]
             source, row, transform = bindings[name]
             with safe_open(root / shards[source], framework="pt", device="cpu") as store:
                 tensor = prepare_tensor(store.get_tensor(source), row=row, transform=transform)
@@ -131,3 +137,42 @@ def checkpoint_arrays(root, declarations, model):
                 return tensor.float().contiguous().numpy()
 
     return Arrays()
+
+
+def scratchpad_arrays(root, declarations):
+    """Prepare the immutable per-pass affine coefficients and BF16 weight arrays."""
+    import hashlib
+
+    import torch
+    import torch.nn.functional as F
+
+    path = root / "scratchpad.pt"
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != (
+                "68811e6d93fb62dd67ea49d0b7c7188b85b9c5ad7ffce03b4c3243eca3d1d586"):
+            raise ValueError("unsupported scratchpad identity")
+    store = torch.load(path, weights_only=True, map_location="cpu")
+    output, coefficients = {}, {}
+    for name, (shape, dtype) in declarations.items():
+        if not name.startswith("scratchpad."):
+            continue
+        source = name.removeprefix("scratchpad.")
+        layer, field = source.split(".", 1)
+        if field.startswith("pass"):
+            pass_field, component = field.split(".")
+            pass_index = int(pass_field.removeprefix("pass"))
+            key = layer, pass_index
+            if key not in coefficients:
+                embedding = store[layer + ".loop_emb.weight"][pass_index]
+                affine = F.linear(embedding, store[layer + ".ada_proj.weight"], store[layer + ".ada_proj.bias"])
+                scale, shift, gain = affine.chunk(3)
+                coefficients[key] = {"scale": 1.0 + scale, "shift": shift, "gain": 1.0 + gain}
+            tensor = coefficients[key][component]
+            if component == "shift":
+                tensor = tensor.expand(shape).contiguous()
+        else:
+            tensor = store[source]
+        if dtype != "BF16" or tensor.dtype != torch.bfloat16 or list(tensor.shape) != shape:
+            raise ValueError(f"scratchpad payload disagrees with schema: {name}")
+        output[name] = tensor.contiguous().view(torch.uint16).numpy()
+    return output

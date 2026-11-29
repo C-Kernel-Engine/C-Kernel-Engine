@@ -1,10 +1,13 @@
 """Author a fixed-depth fresh-prefill Inkling Decision BF16 backbone."""
 
 from version.v8.decision.build_inkling_decision_bf16_sliding_prefix import PrefillBackbone
+from version.v8.decision.build_inkling_decision_bf16_scratchpad import append_scratchpad
 from version.v8.scripts.audit_inkling2_mini_v8 import text_schedule
 
 
-def build_circuit(rows, model, *, passes):
+def build_circuit(rows, model, *, passes, scratchpad_inner=None):
+    if scratchpad_inner is not None and (type(scratchpad_inner) is not int or not 1 <= scratchpad_inner <= 8192):
+        raise ValueError("unsupported scratchpad inner dimension")
     loop = model["loop_config"]
     if type(passes) is not int or not 1 <= passes <= 3:
         raise ValueError("expected one to three fixed passes")
@@ -52,14 +55,18 @@ def build_circuit(rows, model, *, passes):
             log_floor=model["log_scaling_n_floor"], log_alpha=model["log_scaling_alpha"], slot=slot,
             message=message if item["takes_prior_pass_message"] else None,
         )
+        if pass_index is not None and scratchpad_inner is not None:
+            append_scratchpad(engine, layer=layer - start, pass_index=pass_index, slot=slot, inner=scratchpad_inner)
 
     current = engine.convert("final_current_wide", engine.current, shape, "fp32")
     mixed = engine.buffer("final_depth_mix", shape, "fp32")
     engine.ops.append(engine.depth_mix(mixed, current, "final.query"))
     wide = engine.buffer("final_norm_wide", shape, "fp32")
     engine.norm(wide, mixed, "final.norm", wide)
-    last = engine.convert("final_hidden", wide, shape, "bf16")
-    engine.convert("final_hidden_f32", last, shape, "fp32")
+    if scratchpad_inner is None:
+        last = engine.convert("final_hidden", wide, shape, "bf16")
+        engine.convert("final_hidden_f32", last, shape, "fp32")
+    graph_output = "final_hidden_f32" if scratchpad_inner is None else wide
     graph, config, weights = engine.finish("backbone")
-    graph["contract"]["runtime_invariants"]["layer_schedule"] = schedule
+    graph["contract"]["runtime_invariants"].update(layer_schedule=schedule, hidden_output=graph_output)
     return graph, config, weights
