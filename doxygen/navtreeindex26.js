@@ -1,5 +1,8 @@
 var NAVTREEINDEX26 =
 {
+"structblock__q8__0.html#a0bc77a0a0101bc89b05749157bf1514e":[1,0,8,0],
+"structblock__q8__0.html#ac6f2ca6c9108456b6630b7f1bf874488":[1,0,8,1],
+"structblock__q8__K.html":[1,0,9],
 "structblock__q8__K.html#abb47e300e16fb14224979b2538edb966":[1,0,9,1],
 "structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc":[1,0,9,2],
 "structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176":[1,0,9,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX26 =
 "structck__threadpool__profile__t.html#ad41c003f93d8a0942620e09d199b185b":[1,0,32,3],
 "structggml__init__params.html":[1,0,94],
 "structggml__init__params.html#a5b4bf877ba8af2df9bb60e82d7c1cf01":[1,0,94,2],
-"structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,94,1],
-"structggml__init__params.html#abe8bc32cccaebad17a238bd3055eac68":[1,0,94,0],
-"swiglu__kernels_8c.html":[2,0,1,1,173],
-"swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,173,3]
+"structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,94,1]
 };

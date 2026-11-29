@@ -1058,6 +1058,22 @@ path remain open.</p>
 nightly runs the synthetic cases and reports the released-weight skip.
 <a href="https://huggingface.co/gradium/phonon-31m-en/tree/8f7a37c94a4c58b04c8287300c53f11d2e208eae">Pinned checkpoint</a> ·
 <a href="https://github.com/gradium-ai/xn-ptts/tree/ece09255bee59e877e42ee50884a38ece8867738">Publisher runtime</a></p>
+<h2>Generate the released flow step and waveform</h2>
+<p>The Phonon 31M configuration uses one flow step from time zero to one.
+The checked graph declares both time embeddings, six adaptive-normalized
+residual blocks and the velocity projection. A second generated entry
+feeds the resulting normalized latents directly into the Mimi codec.</p>
+<p>On two supplied nonzero conditioning and noise rows, CKE matched the
+PyTorch latent within 5.37e-7 and the 3,840-sample waveform within 6.64e-7.
+The release stores the flow tensors in BF16. The replay widens those
+values exactly and computes in FP32. The fixture supplies the backbone
+rows and begins with a fresh codec state.</p>
+<pre><code>python -m version.v8.tts.run_phonon31m_lsd_flow \
+  --checkpoint /path/to/phonon --condition condition.npy --noise noise.npy \
+  --build-dir /tmp/phonon-flow-build --wav /tmp/phonon-flow.wav</code></pre>
+<p>The condition has 512 columns and the noise has 32 columns. Both
+are FP32 with an equal number of rows. Text conditioning and persistent
+streaming remain open.</p>
     </main>
 
     <!-- SVG Viewer Overlay (shared across all pages) -->

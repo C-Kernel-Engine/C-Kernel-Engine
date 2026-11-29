@@ -34,6 +34,7 @@ var audio__kernels_8c =
     [ "audio_stft_power_fft400_frame_f32", "audio__kernels_8c.html#a720f9e30546e68a3d69346ec336dcb78", null ],
     [ "audio_stft_power_precomputed_f32", "audio__kernels_8c.html#a085afc43b7b3f9cbf3f13003b081572d", null ],
     [ "audio_stft_precompute_tables_f32", "audio__kernels_8c.html#a702f5960dd224ef9b8367e40c50e0859", null ],
+    [ "audio_stft_precompute_tables_fp64_phase_f32", "audio__kernels_8c.html#a6ba319a61bf35afb1cd06e24d39c1ed6", null ],
     [ "audio_transpose_channel_to_token_f32", "audio__kernels_8c.html#a9ec41be78d0845bf19362d4f5c66918d", null ],
     [ "audio_wav_decode_memory_pcm16_mono_f32", "audio__kernels_8c.html#afe347281f7f7a8223b158ed99676399a", null ],
     [ "audio_wav_decode_memory_pcm16_mono_window_f32", "audio__kernels_8c.html#af4abdc08264eabcc7f8066c78d4e38a6", null ],
