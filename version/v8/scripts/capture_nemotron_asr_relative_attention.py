@@ -9,7 +9,7 @@ import numpy as np
 from version.v8.scripts.capture_nemotron_asr_streaming_reference import MODEL_SHA256, digest
 
 
-def capture(checkpoint, audio, output):
+def capture(checkpoint, audio, output, *, block=False):
     import torch
     from transformers import AutoProcessor, NemotronAsrStreamingForRNNT
 
@@ -22,8 +22,14 @@ def capture(checkpoint, audio, output):
     torch.set_num_threads(4)
     processor = AutoProcessor.from_pretrained(checkpoint, local_files_only=True)
     model = NemotronAsrStreamingForRNNT.from_pretrained(checkpoint, local_files_only=True).eval()
-    attention = model.encoder.layers[0].self_attn
+    layer = model.encoder.layers[0]
+    attention = layer.self_attn
     packet = {name: getattr(attention, name).detach().numpy() for name in ("bias_u", "bias_v")}
+
+    if block:
+        for name, tensor in layer.state_dict().items():
+            if name not in ("self_attn.bias_u", "self_attn.bias_v"):
+                packet["weight." + name] = tensor.detach().numpy()
 
     def keep(suffix):
         def record(_module, _inputs, result):
@@ -41,6 +47,14 @@ def capture(checkpoint, audio, output):
                                       ("relative_k_proj", "relative"))]
     handles.append(attention.register_forward_pre_hook(keep_mask, with_kwargs=True))
     handles.append(attention.o_proj.register_forward_pre_hook(keep_context))
+    if block:
+        def keep_layer_input(_module, inputs, kwargs):
+            packet[key + "block_input"] = inputs[0][0].numpy().copy()
+            packet[key + "relative_input"] = kwargs["position_embeddings"][0].numpy().copy()
+
+        handles.extend((layer.register_forward_pre_hook(keep_layer_input, with_kwargs=True),
+                        layer.register_forward_hook(keep("block_output"))))
+
     try:
         with torch.inference_mode():
             for lookahead in (1, 6):
@@ -68,5 +82,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "audio", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--block", action="store_true")
     args = parser.parse_args()
-    print(capture(args.checkpoint, args.audio, args.output))
+    print(capture(args.checkpoint, args.audio, args.output, block=args.block))
