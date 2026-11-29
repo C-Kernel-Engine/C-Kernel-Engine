@@ -2134,6 +2134,11 @@ TEST_SUITES = {
         "Kokoro Pinned Predictor Checkpoint Recapture", "kernels",
         ROOT / "tests" / "test_v8_kokoro_checkpoint_capture_live.py",
     ),
+    "repository_hygiene": TestSuite(
+        "Repository Test and Circuit Inventory Hygiene", "inference",
+        ROOT / "tests" / "test_repository_hygiene.py",
+        unittest_targets=("tests.test_repository_hygiene",),
+    ),
     "kernel_oracle_reporting": TestSuite(
         "Kernel Oracle Reporting and Registration Contracts", "kernels",
         ROOT / "tests" / "test_kernel_oracle_reporting.py",
