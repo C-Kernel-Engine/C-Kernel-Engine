@@ -778,6 +778,10 @@ TEST_SUITES = {
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",
     ),
+    "tts_phonon31m_codec_ingress": TestSuite(
+        "Phonon 31M Generated Mimi Codec Ingress", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_codec_ingress.py", pytest=True,
+    ),
     "tts_drama3_codec_rvq": TestSuite(
         "Drama 3 Generated Semantic and Residual Codebook Reconstruction", "inference",
         ROOT / "tests" / "test_v8_drama3_codec_rvq.py", pytest=True,
@@ -2287,6 +2291,12 @@ TEST_SUITES = {
         "Pi One-Shot Vision Attachment Contract",
         "inference",
         ROOT / "server" / "tests" / "test_pi_vision_once.py",
+        timeout_sec=120,
+    ),
+    "v8_vision_repl_contract": TestSuite(
+        "Vision REPL History and Cancellation Contract",
+        "inference",
+        ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
     ),
     "v8_hidden_export_extents": TestSuite(
