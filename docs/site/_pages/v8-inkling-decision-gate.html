@@ -1,0 +1,27 @@
+<!-- TITLE: Inkling Decision Core Gate -->
+<!-- NAV: decisions -->
+
+<h1>Inkling Decision core-gate replay</h1>
+<p>Inkling Decision uses a lightweight confidence probe at layer 17.
+The generated probe accepts FP32 question and option rows with an
+explicit owner index per option. It uses RMS normalization,
+biased query and key projections, and the checked indexed dot
+product also used by the Strands pointer.</p>
+<p>The released FP32 gate used in this test has 2,304 input channels
+and 256 projection channels. On two supplied nonzero questions with
+two and three options, its raw-score maximum absolute difference
+from the publisher’s PyTorch class was 3.28e-7. Reordering options
+preserved each score exactly. A bad owner index preserved the prior
+output and the next valid call recovered.</p>
+<pre><code>CK_INKLING_DECISION_GATE_ASSETS=/path/to/verified/inkling-heads \
+  python -m pytest -q -s tests/test_v8_inkling_decision_core_gate.py</code></pre>
+<p>The asset directory contains <code>heads.pt</code> and
+<code>modeling.py</code> from the pinned
+<a href="https://huggingface.co/eltokh7/inkling-2-mini-decision/tree/dc334283b9a69ef68622fae41317ba9c698ab7f6">publisher revision</a>.
+The released comparison verifies both file hashes. Ordinary nightly
+also covers the generated entry with synthetic weights and irregular
+projection widths.</p>
+<p>This milestone covers the confidence scores on supplied rows.
+The decision checkpoint still needs native backbone output,
+loop-conditioned adapters, the halting policy, and final decision
+scores before it can answer a fresh request.</p>
