@@ -1,0 +1,32 @@
+[
+  {
+    "state": "The store accepts returns within 30 days. This purchase was made 45 days ago.",
+    "questions": {
+      "eligible": {"type": "noul", "instructions": "Is this purchase still eligible for return?"},
+      "action": {
+        "type": "choice",
+        "instructions": "How should support respond?",
+        "criteria": {
+          "refund": "Refund the purchase",
+          "reject": "Decline the return",
+          "escalate": "Ask a manager"
+        }
+      }
+    }
+  },
+  {
+    "state": "A purchase can be returned within 30 days. The customer bought this item three days ago. The receipt is valid.",
+    "questions": {
+      "action": {
+        "type": "choice",
+        "instructions": "How should support respond?",
+        "criteria": {
+          "escalate": "Ask a manager",
+          "reject": "Decline the return",
+          "refund": "Refund the purchase"
+        }
+      },
+      "eligible": {"type": "noul", "instructions": "Is this purchase still eligible for return?"}
+    }
+  }
+]

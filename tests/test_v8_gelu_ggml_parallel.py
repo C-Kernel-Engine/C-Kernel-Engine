@@ -53,6 +53,25 @@ EXPORT uint64_t execute(float *data, size_t n) {
     ck_threadpool_profile_snapshot(pool, &profile);
     return profile.dispatch_count;
 }
+EXPORT void reference_geglu(const float *input, float *out, int rows, int dim) {
+    for (int t = 0; t < rows; ++t) {
+        const float *row = input + (size_t)t * dim * 2;
+        for (int d = 0; d < dim; ++d) {
+            const float gate = row[d], up = row[dim + d];
+            float value = gate;
+            gelu_ggml_native_inplace(&value, 1);
+            out[(size_t)t * dim + d] = gate <= -10.0f ? 0.0f : value * up;
+        }
+    }
+}
+EXPORT uint64_t execute_geglu(const float *input, float *out, int rows, int dim) {
+    ck_threadpool_t *pool = ck_threadpool_global();
+    ck_threadpool_profile_reset(pool);
+    geglu_forward_ggml_native(input, out, rows, dim);
+    ck_threadpool_profile_t profile;
+    ck_threadpool_profile_snapshot(pool, &profile);
+    return profile.dispatch_count;
+}
 typedef struct { float *data; size_t n; atomic_int bad; } outer_args;
 static void outer(int ith, int nth, void *opaque) {
     outer_args *args = opaque;
@@ -85,6 +104,9 @@ EXPORT int nested(float *data, size_t n) {
         cls.lib.reference.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
         cls.lib.execute.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
         cls.lib.execute.restype = ctypes.c_uint64
+        for name in ("reference_geglu", "execute_geglu"):
+            getattr(cls.lib, name).argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        cls.lib.execute_geglu.restype = ctypes.c_uint64
         cls.addClassCleanup(cls.lib.configure, 1)
 
     def test_bits_guards_tails_and_dispatch(self):
@@ -131,6 +153,29 @@ EXPORT int nested(float *data, size_t n) {
             np.testing.assert_array_equal(data.view(np.uint32), expected.view(np.uint32))
         finally:
             self.lib.backend(0)
+
+    def test_native_geglu_dispatch_and_compaction_match_legacy(self):
+        self.lib.configure(self.threads)
+        rng = np.random.default_rng(1223)
+        for rows, dim in ((1, 10240), (7, 1024), (17, 3977), (128, 10240)):
+            with self.subTest(rows=rows, dim=dim):
+                x = rng.uniform(-12, 12, (rows, 2 * dim)).astype(np.float32)
+                x[0, :7] = [-np.inf, -10.0, -0.0, 0.0, 10.0, np.inf, np.nan]
+                x[0, dim:dim+4] = [np.nan, -np.inf, -1.0, np.nan]
+                expected = np.empty((rows, dim), dtype=np.float32)
+                actual = np.empty_like(expected)
+                self.lib.reference_geglu(x.ctypes.data, expected.ctypes.data, rows, dim)
+                calls = self.lib.execute_geglu(x.ctypes.data, actual.ctypes.data, rows, dim)
+                expected_calls = int(self.threads > 1 and rows > 1 and rows * dim >= 65536)
+                self.assertEqual(calls, expected_calls)
+                self.assertEqual(actual.tobytes(), expected.tobytes())
+
+                for offset in (0, 1):
+                    a, b = x.ravel().copy(), x.ravel().copy()
+                    self.lib.reference_geglu(a.ctypes.data, a.ctypes.data + offset * 4, rows, dim)
+                    self.assertEqual(self.lib.execute_geglu(
+                        b.ctypes.data, b.ctypes.data + offset * 4, rows, dim), 0)
+                    self.assertEqual(a.tobytes(), b.tobytes())
 
     def test_nested_main_and_worker_callbacks_do_not_redispatch(self):
         code = r'''
