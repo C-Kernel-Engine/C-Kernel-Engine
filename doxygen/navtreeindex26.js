@@ -1,5 +1,7 @@
 var NAVTREEINDEX26 =
 {
+"structblock__q8__K.html#abb47e300e16fb14224979b2538edb966":[1,0,9,1],
+"structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc":[1,0,9,2],
 "structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176":[1,0,9,0],
 "structck__audio__conv1d__job.html":[1,0,12],
 "structck__audio__conv1d__job.html#a071e9c9d0a9f06bee83d76516f8ae88b":[1,0,12,13],
@@ -247,7 +249,5 @@ var NAVTREEINDEX26 =
 "structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,94,1],
 "structggml__init__params.html#abe8bc32cccaebad17a238bd3055eac68":[1,0,94,0],
 "swiglu__kernels_8c.html":[2,0,1,1,173],
-"swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,173,3],
-"swiglu__kernels_8c.html#a0bf1546bf3001e047de6a2e40461fdc2":[2,0,1,1,173,1],
-"swiglu__kernels_8c.html#a102617ea5d170076dc9e1d6ac167617c":[2,0,1,1,173,10]
+"swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,173,3]
 };
