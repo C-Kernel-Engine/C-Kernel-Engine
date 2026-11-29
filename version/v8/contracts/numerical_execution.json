@@ -1853,6 +1853,17 @@
       "position_transform": null,
       "description": "Constructs the periodic Hann window and FP32 cosine/sine tables consumed by the selected STFT provider."
     },
+    "audio_stft_periodic_hann_tables_fp64_phase_fp32_store": {
+      "operator_family": "audio_stft_tables",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "ascending_window_sample_then_ascending_frequency_sample_trigonometric_table"},
+      "rounding": {"mode": "rne", "points": ["weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Generate periodic Hann and trigonometric STFT tables. Round the reduced integer-cycle FP64 phase sine and cosine to FP32 at the table store."
+    },
     "audio_stft_centered_hann_precomputed_fp32": {
       "operator_family": "audio_stft",
       "status": "validated",

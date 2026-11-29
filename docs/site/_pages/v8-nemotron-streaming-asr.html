@@ -124,3 +124,25 @@ and RNNT stages remain open.</p>
 
 CK_NEMOTRON_ASR_CHECKPOINT=/path/to/nemotron CK_NEMOTRON_ASR_STACK_REFERENCE=/tmp/nemotron-stack.npz \
   python -m pytest -q -s tests/test_v8_nemotron_asr_conformer_stack.py</code></pre>
+<h2>Run the bounded WAV-to-text harness</h2>
+<p>The harness accepts mono 16 kHz PCM16 WAV. Generated C computes
+preemphasis, centered power spectra, Slaney log-mel features, subsampling,
+interleaved relative positions and the complete Conformer. The native
+RNNT greedy loop calls the generated predictor and joint entries.
+Python loads the bundle, schedules chunks and decodes the token IDs.</p>
+<pre><code>CK_NUM_THREADS=4 python -m version.v8.scripts.run_nemotron_asr_waveform \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav \
+  --build-dir /tmp/nemotron-native-build --lookahead 6</code></pre>
+<p>The harness bounds recordings to 30 seconds and validates PCM layout.
+It specializes a generated arena to the active chunk/cache geometry.
+Runtime startup includes C compilation and loading. This harness is an
+offline numerical acceptance path. Live microphone delivery, real-time
+latency and a production HTTP endpoint have separate acceptance gates.</p>
+<p>To produce an independent oracle for a released test recording, run
+the publisher reference capture with <code>--emit-acoustic</code>.
+Give the native tests the resulting <code>acoustic.npz</code> and the
+same recording and checkpoint.</p>
+<p>On Ryzen the 28-frame reference clip returned “Hello from CKE” with
+all 37 token and blank events matching PyTorch at lookaheads six and one.
+The 84-frame repeated phrase crossed the 70-frame history limit and
+matched all oracle events. Its largest encoder difference was 2.00e-6.</p>
