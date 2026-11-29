@@ -5496,6 +5496,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "broadcast_add_rows_checked": "broadcast_add_rows_checked",
     "indexed_pair_features_checked": "indexed_pair_features_checked",
     "indexed_cosine_rows_checked": "indexed_cosine_rows_checked",
+    "indexed_scaled_dot_rows_checked": "indexed_scaled_dot_rows_checked",
     "scalar_exp_clamped_checked": "scalar_exp_clamped_checked",
     "scalar_sigmoid_checked": "scalar_sigmoid_checked",
     "scale_vector_checked": "scale_vector_checked",
