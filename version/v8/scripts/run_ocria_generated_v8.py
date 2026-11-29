@@ -281,6 +281,7 @@ def run(bundle, image, threads, repeats, facts, oracle=None):
         rec = read_pinned(oracle/'rec_latin.onnx', LATIN_SHA256)
         options = ort.SessionOptions()
         options.intra_op_num_threads, options.inter_op_num_threads = threads, 1
+        options.add_session_config_entry('session.intra_op.allow_spinning', '0')
         sessions = [ort.InferenceSession(data, sess_options=options, providers=['CPUExecutionProvider'])
                     for data in (det, rec)]
         pair = tuple((lambda values, session=session: session.run(None, {'x': values}))
@@ -288,7 +289,8 @@ def run(bundle, image, threads, repeats, facts, oracle=None):
         reference = benchmark(pair, image, size, width, charset, repeats)
         same_boxes = reference['boxes'] == native['boxes']
         result['oracle'] = summary(reference)
-        result['oracle'].update({'onnxruntime_version': ort.__version__, 'detector_onnx_bytes': len(det),
+        result['oracle'].update({'onnxruntime_version': ort.__version__, 'worker_spinning': False,
+                                 'detector_onnx_bytes': len(det),
                                  'latin_onnx_bytes': len(rec)})
         result['comparison'] = {
             'detector_max_abs': float(np.max(np.abs(reference['heat'] - native['heat']))),

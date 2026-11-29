@@ -24,7 +24,8 @@ run with neither ONNX package nor the original model files. The default
 bundle has a 512x512 detector and 512-wide Latin crops; the importer checks
 geometry and the runner refuses inputs outside the built geometry. The
 ONNX Runtime comparison uses the same crop padding and image-side code, a
-separate detector heatmap and recognizer inference, and the CPU provider.
+separate detector heatmap and recognizer inference, and the CPU provider
+with idle intra-op spinning disabled.
 Each timing median is from nine warmed image-to-text executions; image I/O,
 decode, preprocessing, detector, all crops, recognition and text assembly are
 included. Build, library/session load and the first warm-up are excluded.
@@ -33,14 +34,14 @@ included. Build, library/session load and the first warm-up are excluded.
 
 | Physical cores | Receipt CKE / ORT (ms) | Cheque CKE / ORT (ms) |
 | ---: | ---: | ---: |
-| 1 | 201.52 / 21.08 | 131.08 / 14.59 |
-| 4 | 159.32 / 33.90 | 103.41 / 25.32 |
-| 8 | 152.40 / 36.20 | 98.98 / 29.93 |
+| 1 | 201.88 / 20.97 | 131.42 / 14.59 |
+| 4 | 159.09 / 12.22 | 104.10 / 8.88 |
+| 8 | 152.33 / 10.88 | 98.65 / 8.02 |
 
-At eight cores the recognizer was 139.59 ms for the receipt and 86.41 ms
-for the cheque, versus 22.58 and 17.32 ms in ONNX Runtime 1.31.1. The best
-measured ORT latency for this configuration was at one thread. Do not infer
-an ORT scaling limit from this two-image run. Both runtimes matched 8/8
+At eight cores the recognizer took 139.29 ms for the receipt and 85.94 ms
+for the cheque, versus 6.25 and 3.51 ms in ONNX Runtime 1.31.1. The
+receipt used 16 crops and 412 CTC steps; the cheque used 9 crops and 378
+steps. Both runtimes matched 8/8
 receipt facts and 4/4 cheque facts and returned identical strings, matching
 crop boxes and used CTC IDs. Both added an extra `:2` on the receipt date
 line. Detector maximum error was below 8.7e-7; maximum CTC confidence
@@ -57,8 +58,9 @@ import expands integer weights to FP32. Its two arena allocations reserve
 128,384,220 bytes outside the weight spans; those are explicit arena sizes,
 not RSS. ORT workspace and end-to-end process RSS were not measured.
 
-Next, profile the Latin convolutions and compare a native quantized provider
-with the same accuracy fixtures. That targets the measured recognition
-bottleneck while addressing the current weight expansion. Review workspace
-liveness separately instead of inferring memory savings from generated code
-size.
+The 512-wide recognizer calls 29 convolutions per crop. Its 16 pointwise
+convolutions account for 139.5 million of the 146.0 million nominal MACs per
+crop. This is a work count, not a measured cycle share. Profile those calls
+and compare a packed quantized pointwise provider next, preserving the
+existing accuracy fixtures. Review workspace liveness separately instead of
+inferring memory savings from generated code size.
