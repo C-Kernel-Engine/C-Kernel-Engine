@@ -1,5 +1,6 @@
 var NAVTREEINDEX21 =
 {
+"routed__softcapped__experts__checked_8c.html#a2b3f18d5770356ecbf1e8cb08691377b":[2,0,1,1,162,27],
 "routed__softcapped__experts__checked_8c.html#a341acfacf16dbf3ebd58b3b00076ca71":[2,0,1,1,162,43],
 "routed__softcapped__experts__checked_8c.html#a37bc165b431bb8b431fc6801ea12543f":[2,0,1,1,162,26],
 "routed__softcapped__experts__checked_8c.html#a51704e41030387bb52e3933ab076cf0b":[2,0,1,1,162,17],
@@ -248,6 +249,5 @@ var NAVTREEINDEX21 =
 "structCKFooterOffsets.html#a5a3df48e55198eeebcfba9453881de01":[1,0,41,2],
 "structCKFooterOffsets.html#a638f017bdaec7d988d89bf2692a48d6b":[1,0,41,10],
 "structCKFooterOffsets.html#a6e968314ca3082225d5fdbeda2c64343":[1,0,41,0],
-"structCKFooterOffsets.html#a8866b0a08fa2195bbb577d5e4a4e12dd":[1,0,41,3],
-"structCKFooterOffsets.html#a97bbf97af4ac45e5c16437af7842957b":[1,0,41,8]
+"structCKFooterOffsets.html#a8866b0a08fa2195bbb577d5e4a4e12dd":[1,0,41,3]
 };
