@@ -42,3 +42,19 @@ declared tolerance with maximum error 0.03125 in both comparisons.
 The same test command exercises this entry, including invalid-token
 recovery. It supplies the query and relative terms that a later
 attention entry will consume.</p>
+<h2>Prepare keys and values across two chunks</h2>
+<p>The generated entry keeps separate key and value convolution
+histories in its arena. Each call widens the BF16 projections, runs
+the checked causal residual convolution, rounds to BF16, and then
+produces head-major BF16 keys and values. The checked normalization
+provider clips the keys and RMS-normalizes the values. The published
+convolution weights retain FP32 storage.</p>
+<p>On two consecutive 19-token chunks, both convolution and norm
+stages matched PyTorch exactly when supplied the same inputs. The
+largest connected error across the final K/V arrays was 6.87e-5.
+A bad token preserved both histories and outputs. A synthetic
+two-row chunk exercises the history update when the chunk is
+shorter than the stored history.</p>
+<p>The prepared K/V arrays cover the latest chunk. Retaining
+attention-cache positions across calls and computing the full
+attention context remain separate milestones.</p>
