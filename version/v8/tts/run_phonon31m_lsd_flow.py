@@ -81,12 +81,16 @@ def invoke(run, arena, view, condition, noise, output):
     return view(output).copy()
 
 
-def render_latent(checkpoint, folder, condition, noise):
-    validate_inputs(condition, noise)
-    graph, config, schema = build_flow(len(condition))
+def compile_flow(checkpoint, folder, rows):
+    graph, config, schema = build_flow(rows)
     weights = load_flow_weights(checkpoint, schema)
     run, arena, view, _ = compile_checked_weight_graph(folder, graph, weights, schema, source_config=config)
-    return invoke(run, arena, view, condition, noise, "output")
+    return run, arena, view
+
+
+def render_latent(checkpoint, folder, condition, noise):
+    validate_inputs(condition, noise)
+    return invoke(*compile_flow(checkpoint, folder, len(condition)), condition, noise, "output")
 
 
 def render_waveform(checkpoint, folder, condition, noise):
