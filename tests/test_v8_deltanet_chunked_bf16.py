@@ -8,7 +8,7 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def native_chunk():
+def chunk_library():
     torch = pytest.importorskip("torch")
     if torch.backends.cpu.get_cpu_capability() not in {"AVX2", "AVX512"}:
         pytest.skip("the chunk-64 oracle requires an x86 PyTorch build with MKL")
@@ -21,8 +21,12 @@ def native_chunk():
     if not hasattr(math, "sgemm_") or not hasattr(math, "vsExp"):
         pytest.skip("the installed PyTorch CPU library does not expose the MKL symbols")
     os.environ.setdefault("CK_MKL_LIBRARY", str(cpu_math))
-    library = C.CDLL(str(library_path))
-    kernel = library.gated_deltanet_chunked_bf16_prefill_forward
+    return C.CDLL(str(library_path))
+
+
+@pytest.fixture(scope="module")
+def native_chunk(chunk_library):
+    kernel = chunk_library.gated_deltanet_chunked_bf16_prefill_forward
     array = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
     kernel.argtypes = [array] * 10 + [C.c_int] * 4 + [C.c_float]
     kernel.restype = None
@@ -33,7 +37,7 @@ def _bf16_l2_norm(tensor):
     return tensor * (tensor.square().sum(dim=-1, keepdim=True) + 1e-6).rsqrt()
 
 
-def _chunk64_pytorch_oracle(q, k, value, decay, beta, initial):
+def _chunk64_pytorch_oracle(q, k, value, decay, beta, initial, *, triangular=False):
     # Math contract from the Transformers 5.13.0 Qwen3.5 CPU fallback.
     # Later releases normalize Q/K in FP32 and use a triangular solver.
     import torch
@@ -56,13 +60,24 @@ def _chunk64_pytorch_oracle(q, k, value, decay, beta, initial):
     cumulative = decay.cumsum(dim=-1)
     pairwise_decay = (cumulative.unsqueeze(-1) - cumulative.unsqueeze(-2)).tril().exp().tril()
     key_beta = k * beta.unsqueeze(-1)
-    transform = -(key_beta @ k.transpose(-1, -2) * pairwise_decay).tril(-1)
-    for row in range(1, chunk):
-        coeff = transform[..., row, :row].clone()
-        transform[..., row, :row] = coeff + (coeff.unsqueeze(-1) * transform[..., :row, :row]).sum(-2)
-    transform = transform + torch.eye(chunk, dtype=q.dtype)
-    new_values = transform @ (value * beta.unsqueeze(-1))
-    cumulative_keys = transform @ (key_beta * cumulative.exp().unsqueeze(-1))
+    system = key_beta @ k.transpose(-1, -2) * pairwise_decay
+    value_beta = value * beta.unsqueeze(-1)
+    decayed_key = key_beta * cumulative.exp().unsqueeze(-1)
+    if triangular:
+        new_values = torch.linalg.solve_triangular(
+            system, value_beta, upper=False, unitriangular=True,
+        )
+        cumulative_keys = torch.linalg.solve_triangular(
+            system, decayed_key, upper=False, unitriangular=True,
+        )
+    else:
+        transform = -system.tril(-1)
+        for row in range(1, chunk):
+            coeff = transform[..., row, :row].clone()
+            transform[..., row, :row] = coeff + (coeff.unsqueeze(-1) * transform[..., :row, :row]).sum(-2)
+        transform = transform + torch.eye(chunk, dtype=q.dtype)
+        new_values = transform @ value_beta
+        cumulative_keys = transform @ decayed_key
 
     state = initial
     output = []
@@ -128,3 +143,47 @@ def test_chunked_prefill_matches_pytorch_state_and_output(native_chunk, rows, gr
             np.testing.assert_array_equal(state_input, array(initial))
         np.testing.assert_array_equal(output, array(expected))
         np.testing.assert_array_equal(state, array(expected_state))
+
+@pytest.mark.parametrize("rows", [26, 65, 129])
+@pytest.mark.parametrize("triangular", [False, True], ids=["fp32_beta", "bf16_beta_triangular"])
+def test_fp32_normalized_qk_and_beta(chunk_library, rows, triangular):
+    import torch
+
+    torch.set_num_threads(1)
+    rng = torch.Generator().manual_seed(1908 + rows)
+    groups, heads, width = 4, 8, 128
+    q, k, value = [
+        torch.randn(1, rows, count, width, generator=rng).bfloat16().float()
+        for count in (groups, groups, heads)
+    ]
+    def normalize(x):
+        return x * (x.square().sum(dim=-1, keepdim=True) + 1e-6).rsqrt()
+
+    q, k = normalize(q), normalize(k)
+    g = -torch.rand((1, rows, heads), generator=rng) * .4
+    beta = torch.randn(1, rows, heads, generator=rng).bfloat16().float()
+    initial = torch.randn(1, heads, width, width, generator=rng) * .01
+    operands = (q.repeat_interleave(heads // groups, dim=2),
+                k.repeat_interleave(heads // groups, dim=2), value, g)
+    sigmoid = beta.sigmoid().bfloat16().float() if triangular else beta.sigmoid()
+    expected, state = _chunk64_pytorch_oracle(*operands, sigmoid, initial, triangular=triangular)
+    rounded, _ = _chunk64_pytorch_oracle(
+        *operands, beta.sigmoid() if triangular else beta.sigmoid().bfloat16().float(),
+        initial, triangular=triangular,
+    )
+    assert (expected.float() - rounded.float()).abs().max().item() > 1e-4
+
+    name = "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward" if triangular else (
+        "gated_deltanet_chunked_fp32_qk_beta_prefill_forward"
+    )
+    kernel = getattr(chunk_library, name)
+    array = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
+    kernel.argtypes = [array] * 9 + [C.c_int] * 4
+    kernel.restype = None
+    workspace = np.empty(558080 // 4, dtype=np.float32)
+    observed = np.empty_like(value.numpy())
+    final = initial.numpy().copy()
+    kernel(q.numpy(), k.numpy(), value.numpy(), g.numpy(), beta.numpy(),
+           final, final, observed, workspace, rows, heads, groups, width)
+    np.testing.assert_allclose(observed, expected.float().numpy(), atol=1e-5, rtol=4e-3)
+    np.testing.assert_allclose(final, state.numpy(), atol=1e-6, rtol=2e-5)

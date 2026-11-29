@@ -19,7 +19,7 @@ def run(profile_path, payload, emit):
     from server.live import _render_with_chat_templates
     from server.session_v8 import SessionV8, SESSION_LIB_PATH
     from run_multimodal_bridge_v8 import (
-        _load_prebuilt_encoder_runtime, _planned_encoder_prefix_tokens,
+        _load_prebuilt_encoder_runtime, _planned_encoder_prefix_shape,
         _run_encoder, _load_encoder_lib, _resolved_symbol_library,
         _encode_prompt_segment, _segment_text_has_bos_prefix,
         _local_prefix_text_pos_for_policy, _vision_prefix_position_policy,
@@ -37,7 +37,7 @@ def run(profile_path, payload, emit):
         raise ValueError('unsupported visual position/state contract')
     _vision_prefix_decode_policy(enc_cfg)
     capacity = dec_cfg['context_length']
-    rows = _planned_encoder_prefix_tokens(encoder)
+    rows, encoder_width = _planned_encoder_prefix_shape(encoder)
     if type(capacity) is not int or capacity <= 0 or rows <= 0:
         raise ValueError('invalid generated capacity')
     template = (decdir/'chat_template.jinja').read_text()
@@ -60,6 +60,8 @@ def run(profile_path, payload, emit):
         width = model.ck_model_get_visual_prefix_width()
         if width <= 0 or not hasattr(model,'ck_model_forward_segments_grid_ex'):
             raise ValueError('missing visual session capability')
+        if encoder_width != width:
+            raise ValueError('planned encoder width does not match loaded decoder visual width')
         identities = {'session_library':sha(SESSION_LIB_PATH)}
         for lib,symbol,expected in [
             (model,'ck_model_forward_segments_grid_ex',decdir/'libmodel.so'),

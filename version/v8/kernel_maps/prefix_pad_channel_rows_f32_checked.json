@@ -1,0 +1,137 @@
+{
+  "id": "prefix_pad_channel_rows_f32_checked",
+  "op": "layout_transform",
+  "operation_interface": "layout.prefix_pad_channel_rows.fp32.v1",
+  "variant": "checked_fp32_copy",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "rows",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "prefix",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "P",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T+P",
+        "W+L+R"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "channels",
+    "row_count",
+    "prefix_count",
+    "width",
+    "left",
+    "right"
+  ],
+  "impl": {
+    "function": "prefix_pad_channel_rows_f32_checked",
+    "c_declaration": "int prefix_pad_channel_rows_f32_checked(const float *rows, const float *prefix, float *output, size_t channels, size_t row_count, size_t prefix_count, size_t width, size_t left, size_t right);",
+    "sources": [
+      "src/kernels/strided_unary_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "rows",
+        "source": "activation:rows",
+        "cast": "const float*",
+        "ports": [
+          "input:rows"
+        ]
+      },
+      {
+        "name": "prefix",
+        "source": "activation:prefix",
+        "cast": "const float*",
+        "ports": [
+          "input:prefix"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "channels",
+        "source": "dim:channels"
+      },
+      {
+        "name": "row_count",
+        "source": "dim:row_count"
+      },
+      {
+        "name": "prefix_count",
+        "source": "dim:prefix_count"
+      },
+      {
+        "name": "width",
+        "source": "dim:width"
+      },
+      {
+        "name": "left",
+        "source": "dim:left"
+      },
+      {
+        "name": "right",
+        "source": "dim:right"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_nemotron_asr_streaming_stem.py"
+    ]
+  }
+}
