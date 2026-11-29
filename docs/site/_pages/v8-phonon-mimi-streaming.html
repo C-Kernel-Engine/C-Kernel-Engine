@@ -23,8 +23,23 @@ projections, normalization, attention, exact GELU, and channel scaling.</p>
 <p>With two new frames and a nonzero history row, the 32 generated transformer
 rows matched PyTorch within 3.10e-6. A late-frame perturbation leaves earlier
 outputs bit-identical. An out-of-range key interval preserves the previous
-result. The connected test is a bounded window replay. Resident transformer
-state across calls and the SEANet waveform decoder need their own acceptance.</p>
+result. The connected test is a bounded window replay.</p>
 <pre><code>CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
   python -m pytest -q -s tests/test_v8_phonon31m_mimi_upsample.py \
     tests/test_v8_phonon31m_mimi_transformer.py</code></pre>
+<h2>Decode normalized latent rows</h2>
+<p>The fresh-state waveform harness accepts an FP32 NumPy array of shape
+<code>[frames, 32]</code>. One generated C entry denormalizes and projects it,
+upsamples, applies both Mimi transformer layers, then runs the complete
+SEANet waveform decoder. The CLI writes mono PCM16 at 24 kHz.
+Two supplied latent frames produced 3,840 samples. Before integer
+conversion, the largest waveform error against PyTorch was 1.21e-6.</p>
+<pre><code>python -m version.v8.tts.run_phonon31m_codec \
+  --checkpoint /path/to/phonon-31m-en --build-dir /path/to/codec-build \
+  --latents /path/to/normalized-latents.npy --wav /path/to/output.wav
+
+CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
+  python -m pytest -q -s tests/test_v8_phonon31m_seanet_waveform.py</code></pre>
+<p>These runs exercise a fresh codec state with supplied latent inputs.
+The text conditioner, native latent generation and state across PCM chunks
+remain separate.</p>
