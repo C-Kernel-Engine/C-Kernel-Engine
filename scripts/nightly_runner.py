@@ -2846,6 +2846,18 @@ MAKE_TARGETS = {
         "timeout_sec": 21600,
         "redact_output": True,
     },
+    "v8_host_ownership": {
+        "name": "v8 Python Host Ownership and Explicit Kernel References",
+        "category": "inference",
+        "target": "test-v8-host-ownership",
+        "timeout_sec": 120,
+    },
+    "v8_reverse_native": {
+        "name": "v8 Reverse DSL and Python-Free Component Replay",
+        "category": "inference",
+        "target": "test-v8-reverse-native",
+        "timeout_sec": 300,
+    },
     "v8_dsl_policy": {
         "name": "v8 DSL Zero-Hardcoding Policy",
         "category": "inference",
@@ -3093,6 +3105,8 @@ NIGHTLY_PROFILES = {
         "v8_qwen38_flash_contracts",
         "v8_multimodal_ocr_contracts",
         "v8_command_a_plus_nvfp4",
+        "v8_host_ownership",
+        "v8_reverse_native",
         "v8_dsl_policy",
         "v8_template_circuit_audit",
         "v8_architecture_contracts",
