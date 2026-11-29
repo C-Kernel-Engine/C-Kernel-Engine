@@ -420,6 +420,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ab058f3491df124f04213732b3ae76fce" id="r_ab058f3491df124f04213732b3ae76fce"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab058f3491df124f04213732b3ae76fce">gated_deltanet_autoregressive_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps)</td></tr>
 <tr class="memitem:a367698e9a4f5f8e2f93442b53d99ff6b" id="r_a367698e9a4f5f8e2f93442b53d99ff6b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a367698e9a4f5f8e2f93442b53d99ff6b">gated_deltanet_chunked_bf16_prefill_forward</a> (const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int num_heads, int group_count, int state_dim, float norm_eps)</td></tr>
 <tr class="memitem:a8e41d5cbbb272af05964aa52da3234ba" id="r_a8e41d5cbbb272af05964aa52da3234ba"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e41d5cbbb272af05964aa52da3234ba">gated_deltanet_chunked_fp32_qk_beta_prefill_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width)</td></tr>
+<tr class="memitem:ad36f9ea421724449edd2ce9a79190576" id="r_ad36f9ea421724449edd2ce9a79190576"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad36f9ea421724449edd2ce9a79190576">gated_deltanet_chunked_fp32_qk_triangular_prefill_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width)</td></tr>
 <tr class="memitem:a803959e1de4db14206e1b8fe09b5e3a1" id="r_a803959e1de4db14206e1b8fe09b5e3a1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a803959e1de4db14206e1b8fe09b5e3a1">gated_deltanet_llama_avx2_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int group_count, int state_dim, float norm_eps)</td></tr>
 <tr class="memitem:a47a99ff5f30a9e1964edb5627c91965c" id="r_a47a99ff5f30a9e1964edb5627c91965c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a47a99ff5f30a9e1964edb5627c91965c">gated_deltanet_llama_avx2_prefill_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int rows, int num_heads, int group_count, int state_dim, float norm_eps)</td></tr>
 <tr class="memitem:ab3e7921d991c947c1bd1b80739c99d22" id="r_ab3e7921d991c947c1bd1b80739c99d22"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab3e7921d991c947c1bd1b80739c99d22">gated_deltanet_llama_chunk64_head_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int rows, int num_heads, int group_count, int head, int state_dim)</td></tr>
@@ -21082,14 +21083,15 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00245">245</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  249</span>{</div>
-<div class="line"><span class="lineno">  250</span>    <a class="code hl_function" href="deltanet__chunked__bf16_8c.html#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a>(q, k, v, packed_qkv, g, beta, state_in, state_out,</div>
-<div class="line"><span class="lineno">  251</span>                                 out, workspace, rows, heads, groups, width, eps, <span class="keyword">true</span>);</div>
-<div class="line"><span class="lineno">  252</span>}</div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_acf9c40a266bb2051b834ae7a0a2f67ce"><div class="ttname"><a href="deltanet__chunked__bf16_8c.html#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a></div><div class="ttdeci">static void gated_deltanet_chunked_prefill(const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps, bool bf16_input_boundaries)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00164">deltanet_chunked_bf16.c:164</a></div></div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00278">278</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  282</span>{</div>
+<div class="line"><span class="lineno">  283</span>    <a class="code hl_function" href="deltanet__chunked__bf16_8c.html#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a>(q, k, v, packed_qkv, g, beta, state_in, state_out,</div>
+<div class="line"><span class="lineno">  284</span>                                 out, workspace, rows, heads, groups, width, eps, <a class="code hl_enumvalue" href="deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a>);</div>
+<div class="line"><span class="lineno">  285</span>}</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087"><div class="ttname"><a href="deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a></div><div class="ttdeci">@ BF16_QK_BETA_INVERSE</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00056">deltanet_chunked_bf16.c:56</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_ad2db869583537b64a1836f774e2d4936"><div class="ttname"><a href="deltanet__chunked__bf16_8c.html#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a></div><div class="ttdeci">static void gated_deltanet_chunked_prefill(const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps, chunk_profile profile)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00193">deltanet_chunked_bf16.c:193</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00056">BF16_QK_BETA_INVERSE</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -21167,13 +21169,99 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00254">254</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  258</span>{</div>
-<div class="line"><span class="lineno">  259</span>    <a class="code hl_function" href="deltanet__chunked__bf16_8c.html#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a>(q, k, v, NULL, g, beta, state_in, state_out,</div>
-<div class="line"><span class="lineno">  260</span>                                 out, workspace, rows, heads, groups, width, 0.0f, <span class="keyword">false</span>);</div>
-<div class="line"><span class="lineno">  261</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00287">287</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  291</span>{</div>
+<div class="line"><span class="lineno">  292</span>    <a class="code hl_function" href="deltanet__chunked__bf16_8c.html#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a>(q, k, v, NULL, g, beta, state_in, state_out,</div>
+<div class="line"><span class="lineno">  293</span>                                 out, workspace, rows, heads, groups, width, 0.0f, <a class="code hl_enumvalue" href="deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a>);</div>
+<div class="line"><span class="lineno">  294</span>}</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041"><div class="ttname"><a href="deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a></div><div class="ttdeci">@ FP32_QK_BETA_INVERSE</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00057">deltanet_chunked_bf16.c:57</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00057">FP32_QK_BETA_INVERSE</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
+
+</div>
+</div>
+<a id="ad36f9ea421724449edd2ce9a79190576" name="ad36f9ea421724449edd2ce9a79190576"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad36f9ea421724449edd2ce9a79190576">&#9670;&#160;</a></span>gated_deltanet_chunked_fp32_qk_triangular_prefill_forward()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void gated_deltanet_chunked_fp32_qk_triangular_prefill_forward </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>q</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>v</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>g</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>beta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>state_in</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>state_out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00296">296</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  300</span>{</div>
+<div class="line"><span class="lineno">  301</span>    <a class="code hl_function" href="deltanet__chunked__bf16_8c.html#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a>(q, k, v, NULL, g, beta, state_in, state_out,</div>
+<div class="line"><span class="lineno">  302</span>                                 out, workspace, rows, heads, groups, width, 0.0f, <a class="code hl_enumvalue" href="deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a>);</div>
+<div class="line"><span class="lineno">  303</span>}</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14"><div class="ttname"><a href="deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a></div><div class="ttdeci">@ FP32_QK_BF16_BETA_SOLVE</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00058">deltanet_chunked_bf16.c:58</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00058">FP32_QK_BF16_BETA_SOLVE</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -49108,7 +49196,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="recurrent__qk__norm__kernels_8c_source.html#l00396">recurrent_pytorch_bf16_l2_rows()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>

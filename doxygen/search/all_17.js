@@ -4,7 +4,7 @@ var searchData=
   ['tanh_5fstrided_5ff32_5fchecked_1',['tanh_strided_f32_checked',['../ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496',1,'tanh_strided_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t columns):&#160;strided_unary_checked.c'],['../strided__unary__checked_8c.html#ab48429adec8e00c200e6545217fa4496',1,'tanh_strided_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t columns):&#160;strided_unary_checked.c']]],
   ['temperature_2',['temperature',['../structCKSessionGenerateRequestV8.html#aae79740b1fecc0445423d59cf5549021',1,'CKSessionGenerateRequestV8::temperature'],['../structck__guided__flow__request.html#a671b2df880406dc2bdac9e0cbadb2a44',1,'ck_guided_flow_request::temperature']]],
   ['temporal_3',['TEMPORAL',['../deltanet__chunked__bf16_8c.html#aa33e26242f7470c2921c872217dea591a595a759e93543e08875d64f4dbf08e9c',1,'deltanet_chunked_bf16.c']]],
-  ['temporal_5ftransform_4',['temporal_transform',['../deltanet__chunked__bf16_8c.html#aa5acd4f6a110ad84be44123231f948e7',1,'deltanet_chunked_bf16.c']]],
+  ['temporal_5ftransform_4',['temporal_transform',['../deltanet__chunked__bf16_8c.html#a36928ecee53cae541ea63e64ce5d1fa1',1,'deltanet_chunked_bf16.c']]],
   ['test_20list_5',['Test List',['../test.html',1,'']]],
   ['test_5ftokenizer_2ec_6',['test_tokenizer.c',['../test__tokenizer_8c.html',1,'']]],
   ['testing_7',['.* TESTING',['../mega__fused__attention__prefill_8c.html#autotoc_md35',1,'']]],

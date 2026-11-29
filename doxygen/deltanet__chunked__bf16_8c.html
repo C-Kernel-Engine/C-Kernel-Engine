@@ -145,6 +145,7 @@ Macros</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
 <tr class="memitem:a23f2c08b682d06e161d96ed87efeb747" id="r_a23f2c08b682d06e161d96ed87efeb747"><td class="memItemLeft" align="right" valign="top">typedef void(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a23f2c08b682d06e161d96ed87efeb747">sgemm_fn</a>) (const char *, const char *, const int *, const int *, const int *, const float *, const float *, const int *, const float *, const int *, const float *, float *, const int *)</td></tr>
+<tr class="memitem:a53354dd57531d8f38815fb8d67e2a7a1" id="r_a53354dd57531d8f38815fb8d67e2a7a1"><td class="memItemLeft" align="right" valign="top">typedef void(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a53354dd57531d8f38815fb8d67e2a7a1">strsm_fn</a>) (const char *, const char *, const char *, const char *, const int *, const int *, const float *, const float *, const int *, float *, const int *)</td></tr>
 <tr class="memitem:a951fd0587b3300c95e2782320da293c4" id="r_a951fd0587b3300c95e2782320da293c4"><td class="memItemLeft" align="right" valign="top">typedef void(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a951fd0587b3300c95e2782320da293c4">vsexp_fn</a>) (int, const float *, float *)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
@@ -156,23 +157,30 @@ Enumerations</h2></td></tr>
 , <a class="el" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> = 128
 , <a class="el" href="#a8bab789864f9a04069b0e6dc0be0c5aca1d20a1221a789adf82ff0e890a403210">MATRIX</a> = CHUNK * HEAD_WIDTH
  }</td></tr>
+<tr class="memitem:a80eb70ce5804f154c3dd1e6b560f0c8e" id="r_a80eb70ce5804f154c3dd1e6b560f0c8e"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8e">chunk_profile</a> { <a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a>
+, <a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a>
+, <a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a>
+ }</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a0ed9a5d023e6de604ec1bce9a0ac2704" id="r_a0ed9a5d023e6de604ec1bce9a0ac2704"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0ed9a5d023e6de604ec1bce9a0ac2704">apply_chunk</a> (chunk_workspace *w, float *state)</td></tr>
+<tr class="memitem:a3b146ec1996c610ace569ee74559ffdb" id="r_a3b146ec1996c610ace569ee74559ffdb"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3b146ec1996c610ace569ee74559ffdb">apply_chunk</a> (chunk_workspace *w, float *state, bool solve)</td></tr>
 <tr class="memitem:ad48324f76b990a2e35b9967c47ef232e" id="r_ad48324f76b990a2e35b9967c47ef232e"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a> (float x)</td></tr>
 <tr class="memitem:a6d9bd807651e55aea4d12b7a5f01731e" id="r_a6d9bd807651e55aea4d12b7a5f01731e"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6d9bd807651e55aea4d12b7a5f01731e">bind_math</a> (void)</td></tr>
 <tr class="memitem:a61ee6f715d30d28aee8775aca34ba9a3" id="r_a61ee6f715d30d28aee8775aca34ba9a3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a61ee6f715d30d28aee8775aca34ba9a3">gated_deltanet_chunked_bf16_prefill_forward</a> (const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps)</td></tr>
 <tr class="memitem:a8e41d5cbbb272af05964aa52da3234ba" id="r_a8e41d5cbbb272af05964aa52da3234ba"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e41d5cbbb272af05964aa52da3234ba">gated_deltanet_chunked_fp32_qk_beta_prefill_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width)</td></tr>
-<tr class="memitem:acf9c40a266bb2051b834ae7a0a2f67ce" id="r_acf9c40a266bb2051b834ae7a0a2f67ce"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a> (const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps, bool bf16_input_boundaries)</td></tr>
+<tr class="memitem:ad36f9ea421724449edd2ce9a79190576" id="r_ad36f9ea421724449edd2ce9a79190576"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad36f9ea421724449edd2ce9a79190576">gated_deltanet_chunked_fp32_qk_triangular_prefill_forward</a> (const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width)</td></tr>
+<tr class="memitem:ad2db869583537b64a1836f774e2d4936" id="r_ad2db869583537b64a1836f774e2d4936"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a> (const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps, <a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8e">chunk_profile</a> profile)</td></tr>
 <tr class="memitem:a5633679eb79f2e0ee8a4dfec73bd67de" id="r_a5633679eb79f2e0ee8a4dfec73bd67de"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a> (int rows, int columns, int depth, const float *a, const float *b, int transpose_a, int transpose_b, float *c)</td></tr>
 <tr class="memitem:a052dd0276f2ffddde0695cafe76531c3" id="r_a052dd0276f2ffddde0695cafe76531c3"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a052dd0276f2ffddde0695cafe76531c3">reduce_previous_rows</a> (const float *matrix, int row, int column)</td></tr>
-<tr class="memitem:aa5acd4f6a110ad84be44123231f948e7" id="r_aa5acd4f6a110ad84be44123231f948e7"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa5acd4f6a110ad84be44123231f948e7">temporal_transform</a> (chunk_workspace *w)</td></tr>
+<tr class="memitem:a4f847d3e0cda8948c0071ca6ea7a814a" id="r_a4f847d3e0cda8948c0071ca6ea7a814a"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4f847d3e0cda8948c0071ca6ea7a814a">solve_lower_unit</a> (const float *matrix, const float *rhs, float *result)</td></tr>
+<tr class="memitem:a36928ecee53cae541ea63e64ce5d1fa1" id="r_a36928ecee53cae541ea63e64ce5d1fa1"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a36928ecee53cae541ea63e64ce5d1fa1">temporal_transform</a> (chunk_workspace *w, bool inverse)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
 <tr class="memitem:a6f5935e54fbf6c123bb60d4055babcf3" id="r_a6f5935e54fbf6c123bb60d4055babcf3"><td class="memItemLeft" align="right" valign="top">static pthread_once_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6f5935e54fbf6c123bb60d4055babcf3">bind_once</a> = PTHREAD_ONCE_INIT</td></tr>
 <tr class="memitem:a59b67675e048b6e93272bb4328efbf66" id="r_a59b67675e048b6e93272bb4328efbf66"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#a23f2c08b682d06e161d96ed87efeb747">sgemm_fn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a></td></tr>
+<tr class="memitem:a0706285465e1c3ef250aaa92859635e4" id="r_a0706285465e1c3ef250aaa92859635e4"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#a53354dd57531d8f38815fb8d67e2a7a1">strsm_fn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0706285465e1c3ef250aaa92859635e4">strsm</a></td></tr>
 <tr class="memitem:a1fa72e6a19202f986c8ed7f84b719f0e" id="r_a1fa72e6a19202f986c8ed7f84b719f0e"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#a951fd0587b3300c95e2782320da293c4">vsexp_fn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a></td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
@@ -209,6 +217,22 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a53354dd57531d8f38815fb8d67e2a7a1" name="a53354dd57531d8f38815fb8d67e2a7a1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a53354dd57531d8f38815fb8d67e2a7a1">&#9670;&#160;</a></span>strsm_fn</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">typedef void(* strsm_fn) (const char *, const char *, const char *, const char *, const int *, const int *, const float *, const float *, const int *, float *, const int *)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00045">45</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+
+</div>
+</div>
 <a id="a951fd0587b3300c95e2782320da293c4" name="a951fd0587b3300c95e2782320da293c4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a951fd0587b3300c95e2782320da293c4">&#9670;&#160;</a></span>vsexp_fn</h2>
 
@@ -221,7 +245,7 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00045">45</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00048">48</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
 
 </div>
 </div>
@@ -274,9 +298,39 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 </div>
 </div>
+<a id="a80eb70ce5804f154c3dd1e6b560f0c8e" name="a80eb70ce5804f154c3dd1e6b560f0c8e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a80eb70ce5804f154c3dd1e6b560f0c8e">&#9670;&#160;</a></span>chunk_profile</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum <a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8e">chunk_profile</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087" name="a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087"></a>BF16_QK_BETA_INVERSE&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041" name="a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041"></a>FP32_QK_BETA_INVERSE&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14" name="a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14"></a>FP32_QK_BF16_BETA_SOLVE&#160;</td><td class="fielddoc"></td></tr>
+</table>
+
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00055">55</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   55</span>             {</div>
+<div class="line"><span class="lineno">   56</span>    <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a>,</div>
+<div class="line"><span class="lineno">   57</span>    <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a>,</div>
+<div class="line"><span class="lineno">   58</span>    <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a>,</div>
+<div class="line"><span class="lineno">   59</span>} <a class="code hl_enumeration" href="#a80eb70ce5804f154c3dd1e6b560f0c8e">chunk_profile</a>;</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8e"><div class="ttname"><a href="#a80eb70ce5804f154c3dd1e6b560f0c8e">chunk_profile</a></div><div class="ttdeci">chunk_profile</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00055">deltanet_chunked_bf16.c:55</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041"><div class="ttname"><a href="#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a></div><div class="ttdeci">@ FP32_QK_BETA_INVERSE</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00057">deltanet_chunked_bf16.c:57</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087"><div class="ttname"><a href="#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a></div><div class="ttdeci">@ BF16_QK_BETA_INVERSE</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00056">deltanet_chunked_bf16.c:56</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14"><div class="ttname"><a href="#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a></div><div class="ttdeci">@ FP32_QK_BF16_BETA_SOLVE</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00058">deltanet_chunked_bf16.c:58</a></div></div>
+</div><!-- fragment -->
+</div>
+</div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="a0ed9a5d023e6de604ec1bce9a0ac2704" name="a0ed9a5d023e6de604ec1bce9a0ac2704"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0ed9a5d023e6de604ec1bce9a0ac2704">&#9670;&#160;</a></span>apply_chunk()</h2>
+<a id="a3b146ec1996c610ace569ee74559ffdb" name="a3b146ec1996c610ace569ee74559ffdb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3b146ec1996c610ace569ee74559ffdb">&#9670;&#160;</a></span>apply_chunk()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -292,7 +346,12 @@ Variables</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>state</em></span>&#160;)</td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>state</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>solve</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -302,39 +361,45 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00136">136</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  137</span>{</div>
-<div class="line"><span class="lineno">  138</span>    <a class="code hl_function" href="#aa5acd4f6a110ad84be44123231f948e7">temporal_transform</a>(w);</div>
-<div class="line"><span class="lineno">  139</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
-<div class="line"><span class="lineno">  140</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>; ++d) {</div>
-<div class="line"><span class="lineno">  141</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> at = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> + d;</div>
-<div class="line"><span class="lineno">  142</span>            w-&gt;weighted_key[at] = w-&gt;key_beta[at] * w-&gt;gate_exp[row];</div>
-<div class="line"><span class="lineno">  143</span>            w-&gt;weighted_query[at] = w-&gt;query[at] * w-&gt;gate_exp[row];</div>
-<div class="line"><span class="lineno">  144</span>            w-&gt;final_key[at] = w-&gt;key[at] * w-&gt;final_exp[row];</div>
-<div class="line"><span class="lineno">  145</span>        }</div>
-<div class="line"><span class="lineno">  146</span>    }</div>
-<div class="line"><span class="lineno">  147</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;transform, w-&gt;value_beta, 0, 0, w-&gt;value);</div>
-<div class="line"><span class="lineno">  148</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;transform, w-&gt;weighted_key, 0, 0, w-&gt;cumulative_key);</div>
-<div class="line"><span class="lineno">  149</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;cumulative_key, state, 0, 0, w-&gt;previous_value);</div>
-<div class="line"><span class="lineno">  150</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca1d20a1221a789adf82ff0e890a403210">MATRIX</a>; ++i)</div>
-<div class="line"><span class="lineno">  151</span>        w-&gt;value_new[i] = w-&gt;value[i] - w-&gt;previous_value[i];</div>
-<div class="line"><span class="lineno">  152</span> </div>
-<div class="line"><span class="lineno">  153</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;weighted_query, state, 0, 0, w-&gt;history);</div>
-<div class="line"><span class="lineno">  154</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;query, w-&gt;key, 0, 1, w-&gt;query_key);</div>
-<div class="line"><span class="lineno">  155</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591a595a759e93543e08875d64f4dbf08e9c">TEMPORAL</a>; ++i)</div>
-<div class="line"><span class="lineno">  156</span>        w-&gt;query_key[i] *= w-&gt;decay[i];</div>
-<div class="line"><span class="lineno">  157</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;query_key, w-&gt;value_new, 0, 0, w-&gt;local);</div>
-<div class="line"><span class="lineno">  158</span> </div>
-<div class="line"><span class="lineno">  159</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;final_key, w-&gt;value_new, 1, 0, w-&gt;update);</div>
-<div class="line"><span class="lineno">  160</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a>; ++i)</div>
-<div class="line"><span class="lineno">  161</span>        state[i] = state[i] * w-&gt;gate_exp[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> - 1] + w-&gt;update[i];</div>
-<div class="line"><span class="lineno">  162</span>}</div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a5633679eb79f2e0ee8a4dfec73bd67de"><div class="ttname"><a href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a></div><div class="ttdeci">static void matmul(int rows, int columns, int depth, const float *a, const float *b, int transpose_a, int transpose_b, float *c)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00061">deltanet_chunked_bf16.c:61</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_aa5acd4f6a110ad84be44123231f948e7"><div class="ttname"><a href="#aa5acd4f6a110ad84be44123231f948e7">temporal_transform</a></div><div class="ttdeci">static void temporal_transform(chunk_workspace *w)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00105">deltanet_chunked_bf16.c:105</a></div></div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00160">160</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  161</span>{</div>
+<div class="line"><span class="lineno">  162</span>    <a class="code hl_function" href="#a36928ecee53cae541ea63e64ce5d1fa1">temporal_transform</a>(w, !solve);</div>
+<div class="line"><span class="lineno">  163</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
+<div class="line"><span class="lineno">  164</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>; ++d) {</div>
+<div class="line"><span class="lineno">  165</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> at = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> + d;</div>
+<div class="line"><span class="lineno">  166</span>            w-&gt;weighted_key[at] = w-&gt;key_beta[at] * w-&gt;gate_exp[row];</div>
+<div class="line"><span class="lineno">  167</span>            w-&gt;weighted_query[at] = w-&gt;query[at] * w-&gt;gate_exp[row];</div>
+<div class="line"><span class="lineno">  168</span>            w-&gt;final_key[at] = w-&gt;key[at] * w-&gt;final_exp[row];</div>
+<div class="line"><span class="lineno">  169</span>        }</div>
+<div class="line"><span class="lineno">  170</span>    }</div>
+<div class="line"><span class="lineno">  171</span>    <span class="keywordflow">if</span> (solve) {</div>
+<div class="line"><span class="lineno">  172</span>        <a class="code hl_function" href="#a4f847d3e0cda8948c0071ca6ea7a814a">solve_lower_unit</a>(w-&gt;transform, w-&gt;value_beta, w-&gt;value);</div>
+<div class="line"><span class="lineno">  173</span>        <a class="code hl_function" href="#a4f847d3e0cda8948c0071ca6ea7a814a">solve_lower_unit</a>(w-&gt;transform, w-&gt;weighted_key, w-&gt;cumulative_key);</div>
+<div class="line"><span class="lineno">  174</span>    } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  175</span>        <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;transform, w-&gt;value_beta, 0, 0, w-&gt;value);</div>
+<div class="line"><span class="lineno">  176</span>        <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;transform, w-&gt;weighted_key, 0, 0, w-&gt;cumulative_key);</div>
+<div class="line"><span class="lineno">  177</span>    }</div>
+<div class="line"><span class="lineno">  178</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;cumulative_key, state, 0, 0, w-&gt;previous_value);</div>
+<div class="line"><span class="lineno">  179</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca1d20a1221a789adf82ff0e890a403210">MATRIX</a>; ++i)</div>
+<div class="line"><span class="lineno">  180</span>        w-&gt;value_new[i] = w-&gt;value[i] - w-&gt;previous_value[i];</div>
+<div class="line"><span class="lineno">  181</span> </div>
+<div class="line"><span class="lineno">  182</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;weighted_query, state, 0, 0, w-&gt;history);</div>
+<div class="line"><span class="lineno">  183</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;query, w-&gt;key, 0, 1, w-&gt;query_key);</div>
+<div class="line"><span class="lineno">  184</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591a595a759e93543e08875d64f4dbf08e9c">TEMPORAL</a>; ++i)</div>
+<div class="line"><span class="lineno">  185</span>        w-&gt;query_key[i] *= w-&gt;decay[i];</div>
+<div class="line"><span class="lineno">  186</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;query_key, w-&gt;value_new, 0, 0, w-&gt;local);</div>
+<div class="line"><span class="lineno">  187</span> </div>
+<div class="line"><span class="lineno">  188</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;final_key, w-&gt;value_new, 1, 0, w-&gt;update);</div>
+<div class="line"><span class="lineno">  189</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a>; ++i)</div>
+<div class="line"><span class="lineno">  190</span>        state[i] = state[i] * w-&gt;gate_exp[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> - 1] + w-&gt;update[i];</div>
+<div class="line"><span class="lineno">  191</span>}</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a36928ecee53cae541ea63e64ce5d1fa1"><div class="ttname"><a href="#a36928ecee53cae541ea63e64ce5d1fa1">temporal_transform</a></div><div class="ttdeci">static void temporal_transform(chunk_workspace *w, bool inverse)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00116">deltanet_chunked_bf16.c:116</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a4f847d3e0cda8948c0071ca6ea7a814a"><div class="ttname"><a href="#a4f847d3e0cda8948c0071ca6ea7a814a">solve_lower_unit</a></div><div class="ttdeci">static void solve_lower_unit(const float *matrix, const float *rhs, float *result)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00149">deltanet_chunked_bf16.c:149</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a5633679eb79f2e0ee8a4dfec73bd67de"><div class="ttname"><a href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a></div><div class="ttdeci">static void matmul(int rows, int columns, int depth, const float *a, const float *b, int transpose_a, int transpose_b, float *c)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00072">deltanet_chunked_bf16.c:72</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">matmul()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">MATRIX</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">STATE</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">TEMPORAL</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00105">temporal_transform()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00072">matmul()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">MATRIX</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00149">solve_lower_unit()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">STATE</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">TEMPORAL</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00116">temporal_transform()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -361,16 +426,16 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00074">74</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   75</span>{</div>
-<div class="line"><span class="lineno">   76</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x));</div>
-<div class="line"><span class="lineno">   77</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00085">85</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   86</span>{</div>
+<div class="line"><span class="lineno">   87</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x));</div>
+<div class="line"><span class="lineno">   88</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
 <div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -397,24 +462,27 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">51</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   52</span>{</div>
-<div class="line"><span class="lineno">   53</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *library = getenv(<span class="stringliteral">&quot;CK_MKL_LIBRARY&quot;</span>);</div>
-<div class="line"><span class="lineno">   54</span>    <span class="keywordtype">void</span> *handle = library &amp;&amp; *library ? dlopen(library, RTLD_NOW | RTLD_LOCAL) : <a class="code hl_define" href="attention__kernels_8c.html#a58d13c5dcabbb85848fa97b446086247">RTLD_DEFAULT</a>;</div>
-<div class="line"><span class="lineno">   55</span>    <span class="keywordflow">if</span> (!handle &amp;&amp; library &amp;&amp; *library)</div>
-<div class="line"><span class="lineno">   56</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   57</span>    <a class="code hl_variable" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a> = (<a class="code hl_typedef" href="#a23f2c08b682d06e161d96ed87efeb747">sgemm_fn</a>)dlsym(handle, <span class="stringliteral">&quot;sgemm_&quot;</span>);</div>
-<div class="line"><span class="lineno">   58</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a> = (<a class="code hl_typedef" href="#a951fd0587b3300c95e2782320da293c4">vsexp_fn</a>)dlsym(handle, <span class="stringliteral">&quot;vsExp&quot;</span>);</div>
-<div class="line"><span class="lineno">   59</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">61</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   62</span>{</div>
+<div class="line"><span class="lineno">   63</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *library = getenv(<span class="stringliteral">&quot;CK_MKL_LIBRARY&quot;</span>);</div>
+<div class="line"><span class="lineno">   64</span>    <span class="keywordtype">void</span> *handle = library &amp;&amp; *library ? dlopen(library, RTLD_NOW | RTLD_LOCAL) : <a class="code hl_define" href="attention__kernels_8c.html#a58d13c5dcabbb85848fa97b446086247">RTLD_DEFAULT</a>;</div>
+<div class="line"><span class="lineno">   65</span>    <span class="keywordflow">if</span> (!handle &amp;&amp; library &amp;&amp; *library)</div>
+<div class="line"><span class="lineno">   66</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   67</span>    <a class="code hl_variable" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a> = (<a class="code hl_typedef" href="#a23f2c08b682d06e161d96ed87efeb747">sgemm_fn</a>)dlsym(handle, <span class="stringliteral">&quot;sgemm_&quot;</span>);</div>
+<div class="line"><span class="lineno">   68</span>    <a class="code hl_variable" href="#a0706285465e1c3ef250aaa92859635e4">strsm</a> = (<a class="code hl_typedef" href="#a53354dd57531d8f38815fb8d67e2a7a1">strsm_fn</a>)dlsym(handle, <span class="stringliteral">&quot;strsm_&quot;</span>);</div>
+<div class="line"><span class="lineno">   69</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a> = (<a class="code hl_typedef" href="#a951fd0587b3300c95e2782320da293c4">vsexp_fn</a>)dlsym(handle, <span class="stringliteral">&quot;vsExp&quot;</span>);</div>
+<div class="line"><span class="lineno">   70</span>}</div>
 <div class="ttc" id="aattention__kernels_8c_html_a58d13c5dcabbb85848fa97b446086247"><div class="ttname"><a href="attention__kernels_8c.html#a58d13c5dcabbb85848fa97b446086247">RTLD_DEFAULT</a></div><div class="ttdeci">#define RTLD_DEFAULT</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l00032">attention_kernels.c:32</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a1fa72e6a19202f986c8ed7f84b719f0e"><div class="ttname"><a href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a></div><div class="ttdeci">static vsexp_fn vsexp</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00049">deltanet_chunked_bf16.c:49</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a0706285465e1c3ef250aaa92859635e4"><div class="ttname"><a href="#a0706285465e1c3ef250aaa92859635e4">strsm</a></div><div class="ttdeci">static strsm_fn strsm</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00052">deltanet_chunked_bf16.c:52</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a1fa72e6a19202f986c8ed7f84b719f0e"><div class="ttname"><a href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a></div><div class="ttdeci">static vsexp_fn vsexp</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00053">deltanet_chunked_bf16.c:53</a></div></div>
 <div class="ttc" id="adeltanet__chunked__bf16_8c_html_a23f2c08b682d06e161d96ed87efeb747"><div class="ttname"><a href="#a23f2c08b682d06e161d96ed87efeb747">sgemm_fn</a></div><div class="ttdeci">void(* sgemm_fn)(const char *, const char *, const int *, const int *, const int *, const float *, const float *, const int *, const float *, const int *, const float *, float *, const int *)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00041">deltanet_chunked_bf16.c:41</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a59b67675e048b6e93272bb4328efbf66"><div class="ttname"><a href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a></div><div class="ttdeci">static sgemm_fn sgemm</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00048">deltanet_chunked_bf16.c:48</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a951fd0587b3300c95e2782320da293c4"><div class="ttname"><a href="#a951fd0587b3300c95e2782320da293c4">vsexp_fn</a></div><div class="ttdeci">void(* vsexp_fn)(int, const float *, float *)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00045">deltanet_chunked_bf16.c:45</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a53354dd57531d8f38815fb8d67e2a7a1"><div class="ttname"><a href="#a53354dd57531d8f38815fb8d67e2a7a1">strsm_fn</a></div><div class="ttdeci">void(* strsm_fn)(const char *, const char *, const char *, const char *, const int *, const int *, const float *, const float *, const int *, float *, const int *)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00045">deltanet_chunked_bf16.c:45</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a59b67675e048b6e93272bb4328efbf66"><div class="ttname"><a href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a></div><div class="ttdeci">static sgemm_fn sgemm</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00051">deltanet_chunked_bf16.c:51</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a951fd0587b3300c95e2782320da293c4"><div class="ttname"><a href="#a951fd0587b3300c95e2782320da293c4">vsexp_fn</a></div><div class="ttdeci">void(* vsexp_fn)(int, const float *, float *)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00048">deltanet_chunked_bf16.c:48</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l00032">RTLD_DEFAULT</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00048">sgemm</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00049">vsexp</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l00032">RTLD_DEFAULT</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">sgemm</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00052">strsm</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00053">vsexp</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -502,14 +570,14 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00245">245</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  249</span>{</div>
-<div class="line"><span class="lineno">  250</span>    <a class="code hl_function" href="#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a>(q, k, v, packed_qkv, g, beta, state_in, state_out,</div>
-<div class="line"><span class="lineno">  251</span>                                 out, workspace, rows, heads, groups, width, eps, <span class="keyword">true</span>);</div>
-<div class="line"><span class="lineno">  252</span>}</div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_acf9c40a266bb2051b834ae7a0a2f67ce"><div class="ttname"><a href="#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a></div><div class="ttdeci">static void gated_deltanet_chunked_prefill(const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps, bool bf16_input_boundaries)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00164">deltanet_chunked_bf16.c:164</a></div></div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00278">278</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  282</span>{</div>
+<div class="line"><span class="lineno">  283</span>    <a class="code hl_function" href="#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a>(q, k, v, packed_qkv, g, beta, state_in, state_out,</div>
+<div class="line"><span class="lineno">  284</span>                                 out, workspace, rows, heads, groups, width, eps, <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a>);</div>
+<div class="line"><span class="lineno">  285</span>}</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_ad2db869583537b64a1836f774e2d4936"><div class="ttname"><a href="#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a></div><div class="ttdeci">static void gated_deltanet_chunked_prefill(const float *q, const float *k, const float *v, const float *packed_qkv, const float *g, const float *beta, const float *state_in, float *state_out, float *out, void *workspace, int rows, int heads, int groups, int width, float eps, chunk_profile profile)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00193">deltanet_chunked_bf16.c:193</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00056">BF16_QK_BETA_INVERSE</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -587,18 +655,102 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00254">254</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  258</span>{</div>
-<div class="line"><span class="lineno">  259</span>    <a class="code hl_function" href="#acf9c40a266bb2051b834ae7a0a2f67ce">gated_deltanet_chunked_prefill</a>(q, k, v, NULL, g, beta, state_in, state_out,</div>
-<div class="line"><span class="lineno">  260</span>                                 out, workspace, rows, heads, groups, width, 0.0f, <span class="keyword">false</span>);</div>
-<div class="line"><span class="lineno">  261</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00287">287</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  291</span>{</div>
+<div class="line"><span class="lineno">  292</span>    <a class="code hl_function" href="#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a>(q, k, v, NULL, g, beta, state_in, state_out,</div>
+<div class="line"><span class="lineno">  293</span>                                 out, workspace, rows, heads, groups, width, 0.0f, <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a>);</div>
+<div class="line"><span class="lineno">  294</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00057">FP32_QK_BETA_INVERSE</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
-<a id="acf9c40a266bb2051b834ae7a0a2f67ce" name="acf9c40a266bb2051b834ae7a0a2f67ce"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acf9c40a266bb2051b834ae7a0a2f67ce">&#9670;&#160;</a></span>gated_deltanet_chunked_prefill()</h2>
+<a id="ad36f9ea421724449edd2ce9a79190576" name="ad36f9ea421724449edd2ce9a79190576"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad36f9ea421724449edd2ce9a79190576">&#9670;&#160;</a></span>gated_deltanet_chunked_fp32_qk_triangular_prefill_forward()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void gated_deltanet_chunked_fp32_qk_triangular_prefill_forward </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>q</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>v</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>g</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>beta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>state_in</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>state_out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00296">296</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  300</span>{</div>
+<div class="line"><span class="lineno">  301</span>    <a class="code hl_function" href="#ad2db869583537b64a1836f774e2d4936">gated_deltanet_chunked_prefill</a>(q, k, v, NULL, g, beta, state_in, state_out,</div>
+<div class="line"><span class="lineno">  302</span>                                 out, workspace, rows, heads, groups, width, 0.0f, <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a>);</div>
+<div class="line"><span class="lineno">  303</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00058">FP32_QK_BF16_BETA_SOLVE</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
+
+</div>
+</div>
+<a id="ad2db869583537b64a1836f774e2d4936" name="ad2db869583537b64a1836f774e2d4936"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad2db869583537b64a1836f774e2d4936">&#9670;&#160;</a></span>gated_deltanet_chunked_prefill()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -684,7 +836,7 @@ Variables</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>bf16_input_boundaries</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="#a80eb70ce5804f154c3dd1e6b560f0c8e">chunk_profile</a></td>          <td class="paramname"><span class="paramname"><em>profile</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -694,93 +846,97 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">164</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  169</span>{</div>
-<div class="line"><span class="lineno">  170</span>    pthread_once(&amp;<a class="code hl_variable" href="#a6f5935e54fbf6c123bb60d4055babcf3">bind_once</a>, <a class="code hl_function" href="#a6d9bd807651e55aea4d12b7a5f01731e">bind_math</a>);</div>
-<div class="line"><span class="lineno">  171</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a> || !<a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a> || !q || !k || !v || !g || !beta ||</div>
-<div class="line"><span class="lineno">  172</span>        (!packed_qkv &amp;&amp; bf16_input_boundaries) || !state_in || !state_out || !out || !workspace || rows &lt; 1 || heads &lt; 1 ||</div>
-<div class="line"><span class="lineno">  173</span>        groups &lt; 1 || heads % groups || width != <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>) {</div>
-<div class="line"><span class="lineno">  174</span>        fprintf(stderr, <span class="stringliteral">&quot;HARD KERNEL CONTRACT FAULT: chunked BF16 DeltaNet requires MKL sgemm_ and vsExp, 128-wide heads and valid buffers\n&quot;</span>);</div>
-<div class="line"><span class="lineno">  175</span>        abort();</div>
-<div class="line"><span class="lineno">  176</span>    }</div>
-<div class="line"><span class="lineno">  177</span> </div>
-<div class="line"><span class="lineno">  178</span>    chunk_workspace *w = workspace;</div>
-<div class="line"><span class="lineno">  179</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> repeat = heads / groups;</div>
-<div class="line"><span class="lineno">  180</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> compact_row = (size_t)groups * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
-<div class="line"><span class="lineno">  181</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> value_row = (size_t)heads * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
-<div class="line"><span class="lineno">  182</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_row = 2 * compact_row + value_row;</div>
-<div class="line"><span class="lineno">  183</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vector_limit = (size_t)rows * heads / 32 * 32;</div>
-<div class="line"><span class="lineno">  184</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> boundary_row = vector_limit / heads;</div>
-<div class="line"><span class="lineno">  185</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> boundary_head = (int)(vector_limit % heads);</div>
-<div class="line"><span class="lineno">  186</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> boundary_group = boundary_head / repeat;</div>
-<div class="line"><span class="lineno">  187</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> mixed_group = bf16_input_boundaries ? boundary_head % repeat : 0;</div>
-<div class="line"><span class="lineno">  188</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = (float)(1.0 / sqrt((<span class="keywordtype">double</span>)<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>));</div>
-<div class="line"><span class="lineno">  189</span>    <span class="keywordtype">float</span> scalar_q[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>], scalar_k[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>];</div>
-<div class="line"><span class="lineno">  190</span>    <span class="keywordflow">if</span> (mixed_group) {</div>
-<div class="line"><span class="lineno">  191</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *raw = packed_qkv + boundary_row * packed_row + (size_t)boundary_group * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
-<div class="line"><span class="lineno">  192</span>        memcpy(scalar_q, raw, <span class="keyword">sizeof</span>(scalar_q));</div>
-<div class="line"><span class="lineno">  193</span>        memcpy(scalar_k, raw + compact_row, <span class="keyword">sizeof</span>(scalar_k));</div>
-<div class="line"><span class="lineno">  194</span>        <span class="comment">/* The repeated group can straddle the vector end of BF16 rsqrt. */</span></div>
-<div class="line"><span class="lineno">  195</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a1f8ded1d8bc4b06c825aceb06df8bbed">recurrent_qk_l2_norm_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno">  196</span>            scalar_q, scalar_k, 1, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, 1, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, eps);</div>
-<div class="line"><span class="lineno">  197</span>    }</div>
-<div class="line"><span class="lineno">  198</span> </div>
-<div class="line"><span class="lineno">  199</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> head = 0; head &lt; heads; ++head) {</div>
-<div class="line"><span class="lineno">  200</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> group = head / repeat;</div>
-<div class="line"><span class="lineno">  201</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> compact_offset = (size_t)group * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
-<div class="line"><span class="lineno">  202</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> head_offset = (size_t)head * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
-<div class="line"><span class="lineno">  203</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *initial = state_in + (size_t)head * <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a>;</div>
-<div class="line"><span class="lineno">  204</span>        <span class="keywordtype">float</span> *state = state_out + (size_t)head * <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a>;</div>
-<div class="line"><span class="lineno">  205</span>        <span class="keywordflow">if</span> (state != initial)</div>
-<div class="line"><span class="lineno">  206</span>            memcpy(state, initial, <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  207</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0; <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; rows;) {</div>
-<div class="line"><span class="lineno">  208</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> valid = rows - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> ? rows - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> : <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>;</div>
-<div class="line"><span class="lineno">  209</span>            <span class="keywordtype">double</span> cumulative = 0.0;</div>
-<div class="line"><span class="lineno">  210</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
-<div class="line"><span class="lineno">  211</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = (size_t)<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + row;</div>
-<div class="line"><span class="lineno">  212</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> present = row &lt; valid;</div>
-<div class="line"><span class="lineno">  213</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_index = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * heads + head;</div>
-<div class="line"><span class="lineno">  214</span>                <span class="keywordflow">if</span> (present)</div>
-<div class="line"><span class="lineno">  215</span>                    cumulative += g[gate_index];</div>
-<div class="line"><span class="lineno">  216</span>                w-&gt;cumulative_gate[row] = (float)cumulative;</div>
-<div class="line"><span class="lineno">  217</span>                <span class="keywordtype">float</span> factor = present ? 1.0f / (1.0f + expf(-beta[gate_index])) : 0.0f;</div>
-<div class="line"><span class="lineno">  218</span>                <span class="keywordflow">if</span> (bf16_input_boundaries)</div>
-<div class="line"><span class="lineno">  219</span>                    factor = <a class="code hl_function" href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a>(factor);</div>
-<div class="line"><span class="lineno">  220</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> scalar = mixed_group &amp;&amp; <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> == boundary_row &amp;&amp;</div>
-<div class="line"><span class="lineno">  221</span>                    group == boundary_group &amp;&amp; head &gt;= boundary_head;</div>
-<div class="line"><span class="lineno">  222</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>; ++d) {</div>
-<div class="line"><span class="lineno">  223</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> at = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> + d;</div>
-<div class="line"><span class="lineno">  224</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> compact = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * compact_row + compact_offset + d;</div>
-<div class="line"><span class="lineno">  225</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> expanded = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * value_row + head_offset + d;</div>
-<div class="line"><span class="lineno">  226</span>                    w-&gt;query[at] = present ? (scalar ? scalar_q[d] : q[compact]) * scale : 0.0f;</div>
-<div class="line"><span class="lineno">  227</span>                    w-&gt;key[at] = present ? (scalar ? scalar_k[d] : k[compact]) : 0.0f;</div>
-<div class="line"><span class="lineno">  228</span>                    w-&gt;value_beta[at] = present ? v[expanded] * factor : 0.0f;</div>
-<div class="line"><span class="lineno">  229</span>                    w-&gt;key_beta[at] = w-&gt;key[at] * factor;</div>
-<div class="line"><span class="lineno">  230</span>                }</div>
-<div class="line"><span class="lineno">  231</span>            }</div>
-<div class="line"><span class="lineno">  232</span>            <a class="code hl_function" href="#a0ed9a5d023e6de604ec1bce9a0ac2704">apply_chunk</a>(w, state);</div>
-<div class="line"><span class="lineno">  233</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; valid; ++row) {</div>
-<div class="line"><span class="lineno">  234</span>                <span class="keywordtype">float</span> *destination = out + ((size_t)<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + row) * value_row + head_offset;</div>
-<div class="line"><span class="lineno">  235</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>; ++d) {</div>
-<div class="line"><span class="lineno">  236</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> at = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> + d;</div>
-<div class="line"><span class="lineno">  237</span>                    destination[d] = <a class="code hl_function" href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a>(w-&gt;history[at] + w-&gt;local[at]);</div>
-<div class="line"><span class="lineno">  238</span>                }</div>
-<div class="line"><span class="lineno">  239</span>            }</div>
-<div class="line"><span class="lineno">  240</span>            <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> += valid;</div>
-<div class="line"><span class="lineno">  241</span>        }</div>
-<div class="line"><span class="lineno">  242</span>    }</div>
-<div class="line"><span class="lineno">  243</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">193</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  198</span>{</div>
+<div class="line"><span class="lineno">  199</span>    <span class="keyword">const</span> <span class="keywordtype">bool</span> bf16_qk = profile == <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087">BF16_QK_BETA_INVERSE</a>;</div>
+<div class="line"><span class="lineno">  200</span>    <span class="keyword">const</span> <span class="keywordtype">bool</span> bf16_beta = profile != <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea18e21c6b9d9b1f4facb12a94bce04041">FP32_QK_BETA_INVERSE</a>;</div>
+<div class="line"><span class="lineno">  201</span>    <span class="keyword">const</span> <span class="keywordtype">bool</span> solve = profile == <a class="code hl_enumvalue" href="#a80eb70ce5804f154c3dd1e6b560f0c8ea7cbabc65edb4af2b80efeb54a3329e14">FP32_QK_BF16_BETA_SOLVE</a>;</div>
+<div class="line"><span class="lineno">  202</span>    pthread_once(&amp;<a class="code hl_variable" href="#a6f5935e54fbf6c123bb60d4055babcf3">bind_once</a>, <a class="code hl_function" href="#a6d9bd807651e55aea4d12b7a5f01731e">bind_math</a>);</div>
+<div class="line"><span class="lineno">  203</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a> || !<a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a> || !q || !k || !v || !g || !beta ||</div>
+<div class="line"><span class="lineno">  204</span>        (solve &amp;&amp; !<a class="code hl_variable" href="#a0706285465e1c3ef250aaa92859635e4">strsm</a>) || (bf16_qk &amp;&amp; !packed_qkv) ||</div>
+<div class="line"><span class="lineno">  205</span>        !state_in || !state_out || !out || !workspace || rows &lt; 1 || heads &lt; 1 ||</div>
+<div class="line"><span class="lineno">  206</span>        groups &lt; 1 || heads % groups || width != <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>) {</div>
+<div class="line"><span class="lineno">  207</span>        fprintf(stderr, <span class="stringliteral">&quot;HARD KERNEL CONTRACT FAULT: chunked DeltaNet requires MKL sgemm_ and vsExp, strsm_ for the triangular profile, 128-wide heads and valid buffers\n&quot;</span>);</div>
+<div class="line"><span class="lineno">  208</span>        abort();</div>
+<div class="line"><span class="lineno">  209</span>    }</div>
+<div class="line"><span class="lineno">  210</span> </div>
+<div class="line"><span class="lineno">  211</span>    chunk_workspace *w = workspace;</div>
+<div class="line"><span class="lineno">  212</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> repeat = heads / groups;</div>
+<div class="line"><span class="lineno">  213</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> compact_row = (size_t)groups * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
+<div class="line"><span class="lineno">  214</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> value_row = (size_t)heads * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
+<div class="line"><span class="lineno">  215</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_row = 2 * compact_row + value_row;</div>
+<div class="line"><span class="lineno">  216</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vector_limit = (size_t)rows * heads / 32 * 32;</div>
+<div class="line"><span class="lineno">  217</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> boundary_row = vector_limit / heads;</div>
+<div class="line"><span class="lineno">  218</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> boundary_head = (int)(vector_limit % heads);</div>
+<div class="line"><span class="lineno">  219</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> boundary_group = boundary_head / repeat;</div>
+<div class="line"><span class="lineno">  220</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> mixed_group = bf16_qk ? boundary_head % repeat : 0;</div>
+<div class="line"><span class="lineno">  221</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = (float)(1.0 / sqrt((<span class="keywordtype">double</span>)<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>));</div>
+<div class="line"><span class="lineno">  222</span>    <span class="keywordtype">float</span> scalar_q[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>], scalar_k[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>];</div>
+<div class="line"><span class="lineno">  223</span>    <span class="keywordflow">if</span> (mixed_group) {</div>
+<div class="line"><span class="lineno">  224</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *raw = packed_qkv + boundary_row * packed_row + (size_t)boundary_group * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
+<div class="line"><span class="lineno">  225</span>        memcpy(scalar_q, raw, <span class="keyword">sizeof</span>(scalar_q));</div>
+<div class="line"><span class="lineno">  226</span>        memcpy(scalar_k, raw + compact_row, <span class="keyword">sizeof</span>(scalar_k));</div>
+<div class="line"><span class="lineno">  227</span>        <span class="comment">/* The repeated group can straddle the vector end of BF16 rsqrt. */</span></div>
+<div class="line"><span class="lineno">  228</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a1f8ded1d8bc4b06c825aceb06df8bbed">recurrent_qk_l2_norm_pytorch_bf16_storage</a>(</div>
+<div class="line"><span class="lineno">  229</span>            scalar_q, scalar_k, 1, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, 1, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, eps);</div>
+<div class="line"><span class="lineno">  230</span>    }</div>
+<div class="line"><span class="lineno">  231</span> </div>
+<div class="line"><span class="lineno">  232</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> head = 0; head &lt; heads; ++head) {</div>
+<div class="line"><span class="lineno">  233</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> group = head / repeat;</div>
+<div class="line"><span class="lineno">  234</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> compact_offset = (size_t)group * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
+<div class="line"><span class="lineno">  235</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> head_offset = (size_t)head * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>;</div>
+<div class="line"><span class="lineno">  236</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *initial = state_in + (size_t)head * <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a>;</div>
+<div class="line"><span class="lineno">  237</span>        <span class="keywordtype">float</span> *state = state_out + (size_t)head * <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a>;</div>
+<div class="line"><span class="lineno">  238</span>        <span class="keywordflow">if</span> (state != initial)</div>
+<div class="line"><span class="lineno">  239</span>            memcpy(state, initial, <a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1">STATE</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  240</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0; <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; rows;) {</div>
+<div class="line"><span class="lineno">  241</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> valid = rows - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> ? rows - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> : <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>;</div>
+<div class="line"><span class="lineno">  242</span>            <span class="keywordtype">double</span> cumulative = 0.0;</div>
+<div class="line"><span class="lineno">  243</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
+<div class="line"><span class="lineno">  244</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = (size_t)<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + row;</div>
+<div class="line"><span class="lineno">  245</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> present = row &lt; valid;</div>
+<div class="line"><span class="lineno">  246</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_index = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * heads + head;</div>
+<div class="line"><span class="lineno">  247</span>                <span class="keywordflow">if</span> (present)</div>
+<div class="line"><span class="lineno">  248</span>                    cumulative += g[gate_index];</div>
+<div class="line"><span class="lineno">  249</span>                w-&gt;cumulative_gate[row] = (float)cumulative;</div>
+<div class="line"><span class="lineno">  250</span>                <span class="keywordtype">float</span> factor = present ? 1.0f / (1.0f + expf(-beta[gate_index])) : 0.0f;</div>
+<div class="line"><span class="lineno">  251</span>                <span class="keywordflow">if</span> (bf16_beta)</div>
+<div class="line"><span class="lineno">  252</span>                    factor = <a class="code hl_function" href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a>(factor);</div>
+<div class="line"><span class="lineno">  253</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> scalar = mixed_group &amp;&amp; <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> == boundary_row &amp;&amp;</div>
+<div class="line"><span class="lineno">  254</span>                    group == boundary_group &amp;&amp; head &gt;= boundary_head;</div>
+<div class="line"><span class="lineno">  255</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>; ++d) {</div>
+<div class="line"><span class="lineno">  256</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> at = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> + d;</div>
+<div class="line"><span class="lineno">  257</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> compact = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * compact_row + compact_offset + d;</div>
+<div class="line"><span class="lineno">  258</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> expanded = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * value_row + head_offset + d;</div>
+<div class="line"><span class="lineno">  259</span>                    w-&gt;query[at] = present ? (scalar ? scalar_q[d] : q[compact]) * scale : 0.0f;</div>
+<div class="line"><span class="lineno">  260</span>                    w-&gt;key[at] = present ? (scalar ? scalar_k[d] : k[compact]) : 0.0f;</div>
+<div class="line"><span class="lineno">  261</span>                    w-&gt;value_beta[at] = present ? v[expanded] * factor : 0.0f;</div>
+<div class="line"><span class="lineno">  262</span>                    w-&gt;key_beta[at] = w-&gt;key[at] * factor;</div>
+<div class="line"><span class="lineno">  263</span>                }</div>
+<div class="line"><span class="lineno">  264</span>            }</div>
+<div class="line"><span class="lineno">  265</span>            <a class="code hl_function" href="#a3b146ec1996c610ace569ee74559ffdb">apply_chunk</a>(w, state, solve);</div>
+<div class="line"><span class="lineno">  266</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; valid; ++row) {</div>
+<div class="line"><span class="lineno">  267</span>                <span class="keywordtype">float</span> *destination = out + ((size_t)<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + row) * value_row + head_offset;</div>
+<div class="line"><span class="lineno">  268</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>; ++d) {</div>
+<div class="line"><span class="lineno">  269</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> at = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a> + d;</div>
+<div class="line"><span class="lineno">  270</span>                    destination[d] = <a class="code hl_function" href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a>(w-&gt;history[at] + w-&gt;local[at]);</div>
+<div class="line"><span class="lineno">  271</span>                }</div>
+<div class="line"><span class="lineno">  272</span>            }</div>
+<div class="line"><span class="lineno">  273</span>            <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> += valid;</div>
+<div class="line"><span class="lineno">  274</span>        }</div>
+<div class="line"><span class="lineno">  275</span>    }</div>
+<div class="line"><span class="lineno">  276</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a1f8ded1d8bc4b06c825aceb06df8bbed"><div class="ttname"><a href="ckernel__engine_8h.html#a1f8ded1d8bc4b06c825aceb06df8bbed">recurrent_qk_l2_norm_pytorch_bf16_storage</a></div><div class="ttdeci">void recurrent_qk_l2_norm_pytorch_bf16_storage(float *q, float *k, int rows, int q_dim, int k_dim, int expanded_heads, int head_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="recurrent__qk__norm__kernels_8c_source.html#l00457">recurrent_qk_norm_kernels.c:457</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a0ed9a5d023e6de604ec1bce9a0ac2704"><div class="ttname"><a href="#a0ed9a5d023e6de604ec1bce9a0ac2704">apply_chunk</a></div><div class="ttdeci">static void apply_chunk(chunk_workspace *w, float *state)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00136">deltanet_chunked_bf16.c:136</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a6d9bd807651e55aea4d12b7a5f01731e"><div class="ttname"><a href="#a6d9bd807651e55aea4d12b7a5f01731e">bind_math</a></div><div class="ttdeci">static void bind_math(void)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00051">deltanet_chunked_bf16.c:51</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a6f5935e54fbf6c123bb60d4055babcf3"><div class="ttname"><a href="#a6f5935e54fbf6c123bb60d4055babcf3">bind_once</a></div><div class="ttdeci">static pthread_once_t bind_once</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00047">deltanet_chunked_bf16.c:47</a></div></div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_ad48324f76b990a2e35b9967c47ef232e"><div class="ttname"><a href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a></div><div class="ttdeci">static float bf16_round(float x)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00074">deltanet_chunked_bf16.c:74</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a3b146ec1996c610ace569ee74559ffdb"><div class="ttname"><a href="#a3b146ec1996c610ace569ee74559ffdb">apply_chunk</a></div><div class="ttdeci">static void apply_chunk(chunk_workspace *w, float *state, bool solve)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00160">deltanet_chunked_bf16.c:160</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a6d9bd807651e55aea4d12b7a5f01731e"><div class="ttname"><a href="#a6d9bd807651e55aea4d12b7a5f01731e">bind_math</a></div><div class="ttdeci">static void bind_math(void)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00061">deltanet_chunked_bf16.c:61</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a6f5935e54fbf6c123bb60d4055babcf3"><div class="ttname"><a href="#a6f5935e54fbf6c123bb60d4055babcf3">bind_once</a></div><div class="ttdeci">static pthread_once_t bind_once</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00050">deltanet_chunked_bf16.c:50</a></div></div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_ad48324f76b990a2e35b9967c47ef232e"><div class="ttname"><a href="#ad48324f76b990a2e35b9967c47ef232e">bf16_round</a></div><div class="ttdeci">static float bf16_round(float x)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00085">deltanet_chunked_bf16.c:85</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a7d3edfa508be401819bb24057b3c1be6"><div class="ttname"><a href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a></div><div class="ttdeci">const char * token</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00308">tokenizer.h:308</a></div></div>
 <div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00136">apply_chunk()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00074">bf16_round()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00047">bind_once</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="recurrent__qk__norm__kernels_8c_source.html#l00457">recurrent_qk_l2_norm_pytorch_bf16_storage()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00048">sgemm</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">STATE</a>, <a class="el" href="tokenizer_8h_source.html#l00308">token</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00049">vsexp</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00160">apply_chunk()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00056">BF16_QK_BETA_INVERSE</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00085">bf16_round()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00050">bind_once</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00057">FP32_QK_BETA_INVERSE</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00058">FP32_QK_BF16_BETA_SOLVE</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="recurrent__qk__norm__kernels_8c_source.html#l00457">recurrent_qk_l2_norm_pytorch_bf16_storage()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">sgemm</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">STATE</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00052">strsm</a>, <a class="el" href="tokenizer_8h_source.html#l00308">token</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00053">vsexp</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00245">gated_deltanet_chunked_bf16_prefill_forward()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00254">gated_deltanet_chunked_fp32_qk_beta_prefill_forward()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00278">gated_deltanet_chunked_bf16_prefill_forward()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00287">gated_deltanet_chunked_fp32_qk_beta_prefill_forward()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00296">gated_deltanet_chunked_fp32_qk_triangular_prefill_forward()</a>.</p>
 
 </div>
 </div>
@@ -841,21 +997,21 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">61</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   63</span>{</div>
-<div class="line"><span class="lineno">   64</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> ta = transpose_a ? <span class="charliteral">&#39;T&#39;</span> : <span class="charliteral">&#39;N&#39;</span>;</div>
-<div class="line"><span class="lineno">   65</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> tb = transpose_b ? <span class="charliteral">&#39;T&#39;</span> : <span class="charliteral">&#39;N&#39;</span>;</div>
-<div class="line"><span class="lineno">   66</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> lda = transpose_a ? rows : depth;</div>
-<div class="line"><span class="lineno">   67</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> ldb = transpose_b ? depth : columns;</div>
-<div class="line"><span class="lineno">   68</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> one = 1.0f, zero = 0.0f;</div>
-<div class="line"><span class="lineno">   69</span>    <span class="comment">/* Fortran BLAS uses column-major storage. Exchange operands and axes. */</span></div>
-<div class="line"><span class="lineno">   70</span>    <a class="code hl_variable" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a>(&amp;tb, &amp;ta, &amp;columns, &amp;rows, &amp;depth, &amp;one, b, &amp;ldb, a, &amp;lda,</div>
-<div class="line"><span class="lineno">   71</span>          &amp;zero, c, &amp;columns);</div>
-<div class="line"><span class="lineno">   72</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00072">72</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   74</span>{</div>
+<div class="line"><span class="lineno">   75</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> ta = transpose_a ? <span class="charliteral">&#39;T&#39;</span> : <span class="charliteral">&#39;N&#39;</span>;</div>
+<div class="line"><span class="lineno">   76</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> tb = transpose_b ? <span class="charliteral">&#39;T&#39;</span> : <span class="charliteral">&#39;N&#39;</span>;</div>
+<div class="line"><span class="lineno">   77</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> lda = transpose_a ? rows : depth;</div>
+<div class="line"><span class="lineno">   78</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> ldb = transpose_b ? depth : columns;</div>
+<div class="line"><span class="lineno">   79</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> one = 1.0f, zero = 0.0f;</div>
+<div class="line"><span class="lineno">   80</span>    <span class="comment">/* Fortran BLAS uses column-major storage. Exchange operands and axes. */</span></div>
+<div class="line"><span class="lineno">   81</span>    <a class="code hl_variable" href="#a59b67675e048b6e93272bb4328efbf66">sgemm</a>(&amp;tb, &amp;ta, &amp;columns, &amp;rows, &amp;depth, &amp;one, b, &amp;ldb, a, &amp;lda,</div>
+<div class="line"><span class="lineno">   82</span>          &amp;zero, c, &amp;columns);</div>
+<div class="line"><span class="lineno">   83</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00048">sgemm</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">sgemm</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00136">apply_chunk()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00105">temporal_transform()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00160">apply_chunk()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00116">temporal_transform()</a>.</p>
 
 </div>
 </div>
@@ -891,40 +1047,89 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00079">79</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   80</span>{</div>
-<div class="line"><span class="lineno">   81</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *coefficients = matrix + row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>;</div>
-<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">if</span> ((row &lt; 8 &amp;&amp; column &lt; (row / 4) * 4) || (row &gt;= 32 &amp;&amp; column &lt; 32)) {</div>
-<div class="line"><span class="lineno">   83</span>        <span class="keywordtype">float</span> blocks = 0.0f, sum = 0.0f;</div>
-<div class="line"><span class="lineno">   84</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; row; ++i) {</div>
-<div class="line"><span class="lineno">   85</span>            <span class="keywordflow">if</span> (i &gt; column)</div>
-<div class="line"><span class="lineno">   86</span>                sum += coefficients[i] * matrix[i * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column];</div>
-<div class="line"><span class="lineno">   87</span>            <span class="keywordflow">if</span> (i % 16 == 15) {</div>
-<div class="line"><span class="lineno">   88</span>                blocks += sum;</div>
-<div class="line"><span class="lineno">   89</span>                sum = 0.0f;</div>
-<div class="line"><span class="lineno">   90</span>            }</div>
-<div class="line"><span class="lineno">   91</span>        }</div>
-<div class="line"><span class="lineno">   92</span>        <span class="keywordflow">return</span> sum + blocks;</div>
-<div class="line"><span class="lineno">   93</span>    }</div>
-<div class="line"><span class="lineno">   94</span> </div>
-<div class="line"><span class="lineno">   95</span>    <span class="comment">/* CPU outer sum uses four interleaved accumulators for the remaining columns. */</span></div>
-<div class="line"><span class="lineno">   96</span>    <span class="keywordtype">float</span> partials[4] = {0};</div>
-<div class="line"><span class="lineno">   97</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> complete = (row / 4) * 4;</div>
-<div class="line"><span class="lineno">   98</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = column + 1; i &lt; complete; ++i)</div>
-<div class="line"><span class="lineno">   99</span>        partials[i % 4] += coefficients[i] * matrix[i * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column];</div>
-<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = complete &gt; column ? complete : column + 1; i &lt; row; ++i)</div>
-<div class="line"><span class="lineno">  101</span>        partials[0] += coefficients[i] * matrix[i * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column];</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">return</span> ((partials[0] + partials[1]) + partials[2]) + partials[3];</div>
-<div class="line"><span class="lineno">  103</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00090">90</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   91</span>{</div>
+<div class="line"><span class="lineno">   92</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *coefficients = matrix + row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>;</div>
+<div class="line"><span class="lineno">   93</span>    <span class="keywordflow">if</span> ((row &lt; 8 &amp;&amp; column &lt; (row / 4) * 4) || (row &gt;= 32 &amp;&amp; column &lt; 32)) {</div>
+<div class="line"><span class="lineno">   94</span>        <span class="keywordtype">float</span> blocks = 0.0f, sum = 0.0f;</div>
+<div class="line"><span class="lineno">   95</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; row; ++i) {</div>
+<div class="line"><span class="lineno">   96</span>            <span class="keywordflow">if</span> (i &gt; column)</div>
+<div class="line"><span class="lineno">   97</span>                sum += coefficients[i] * matrix[i * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column];</div>
+<div class="line"><span class="lineno">   98</span>            <span class="keywordflow">if</span> (i % 16 == 15) {</div>
+<div class="line"><span class="lineno">   99</span>                blocks += sum;</div>
+<div class="line"><span class="lineno">  100</span>                sum = 0.0f;</div>
+<div class="line"><span class="lineno">  101</span>            }</div>
+<div class="line"><span class="lineno">  102</span>        }</div>
+<div class="line"><span class="lineno">  103</span>        <span class="keywordflow">return</span> sum + blocks;</div>
+<div class="line"><span class="lineno">  104</span>    }</div>
+<div class="line"><span class="lineno">  105</span> </div>
+<div class="line"><span class="lineno">  106</span>    <span class="comment">/* CPU outer sum uses four interleaved accumulators for the remaining columns. */</span></div>
+<div class="line"><span class="lineno">  107</span>    <span class="keywordtype">float</span> partials[4] = {0};</div>
+<div class="line"><span class="lineno">  108</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> complete = (row / 4) * 4;</div>
+<div class="line"><span class="lineno">  109</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = column + 1; i &lt; complete; ++i)</div>
+<div class="line"><span class="lineno">  110</span>        partials[i % 4] += coefficients[i] * matrix[i * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column];</div>
+<div class="line"><span class="lineno">  111</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = complete &gt; column ? complete : column + 1; i &lt; row; ++i)</div>
+<div class="line"><span class="lineno">  112</span>        partials[0] += coefficients[i] * matrix[i * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column];</div>
+<div class="line"><span class="lineno">  113</span>    <span class="keywordflow">return</span> ((partials[0] + partials[1]) + partials[2]) + partials[3];</div>
+<div class="line"><span class="lineno">  114</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00105">temporal_transform()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00116">temporal_transform()</a>.</p>
 
 </div>
 </div>
-<a id="aa5acd4f6a110ad84be44123231f948e7" name="aa5acd4f6a110ad84be44123231f948e7"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa5acd4f6a110ad84be44123231f948e7">&#9670;&#160;</a></span>temporal_transform()</h2>
+<a id="a4f847d3e0cda8948c0071ca6ea7a814a" name="a4f847d3e0cda8948c0071ca6ea7a814a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4f847d3e0cda8948c0071ca6ea7a814a">&#9670;&#160;</a></span>solve_lower_unit()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void solve_lower_unit </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>matrix</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>rhs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>result</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00149">149</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  150</span>{</div>
+<div class="line"><span class="lineno">  151</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> side = <span class="charliteral">&#39;R&#39;</span>, upper = <span class="charliteral">&#39;U&#39;</span>, trans = <span class="charliteral">&#39;N&#39;</span>, unit = <span class="charliteral">&#39;U&#39;</span>;</div>
+<div class="line"><span class="lineno">  152</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> width = <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, rows = <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>;</div>
+<div class="line"><span class="lineno">  153</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> one = 1.0f;</div>
+<div class="line"><span class="lineno">  154</span>    memcpy(result, rhs, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca1d20a1221a789adf82ff0e890a403210">MATRIX</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  155</span>    <span class="comment">/* Row-major LX = B is the column-major right-side solve X^T L^T = B^T. */</span></div>
+<div class="line"><span class="lineno">  156</span>    <a class="code hl_variable" href="#a0706285465e1c3ef250aaa92859635e4">strsm</a>(&amp;side, &amp;upper, &amp;trans, &amp;unit, &amp;width, &amp;rows, &amp;one, matrix, &amp;rows,</div>
+<div class="line"><span class="lineno">  157</span>          result, &amp;width);</div>
+<div class="line"><span class="lineno">  158</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">MATRIX</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00052">strsm</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00160">apply_chunk()</a>.</p>
+
+</div>
+</div>
+<a id="a36928ecee53cae541ea63e64ce5d1fa1" name="a36928ecee53cae541ea63e64ce5d1fa1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a36928ecee53cae541ea63e64ce5d1fa1">&#9670;&#160;</a></span>temporal_transform()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -935,8 +1140,12 @@ Variables</h2></td></tr>
         <tr>
           <td class="memname">void temporal_transform </td>
           <td>(</td>
-          <td class="paramtype">chunk_workspace *</td>          <td class="paramname"><span class="paramname"><em>w</em></span></td><td>)</td>
+          <td class="paramtype">chunk_workspace *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>inverse</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -946,41 +1155,43 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00105">105</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  106</span>{</div>
-<div class="line"><span class="lineno">  107</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;cumulative_gate, w-&gt;gate_exp);</div>
-<div class="line"><span class="lineno">  108</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
-<div class="line"><span class="lineno">  109</span>        w-&gt;final_delta[row] = w-&gt;cumulative_gate[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> - 1] - w-&gt;cumulative_gate[row];</div>
-<div class="line"><span class="lineno">  110</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> column = 0; column &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++column)</div>
-<div class="line"><span class="lineno">  111</span>            w-&gt;decay_input[row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column] = column &lt;= row</div>
-<div class="line"><span class="lineno">  112</span>                ? w-&gt;cumulative_gate[row] - w-&gt;cumulative_gate[column] : 0.0f;</div>
-<div class="line"><span class="lineno">  113</span>    }</div>
-<div class="line"><span class="lineno">  114</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a>(<a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591a595a759e93543e08875d64f4dbf08e9c">TEMPORAL</a>, w-&gt;decay_input, w-&gt;decay);</div>
-<div class="line"><span class="lineno">  115</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;final_delta, w-&gt;final_exp);</div>
-<div class="line"><span class="lineno">  116</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;key_beta, w-&gt;key, 0, 1, w-&gt;transform);</div>
-<div class="line"><span class="lineno">  117</span> </div>
-<div class="line"><span class="lineno">  118</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
-<div class="line"><span class="lineno">  119</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> column = 0; column &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++column) {</div>
-<div class="line"><span class="lineno">  120</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> offset = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column;</div>
-<div class="line"><span class="lineno">  121</span>            <span class="keywordflow">if</span> (column &gt; row)</div>
-<div class="line"><span class="lineno">  122</span>                w-&gt;decay[offset] = 0.0f;</div>
-<div class="line"><span class="lineno">  123</span>            w-&gt;transform[offset] = column &lt; row</div>
-<div class="line"><span class="lineno">  124</span>                ? -w-&gt;transform[offset] * w-&gt;decay[offset] : 0.0f;</div>
-<div class="line"><span class="lineno">  125</span>        }</div>
-<div class="line"><span class="lineno">  126</span>    }</div>
-<div class="line"><span class="lineno">  127</span>    <span class="comment">/* Updating columns left to right keeps each row coefficient needed for</span></div>
-<div class="line"><span class="lineno">  128</span><span class="comment">       later columns intact until its final use. */</span></div>
-<div class="line"><span class="lineno">  129</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 1; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row)</div>
-<div class="line"><span class="lineno">  130</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> column = 0; column &lt; row; ++column)</div>
-<div class="line"><span class="lineno">  131</span>            w-&gt;transform[row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column] += <a class="code hl_function" href="#a052dd0276f2ffddde0695cafe76531c3">reduce_previous_rows</a>(w-&gt;transform, row, column);</div>
-<div class="line"><span class="lineno">  132</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row)</div>
-<div class="line"><span class="lineno">  133</span>        w-&gt;transform[row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + row] = 1.0f;</div>
-<div class="line"><span class="lineno">  134</span>}</div>
-<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a052dd0276f2ffddde0695cafe76531c3"><div class="ttname"><a href="#a052dd0276f2ffddde0695cafe76531c3">reduce_previous_rows</a></div><div class="ttdeci">static float reduce_previous_rows(const float *matrix, int row, int column)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00079">deltanet_chunked_bf16.c:79</a></div></div>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00116">116</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  117</span>{</div>
+<div class="line"><span class="lineno">  118</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;cumulative_gate, w-&gt;gate_exp);</div>
+<div class="line"><span class="lineno">  119</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
+<div class="line"><span class="lineno">  120</span>        w-&gt;final_delta[row] = w-&gt;cumulative_gate[<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> - 1] - w-&gt;cumulative_gate[row];</div>
+<div class="line"><span class="lineno">  121</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> column = 0; column &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++column)</div>
+<div class="line"><span class="lineno">  122</span>            w-&gt;decay_input[row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column] = column &lt;= row</div>
+<div class="line"><span class="lineno">  123</span>                ? w-&gt;cumulative_gate[row] - w-&gt;cumulative_gate[column] : 0.0f;</div>
+<div class="line"><span class="lineno">  124</span>    }</div>
+<div class="line"><span class="lineno">  125</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a>(<a class="code hl_enumvalue" href="#aa33e26242f7470c2921c872217dea591a595a759e93543e08875d64f4dbf08e9c">TEMPORAL</a>, w-&gt;decay_input, w-&gt;decay);</div>
+<div class="line"><span class="lineno">  126</span>    <a class="code hl_variable" href="#a1fa72e6a19202f986c8ed7f84b719f0e">vsexp</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, w-&gt;final_delta, w-&gt;final_exp);</div>
+<div class="line"><span class="lineno">  127</span>    <a class="code hl_function" href="#a5633679eb79f2e0ee8a4dfec73bd67de">matmul</a>(<a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>, <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca28bccd5a9e76e022b4d4708e2c896bb9">HEAD_WIDTH</a>, w-&gt;key_beta, w-&gt;key, 0, 1, w-&gt;transform);</div>
+<div class="line"><span class="lineno">  128</span> </div>
+<div class="line"><span class="lineno">  129</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row) {</div>
+<div class="line"><span class="lineno">  130</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> column = 0; column &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++column) {</div>
+<div class="line"><span class="lineno">  131</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> offset = row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column;</div>
+<div class="line"><span class="lineno">  132</span>            <span class="keywordflow">if</span> (column &gt; row)</div>
+<div class="line"><span class="lineno">  133</span>                w-&gt;decay[offset] = 0.0f;</div>
+<div class="line"><span class="lineno">  134</span>            <span class="keywordtype">float</span> value = inverse ? -w-&gt;transform[offset] : w-&gt;transform[offset];</div>
+<div class="line"><span class="lineno">  135</span>            w-&gt;transform[offset] = column &lt; row ? value * w-&gt;decay[offset] : 0.0f;</div>
+<div class="line"><span class="lineno">  136</span>        }</div>
+<div class="line"><span class="lineno">  137</span>    }</div>
+<div class="line"><span class="lineno">  138</span>    <span class="keywordflow">if</span> (!inverse)</div>
+<div class="line"><span class="lineno">  139</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  140</span>    <span class="comment">/* Updating columns left to right keeps each row coefficient needed for</span></div>
+<div class="line"><span class="lineno">  141</span><span class="comment">       later columns intact until its final use. */</span></div>
+<div class="line"><span class="lineno">  142</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 1; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row)</div>
+<div class="line"><span class="lineno">  143</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> column = 0; column &lt; row; ++column)</div>
+<div class="line"><span class="lineno">  144</span>            w-&gt;transform[row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + column] += <a class="code hl_function" href="#a052dd0276f2ffddde0695cafe76531c3">reduce_previous_rows</a>(w-&gt;transform, row, column);</div>
+<div class="line"><span class="lineno">  145</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a>; ++row)</div>
+<div class="line"><span class="lineno">  146</span>        w-&gt;transform[row * <a class="code hl_enumvalue" href="#a8bab789864f9a04069b0e6dc0be0c5aca13ed94020d3c91ff1ecb25201e90707f">CHUNK</a> + row] = 1.0f;</div>
+<div class="line"><span class="lineno">  147</span>}</div>
+<div class="ttc" id="adeltanet__chunked__bf16_8c_html_a052dd0276f2ffddde0695cafe76531c3"><div class="ttname"><a href="#a052dd0276f2ffddde0695cafe76531c3">reduce_previous_rows</a></div><div class="ttdeci">static float reduce_previous_rows(const float *matrix, int row, int column)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__chunked__bf16_8c_source.html#l00090">deltanet_chunked_bf16.c:90</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">matmul()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00079">reduce_previous_rows()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">TEMPORAL</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00049">vsexp</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">CHUNK</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00026">HEAD_WIDTH</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00072">matmul()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00090">reduce_previous_rows()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00027">TEMPORAL</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00053">vsexp</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00136">apply_chunk()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00160">apply_chunk()</a>.</p>
 
 </div>
 </div>
@@ -1005,9 +1216,9 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00047">47</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00050">50</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>.</p>
 
 </div>
 </div>
@@ -1031,9 +1242,35 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00048">48</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">51</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">matmul()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00072">matmul()</a>.</p>
+
+</div>
+</div>
+<a id="a0706285465e1c3ef250aaa92859635e4" name="a0706285465e1c3ef250aaa92859635e4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0706285465e1c3ef250aaa92859635e4">&#9670;&#160;</a></span>strsm</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="#a53354dd57531d8f38815fb8d67e2a7a1">strsm_fn</a> strsm</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00052">52</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00149">solve_lower_unit()</a>.</p>
 
 </div>
 </div>
@@ -1057,9 +1294,9 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00049">49</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00053">53</a> of file <a class="el" href="deltanet__chunked__bf16_8c_source.html">deltanet_chunked_bf16.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00051">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00164">gated_deltanet_chunked_prefill()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00105">temporal_transform()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00061">bind_math()</a>, <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00193">gated_deltanet_chunked_prefill()</a>, and <a class="el" href="deltanet__chunked__bf16_8c_source.html#l00116">temporal_transform()</a>.</p>
 
 </div>
 </div>

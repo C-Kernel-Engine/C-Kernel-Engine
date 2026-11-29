@@ -2,7 +2,7 @@ var searchData=
 [
   ['tables_0',['tables',['../sinusoidal__rows__checked_8c.html#ab7e8eeba4fae8d7f9925dccd8f3b1251',1,'sinusoidal_rows_checked.c']]],
   ['tanh_5fstrided_5ff32_5fchecked_1',['tanh_strided_f32_checked',['../ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496',1,'tanh_strided_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t columns):&#160;strided_unary_checked.c'],['../strided__unary__checked_8c.html#ab48429adec8e00c200e6545217fa4496',1,'tanh_strided_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t columns):&#160;strided_unary_checked.c']]],
-  ['temporal_5ftransform_2',['temporal_transform',['../deltanet__chunked__bf16_8c.html#aa5acd4f6a110ad84be44123231f948e7',1,'deltanet_chunked_bf16.c']]],
+  ['temporal_5ftransform_2',['temporal_transform',['../deltanet__chunked__bf16_8c.html#a36928ecee53cae541ea63e64ce5d1fa1',1,'deltanet_chunked_bf16.c']]],
   ['text_5fmrope_5fapply_5fhead_3',['text_mrope_apply_head',['../rope__kernels_8c.html#a36ba8b67927d38c0b201c033fef3d51c',1,'rope_kernels.c']]],
   ['text_5fmrope_5fapply_5fpositions_5fpytorch_5fbf16_5fstorage_4',['text_mrope_apply_positions_pytorch_bf16_storage',['../rope__kernels_8c.html#a04bb3dcf0c06d694ed3461ca159b572d',1,'rope_kernels.c']]],
   ['text_5fmrope_5fapply_5fpytorch_5fbf16_5fstorage_5',['text_mrope_apply_pytorch_bf16_storage',['../rope__kernels_8c.html#aae05413f635323ee9c9b11b1c166ef74',1,'rope_kernels.c']]],
