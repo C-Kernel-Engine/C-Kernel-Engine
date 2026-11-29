@@ -1,5 +1,7 @@
 var NAVTREEINDEX25 =
 {
+"structCPUInfo.html#a34e7cc2aa5fd5ec5cf99828837563a61":[1,0,92,32],
+"structCPUInfo.html#a49e6a0b2a711e5acbb16ab29ed9da21f":[1,0,92,42],
 "structCPUInfo.html#a50cf2d09ca804dfbdbbc1759cb71943c":[1,0,92,30],
 "structCPUInfo.html#a5392c3ca44cc97b171ee980e48408e03":[1,0,92,12],
 "structCPUInfo.html#a56944d65b1cfd32ed417f22613fd3625":[1,0,92,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX25 =
 "structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176":[1,0,9,0],
 "structck__audio__conv1d__job.html":[1,0,12],
 "structck__audio__conv1d__job.html#a071e9c9d0a9f06bee83d76516f8ae88b":[1,0,12,13],
-"structck__audio__conv1d__job.html#a5307191c122a1a2c9c9a678c69948060":[1,0,12,8],
-"structck__audio__conv1d__job.html#a5b04f87b810ffebbd3bffca99bff0e64":[1,0,12,7],
-"structck__audio__conv1d__job.html#a71f2491973178f67ee34f99b9c441232":[1,0,12,4]
+"structck__audio__conv1d__job.html#a5307191c122a1a2c9c9a678c69948060":[1,0,12,8]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX26 =
 {
+"structck__audio__conv1d__job.html#a5b04f87b810ffebbd3bffca99bff0e64":[1,0,12,7],
+"structck__audio__conv1d__job.html#a71f2491973178f67ee34f99b9c441232":[1,0,12,4],
 "structck__audio__conv1d__job.html#a767dd334f4d927ac4ed39831cd3f6b16":[1,0,12,0],
 "structck__audio__conv1d__job.html#a837df7de4a40a5200473c4dc1b59e259":[1,0,12,11],
 "structck__audio__conv1d__job.html#a83863b2fe2019979b935bbf3409040b1":[1,0,12,12],
@@ -247,7 +249,5 @@ var NAVTREEINDEX26 =
 "swiglu__kernels_8c.html#a18063a61725eeeeb371d7c9f1e0d410d":[2,0,1,1,173,13],
 "swiglu__kernels_8c.html#a26369aa07808fb6aae4502d54a1ba650":[2,0,1,1,173,9],
 "swiglu__kernels_8c.html#a2d1ada314dda9d7788371a08067917d6":[2,0,1,1,173,7],
-"swiglu__kernels_8c.html#a2f11fffb4367674cd2d81a375fef8067":[2,0,1,1,173,2],
-"swiglu__kernels_8c.html#a369266c24eacffb87046522897a570d5":[2,0,1,1,173,0],
-"swiglu__kernels_8c.html#a4d4e4e82751b575680dda192237167da":[2,0,1,1,173,4]
+"swiglu__kernels_8c.html#a2f11fffb4367674cd2d81a375fef8067":[2,0,1,1,173,2]
 };

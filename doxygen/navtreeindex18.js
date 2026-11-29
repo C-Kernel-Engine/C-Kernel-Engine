@@ -1,5 +1,6 @@
 var NAVTREEINDEX18 =
 {
+"hybrid__attention__kernels_8c.html#ae3282e911bb6a6c24111d3d61e4f0e2f":[2,0,1,1,109,10],
 "hybrid__attention__kernels_8c_source.html":[2,0,1,1,109],
 "hyper__connection__kernels_8c.html":[2,0,1,1,110],
 "hyper__connection__kernels_8c.html#a001a6d60734a214538c2f8ba85d8bde5":[2,0,1,1,110,8],
@@ -248,6 +249,5 @@ var NAVTREEINDEX18 =
 "mega__fused__outproj__mlp__prefill_8c.html":[2,0,1,1,0,8],
 "mega__fused__outproj__mlp__prefill_8c.html#a0404c43ebf752ec2c2f54ead81036f30":[2,0,1,1,0,8,6],
 "mega__fused__outproj__mlp__prefill_8c.html#a2945c133b2cc63cb2f516c55e359ffba":[2,0,1,1,0,8,2],
-"mega__fused__outproj__mlp__prefill_8c.html#a542018f104b128bf8a0076f4c70b590a":[2,0,1,1,0,8,0],
-"mega__fused__outproj__mlp__prefill_8c.html#a6a5da63aac6821fd65ed403bb1546577":[2,0,1,1,0,8,5]
+"mega__fused__outproj__mlp__prefill_8c.html#a542018f104b128bf8a0076f4c70b590a":[2,0,1,1,0,8,0]
 };

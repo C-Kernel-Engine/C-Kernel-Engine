@@ -186,10 +186,11 @@ var NAVTREEINDEX12 =
 "ckernel__strict_8c_source.html":[2,0,1,27],
 "ckernel__strided__unary__checked_8h.html":[2,0,0,68],
 "ckernel__strided__unary__checked_8h.html#a0dca33edefa363369011b04ce77e0793":[2,0,0,68,0],
-"ckernel__strided__unary__checked_8h.html#a3c0fd86ed630b0a6a585f8d2303017b7":[2,0,0,68,1],
-"ckernel__strided__unary__checked_8h.html#a5dabfe24b21bfc21d152299db89e093d":[2,0,0,68,4],
-"ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496":[2,0,0,68,3],
-"ckernel__strided__unary__checked_8h.html#ace8266af93c1b83cc605aee00ae5817b":[2,0,0,68,2],
+"ckernel__strided__unary__checked_8h.html#a3c0fd86ed630b0a6a585f8d2303017b7":[2,0,0,68,2],
+"ckernel__strided__unary__checked_8h.html#a3e0f659a058e0385946b06e63d603f29":[2,0,0,68,1],
+"ckernel__strided__unary__checked_8h.html#a5dabfe24b21bfc21d152299db89e093d":[2,0,0,68,5],
+"ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496":[2,0,0,68,4],
+"ckernel__strided__unary__checked_8h.html#ace8266af93c1b83cc605aee00ae5817b":[2,0,0,68,3],
 "ckernel__strided__unary__checked_8h_source.html":[2,0,0,68],
 "ckernel__token__span__mean_8h.html":[2,0,0,69],
 "ckernel__token__span__mean_8h.html#a0d8db3aa007438b6e2edf14b8a3511be":[2,0,0,69,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX12 =
 "cpu__features_8c.html#a87e02c44ce8117ceb227f928980a175a":[2,0,1,28,6],
 "cpu__features_8c.html#a8f4a571a19e02f7714b53aa1e5d50f91":[2,0,1,28,2],
 "cpu__features_8c.html#a9f67b8a4e1c74de8b6f0d8b535e44877":[2,0,1,28,7],
-"cpu__features_8c.html#ab051fa0f4c2fc0723066eab07401fed6":[2,0,1,28,1],
-"cpu__features_8c.html#add9495a8b0827ace67807e0826a890d1":[2,0,1,28,8]
+"cpu__features_8c.html#ab051fa0f4c2fc0723066eab07401fed6":[2,0,1,28,1]
 };
