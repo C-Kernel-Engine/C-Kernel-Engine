@@ -136,6 +136,7 @@ typedef uintptr_t (*get_named_activation_ptr_t)(const char *name);
 
 /* Tokenizer API - uses model's built-in tokenizer (one source of truth) */
 typedef int (*encode_text_t)(const char *text, int text_len);
+typedef int (*encode_prompt_ids_t)(const char *text, int text_len, int32_t *output, int capacity);
 typedef int (*decode_tokens_t)(const int32_t *ids, int num_ids, char *text, int max_len);
 typedef int (*has_tokenizer_t)(void);
 typedef int (*can_encode_text_t)(void);
@@ -200,6 +201,7 @@ typedef struct {
     /* Built-in tokenizer API (from generated model) */
     encode_text_t encode_text;
     encode_text_t count_text_tokens;
+    encode_prompt_ids_t encode_prompt_ids;
     decode_tokens_t decode_tokens;
     has_tokenizer_t has_tokenizer;
     can_encode_text_t can_encode_text;
@@ -1905,6 +1907,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     /* Built-in tokenizer API (v7 models have tokenizer in generated code) */
     resolve_symbol(api->handle, "ck_model_encode_text", (void **)&api->encode_text, false);
     resolve_symbol(api->handle, "ck_model_count_text_tokens", (void **)&api->count_text_tokens, false);
+    resolve_symbol(api->handle, "ck_model_encode_prompt_ids", (void **)&api->encode_prompt_ids, false);
     resolve_symbol(api->handle, "ck_model_decode_tokens", (void **)&api->decode_tokens, false);
     resolve_symbol(api->handle, "ck_model_has_tokenizer", (void **)&api->has_tokenizer, false);
     resolve_symbol(api->handle, "ck_model_can_encode_text", (void **)&api->can_encode_text, false);
@@ -5980,6 +5983,24 @@ int ck_session_v8_encode(
     if (!output) return count;
     if (capacity < count) return CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
     if (count > 0) memcpy(output, tokens, (size_t)count * sizeof(*output));
+    return count;
+}
+
+int ck_session_v8_encode_prompt_ids(
+    CKSessionV8 *session,
+    const char *text,
+    int32_t *output,
+    int32_t capacity) {
+    if (!session || !text || !output || capacity <= 0 ||
+        capacity > session->context_length) {
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    }
+    if (!session->api.encode_prompt_ids || !session->api.get_vocab_size) {
+        return CK_SESSION_V8_ERROR_CAPABILITY;
+    }
+    const int count = session->api.encode_prompt_ids(text, -1, output, capacity);
+    if (count < 0 || count > capacity) return CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
+    if (count == 0 && text[0] != '\0') return CK_SESSION_V8_ERROR_RUNTIME;
     return count;
 }
 

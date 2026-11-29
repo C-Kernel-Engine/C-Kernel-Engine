@@ -165,6 +165,15 @@ int ck_session_v8_encode(
     int32_t *output,
     int32_t capacity);
 
+/* Optional complete tokenizer output into caller storage. A capability error
+ * selects legacy admission. When the bounded tokenizer cannot supply a
+ * complete result, the caller can use the size query to diagnose overflow. */
+int ck_session_v8_encode_prompt_ids(
+    CKSessionV8 *session,
+    const char *text,
+    int32_t *output,
+    int32_t capacity);
+
 int ck_session_v8_decode(
     CKSessionV8 *session,
     const int32_t *tokens,

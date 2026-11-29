@@ -3713,6 +3713,14 @@ CK_EXPORT int ck_model_encode_text(const char *text, int text_len) {
     return ck_true_bpe_encode(g_model->tokenizer, text, text_len, token_buf, max_tokens);
 }
 
+/* Complete BPE output in caller-owned storage. The true BPE encoder rejects
+ * insufficient capacity instead of returning a truncated token sequence. */
+CK_EXPORT int ck_model_encode_prompt_ids(const char *text, int text_len,
+                                        int32_t *output, int capacity) {
+    if (!g_model || !g_model->tokenizer || !text || !output || capacity <= 0) return -1;
+    return ck_true_bpe_encode(g_model->tokenizer, text, text_len, output, capacity);
+}
+
 /* Count without writing past the generated context-sized token buffer. The
  * worst case is one token per input byte, plus BOS/EOS. Serving can therefore
  * reject an oversized prompt before a generation call mutates model state. */
