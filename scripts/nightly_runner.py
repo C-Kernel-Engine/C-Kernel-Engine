@@ -1444,6 +1444,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_inkling2_text_loop",),
         timeout_sec=300,
     ),
+    "inkling_decision_core_gate": TestSuite(
+        "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,
+    ),
     "inkling2_mini_gguf_import_contract": TestSuite(
         "Inkling 2 Mini GGUF Tensor and Loop Contract", "inference",
         ROOT / "tests" / "test_v8_inkling2_gguf_import_contract.py",
