@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import tempfile
@@ -10,18 +9,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+if __package__:
+    from .v8_diagnostic_import import load_module
+else:
+    from v8_diagnostic_import import load_module
+
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "version" / "v8" / "scripts"
 PROFILE = ROOT / "version" / "v8" / "parity_profiles" / "qwen3vl_llamacpp_q8_v1.json"
 COHERE_PROFILE = ROOT / "version" / "v8" / "parity_profiles" / "cohere_compass_pytorch_bf16_v1.json"
-
-
-def load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 import sys
