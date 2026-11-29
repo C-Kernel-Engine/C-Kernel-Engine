@@ -57,7 +57,7 @@ class VisionHTTPTests(unittest.TestCase):
                 _segment_text_has_bos_prefix=Mock(return_value=False),
                 _local_prefix_text_pos_for_policy=Mock(),
                 _vision_prefix_position_policy=Mock(return_value='mrope_2d'),
-                _vision_prefix_decode_policy=Mock(),
+                _vision_prefix_decode_policy=Mock(return_value='causal_mixed_prefix'),
                 GGUFTokenizer=Mock(),
             )
             bridge._load_encoder_lib.return_value.ck_model_init_with_manifest.return_value = 0
@@ -67,6 +67,7 @@ class VisionHTTPTests(unittest.TestCase):
             session = Mock()
             model = Mock()
             model.ck_model_get_visual_prefix_width.return_value = 8
+            model.ck_model_get_visual_position_policy.return_value = 1
             emit = Mock()
             with patch.dict(sys.modules, {'run_multimodal_bridge_v8': bridge}), \
                     patch.object(sys, 'path', sys.path[:]), \
