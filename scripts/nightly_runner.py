@@ -1251,6 +1251,10 @@ TEST_SUITES = {
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
     ),
+    "decision_strands_pointer": TestSuite(
+        "Strands Generated Pointer Scores and Option Ownership", "inference",
+        ROOT / "tests" / "test_v8_strands_pointer_head.py", pytest=True,
+    ),
     "decision_grouped_weighted_rows": TestSuite(
         "Checked Grouped Softmax Weighted Rows", "kernels",
         ROOT / "tests" / "test_v8_grouped_weighted_rows.py",
