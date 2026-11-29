@@ -1090,6 +1090,26 @@ from independent PyTorch by at most 3.80e-8.</p>
 <p>This is a prepared-prompt diagnostic for the first 80 ms of PCM.
 Converting raw text and voice assets at the normal entry point and
 continuing to the model’s EOS still need a connected harness.</p>
+<h2>Run a short English sentence from raw text</h2>
+<p>The bounded CPU harness uses the released tokenizer and default voice.
+Mapped C entries execute text lookup, voice projection, feedback,
+backbone, flow and waveform decoding. The host normalizes a short
+English prompt, supplies seeded noise, and follows the EOS frame policy.</p>
+<pre><code>CK_NUM_THREADS=4 python -m version.v8.tts.run_phonon31m_text_to_wav \
+  --checkpoint /path/to/phonon --text 'Hello from CKE.' \
+  --build-dir /tmp/phonon-text-build --wav /tmp/phonon-text.wav</code></pre>
+<p>P3 generated 26 frames and returned EOS after the configured tail.
+The 49,920 samples represent 2.08 seconds at 24 kHz. The generated
+Nemotron ASR harness transcribed the resampled WAV as “Hello from CKE”.
+The CPU diagnostic took about 28 seconds including compilation and
+recomputes the padded backbone each frame. This path has no live
+playback timing or headset result.</p>
+<p>PyTorch matched the EOS decision and frame count. The waveform
+matched within 1.26e-6 when both codecs received the same generated
+latents. Free-running waveform RMSE was 1.71e-5. The pointwise maximum
+was 5.20e-4, above the 4e-4 diagnostic absolute bound. The test retains
+that known failure as XFAIL. Cached decoding and sustained streaming
+remain open.</p>
     </main>
 
     <!-- SVG Viewer Overlay (shared across all pages) -->
