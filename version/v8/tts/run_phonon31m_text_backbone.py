@@ -37,14 +37,16 @@ def compile_backbone(checkpoint, directory, rows):
     return compile_checked_weight_graph(directory, graph, weights, schema, source_config=config)
 
 
-def prepare_positions(view, rows):
-    dim = 64
+def position_tables(rows, dim=64):
     phase = np.arange(rows, dtype=np.float32)[:, None] * (
         10000.0 ** (-np.arange(0, dim, 2, dtype=np.float32) / dim)
     )
+    return np.cos(phase), np.sin(phase)
+
+
+def prepare_positions(view, rows):
     ends = np.arange(1, rows + 1, dtype=np.int32)
-    view("cosine")[:] = np.cos(phase)
-    view("sine")[:] = np.sin(phase)
+    view("cosine")[:], view("sine")[:] = position_tables(rows)
     view("ranges", np.int32)[:] = np.column_stack((np.zeros(rows, np.int32), ends, ends, ends))
 
 
@@ -102,6 +104,54 @@ def main():
     pcm, _, eos = first_frame(args.checkpoint, args.build_dir, prepared, noise)
     write_pcm16(args.wav, pcm)
     print(f"{pcm.size} samples at 24000 Hz, first EOS logit {eos:.8g}")
+
+
+class CachedBackbone:
+    """Hold a checked causal prefix and one resident decode arena."""
+
+    def __init__(self, checkpoint, directory, capacity, prepared):
+        from version.v8.tts.build_phonon31m_text_backbone import build_decode
+
+        if (prepared.ndim != 2 or prepared.shape[1] != 512 or prepared.dtype != np.float32
+                or not 1 <= len(prepared) < capacity <= 512):
+            raise ValueError("expected prepared FP32 prefix and a larger cache capacity")
+        graph, config, schema = build_decode(capacity)
+        weights = load_backbone_weights(checkpoint, schema)
+        self.capacity = capacity
+        decode = directory / "decode"
+        decode.mkdir(parents=True)
+        self.run, self.arena, self.view, _ = compile_checked_weight_graph(
+            decode, graph, weights, schema, source_config=config,
+        )
+        prefill = directory / "prefill"
+        prefill.mkdir()
+        graph, config, schema = build_circuit(len(prepared))
+        run, arena, view, _ = compile_checked_weight_graph(
+            prefill, graph, weights, schema, source_config=config,
+        )
+        view("input")[:] = prepared
+        prepare_positions(view, len(prepared))
+        if run(arena, len(arena)):
+            raise RuntimeError("generated Phonon prefill rejected prefix")
+        for layer in range(6):
+            for source, target in (("rotated_k", "cache_k"), ("v", "cache_v")):
+                cache = self.view(f"l{layer}_{target}")
+                cache[:, :len(prepared), :] = view(f"l{layer}_{source}").reshape(-1, 8, 64).transpose(1, 0, 2)
+        self.position = len(prepared)
+        self.cosine, self.sine = position_tables(capacity)
+
+    def step(self, row):
+        if row.shape != (1, 512) or row.dtype != np.float32 or self.position >= self.capacity:
+            raise ValueError("expected one FP32 row and an available cache slot")
+        position = self.position
+        self.view("input")[:] = row
+        self.view("slot", np.int32)[:] = position
+        self.view("cosine")[:] = self.cosine[position]
+        self.view("sine")[:] = self.sine[position]
+        if self.run(self.arena, len(self.arena)):
+            raise RuntimeError("generated Phonon decode rejected row")
+        self.position += 1
+        return self.view("condition").copy(), float(self.view("eos")[0, 0])
 
 
 if __name__ == "__main__":

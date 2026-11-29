@@ -1854,6 +1854,10 @@ TEST_SUITES = {
         "Phonon 31M Generated Text to WAV and Frame Trajectory", "inference",
         ROOT / "tests" / "test_v8_phonon31m_text_to_wav.py", pytest=True, timeout_sec=300,
     ),
+    "phonon31m_cached_decode": TestSuite(
+        "Phonon 31M Checked Resident Causal Decode", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_cached_decode.py", pytest=True,
+    ),
     "phonon31m_text_backbone": TestSuite(
         "Phonon 31M Generated Text Backbone and First Frame", "inference",
         ROOT / "tests" / "test_v8_phonon31m_text_backbone.py", pytest=True,

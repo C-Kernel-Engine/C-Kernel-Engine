@@ -12,7 +12,7 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.tts.build_phonon31m_prompt_ingress import LATENT, PREFIX, VOCAB, WIDTH, feedback, prefix
 from version.v8.tts.run_phonon31m_codec import render, write_pcm16
 from version.v8.tts.run_phonon31m_lsd_flow import compile_flow, invoke, released_bf16_reader
-from version.v8.tts.run_phonon31m_text_backbone import compile_backbone, prepare_positions
+from version.v8.tts.run_phonon31m_text_backbone import CachedBackbone, compile_backbone, prepare_positions
 
 
 ASSET_HASHES = {
@@ -51,7 +51,7 @@ def native_run(run, arena, stage):
         raise RuntimeError(f"generated {stage} rejected the request ({status})")
 
 
-def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64):
+def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False):
     from safetensors import safe_open
     from tokenizers import Tokenizer
 
@@ -83,12 +83,15 @@ def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64):
     lv("duration")[:, :64] = 1  # cos(0) and sin(0) for the published duration default.
     rows = len(voice_rows) + len(ids) + max_frames
     backbone = folder / "backbone"
-    backbone.mkdir()
-    brun, ba, bv, _ = compile_backbone(checkpoint, backbone, rows)
-    prepare_positions(bv, rows)
     first = len(voice_rows) + len(ids)
-    bv("input").fill(0)
-    bv("input")[:first] = pv("output")
+    if cached:
+        decoder = CachedBackbone(checkpoint, backbone, rows, pv("output"))
+    else:
+        backbone.mkdir()
+        brun, ba, bv, _ = compile_backbone(checkpoint, backbone, rows)
+        prepare_positions(bv, rows)
+        bv("input").fill(0)
+        bv("input")[:first] = pv("output")
     flow = folder / "flow"
     flow.mkdir()
     step = compile_flow(checkpoint, flow, 1)
@@ -100,12 +103,15 @@ def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64):
     for index in range(max_frames):
         lv("latent")[:] = latent
         native_run(lrun, la, "latent feedback")
-        current = first + index
-        bv("input")[current] = lv("output")[0]
-        native_run(brun, ba, "Phonon backbone")
-        eos = float(bv("eos")[current, 0])
+        if cached:
+            condition, eos = decoder.step(lv("output"))
+        else:
+            current = first + index
+            bv("input")[current] = lv("output")[0]
+            native_run(brun, ba, "Phonon backbone")
+            condition, eos = bv("condition")[current:current + 1], float(bv("eos")[current, 0])
         noise = rng.standard_normal((1, LATENT), dtype=np.float32) * np.float32(0.8)
-        latent = invoke(*step, bv("condition")[current:current + 1], noise, "output")
+        latent = invoke(*step, condition, noise, "output")
         eos_scores.append(eos)
         latents.append(latent)
         if eos > 4.0 and countdown is None:
@@ -119,7 +125,7 @@ def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64):
     decode_start = perf_counter()
     pcm = render(checkpoint, folder / "codec", values)
     return pcm, values, {"text": sentence, "tokens": ids, "seed": seed, "frames": len(latents), "eos_scores": eos_scores,
-                 "stop": stop, "compile_seconds": compile_seconds,
+                 "stop": stop, "cached": cached, "compile_seconds": compile_seconds,
                  "generation_seconds": decode_start - start - compile_seconds,
                  "codec_seconds": perf_counter() - decode_start}
 
@@ -131,8 +137,9 @@ def main():
     parser.add_argument("--text", required=True)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-frames", type=int, default=64)
+    parser.add_argument("--cached", action="store_true", help="use generated one-row KV continuation")
     args = parser.parse_args()
-    pcm, _, report = synthesize(args.checkpoint, args.build_dir, args.text, seed=args.seed, max_frames=args.max_frames)
+    pcm, _, report = synthesize(args.checkpoint, args.build_dir, args.text, seed=args.seed, max_frames=args.max_frames, cached=args.cached)
     write_pcm16(args.wav, pcm)
     print(json.dumps(report, sort_keys=True))
 

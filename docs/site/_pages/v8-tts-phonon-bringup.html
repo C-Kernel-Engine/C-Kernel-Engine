@@ -80,5 +80,16 @@ playback timing or headset result.</p>
 matched within 1.26e-6 when both codecs received the same generated
 latents. Free-running waveform RMSE was 1.71e-5. The pointwise maximum
 was 5.20e-4, above the 4e-4 diagnostic absolute bound. The test retains
-that known failure as XFAIL. Cached decoding and sustained streaming
-remain open.</p>
+that known failure as XFAIL.</p>
+<h2>Reuse the text backbone cache</h2>
+<p>Add <code>--cached</code> to the same command to execute one causal
+prefill and then append one position per audio frame. The generated
+decode entry uses the shared checked FP32 attention provider. On P3
+with four threads, the paired generation stages took 10.540 seconds
+for prefix recomputation and 0.548 seconds for cached decoding. Both
+produced 26 frames and stopped at EOS. Their waveform RMSE was
+3.69e-6. Generation timing excludes compilation and codec decoding.
+A separate cached command took 11.80 seconds to prepare and compile
+the graphs, 0.60 seconds to generate frames, and 8.56 seconds to
+compile and run the codec. Streaming waveform output and headset
+acceptance remain open.</p>
