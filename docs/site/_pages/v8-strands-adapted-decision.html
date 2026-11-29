@@ -35,3 +35,22 @@ comparison. The replay starts at published encoded requests. It
 requires a pinned base revision inferred by the publisher, and uses
 folded adapter inference. Fresh request rendering and live adapter
 updates remain separate.</p>
+<h2>Run fresh JSON text decisions</h2>
+<p>Install the publisher package at version 0.4.0 for its text protocol.
+The native session uses its schema, prompt rendering and answer formatting
+and loads the pinned release tokenizer. Generated inference produces raw
+scores. The host applies the published per-kind temperatures and formats
+the answers.</p>
+<pre><code>python -m version.v8.decision.run_strands_text_harness \
+  --checkpoint /path/to/strands --weights /tmp/strands-bump \
+  --bundle /tmp/strands-build --build-dir /tmp/strands-session \
+  --request first.json --request second.json --request first.json</code></pre>
+<p>The 186-token and 196-token fixtures match the publisher's active token
+IDs and option offsets. The changed refund case switches from “reject”
+to “refund” after reordering questions and options. Maximum raw-score error
+against the publisher's PEFT run is 0.01848. Unsupported images and oversized
+prompts are rejected. Repeating the original request reproduces the result
+bit for bit in one loaded session.</p>
+<p>The tested inference artifact uses folded BF16 weights. This harness
+covers text only. Adapter training, active LoRA execution in the backbone,
+and a production HTTP integration are separate milestones.</p>
