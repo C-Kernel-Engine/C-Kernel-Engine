@@ -1441,7 +1441,7 @@ TEST_SUITES = {
         timeout_sec=300,
     ),
     "inkling_decision_core_gate": TestSuite(
-        "Inkling Decision Generated Core Confidence Scores", "inference",
+        "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
         ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,
     ),
     "inkling2_mini_gguf_import_contract": TestSuite(

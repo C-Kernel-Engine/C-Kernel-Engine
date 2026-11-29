@@ -25,3 +25,35 @@ projection widths.</p>
 The decision checkpoint still needs native backbone output,
 loop-conditioned adapters, the halting policy, and final decision
 scores before it can answer a fresh request.</p>
+
+<h2>Final joint-schema scores</h2>
+<p>A second generated entry accepts the decision row, option rows, and
+caller-supplied evidence rows for one question. It executes the
+published cross-attention, option self-attention, residual SiLU network
+and biased pointer. Weight preparation splits packed PyTorch Q/K/V
+tensors into the mapped projection weights.</p>
+<p>For the two- and three-option published-weight tests, the maximum
+absolute difference from the publisher’s PyTorch final scores was
+7.16e-7. The tests permute options, reject an out-of-bounds span and
+verify that a valid repeat reproduces the initial scores. Backbone
+execution, generation of the evidence rows, the halting policy, and
+calibration still need connected request coverage.</p>
+<h2>Compare fixed-depth backbone captures</h2>
+<p>The released standalone BF16 checkpoint ran the same two questions
+at one and two loops on Ryzen. The publisher’s final choices were
+“false” and “decline” at both depths. The CKE entries then consumed
+the publisher’s captured rows. All six confidence and four final
+head invocations kept the same winning option. The largest errors
+were 4.30e-6 for confidence and 2.39e-6 for final scores.</p>
+<p>The reference used CPU PyTorch 2.13.0 and Transformers 5.24.0 with
+Accelerate. The capture utility loads the standalone backbone directly
+to handle a wrapper lookup in the publisher driver. It verifies the
+release’s source, config, checkpoint index and auxiliary weights.</p>
+<pre><code>python -m version.v8.decision.capture_inkling_decision_reference \
+  /path/to/released-bf16-checkpoint /tmp/inkling-oracle
+CK_INKLING_DECISION_GATE_ASSETS=/path/to/released-bf16-checkpoint \
+CK_INKLING_DECISION_BACKBONE_CAPTURE=/tmp/inkling-oracle \
+  python -m pytest -q -s tests/test_v8_inkling_decision_core_gate.py</code></pre>
+<p>The exact-capture tests use the two retained archive digests.
+The replay starts at publisher features. The generated BF16
+backbone and its connection into the request still need verification.</p>
