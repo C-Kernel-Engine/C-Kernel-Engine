@@ -1,0 +1,23 @@
+<!-- TITLE: Phonon Mimi Streaming Upsampler -->
+<!-- NAV: contributing -->
+
+<h1>Phonon Mimi streaming upsampler</h1>
+<p>Phonon 31M transforms 12.5 Hz latent frames into 200 Hz decoder features
+with a depthwise transposed convolution. The released kernel has 512
+channels, stride 16 and 32 taps. Adjacent input frames overlap by 16 output
+samples per channel. A checked generated entry uses an explicit previous-frame
+input to reconstruct that overlap and emits only the frames ready for the
+decoder transformer.</p>
+<p>The caller supplies zeros for the first request and the final accepted
+input frame when continuing a request. With the released FP32 weights, CKE
+matched PyTorch within 1.19e-7. Splitting five frames into chunks of two and
+three produced bit-identical output to processing all five together.
+Clearing history changed only the affected first 16 samples per channel. A nonfinite
+history input preserved the previous result and the entry recovered on
+the next valid call.</p>
+<p>The circuit reuses the checked depthwise convolution, with a zero-bias
+weight because the released upsampler has no bias. This step expects Mimi
+features and publishes upsampled features. The transformer and SEANet
+waveform decoder remain the subsequent generated stages.</p>
+<pre><code>CK_PHONON31M_CHECKPOINT=/path/to/phonon-31m-en \
+  python -m pytest -q -s tests/test_v8_phonon31m_mimi_upsample.py</code></pre>

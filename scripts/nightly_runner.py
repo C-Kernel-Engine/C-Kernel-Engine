@@ -778,6 +778,10 @@ TEST_SUITES = {
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",
     ),
+    "tts_phonon31m_codec_ingress": TestSuite(
+        "Phonon 31M Generated Mimi Codec Ingress", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_codec_ingress.py", pytest=True,
+    ),
     "tts_drama3_codec_rvq": TestSuite(
         "Drama 3 Generated Semantic and Residual Codebook Reconstruction", "inference",
         ROOT / "tests" / "test_v8_drama3_codec_rvq.py", pytest=True,
@@ -797,6 +801,10 @@ TEST_SUITES = {
     "tts_drama3_codec_waveform": TestSuite(
         "Drama 3 Generated Reference-Code PCM", "inference",
         ROOT / "tests" / "test_v8_drama3_codec_waveform.py", timeout_sec=240, pytest=True,
+    ),
+    "tts_phonon31m_mimi_upsample": TestSuite(
+        "Phonon 31M Generated Streaming Mimi Upsample", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_upsample.py", pytest=True,
     ),
     "tts_ming3_generated_dit_fp32": TestSuite(
         "Ming3 Full Generated DiT FP32 Composition", "inference",
@@ -1194,6 +1202,10 @@ TEST_SUITES = {
         "Selective FP32 Training, Frozen Gradient Flow and Native AdamW", "training",
         ROOT / "tests" / "test_v8_selective_training.py",
         unittest_targets=("tests.test_v8_selective_training", "tests.test_v8_training_storage_contract"),
+    ),
+    "strands_factored_lora_projection": TestSuite(
+        "Strands Released Rank-48 LoRA Projection", "inference",
+        ROOT / "tests" / "test_v8_strands_lora_projection.py", pytest=True,
     ),
     "training_lora_fp32": TestSuite(
         "FP32 LoRA Authoring, Frozen Base and Native AdamW Oracle", "training",
@@ -1825,6 +1837,10 @@ TEST_SUITES = {
             "tests.test_v8_kokoro_whisper_roundtrip.KokoroWhisperRoundTripTest.test_public_audio_entry_uses_importable_worker_target",
         ),
     ),
+    "nemotron_asr_streaming_rnnt_joint": TestSuite(
+        "Nemotron Streaming ASR Generated RNNT Joint", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_rnnt_joint.py", pytest=True,
+    ),
     "whisper_native_attention_alignment": TestSuite(
         "Native Selected-Attention Token Alignment", "inference",
         ROOT / "tests" / "test_v8_alignment_attention_dtw.py",
@@ -2283,10 +2299,22 @@ TEST_SUITES = {
         ROOT / "server" / "tests" / "test_vision_nemotron.py",
         timeout_sec=120,
     ),
+    "v8_vision_http_admission": TestSuite(
+        "Vision HTTP Admission and Worker Lifecycle",
+        "inference",
+        ROOT / "server" / "tests" / "test_vision_http.py",
+        timeout_sec=120,
+    ),
     "v8_pi_vision_attachment": TestSuite(
         "Pi One-Shot Vision Attachment Contract",
         "inference",
         ROOT / "server" / "tests" / "test_pi_vision_once.py",
+        timeout_sec=120,
+    ),
+    "v8_vision_repl_contract": TestSuite(
+        "Vision REPL History and Cancellation Contract",
+        "inference",
+        ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
     ),
     "v8_hidden_export_extents": TestSuite(
@@ -2358,6 +2386,19 @@ TEST_SUITES = {
         "Vision Encoder Accuracy Contract",
         "parity",
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
+    ),
+    "vision_encoder_resize_manifest_contract": TestSuite(
+        "Vision Encoder Resize Manifest Capacity",
+        "parity",
+        ROOT / "tests" / "test_v8_native_bridge_host.py",
+        unittest_targets=tuple(
+            "tests.test_v8_native_bridge_host.V8NativeBridgeHostTests." + name
+            for name in (
+                "test_bridge_prepare_encoder_runtime_applies_activation_and_geometry_overrides",
+                "test_encoder_geometry_does_not_mask_conflicting_source_capacity",
+            )
+        ),
+        timeout_sec=120,
     ),
     "mtmd_capture_layout": TestSuite(
         "MTMD Strided Capture Layout",

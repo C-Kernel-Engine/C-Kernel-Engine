@@ -1,0 +1,79 @@
+"""PyTorch comparison of the generated FP32 RNNT scoring graph."""
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from version.v8.scripts.build_nemotron_asr_rnnt_joint import build_circuit
+from version.v8.scripts.capture_nemotron_asr_streaming_reference import CHECKPOINT, MODEL_SHA256, digest
+from version.v8.scripts.compile_checked_bundle_v8 import compile_declared_f32_graph
+
+
+def check_generated(tmp_path, weights, acoustic, prediction, expected, *, atol, rtol=0):
+    rows, encoder_width = acoustic.shape
+    _, joint_width = prediction.shape
+    vocab = expected.shape[1]
+    graph, config = build_circuit(
+        rows, encoder_width=encoder_width, joint_width=joint_width, vocab=vocab,
+    )
+    run, arena, view, _ = compile_declared_f32_graph(tmp_path, graph, weights, source_config=config)
+    view("acoustic")[:] = acoustic
+    view("prediction")[:] = prediction
+    assert run(arena, len(arena)) == 0
+    scores = view("scores")
+    print(f"max RNNT logit error: {np.max(np.abs(scores - expected)):.8g}")
+    # The checked projections accumulate in FP64 and publish FP32 between
+    # operations. PyTorch's FP32 GEMM uses a different reduction.
+    projected = (acoustic.astype(np.float64) @ weights["encoder_projector.weight"].T
+                 + weights["encoder_projector.bias"]).astype(np.float32)
+    activated = np.maximum(projected + prediction, 0)
+    fp64_scores = (activated.astype(np.float64) @ weights["joint.head.weight"].T
+                   + weights["joint.head.bias"]).astype(np.float32)
+    np.testing.assert_array_equal(scores, fp64_scores)
+    np.testing.assert_allclose(scores, expected, atol=atol, rtol=rtol)
+    np.testing.assert_array_equal(scores.argmax(1), expected.argmax(1))
+    saved = scores.copy()
+    view("prediction")[0, 1] = np.nan
+    assert run(arena, len(arena)) != 0
+    np.testing.assert_array_equal(scores, saved)
+    view("acoustic")[:] = acoustic[::-1]
+    view("prediction")[:] = prediction[::-1]
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(scores, saved[::-1])
+
+
+def test_synthetic_rnnt_joint(tmp_path):
+    torch = pytest.importorskip("torch")
+    rng = np.random.default_rng(2187)
+    weights = {
+        "encoder_projector.weight": rng.standard_normal((5, 7), dtype=np.float32),
+        "encoder_projector.bias": rng.standard_normal(5, dtype=np.float32),
+        "joint.head.weight": rng.standard_normal((6, 5), dtype=np.float32),
+        "joint.head.bias": rng.standard_normal(6, dtype=np.float32),
+    }
+    x, y = (rng.standard_normal(shape, dtype=np.float32) for shape in ((3, 7), (3, 5)))
+    w = {name: torch.from_numpy(value) for name, value in weights.items()}
+    linear = torch.nn.functional.linear
+    z = linear(torch.from_numpy(x), w["encoder_projector.weight"], w["encoder_projector.bias"])
+    expected = linear((z + torch.from_numpy(y)).relu(), w["joint.head.weight"], w["joint.head.bias"])
+    check_generated(tmp_path, weights, x, y, expected.numpy(), atol=1e-5)
+
+
+def test_released_rnnt_joint(tmp_path):
+    path = os.environ.get("CK_NEMOTRON_ASR_RNNT_REFERENCE")
+    if not path:
+        pytest.skip("set CK_NEMOTRON_ASR_RNNT_REFERENCE to a pinned publisher capture")
+    data = Path(path) / "joint.npz"
+    report = json.loads((Path(path) / "report.json").read_text())
+    assert digest(data) == report["joint_sha256"]
+    assert report["checkpoint"] == CHECKPOINT
+    assert report["model_sha256"] == MODEL_SHA256
+    with np.load(data, allow_pickle=False) as content:
+        weights = {name: content[name] for name in (
+            "encoder_projector.weight", "encoder_projector.bias", "joint.head.weight", "joint.head.bias",
+        )}
+        check_generated(tmp_path, weights, content["acoustic"], content["prediction"],
+                        content["scores"], atol=3e-5, rtol=4e-7)
