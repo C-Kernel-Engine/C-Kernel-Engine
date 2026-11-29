@@ -1,0 +1,246 @@
+"""Compare the checked GEN transformer block against BF16 PyTorch math."""
+
+import hashlib
+import os
+from time import perf_counter
+
+import numpy as np
+import pytest
+
+from version.v8.scripts.build_cosmos_generator_block_v8 import PUBLISHED, build_circuit, build_stack
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+
+def bits(torch, value):
+    return value.contiguous().view(torch.uint16).numpy()
+
+
+def reference_block(torch, x, prefix_key, prefix_value, positions, geometry, weights):
+    from torch.nn import functional as F
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    rows, heads, kv_heads, dim = (geometry[name] for name in ("rows", "heads", "kv_heads", "dim"))
+
+    def norm(value, key):
+        value = value.float()
+        return (value * torch.rsqrt(value.square().mean(-1, keepdim=True) + 1e-5) * weights[key].float()).bfloat16()
+
+    def project(value, key):
+        return F.linear(value, weights[key + "_proj.weight"])
+
+    def rotate(value):
+        theta = positions[:, None].float() * weights["inv_freq"]
+        c = theta.cos().repeat(1, 2).bfloat16()[:, None]
+        s = theta.sin().repeat(1, 2).bfloat16()[:, None]
+        a, b = value.chunk(2, dim=-1)
+        return value * c + torch.cat((-b, a), dim=-1) * s
+
+    h = norm(x, "input_layernorm.weight")
+    q_projected = project(h, "q")
+    k_projected = project(h, "k")
+    q = norm(q_projected.reshape(rows, heads, dim), "q_norm.weight")
+    k = norm(k_projected.reshape(rows, kv_heads, dim), "k_norm.weight")
+    v = project(h, "v").reshape(rows, kv_heads, dim)
+    qr, kr = rotate(q), rotate(k)
+    key = torch.cat((prefix_key, kr)).repeat_interleave(heads // kv_heads, dim=1)
+    value = torch.cat((prefix_value, v)).repeat_interleave(heads // kv_heads, dim=1)
+    with sdpa_kernel(SDPBackend.MATH):
+        attended = F.scaled_dot_product_attention(qr.transpose(0, 1), key.transpose(0, 1), value.transpose(0, 1))
+    ctx = attended.transpose(0, 1).reshape(rows, heads * dim)
+    residual = x + project(ctx, "o")
+    up = project(norm(residual, "post_attention_layernorm.weight"), "up")
+    activated = F.relu(up).square()
+    return {"normalized": h, "q": q_projected, "k": k_projected, "v": v.reshape(rows, -1),
+            "q_norm": q.reshape(rows, -1), "k_norm": k.reshape(rows, -1),
+            "q_rotary": qr.reshape(rows, -1), "k_rotary": kr.reshape(rows, -1),
+            "context": ctx, "relu2": activated, "output": residual + project(activated, "down")}
+
+
+def run_case(folder, torch, geometry, weights):
+    graph, config, schema = build_circuit(**geometry)
+    rows, width, heads, kv_heads, dim, prefix = (
+        geometry[name] for name in ("rows", "width", "heads", "kv_heads", "dim", "prefix_rows")
+    )
+    rng = torch.Generator().manual_seed(573)
+    x = (torch.randn((rows, width), generator=rng) * 0.25).bfloat16()
+    prefix_key = (torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16()
+    prefix_value = (torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16()
+    positions = torch.arange(prefix, prefix + rows, dtype=torch.int32)
+    weights["inv_freq"] = 1 / 100000000.0 ** (torch.arange(0, dim, 2).float() / dim)
+    raw = {name: value.numpy() if name == "inv_freq" else bits(torch, value) for name, value in weights.items()}
+    run, arena, view, _ = compile_checked_weight_graph(folder, graph, raw, schema, source_config=config)
+    view("input", np.uint16)[:] = bits(torch, x)
+    view("positions", np.int32)[:] = positions.numpy()
+    view("prefix_key", np.uint16)[:] = bits(torch, prefix_key.reshape(prefix, -1))
+    view("prefix_value", np.uint16)[:] = bits(torch, prefix_value.reshape(prefix, -1))
+    memory = prefix + rows
+    visibility = view("ranges", np.int32)
+    visibility[:] = [0, memory, memory, memory]
+    assert run(arena, len(arena)) == 0
+    start = perf_counter()
+    assert run(arena, len(arena)) == 0
+    native_time = perf_counter() - start
+
+    def oracle():
+        return reference_block(torch, x, prefix_key, prefix_value, positions, geometry, weights)
+
+    oracle()
+    start = perf_counter()
+    expected = oracle()
+    torch_time = perf_counter() - start
+    metrics = {}
+    for name, value in expected.items():
+        actual = (view(name, np.uint16).astype(np.uint32) << 16).view(np.float32)
+        diff = actual.astype(np.float64) - value.float().numpy()
+        metrics[name] = (float(np.abs(diff).max()), float(np.sqrt(np.mean(diff ** 2))))
+        np.testing.assert_allclose(actual, value.float().numpy(), rtol=0.05, atol=0.012, err_msg=name)
+
+    result = view("output", np.uint16)
+    baseline = result.copy()
+    visibility[:] = [prefix, memory, memory, memory]
+    assert run(arena, len(arena)) == 0
+    assert np.any(result != baseline)
+    restricted = result.copy()
+    visibility[0, 1] = memory + 1
+    assert run(arena, len(arena)) != 0
+    np.testing.assert_array_equal(result, restricted)
+    visibility[:] = [0, memory, memory, memory]
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(result, baseline)
+    np.testing.assert_array_equal(view("prefix_key", np.uint16), bits(torch, prefix_key.reshape(prefix, -1)))
+    np.testing.assert_array_equal(view("prefix_value", np.uint16), bits(torch, prefix_value.reshape(prefix, -1)))
+    return metrics, native_time, torch_time
+
+
+def test_generated_generator_block(tmp_path):
+    torch = pytest.importorskip("torch")
+    geometry = dict(rows=4, width=15, heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3)
+    _, _, schema = build_circuit(**geometry)
+    rng = torch.Generator().manual_seed(44)
+    weights = {name: (torch.randn(shape, generator=rng) * 0.2).bfloat16()
+               for name, (shape, dtype) in schema.items() if dtype == "BF16"}
+    run_case(tmp_path, torch, geometry, weights)
+
+
+def test_released_cosmos_generator_block(tmp_path):
+    archive = os.environ.get("CK_COSMOS_LAYER_ZERO")
+    if not archive:
+        pytest.skip("pinned Cosmos layer-zero tensor archive is required")
+    torch = pytest.importorskip("torch")
+    digests = dict(zip(PUBLISHED, (
+        "5108e62593080ef2cee17c65d1c18520c71c46188931c4d858ae76478038afc3",
+        "464320b60fbbfc189fd68d5c0468b4e5a9283b301739b1a7b9f9d8efb3c85caf",
+        "bb1176ad9b7d2f7e8d1f4aab21fc529bec43dc8a49a2f5f41d7d15e0b796bcc9",
+        "c157ce9b8a7470436249e74fcccf1bd113d63f0ac9833c8c3d8eaa0af92dc030",
+        "05d515156d756cc991a527820c63a290075981222f18e14dd40396ad72c799da",
+        "0d864fb96398a069fde7256742f77f61a1fa80b25bbc6b8beaabf7c4454df71e",
+        "3c75a872359ef7928bbc1a9b28bfad52030c0d9e8ff0bb2b56b8ce7504bb390a",
+        "3e9ae2f3414d3ec7e48c5356b7b98fd4b7594a1c30bb4b0233fdce1f050eae50",
+        "ecd0003b2eb4191a79cee07e8be563ecfebeed109193729c4d89eca9dbb9d73f",
+        "086877bd7a82e4aafe8cb6807054fd14bf3c99cff4b9d9137afc014c6ac8976b",
+    ), strict=True))
+    geometry = dict(rows=4, width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=3)
+    weights = {}
+    with np.load(archive, allow_pickle=False) as data:
+        for name, published in PUBLISHED.items():
+            arr = data["layers.0." + published]
+            assert arr.dtype == np.uint16
+            assert hashlib.sha256(arr.tobytes()).hexdigest() == digests[name]
+            weights[name] = torch.from_numpy(arr.copy()).view(torch.bfloat16)
+    metrics, native, oracle = run_case(tmp_path, torch, geometry, weights)
+    print(dict(metrics=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
+
+
+def run_stack(folder, torch, layers, geometry, blocks):
+    graph, config, schema = build_stack(layers, **geometry)
+    rows, width, dim, kv_heads, prefix = (
+        geometry[name] for name in ("rows", "width", "dim", "kv_heads", "prefix_rows")
+    )
+    rng = torch.Generator().manual_seed(993)
+    x = (torch.randn((rows, width), generator=rng) * 0.25).bfloat16()
+    positions = torch.arange(prefix, prefix + rows, dtype=torch.int32)
+    inv = 1 / 100000000.0 ** (torch.arange(0, dim, 2).float() / dim)
+    packed = {"inv_freq": inv.numpy()}
+    for index, weights in enumerate(blocks):
+        packed.update({f"layer_{index}.{k}": bits(torch, t) for k, t in weights.items()})
+    run, arena, view, _ = compile_checked_weight_graph(folder, graph, packed, schema, source_config=config)
+    view("input", np.uint16)[:] = bits(torch, x)
+    view("positions", np.int32)[:] = positions.numpy()
+    memory = prefix + rows
+    view("ranges", np.int32)[:] = [0, memory, memory, memory]
+    caches = []
+    for index in range(layers):
+        kv = [(torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16() for _ in range(2)]
+        for name, data in zip(("key", "value"), kv, strict=True):
+            view(f"layer_{index}.prefix_{name}", np.uint16)[:] = bits(torch, data.reshape(prefix, -1))
+        caches.append(kv)
+    assert run(arena, len(arena)) == 0
+    start = perf_counter()
+    assert run(arena, len(arena)) == 0
+    native = perf_counter() - start
+    start = perf_counter()
+    expected = []
+    for weights, (key, value) in zip(blocks, caches, strict=True):
+        x = reference_block(torch, x, key, value, positions, geometry, {**weights, "inv_freq": inv})["output"]
+        expected.append(x)
+    oracle_time = perf_counter() - start
+    metrics = []
+    for index, value in enumerate(expected):
+        actual = (view(f"layer_{index}.output", np.uint16).astype(np.uint32) << 16).view(np.float32)
+        error = actual.astype(np.float64) - value.float().numpy()
+        metrics.append((float(np.abs(error).max()), float(np.sqrt(np.mean(error ** 2)))))
+    return metrics, native, oracle_time
+
+
+def test_generated_three_layer_stack(tmp_path):
+    torch = pytest.importorskip("torch")
+    geometry = dict(rows=4, width=18, heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3)
+    _, _, schema = build_circuit(**geometry)
+    rng = torch.Generator().manual_seed(32)
+    blocks = [
+        {name: (torch.randn(shape, generator=rng) * 0.16).bfloat16()
+         for name, (shape, dtype) in schema.items() if dtype == "BF16"}
+        for _ in range(3)
+    ]
+    metrics, _, _ = run_stack(tmp_path, torch, 3, geometry, blocks)
+    assert all(max_abs <= 0.014 and rmse <= 0.0025 for max_abs, rmse in metrics), metrics
+
+
+def test_released_28_layer_cosmos_generator(tmp_path):
+    import json
+    from pathlib import Path
+
+    folder = os.environ.get("CK_COSMOS_GENERATOR_WEIGHT_DIR")
+    if not folder:
+        pytest.skip("pinned Cosmos generator weight directory is required")
+    torch = pytest.importorskip("torch")
+    safe_open = pytest.importorskip("safetensors").safe_open
+
+    folder = Path(folder)
+    hashes = {
+        "config.json": "9d8f50a1d9ddef654c02980918e855ae116e2765e2bea718794e0f6d14a3615f",
+        "diffusion_pytorch_model.safetensors.index.json":
+            "504ed8bf62349b2d0b6a8923a76157b670585da026d00d4d82a667ab02d3afda",
+        "diffusion_pytorch_model-00001-of-00002.safetensors":
+            "99b0ff1f9dbdcb497fac16cbc0ebe33dee19653b4c182fa0d474433dcc845206",
+        "diffusion_pytorch_model-00002-of-00002.safetensors":
+            "1842fefdacd0dcbb8ab543b59848a0b696e0c9634676bc76db9e0c971fe328d5",
+    }
+    for filename, digest in hashes.items():
+        with (folder / filename).open("rb") as artifact:
+            assert hashlib.file_digest(artifact, "sha256").hexdigest() == digest, filename
+    config = json.loads((folder / "config.json").read_text())
+    assert config["backbone_type"] == "cosmos3_edge_nemotron_dense" and config["num_hidden_layers"] == 28
+    index = json.loads((folder / "diffusion_pytorch_model.safetensors.index.json").read_text())["weight_map"]
+    geometry = dict(rows=2, width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=2)
+    blocks = [{} for _ in range(28)]
+    for shard in set(index.values()):
+        with safe_open(folder / shard, framework="pt", device="cpu") as source:
+            for layer, weights in enumerate(blocks):
+                for name, published in PUBLISHED.items():
+                    key = f"layers.{layer}.{published}"
+                    if index[key] == shard:
+                        weights[name] = source.get_tensor(key)
+    metrics, native, oracle = run_stack(tmp_path, torch, 28, geometry, blocks)
+    print(dict(layer_errors=metrics, native_seconds=native, torch_seconds=oracle), flush=True)
+    assert metrics[-1][0] <= 0.25 and metrics[-1][1] <= 0.02, metrics

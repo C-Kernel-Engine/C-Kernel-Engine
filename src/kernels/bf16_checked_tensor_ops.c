@@ -51,6 +51,13 @@ int ck_add_bf16_checked(const uint16_t *left, const uint16_t *right,
     return binary_bf16(left, right, elements, out, stage, elements, 0);
 }
 
+int ck_bias_rows_bf16_checked(const uint16_t *input, const uint16_t *bias,
+                             uint16_t *out, uint16_t *stage, size_t elements,
+                             size_t bias_elements)
+{
+    return binary_bf16(input, bias, bias_elements, out, stage, elements, 0);
+}
+
 int ck_scale_bf16_checked(const uint16_t *input, const uint16_t *weight,
                          uint16_t *out, uint16_t *stage, size_t elements, size_t gain_elements)
 {
@@ -317,5 +324,86 @@ int ck_narrow_f32_bf16_checked(const float *input, uint16_t *out, size_t element
             return -3;
     for (size_t i = 0; i < elements; ++i)
         out[i] = float_to_bf16(input[i]);
+    return 0;
+}
+
+/* Validate all row IDs and mutable spans before staging either transform. */
+static int indexed_transform_valid(const uint16_t *input, const int32_t *indices,
+    const uint16_t *scale, const uint16_t *other, size_t other_count,
+    uint16_t *out, uint16_t *stage, size_t rows, size_t width, size_t banks,
+    size_t elements, size_t bank_elements)
+{
+    if (!rows || !width || !banks || rows > SIZE_MAX / width || banks > SIZE_MAX / width ||
+        elements != rows * width || bank_elements != banks * width ||
+        !valid_span(input, elements, 2) || !valid_span(indices, rows, 4) ||
+        !valid_span(scale, bank_elements, 2) || !valid_span(other, other_count, 2) ||
+        !valid_span(out, elements, 2) || !valid_span(stage, elements, 2))
+        return 0;
+
+    const size_t bytes = elements * sizeof(*out);
+    const void *inputs[] = {input, indices, scale, other};
+    const size_t sizes[] = {bytes, rows * sizeof(*indices),
+                            bank_elements * sizeof(*scale), other_count * sizeof(*other)};
+    if (overlaps(stage, bytes, out, bytes))
+        return 0;
+    for (size_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); ++i) {
+        if (overlaps(stage, bytes, inputs[i], sizes[i]) || overlaps(out, bytes, inputs[i], sizes[i]))
+            return 0;
+    }
+    for (size_t r = 0; r < rows; ++r) {
+        if (indices[r] < 0 || (size_t)indices[r] >= banks)
+            return 0;
+    }
+    return 1;
+}
+
+/* Apply one learned scale and shift per row ID with BF16 stage boundaries. */
+int ck_indexed_affine_bf16_checked(
+    const uint16_t *input, const int32_t *indices, const uint16_t *scale,
+    const uint16_t *shift, uint16_t *out, uint16_t *stage,
+    size_t rows, size_t width, size_t banks, size_t elements, size_t bank_elements)
+{
+    if (!indexed_transform_valid(input, indices, scale, shift, bank_elements, out, stage,
+                                 rows, width, banks, elements, bank_elements))
+        return -2;
+    const size_t bytes = elements * sizeof(*out);
+    for (size_t r = 0; r < rows; ++r) {
+        const size_t bank = (size_t)indices[r] * width;
+        for (size_t c = 0; c < width; ++c) {
+            const float gain = bf16_to_float(float_to_bf16(1.0f + bf16_to_float(scale[bank + c])));
+            const float value = bf16_to_float(input[r * width + c]);
+            const float product = bf16_to_float(float_to_bf16(value * gain));
+            const uint16_t result = float_to_bf16(product + bf16_to_float(shift[bank + c]));
+            if (!isfinite(product) || !isfinite(bf16_to_float(result)))
+                return -3;
+            stage[r * width + c] = result;
+        }
+    }
+    memcpy(out, stage, bytes);
+    return 0;
+}
+
+int ck_indexed_residual_bf16_checked(
+    const uint16_t *input, const int32_t *indices, const uint16_t *scale,
+    const uint16_t *update, uint16_t *out, uint16_t *stage,
+    size_t rows, size_t width, size_t banks, size_t elements, size_t bank_elements)
+{
+    if (!indexed_transform_valid(input, indices, scale, update, elements, out, stage,
+                                 rows, width, banks, elements, bank_elements))
+        return -2;
+    const size_t bytes = elements * sizeof(*out);
+    for (size_t r = 0; r < rows; ++r) {
+        const size_t bank = (size_t)indices[r] * width;
+        for (size_t c = 0; c < width; ++c) {
+            const size_t i = r * width + c;
+            const float product = bf16_to_float(float_to_bf16(
+                bf16_to_float(update[i]) * bf16_to_float(scale[bank + c])));
+            const uint16_t result = float_to_bf16(bf16_to_float(input[i]) + product);
+            if (!isfinite(product) || !isfinite(bf16_to_float(result)))
+                return -3;
+            stage[i] = result;
+        }
+    }
+    memcpy(out, stage, bytes);
     return 0;
 }
