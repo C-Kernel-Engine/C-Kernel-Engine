@@ -242,3 +242,46 @@ agreement; it cannot accept the longest cheque crop. Do not generalize
 that result to arbitrary crops. A width bucket needs a verified
 right-context guard and a full-width fallback. Other next targets are
 the remaining spatial/depthwise operators and the blocked FP32 detector.
+
+## Byte-activation recognizer
+
+`--byte-activations --target-isa avx512_vnni` builds a separate circuit
+and native library. With `--target-isa portable` it uses scalar providers
+for the same arithmetic. The original default and `--packed-pointwise`
+remain available for A/B testing; the two opt-in modes are mutually
+exclusive. ONNX is not loaded when executing a generated bundle.
+
+The importer establishes matching affine scales and zero points before
+connecting U8 ports. The planner reserves one byte per element. The
+convolution maps resolve explicit INT32 reduction contracts and per-output
+FP32 requantization. Packing at build time produces position-major byte
+execution with 16 packed pointwise convolutions, 13 signed spatial or
+depthwise convolutions, and 11 affine byte adds. Within the recognizer,
+FP32 remains at normalized input and dequantized logits for CTC confidence.
+The detector remains FP32, as in the pinned oracle. Recognizer model weights
+occupy 838,144 bytes; its non-weight arena is 3,034,176 bytes, versus
+12,836,928 bytes for the previous mixed path.
+
+Eight physical Ryzen cores, 25 warmed full-image runs, same 512-wide
+recognizer geometry:
+
+| Image | Previous mixed path | Byte-activation path | ORT |
+| --- | ---: | ---: | ---: |
+| Receipt | 35.58 ms | 22.71 ms | 11.11 ms |
+| Cheque | 25.55 ms | 17.97 ms | 8.13 ms |
+
+Both images match ORT text, used CTC IDs and crop boxes; all 12
+fixture facts pass. Receipt confidence maximum difference is 5.96e-8;
+cheque is 0.01202. Comparing raw intermediate outputs against the
+optimized ORT graph gave 640/640 exact crop-operator outputs for the
+receipt and 302/360 for the cheque. The first cheque mismatch is one byte
+at a residual-add midpoint (CKE 110, ORT 109). Neither dtype agreement
+nor task agreement is a claim of universal bitwise parity. FMA
+experiments did not produce a proven portable replacement contract.
+
+The final detector is approximately 8.4 ms versus 1.45 ms in ORT,
+representing the majority of the remaining end-to-end latency gap.
+Detector-only perf samples put grouped FP32 convolution at 37%,
+pointwise FP32 at 22%, and dispatch/worker loops at 25%. Optimize its
+FP32 spatial execution and scheduling separately, rather
+than quantizing it merely to match the recognizer's dtype.

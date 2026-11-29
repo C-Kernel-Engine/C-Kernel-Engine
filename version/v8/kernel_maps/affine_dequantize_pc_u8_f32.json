@@ -1,0 +1,135 @@
+{
+  "id": "affine_dequantize_pc_u8_f32",
+  "op": "affine_dequantize_pc_u8_f32_checked",
+  "operation_interface": "affine_dequantize_pc_u8_f32_checked.v1",
+  "variant": "u8_to_fp32_pc_cp",
+  "quant": {
+    "activation": "u8",
+    "weight": "none",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "u8",
+      "shape": [
+        "P",
+        "C"
+      ],
+      "storage_class": "activation",
+      "access": "read",
+      "layout": "positions_channels",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "P"
+      ],
+      "storage_class": "activation",
+      "access": "write",
+      "layout": "channels_positions",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "impl": {
+    "function": "affine_dequantize_pc_u8_f32",
+    "c_declaration": "int affine_dequantize_pc_u8_f32(const uint8_t* input, float* output, size_t n, size_t positions, size_t channels, float scale, size_t zero);",
+    "sources": [
+      "src/kernels/affine_pointwise_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint8_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      },
+      {
+        "name": "positions",
+        "source": "runtime:positions",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scale",
+        "source": "param:scale"
+      },
+      {
+        "name": "zero",
+        "source": "runtime:zero",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 1,
+        "exact_elements_product": [
+          "positions",
+          "channels"
+        ],
+        "storage_dtype": "u8"
+      },
+      {
+        "pointer": "output",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "positions",
+          "channels"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ocria_byte_activations.py"
+    ],
+    "oracle": "Independent affine integer arithmetic"
+  }
+}
