@@ -1,0 +1,46 @@
+{
+  "scope": "Full-depth prepared Cosmos action fixture. 28 UND layers, 28 GEN layers, 32 action rows, first denoising step. Traces use actual same-input BF16 operands from the checked C arena.",
+  "base_revision": "261a85890f07b3c37f07b428017751bd5e92d04e",
+  "checkpoint_revision": "a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14",
+  "publisher_code": "a3fb34690e157972a9d04244c11b16022c9d6479",
+  "oracle": "Ryzen PyTorch 2.13 CPU, default oneDNN BF16 Linear, forced ATen MATH SDPA",
+  "covered_cache_edges": 56,
+  "cache_edge_bit_differences": 0,
+  "first_projection": {
+    "checkpoint": "und.layer_0.q",
+    "provider": "linear_rows_bf16_checked",
+    "elements": 8192,
+    "torch_default_differences": 7,
+    "torch_default_max_abs": 0.0009765625,
+    "torch_without_onednn_differences": 0,
+    "independent_fp64_oracle_differences": 0,
+    "generated_capture_reproduced": true,
+    "standalone_replay_seconds_including_compile": 0.642
+  },
+  "first_same_qkv_attention_difference": {
+    "checkpoint": "denoise_0.layer_1.context",
+    "provider": "attention_ranges_checked_bf16_math",
+    "elements": 65536,
+    "torch_math_differences": 5,
+    "torch_math_max_abs": 0.0009765625,
+    "declared_arithmetic_oracle_differences": 0,
+    "generated_capture_reproduced": true,
+    "standalone_replay_seconds_including_compile": 0.634
+  },
+  "checked_same_input_projection_checkpoints": 168,
+  "same_input_projection_checkpoints_with_differences": 139,
+  "checked_same_qkv_attention_checkpoints": 28,
+  "same_qkv_attention_checkpoints_with_differences": 26,
+  "connected_first_action_max_abs": 0.005679383873939514,
+  "connected_action_gate": 0.002,
+  "connected_numerical_parity": "FAIL",
+  "observation_to_action": "NOT_TESTED",
+  "full_depth_control_without_onednn": {
+    "scope": "Same native first-step capture with oneDNN disabled in the independent PyTorch reference.",
+    "first_same_input_projection_difference": "und.layer_2.q",
+    "first_projection_max_abs": 1.1920928955078125e-07,
+    "first_same_qkv_attention_difference": "denoise_0.layer_1.context",
+    "connected_first_action_max_abs": 0.005832061171531677,
+    "connected_numerical_parity": "FAIL"
+  }
+}
