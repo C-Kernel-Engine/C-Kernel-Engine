@@ -7035,7 +7035,24 @@ static ck_attention_status_t ck_attention_regular_decode_head(
         const float probability = ck_attention_reference_expf(score - maximum) / (float) total;
         const float rounded_probability = CK_FP16_TO_FP32(CK_FP32_TO_FP16(probability));
         const uint16_t *v_row = v_head + (size_t) token * (size_t) aligned_head_dim;
-        for (int d = 0; d < head_dim; ++d) {
+        // Each channel keeps its original token-ordered FMA chain.
+        int d = 0;
+#if defined(__AVX512F__)
+        const __m512 probability_lanes = _mm512_set1_ps(rounded_probability);
+        for (; d + 16 <= head_dim; d += 16) {
+            const __m512 values = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)(v_row + d)));
+            const __m512 accum = _mm512_loadu_ps(out_head + d);
+            _mm512_storeu_ps(out_head + d, _mm512_fmadd_ps(probability_lanes, values, accum));
+        }
+#elif defined(__F16C__) && defined(__FMA__)
+        const __m256 probability_lanes = _mm256_set1_ps(rounded_probability);
+        for (; d + 8 <= head_dim; d += 8) {
+            const __m256 values = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)(v_row + d)));
+            const __m256 accum = _mm256_loadu_ps(out_head + d);
+            _mm256_storeu_ps(out_head + d, _mm256_fmadd_ps(probability_lanes, values, accum));
+        }
+#endif
+        for (; d < head_dim; ++d) {
             out_head[d] = fmaf(rounded_probability, CK_FP16_TO_FP32(v_row[d]), out_head[d]);
         }
     }

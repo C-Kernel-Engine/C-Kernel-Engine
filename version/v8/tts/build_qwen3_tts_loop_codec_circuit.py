@@ -8,22 +8,22 @@ The full-entry wrapper is not a synthesis loop; callers use its three segments.
 
 from __future__ import annotations
 
-import argparse
-import json
-from pathlib import Path
 
 if __package__:
+    from .diagnostic_circuit import emit_diagnostic
     from .build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames, copy_ids,
     )
     from .build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 else:
+    from diagnostic_circuit import emit_diagnostic
     from build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames, copy_ids,
     )
     from build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_loop_codec_bounded.json"
+SNAPSHOT_SHA256 = "af1b61b5d059648aec47b5d359ae4ff6e16fde3cbd62b6e59d1ab701c967044f"
+OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_loop_codec_bounded.json"
 SCALAR_CODEC_CONV = "audio_conv1d_dilated_checked_channel_major_f32"
 AVX2_CODEC_CONV = SCALAR_CODEC_CONV + "_avx2_fma"
 
@@ -126,16 +126,7 @@ def build_circuit(*, context_tokens: int = 7, frames: int = 5,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("loop-to-codec circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    emit_diagnostic(build_circuit, OUTPUT, SNAPSHOT_SHA256, __doc__)
 
 
 if __name__ == "__main__":
