@@ -688,6 +688,7 @@ def released_projected_attention(released_kv):
 def test_released_bf16_relative_context(tmp_path, released_projected_attention, stage):
     torch = pytest.importorskip("torch")
     from safetensors import safe_open
+    from version.v8.decision.inkling_decision_checkpoint import prepare_tensor
     from version.v8.decision.build_inkling_decision_bf16_attention import build_circuit as attention
     from version.v8.decision.build_inkling_decision_bf16_expert_ingress import build_circuit as expert
     from version.v8.decision.build_inkling_decision_bf16_expert_router import build_circuit as router
@@ -730,6 +731,8 @@ def test_released_bf16_relative_context(tmp_path, released_projected_attention, 
                     value = value.squeeze(1)
                 elif name == "ffn_norm.weight":
                     value = value.float()
+                elif name == "experts.gate_up":
+                    value = prepare_tensor(value, transform="deinterleave")
                 weights[name] = value
     build_circuit = {"attention": attention, "expert_ingress": expert, "router": router, "layer": layer}[stage]
     graph, config, schema = build_circuit(len(token_ids))
