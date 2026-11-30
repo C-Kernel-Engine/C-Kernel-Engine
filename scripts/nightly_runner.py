@@ -2430,6 +2430,11 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_long_kv_offset_codegen.py",
         timeout_sec=120,
     ),
+    "v8_ocria_latin_host_contract": TestSuite(
+        "OCRia Latin Hybrid Host Contract (No Model Assets)",
+        "inference", ROOT / "tests" / "test_v8_ocria_latin_hybrid.py",
+        unittest_targets=("tests.test_v8_ocria_latin_hybrid",),
+    ),
     "v8_instella_mla_bf16_phases": TestSuite(
         "Instella MLA BF16 Arithmetic",
         "inference",
@@ -2493,6 +2498,16 @@ TEST_SUITES = {
         "Vision Encoder Accuracy Contract",
         "parity",
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
+    ),
+    "v8_image_plane_ops_checked": TestSuite(
+        "Checked Image Plane Providers",
+        "inference", ROOT / "tests" / "test_v8_ocria_generated_detector.py",
+        unittest_targets=("tests.test_v8_ocria_generated_detector", "tests.test_v8_ocria_generated_latin"),
+    ),
+    "v8_pointwise_conv_schedule": TestSuite(
+        "Pointwise Conv Geometry and Thread Schedule",
+        "kernels", ROOT / "tests" / "test_v8_pointwise_conv_schedule.py",
+        unittest_targets=("tests.test_v8_pointwise_conv_schedule",),
     ),
     "vision_encoder_resize_manifest_contract": TestSuite(
         "Vision Encoder Resize Manifest Capacity",
