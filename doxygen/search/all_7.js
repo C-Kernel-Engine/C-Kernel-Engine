@@ -153,7 +153,7 @@ var searchData=
   ['div_150',['div',['../structCKDimToken.html#a64516b544f8812fc3b3c24ddb472bcb7',1,'CKDimToken']]],
   ['dmin_151',['dmin',['../structblock__q4__K.html#a86e4a2173d9a1def4939ccb248a1bc49',1,'block_q4_K']]],
   ['domain_152',['domain',['../structPCIeDevice.html#a8dbbcf7fbfc94195d0832c48ae5c4fd0',1,'PCIeDevice']]],
-  ['dot_153',['dot',['../attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e',1,'attention_cross_token_major_checked.c']]],
+  ['dot_153',['dot',['../attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e',1,'dot(const float *a, const float *b, size_t n):&#160;attention_cross_token_major_checked.c'],['../attention__spatial__terms__checked_8c.html#ac6c4b9c046bedd1b7964a4ed00bf0023',1,'dot(const uint16_t *q, const uint16_t *k, size_t channels):&#160;attention_spatial_terms_checked.c']]],
   ['dot_5fbias_154',['dot_bias',['../linear__rows__checked_8c.html#ae7816c3478a9999aad8dddcdce467cc7',1,'linear_rows_checked.c']]],
   ['dot_5ff16_155',['dot_f16',['../gemm__kernels__f16_8c.html#a634e4296414805dcb756650f36825e84',1,'gemm_kernels_f16.c']]],
   ['dot_5ffp32_5fq5_5f0_5fblock_156',['dot_fp32_q5_0_block',['../gemv__fused__quant__bias_8c.html#a7c6ab21f7387f46065c8fbee8ba8177d',1,'gemv_fused_quant_bias.c']]],

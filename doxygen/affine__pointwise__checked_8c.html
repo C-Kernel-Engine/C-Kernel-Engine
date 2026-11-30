@@ -1037,7 +1037,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  194</span>        <span class="keyword">const</span> __m512 lo = _mm512_set1_ps((<span class="keywordtype">float</span>)-oz), hi = _mm512_set1_ps((<span class="keywordtype">float</span>)(255-oz));</div>
 <div class="line"><span class="lineno">  195</span>        <span class="keyword">const</span> __m512 oscale = _mm512_set1_ps(output_scale);</div>
 <div class="line"><span class="lineno">  196</span>        <span class="keyword">const</span> __m512i stride = _mm512_mullo_epi32(_mm512_set1_epi32((<span class="keywordtype">int</span>)positions), lane);</div>
-<div class="line"><span class="lineno">  197</span>        <span class="keyword">const</span> __mmask16 valid = (__mmask16)((1u &lt;&lt; lanes)-1u);</div>
+<div class="line"><span class="lineno">  197</span>        <span class="keyword">const</span> __mmask16 <a class="code hl_function" href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a> = (__mmask16)((1u &lt;&lt; lanes)-1u);</div>
 <div class="line"><span class="lineno">  198</span>        <span class="keywordflow">if</span> (work-&gt;byte_output) {</div>
 <div class="line"><span class="lineno">  199</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions;) {</div>
 <div class="line"><span class="lineno">  200</span>                __m512i a = init, b = init, c = init, d = init;</div>
@@ -1076,16 +1076,16 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  233</span>                d = dot4(d, x+k+3*channels, w);</div>
 <div class="line"><span class="lineno">  234</span>            }</div>
 <div class="line"><span class="lineno">  235</span>            <span class="keywordtype">float</span> *out = output+block*16*positions+p;</div>
-<div class="line"><span class="lineno">  236</span>            store_result(out, a, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  237</span>            store_result(out+1, b, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  238</span>            store_result(out+2, c, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  239</span>            store_result(out+3, d, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  236</span>            store_result(out, a, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, <a class="code hl_function" href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a>);</div>
+<div class="line"><span class="lineno">  237</span>            store_result(out+1, b, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, <a class="code hl_function" href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a>);</div>
+<div class="line"><span class="lineno">  238</span>            store_result(out+2, c, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, <a class="code hl_function" href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a>);</div>
+<div class="line"><span class="lineno">  239</span>            store_result(out+3, d, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, <a class="code hl_function" href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a>);</div>
 <div class="line"><span class="lineno">  240</span>        }</div>
 <div class="line"><span class="lineno">  241</span>        <span class="keywordflow">for</span> (; p &lt; positions; ++p) {</div>
 <div class="line"><span class="lineno">  242</span>            __m512i sum = init;</div>
 <div class="line"><span class="lineno">  243</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4)</div>
 <div class="line"><span class="lineno">  244</span>                sum = dot4(sum, workspace+p*channels+k, _mm512_loadu_si512(panel+k*16));</div>
-<div class="line"><span class="lineno">  245</span>            store_result(output+block*16*positions+p, sum, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  245</span>            store_result(output+block*16*positions+p, sum, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, <a class="code hl_function" href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a>);</div>
 <div class="line"><span class="lineno">  246</span>        }</div>
 <div class="line"><span class="lineno">  247</span><span class="preprocessor">#else</span></div>
 <div class="line"><span class="lineno">  248</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions; ++p)</div>
@@ -1106,9 +1106,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  263</span>    }</div>
 <div class="line"><span class="lineno">  264</span>}</div>
 <div class="ttc" id="ahead__backward_8c_html_ae6a8e3a1b9707894c2f132dbaf465a99"><div class="ttname"><a href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a></div><div class="ttdeci">static int mul(size_t a, size_t b, size_t *out)</div><div class="ttdef"><b>Definition</b> <a href="head__backward_8c_source.html#l00007">head_backward.c:7</a></div></div>
+<div class="ttc" id="arelative__position__terms__bf16__checked_8c_html_a5040ad11a3388bd0365a45a75721617b"><div class="ttname"><a href="relative__position__terms__bf16__checked_8c.html#a5040ad11a3388bd0365a45a75721617b">valid</a></div><div class="ttdeci">static int valid(const uint16_t *p, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="relative__position__terms__bf16__checked_8c_source.html#l00003">relative_position_terms_bf16_checked.c:3</a></div></div>
 <div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00016">nearest_even()</a>.</p>
+<p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00016">nearest_even()</a>, and <a class="el" href="relative__position__terms__bf16__checked_8c_source.html#l00003">valid()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00267">affine_pointwise_u8_i8_f32()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00338">affine_pointwise_u8_i8_u8()</a>.</p>
 

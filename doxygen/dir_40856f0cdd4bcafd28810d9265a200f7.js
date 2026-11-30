@@ -16,6 +16,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "attention_oracle_ggml.h", "attention__oracle__ggml_8h.html", "attention__oracle__ggml_8h" ],
     [ "attention_ranges_checked.c", "attention__ranges__checked_8c.html", "attention__ranges__checked_8c" ],
     [ "attention_rows_checked.c", "attention__rows__checked_8c.html", "attention__rows__checked_8c" ],
+    [ "attention_spatial_terms_checked.c", "attention__spatial__terms__checked_8c.html", "attention__spatial__terms__checked_8c" ],
     [ "audio_adain_instance_norm.c", "audio__adain__instance__norm_8c.html", "audio__adain__instance__norm_8c" ],
     [ "audio_adaptive_layer_norm.c", "audio__adaptive__layer__norm_8c.html", "audio__adaptive__layer__norm_8c" ],
     [ "audio_concat_channels_checked.c", "audio__concat__channels__checked_8c.html", "audio__concat__channels__checked_8c" ],
@@ -114,6 +115,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "hybrid_attention_kernels.c", "hybrid__attention__kernels_8c.html", "hybrid__attention__kernels_8c" ],
     [ "hyper_connection_kernels.c", "hyper__connection__kernels_8c.html", "hyper__connection__kernels_8c" ],
     [ "image_hwc_conv_checked.c", "image__hwc__conv__checked_8c.html", "image__hwc__conv__checked_8c" ],
+    [ "image_patchify_rgb8_bf16_checked.c", "image__patchify__rgb8__bf16__checked_8c.html", "image__patchify__rgb8__bf16__checked_8c" ],
     [ "image_plane_ops_checked.c", "image__plane__ops__checked_8c.html", "image__plane__ops__checked_8c" ],
     [ "indexed_rows_train.c", "indexed__rows__train_8c.html", "indexed__rows__train_8c" ],
     [ "indexed_scale.c", "indexed__scale_8c.html", "indexed__scale_8c" ],
@@ -155,6 +157,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "recurrent_qk_norm_kernels.c", "recurrent__qk__norm__kernels_8c.html", "recurrent__qk__norm__kernels_8c" ],
     [ "recurrent_split_kernels.c", "recurrent__split__kernels_8c.html", "recurrent__split__kernels_8c" ],
     [ "recurrent_state_kernels.c", "recurrent__state__kernels_8c.html", "recurrent__state__kernels_8c" ],
+    [ "relative_position_terms_bf16_checked.c", "relative__position__terms__bf16__checked_8c.html", "relative__position__terms__bf16__checked_8c" ],
     [ "relu_kernels.c", "relu__kernels_8c.html", "relu__kernels_8c" ],
     [ "relu_kernels_bf16.c", "relu__kernels__bf16_8c.html", "relu__kernels__bf16_8c" ],
     [ "repetition_penalty_checked.c", "repetition__penalty__checked_8c.html", "repetition__penalty__checked_8c" ],
@@ -176,6 +179,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "sinusoidal_rows_checked.c", "sinusoidal__rows__checked_8c.html", "sinusoidal__rows__checked_8c" ],
     [ "softmax_kernels.c", "softmax__kernels_8c.html", "softmax__kernels_8c" ],
     [ "softmax_kernels_bf16.c", "softmax__kernels__bf16_8c.html", "softmax__kernels__bf16_8c" ],
+    [ "spatial_window_layout_checked.c", "spatial__window__layout__checked_8c.html", "spatial__window__layout__checked_8c" ],
     [ "ssm_kernels.c", "ssm__kernels_8c.html", "ssm__kernels_8c" ],
     [ "strided_unary_checked.c", "strided__unary__checked_8c.html", "strided__unary__checked_8c" ],
     [ "swiglu_kernels.c", "swiglu__kernels_8c.html", "swiglu__kernels_8c" ],
@@ -184,5 +188,6 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "topk_kernels.c", "topk__kernels_8c.html", "topk__kernels_8c" ],
     [ "transformer_rows_checked.c", "transformer__rows__checked_8c.html", "transformer__rows__checked_8c" ],
     [ "vision_kernels.c", "vision__kernels_8c.html", "vision__kernels_8c" ],
-    [ "vision_kernels_bf16.c", "vision__kernels__bf16_8c.html", "vision__kernels__bf16_8c" ]
+    [ "vision_kernels_bf16.c", "vision__kernels__bf16_8c.html", "vision__kernels__bf16_8c" ],
+    [ "window_qkv_split_checked.c", "window__qkv__split__checked_8c.html", "window__qkv__split__checked_8c" ]
 ];
