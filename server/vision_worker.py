@@ -6,6 +6,28 @@ import sys
 import time
 
 
+def _split_visual_template(rendered, placeholder, bridge=None):
+    if not rendered or rendered.count(placeholder) != 1:
+        raise ValueError('template must produce exactly one declared image placeholder')
+    left, right = rendered.split(placeholder)
+    if bridge is None:
+        return left, right
+    begin, end = bridge.get('image_begin_marker'), bridge.get('image_end_marker')
+    if (not isinstance(begin, str) or not begin or not isinstance(end, str) or not end
+            or len({begin, end, placeholder}) != 3
+            or any(marker in part for marker in (begin, end) for part in (left, right))):
+        raise ValueError('invalid or duplicated visual span markers')
+    return left + begin, end + right
+
+
+def _check_loaded_position_policy(model, policy):
+    query = getattr(model, 'ck_model_get_visual_position_policy', None)
+    # Older generated M-RoPE profiles do not have a geometry export.
+    expected = {'mrope_2d': 1, 'linear': 2}[policy]
+    if (query() if query is not None else 1) != expected:
+        raise ValueError('loaded decoder visual position policy does not match profile')
+
+
 def run(profile_path, payload, emit):
     from server.vision_bundle import RADIO_SCHEMA, load, sha
     profile = load(profile_path)
@@ -17,9 +39,10 @@ def run(profile_path, payload, emit):
     import ctypes as C
     import hashlib
     from server.live import _render_with_chat_templates
+    from server.serving_bundle import runtime_renderer_tokens
     from server.session_v8 import SessionV8, SESSION_LIB_PATH
     from run_multimodal_bridge_v8 import (
-        _load_prebuilt_encoder_runtime, _planned_encoder_prefix_tokens,
+        _load_prebuilt_encoder_runtime, _planned_encoder_prefix_shape,
         _run_encoder, _load_encoder_lib, _resolved_symbol_library,
         _encode_prompt_segment, _segment_text_has_bos_prefix,
         _local_prefix_text_pos_for_policy, _vision_prefix_position_policy,
@@ -31,23 +54,28 @@ def run(profile_path, payload, emit):
     enc_cfg = json.loads((encdir/'layout.json').read_text())['config']
     dec_cfg = json.loads((decdir/'layout_decode.json').read_text())['config']
     bridge = dec_cfg.get('multimodal_bridge_contract', {})
-    if (bridge.get('position_policy') != 'mrope_2d' or
+    policy = bridge.get('position_policy')
+    if (policy not in ('mrope_2d', 'linear') or
             bridge.get('cache_policy') != 'persistent_decoder_kv' or
-            _vision_prefix_position_policy(enc_cfg) != 'mrope_2d'):
+            _vision_prefix_position_policy(enc_cfg) != policy):
         raise ValueError('unsupported visual position/state contract')
-    _vision_prefix_decode_policy(enc_cfg)
+    if _vision_prefix_decode_policy(enc_cfg) != 'causal_mixed_prefix':
+        raise ValueError('unsupported visual attention contract')
     capacity = dec_cfg['context_length']
-    rows = _planned_encoder_prefix_tokens(encoder)
+    rows, encoder_width = _planned_encoder_prefix_shape(encoder)
     if type(capacity) is not int or capacity <= 0 or rows <= 0:
         raise ValueError('invalid generated capacity')
     template = (decdir/'chat_template.jinja').read_text()
     placeholder = profile['image_placeholder']
     messages = payload.get('messages', [{'role':'user','content':[{'type':'image'}, {'type':'text','text':'Describe.'}]}])
-    rendered = _render_with_chat_templates(template,None,messages,None)
-    if not rendered or rendered.count(placeholder) != 1:
-        raise ValueError('template must produce exactly one declared image placeholder')
-    left, right = rendered.split(placeholder)
     tokenizer = GGUFTokenizer.from_gguf(profile['tokenizer_gguf'])
+    renderer = None
+    if policy == 'linear':
+        renderer = runtime_renderer_tokens(
+            decdir, decode_ids=lambda ids: tokenizer.decode(ids, skip_special=False),
+        )
+    rendered = _render_with_chat_templates(template,None,messages,None,renderer_tokens=renderer)
+    left, right = _split_visual_template(rendered, placeholder, bridge if policy == 'linear' else None)
     before = _encode_prompt_segment(tokenizer,left,add_bos=not _segment_text_has_bos_prefix(left))
     after = _encode_prompt_segment(tokenizer,right,add_bos=False)
     budget = payload.get('max_tokens',1)
@@ -57,9 +85,12 @@ def run(profile_path, payload, emit):
     session = SessionV8.open(decdir,context_length=capacity,num_threads=payload['threads'])
     try:
         model = C.CDLL(str(decdir/'libmodel.so'))
+        _check_loaded_position_policy(model, policy)
         width = model.ck_model_get_visual_prefix_width()
         if width <= 0 or not hasattr(model,'ck_model_forward_segments_grid_ex'):
             raise ValueError('missing visual session capability')
+        if encoder_width != width:
+            raise ValueError('planned encoder width does not match loaded decoder visual width')
         identities = {'session_library':sha(SESSION_LIB_PATH)}
         for lib,symbol,expected in [
             (model,'ck_model_forward_segments_grid_ex',decdir/'libmodel.so'),
@@ -82,6 +113,7 @@ def run(profile_path, payload, emit):
             emit({'type':'complete','capabilities':{'experimental':True,'vision':True,
                 'api':['chat_completions'],'tools':False,'max_images':1,'context_length':capacity,
                 'visual_rows':rows,'visual_width':width,'resident':False,
+                'visual_position_policy':policy,
                 'image_geometry':[enc_cfg.get('image_width'),enc_cfg.get('image_height')]},
                 'bundle_identity':profile['identity'],'loaded_libraries':identities})
             return
@@ -91,9 +123,10 @@ def run(profile_path, payload, emit):
         enc_seconds = time.monotonic()-enc_start
         if encoded['prefix_tokens'] != rows or encoded['embed_dim'] != width:
             raise ValueError('encoder/decoder visual extent mismatch')
-        gx,gy = encoded['prefix_grid_x'],encoded['prefix_grid_y']
-        if gx*gy != rows: raise ValueError('visual grid mismatch')
-        text_pos = len(before)+_local_prefix_text_pos_for_policy('mrope_2d',rows,gx,gy)
+        gx,gy = (0, 0) if policy == 'linear' else (encoded['prefix_grid_x'], encoded['prefix_grid_y'])
+        if policy == 'mrope_2d' and (gx <= 0 or gy <= 0 or gx*gy != rows):
+            raise ValueError('visual grid mismatch')
+        text_pos = len(before)+_local_prefix_text_pos_for_policy(policy,rows,gx,gy)
         model.ck_model_get_logits.restype=C.POINTER(C.c_float)
         vocab = model.ck_model_get_vocab_size()
         def logits_bytes():

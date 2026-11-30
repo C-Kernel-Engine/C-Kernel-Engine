@@ -84,7 +84,9 @@
     "function": "depth_residual_mix_checked_f32",
     "c_declaration": "int depth_residual_mix_checked_f32(const float* bank, size_t bank_elements, const float* current, size_t current_elements, const float* query, size_t query_elements, float* output, size_t output_elements, size_t rows, size_t states, size_t width, float epsilon);",
     "sources": [
-      "src/kernels/depth_residual_mix_checked.c"
+      "src/kernels/depth_residual_mix_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "modes": {
