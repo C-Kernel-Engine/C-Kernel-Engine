@@ -928,6 +928,10 @@ TEST_SUITES = {
         "DaisyRose BF16 Pinned Serving and PyTorch Comparison", "inference",
         ROOT / "server" / "tests" / "test_daisyrose_bf16_assets.py", timeout_sec=3600, pytest=True,
     ),
+    "cosmos_action_velocity": TestSuite(
+        "Generated Cosmos Action Velocity from Prepared Prefix State", "inference",
+        ROOT / "tests" / "test_v8_cosmos_action_velocity.py", pytest=True,
+    ),
     "flux_joint_block": TestSuite(
         "FLUX BF16 Generated Five-Stream Joint Block", "inference",
         ROOT / "tests" / "test_v8_flux_joint_block.py", pytest=True,
