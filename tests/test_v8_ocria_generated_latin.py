@@ -11,7 +11,7 @@ import numpy as np
 
 from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit, checked_graph_builder
 from version.v8.scripts.ocria_generated_latin_v8 import LATIN_CONFIG
-from version.v8.scripts.run_ocria_generated_v8 import NativeStage, decode_ctc, pack, run, score_facts
+from version.v8.scripts.run_ocria_generated_v8 import NativeStage, choose_rec_width, decode_ctc, pack, run, score_facts
 from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 from version.v8.scripts.xray_operation_bundle_v8 import BundleError, write_bundle
 from version.v8.scripts.xray_onnx_qdq_v8 import compare_packet
@@ -21,6 +21,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GeneratedLatinTest(unittest.TestCase):
+    def test_width_selection_preserves_used_ctc_right_context(self):
+        buckets, guard = (320, 160, 224), (4, 79)
+        for actual, expected in ((16,160),(84,160),(87,160),(88,224),(147,224),(148,224),
+                                 (152,320),(184,320),(424,512),(480,512),(512,512)):
+            with self.subTest(actual=actual):
+                self.assertEqual(choose_rec_width(actual,512,buckets,guard),expected)
+        with self.assertRaisesRegex(ValueError, 'crop exceeds'):
+            choose_rec_width(513,512,buckets,guard)
+
     def test_oracle_only_bypasses_native_libraries(self):
         with tempfile.TemporaryDirectory() as tmp:
             bundle = Path(tmp)

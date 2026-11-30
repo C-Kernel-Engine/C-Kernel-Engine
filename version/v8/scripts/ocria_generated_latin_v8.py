@@ -24,7 +24,7 @@ def pack_pointwise(weight, w_scale, bias, b_scale, x_scale, x_zero, y_scale):
             np.pad((x_scale*w_scale)/y_scale, (0, padded-outputs)).reshape(-1, 16))
 
 
-def import_latin(packed, width, *, packed_pointwise=False):
+def import_latin(packed, width, *, packed_pointwise=False, byte_activations=False):
     import numpy as np
     import onnx
     from onnx import helper, numpy_helper
@@ -44,6 +44,9 @@ def import_latin(packed, width, *, packed_pointwise=False):
               for k, s in raw_shapes.items()
               if len(s) in (3, 4) and s[0] == 1 and min(s) > 0}
     stored = {w.name: numpy_helper.to_array(w) for w in graph.initializer}
+    if byte_activations:
+        from version.v8.scripts.ocria_byte_circuit_v8 import import_byte_circuit
+        return import_byte_circuit(graph, shapes, stored)
     constants, folded, quant = {}, {}, {}
     buffers = {'pixels': {'shape': [1, 32 * width]}}
     names = {graph.input[0].name: 'external:pixels'}

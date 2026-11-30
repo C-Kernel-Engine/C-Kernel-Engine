@@ -1432,6 +1432,80 @@ typedef struct {
     int pointwise_tiles;
 } ck_audio_conv2d_whc_f32_args_t;
 
+#if defined(__AVX512F__) && defined(__FMA__)
+static inline float depthwise3x3_border(const ck_audio_conv2d_whc_f32_args_t *a,
+                                      const float *in, const float *w,
+                                      float sum, int iy, int ix)
+{
+    for (int ky = 0; ky < 3; ++ky) {
+        const int y = iy + ky;
+        if (y < 0 || y >= a->input_height) continue;
+        const float *row = in+(size_t)y*a->input_width;
+        for (int kx = 0; kx < 3; ++kx) {
+            const int x = ix + kx;
+            if (x >= 0 && x < a->input_width)
+                sum = fmaf(row[x],w[3*ky+kx],sum);
+        }
+    }
+    return sum;
+}
+
+static void depthwise3x3_worker(int ith, int nth, void *opaque)
+{
+    const ck_audio_conv2d_whc_f32_args_t *a = opaque;
+    const int rows = a->output_channels*a->output_height;
+    const int n = rows/nth, tail = rows%nth;
+    const int begin = ith*n + (ith < tail ? ith : tail);
+    const int end = begin + n + (ith < tail);
+    const int iw = a->input_width, ow = a->output_width, sx = a->stride_width;
+    const __m512i even = _mm512_setr_epi32(0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30);
+    for (int row = begin; row < end; ++row) {
+        const int c = row / a->output_height;
+        const int iy = (row % a->output_height)*a->stride_height-a->padding_height;
+        const int group = c/(a->output_channels/a->groups);
+        const float *const in = a->input+(size_t)group*a->input_height*iw, *const w = a->weight+(size_t)c*9;
+        float *out = a->output+(size_t)row*ow;
+        const float bias = a->bias ? a->bias[c] : 0.0f;
+        const __m512 init = _mm512_set1_ps(bias);
+        const int first_row = iy < 0 ? -iy : 0;
+        const int last_row = a->input_height-iy < 3 ? a->input_height-iy : 3;
+        const float *src[3] = {NULL,NULL,NULL};
+        __m512 wv[9];
+        for (int k = first_row; k < last_row; ++k) {
+            src[k] = in+(size_t)(iy+k)*iw;
+            wv[3*k] = _mm512_set1_ps(w[3*k]);
+            wv[3*k+1] = _mm512_set1_ps(w[3*k+1]);
+            wv[3*k+2] = _mm512_set1_ps(w[3*k+2]);
+        }
+        int x = 0;
+        for (; x < ow && x*sx < a->padding_width; ++x)
+            out[x] = depthwise3x3_border(a,in,w,bias,iy,x*sx-a->padding_width);
+        const int load_tail = sx == 1 ? 17 : 33;
+        for (; ow-x >= 16 && x*sx-a->padding_width <= iw-1-load_tail; x += 16) {
+            const int ix = x*sx-a->padding_width;
+            __m512 accum = init;
+            for (int k = first_row; k < last_row; ++k) {
+                const float *p = src[k]+ix;
+                if (sx == 1) {
+                    accum = _mm512_fmadd_ps(_mm512_loadu_ps(p),wv[3*k],accum);
+                    accum = _mm512_fmadd_ps(_mm512_loadu_ps(p+1),wv[3*k+1],accum);
+                    accum = _mm512_fmadd_ps(_mm512_loadu_ps(p+2),wv[3*k+2],accum);
+                } else {
+                    for (int j = 0; j < 3; ++j) {
+                        const __m512 values = _mm512_permutex2var_ps(
+                            _mm512_loadu_ps(p+j),even,_mm512_loadu_ps(p+j+16));
+                        accum = _mm512_fmadd_ps(values,wv[3*k+j],accum);
+                    }
+                }
+            }
+            _mm512_storeu_ps(out+x,accum);
+        }
+        for (; x < ow; ++x)
+            out[x] = depthwise3x3_border(a,in,w,bias,iy,x*sx-a->padding_width);
+    }
+}
+#endif
+
 #if defined(__AVX2__) && defined(__FMA__)
 enum { CK_POINTWISE_SPATIAL_TILE = 128, CK_POINTWISE_CHANNEL_TILE = 4 };
 
@@ -1677,6 +1751,17 @@ int audio_conv2d_whc_grouped_f32(
     if (pool && active > ck_threadpool_capacity(pool)) {
         active = ck_threadpool_capacity(pool);
     }
+#if defined(__AVX512F__) && defined(__FMA__)
+    if (args.use_width_simd && kernel_height == 3 && kernel_width == 3 &&
+        input_channels / groups == 1 && stride_width <= 2 && stride_height <= 2 &&
+        padding_width <= 1 && padding_height <= 1 && output_width >= 16) {
+        const int rows = output_channels*output_height;
+        if (active > rows) active = rows;
+        if (pool && active > 1) ck_threadpool_dispatch_n(pool,active,depthwise3x3_worker,&args);
+        else depthwise3x3_worker(0,1,&args);
+        return 0;
+    }
+#endif
 #if defined(__AVX2__) && defined(__FMA__)
     if (args.use_width_simd && kernel_width == 1 && kernel_height == 1 &&
         stride_width == 1 && stride_height == 1 && padding_width == 0 && padding_height == 0 &&
