@@ -13,7 +13,7 @@ PAGE = ROOT / "docs/site/_pages/v8-model-execution-ownership.html"
 SOURCE = "https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/"
 # Group component circuits for presentation; never infer execution from a family label.
 GROUPS = {
-    "sigma": "Nemotron Sigma", "drama3": "Drama 3", "bison": "Bison",
+    "reki": "Kyutai REKI", "sigma": "Nemotron Sigma", "drama3": "Drama 3", "bison": "Bison",
     "audio_transformer": "Shared audio transformer", "whisper_audio": "Whisper",
     "clef_flash": "Clef", "cohere_transcribe": "Cohere Transcribe",
     "cohere_compass": "Cohere Compass", "gemma4": "Gemma 4",

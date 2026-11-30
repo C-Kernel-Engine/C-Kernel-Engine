@@ -109,3 +109,80 @@ int ck_rmsnorm_rows_centered_single_round_bf16_checked(
         output, output_elements, work, work_elements, rows, width, epsilon,
         rmsnorm_forward_muse_centered_pytorch_bf16_storage);
 }
+
+int ck_adaptive_rmsnorm_rows_bf16_checked(
+    const uint16_t *input, size_t input_elements,
+    const uint16_t *modulation, size_t modulation_elements,
+    const uint16_t *register_weight, size_t register_weight_elements,
+    uint16_t *output, size_t output_elements, uint16_t *gate, size_t gate_elements,
+    float *work, size_t work_elements, size_t rows, size_t width,
+    size_t register_rows, float epsilon)
+{
+    if (!rows || !width || width > SIZE_MAX / 3 || rows > SIZE_MAX / width ||
+        register_rows > rows || !isfinite(epsilon) || epsilon <= 0.0f) {
+        return -2;
+    }
+    const size_t count = rows * width;
+    if (input_elements < count || output_elements < count || gate_elements < count ||
+        work_elements < count || modulation_elements < 3 * width ||
+        register_weight_elements < width) {
+        return -2;
+    }
+    const void *buffers[] = {input, modulation, register_weight, output, gate, work};
+    const size_t lengths[] = {count, 3 * width, width, count, count, count};
+    const size_t sizes[] = {2, 2, 2, 2, 2, 4};
+    for (size_t i = 0; i < 6; ++i) {
+        if (!valid_span(buffers[i], lengths[i], sizes[i])) {
+            return -1;
+        }
+    }
+    for (size_t i = 3; i < 6; ++i) {
+        for (size_t j = 0; j < i; ++j) {
+            if (overlap(buffers[i], lengths[i] * sizes[i], buffers[j], lengths[j] * sizes[j])) {
+                return -1;
+            }
+        }
+    }
+    for (size_t c = 0; c < width; ++c) {
+        if (!isfinite(bf16_to_float(register_weight[c])) ||
+            !isfinite(bf16_to_float(modulation[c])) ||
+            !isfinite(bf16_to_float(modulation[width + c])) ||
+            !isfinite(bf16_to_float(modulation[2 * width + c]))) {
+            return -3;
+        }
+    }
+    for (size_t r = 0; r < rows; ++r) {
+        const size_t start = r * width;
+        const int is_register = r < register_rows;
+        double sum = 0.0;
+        for (size_t c = 0; c < width; ++c) {
+            const float value = bf16_to_float(input[start + c]);
+            const float square = value * value;
+            sum += square;
+        }
+        const float mean = (float)(sum / (double)width);
+        if (!isfinite(mean + epsilon)) {
+            return -3;
+        }
+        const float reciprocal = 1.0f / sqrtf(mean + epsilon);
+        for (size_t c = 0; c < width; ++c) {
+            const float normed = bf16_to_float(input[start + c]) * reciprocal;
+            const float scale = bf16_to_float(is_register ? register_weight[c] : modulation[c]);
+            const float shift = is_register ? 0.0f : bf16_to_float(modulation[width + c]);
+            const float scaled = normed * (1.0f + scale);
+            const float result = is_register ? scaled : scaled + shift;
+            if (!isfinite(result) || !isfinite(bf16_to_float(float_to_bf16(result)))) {
+                return -3;
+            }
+            work[start + c] = result;
+        }
+    }
+    for (size_t r = 0; r < rows; ++r) {
+        for (size_t c = 0; c < width; ++c) {
+            const size_t index = r * width + c;
+            output[index] = float_to_bf16(work[index]);
+            gate[index] = r < register_rows ? float_to_bf16(1.0f) : modulation[2 * width + c];
+        }
+    }
+    return 0;
+}
