@@ -4883,7 +4883,7 @@ def _template_activation_buffer_specs(
         if not isinstance(dtype_overrides, dict):
             raise RuntimeError("HARD CIRCUIT BUFFER FAULT: activation_buffer_dtypes must be an object")
         dtype = str(dtype_overrides.get(name, declaration.get("dtype", "fp32")) or "fp32").strip().lower()
-        supported_dtypes = {"fp64", "fp32", "f32", "bf16", "fp16", "f16", "i32", "int32", "q8_0", "q8_k"}
+        supported_dtypes = {"fp64", "fp32", "f32", "bf16", "fp16", "f16", "i32", "int32", "u8", "q8_0", "q8_k"}
         if dtype not in supported_dtypes:
             raise RuntimeError(
                 f"HARD CIRCUIT BUFFER FAULT: activation_buffers.{name}.dtype "
@@ -5485,6 +5485,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "image_nearest2x_chw_checked": "image_nearest2x_chw_checked",
     "image_sigmoid_checked": "image_sigmoid_checked",
     "affine_qdq_u8_checked": "affine_qdq_u8_checked",
+    "affine_pointwise_u8_i8_checked": "affine_pointwise_u8_i8_checked",
     "ctc_top1_confidence_checked": "ctc_top1_confidence_checked",
     "attention_full_token_major_checked": "attention_full_token_major_checked",
     "linear_rows_checked": "linear_rows_checked",

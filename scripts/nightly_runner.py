@@ -2510,7 +2510,8 @@ TEST_SUITES = {
     "v8_image_plane_ops_checked": TestSuite(
         "Checked Image Plane Providers",
         "inference", ROOT / "tests" / "test_v8_ocria_generated_detector.py",
-        unittest_targets=("tests.test_v8_ocria_generated_detector", "tests.test_v8_ocria_generated_latin"),
+        unittest_targets=("tests.test_v8_ocria_generated_detector", "tests.test_v8_ocria_generated_latin",
+                          "tests.test_v8_ocria_packed_pointwise"),
     ),
     "v8_pointwise_conv_schedule": TestSuite(
         "Pointwise Conv Geometry and Thread Schedule",

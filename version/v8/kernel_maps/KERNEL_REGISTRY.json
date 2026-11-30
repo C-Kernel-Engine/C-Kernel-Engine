@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 629,
+      "total": 630,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -13,6 +13,7 @@
         "add_rows_backward_train_f32": 1,
         "add_rows_checked": 1,
         "add_stream": 2,
+        "affine_pointwise_u8_i8_checked": 1,
         "affine_qdq_u8_checked": 1,
         "alignment_attention_dtw": 1,
         "argmax_last_row_checked": 1,
@@ -1537,6 +1538,318 @@
       "notes": "BF16 addition with immutable right-hand tensor; shared checked implementation and single BF16 store.",
       "name": "add_weight_bf16_checked",
       "_source_file": "add_weight_bf16_checked.json"
+    },
+    {
+      "id": "affine_pointwise_u8_i8_f32",
+      "op": "affine_pointwise_u8_i8_checked",
+      "operation_interface": "affine_pointwise_u8_i8_checked.v1",
+      "variant": "affine_u8i8_zp_corrected_acc32_channel_major",
+      "quant": {
+        "activation": "fp32",
+        "weight": "i8",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "P"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "workspace",
+          "dtype": "u8",
+          "shape": [
+            "P",
+            "K"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "O",
+            "P"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weights",
+          "dtype": "i8",
+          "shape": [
+            "B",
+            "K",
+            16
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "corrected_bias",
+          "dtype": "i32",
+          "shape": [
+            "B",
+            16
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "scales",
+          "dtype": "fp32",
+          "shape": [
+            "B",
+            16
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "impl": {
+        "function": "affine_pointwise_u8_i8_f32",
+        "c_declaration": "int affine_pointwise_u8_i8_f32(const float *input, size_t input_elements, const uint8_t *weights, size_t weight_bytes, const int32_t *corrected_bias, size_t bias_elements, const float *scales, size_t scale_elements, uint8_t *workspace, size_t workspace_bytes, float *output, size_t output_elements, size_t channels, size_t outputs, size_t positions, size_t blocks, float input_scale, size_t input_zero, float output_scale, size_t output_zero);",
+        "sources": [
+          "src/kernels/affine_pointwise_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weights",
+            "source": "weight:weights",
+            "cast": "const uint8_t*",
+            "ports": [
+              "weight:weights"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "corrected_bias",
+            "source": "weight:corrected_bias",
+            "cast": "const int32_t*",
+            "ports": [
+              "weight:corrected_bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scales",
+            "source": "weight:scales",
+            "cast": "const float*",
+            "ports": [
+              "weight:scales"
+            ]
+          },
+          {
+            "name": "scale_elements",
+            "source": "runtime:scale_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "workspace",
+            "source": "output:workspace",
+            "cast": "uint8_t*",
+            "ports": [
+              "output:workspace"
+            ]
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "runtime:workspace_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "outputs",
+            "source": "runtime:outputs",
+            "value_type": "size_t"
+          },
+          {
+            "name": "positions",
+            "source": "runtime:positions",
+            "value_type": "size_t"
+          },
+          {
+            "name": "blocks",
+            "source": "runtime:blocks",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_scale",
+            "source": "param:input_scale"
+          },
+          {
+            "name": "input_zero",
+            "source": "runtime:input_zero",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_scale",
+            "source": "param:output_scale"
+          },
+          {
+            "name": "output_zero",
+            "source": "runtime:output_zero",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "element_bytes": 4,
+            "rows": 1,
+            "width": "input_elements",
+            "exact_elements_product": [
+              "channels",
+              "positions"
+            ],
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "weights",
+            "elements": "weight_bytes",
+            "element_bytes": 1,
+            "rows": 1,
+            "width": "weight_bytes",
+            "exact_elements_product": [
+              "blocks",
+              "channels",
+              16
+            ],
+            "storage_dtype": "i8"
+          },
+          {
+            "pointer": "corrected_bias",
+            "elements": "bias_elements",
+            "element_bytes": 4,
+            "rows": 1,
+            "width": "bias_elements",
+            "exact_elements_product": [
+              "blocks",
+              16
+            ],
+            "storage_dtype": "i32"
+          },
+          {
+            "pointer": "scales",
+            "elements": "scale_elements",
+            "element_bytes": 4,
+            "rows": 1,
+            "width": "scale_elements",
+            "exact_elements_product": [
+              "blocks",
+              16
+            ],
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "workspace",
+            "elements": "workspace_bytes",
+            "element_bytes": 1,
+            "rows": 1,
+            "width": "workspace_bytes",
+            "exact_elements_product": [
+              "channels",
+              "positions"
+            ],
+            "storage_dtype": "u8"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "element_bytes": 4,
+            "rows": 1,
+            "width": "output_elements",
+            "exact_elements_product": [
+              "outputs",
+              "positions"
+            ],
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ocria_packed_pointwise.py"
+        ],
+        "oracle": "Independent INT64 affine dot product followed by nearest-even UINT8 requantization and FP32 dequantization"
+      },
+      "name": "affine_pointwise_u8_i8_f32",
+      "_source_file": "affine_pointwise_u8_i8_f32.json"
     },
     {
       "id": "affine_qdq_u8_f32",
