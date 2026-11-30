@@ -13,6 +13,7 @@ PROTOCOLS = frozenset({"none", "tagged_json", "bare_json", "qwen_xml", "qwen_cod
 SCHEMA = "cke.resolved_serving.v1"
 RUNTIME_DEPENDENCIES = {
     "mkl_sgemm": ("CK_MKL_LIBRARY", "sgemm_"),
+    "mkl_strsm": ("CK_MKL_LIBRARY", "strsm_"),
     "mkl_vsexp": ("CK_MKL_LIBRARY", "vsExp"),
     "sleef_expf16_u10": ("CK_SLEEF_LIBRARY", "Sleef_expf16_u10"),
     "sleef_log1pf16_u10": ("CK_SLEEF_LIBRARY", "Sleef_log1pf16_u10"),

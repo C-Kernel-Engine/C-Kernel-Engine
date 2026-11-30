@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+from version.v8.scripts import report_model_host_ownership_v8 as ownership
 from version.v8.scripts.report_model_host_ownership_v8 import evidence, explicit_kernels, inventory
 
 
@@ -32,3 +34,7 @@ class OwnershipReportTests(unittest.TestCase):
             group = inventory(root)["families"]["future_model"]
             self.assertEqual(group["reviews"], [])
             self.assertEqual(group["unresolved_kernel_ids"], {"future_model": ["unknown"]})
+            with patch.object(ownership, "inventory", return_value=inventory(root)), patch(
+                "sys.argv", ["report_model_host_ownership_v8.py", "--check"]
+            ), self.assertRaisesRegex(SystemExit, "future_model: unresolved explicit kernel unknown"):
+                ownership.main()

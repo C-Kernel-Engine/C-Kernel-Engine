@@ -224,6 +224,29 @@ def _make_qwen3vl_decoder_manifest() -> dict:
 
 
 class V8CodegenBridgeTests(unittest.TestCase):
+    def test_generated_visual_position_policy_is_exported_from_the_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            for policy, expected in (("linear", 2), ("mrope_2d", 1)):
+                with self.subTest(policy=policy):
+                    code = codegen_v8._emit_visual_prefix_contract({
+                        "embed_dim": 4,
+                        "num_deepstack_layers": 2,
+                        "multimodal_bridge_contract": {"position_policy": policy},
+                    })
+                    source = work / f"{policy}.c"
+                    library = work / f"{policy}.so"
+                    source.write_text('#include "ck_model_abi_v8.h"\n#define CK_EXPORT\n' + code)
+                    subprocess.run(["cc", "-shared", "-fPIC", "-I", str(ROOT / "include"),
+                                    str(source), "-o", str(library)], check=True, capture_output=True)
+                    native = ctypes.CDLL(str(library))
+                    self.assertEqual(native.ck_model_get_visual_prefix_width(), 12)
+                    self.assertEqual(native.ck_model_get_visual_position_policy(), expected)
+        with self.assertRaisesRegex(ValueError, "invalid visual position policy"):
+            codegen_v8._emit_visual_prefix_contract({
+                "embed_dim": 4, "multimodal_bridge_contract": {"position_policy": None},
+            })
+
     def test_explicit_batched_prefill_contract_overrides_safe_decode_default(self) -> None:
         decode = {"config": {"prefill_policy": "sequential_decode"}}
         prefill = {"config": {"prefill_policy": "batched"}}

@@ -42,11 +42,21 @@ typedef void (*sgemm_fn)(
     const char *, const char *, const int *, const int *, const int *,
     const float *, const float *, const int *, const float *, const int *,
     const float *, float *, const int *);
+typedef void (*strsm_fn)(const char *, const char *, const char *, const char *,
+    const int *, const int *, const float *, const float *, const int *,
+    float *, const int *);
 typedef void (*vsexp_fn)(int, const float *, float *);
 
 static pthread_once_t bind_once = PTHREAD_ONCE_INIT;
 static sgemm_fn sgemm;
+static strsm_fn strsm;
 static vsexp_fn vsexp;
+
+typedef enum {
+    BF16_QK_BETA_INVERSE,
+    FP32_QK_BETA_INVERSE,
+    FP32_QK_BF16_BETA_SOLVE,
+} chunk_profile;
 
 static void bind_math(void)
 {
@@ -55,6 +65,7 @@ static void bind_math(void)
     if (!handle && library && *library)
         return;
     sgemm = (sgemm_fn)dlsym(handle, "sgemm_");
+    strsm = (strsm_fn)dlsym(handle, "strsm_");
     vsexp = (vsexp_fn)dlsym(handle, "vsExp");
 }
 
@@ -102,7 +113,7 @@ static float reduce_previous_rows(const float *matrix, int row, int column)
     return ((partials[0] + partials[1]) + partials[2]) + partials[3];
 }
 
-static void temporal_transform(chunk_workspace *w)
+static void temporal_transform(chunk_workspace *w, bool inverse)
 {
     vsexp(CHUNK, w->cumulative_gate, w->gate_exp);
     for (int row = 0; row < CHUNK; ++row) {
@@ -120,10 +131,12 @@ static void temporal_transform(chunk_workspace *w)
             const int offset = row * CHUNK + column;
             if (column > row)
                 w->decay[offset] = 0.0f;
-            w->transform[offset] = column < row
-                ? -w->transform[offset] * w->decay[offset] : 0.0f;
+            float value = inverse ? -w->transform[offset] : w->transform[offset];
+            w->transform[offset] = column < row ? value * w->decay[offset] : 0.0f;
         }
     }
+    if (!inverse)
+        return;
     /* Updating columns left to right keeps each row coefficient needed for
        later columns intact until its final use. */
     for (int row = 1; row < CHUNK; ++row)
@@ -133,9 +146,20 @@ static void temporal_transform(chunk_workspace *w)
         w->transform[row * CHUNK + row] = 1.0f;
 }
 
-static void apply_chunk(chunk_workspace *w, float *state)
+static void solve_lower_unit(const float *matrix, const float *rhs, float *result)
 {
-    temporal_transform(w);
+    const char side = 'R', upper = 'U', trans = 'N', unit = 'U';
+    const int width = HEAD_WIDTH, rows = CHUNK;
+    const float one = 1.0f;
+    memcpy(result, rhs, MATRIX * sizeof(float));
+    /* Row-major LX = B is the column-major right-side solve X^T L^T = B^T. */
+    strsm(&side, &upper, &trans, &unit, &width, &rows, &one, matrix, &rows,
+          result, &width);
+}
+
+static void apply_chunk(chunk_workspace *w, float *state, bool solve)
+{
+    temporal_transform(w, !solve);
     for (int row = 0; row < CHUNK; ++row) {
         for (int d = 0; d < HEAD_WIDTH; ++d) {
             const int at = row * HEAD_WIDTH + d;
@@ -144,8 +168,13 @@ static void apply_chunk(chunk_workspace *w, float *state)
             w->final_key[at] = w->key[at] * w->final_exp[row];
         }
     }
-    matmul(CHUNK, HEAD_WIDTH, CHUNK, w->transform, w->value_beta, 0, 0, w->value);
-    matmul(CHUNK, HEAD_WIDTH, CHUNK, w->transform, w->weighted_key, 0, 0, w->cumulative_key);
+    if (solve) {
+        solve_lower_unit(w->transform, w->value_beta, w->value);
+        solve_lower_unit(w->transform, w->weighted_key, w->cumulative_key);
+    } else {
+        matmul(CHUNK, HEAD_WIDTH, CHUNK, w->transform, w->value_beta, 0, 0, w->value);
+        matmul(CHUNK, HEAD_WIDTH, CHUNK, w->transform, w->weighted_key, 0, 0, w->cumulative_key);
+    }
     matmul(CHUNK, HEAD_WIDTH, HEAD_WIDTH, w->cumulative_key, state, 0, 0, w->previous_value);
     for (int i = 0; i < MATRIX; ++i)
         w->value_new[i] = w->value[i] - w->previous_value[i];
@@ -165,13 +194,17 @@ static void gated_deltanet_chunked_prefill(
     const float *q, const float *k, const float *v, const float *packed_qkv,
     const float *g, const float *beta, const float *state_in, float *state_out,
     float *out, void *workspace, int rows, int heads, int groups, int width, float eps,
-    bool bf16_input_boundaries)
+    chunk_profile profile)
 {
+    const bool bf16_qk = profile == BF16_QK_BETA_INVERSE;
+    const bool bf16_beta = profile != FP32_QK_BETA_INVERSE;
+    const bool solve = profile == FP32_QK_BF16_BETA_SOLVE;
     pthread_once(&bind_once, bind_math);
     if (!sgemm || !vsexp || !q || !k || !v || !g || !beta ||
-        (!packed_qkv && bf16_input_boundaries) || !state_in || !state_out || !out || !workspace || rows < 1 || heads < 1 ||
+        (solve && !strsm) || (bf16_qk && !packed_qkv) ||
+        !state_in || !state_out || !out || !workspace || rows < 1 || heads < 1 ||
         groups < 1 || heads % groups || width != HEAD_WIDTH) {
-        fprintf(stderr, "HARD KERNEL CONTRACT FAULT: chunked BF16 DeltaNet requires MKL sgemm_ and vsExp, 128-wide heads and valid buffers\n");
+        fprintf(stderr, "HARD KERNEL CONTRACT FAULT: chunked DeltaNet requires MKL sgemm_ and vsExp, strsm_ for the triangular profile, 128-wide heads and valid buffers\n");
         abort();
     }
 
@@ -184,7 +217,7 @@ static void gated_deltanet_chunked_prefill(
     const size_t boundary_row = vector_limit / heads;
     const int boundary_head = (int)(vector_limit % heads);
     const int boundary_group = boundary_head / repeat;
-    const int mixed_group = bf16_input_boundaries ? boundary_head % repeat : 0;
+    const int mixed_group = bf16_qk ? boundary_head % repeat : 0;
     const float scale = (float)(1.0 / sqrt((double)HEAD_WIDTH));
     float scalar_q[HEAD_WIDTH], scalar_k[HEAD_WIDTH];
     if (mixed_group) {
@@ -215,7 +248,7 @@ static void gated_deltanet_chunked_prefill(
                     cumulative += g[gate_index];
                 w->cumulative_gate[row] = (float)cumulative;
                 float factor = present ? 1.0f / (1.0f + expf(-beta[gate_index])) : 0.0f;
-                if (bf16_input_boundaries)
+                if (bf16_beta)
                     factor = bf16_round(factor);
                 const int scalar = mixed_group && token == boundary_row &&
                     group == boundary_group && head >= boundary_head;
@@ -229,7 +262,7 @@ static void gated_deltanet_chunked_prefill(
                     w->key_beta[at] = w->key[at] * factor;
                 }
             }
-            apply_chunk(w, state);
+            apply_chunk(w, state, solve);
             for (int row = 0; row < valid; ++row) {
                 float *destination = out + ((size_t)start + row) * value_row + head_offset;
                 for (int d = 0; d < HEAD_WIDTH; ++d) {
@@ -248,7 +281,7 @@ void gated_deltanet_chunked_bf16_prefill_forward(
     float *out, void *workspace, int rows, int heads, int groups, int width, float eps)
 {
     gated_deltanet_chunked_prefill(q, k, v, packed_qkv, g, beta, state_in, state_out,
-                                 out, workspace, rows, heads, groups, width, eps, true);
+                                 out, workspace, rows, heads, groups, width, eps, BF16_QK_BETA_INVERSE);
 }
 
 void gated_deltanet_chunked_fp32_qk_beta_prefill_forward(
@@ -257,5 +290,14 @@ void gated_deltanet_chunked_fp32_qk_beta_prefill_forward(
     int rows, int heads, int groups, int width)
 {
     gated_deltanet_chunked_prefill(q, k, v, NULL, g, beta, state_in, state_out,
-                                 out, workspace, rows, heads, groups, width, 0.0f, false);
+                                 out, workspace, rows, heads, groups, width, 0.0f, FP32_QK_BETA_INVERSE);
+}
+
+void gated_deltanet_chunked_fp32_qk_triangular_prefill_forward(
+    const float *q, const float *k, const float *v, const float *g, const float *beta,
+    const float *state_in, float *state_out, float *out, void *workspace,
+    int rows, int heads, int groups, int width)
+{
+    gated_deltanet_chunked_prefill(q, k, v, NULL, g, beta, state_in, state_out,
+                                 out, workspace, rows, heads, groups, width, 0.0f, FP32_QK_BF16_BETA_SOLVE);
 }

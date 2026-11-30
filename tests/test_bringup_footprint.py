@@ -28,6 +28,9 @@ class BringupFootprintTests(unittest.TestCase):
             policy.write_text(json.dumps({"compiler_files": {"compiler.py": {}},
                                           "compiler_functions": {}}))
             git("init", "-q")
+            original = root / "tests/test_existing.py"
+            original.parent.mkdir()
+            original.write_text("def test_example():\n" + "    assert True\n" * 20)
             ancestor = commit()
             (root / "unrelated").touch()
             base = commit()
@@ -36,10 +39,15 @@ class BringupFootprintTests(unittest.TestCase):
             fixtures = root / "tests/fixtures"
             fixtures.mkdir(parents=True)
             (fixtures / "sample").write_bytes(b"a\0b")
+            copy = root / "tests/test_variant.py"
+            copy.write_text(original.read_text() + "    assert 2 > 1\n")
             head = commit()
+            summary = subprocess.check_output([sys.executable, REPORT, base, head], cwd=root, text=True)
+            self.assertIn("`tests/test_variant.py` copies `tests/test_existing.py`", summary)
             rows = json.loads(subprocess.check_output(
                 [sys.executable, REPORT, base, head, "--json"], cwd=root))
             self.assertEqual(rows, [
                 dict(path="compiler.py", area="Policy-scoped compiler", added=2, removed=0),
                 dict(path="tests/fixtures/sample", area="Fixtures", added=None, removed=None),
+                dict(path="tests/test_variant.py", area="Tests", added=22, removed=0),
             ])

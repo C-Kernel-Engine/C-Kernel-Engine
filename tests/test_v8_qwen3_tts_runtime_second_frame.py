@@ -10,6 +10,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from tests.v8_qwen3_tts_snapshot import assert_diagnostic_snapshot
+
 import numpy as np
 
 from tests.test_v8_qwen3_tts_prompt_first_block import compile_entry, view
@@ -18,6 +20,7 @@ from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_pla
 from version.v8.tts.build_qwen3_tts_talker_predictor_frame_circuit import bridge_plan
 from version.v8.tts.build_qwen3_tts_runtime_second_frame_circuit import build_circuit
 from version.v8.tts.build_qwen3_tts_runtime_loop_codec_circuit import (
+    SNAPSHOT_SHA256,
     build_circuit as build_runtime_loop,
 )
 from version.v8.tts.qwen3_tts_pinned_session import (
@@ -161,8 +164,7 @@ class Qwen3TTSRuntimeSecondFrameTest(unittest.TestCase):
 
     def test_runtime_loop_artifact_matches_authoring(self):
         graph = build_runtime_loop()
-        committed = ROOT / "version/v8/circuits/qwen3_tts_runtime_loop_codec_bounded.json"
-        self.assertEqual(json.loads(committed.read_text()), graph)
+        assert_diagnostic_snapshot(self, graph, SNAPSHOT_SHA256)
         self.assertEqual(len(graph["native_entry"]["segments"]), 3)
         self.assertEqual(graph["contract"]["runtime_invariants"]["context_capacity"], 16)
 

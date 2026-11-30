@@ -1,0 +1,89 @@
+{
+  "schema": "cke.karpo.native_text_acceptance.v1",
+  "checkpoint_revision": "fae75d7bf93fc7e5c37b1ff631b64e9474e4d797",
+  "publisher_revision": "e5826d41e36c58e9e0829e4329c66c955903ddcd",
+  "hardware": "AMD Ryzen 9 9950X3D",
+  "oracle": {
+    "torch": "2.13.0+cpu",
+    "transformers": "5.17.0"
+  },
+  "native": {
+    "bundle_source_sha256": "e4dcb83e3c1697c289d9e0077ea8a299b4f8fcd3dcdec72e8a9308dc2fca575d",
+    "bundle_library_sha256": "3f15bf031b791edced38e2bd18ae90561abece7c93404fdec3f0bd6538f4156b",
+    "converted_bump_sha256": "aba98eed07db8ce4dc579a29e1c286d0514ada92fe00cc251433bf2805ae15be",
+    "context": 512,
+    "head_question_capacity": 8,
+    "python_torch_or_transformers_imported": false
+  },
+  "bounds": {
+    "absolute_score": 0.06,
+    "absolute_probability": 0.001
+  },
+  "requests": [
+    {
+      "input": {
+        "state": "The store accepts returns within 30 days. This purchase was made 45 days ago.",
+        "questions": {
+          "eligible": {
+            "type": "noul",
+            "instructions": "Is the purchase eligible for return?"
+          },
+          "action": {
+            "type": "choice",
+            "instructions": "How should the agent respond?",
+            "criteria": {
+              "refund": "Refund it",
+              "decline": "Decline the return",
+              "escalate": "Ask a supervisor"
+            }
+          }
+        }
+      },
+      "reference_sha256": "806ffd1ae21baf69b9c9cf9e3df71a0f345ebc6177be152aeb61db3539cc758b",
+      "tokens": 191,
+      "option_counts": [
+        2,
+        3
+      ],
+      "score_max_abs": 0.03089118003845215,
+      "probability_max_abs": 0.00020903348922729492
+    },
+    {
+      "input": {
+        "state": "The store accepts returns within 30 days. This purchase was made 10 days ago.",
+        "questions": {
+          "action": {
+            "type": "choice",
+            "instructions": "How should the agent respond?",
+            "criteria": {
+              "escalate": "Ask a supervisor",
+              "decline": "Decline the return",
+              "refund": "Refund it"
+            }
+          },
+          "eligible": {
+            "type": "noul",
+            "instructions": "Is the purchase eligible for return?"
+          }
+        }
+      },
+      "reference_sha256": "f17fd2d8c54c858289f3d50be7e20d5e3f02046de3a915a55a5fe71aee7ef938",
+      "tokens": 191,
+      "option_counts": [
+        3,
+        2
+      ],
+      "score_max_abs": 0.013379335403442383,
+      "probability_max_abs": 0.00032818689942359924
+    }
+  ],
+  "results": {
+    "render": "PASS",
+    "all_option_ids_and_selections": "PASS",
+    "numerical": "PASS",
+    "rejection_and_bit_exact_repeat": "PASS",
+    "image": "NOT_SUPPORTED",
+    "http": "NOT_TESTED",
+    "full_backbone_training": "NOT_TESTED"
+  }
+}
