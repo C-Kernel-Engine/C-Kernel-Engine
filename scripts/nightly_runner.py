@@ -3222,6 +3222,13 @@ def parse_unittest_cases(stderr: str) -> list[SubTestResult]:
         status = "pass" if outcome == "ok" else "not_tested" if outcome.startswith("skipped") else "fail"
         cases.append(SubTestResult(name=identity, case_id=identity, status=status,
                                    evidence_kind="test_execution", metadata={"outcome": outcome}))
+    # Native libraries and warnings can write between the verbose case header
+    # and "ok". A successful single-test summary identifies the sole named case.
+    if not cases and re.search(r"^Ran 1 test in [^\n]+\n\s*OK\s*\Z", stderr, re.MULTILINE):
+        headers = re.findall(r"^test\w+ \(([^)]+)\) \.\.\. ", stderr, re.MULTILINE)
+        if len(headers) == 1 and re.search(r"^ok$", stderr, re.MULTILINE):
+            cases.append(SubTestResult(name=headers[0], case_id=headers[0], status="pass",
+                                       evidence_kind="test_execution", metadata={"outcome": "ok"}))
     return cases
 
 

@@ -18,6 +18,14 @@ import tests.test_v8_audio_adaptive_layer_norm_oracle as adaln
 
 
 class KernelOracleReportingTest(unittest.TestCase):
+    def test_single_unittest_with_interleaved_native_output(self):
+        trace = ("test_rows (suite.Model.test_rows) ... [transformers] loading model\n"
+                 "ok\n\n-----\nRan 1 test in 1.2s\n\nOK\n")
+        self.assertEqual([case.case_id for case in nightly.parse_unittest_cases(trace)],
+                         ["suite.Model.test_rows"])
+        self.assertFalse(nightly.parse_unittest_cases(trace.replace("Ran 1 test", "Ran 2 tests")))
+        self.assertFalse(nightly.parse_unittest_cases(trace.replace("OK\n", "OK (skipped=1)\n")))
+
     def test_hosted_gap_requires_exact_registered_invocation_and_local_case_pass(self):
         key = "tts_kokoro_whisper_roundtrip"
         args = list(nightly.TEST_SUITES[key].unittest_targets)
