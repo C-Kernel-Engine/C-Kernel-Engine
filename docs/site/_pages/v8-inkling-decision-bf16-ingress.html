@@ -132,3 +132,29 @@ the numerical gate, with 3,192 of 43,776 values outside bounds and
 a maximum absolute error of 0.0625. The replay keeps this failure
 visible. The first full-attention layer, subsequent loop passes and
 decision heads remain separate bring-up steps.</p>
+<h2>Author the fixed-depth text backbone</h2>
+<p>The generated fresh-prefill backbone now composes full and sliding
+attention, adds a depth-bank entry at each block boundary, and uses
+separate convolution and cache state for repeated core layers. It
+shares their physical weights. The full-attention layer derives its
+Q, K and V inputs separately, uses learned dynamic K/V convolution
+taps, and applies position-dependent scaling after BF16 clipping.
+Subsequent passes restart from the pre-core tensors and use four
+separate learned message controllers.</p>
+<p>The release loader now applies two checkpoint transformations
+required by the publisher's loader. It deinterleaves the gate and up
+expert rows and resolves the attention residual query for layer
+<code>i</code> from source index <code>i - 1</code>. This supersedes
+the earlier same-input replay from unsplit expert weights and
+unshifted query indices. The corrected released tests fail their
+numerical gates. The two-layer test sees six differing route
+positions out of 152 and a maximum connected output error of
+1.0078125.</p>
+<p>The reduced one-, two-, and three-pass generated backbones pass
+independent PyTorch tests. For the 24-layer release, run
+<code>python -m version.v8.decision.run_inkling_decision_bf16_backbone CHECKPOINT TOKENS_JSON OUTPUT --passes 1</code>.
+The command uses PyTorch for typed artifact preparation and runs all
+backbone layers in one native generated entry. This is the
+standalone text backbone. The decision wrapper also applies
+the separate released scratchpad experts and evidence pooling
+before scoring options.</p>
