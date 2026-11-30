@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-29",
+  "measurement_host": {
+    "cpu": "AMD Ryzen 9 9950X3D",
+    "oracle": "CPU PyTorch 2.13",
+    "omp_num_threads": 1,
+    "timing_scope": "One warm native entry and comparable CPU operations, excluding compilation, model loading, and request preprocessing"
+  },
+  "cosmos3_edge_policy_droid": {
+    "publisher_code_revision": "a3fb34690e157972a9d04244c11b16022c9d6479",
+    "artifact": "nvidia/Cosmos3-Edge-Policy-DROID",
+    "artifact_revision": "a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14",
+    "real_weight_action_boundaries": {
+      "generated_execution": "PASS",
+      "numerical_parity": "PASS",
+      "oracle": "Publisher DomainAwareLinear and released action modality bias",
+      "max_abs_error": 0.0,
+      "scope": "Five seeded rows with mixed and repeated domain IDs; hidden input for velocity projection is supplied"
+    },
+    "real_weight_layer_zero": {
+      "generated_execution": "PASS",
+      "numerical_parity": "PASS",
+      "max_abs_error": 0.00390625,
+      "rmse": 0.00016654668365470444,
+      "native_seconds": 0.1263192561455071,
+      "torch_seconds": 0.00481004174798727,
+      "scope": "Four GEN rows, three supplied prefix rows, single-axis replay positions"
+    },
+    "real_weight_layer_zero_three_axis": {
+      "generated_execution": "PASS",
+      "numerical_parity": "PASS",
+      "max_abs_error": 0.00390625,
+      "rmse": 0.00014442558427921404,
+      "native_seconds": 0.1261807968840003,
+      "torch_seconds": 0.004698402248322964,
+      "scope": "Released spatial pair counts on distinct three-axis positions, with synthetic hidden rows and supplied rotated prefix state"
+    },
+    "real_weight_28_layer_generator": {
+      "generated_execution": "PASS",
+      "numerical_parity": "FAIL",
+      "max_abs_limit": 0.25,
+      "rmse_limit": 0.02,
+      "max_abs_error": 5.75,
+      "rmse": 0.5264726904527798,
+      "first_layer_exceeding_rmse_limit_one_based": 17,
+      "native_seconds": 1.9628501920960844,
+      "torch_seconds": 0.1273224949836731,
+      "performance": "FAIL",
+      "maximum_slowdown": 2.0,
+      "scope": "Two seeded GEN rows and two supplied synthetic prefix rows per layer. One generated native entry. CPU PyTorch math replay. No whole-policy inputs or sampling."
+    },
+    "real_weight_28_layer_generator_three_axis": {
+      "generated_execution": "PASS",
+      "numerical_parity": "FAIL",
+      "max_abs_limit": 0.25,
+      "rmse_limit": 0.02,
+      "max_abs_error": 5.62890625,
+      "rmse": 0.36970585520528826,
+      "first_layer_exceeding_rmse_limit_one_based": 21,
+      "native_seconds": 1.9688077652826905,
+      "torch_seconds": 0.12711808318272233,
+      "performance": "FAIL",
+      "maximum_slowdown": 2.0,
+      "scope": "Same released GEN stack with distinct three-axis synthetic coordinates and supplied synthetic prefix state"
+    },
+    "packed_projection_trial": {
+      "scope": "Scratch trial of the packed BF16 provider proposed in PR 1310, using an AVX2 checked build with identical released stack weights and inputs",
+      "native_seconds": 0.5295009179972112,
+      "torch_seconds": 0.12713386211544275,
+      "max_abs_error": 8.1875,
+      "rmse": 0.44835527632857686,
+      "first_numerical_difference": "Layers 1–13 match exactly. At layer 14, attention context differs by 0.0009765625 on identical Q, K and V.",
+      "numerical_parity": "FAIL",
+      "performance": "FAIL",
+      "provider_promoted": false
+    },
+    "end_to_end": "NOT_TESTED",
+    "remaining": [
+      "Localize BF16 drift with same-input operation replays through the connected stack.",
+      "Accelerate checked BF16 projections and verify the changed provider on the same stack.",
+      "Generate observation input and UND prefix K/V, connect three-axis positions across the full graph, the publisher sampler, and the action readout.",
+      "Replay a pinned recorded observation to the final action tensor, verify reload, and measure full warm latency."
+    ]
+  },
+  "flux3_action_droid": {
+    "publisher_code_revision": "aea7863fbbbda1e282fa7bde2054e290bf09b3f8",
+    "artifact_revision": "7305ef6d95de95ca4100c2e117c23ce580307335",
+    "base_artifact_revision": "d540a6a8034004c43eb81758d2ca6ab645882126",
+    "synthetic_joint_block": {
+      "generated_execution": "PASS",
+      "numerical_parity": "PASS",
+      "max_abs_error_against_publisher_code": 0.00390625
+    },
+    "released_weight_execution": "BLOCKED",
+    "blocker": "Pinned Hugging Face artifacts returned HTTP 401 with no configured credentials on Ryzen.",
+    "end_to_end": "NOT_TESTED"
+  },
+  "dyna2": {
+    "publisher": "https://www.dyna.co/dyna-2",
+    "released_weight_execution": "BLOCKED",
+    "blocker": "No downloadable checkpoint and runnable inference reference verified.",
+    "end_to_end": "NOT_TESTED"
+  }
+}

@@ -284,3 +284,65 @@ int ck_linear_rows_bf16_packed_checked(
     memcpy(output, staged, out * sizeof(*output));
     return 0;
 }
+
+/* Indexed projection of token rows. Each bank matrix is [input, output].
+ * Widen BF16 products before reduction, then round the dot and bias stages
+ * independently. The caller may mix or repeat bank IDs in any row order. */
+int ck_indexed_linear_rows_bf16_checked(
+    const uint16_t *input, size_t input_elements, const int32_t *indices,
+    size_t index_elements, const uint16_t *weight, size_t weight_elements,
+    const uint16_t *bias, size_t bias_elements, uint16_t *output,
+    size_t output_elements, uint16_t *staged, size_t staged_elements,
+    size_t rows, size_t input_width, size_t output_width, size_t banks)
+{
+    if (!rows || !input_width || !output_width || !banks ||
+        rows > SIZE_MAX / input_width || rows > SIZE_MAX / output_width ||
+        banks > SIZE_MAX / input_width || banks * input_width > SIZE_MAX / output_width)
+        return -2;
+
+    const size_t in = rows * input_width, out = rows * output_width;
+    const size_t b = banks * output_width, w = b * input_width;
+    if (input_elements < in || index_elements < rows || weight_elements < w ||
+        bias_elements < b || output_elements < out || staged_elements < out)
+        return -2;
+
+    if (!region_valid(input, in) || !region_valid(weight, w) || !region_valid(bias, b) ||
+        !region_valid(output, out) || !region_valid(staged, out) ||
+        !indices || (uintptr_t)indices % _Alignof(int32_t) ||
+        rows > (UINTPTR_MAX - (uintptr_t)indices) / sizeof(*indices))
+        return -2;
+
+    const uint16_t *ids = (const uint16_t *)(const void *)indices;
+    const size_t id_words = rows * (sizeof(*indices) / sizeof(*ids));
+    if (overlap(output, out, staged, out) || overlap(output, out, input, in) ||
+        overlap(output, out, weight, w) || overlap(output, out, bias, b) ||
+        overlap(output, out, ids, id_words) || overlap(staged, out, input, in) ||
+        overlap(staged, out, weight, w) || overlap(staged, out, bias, b) ||
+        overlap(staged, out, ids, id_words))
+        return -2;
+
+    for (size_t r = 0; r < rows; ++r) {
+        if (indices[r] < 0 || (size_t)indices[r] >= banks)
+            return -2;
+    }
+    for (size_t r = 0; r < rows; ++r) {
+        const size_t bank = (size_t)indices[r];
+        const uint16_t *matrix = weight + bank * input_width * output_width;
+        const uint16_t *row = input + r * input_width;
+        for (size_t o = 0; o < output_width; ++o) {
+            double sum = 0.0;
+            for (size_t i = 0; i < input_width; ++i) {
+                volatile double product =
+                    (double)bf16_to_float(row[i]) * bf16_to_float(matrix[i * output_width + o]);
+                sum += product;
+            }
+            const float dot = bf16_to_float(float_to_bf16((float)sum));
+            const uint16_t result = float_to_bf16(dot + bf16_to_float(bias[bank * output_width + o]));
+            if (!isfinite(dot) || !isfinite(bf16_to_float(result)))
+                return -3;
+            staged[r * output_width + o] = result;
+        }
+    }
+    memcpy(output, staged, out * sizeof(*output));
+    return 0;
+}

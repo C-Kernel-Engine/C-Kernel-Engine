@@ -940,6 +940,18 @@ TEST_SUITES = {
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
     ),
+    "flux_joint_block": TestSuite(
+        "FLUX BF16 Generated Five-Stream Joint Block", "inference",
+        ROOT / "tests" / "test_v8_flux_joint_block.py", pytest=True,
+    ),
+    "cosmos_action_projection": TestSuite(
+        "Cosmos BF16 Indexed Action Ingress and Readout", "inference",
+        ROOT / "tests" / "test_v8_cosmos_action_projection.py", pytest=True,
+    ),
+    "cosmos_generator_block": TestSuite(
+        "Cosmos BF16 Generated GEN Block and Cached Prefix", "inference",
+        ROOT / "tests" / "test_v8_cosmos_generator_block.py", pytest=True,
+    ),
     "sigma_bf16_attention_ingress": TestSuite(
         "Sigma BF16 Generated Attention Ingress", "inference",
         ROOT / "tests" / "test_v8_sigma_bf16_ingress.py", pytest=True,
