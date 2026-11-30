@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 633,
+      "total": 634,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -309,6 +309,7 @@
         "v_norm": 1,
         "vision_patchify": 2,
         "widen_bf16_checked": 1,
+        "window_qkv_split_bf16_checked": 1,
         "yarn_rope_init": 3
       }
     }
@@ -133704,6 +133705,219 @@
       "notes": "Exact BF16 to FP32 widening for finite contiguous input values. Invalid input leaves the output unchanged.",
       "name": "widen_bf16_checked",
       "_source_file": "widen_bf16_checked.json"
+    },
+    {
+      "id": "window_qkv_split_bf16_checked",
+      "op": "window_qkv_split_bf16_checked",
+      "operation_interface": "vision.window_qkv_split.bf16.checked.v1",
+      "variant": "exact_bf16_storage_copy",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "packed",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "M",
+        "K",
+        "R",
+        "D"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_window_qkv_split_bf16_checked",
+        "sources": [
+          "src/kernels/window_qkv_split_checked.c"
+        ],
+        "c_declaration": "int ck_window_qkv_split_bf16_checked(const uint16_t *packed, uint16_t *query, uint16_t *key, uint16_t *value, size_t packed_elements, size_t plane_elements, size_t windows, size_t tokens, size_t heads, size_t channels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "packed",
+            "source": "activation:packed",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:packed"
+            ]
+          },
+          {
+            "name": "query",
+            "source": "output:query",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:query"
+            ]
+          },
+          {
+            "name": "key",
+            "source": "output:key",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:key"
+            ]
+          },
+          {
+            "name": "value",
+            "source": "output:value",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:value"
+            ]
+          },
+          {
+            "name": "packed_elements",
+            "source": "runtime:packed_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "plane_elements",
+            "source": "runtime:plane_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "windows",
+            "source": "runtime:windows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "D": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "packed",
+            "elements": "packed_elements",
+            "rows": 1,
+            "width": "packed_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              3,
+              "windows",
+              "tokens",
+              "heads",
+              "channels"
+            ]
+          },
+          {
+            "pointer": "query",
+            "elements": "plane_elements",
+            "rows": 1,
+            "width": "plane_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "windows",
+              "tokens",
+              "heads",
+              "channels"
+            ]
+          },
+          {
+            "pointer": "key",
+            "elements": "plane_elements",
+            "rows": 1,
+            "width": "plane_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "value",
+            "elements": "plane_elements",
+            "rows": 1,
+            "width": "plane_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sam_connected_attention.py"
+        ]
+      },
+      "notes": "Split [window, token, 3, head, channel] into three [window, head, token, channel] buffers. Copies BF16 bits, preserves projected padding, and requires all outputs and the packed input to be disjoint.",
+      "name": "window_qkv_split_bf16_checked",
+      "_source_file": "window_qkv_split_bf16_checked.json"
     },
     {
       "id": "yarn_rope_cache_contiguous_positions_f32",

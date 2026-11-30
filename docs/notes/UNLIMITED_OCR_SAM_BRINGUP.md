@@ -84,7 +84,28 @@ Set `CK_SAM_QKV` to the 3,543,552 byte inclusive range
 optionally asset-backed test. The probe validates SHA-256 and reads
 bias then weight. The portable test has no checkpoint dependency.
 
-Next, split the window-token-major BF16 QKV output into independent
-window/head planes and feed the existing relative terms and attention.
-Then connect the output projection, residuals and MLP for a complete
-block before taking on the full image encoder and decoder.
+## Connected block-0 attention
+
+The generated SAM attention circuit starts with post-normalization
+raster rows, pads before the biased QKV projection, splits its packed
+output into window/head planes, applies relative-position attention,
+restores raster order, and runs the output projection. Restoring raster
+before the pointwise output projection avoids projecting discarded rows.
+The asset-free test checks the exact split planes and final BF16 values
+against NumPy, and verifies a rejected input leaves the prior final
+output unchanged.
+
+The pinned PyTorch 2.6.0 CPU math comparison uses the publisher's
+block-0 attention weights and synthetic post-normalization rows
+(9x15, padded to two 14x14 windows, 12 heads, head dimension 64).
+Max absolute error was 0.0078125 and RMSE was 2.947013e-5, below
+the exploratory caps 0.03125 and 0.00390625. This is neither a
+bitwise contract nor a full-resolution or image-driven model result.
+To reproduce with the existing QKV and relative-table assets, also set
+`CK_SAM_OUTPUT_PROJ` to inclusive shard bytes 5875050800-5876231983
+(bias followed by weight), then run
+`python -m pytest -q -s tests/test_v8_sam_connected_attention.py`.
+
+Next: attach the first normalization, attention residual, second
+normalization and MLP using the same trained block. Then prove the
+full SAM encoder, CLIP path, projector and independent image-to-text.
