@@ -1909,6 +1909,60 @@ relative to ORT. CKE's 8P detector remains roughly 6.8-7.0 ms vs
 the single- or dual-core cases. Both fixtures retained matching CTC
 IDs and text across the sweep; the ORT confidence differences
 are unchanged.</p>
+<h2>Full-width 3x3 interiors</h2>
+<p>The HWC provider uses unmasked vectors when the entire 3x3 window is
+in bounds and the channel block is full. Padded borders and channel
+tails keep the guarded path. Both x86 vector widths keep the same
+bias-first FP32 FMA order and fused-ReLU behavior.</p>
+<p>Warm 512x512 receipt detector medians, with the same generated graph,
+model weights, prepared pixels, affinity and thread count before and
+after. Excludes image preprocessing and model loading.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th style="text-align:right">Physical cores</th>
+<th style="text-align:right">Before</th>
+<th style="text-align:right">After</th>
+<th style="text-align:right">ORT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P3 AVX2/FMA</td>
+<td style="text-align:right">1 P</td>
+<td style="text-align:right">17.83 ms</td>
+<td style="text-align:right">13.98 ms</td>
+<td style="text-align:right">6.66 ms</td>
+</tr>
+<tr>
+<td>P3 AVX2/FMA</td>
+<td style="text-align:right">2 P</td>
+<td style="text-align:right">12.12 ms</td>
+<td style="text-align:right">10.15 ms</td>
+<td style="text-align:right">4.18 ms</td>
+</tr>
+<tr>
+<td>Ryzen AVX-512</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">7.63 ms</td>
+<td style="text-align:right">6.11 ms</td>
+<td style="text-align:right">3.31 ms</td>
+</tr>
+<tr>
+<td>Ryzen AVX-512</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">4.89 ms</td>
+<td style="text-align:right">4.13 ms</td>
+<td style="text-align:right">2.10 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The receipt heatmap is bitwise unchanged on both hosts. Receipt and
+cheque retain exact ORT crop boxes, CTC IDs and text. P3 one-P-core
+full receipt OCR was 44.44 ms before and 39.38 ms after (ORT 25.19 ms).
+Pointwise convolution is the largest remaining sampled P3 detector
+hotspot. These are bounded fixture timings, not broad certification.</p>
 
 <h2>Next acceptance gate</h2>
 <p class="vision-status-next">For Gemma4, freeze the already compared visual prefix and forced tokens. Replay the first differing decoder operation on identical operands, distinguishing the first observed attention-output mismatch from a proven local cause. After a justified fix, rerun shared-prefix logits, independent-prefix logits, and scored image answers separately. Keep <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/851">the tracking issue</a> open until one exact artifact completes the image-to-answer and live-serving gates.</p>
