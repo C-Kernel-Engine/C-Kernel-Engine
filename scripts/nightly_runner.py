@@ -3239,6 +3239,50 @@ def parse_pytest_cases(stdout: str) -> list[SubTestResult]:
     return cases
 
 
+def github_coverage_gaps(report: dict) -> tuple[dict, list]:
+    """Match hosted gaps to exact, locally registered Python suites or Make invocations."""
+    identity = report.get("run_identity", {})
+    if not (re.fullmatch(r"[0-9a-f]{40}", str(identity.get("repository_commit", "")))
+            and str(identity.get("github_run_id", "")).isdigit()
+            and isinstance(report.get("results"), list) and report["results"]):
+        raise ValueError("expected a nightly results report with GitHub run and commit identity")
+    registered = {("python", key, tuple(suite.unittest_targets)): key for key, suite in TEST_SUITES.items()}
+    registered.update({("make", spec["target"], tuple(map(str, spec.get("args", [])))): key
+                       for key, spec in MAKE_TARGETS.items() if not spec.get("sweep_storage")})
+    gaps = {}
+    unselected = []
+    for row in report["results"]:
+        cases = [case for case in row.get("sub_tests", []) if case.get("status") == "not_tested"
+                 and case.get("evidence_kind") == "test_execution"]
+        if row.get("status") != "skip" and not (row.get("status") == "pass" and cases):
+            continue
+        key = registered.get((row.get("execution_kind"), row.get("execution_id"),
+                              tuple(row.get("execution_args", []))))
+        if key is None:
+            unselected.append({"id": row.get("execution_id"), "kind": row.get("execution_kind"),
+                               "args": row.get("execution_args", []), "reason": row.get("error_msg", "")})
+            continue
+        if key in gaps:
+            raise ValueError(f"ambiguous source report for {key}")
+        gaps[key] = {"kind": row["execution_kind"], "suite_status": row["status"],
+                     "case_ids": [case["case_id"] for case in cases],
+                     "reason": row.get("error_msg", ""),
+                     "case_outcomes": {case["case_id"]: case.get("metadata", {}).get("outcome", "")
+                                       for case in cases}}
+    return gaps, unselected
+
+
+def check_replayed_cases(result: TestResult, expected: list[str]) -> None:
+    if result.status != "pass":
+        return
+    passed = {case.case_id for case in result.sub_tests
+              if case.evidence_kind == "test_execution" and case.status == "pass"}
+    missing = sorted(set(expected) - passed)
+    if missing:
+        result.status = "skip"
+        result.error_msg = "Hosted skipped cases without a local PASS: " + ", ".join(missing)
+
+
 def select_kernel_map_tests(map_paths: list[str]) -> list[str]:
     paths = set()
     for name in map_paths:
@@ -4268,6 +4312,8 @@ def merge_environment_reports(primary_path: Path, directory: Path, expected_coun
 
 def main():
     parser = argparse.ArgumentParser(description="C-Kernel-Engine Nightly Test Runner")
+    parser.add_argument("--github-gaps", type=Path, help="List replayable gaps from a hosted nightly JSON")
+    parser.add_argument("--replay-gap", help="Execute one listed registry key; requires --github-gaps and --json")
     parser.add_argument("--quick", action="store_true", help="Run quick subset only")
     parser.add_argument("--merge-reports", type=Path, help="Attach independent environment reports to --json")
     parser.add_argument("--expected-reports", type=int, help="Require this many environment reports")
@@ -4308,6 +4354,29 @@ def main():
     parser.add_argument("--results-dir", type=str, help="Directory for nightly results (used with --update-index)")
     args = parser.parse_args()
 
+    gap = None
+    if args.replay_gap and not args.github_gaps:
+        parser.error("--replay-gap requires --github-gaps")
+    if args.github_gaps:
+        if any((args.tests, args.quick, args.category, args.profile, args.kernel_map_tests,
+                args.ci, args.no_fail, args.merge_reports, args.list, args.update_index)):
+            parser.error("gap selection cannot be combined with an alternate run mode")
+        try:
+            hosted = json.loads(args.github_gaps.read_text())
+            gaps, unselected = github_coverage_gaps(hosted)
+        except (ValueError, OSError, TypeError, KeyError, AttributeError) as exc:
+            parser.error(str(exc))
+        if not args.replay_gap:
+            print(json.dumps({"source": hosted["run_identity"], "gaps": gaps,
+                              "unselected_gaps": unselected}, indent=2))
+            return 0
+        if args.replay_gap not in gaps or not args.json:
+            parser.error("select a listed gap and supply a local --json result path")
+        if args.github_gaps.resolve() == Path(args.json).resolve():
+            parser.error("local results require a separate path from the hosted report")
+        gap = gaps[args.replay_gap]
+        args.require_executed = True
+
     if args.merge_reports:
         if not args.json or args.expected_reports is None:
             parser.error("--merge-reports requires --json and --expected-reports")
@@ -4340,7 +4409,12 @@ def main():
     make_targets_to_run = []
     bench_targets_to_run = []
 
-    if args.tests:
+    if gap:
+        if gap["kind"] == "python":
+            tests_to_run = [args.replay_gap]
+        else:
+            make_targets_to_run = [args.replay_gap]
+    elif args.tests:
         tests_to_run = list(dict.fromkeys(args.tests))
     elif args.kernel_map_tests:
         try:
@@ -4409,6 +4483,10 @@ def main():
         ),
     }
 
+    if gap:
+        selection.update(mode="github-gap-replay", hosted_run_identity=hosted["run_identity"],
+                         hosted_gap=gap)
+
     if args.prepare:
         preparation = prepare_local_build()
         results.append(preparation)
@@ -4425,6 +4503,8 @@ def main():
         result.execution_kind = "python"
         result.execution_id = test_key
         result.execution_args = list(suite.unittest_targets)
+        if gap:
+            check_replayed_cases(result, gap["case_ids"])
         results.append(result)
 
         status_icon = {"pass": "✓", "fail": "✗", "skip": "○", "timeout": "⏱"}[result.status]
@@ -4489,6 +4569,8 @@ def main():
         result.execution_kind = "make"
         result.execution_id = info["target"]
         result.execution_args = [str(arg) for arg in info.get("args", [])]
+        if gap:
+            check_replayed_cases(result, gap["case_ids"])
         results.append(result)
 
         status_icon = {"pass": "✓", "fail": "✗", "skip": "○", "timeout": "⏱"}[result.status]
