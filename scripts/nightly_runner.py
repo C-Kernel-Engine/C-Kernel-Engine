@@ -928,6 +928,14 @@ TEST_SUITES = {
         "DaisyRose BF16 Pinned Serving and PyTorch Comparison", "inference",
         ROOT / "server" / "tests" / "test_daisyrose_bf16_assets.py", timeout_sec=3600, pytest=True,
     ),
+    "reki_adaptive_norm": TestSuite(
+        "REKI BF16 Generated Adaptive RMSNorm", "inference",
+        ROOT / "tests" / "test_v8_reki_adaptive_norm.py", pytest=True,
+    ),
+    "reki_register_attention": TestSuite(
+        "REKI BF16 Generated Register Attention", "inference",
+        ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
+    ),
     "sigma_bf16_attention_ingress": TestSuite(
         "Sigma BF16 Generated Attention Ingress", "inference",
         ROOT / "tests" / "test_v8_sigma_bf16_ingress.py", pytest=True,

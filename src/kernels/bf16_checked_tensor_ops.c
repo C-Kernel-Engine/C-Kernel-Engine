@@ -51,6 +51,12 @@ int ck_add_bf16_checked(const uint16_t *left, const uint16_t *right,
     return binary_bf16(left, right, elements, out, stage, elements, 0);
 }
 
+int ck_mul_bf16_checked(const uint16_t *left, const uint16_t *right,
+                       uint16_t *out, uint16_t *stage, size_t elements)
+{
+    return binary_bf16(left, right, elements, out, stage, elements, 1);
+}
+
 int ck_scale_bf16_checked(const uint16_t *input, const uint16_t *weight,
                          uint16_t *out, uint16_t *stage, size_t elements, size_t gain_elements)
 {

@@ -1,0 +1,277 @@
+{
+  "id": "adaptive_rmsnorm_rows_bf16_checked",
+  "op": "adaptive_rmsnorm_rows_bf16_checked",
+  "operation_interface": "rmsnorm.row_major.adaptive_prefix.bf16.checked.v1",
+  "variant": "fp64_ordered_reduction_bf16_storage",
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "modulation",
+      "dtype": "bf16",
+      "shape": [
+        3,
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "register_weight",
+      "dtype": "bf16",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "gate",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "work",
+      "dtype": "fp32",
+      "shape": [
+        "M*K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * M * K",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "M",
+    "K"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_adaptive_rmsnorm_rows_bf16_checked",
+    "sources": [
+      "src/kernels/rmsnorm_bf16_checked.c"
+    ],
+    "c_declaration": "int ck_adaptive_rmsnorm_rows_bf16_checked(const uint16_t *input, size_t input_elements, const uint16_t *modulation, size_t modulation_elements, const uint16_t *register_weight, size_t register_weight_elements, uint16_t *output, size_t output_elements, uint16_t *gate, size_t gate_elements, float *work, size_t work_elements, size_t rows, size_t width, size_t register_rows, float epsilon);"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "modulation",
+        "source": "activation:modulation",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:modulation"
+        ]
+      },
+      {
+        "name": "modulation_elements",
+        "source": "runtime:modulation_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "register_weight",
+        "source": "weight:register_weight",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:register_weight"
+        ]
+      },
+      {
+        "name": "register_weight_elements",
+        "source": "runtime:register_weight_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "gate",
+        "source": "output:gate",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:gate"
+        ]
+      },
+      {
+        "name": "gate_elements",
+        "source": "runtime:gate_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "work",
+        "source": "scratch:work",
+        "cast": "float*"
+      },
+      {
+        "name": "work_elements",
+        "source": "runtime:work_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "register_rows",
+        "source": "runtime:register_rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "epsilon",
+        "source": "param:epsilon"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "M": "rows",
+      "K": "width"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": "rows",
+        "width": "width",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "modulation",
+        "elements": "modulation_elements",
+        "rows": 3,
+        "width": "width",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "register_weight",
+        "elements": "register_weight_elements",
+        "rows": 1,
+        "width": "width",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "rows",
+        "width": "width",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "gate",
+        "elements": "gate_elements",
+        "rows": "rows",
+        "width": "width",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "work",
+        "elements": "work_elements",
+        "rows": 1,
+        "width": "work_elements",
+        "element_bytes": 4,
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_reki_adaptive_norm.py"
+    ],
+    "oracle": "PyTorch adaptive RMSNorm with supplied conditioning"
+  },
+  "notes": "The first register_rows use gain (1 + register_weight), zero shift and gate 1. The remaining rows use the supplied scale, shift and gate. Squares are formed in FP32 and accumulated in ordered FP64. The mean is narrowed to FP32 before epsilon and square root. The normalized output rounds once to BF16."
+}
