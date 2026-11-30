@@ -106,6 +106,25 @@ To reproduce with the existing QKV and relative-table assets, also set
 (bias followed by weight), then run
 `python -m pytest -q -s tests/test_v8_sam_connected_attention.py`.
 
-Next: attach the first normalization, attention residual, second
-normalization and MLP using the same trained block. Then prove the
-full SAM encoder, CLIP path, projector and independent image-to-text.
+## Complete generated block 0
+
+The block circuit adds both LayerNorms, the attention residual,
+biased MLP projections with exact erf GELU, and the second residual
+using existing checked providers. Explicit BF16-to-FP32 and FP32-to-BF16
+operations surround the FP32 LayerNorm and GELU providers; storage policy
+is declared by the source manifest. The asset-free test exercises
+nonzero residual and MLP inputs and verifies that nonfinite input
+does not replace the previous final output.
+
+On the same synthetic 9x15 hidden grid with two 14x14 windows and the
+publisher's full block-0 weights, the generated block reaches max
+absolute error 0.015625 and RMSE 0.000364686 against PyTorch 2.6.0
+CPU, within exploratory block caps of 0.125 and 0.015625. This is
+a full block, not a full-resolution encoder comparison. Add
+`CK_SAM_MLP_NORM` with inclusive shard bytes 5879782448-5889233455
+to the other three pinned assets and run the same test command.
+
+Next: pass independently prepared image pixels through generated
+patch projection and absolute position addition into this block.
+Then exercise the remaining SAM blocks, including global attention,
+and connect CLIP, the projector and decoder for image-to-text.

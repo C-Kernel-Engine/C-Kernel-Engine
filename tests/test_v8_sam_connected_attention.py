@@ -1,6 +1,7 @@
 """Compare the generated SAM attention sublayer, starting after layer norm."""
 
 import hashlib
+import math
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,11 @@ import unittest
 import numpy as np
 
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-from version.v8.scripts.sam_attention_circuit_v8 import sam_attention_circuit
+from version.v8.scripts.sam_attention_circuit_v8 import (
+    sam_activation_dtypes,
+    sam_attention_circuit,
+    sam_block_circuit,
+)
 
 
 def bits(values):
@@ -21,18 +26,19 @@ def fp32(values):
     return (values.astype(np.uint32) << 16).view(np.float32)
 
 
-def invoke(folder, geometry, hidden, weights):
-    graph = sam_attention_circuit(*geometry)
+def invoke(folder, geometry, hidden, weights, *, inner=None):
+    graph = sam_attention_circuit(*geometry) if inner is None else sam_block_circuit(*geometry, inner)
     h, w, _, _, heads, channels = geometry
     d = heads * channels
     fn, arena, view, _ = compile_checked_weight_graph(
-        folder, graph, weights, {k: (list(v.shape), "BF16") for k, v in weights.items()},
+        folder, graph, weights,
+        {k: (list(v.shape), "F32" if v.dtype == np.float32 else "BF16") for k, v in weights.items()},
         source_config={"num_layers": 1, "embed_dim": d, "head_dim": channels,
                        "intermediate_size": 4*d, "num_heads": heads, "num_kv_heads": heads,
                        "context_length": h*w, "max_seq_len": h*w,
-                       "activation_buffer_dtypes": dict.fromkeys(graph["activation_buffers"], "bf16")},
+                       "activation_buffer_dtypes": sam_activation_dtypes(graph)},
     )
-    view("normalized", np.uint16)[:] = hidden.reshape(h*w, d)
+    view("normalized" if inner is None else "hidden", np.uint16)[:] = hidden.reshape(h*w, d)
     return fn, arena, lambda name: view(name, np.uint16)
 
 
@@ -44,6 +50,37 @@ def checked_range(variable, digest):
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError(f"unexpected pinned BF16 asset: {variable}")
     return np.frombuffer(raw, dtype="<u2").astype(np.uint16)
+
+
+def pinned_attention():
+    qkv = checked_range("CK_SAM_QKV", "24e0779dd746cc61b8a0ccb38f7b38480cd6225a5afdce068e98370b88114abb")
+    proj = checked_range("CK_SAM_OUTPUT_PROJ", "8a82e33b5f9385e949b6149898a7386527af3263a0426ea92b7b3e3904ff2855")
+    rel = checked_range("CK_SAM_RELATIVE_TABLES", "322de358c81cd529cb1d856596f96a083f6d9a85ab3d7dc8b19de2e5bec6bf95")
+    return {
+        "qkv.bias": qkv[:2304], "qkv.weight": qkv[2304:].reshape(2304,768),
+        "proj.bias": proj[:768], "proj.weight": proj[768:].reshape(768,768),
+        "rel.h": rel[:27*64].reshape(27,64), "rel.w": rel[27*64:].reshape(27,64),
+    }
+
+
+def pytorch_attention(torch, hidden, wt):
+    h, w, _ = hidden.shape
+    nh, nw = (h+13)//14, (w+13)//14
+    padded = torch.nn.functional.pad(hidden, (0,0,0,nw*14-w,0,nh*14-h))
+    windows = padded.reshape(nh,14,nw,14,768).permute(0,2,1,3,4).reshape(-1,196,768)
+    proj_qkv = torch.nn.functional.linear(windows, wt["qkv.weight"], wt["qkv.bias"])
+    q, k, v = proj_qkv.reshape(-1,196,3,12,64).permute(2,0,3,1,4).reshape(3,-1,196,64)
+    coords = torch.arange(14)
+    i = coords[:, None] - coords[None, :] + 13
+    rq = q.reshape(-1,14,14,64)
+    rh = torch.einsum("pyxd,ykd->pyxk", rq, wt["rel.h"][i])
+    rw = torch.einsum("pyxd,xkd->pyxk", rq, wt["rel.w"][i])
+    bias = (rh.unsqueeze(-1) + rw.unsqueeze(-2)).reshape(-1,196,196)
+    with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
+        attn = torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=bias)
+    joined = attn.reshape(-1,12,196,64).transpose(1,2).reshape(-1,196,768)
+    projected = torch.nn.functional.linear(joined, wt["proj.weight"], wt["proj.bias"])
+    return projected.reshape(nh,nw,14,14,768).permute(0,2,1,3,4).reshape(nh*14,nw*14,768)[:h,:w]
 
 
 class SamConnectedAttentionTest(unittest.TestCase):
@@ -96,33 +133,12 @@ class SamConnectedAttentionTest(unittest.TestCase):
             import torch
         except ImportError:
             self.skipTest("optional PyTorch oracle is not installed")
-        qkv = checked_range("CK_SAM_QKV", "24e0779dd746cc61b8a0ccb38f7b38480cd6225a5afdce068e98370b88114abb")
-        proj = checked_range("CK_SAM_OUTPUT_PROJ", "8a82e33b5f9385e949b6149898a7386527af3263a0426ea92b7b3e3904ff2855")
-        rel = checked_range("CK_SAM_RELATIVE_TABLES", "322de358c81cd529cb1d856596f96a083f6d9a85ab3d7dc8b19de2e5bec6bf95")
-        weights = {
-            "qkv.bias": qkv[:2304], "qkv.weight": qkv[2304:].reshape(2304,768),
-            "proj.bias": proj[:768], "proj.weight": proj[768:].reshape(768,768),
-            "rel.h": rel[:27*64].reshape(27,64), "rel.w": rel[27*64:].reshape(27,64),
-        }
+        weights = pinned_attention()
         wt = {k: torch.from_numpy(v).view(torch.bfloat16) for k,v in weights.items()}
         h, w, wh, ww, heads, c = geom = (9, 15, 14, 14, 12, 64)
         g = torch.Generator().manual_seed(1329)
         hidden = torch.randint(-48, 49, (h,w,768), generator=g).bfloat16() / 64
-        padded = torch.nn.functional.pad(hidden, (0,0,0,13,0,5))
-        windows = padded.reshape(1,14,2,14,768).permute(0,2,1,3,4).reshape(2,196,768)
-        proj_qkv = torch.nn.functional.linear(windows, wt["qkv.weight"], wt["qkv.bias"])
-        q, k, v = proj_qkv.reshape(2,196,3,heads,c).permute(2,0,3,1,4).reshape(3,24,196,64)
-        coords = torch.arange(14)
-        i = coords[:, None] - coords[None, :] + 13
-        rq = q.reshape(24,14,14,64)
-        rh = torch.einsum("pyxd,ykd->pyxk", rq, wt["rel.h"][i])
-        rw = torch.einsum("pyxd,xkd->pyxk", rq, wt["rel.w"][i])
-        bias = (rh.unsqueeze(-1) + rw.unsqueeze(-2)).reshape(24,196,196)
-        with torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
-            attn = torch.nn.functional.scaled_dot_product_attention(q,k,v,attn_mask=bias)
-        joined = attn.reshape(2,heads,196,c).transpose(1,2).reshape(2,196,768)
-        projected = torch.nn.functional.linear(joined, wt["proj.weight"], wt["proj.bias"])
-        expected = projected.reshape(1,2,14,14,768).permute(0,2,1,3,4).reshape(14,28,768)[:h,:w]
+        expected = pytorch_attention(torch, hidden, wt)
 
         with TemporaryDirectory() as temp:
             fn, arena, view = invoke(Path(temp), geom, hidden.view(torch.uint16).numpy(), weights)
@@ -135,6 +151,76 @@ class SamConnectedAttentionTest(unittest.TestCase):
         self.assertLessEqual(max_abs, 1/32, f"max_abs={max_abs}, rmse={rmse}")
         self.assertLessEqual(rmse, 1/256, f"max_abs={max_abs}, rmse={rmse}")
         print(f"SAM block-0 attention: max_abs={max_abs:.9g}, rmse={rmse:.9g}")
+
+    def test_generated_complete_block_uses_both_residuals(self):
+        d, inner = 4, 1
+        hidden = np.array([[[-1, 0, 1, 2], [2, 1, 0, -1]]], dtype=np.float32)
+        weights = {
+            "qkv.weight": bits(np.zeros((12,d))), "qkv.bias": bits(np.zeros(12)),
+            "proj.weight": bits(np.zeros((d,d))), "proj.bias": bits([0.5, 0, 0, 0]),
+            "rel.h": bits(np.zeros((1,d))), "rel.w": bits(np.zeros((3,d))),
+            "norm1.weight": np.ones(d, np.float32), "norm1.bias": np.zeros(d, np.float32),
+            "norm2.weight": np.ones(d, np.float32), "norm2.bias": np.zeros(d, np.float32),
+            "mlp_up.weight": bits([[0.5, 0, 0, 0]]), "mlp_up.bias": bits([0.125]),
+            "mlp_down.weight": bits([[1], [0], [0], [0.5]]), "mlp_down.bias": bits([0, 0, -0.25, 0]),
+        }
+        post = fp32(bits(hidden.reshape(2,d) + fp32(weights["proj.bias"])))
+        norm = fp32(bits((post-post.mean(axis=1, keepdims=True)) /
+                         np.sqrt(post.var(axis=1, keepdims=True)+1e-6)))
+        up = fp32(bits(norm[:,0]*0.5+0.125))
+        erf = np.array([math.erf(float(x)/math.sqrt(2)) for x in up], dtype=np.float32)
+        act = fp32(bits(0.5*up*(1+erf)))
+        down = fp32(bits(act[:,None]*fp32(weights["mlp_down.weight"]).reshape(1,d) +
+                         fp32(weights["mlp_down.bias"])))
+        expected = bits(post+down)
+        with TemporaryDirectory() as temp:
+            fn, arena, view = invoke(Path(temp), (1,2,1,2,1,d), bits(hidden), weights, inner=inner)
+            self.assertEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("block_output"), expected)
+            view("hidden")[0,0] = 0x7fc0
+            self.assertNotEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("block_output"), expected)
+
+    def test_pinned_complete_block0(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("optional PyTorch oracle is not installed")
+        weights = pinned_attention()
+        raw = checked_range("CK_SAM_MLP_NORM", "18f7c79bfd2f1832dd5bcae7254b0bc6ad84f62dd012033acd1a8037eb5fdc7c")
+        offset = 0
+        for name, dims in (
+            ("mlp_up.bias", (3072,)), ("mlp_up.weight", (3072,768)),
+            ("mlp_down.bias", (768,)), ("mlp_down.weight", (768,3072)),
+            ("norm1.bias", (768,)), ("norm1.weight", (768,)),
+            ("norm2.bias", (768,)), ("norm2.weight", (768,)),
+        ):
+            count = math.prod(dims)
+            weights[name] = raw[offset:offset+count].reshape(dims)
+            offset += count
+        self.assertEqual(offset, raw.size)
+        wt = {k: torch.from_numpy(v).view(torch.bfloat16) for k,v in weights.items()}
+        native = {k: fp32(v) if k.startswith("norm") else v for k,v in weights.items()}
+        g = torch.Generator().manual_seed(1329)
+        hidden = torch.randint(-48, 49, (9,15,768), generator=g).bfloat16() / 64
+        nn = torch.nn.functional
+        normalized = nn.layer_norm(hidden, (768,), wt["norm1.weight"], wt["norm1.bias"], 1e-6)
+        post = hidden + pytorch_attention(torch, normalized, wt)
+        mlp_in = nn.layer_norm(post, (768,), wt["norm2.weight"], wt["norm2.bias"], 1e-6)
+        activated = nn.gelu(nn.linear(mlp_in, wt["mlp_up.weight"], wt["mlp_up.bias"]))
+        expected = post + nn.linear(activated, wt["mlp_down.weight"], wt["mlp_down.bias"])
+        with TemporaryDirectory() as temp:
+            fn, arena, view = invoke(Path(temp), (9,15,14,14,12,64),
+                                     hidden.view(torch.uint16).numpy(), native, inner=3072)
+            self.assertEqual(fn(arena, len(arena)), 0)
+            actual = fp32(view("block_output")).reshape(9,15,768)
+        delta = actual.astype(np.float64) - expected.float().numpy()
+        max_abs = np.max(np.abs(delta))
+        rmse = np.sqrt(np.mean(delta**2))
+        # Exploratory block budget, not a per-op or full-model parity contract.
+        self.assertLessEqual(max_abs, 1/8, f"max_abs={max_abs}, rmse={rmse}")
+        self.assertLessEqual(rmse, 1/64, f"max_abs={max_abs}, rmse={rmse}")
+        print(f"SAM complete block 0: max_abs={max_abs:.9g}, rmse={rmse:.9g}")
 
 
 if __name__ == "__main__":
