@@ -4,7 +4,7 @@
 #include <limits.h>
 #include <string.h>
 
-#if defined(__AVX512F__) && defined(__AVX512VNNI__)
+#if defined(__AVX2__)
 #include <immintrin.h>
 #endif
 
@@ -94,9 +94,87 @@ static inline uint8_t byte_round(float x, int zero)
     return (uint8_t)(nearest_even(centered(x,zero))+zero);
 }
 
+#if defined(__AVX2__) && !(defined(__AVX512F__) && defined(__AVX512VNNI__))
+static inline void store_u8_256(uint8_t *out, __m256 x, int zero, size_t lanes)
+{
+    const __m256 v = _mm256_max_ps(_mm256_set1_ps((float)-zero),
+        _mm256_min_ps(_mm256_set1_ps((float)(255-zero)),x));
+    const __m256i q = _mm256_add_epi32(_mm256_set1_epi32(zero),
+        _mm256_cvttps_epi32(_mm256_round_ps(v,_MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC)));
+    const __m128i words = _mm_packus_epi32(_mm256_castsi256_si128(q),_mm256_extracti128_si256(q,1));
+    const __m128i bytes = _mm_packus_epi16(words,words);
+    if (lanes == 8) _mm_storel_epi64((__m128i *)(void *)out,bytes);
+    else {
+        uint8_t tail[8];
+        _mm_storel_epi64((__m128i *)(void *)tail,bytes);
+        memcpy(out,tail,lanes);
+    }
+}
+
+static inline __m128i load_bytes8(const uint8_t *p)
+{
+    return _mm_loadl_epi64((const __m128i *)(const void *)p);
+}
+
+#if defined(__AVXVNNI__)
+static void pointwise_byte_vnni256(const struct pointwise_work *a, size_t start, size_t stop)
+{
+    const int oz = a->output_zero;
+    for (size_t block = start; block < stop; ++block) {
+        const uint8_t *panel = a->weights+block*16*a->channels;
+        for (size_t half = 0; half < 16 && block*16+half < a->outputs; half += 8) {
+            const size_t c = block*16+half;
+            const size_t lanes = a->outputs-c >= 8 ? 8 : a->outputs-c;
+            const __m256i bias = _mm256_loadu_si256((const __m256i *)(const void *)(a->bias+c));
+            const __m256 mult = _mm256_loadu_ps(a->scales+c);
+            size_t p = 0;
+            for (; a->positions-p>=4; p+=4) {
+                __m256i s0=bias,s1=bias,s2=bias,s3=bias;
+                const uint8_t *src=a->workspace+p*a->channels;
+                for (size_t k=0; k<a->channels; k+=4) {
+                    const __m256i w=_mm256_loadu_si256((const __m256i *)(const void *)(panel+k*16+half*4));
+                    int32_t x0,x1,x2,x3;
+                    memcpy(&x0,src+k,4);
+                    memcpy(&x1,src+k+a->channels,4);
+                    memcpy(&x2,src+k+2*a->channels,4);
+                    memcpy(&x3,src+k+3*a->channels,4);
+                    s0=_mm256_dpbusd_avx_epi32(s0,_mm256_set1_epi32(x0),w);
+                    s1=_mm256_dpbusd_avx_epi32(s1,_mm256_set1_epi32(x1),w);
+                    s2=_mm256_dpbusd_avx_epi32(s2,_mm256_set1_epi32(x2),w);
+                    s3=_mm256_dpbusd_avx_epi32(s3,_mm256_set1_epi32(x3),w);
+                }
+                uint8_t *dst=a->byte_output+p*a->outputs+c;
+                store_u8_256(dst,_mm256_mul_ps(_mm256_cvtepi32_ps(s0),mult),oz,lanes);
+                store_u8_256(dst+a->outputs,_mm256_mul_ps(_mm256_cvtepi32_ps(s1),mult),oz,lanes);
+                store_u8_256(dst+2*a->outputs,_mm256_mul_ps(_mm256_cvtepi32_ps(s2),mult),oz,lanes);
+                store_u8_256(dst+3*a->outputs,_mm256_mul_ps(_mm256_cvtepi32_ps(s3),mult),oz,lanes);
+            }
+            for (; p<a->positions; ++p) {
+                __m256i sum=bias;
+                for (size_t k=0; k<a->channels; k+=4) {
+                    const __m256i w=_mm256_loadu_si256((const __m256i *)(const void *)(panel+k*16+half*4));
+                    int32_t x;
+                    memcpy(&x,a->workspace+p*a->channels+k,4);
+                    sum=_mm256_dpbusd_avx_epi32(sum,_mm256_set1_epi32(x),w);
+                }
+                store_u8_256(a->byte_output+p*a->outputs+c,
+                    _mm256_mul_ps(_mm256_cvtepi32_ps(sum),mult),oz,lanes);
+            }
+        }
+    }
+}
+#endif
+#endif
+
 static void pointwise_range(size_t begin, size_t end, void *data)
 {
     const struct pointwise_work *work = data;
+#if defined(__AVXVNNI__) && !(defined(__AVX512F__) && defined(__AVX512VNNI__))
+    if (work->byte_output) {
+        pointwise_byte_vnni256(work,begin,end);
+        return;
+    }
+#endif
     const uint8_t *workspace = work->workspace, *weights = work->weights;
     const int32_t *corrected_bias = work->bias;
     const float *scales = work->scales;
@@ -299,6 +377,9 @@ int affine_quantize_f32_u8(const float *input, uint8_t *output, size_t n, float 
             _mm512_set1_ps((float)(255-zero)),_mm512_set1_epi32((int)zero));
         _mm_storeu_si128((__m128i *)(void *)(output+i),_mm512_cvtusepi32_epi8(q));
     }
+#elif defined(__AVX2__)
+    for (; n-i >= 8; i+=8)
+        store_u8_256(output+i,_mm256_div_ps(_mm256_loadu_ps(input+i),_mm256_set1_ps(scale)),(int)zero,8);
 #endif
     for (; i < n; ++i) output[i] = byte_round(input[i]/scale,(int)zero);
     return 0;
@@ -324,6 +405,16 @@ int affine_add_u8(const uint8_t *left, const uint8_t *right, uint8_t *output,
         const __m512 r = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(b,_mm512_set1_epi32((int)right_zero))),
                                      _mm512_set1_ps(right_ratio));
         store_u8(output+i,_mm512_add_ps(l,r),(int)output_zero,16);
+    }
+#elif defined(__AVX2__)
+    for (; n-i>=8; i+=8) {
+        const __m256i a=_mm256_cvtepu8_epi32(load_bytes8(left+i));
+        const __m256i b=_mm256_cvtepu8_epi32(load_bytes8(right+i));
+        const __m256 l=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_sub_epi32(a,_mm256_set1_epi32((int)left_zero))),
+                                     _mm256_set1_ps(left_ratio));
+        const __m256 r=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_sub_epi32(b,_mm256_set1_epi32((int)right_zero))),
+                                     _mm256_set1_ps(right_ratio));
+        store_u8_256(output+i,_mm256_add_ps(l,r),(int)output_zero,8);
     }
 #endif
     for (; i < n; ++i)
@@ -382,6 +473,25 @@ static void spatial_range(size_t begin, size_t end, void *data)
                 }
             }
             store_u8(a->output+p*a->oc+c,_mm512_mul_ps(_mm512_cvtepi32_ps(acc),_mm512_loadu_ps(a->scales+c)),a->oz,16);
+        }
+#elif defined(__AVX2__)
+        for (; a->oc-c>=8; c+=8) {
+            __m256i acc=_mm256_loadu_si256((const __m256i *)(const void *)(a->bias+c));
+            for (size_t ky=0; ky<a->kh; ++ky) {
+                const size_t y=(size_t)(y0+(int)ky);
+                if (y>=a->ih) continue;
+                for (size_t kx=0; kx<a->kw; ++kx) {
+                    const size_t x=(size_t)(x0+(int)kx);
+                    if (x>=a->iw) continue;
+                    const uint8_t *in=a->input+(y*a->iw+x)*a->ic;
+                    const __m256i values=a->ic==1 ? _mm256_set1_epi32(*in-a->iz) :
+                        _mm256_sub_epi32(_mm256_cvtepu8_epi32(load_bytes8(in+c)),_mm256_set1_epi32(a->iz));
+                    const __m256i w=_mm256_cvtepi8_epi32(load_bytes8(a->weights+(ky*a->kw+kx)*a->oc+c));
+                    acc=_mm256_add_epi32(acc,_mm256_mullo_epi32(values,w));
+                }
+            }
+            store_u8_256(a->output+p*a->oc+c,
+                _mm256_mul_ps(_mm256_cvtepi32_ps(acc),_mm256_loadu_ps(a->scales+c)),a->oz,8);
         }
 #endif
         for (; c < a->oc; ++c) {

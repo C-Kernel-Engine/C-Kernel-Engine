@@ -88,7 +88,7 @@ def checked_circuit(name, buffers, ops):
     }
 
 
-def import_detector(packed, height, width):
+def import_detector(packed, height, width, *, channel_layout=False):
     import numpy as np
     import onnx
     from onnx import helper, numpy_helper
@@ -126,6 +126,24 @@ def import_detector(packed, height, width):
     names[reduce.output[0]] = conv(names[mul.input[0]], shapes[mul.input[0]], shapes[reduce.output[0]],
                                   projection, np.zeros(1, dtype=np.float32), 1, 1, 0, 0, 1)
 
+    fused = set()
+    consumers = {}
+    for node in nodes:
+        for key in node.input:
+            consumers.setdefault(key,[]).append(node)
+
+    def store(value):
+        key = f'tensor_{len(used_weights)}'
+        used_weights[key] = np.ascontiguousarray(value)
+        declarations[key] = (list(value.shape),'F32')
+        return key
+
+    def hwc(kernel, inputs, shape, sizes, refs=None, **dims):
+        result = op(kernel+'_checked',kernel,inputs,shape,sizes,refs,**dims)
+        c,h,w = shape
+        buffers[result]['shape'] = [h*w,c]
+        return result
+
     for node in nodes[4:]:
         if node.domain:
             raise ValueError('unexpected ONNX domain')
@@ -143,15 +161,39 @@ def import_detector(packed, height, width):
                 raise ValueError(f'unsupported detector convolution: {node.name}')
             sy, sx = attrs['strides']
             bias = weights[node.input[2]] if len(node.input) == 3 else np.zeros(c, dtype=np.float32)
-            names[target] = conv(src, inp, out, weights[node.input[1]], bias,
-                                 sy, sx, py, px, attrs['group'])
+            filt = weights[node.input[1]]
+            if channel_layout:
+                ic, ih, iw = inp
+                oc, oh, ow = out
+                _, kc, kh, kw = filt.shape
+                groups = attrs['group']
+                if (oc != filt.shape[0] or bias.shape != (oc,) or
+                        (kh,kw,sy,sx,py,px,groups) != (1,1,1,1,0,0,1) and not (
+                            kc == 1 and ((groups == ic == oc) or (groups == ic == 1)))):
+                    raise ValueError('unsupported HWC convolution geometry')
+                followers = consumers.get(target,[])
+                relu = len(followers)==1 and followers[0].op_type=='Relu' and not followers[0].domain
+                if relu:
+                    fused.add(target)
+                wf = filt.reshape(oc,-1).T
+                names[target] = hwc('image_conv_hwc_f32',{'input': src},out,
+                    {'ih':ih,'iw':iw,'ic':ic,'oh':oh,'ow':ow,'oc':oc,'kh':kh,'kw':kw,
+                     'sy':sy,'sx':sx,'py':py,'px':px,'groups':groups,'relu':int(relu),
+                     'ni':math.prod(inp),'nw':wf.size,'no':n},
+                    {'weight':store(wf),'bias':store(bias)},IH=ih,IW=iw,IC=ic,
+                    WK=wf.shape[0],OC=oc,OP=oh*ow)
+            else:
+                names[target] = conv(src,inp,out,filt,bias,sy,sx,py,px,attrs['group'])
         elif node.op_type == 'Relu' and inp == out:
-            stride = h*w
+            if original in fused:
+                names[target] = src
+                continue
+            rows, stride = (h*w,c) if channel_layout else (c,h*w)
             names[target] = op('leaky_relu_strided_checked', 'leaky_relu_strided_f32_checked',
                                {'input': src}, out, {'leaky_input_elements': n, 'leaky_input_stride': stride,
                                'leaky_output_elements': n, 'leaky_output_stride': stride,
-                               'leaky_rows': c, 'leaky_columns': stride},
-                               R=c, C=stride, negative_slope=0.0)
+                               'leaky_rows': rows, 'leaky_columns': stride},
+                               R=rows, C=stride, negative_slope=0.0)
         elif node.op_type == 'Add' and inp == out == shapes[node.input[1]]:
             names[target] = op('add_rows_checked', 'add_rows_checked_f32',
                                {'left': src, 'right': names[node.input[1]]}, out,
@@ -162,7 +204,12 @@ def import_detector(packed, height, width):
                     constants[node.input[2]].tolist() != [1, 1, 2, 2] or out != (inp[0], inp[1]*2, inp[2]*2)):
                 raise ValueError('unsupported detector resize')
             count = math.prod(inp)
-            names[target] = op('image_nearest2x_chw_checked', 'image_nearest2x_chw_f32', {'input': src},
+            if channel_layout:
+                names[target] = hwc('image_nearest2x_hwc_f32',{'input':src},out,
+                                    {'h':inp[1],'w':inp[2],'c':c,'ni':count,'no':n},
+                                    H=inp[1],W=inp[2],C=c,OP=h*w)
+            else:
+                names[target] = op('image_nearest2x_chw_checked', 'image_nearest2x_chw_f32', {'input': src},
                                out, {'input_elements': count, 'output_elements': n,
                                      'rows': inp[0]*inp[1], 'columns': inp[2]}, N=count, O=n)
         elif node.op_type == 'Concat' and attrs['axis'] == 1:
@@ -172,6 +219,13 @@ def import_detector(packed, height, width):
                 if (rh, rw) != (h, w) or inp[1:] != (h, w):
                     raise ValueError('concat plane geometry disagrees')
                 total = left + right
+                if channel_layout:
+                    src = hwc('image_concat_hwc_f32',{'left':src,'right':names[key]},(total,h,w),
+                              {'p':frames,'l':left,'r':right,'oc':total,
+                               'nl':frames*left,'nr':frames*right,'no':frames*total},
+                              P=frames,L=left,R=right,O=total)
+                    left = total
+                    continue
                 call = {'concat_left_elements': left*frames, 'concat_left_stride': frames,
                              'concat_right_elements': right*frames, 'concat_right_stride': frames,
                              'concat_output_elements': total*frames, 'concat_output_stride': frames,
@@ -189,8 +243,12 @@ def import_detector(packed, height, width):
                                {'input_elements': n, 'output_elements': n, 'elements': n}, N=n)
         else:
             raise ValueError(f'unsupported detector operation {node.op_type}')
+        if channel_layout:
+            buffers[names[target]]['shape'] = [h*w,c]
 
     key = graph.output[0].name
+    if channel_layout and shapes[key][0] != 1:
+        raise ValueError('HWC detector host requires a single output plane')
     circuit = checked_circuit('ocria_detector', buffers, ops)
     return circuit, used_weights, declarations, names[key], shapes[key]
 

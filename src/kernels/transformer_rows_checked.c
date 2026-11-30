@@ -8,6 +8,9 @@
 #include <stdbool.h>
 #include <limits.h>
 #include <string.h>
+#if defined(__AVX512F__) || defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 static float rmsnorm_scale(const float *x, size_t width, float eps, bool f64_sum)
 {
@@ -119,10 +122,43 @@ int add_rows_checked_f32(const float *left, size_t left_elements,
         !ck_checked_region(output, elements) ||
         ck_checked_overlap(left, elements, output, elements) ||
         ck_checked_overlap(right, elements, output, elements)) return -1;
-    for (size_t i = 0; i < elements; ++i)
+    size_t i = 0;
+#if defined(__AVX512F__)
+    const __m512i exponent = _mm512_set1_epi32(0x7f800000);
+    for (; elements-i >= 16; i += 16) {
+        const __m512 a = _mm512_loadu_ps(left+i), b = _mm512_loadu_ps(right+i);
+        const __m512i ai = _mm512_and_si512(_mm512_castps_si512(a),exponent);
+        const __m512i bi = _mm512_and_si512(_mm512_castps_si512(b),exponent);
+        if (_mm512_cmpeq_epi32_mask(ai,exponent) || _mm512_cmpeq_epi32_mask(bi,exponent))
+            return -3;
+        const __m512 sum = _mm512_add_ps(a,b);
+        if (_mm512_cmpeq_epi32_mask(_mm512_and_si512(_mm512_castps_si512(sum),exponent),exponent))
+            return -3;
+    }
+#elif defined(__AVX2__)
+    const __m256i exponent = _mm256_set1_epi32(0x7f800000);
+    for (; elements-i >= 8; i+=8) {
+        const __m256 a=_mm256_loadu_ps(left+i), b=_mm256_loadu_ps(right+i);
+        const __m256i ai=_mm256_cmpeq_epi32(_mm256_and_si256(_mm256_castps_si256(a),exponent),exponent);
+        const __m256i bi=_mm256_cmpeq_epi32(_mm256_and_si256(_mm256_castps_si256(b),exponent),exponent);
+        if (_mm256_movemask_epi8(_mm256_or_si256(ai,bi))) return -3;
+        const __m256 sum=_mm256_add_ps(a,b);
+        const __m256i si=_mm256_and_si256(_mm256_castps_si256(sum),exponent);
+        if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(si,exponent))) return -3;
+    }
+#endif
+    for (; i < elements; ++i)
         if (!isfinite(left[i]) || !isfinite(right[i]) ||
             !isfinite(left[i] + right[i])) return -3;
-    for (size_t i = 0; i < elements; ++i)
+    i = 0;
+#if defined(__AVX512F__)
+    for (; elements-i >= 16; i += 16)
+        _mm512_storeu_ps(output+i,_mm512_add_ps(_mm512_loadu_ps(left+i),_mm512_loadu_ps(right+i)));
+#elif defined(__AVX2__)
+    for (; elements-i>=8; i+=8)
+        _mm256_storeu_ps(output+i,_mm256_add_ps(_mm256_loadu_ps(left+i),_mm256_loadu_ps(right+i)));
+#endif
+    for (; i < elements; ++i)
         output[i] = left[i] + right[i];
     return 0;
 }

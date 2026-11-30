@@ -18,6 +18,7 @@ def checked_target_flags(target_isa):
     profiles = {
         "avx2": (("avx2",), ("-mavx2",)),
         "avx2_fma": (("avx2", "fma"), ("-mavx2", "-mfma")),
+        "avx_vnni": (("avx2", "fma", "avx_vnni"), ("-mavx2", "-mfma", "-mavxvnni")),
         "avx512_vnni": (("avx2", "fma", "avx512f", "avx512_vnni"),
                          ("-mavx2", "-mfma", "-mavx512f", "-mavx512vnni")),
     }
