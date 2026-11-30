@@ -233,12 +233,12 @@ def _invoke(config: dict, run_dir: Path, label: str, recover: bool) -> dict:
             "reassessment_errors": reassessment_errors}
 
 
-def run(config_path: Path, state_dir: Path) -> dict:
+def run(config_path: Path, state_dir: Path, *, target_commit: str | None = None) -> dict:
     started = datetime.now(timezone.utc)
     run_dir = state_dir / "runs" / started.strftime("%Y%m%dT%H%M%S%fZ")
     run_dir.mkdir(parents=True, exist_ok=False)
     report = {"schema": SCHEMA, "started_at": started.isoformat(),
-              "run_id": run_dir.name, "status": "INCOMPLETE", "steps": []}
+              "run_id": run_dir.name, "target_commit": target_commit, "status": "INCOMPLETE", "steps": []}
 
     def publish() -> None:
         _write(run_dir / "summary.json", report)
@@ -259,6 +259,12 @@ def run(config_path: Path, state_dir: Path) -> dict:
         raw = config_path.read_bytes()
         report["config_sha256"] = hashlib.sha256(raw).hexdigest()
         config = _config(json.loads(raw))
+        report["configured_service_commit"] = config["source_commit"]
+        if target_commit is not None and (
+            target_commit != report["source_commit"] or target_commit != config["source_commit"]
+        ):
+            report.update(status="NOT_TESTED", reason="runner or configured service differs from target commit")
+            return report
         status, reason = _assets(config)
         if status != "READY":
             report.update(status=status, reason=reason)
@@ -281,6 +287,7 @@ def run(config_path: Path, state_dir: Path) -> dict:
             report["steps"].append(row)
             publish()
             if row["status"] != "PASS" or row["server_instance_id"] != identity["server_instance_id"]:
+                report["first_failed_step"] = label
                 report.update(status=row["status"] if row["status"] == "INCOMPLETE" else "FAIL",
                               reason=f"{label} did not pass on the loaded instance")
                 return report
@@ -311,6 +318,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--state-dir", type=Path, required=True)
+    parser.add_argument("--target-commit", help="full fetched candidate SHA required for this run")
     args = parser.parse_args()
     args.state_dir.mkdir(parents=True, exist_ok=True)
     with (args.state_dir / "LOCK").open("a+") as lock:
@@ -319,7 +327,7 @@ def main() -> int:
         except BlockingIOError:
             print("another Nemotron local run owns this state directory")
             return 2
-        report = run(args.config, args.state_dir)
+        report = run(args.config, args.state_dir, target_commit=args.target_commit)
     print(json.dumps({"status": report["status"], "run_id": report["run_id"],
                       "reason": report.get("reason")}, sort_keys=True))
     return 0 if report["status"] == "PASS" else 1

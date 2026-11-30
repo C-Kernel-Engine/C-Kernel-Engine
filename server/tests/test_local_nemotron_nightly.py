@@ -48,6 +48,19 @@ def test_pause_and_missing_assets_do_not_start_server(tmp_path, monkeypatch):
     assert "assets unavailable" in result["reason"]
 
 
+def test_stale_candidate_skips_before_asset_hash_or_inference(tmp_path, monkeypatch):
+    path, value = config(tmp_path)
+    monkeypatch.setattr(lane.subprocess, "check_output", lambda *a, **kw: "a" * 40)
+    monkeypatch.setattr(lane, "_assets", lambda _: 1 / 0)
+    for target in ("a" * 40, value["source_commit"]):
+        report = lane.run(path, tmp_path / "state", target_commit=target)
+        assert report["status"] == "NOT_TESTED"
+        assert report["source_commit"] == "a" * 40
+        assert report["configured_service_commit"] == value["source_commit"]
+        assert report["target_commit"] == target
+        assert not report["steps"]
+
+
 def test_memory_preflight_preserves_running_models(tmp_path, monkeypatch):
     path, _ = config(tmp_path)
     monkeypatch.setattr(lane, "_assets", lambda _: ("READY", ""))
@@ -81,7 +94,10 @@ def test_three_steps_use_one_instance_and_service_stops(tmp_path, monkeypatch):
     monkeypatch.setattr(lane, "_invoke", invoke)
     monkeypatch.setattr(lane, "_systemctl", lambda *args: type("Result", (), {
         "returncode": 0, "stdout": "MemoryPeak=123\n"})())
-    result = lane.run(path, tmp_path / "state")
+    revision = lane.subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=lane.ROOT, text=True).strip()
+    value["source_commit"] = revision
+    path.write_text(json.dumps(value))
+    result = lane.run(path, tmp_path / "state", target_commit=revision)
     assert result["status"] == "PASS"
     assert result["service_stop_status"] == "PASS"
     assert events == ["start", ("fresh", False), ("tool-recovery", True),
@@ -115,5 +131,6 @@ def test_failed_recovery_stops_before_followup_and_stops_service(tmp_path, monke
     monkeypatch.setattr(lane, "_systemctl", ctl)
     result = lane.run(path, tmp_path / "state")
     assert result["status"] == "FAIL"
+    assert result["first_failed_step"] == "tool-recovery"
     assert steps == ["fresh", "tool-recovery"]
     assert len(stops) == 1

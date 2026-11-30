@@ -1114,6 +1114,10 @@ TEST_SUITES = {
         "Checked Integer Span State Copy", "kernels",
         ROOT / "tests" / "test_v8_copy_i32_span_checked.py",
     ),
+    "nemotron_local_acceptance_contract": TestSuite(
+        "Nemotron Acceptance Report and Preflight (No Model Assets)", "inference",
+        ROOT / "server" / "tests" / "test_local_nemotron_nightly.py", pytest=True,
+    ),
     "training_job_lifecycle": TestSuite(
         "Training Jobs: Integer/Opaque Revisions, Idempotency and Recovery", "training",
         ROOT / "server" / "tests" / "test_training_jobs.py",
