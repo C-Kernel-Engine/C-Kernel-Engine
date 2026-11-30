@@ -1,0 +1,184 @@
+{
+  "scope": "Warm generated-C replay of the 28-layer Cosmos DROID generator with seeded hidden rows and supplied prefix K/V. Excludes compilation, loading, weight packing, upstream encoders, and policy sampling.",
+  "host": {
+    "cpu": "AMD Ryzen 9 9950X3D",
+    "affinity": 5,
+    "threads": 1,
+    "pytorch": "2.13.0+cpu, oneDNN 3.12.0 AVX-512 BF16 brg_matmul"
+  },
+  "asset": {
+    "model": "nvidia/Cosmos3-Edge-Policy-DROID",
+    "revision": "a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14",
+    "generator_replay_revision": "b3a9668f72c7c2c9612369715ab084f7c2a22054"
+  },
+  "measurement": "Median of seven warm stack executions for each row count and position variant.",
+  "prototype": {
+    "checked_packed_scalar_positions_two_rows_ms": 553.07,
+    "vector_scan_packed_scalar_positions_two_rows_ms": 226.3,
+    "prevalidated_weights_packed_scalar_positions_two_rows_ms": 141.85,
+    "two_row_microkernel_prevalidated_scalar_positions_two_rows_ms": 127.21,
+    "interleaved64_fused_validation": [
+      {
+        "rows": 1,
+        "positions": "scalar",
+        "cke_ms": 91.08,
+        "pytorch_ms": 132.99,
+        "parity": "PASS",
+        "final_max_abs": 0.15625,
+        "final_rmse": 0.0101626
+      },
+      {
+        "rows": 1,
+        "positions": "three_axis",
+        "cke_ms": 91.13,
+        "pytorch_ms": 134.01,
+        "parity": "PASS",
+        "final_max_abs": 0.0546875,
+        "final_rmse": 0.0088362
+      },
+      {
+        "rows": 2,
+        "positions": "scalar",
+        "cke_ms": 95.16,
+        "pytorch_ms": 124.52,
+        "parity": "FAIL",
+        "final_max_abs": 8.1875,
+        "final_rmse": 0.4483553
+      },
+      {
+        "rows": 2,
+        "positions": "three_axis",
+        "cke_ms": 95.5,
+        "pytorch_ms": 125.28,
+        "parity": "FAIL",
+        "final_max_abs": 3.109375,
+        "final_rmse": 0.2467235
+      }
+    ]
+  },
+  "limits": {
+    "final_max_abs": 0.25,
+    "final_rmse": 0.02
+  },
+  "provider": "linear_rows_bf16_interleaved64_checked",
+  "selection": "The author declares this provider and prepares its layout before compilation. Model defaults use their existing providers.",
+  "model_end_to_end": "NOT_TESTED",
+  "submitted_provider_replay": {
+    "implementation_commit": "f621b0c8f",
+    "method": "Apply select_provider with pair_chunk=min(input_width/2,512) to each projection in the pinned Cosmos stack fixture and prepare its weight with pack_weight. Replay for each supplied row count and position geometry on the same pinned Ryzen CPU.",
+    "cases": [
+      {
+        "rows": 1,
+        "positions": "scalar",
+        "cke_ms": 77.754,
+        "pytorch_ms": 133.493,
+        "parity": "PASS",
+        "final_max_abs": 0.15625,
+        "final_rmse": 0.01016260414738075,
+        "output_sha256": "43c5063327beebb6e0763c3d7386664b2f31713168544a291d916e885303f8e1",
+        "native_samples_ms": [
+          77.718,
+          77.755,
+          77.798,
+          77.692,
+          77.754,
+          77.756,
+          77.702
+        ],
+        "pytorch_samples_ms": [
+          133.859,
+          133.104,
+          133.605,
+          133.212,
+          133.45,
+          133.493,
+          133.525
+        ]
+      },
+      {
+        "rows": 1,
+        "positions": "three_axis",
+        "cke_ms": 78.091,
+        "pytorch_ms": 134.231,
+        "parity": "PASS",
+        "final_max_abs": 0.0546875,
+        "final_rmse": 0.00883617426031759,
+        "output_sha256": "e9b40c7d1d8e4de1d1d3e0de08b0c27e29a46a37c8dc809933a9aea27147a2c6",
+        "native_samples_ms": [
+          78.098,
+          78.124,
+          78.091,
+          78.153,
+          78.058,
+          78.081,
+          78.089
+        ],
+        "pytorch_samples_ms": [
+          134.323,
+          134.242,
+          134.159,
+          134.256,
+          134.198,
+          134.231,
+          134.11
+        ]
+      },
+      {
+        "rows": 2,
+        "positions": "scalar",
+        "cke_ms": 82.085,
+        "pytorch_ms": 124.103,
+        "parity": "FAIL",
+        "final_max_abs": 8.1875,
+        "final_rmse": 0.44835527632857686,
+        "output_sha256": "8fabc3d4e8fe9d18cdcde6357c712e53876f467765100d72c90589744837a6fa",
+        "native_samples_ms": [
+          82.084,
+          82.085,
+          82.048,
+          82.103,
+          82.086,
+          82.07,
+          82.171
+        ],
+        "pytorch_samples_ms": [
+          124.118,
+          123.753,
+          124.082,
+          124.103,
+          124.202,
+          124.115,
+          123.664
+        ]
+      },
+      {
+        "rows": 2,
+        "positions": "three_axis",
+        "cke_ms": 83.432,
+        "pytorch_ms": 124.845,
+        "parity": "FAIL",
+        "final_max_abs": 3.109375,
+        "final_rmse": 0.24672348539652736,
+        "output_sha256": "9a469d238f99e3836be119f1fd0c63f764b559a4ee6ffc4cfd04da8458d08d16",
+        "native_samples_ms": [
+          83.421,
+          83.481,
+          83.514,
+          83.47,
+          83.42,
+          83.375,
+          83.432
+        ],
+        "pytorch_samples_ms": [
+          125.367,
+          124.926,
+          124.756,
+          125.015,
+          124.753,
+          124.845,
+          124.729
+        ]
+      }
+    ]
+  }
+}
