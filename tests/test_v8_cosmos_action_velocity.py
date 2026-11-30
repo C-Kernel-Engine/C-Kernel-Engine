@@ -96,13 +96,9 @@ def test_generated_three_layer_action_velocity(tmp_path):
     assert run_case(tmp_path, torch, depth, rows, action_width, banks, geometry, weights, schema) < 0.002
 
 
-def test_released_action_velocity_boundary(tmp_path):
-    directory = os.environ.get("CK_COSMOS_GENERATOR_WEIGHT_DIR")
-    if not directory:
-        pytest.skip("pinned Cosmos generator weights are required")
+def load_released_layer_zero(torch, directory, schema):
     import json
 
-    torch = pytest.importorskip("torch")
     safe_open = pytest.importorskip("safetensors").safe_open
     path = Path(directory)
     index_path = path / "diffusion_pytorch_model.safetensors.index.json"
@@ -119,9 +115,6 @@ def test_released_action_velocity_boundary(tmp_path):
         "diffusion_pytorch_model-00001-of-00002.safetensors": "99b0ff1f9dbdcb497fac16cbc0ebe33dee19653b4c182fa0d474433dcc845206",
         "diffusion_pytorch_model-00002-of-00002.safetensors": "1842fefdacd0dcbb8ab543b59848a0b696e0c9634676bc76db9e0c971fe328d5",
     }
-    geometry = dict(width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=3, axis_pairs=(20, 20))
-    depth, rows, action_width, banks = 1, 32, 64, 32
-    _, _, schema = build_circuit(depth, rows, action_width=action_width, banks=banks, **geometry)
     weights = {}
     for shard in sorted({index[key] for key in published.values()}):
         with (path / shard).open("rb") as artifact:
@@ -130,5 +123,17 @@ def test_released_action_velocity_boundary(tmp_path):
             for name, key in published.items():
                 if index[key] == shard:
                     weights[name] = source.get_tensor(key).reshape(schema[name][0])
+    return weights
+
+
+def test_released_action_velocity_boundary(tmp_path):
+    directory = os.environ.get("CK_COSMOS_GENERATOR_WEIGHT_DIR")
+    if not directory:
+        pytest.skip("pinned Cosmos generator weights are required")
+    torch = pytest.importorskip("torch")
+    geometry = dict(width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=3, axis_pairs=(20, 20))
+    depth, rows, action_width, banks = 1, 32, 64, 32
+    _, _, schema = build_circuit(depth, rows, action_width=action_width, banks=banks, **geometry)
+    weights = load_released_layer_zero(torch, directory, schema)
     error = run_case(tmp_path, torch, depth, rows, action_width, banks, geometry, weights, schema)
     print(f"released action velocity max absolute error {error:.8g}")

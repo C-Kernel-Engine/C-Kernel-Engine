@@ -152,6 +152,14 @@
   </tbody>
 </table>
 
+<h3>Updating a stacked provider PR</h3>
+<p>After a parent lands, verify the child targets the intended branch and its diff contains the remaining feature changes.
+Resolve source declarations first, then run <code>make v8-regenerate-provider-inventories</code> to rebuild the kernel registry,
+dispatch policy and training ledger. Review and stage those outputs. Reconcile ABI counts against the providers added or removed.</p>
+<p>The <strong>Integrated provider inventories</strong> check exercises the combined PR and base, including stacked PRs.
+It verifies generated inventories, ownership evidence, ABI counts and compiler dispatch contracts. Resolve textual conflicts
+before GitHub can construct the merge being tested.</p>
+
 <h2>Build and Test Before Review</h2>
 
 <p>Enable the repository hooks after cloning:</p>

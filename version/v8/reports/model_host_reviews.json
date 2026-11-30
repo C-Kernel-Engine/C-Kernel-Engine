@@ -216,6 +216,24 @@
       "stage": "Generated C connects indexed action ingress, a prepared timestep embedding, cached GEN layers, final RMSNorm and indexed action velocity readout.",
       "next": "Generate the prefix and timestep features and feed velocities into the checked native sampler.",
       "source_sha256": "4844dafa6d4b145742349ce495e986e05acde4bc30bcfa1443d55ad80edf8098"
+    },
+    {
+      "path": "version/v8/scripts/build_cosmos_action_loop_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "Generated C repeats action velocity and UniPC with typed latent and velocity edges. A request binds prepared timestep rows and cached prefix K/V.",
+      "next": "Generate the observation prefix and timestep embeddings and compare a recorded policy request.",
+      "source_sha256": "cc00a42064df69185f49ed6f154b81b9f4a6e838d8190d994f974a73a0f74a7d"
+    }
+  ],
+  "Flow UniPC": [
+    {
+      "path": "version/v8/scripts/build_flow_unipc_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "The circuit declares solver history and the static sigma schedule. Generated C performs every update using supplied per-step velocities.",
+      "next": "Bind generated denoiser outputs to each velocity and verify a full recorded policy request.",
+      "source_sha256": "b0b32dcf587c645e4ca2d185ad271c1d2473c8d986678ddac092f8a0fbcec1c8"
     }
   ]
 }
