@@ -7,22 +7,22 @@ It does not implement autonomous stopping or useful utterance synthesis.
 
 from __future__ import annotations
 
-import argparse
-import json
-from pathlib import Path
 
 if __package__:
+    from .diagnostic_circuit import emit_diagnostic
     from .build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames,
     )
     from .build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 else:
+    from diagnostic_circuit import emit_diagnostic
     from build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames,
     )
     from build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_two_frame_waveform_bounded.json"
+SNAPSHOT_SHA256 = "0bcaede0af9d6536aa50499f1a7b451235cc41760e31f70f330b1dc90db2a613"
+OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_two_frame_waveform_bounded.json"
 FRAMES = 2
 SAMPLES = 3840
 
@@ -80,16 +80,7 @@ def build_circuit() -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("two-frame waveform circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    emit_diagnostic(build_circuit, OUTPUT, SNAPSHOT_SHA256, __doc__)
 
 
 if __name__ == "__main__":

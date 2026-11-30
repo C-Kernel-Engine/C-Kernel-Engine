@@ -31,6 +31,9 @@ float *ck_model_get_logits(void) {return logits;}
 #ifndef OMIT_WIDTH
 int ck_model_get_visual_prefix_width(void) {return 4;}
 #endif
+#ifdef POSITION_POLICY
+int ck_model_get_visual_position_policy(void) {return POSITION_POLICY;}
+#endif
 static void update(void) {for(int i=0;i<8;i++) logits[i]=-fabsf(state-(float)i);}
 int ck_model_forward_segments_grid_ex(const int32_t *before,int nb,const float *prefix,
         int np,int width,int gx,int gy,int tp,const int32_t *after,int na,float *out) {

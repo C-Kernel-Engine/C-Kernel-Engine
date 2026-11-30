@@ -989,3 +989,84 @@ def test_cancel_stale_does_not_cancel_active():
             fut.result(timeout=5)
         except Exception:
             pass
+
+
+class ExactPromptSession(FakeSession):
+    def __init__(self):
+        super().__init__(chunks=("answer",))
+        self.encodes = []
+        self.counts = []
+        self.generated_ids = []
+
+    def encode_prompt_once(self, prompt, capacity):
+        self.encodes.append((prompt, capacity))
+        return None if prompt == "overflow" else [2, 42, 13]
+
+    def count_tokens(self, prompt):
+        self.counts.append(prompt)
+        return 100
+
+    def generate(self, *args, prompt_ids=None, **kwargs):
+        self.generated_ids.append(prompt_ids)
+        return super().generate(*args, **kwargs)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_raw_prompt_reuses_admission_ids(stream):
+    session = ExactPromptSession()
+    client = TestClient(create_app(session, model="fake-model", context_length=16,
+                                   flags=CK_SESSION_REQUEST_RAW_PROMPT))
+    resp = client.post("/v1/responses", json={
+        "model": "fake-model", "input": "hello", "max_output_tokens": 8, "stream": stream,
+    })
+    assert resp.status_code == 200
+    assert "answer" in resp.text
+    assert session.encodes == [("hello", 16)]
+    assert session.counts == []
+    assert session.generated_ids == [[2, 42, 13]]
+
+
+@pytest.mark.parametrize("prompt, budget", [("overflow", 8), ("hello", 14)])
+def test_exact_ids_reject_capacity_before_generation_and_release_lease(prompt, budget):
+    session = ExactPromptSession()
+    client = TestClient(create_app(session, model="fake-model", context_length=16,
+                                   flags=CK_SESSION_REQUEST_RAW_PROMPT))
+    resp = client.post("/v1/responses", json={
+        "model": "fake-model", "input": prompt, "max_output_tokens": budget, "stream": True,
+    })
+    assert resp.status_code == 400
+    assert session.generated_ids == []
+    assert session.counts == (["overflow"] if prompt == "overflow" else [])
+    followup = client.post("/v1/responses", json={
+        "model": "fake-model", "input": "hello", "max_output_tokens": 8,
+    })
+    assert followup.status_code == 200
+    assert session.generated_ids == [[2, 42, 13]]
+
+
+def test_bounded_native_encode_uses_a_single_call():
+    from server.session_v8 import SessionV8
+
+    class Library:
+        def __init__(self):
+            self.calls = []
+
+        def ck_session_v8_encode_prompt_ids(self, session, text, buffer, capacity):
+            self.calls.append((text, capacity))
+            if text == b"overflow":
+                return -8
+            if text == b"unsupported":
+                return -5
+            buffer[:3] = [2, 42, 13]
+            return 3
+
+    session = SessionV8()
+    session.session = object()
+    session.context_length = 16
+    session.lib = Library()
+    assert session.encode_prompt_once("hello", 16) == [2, 42, 13]
+    assert session.encode_prompt_once("overflow", 16) is None
+    assert session.encode_prompt_once("unsupported", 16) is None
+    with pytest.raises(ValueError):
+        session.encode_prompt_once("hello", 17)
+    assert session.lib.calls == [(b"hello", 16), (b"overflow", 16), (b"unsupported", 16)]
