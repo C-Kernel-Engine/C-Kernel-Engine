@@ -18,6 +18,36 @@ import tests.test_v8_audio_adaptive_layer_norm_oracle as adaln
 
 
 class KernelOracleReportingTest(unittest.TestCase):
+    def test_single_unittest_with_interleaved_native_output(self):
+        trace = ("test_rows (suite.Model.test_rows) ... [transformers] loading model\n"
+                 "ok\n\n-----\nRan 1 test in 1.2s\n\nOK\n")
+        self.assertEqual([case.case_id for case in nightly.parse_unittest_cases(trace)],
+                         ["suite.Model.test_rows"])
+        self.assertFalse(nightly.parse_unittest_cases(trace.replace("Ran 1 test", "Ran 2 tests")))
+        self.assertFalse(nightly.parse_unittest_cases(trace.replace("OK\n", "OK (skipped=1)\n")))
+
+    def test_hosted_gap_requires_exact_registered_invocation_and_local_case_pass(self):
+        key = "tts_kokoro_whisper_roundtrip"
+        args = list(nightly.TEST_SUITES[key].unittest_targets)
+        case = dict(case_id=args[-1], status="not_tested", evidence_kind="test_execution")
+        row = dict(execution_kind="python", execution_id=key, execution_args=args,
+                   status="pass", sub_tests=[case])
+        report = dict(run_identity=dict(github_run_id="42", repository_commit="a" * 40),
+                      results=[row, dict(row, execution_args=["unknown"])])
+        gaps, unselected = nightly.github_coverage_gaps(report)
+        self.assertEqual(gaps[key]["case_ids"], [args[-1]])
+        self.assertEqual(len(unselected), 1)
+        result = nightly.TestResult("audio", "inference", "pass", 0)
+        result.sub_tests.append(nightly.SubTestResult("other", "pass", case_id=args[0],
+                                                    evidence_kind="test_execution"))
+        nightly.check_replayed_cases(result, gaps[key]["case_ids"])
+        self.assertEqual(result.status, "skip")
+        self.assertIn(args[-1], result.error_msg)
+        row["sub_tests"] = []
+        self.assertFalse(nightly.github_coverage_gaps(report)[0])
+        row["status"] = "skip"
+        self.assertIn(key, nightly.github_coverage_gaps(report)[0])
+
     def test_waveform_execution_pass_keeps_numerical_failure_in_report(self):
         record = {"case_id": "kokoro.waveform.exact-bucket-short-diagnostic-v1",
                   "name": "Kokoro 8-ID connected waveform", "status": "fail",
