@@ -1251,6 +1251,10 @@ TEST_SUITES = {
                           "tests.test_v8_wide_frozen_adjoint",
                           "tests.test_v8_portable_training_runtime.PortableTrainingRuntime.test_relocated_lora_trains_without_checkout_or_python"),
     ),
+    "bf16_interleaved64_projection": TestSuite(
+        "Checked Small-Row BF16 Projection with Interleaved Weights", "kernels",
+        ROOT / "tests" / "test_v8_bf16_interleaved64_projection.py", pytest=True,
+    ),
     "training_projection_bf16": TestSuite(
         "BF16 Projection, FP32 Master Gradients and Native AdamW", "training",
         ROOT / "tests" / "test_v8_bf16_projection_training.py",
