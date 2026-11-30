@@ -1,15 +1,17 @@
 import ctypes
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit, checked_graph_builder
 from version.v8.scripts.ocria_generated_latin_v8 import LATIN_CONFIG
-from version.v8.scripts.run_ocria_generated_v8 import NativeStage, decode_ctc, pack, score_facts
+from version.v8.scripts.run_ocria_generated_v8 import NativeStage, decode_ctc, pack, run, score_facts
 from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 from version.v8.scripts.xray_operation_bundle_v8 import BundleError, write_bundle
 from version.v8.scripts.xray_onnx_qdq_v8 import compare_packet
@@ -19,6 +21,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GeneratedLatinTest(unittest.TestCase):
+    def test_oracle_only_bypasses_native_libraries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp)
+            (bundle/'ocria.json').write_text(json.dumps({
+                'version': 1, 'detector': {'ports': {'pixels': {'shape': [1, 3, 96, 128]}}},
+                'latin': {'ports': {'pixels': {'shape': [1, 1, 32, 512]}}}}))
+            sample = {'text': '42', 'boxes': [()], 'ids': [[1, 2]], 'timing': {},
+                      'busy_core_equivalents': 2.5}
+            module = 'version.v8.scripts.run_ocria_generated_v8'
+            with (patch(f'{module}.read_pinned', return_value=b'[]'),
+                  patch(f'{module}.oracle_pair', return_value=(('det', 'rec'), {'onnxruntime_version': 'test'})),
+                  patch(f'{module}.benchmark', return_value=sample) as bench,
+                  patch(f'{module}.NativeStage', side_effect=AssertionError('unexpected native load'))):
+                evidence = run(bundle, Path('image.png'), 4, 3, ['42'], bundle, oracle_only=True)
+            bench.assert_called_once_with(('det', 'rec'), Path('image.png'), (128, 96), 512, [], 3)
+            self.assertNotIn('native', evidence)
+            self.assertEqual(evidence['oracle']['busy_core_equivalents'], 2.5)
+            self.assertEqual(evidence['oracle']['facts']['matched'], 1)
+
     def test_qdq_scalar_simd_and_tail_rejection(self):
         targets = [()]
         try:
