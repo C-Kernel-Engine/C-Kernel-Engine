@@ -1,0 +1,56 @@
+<!-- TITLE: Strands Generated Adapted Decision Replay -->
+<!-- NAV: contributing -->
+
+<h1>Strands generated adapted decision replay</h1>
+<p>The released Strands checkpoint contains a rank-48 LoRA adapter
+and a pointer head. The preparation utility folds all 186 pairs into
+a separate BF16 inference checkpoint using FP32 products and
+round-to-nearest-even BF16 storage. The ordinary Qwen importer
+and checked pointer circuit generate the inference arithmetic.</p>
+<p>On Ryzen the two-question publisher fixture used 97 and 89 valid
+tokens and two and three options. All five raw scores agree within
+0.0185 against PyTorch with the released adapter attached and within
+0.0178 against PyTorch using the same folded weights. Both selected
+indices agree and repeating the replay reproduces every score.</p>
+<pre><code>OPENBLAS_NUM_THREADS=4 python -m version.v8.decision.prepare_strands_bf16_backbone \
+  --base /path/to/qwen-base --checkpoint /path/to/strands --output /tmp/strands-merged
+
+python -m version.v8.scripts.convert_safetensors_to_bump_v8 --arch qwen35 \
+  --checkpoint /tmp/strands-merged --dtype bf16 --linear-weight-dtype bf16 \
+  --output /tmp/strands-bump/weights.bump --config-out /tmp/strands-bump/config.json \
+  --manifest-out /tmp/strands-bump/weights_manifest.json
+
+python -m version.v8.decision.run_strands_adapted_replay build \
+  --weights /tmp/strands-bump --bundle /tmp/strands-build --context 512
+
+python -m version.v8.decision.capture_strands_adapted_reference \
+  --release /path/to/strands --base /path/to/qwen-base --output /tmp/strands-oracle
+
+python -m version.v8.decision.run_strands_adapted_replay replay \
+  --weights /tmp/strands-bump --bundle /tmp/strands-build --head /path/to/strands/head.safetensors \
+  --request /tmp/strands-oracle/head-0.npz --build-dir /tmp/strands-head</code></pre>
+<p>The generated prefill uses the explicit triangular DeltaNet profile
+with the same MKL, SLEEF, and oneDNN dependencies as the Karpo
+comparison. The replay starts at published encoded requests. It
+requires a pinned base revision inferred by the publisher, and uses
+folded adapter inference. Fresh request rendering and live adapter
+updates remain separate.</p>
+<h2>Run fresh JSON text decisions</h2>
+<p>Install the publisher package at version 0.4.0 for its text protocol.
+The native session uses its schema, prompt rendering and answer formatting
+and loads the pinned release tokenizer. Generated inference produces raw
+scores. The host applies the published per-kind temperatures and formats
+the answers.</p>
+<pre><code>python -m version.v8.decision.run_strands_text_harness \
+  --checkpoint /path/to/strands --weights /tmp/strands-bump \
+  --bundle /tmp/strands-build --build-dir /tmp/strands-session \
+  --request first.json --request second.json --request first.json</code></pre>
+<p>The 186-token and 196-token fixtures match the publisher's active token
+IDs and option offsets. The changed refund case switches from “reject”
+to “refund” after reordering questions and options. Maximum raw-score error
+against the publisher's PEFT run is 0.01848. Unsupported images and oversized
+prompts are rejected. Repeating the original request reproduces the result
+bit for bit in one loaded session.</p>
+<p>The tested inference artifact uses folded BF16 weights. This harness
+covers text only. Adapter training, active LoRA execution in the backbone,
+and a production HTTP integration are separate milestones.</p>

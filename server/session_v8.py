@@ -254,7 +254,7 @@ def _configure_abi(lib: Any, name: str) -> None:
     if name == "ck_session_v8_open":
         fn.restype = ctypes.c_int
         fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
-    elif name == "ck_session_v8_encode":
+    elif name in ("ck_session_v8_encode", "ck_session_v8_encode_prompt_ids"):
         fn.restype = ctypes.c_int
         fn.argtypes = [
             ctypes.c_void_p,
@@ -335,6 +335,8 @@ def _configure_lib(lib: Any) -> None:
         "ck_session_v8_last_error",
     ):
         _configure_abi(lib, name)
+    if hasattr(lib, "ck_session_v8_encode_prompt_ids"):
+        _configure_abi(lib, "ck_session_v8_encode_prompt_ids")
 
 
 def _raise_native_error(lib: Any, session: Any, operation: str, status: int) -> None:
@@ -778,6 +780,30 @@ class SessionV8:
                 raise exc_cls(count, msg)
             return int(count)
 
+    def encode_prompt_once(self, text: str, capacity: int) -> list[int] | None:
+        """Encode into a request-owned buffer bounded by the loaded context.
+
+        Return None when the buffer is too small or this session library
+        needs the compatibility text path.
+        """
+        with self._lock:
+            if self.session is None:
+                raise SessionError(-6, "session is closed")
+            if not 1 <= capacity <= (self.context_length or 0):
+                raise ValueError("prompt buffer exceeds the loaded context")
+            encode = getattr(self.lib, "ck_session_v8_encode_prompt_ids", None)
+            if encode is None:
+                return None
+            output = (ctypes.c_int32 * capacity)()
+            written = encode(self.session, (text or "").encode(), output, capacity)
+            if written in (-5, -8):  # Capability or buffer too small.
+                return None
+            if written < 0:
+                _raise_native_error(self.lib, self.session, "ck_session_v8_encode_prompt_ids", written)
+            if written > capacity:
+                raise SessionError(-7, "native tokenizer exceeded the prompt buffer")
+            return output[:written]
+
     def encode_ids(self, text: str) -> list[int]:
         """Return exact native token IDs for a fully rendered prompt."""
         payload = (text or "").encode()
@@ -881,9 +907,9 @@ class SessionV8:
         counts = (prefix_tokens, prefix_width, grid_x, grid_y, text_position, max_tokens)
         if any(type(n) is not int or not 0 <= n <= 0x7fffffff for n in counts):
             raise ValueError("invalid visual dimensions or budget")
-        if min(prefix_tokens, prefix_width, grid_x, grid_y, max_tokens) <= 0:
+        if min(prefix_tokens, prefix_width, max_tokens) <= 0:
             raise ValueError("visual dimensions and budget must be positive")
-        if grid_x * grid_y != prefix_tokens:
+        if (grid_x or grid_y) and grid_x * grid_y != prefix_tokens:
             raise ValueError("visual grid does not match token count")
         if not isinstance(prefix, array) or prefix.typecode != 'f' or prefix.itemsize != 4:
             raise TypeError("prefix must be an array of native float32 values")

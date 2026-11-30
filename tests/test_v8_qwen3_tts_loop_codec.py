@@ -9,6 +9,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from tests.v8_qwen3_tts_snapshot import assert_diagnostic_snapshot
+
 import numpy as np
 
 from tests.test_v8_checked_frame_loop import Loop
@@ -25,7 +27,8 @@ from version.v8.tts.build_qwen3_tts_runtime_loop_codec_circuit import (
     build_circuit as runtime_loop,
 )
 from version.v8.tts.build_qwen3_tts_loop_codec_circuit import (
-    AVX2_CODEC_CONV, OUTPUT, SCALAR_CODEC_CONV, build_circuit,
+    SNAPSHOT_SHA256,
+    AVX2_CODEC_CONV, SCALAR_CODEC_CONV, build_circuit,
 )
 from version.v8.tts.build_qwen3_tts_second_generated_frame_circuit import (
     build_circuit as generated_frames,
@@ -192,7 +195,7 @@ class Qwen3TTSLoopCodecTest(unittest.TestCase):
 
     def test_declared_handoff_and_geometry(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        assert_diagnostic_snapshot(self, graph, SNAPSHOT_SHA256)
         self.assertEqual(len(graph["native_entry"]["segments"]), 3)
         self.assertEqual(graph["activation_buffers"]["loop_frame_major_codes"]["shape"],
                          [80])
