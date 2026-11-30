@@ -1,0 +1,20 @@
+{
+  "schema": "cke.phonon31m.latent_pcm.v1",
+  "checkpoint_revision": "8f7a37c94a4c58b04c8287300c53f11d2e208eae",
+  "weights_sha256": "8a04cf833cfe69b67c2ec968b2d31244655b9accc84ade9c0ebcc176f2074607",
+  "publisher_source_revision": "ece09255bee59e877e42ee50884a38ece8867738",
+  "frames": 2,
+  "latent_width": 32,
+  "samples": 3840,
+  "sample_rate": 24000,
+  "oracle": "Independent CPU PyTorch operations on the released FP32 codec and exactly widened BF16 latent statistics",
+  "oracle_fixture": {"seed": 1049, "generator": "PyTorch CPU"},
+  "max_fp32_pcm_absolute_error": 0.0000012069941,
+  "fp32_pcm_rmse": 0.00000019899981,
+  "cli_fixture": {
+    "seed": 1049,
+    "generator": "NumPy default_rng",
+    "wav_sha256": "df0a3f2e74fe15c0bb0d91347c8ac4071ee836660b4b1b8577efeb7639af25d4"
+  },
+  "results": {"generated_pcm": "PASS", "nonfinite_rejection_and_bit_exact_recovery": "PASS", "text_to_latents": "NOT_TESTED", "resident_streaming_state": "NOT_TESTED"}
+}

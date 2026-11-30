@@ -1,0 +1,30 @@
+{
+  "checkpoint": "nvidia/nemotron-speech-streaming-en-0.6b@ebe59e5a817142986528bbbee5dba8db7b38ed50",
+  "weights_sha256": "bddd8a7300826efd19cf7e01f1c7db8402bed6786fc4c7739632894f69c71473",
+  "host": "Ryzen, CPU, CK_NUM_THREADS=4",
+  "scope": "offline mono PCM16 WAV harness, generated frontend and acoustic arithmetic, native RNNT loop",
+  "atol": 0.00003,
+  "rtol": 0.00001,
+  "recordings": [
+    {
+      "wav_sha256": "32066ee167a8b234ce93622ff1b0ce1892dbed9d37e5bbfcb64f7cb31e32804d",
+      "oracle_sha256": "5f25aff399c21d84c4b0f59ef344098e746eed613b7456c1fd4d8d850986bf99",
+      "transcript": "Hello from CKE",
+      "frames": 28,
+      "event_count": 37,
+      "lookahead": [6, 1, 6],
+      "encoder_max_abs": [1.19768083e-6, 4.17232513e-7, 1.19768083e-6],
+      "token_blank_events_exact": true
+    },
+    {
+      "wav_sha256": "84b74d9bd3e9991ae6031da94327aac6317148e6cb0e3dc91466ce25486a2365",
+      "oracle_sha256": "38c9321b5db3044fdc38ae105b81ec44b9347e840b5742f23d35c10e6f13dd6a",
+      "transcript": "Hello from CKE. Hello from CKE, hello from CKE",
+      "frames": 84,
+      "lookahead": [6],
+      "encoder_max_abs": [1.9967556e-6],
+      "cache_history_capacity": 70,
+      "token_blank_events_exact": true
+    }
+  ]
+}
