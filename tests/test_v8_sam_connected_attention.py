@@ -14,6 +14,8 @@ from version.v8.scripts.sam_attention_circuit_v8 import (
     sam_activation_dtypes,
     sam_attention_circuit,
     sam_block_circuit,
+    sam_image_block_circuit,
+    prepare_sam_base_rgb,
 )
 
 
@@ -26,8 +28,11 @@ def fp32(values):
     return (values.astype(np.uint32) << 16).view(np.float32)
 
 
-def invoke(folder, geometry, hidden, weights, *, inner=None):
-    graph = sam_attention_circuit(*geometry) if inner is None else sam_block_circuit(*geometry, inner)
+def invoke(folder, geometry, hidden, weights, *, inner=None, image=None):
+    if image is not None:
+        graph = sam_image_block_circuit(*image, *geometry[2:], inner)
+    else:
+        graph = sam_attention_circuit(*geometry) if inner is None else sam_block_circuit(*geometry, inner)
     h, w, _, _, heads, channels = geometry
     d = heads * channels
     fn, arena, view, _ = compile_checked_weight_graph(
@@ -38,7 +43,10 @@ def invoke(folder, geometry, hidden, weights, *, inner=None):
                        "context_length": h*w, "max_seq_len": h*w,
                        "activation_buffer_dtypes": sam_activation_dtypes(graph)},
     )
-    view("normalized" if inner is None else "hidden", np.uint16)[:] = hidden.reshape(h*w, d)
+    if image is not None:
+        view("rgb", np.uint8)[:] = hidden
+    else:
+        view("normalized" if inner is None else "hidden", np.uint16)[:] = hidden.reshape(h*w, d)
     return fn, arena, lambda name: view(name, np.uint16)
 
 
@@ -61,6 +69,32 @@ def pinned_attention():
         "proj.bias": proj[:768], "proj.weight": proj[768:].reshape(768,768),
         "rel.h": rel[:27*64].reshape(27,64), "rel.w": rel[27*64:].reshape(27,64),
     }
+
+def pinned_full_block():
+    weights = pinned_attention()
+    raw = checked_range("CK_SAM_MLP_NORM", "18f7c79bfd2f1832dd5bcae7254b0bc6ad84f62dd012033acd1a8037eb5fdc7c")
+    offset = 0
+    for name, dims in (
+        ("mlp_up.bias", (3072,)), ("mlp_up.weight", (3072,768)),
+        ("mlp_down.bias", (768,)), ("mlp_down.weight", (768,3072)),
+        ("norm1.bias", (768,)), ("norm1.weight", (768,)),
+        ("norm2.bias", (768,)), ("norm2.weight", (768,)),
+    ):
+        count = math.prod(dims)
+        weights[name] = raw[offset:offset+count].reshape(dims)
+        offset += count
+    if offset != raw.size:
+        raise ValueError("unexpected block-0 shard geometry")
+    return weights
+
+
+def pytorch_full_block(torch, hidden, wt):
+    nn = torch.nn.functional
+    normalized = nn.layer_norm(hidden, (768,), wt["norm1.weight"], wt["norm1.bias"], 1e-6)
+    post = hidden + pytorch_attention(torch, normalized, wt)
+    mlp_in = nn.layer_norm(post, (768,), wt["norm2.weight"], wt["norm2.bias"], 1e-6)
+    activated = nn.gelu(nn.linear(mlp_in, wt["mlp_up.weight"], wt["mlp_up.bias"]))
+    return post + nn.linear(activated, wt["mlp_down.weight"], wt["mlp_down.bias"])
 
 
 def pytorch_attention(torch, hidden, wt):
@@ -186,29 +220,12 @@ class SamConnectedAttentionTest(unittest.TestCase):
             import torch
         except ImportError:
             self.skipTest("optional PyTorch oracle is not installed")
-        weights = pinned_attention()
-        raw = checked_range("CK_SAM_MLP_NORM", "18f7c79bfd2f1832dd5bcae7254b0bc6ad84f62dd012033acd1a8037eb5fdc7c")
-        offset = 0
-        for name, dims in (
-            ("mlp_up.bias", (3072,)), ("mlp_up.weight", (3072,768)),
-            ("mlp_down.bias", (768,)), ("mlp_down.weight", (768,3072)),
-            ("norm1.bias", (768,)), ("norm1.weight", (768,)),
-            ("norm2.bias", (768,)), ("norm2.weight", (768,)),
-        ):
-            count = math.prod(dims)
-            weights[name] = raw[offset:offset+count].reshape(dims)
-            offset += count
-        self.assertEqual(offset, raw.size)
+        weights = pinned_full_block()
         wt = {k: torch.from_numpy(v).view(torch.bfloat16) for k,v in weights.items()}
         native = {k: fp32(v) if k.startswith("norm") else v for k,v in weights.items()}
         g = torch.Generator().manual_seed(1329)
         hidden = torch.randint(-48, 49, (9,15,768), generator=g).bfloat16() / 64
-        nn = torch.nn.functional
-        normalized = nn.layer_norm(hidden, (768,), wt["norm1.weight"], wt["norm1.bias"], 1e-6)
-        post = hidden + pytorch_attention(torch, normalized, wt)
-        mlp_in = nn.layer_norm(post, (768,), wt["norm2.weight"], wt["norm2.bias"], 1e-6)
-        activated = nn.gelu(nn.linear(mlp_in, wt["mlp_up.weight"], wt["mlp_up.bias"]))
-        expected = post + nn.linear(activated, wt["mlp_down.weight"], wt["mlp_down.bias"])
+        expected = pytorch_full_block(torch, hidden, wt)
         with TemporaryDirectory() as temp:
             fn, arena, view = invoke(Path(temp), (9,15,14,14,12,64),
                                      hidden.view(torch.uint16).numpy(), native, inner=3072)
@@ -221,6 +238,77 @@ class SamConnectedAttentionTest(unittest.TestCase):
         self.assertLessEqual(max_abs, 1/8, f"max_abs={max_abs}, rmse={rmse}")
         self.assertLessEqual(rmse, 1/64, f"max_abs={max_abs}, rmse={rmse}")
         print(f"SAM complete block 0: max_abs={max_abs:.9g}, rmse={rmse:.9g}")
+
+    def test_generated_rgb_patch_position_and_block(self):
+        d = 4
+        rgb = ((np.arange(4*6*3) * 37) % 256).astype(np.uint8).reshape(4,6,3)
+        weights = {
+            "qkv.weight": bits(np.zeros((12,d))), "qkv.bias": bits(np.zeros(12)),
+            "proj.weight": bits(np.zeros((d,d))), "proj.bias": bits(np.zeros(d)),
+            "rel.h": bits(np.zeros((3,d))), "rel.w": bits(np.zeros((3,d))),
+            "norm1.weight": np.ones(d,np.float32), "norm1.bias": np.zeros(d,np.float32),
+            "norm2.weight": np.ones(d,np.float32), "norm2.bias": np.zeros(d,np.float32),
+            "mlp_up.weight": bits(np.zeros((1,d))), "mlp_up.bias": bits(np.zeros(1)),
+            "mlp_down.weight": bits(np.zeros((d,1))), "mlp_down.bias": bits(np.zeros(d)),
+            "patch.weight": bits(np.eye(12,dtype=np.float32)[[0,3,5,11]]),
+            "patch.bias": bits([0.125,0.25,-0.125,-0.25]),
+            "absolute_position": bits(np.arange(6*d)/64),
+        }
+        chw = (rgb.transpose(2,0,1).astype(np.float32)/255 - 0.5)/0.5
+        patches = bits(chw.reshape(3,2,2,3,2).transpose(1,3,0,2,4).reshape(6,12))
+        projected = bits(fp32(patches) @ fp32(weights["patch.weight"]).T + fp32(weights["patch.bias"]))
+        positioned = bits(fp32(projected)+fp32(weights["absolute_position"]).reshape(6,d))
+        with TemporaryDirectory() as temp:
+            fn, arena, view = invoke(Path(temp), (2,3,2,2,1,d), rgb, weights, inner=1, image=(4,6,2))
+            self.assertEqual(fn(arena,len(arena)), 0)
+            for name, expected in (("patches",patches), ("patch_projection",projected),
+                                   ("hidden",positioned), ("block_output",positioned)):
+                np.testing.assert_array_equal(view(name),expected)
+
+    def test_pinned_public_document_pixels_through_block0(self):
+        if not os.environ.get("CK_SAM_PATCH_POS"):
+            self.skipTest("optional pinned patch weights not configured")
+        try:
+            import torch
+            from PIL import Image, ImageOps
+        except ImportError:
+            self.skipTest("optional PyTorch/Pillow oracle not installed")
+        raw = checked_range("CK_SAM_PATCH_POS", "2eb092f5bd0e34fa86148c3c1406cef2d2539e48ef7f945e05528ba8fadf3c4f")
+        weights = {
+            **pinned_full_block(), "patch.bias": raw[:768],
+            "patch.weight": raw[768:768+768*768].reshape(768,768),
+            "absolute_position": raw[768+768*768:],
+        }
+        wt = {k: torch.from_numpy(v).view(torch.bfloat16) for k,v in weights.items()}
+        native = {k: fp32(v) if k.startswith("norm") else v for k,v in weights.items()}
+        fixtures = Path(__file__).parent / "fixtures" / "nano_vl_ocr"
+        for name, border in (("receipt",(0,128,0,128)), ("cheque",(128,0,128,0))):
+            with self.subTest(image=name), TemporaryDirectory() as temp:
+                with Image.open(fixtures/(name+".png")) as source:
+                    image = ImageOps.expand(source, border=border, fill=(250,250,250))
+                    cke_rgb = np.array(prepare_sam_base_rgb(image))
+                    ref_rgb = np.array(ImageOps.pad(image, (1024,1024), color=(127,127,127)))
+                np.testing.assert_array_equal(cke_rgb, ref_rgb)
+                chw = torch.from_numpy(ref_rgb).permute(2,0,1).float().div(255).sub(0.5).div(0.5).bfloat16()
+                patches = chw.unfold(1,16,16).unfold(2,16,16).permute(1,2,0,3,4).reshape(4096,768)
+                proj = torch.nn.functional.conv2d(chw[None], wt["patch.weight"].reshape(768,3,16,16),
+                                                  wt["patch.bias"], stride=16)[0].permute(1,2,0)
+                hidden = proj + wt["absolute_position"].reshape(64,64,768)
+                output = pytorch_full_block(torch, hidden, wt)
+                fn, arena, view = invoke(Path(temp), (64,64,14,14,12,64), cke_rgb, native,
+                                         inner=3072, image=(1024,1024,16))
+                self.assertEqual(fn(arena,len(arena)), 0)
+                np.testing.assert_array_equal(view("patches"),patches.view(torch.uint16).numpy())
+                for stage, expected, max_cap, rms_cap in (
+                    ("patch_projection",proj,0.03125,0.00390625), ("hidden",hidden,0.03125,0.00390625),
+                    ("block_output",output,0.25,0.03125),
+                ):
+                    delta = fp32(view(stage)).reshape(64,64,768).astype(np.float64) - expected.float().numpy()
+                    max_abs = np.max(np.abs(delta))
+                    rmse = np.sqrt(np.mean(delta**2))
+                    print(f"{name} {stage}: max_abs={max_abs:.9g} rmse={rmse:.9g}")
+                    self.assertLessEqual(max_abs,max_cap)
+                    self.assertLessEqual(rmse,rms_cap)
 
 
 if __name__ == "__main__":

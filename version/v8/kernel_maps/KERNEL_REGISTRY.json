@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 634,
+      "total": 635,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -147,6 +147,7 @@
         "hyper_stream_expand": 2,
         "hyper_stream_inject": 2,
         "image_nearest2x_chw_checked": 1,
+        "image_patchify_rgb8_bf16_checked": 1,
         "image_sigmoid_checked": 1,
         "indexed_cosine_rows_backward_checked": 1,
         "indexed_cosine_rows_checked": 1,
@@ -68260,6 +68261,155 @@
       },
       "name": "image_nearest2x_chw_f32",
       "_source_file": "image_nearest2x_chw_f32.json"
+    },
+    {
+      "id": "image_patchify_rgb8_bf16_checked",
+      "op": "image_patchify_rgb8_bf16_checked",
+      "operation_interface": "vision.patchify.rgb8.signed_unit.bf16.checked.v1",
+      "variant": "rgb8_hwc_to_raster_chw_bf16_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "rgb",
+          "dtype": "u8",
+          "shape": [
+            "H",
+            "W",
+            3
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "patches",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "H",
+        "W",
+        "R",
+        "D"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_image_patchify_rgb8_bf16_checked",
+        "sources": [
+          "src/kernels/image_patchify_rgb8_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_image_patchify_rgb8_bf16_checked(const uint8_t *rgb, uint16_t *patches, size_t rgb_elements, size_t patch_elements, size_t height, size_t width, size_t patch);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "rgb",
+            "source": "activation:rgb",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:rgb"
+            ]
+          },
+          {
+            "name": "patches",
+            "source": "output:patches",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:patches"
+            ]
+          },
+          {
+            "name": "rgb_elements",
+            "source": "runtime:rgb_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "patch_elements",
+            "source": "runtime:patch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "patch",
+            "source": "runtime:patch",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "H": "height",
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "rgb",
+            "elements": "rgb_elements",
+            "rows": 1,
+            "width": "rgb_elements",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "exact_elements_product": [
+              "height",
+              "width",
+              3
+            ]
+          },
+          {
+            "pointer": "patches",
+            "elements": "patch_elements",
+            "rows": 1,
+            "width": "patch_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "height",
+              "width",
+              3
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sam_connected_attention.py"
+        ]
+      },
+      "notes": "Disjoint prepared HWC RGB8 pixels mapped to non-overlapping raster patches with CHW sample order. Each byte is converted to FP32, divided by 255, centered and scaled by 0.5, then rounded to BF16 RNE. Decode, resize and padding are host operations.",
+      "name": "image_patchify_rgb8_bf16_checked",
+      "_source_file": "image_patchify_rgb8_bf16_checked.json"
     },
     {
       "id": "image_sigmoid_f32",
