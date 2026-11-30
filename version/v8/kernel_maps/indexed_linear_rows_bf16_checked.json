@@ -1,0 +1,281 @@
+{
+  "id": "indexed_linear_rows_bf16_checked",
+  "op": "indexed_linear_rows_bf16_checked",
+  "operation_interface": "projection.indexed_input_major.bf16.checked.v1",
+  "variant": "fp64_ascending_bf16_dot_and_bias_storage",
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weight",
+      "dtype": "bf16",
+      "shape": [
+        "D",
+        "K",
+        "N"
+      ],
+      "layout": "bank_input_output",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "bf16",
+      "shape": [
+        "D",
+        "N"
+      ],
+      "layout": "bank_output",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "staged",
+      "dtype": "bf16",
+      "shape": [
+        "M*N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "2 * M * N",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "M",
+    "K",
+    "N",
+    "D"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_indexed_linear_rows_bf16_checked",
+    "c_declaration": "int ck_indexed_linear_rows_bf16_checked(const uint16_t* input, size_t input_elements, const int32_t* indices, size_t index_elements, const uint16_t* weight, size_t weight_elements, const uint16_t* bias, size_t bias_elements, uint16_t* output, size_t output_elements, uint16_t* staged, size_t staged_elements, size_t rows, size_t input_width, size_t output_width, size_t banks);",
+    "sources": [
+      "src/kernels/linear_rows_bf16_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "index_elements",
+        "source": "runtime:index_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "weight",
+        "source": "weight:weight",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "weight_elements",
+        "source": "runtime:weight_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bias",
+        "source": "weight:bias",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "bias_elements",
+        "source": "runtime:bias_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "staged",
+        "source": "scratch:staged",
+        "cast": "uint16_t*"
+      },
+      {
+        "name": "staged_elements",
+        "source": "runtime:staged_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "input_width",
+        "source": "runtime:input_width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_width",
+        "source": "runtime:output_width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "banks",
+        "source": "runtime:banks",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "M": "rows",
+      "K": "input_width",
+      "N": "output_width",
+      "D": "banks"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "indices",
+        "elements": "index_elements",
+        "rows": 1,
+        "width": "index_elements",
+        "element_bytes": 4,
+        "storage_dtype": "i32"
+      },
+      {
+        "pointer": "weight",
+        "elements": "weight_elements",
+        "rows": 1,
+        "width": "weight_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "bias",
+        "elements": "bias_elements",
+        "rows": 1,
+        "width": "bias_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "staged",
+        "elements": "staged_elements",
+        "rows": 1,
+        "width": "staged_elements",
+        "element_bytes": 2
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cosmos_action_projection.py"
+    ]
+  },
+  "notes": "Select a BF16 input-major matrix and bias per I32 row ID. Round the ordered FP64 dot through FP32 to BF16 before adding the BF16 bias. Disjoint staging protects output on rejection."
+}

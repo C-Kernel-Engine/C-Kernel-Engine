@@ -1,0 +1,251 @@
+{
+  "id": "indexed_affine_bf16_checked",
+  "op": "indexed_affine_bf16_checked",
+  "operation_interface": "tensor.indexed_affine_rows.bf16.checked.v1",
+  "variant": "separate_bf16_scale_product_and_sum",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "scale",
+      "dtype": "bf16",
+      "shape": [
+        "D",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "shift",
+      "dtype": "bf16",
+      "shape": [
+        "D",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "output",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "stage",
+      "dtype": "bf16",
+      "shape": [
+        "M*K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "consumption": "required",
+      "size_bytes": "2 * M * K",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "M",
+    "K",
+    "D"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_indexed_affine_bf16_checked",
+    "c_declaration": "int ck_indexed_affine_bf16_checked(const uint16_t* input, const int32_t* indices, const uint16_t* scale, const uint16_t* shift, uint16_t* out, uint16_t* stage, size_t rows, size_t width, size_t banks, size_t elements, size_t bank_elements);",
+    "sources": [
+      "src/kernels/bf16_checked_tensor_ops.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "scale",
+        "source": "activation:scale",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:scale"
+        ]
+      },
+      {
+        "name": "shift",
+        "source": "activation:shift",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:shift"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "stage",
+        "source": "scratch:stage",
+        "cast": "uint16_t*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "banks",
+        "source": "runtime:banks",
+        "value_type": "size_t"
+      },
+      {
+        "name": "elements",
+        "source": "runtime:elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bank_elements",
+        "source": "runtime:bank_elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "M": "rows",
+      "K": "width",
+      "D": "banks"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "indices",
+        "elements": "rows",
+        "rows": 1,
+        "width": "rows",
+        "element_bytes": 4,
+        "storage_dtype": "i32"
+      },
+      {
+        "pointer": "scale",
+        "elements": "bank_elements",
+        "rows": 1,
+        "width": "bank_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "shift",
+        "elements": "bank_elements",
+        "rows": 1,
+        "width": "bank_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "out",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "stage",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_flux_joint_block.py"
+    ]
+  },
+  "notes": "For each row ID, evaluate (1 + scale) * input + shift with BF16 rounding at each operator. Reject invalid IDs, non-finite arithmetic and overlap before publishing."
+}
