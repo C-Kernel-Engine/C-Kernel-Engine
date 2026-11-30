@@ -7007,6 +7007,8 @@ test-kernel-maps:
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_gemma4_provider_contracts.py
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q -rs \
 		tests/test_v8_attention_ranges_checked.py \
+		tests/test_v8_relative_position_terms.py \
+		tests/test_v8_sam_connected_attention.py \
 		tests/test_v8_packed_question_layout.py \
 		tests/test_v8_bison_backbone_ingress.py \
 		tests/test_v8_bison_generated_layer.py \
