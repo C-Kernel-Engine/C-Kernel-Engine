@@ -35,6 +35,25 @@ inclusive range 5879775536-5879782447 of the pinned
 to that file. The test validates the SHA-256 before use. The range was
 derived from the shard header, and contains height then width.
 
-Next: test window pack/unpack and consume these terms in window
-attention. Prove generated block-0 output on the same Q/K/V before
-connecting patch projection, the rest of SAM, CLIP and the decoder.
+## Generated attention consumer
+
+The generated probe now composes the relative terms with noncausal
+plane-major attention. It adds the two position terms in BF16, then
+applies the stored bias to the scaled query-key score. The provider
+stages the output in planner-owned scratch, with one FP32 score row,
+and publishes it only after successful execution. Padding keys are
+ordinary keys in the SAM attention contract; the provider does not
+insert a padding mask.
+
+The asset-free rectangular fixture matches an independent NumPy
+reference bitwise and checks that a nonfinite key leaves the previous
+output untouched. The two-plane, 14x14, 64-channel BF16 case compares
+against PyTorch CPU math SDPA on identical seeded Q/K/V, including
+the optional pinned block-0 position tables. It uses rtol 0.008 and
+atol 3e-5, not a bitwise SDPA contract. A no-bias control confirms that
+the tested positional bias materially changes the output. This scalar
+provider establishes numerical behavior, not CPU speed at full scale.
+
+Next: prove window partition and recovery, including zero padding,
+then connect block-0 projections and residuals before patch projection,
+the rest of SAM, CLIP and the decoder.

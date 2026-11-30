@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 630,
+      "total": 631,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -29,6 +29,7 @@
         "attention_relative_ranges_checked": 1,
         "attention_sliding": 15,
         "attention_sliding_bounded": 1,
+        "attention_spatial_terms_bf16_checked": 1,
         "attn_gate_sigmoid_mul": 2,
         "attn_gate_sigmoid_mul_backward": 1,
         "attn_gate_softplus_mul": 1,
@@ -18240,6 +18241,298 @@
       },
       "name": "attention_sliding_head_major_bounded_f32",
       "_source_file": "attention_sliding_head_major_bounded_f32.json"
+    },
+    {
+      "id": "attention_spatial_terms_bf16_checked",
+      "op": "attention_spatial_terms_bf16_checked",
+      "operation_interface": "vision.attention.spatial_terms.bf16.checked.v1",
+      "variant": "scalar_full_plane_bias_bf16_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "terms",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "4 * T",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        },
+        {
+          "name": "staged",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "2 * R * D",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "R",
+        "D",
+        "A",
+        "T"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_attention_spatial_terms_bf16_checked",
+        "sources": [
+          "src/kernels/attention_spatial_terms_checked.c"
+        ],
+        "c_declaration": "int ck_attention_spatial_terms_bf16_checked(const uint16_t *query, const uint16_t *key, const uint16_t *value, const uint16_t *terms, uint16_t *output, float *scores, uint16_t *staged, size_t qkv_elements, size_t term_elements, size_t score_elements, size_t planes, size_t height, size_t width, size_t channels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "terms",
+            "source": "activation:terms",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:terms"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "scores",
+            "source": "scratch:scores",
+            "cast": "float*"
+          },
+          {
+            "name": "staged",
+            "source": "scratch:staged",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "qkv_elements",
+            "source": "runtime:qkv_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "term_elements",
+            "source": "runtime:term_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "score_elements",
+            "source": "runtime:score_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "planes",
+            "source": "runtime:planes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "D": "channels",
+          "T": "score_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "key",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "value",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "terms",
+            "elements": "term_elements",
+            "rows": 1,
+            "width": "term_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "scores",
+            "elements": "score_elements",
+            "rows": 1,
+            "width": "score_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "staged",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_relative_position_terms.py"
+        ]
+      },
+      "notes": "Full noncausal attention within each independent plane. R=planes*H*W, T=H*W, A=H+W; Q/K/V are plane-major BF16, and terms list key heights then key widths per query. Sum of the two terms rounds to BF16 before score addition. Scalar FP64 dot, scaled scores and exponentials stored as FP32, FP64 value sums and BF16 RNE output. Padding tokens supplied by the consumer participate normally. Output is committed only after successful execution.",
+      "name": "attention_spatial_terms_bf16_checked",
+      "_source_file": "attention_spatial_terms_bf16_checked.json"
     },
     {
       "id": "attn_gate_sigmoid_mul_backward_f32",
