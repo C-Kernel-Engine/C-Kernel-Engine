@@ -17,6 +17,7 @@ from version.v8.scripts.build_cosmos_native_timestep_v8 import PUBLISHED_TIMESTE
 from version.v8.scripts.build_cosmos_und_prefix_v8 import UND_WEIGHTS, build_circuit
 from version.v8.scripts.build_flow_unipc_v8 import fixed_schedule
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+from version.v8.scripts.xray_cosmos_bf16_v8 import trace
 
 
 def released_weights(torch, directory, depth, schema):
@@ -89,10 +90,16 @@ def reference_prefix(torch, observation, positions, geometry, depth, w, inv):
         yield scope, cross_k, v, observation, k_rot
 
 
-@pytest.mark.parametrize("fixture", ["synthetic", "released_layer", "released_prompt", "released_stack"])
+@pytest.mark.parametrize("fixture", [
+    "synthetic", "released_layer", "released_prompt", "released_stack", "released_first_step_xray",
+])
 def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
     directory = os.environ.get("CK_COSMOS_GENERATOR_WEIGHT_DIR")
     publisher = os.environ.get("CK_COSMOS_REFERENCE")
+    xray_dir = os.environ.get("CK_COSMOS_PREFIX_XRAY_DIR")
+    first_step_only = fixture == "released_first_step_xray"
+    if first_step_only and not xray_dir:
+        pytest.skip("set CK_COSMOS_PREFIX_XRAY_DIR for the full-depth first-step capture")
     if fixture == "released_stack" and os.environ.get("CK_COSMOS_FULL_PREFIX_STACK") != "1":
         pytest.skip("full released Cosmos stack is opt-in")
     released = fixture != "synthetic"
@@ -101,7 +108,8 @@ def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
 
     torch = pytest.importorskip("torch")
     rows, width, action_width, banks, frequencies = (32, 2048, 64, 32, 128) if released else (5, 18, 7, 3, 8)
-    depth = {"synthetic": 3, "released_layer": 1, "released_prompt": 1, "released_stack": 28}[fixture]
+    depth = {"synthetic": 3, "released_layer": 1, "released_prompt": 1,
+             "released_stack": 28, "released_first_step_xray": 28}[fixture]
     dim = 128 if released else 6
     token_ids = None
     vocabulary = None
@@ -125,6 +133,12 @@ def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
     graph, config, schema, times = build_circuit(depth, prefix_rows, rows, 4, 5.0, frequencies=frequencies,
                                                 action_width=action_width, banks=banks, vocabulary=vocabulary,
                                                 **geometry)
+    if first_step_only:
+        ops = graph["block_types"]["block"]["body"]["ops"]
+        cut = next(i for i, op in enumerate(ops) if op["id"] == "step_0")
+        del ops[cut + 1:]
+        referenced = {name for op in ops for name in op.get("weight_refs", {}).values()}
+        schema = {name: spec for name, spec in schema.items() if name in referenced}
     rng = torch.Generator().manual_seed(434)
 
     def value(shape, scale):
@@ -142,7 +156,10 @@ def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
     raw = {name: bits(torch, tensor) for name, tensor in weights.items()}
     raw.update(timestep_artifact(times, frequencies, time_weights))
     raw["inv_freq"] = inv.numpy()
-    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, raw, schema, source_config=config)
+    raw = {name: raw[name] for name in schema}
+    target_isa = os.environ.get("CK_COSMOS_PREFIX_XRAY_ISA", "portable") if xray_dir else "portable"
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, raw, schema, source_config=config,
+                                                       target_isa=target_isa)
     initial = value((rows, action_width), 0.2)
     view("initial")[:] = initial.numpy()
     ids = torch.arange(rows, dtype=torch.int32) % banks
@@ -167,6 +184,19 @@ def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
     print(dict(fixture=fixture, native_seconds=duration), flush=True)
     if token_ids is not None:
         np.testing.assert_array_equal(view("und.input", np.uint16), bits(torch, initial_und))
+    if xray_dir or not released:
+        destination = (Path(xray_dir) if xray_dir else tmp_path / "xray") / fixture
+        diagnostics = trace(torch, view, weights, geometry, depth=depth,
+                            runtime=tmp_path / "generated.so", directory=destination)
+        assert all(not check["different"] for edge in diagnostics["cache_edges"].values()
+                   for check in edge.values()), diagnostics["cache_edges"]
+        packet = diagnostics["first_projection_replay"]
+        if packet is not None:
+            assert packet["capture_reproduced"], packet
+        attention = diagnostics["first_attention_replay"]
+        assert attention["capture_reproduced"], attention
+        print(dict(fixture=fixture, xray=str(destination), first_projection=packet,
+                   first_attention=attention), flush=True)
     caches = []
     observations = []
     for scope, expect_k, expect_v, expect_und, raw_k in reference_prefix(
@@ -235,6 +265,8 @@ def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
         velocity = project("readout", reference_norm(torch, hidden, weights["norm_moe_gen.weight"])).float()
         state = scheduler.step(velocity[None], timestep, state[None], return_dict=False)[0][0]
         errors.append(float(np.abs(view(f"step_{step}_next_latent") - state.numpy().reshape(-1)).max()))
+        if first_step_only:
+            break
     print(dict(fixture=fixture, pytorch_action_seconds=perf_counter()-start,
                action_max_abs=errors, prefix_max_abs=observations), flush=True)
     assert max(errors) <= 0.002, errors
