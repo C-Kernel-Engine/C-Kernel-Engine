@@ -16,8 +16,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 309
-EXPECTED_MAP_OWNED_ABI_COUNT = 485
+EXPECTED_GOVERNED_MAP_COUNT = 314
+EXPECTED_MAP_OWNED_ABI_COUNT = 497
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -234,6 +234,11 @@ class V8KernelCallABITests(unittest.TestCase):
         legacy = build_ir_v8.load_kernel_bindings()
         self.assertEqual(len(call_abis), EXPECTED_MAP_OWNED_ABI_COUNT)
         self.assertIn("relu2_bf16_checked", call_abis)
+        self.assertIn("image_nearest2x_chw_f32", call_abis)
+        self.assertIn("image_sigmoid_f32", call_abis)
+        self.assertIn("affine_pointwise_u8_i8_f32", call_abis)
+        self.assertIn("ctc_top1_confidence_f32", call_abis)
+        self.assertIn("affine_qdq_u8_f32", call_abis)
         self.assertIn("diffusion_vp_ddim_step_schedule_f64", call_abis)
         self.assertIn("geglu_forward_quick", call_abis)
         self.assertIn("geglu_forward_quick_fp16_table", call_abis)

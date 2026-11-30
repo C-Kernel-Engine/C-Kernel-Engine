@@ -1065,6 +1065,42 @@
       "position_transform": null,
       "description": "Checked row selection from two FP32 sources using i32 indices. A -1 index omits that source, preserving exact single-source values; two selected sources use one FP32 addition. No reduction or heap allocation; rejection leaves output unchanged."
     },
+    "elu_strided_f32_checked_system_expm1f": {
+      "operator_family": "elu",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "finite_nonnegative_identity_negative_expm1f"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "ELU with alpha one. Preserve finite nonnegative values and apply expm1f to negative values. Check strided buffers before publishing valid rows."
+    },
     "tanh_strided_f32_checked_system_tanhf": {
       "operator_family": "tanh",
       "status": "validated",
@@ -1816,6 +1852,28 @@
       "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Constructs the periodic Hann window and FP32 cosine/sine tables consumed by the selected STFT provider."
+    },
+    "multiply_add_rows_fp32_ordered": {
+      "operator_family": "multiply_add_rows_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "offset_then_multiply_then_add"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Pointwise FP32 factor offset, multiply and add with separate FP32 stores. Reject a nonfinite product or sum before publishing."
+    },
+    "audio_stft_periodic_hann_tables_fp64_phase_fp32_store": {
+      "operator_family": "audio_stft_tables",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "ascending_window_sample_then_ascending_frequency_sample_trigonometric_table"},
+      "rounding": {"mode": "rne", "points": ["weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Generate periodic Hann and trigonometric STFT tables. Round the reduced integer-cycle FP64 phase sine and cosine to FP32 at the table store."
     },
     "audio_stft_centered_hann_precomputed_fp32": {
       "operator_family": "audio_stft",
@@ -5483,6 +5541,17 @@
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Checked grouped-query token-major attention with two ordered half-open key ranges per query. FP64 dot and weighted accumulation use FP32 rounded scores and exponential weights. Staged output remains untouched on rejection."
+    },
+    "attention_relative_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax": {
+      "operator_family": "attention",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "ascending_query_head_visible_key_and_channel"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "softmax_probability_store", "output_store"]},
+      "reduction": {"kind": "sum", "order": "ascending_index", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Checked grouped-query relative attention over ordered key ranges. Add FP32 query biases, reduce each dot product in FP64, and separately round and scale in FP32 before adding scores. Relative row is query count minus one minus query index plus key index. Masked softmax and weighted values reduce in FP64. Staged output remains untouched on rejection."
     },
     "attention_ranges_scalar_fp64_reduction_bf16_eager_boundaries": {
       "operator_family": "attention",

@@ -14,7 +14,7 @@
   "impl": {
     "function": "audio_hann_window_f32",
     "c_declaration": "int audio_hann_window_f32(float *output, int frames, int periodic);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": ["src/kernels/audio_kernels.c", "src/ck_threadpool.c", "src/ckernel_strict.c"]
   },
   "modes": {"inference": true, "training": false, "backward": false},
   "numerical_capabilities": [{
