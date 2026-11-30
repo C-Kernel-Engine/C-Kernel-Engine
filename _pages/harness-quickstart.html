@@ -201,6 +201,11 @@ child report, and stops only its own service. Missing assets or insufficient
 memory are <code>NOT_TESTED</code>, while wrong identities and failed tasks are
 <code>FAIL</code>. These checks certify a bounded workflow on the pinned artifact;
 they do not establish native recurrent batching or general agent reliability.</p>
+<p>For a candidate run, fetch the intended revision, build an isolated bundle there, and supply its pinned
+configuration plus <code>--target-commit FULL_SHA</code>. The runner records the target, runner revision
+and configured service revision. A mismatch returns <code>NOT_TESTED</code> before hashing weights or
+starting inference. The ordinary artifact and loaded-identity checks still apply. A failed harness step
+is named in <code>first_failed_step</code>. Omitting the target runs the pinned baseline.</p>
 <h3>Cohere text and LangChain</h3>
 <p>The same <code>ChatOpenAI</code> connection above can test plain chat with a deployed Cohere
 Command R7B model ID. Keep tools disabled for its selected imported chat-only template. Cohere
