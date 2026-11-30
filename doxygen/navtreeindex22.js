@@ -1,5 +1,13 @@
 var NAVTREEINDEX22 =
 {
+"structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19":[1,0,33,1],
+"structCKAudioWavInfo.html#a7f03c9c155c83eadf60a4bf620d62ebd":[1,0,33,3],
+"structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7":[1,0,33,4],
+"structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9":[1,0,33,0],
+"structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0":[1,0,33,2],
+"structCKBPEConfig.html":[1,0,34],
+"structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5":[1,0,34,2],
+"structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c":[1,0,34,4],
 "structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c":[1,0,34,3],
 "structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238":[1,0,34,0],
 "structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5":[1,0,34,1],
@@ -241,13 +249,5 @@ var NAVTREEINDEX22 =
 "structCKLayerForwardParams.html#a122026c6f33e91f706fc37dab39c10b2":[1,0,55,22],
 "structCKLayerForwardParams.html#a14ca061d781c1ed9631ff94df3e6278b":[1,0,55,41],
 "structCKLayerForwardParams.html#a16731d5e0724c25e7b807955d41be75a":[1,0,55,26],
-"structCKLayerForwardParams.html#a1d16cc6fe19fb9e3b934eccba86c35b0":[1,0,55,28],
-"structCKLayerForwardParams.html#a1fa5c8ae6f1c35f1edd9041c6007731d":[1,0,55,29],
-"structCKLayerForwardParams.html#a332fc12fb11a99adfd72dba034c56ea7":[1,0,55,34],
-"structCKLayerForwardParams.html#a3be9a0f9fae1ab8fddc30e14628d74a0":[1,0,55,32],
-"structCKLayerForwardParams.html#a402aac9e95e1c00fc1de2ab5a423a82d":[1,0,55,20],
-"structCKLayerForwardParams.html#a4a3337a600f787d4b2fe9ab83f7594c9":[1,0,55,18],
-"structCKLayerForwardParams.html#a4bad26d55e52ce0462fb8b4081880a0f":[1,0,55,23],
-"structCKLayerForwardParams.html#a4eb2bdb409cf3a010bbb554a98e61e65":[1,0,55,2],
-"structCKLayerForwardParams.html#a58ea21593e7b3dfba61b3847843345ff":[1,0,55,19]
+"structCKLayerForwardParams.html#a1d16cc6fe19fb9e3b934eccba86c35b0":[1,0,55,28]
 };

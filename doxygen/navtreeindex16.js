@@ -1,5 +1,13 @@
 var NAVTREEINDEX16 =
 {
+"gemm__kernels__q4k__q8k__vnni_8c.html#acbeb058c07f637e2b73ca0a87ae57db5":[2,0,1,1,87,40],
+"gemm__kernels__q4k__q8k__vnni_8c.html#acc8801e2ac52f0f207e7dfe425e15f42":[2,0,1,1,87,83],
+"gemm__kernels__q4k__q8k__vnni_8c.html#acc8b88f408b292814337f44897cce954":[2,0,1,1,87,8],
+"gemm__kernels__q4k__q8k__vnni_8c.html#acf063479eb843cb07ff8cc714cee10d5":[2,0,1,1,87,54],
+"gemm__kernels__q4k__q8k__vnni_8c.html#ad1a60aab0e504db17f6af651850c6e59":[2,0,1,1,87,75],
+"gemm__kernels__q4k__q8k__vnni_8c.html#adb1290b70e1e5b54c894bd70052c6fc5":[2,0,1,1,87,46],
+"gemm__kernels__q4k__q8k__vnni_8c.html#adb7e5b8941c44b80d58127b960734cc2":[2,0,1,1,87,45],
+"gemm__kernels__q4k__q8k__vnni_8c.html#adf9c6819f9541308ceef366a5d5786bb":[2,0,1,1,87,61],
 "gemm__kernels__q4k__q8k__vnni_8c.html#ae11dee7f374c17b8dd3120de0b6e50a0":[2,0,1,1,87,63],
 "gemm__kernels__q4k__q8k__vnni_8c.html#ae4c983d2cd2545567eac615b8d4f6596":[2,0,1,1,87,55],
 "gemm__kernels__q4k__q8k__vnni_8c.html#ae8564fcd501a855eb082f7a7c8780f65":[2,0,1,1,87,42],
@@ -241,13 +249,5 @@ var NAVTREEINDEX16 =
 "gemm__microkernel_8c.html#a6d69e1aaf7b6e0de9b1a7900c0e22a5a":[2,0,1,1,100,4],
 "gemm__microkernel_8c.html#a71d9e511e7e302cd831e83581219e70d":[2,0,1,1,100,2],
 "gemm__microkernel_8c.html#a73764abcca0b8bbf6bf355d9f1bab0b9":[2,0,1,1,100,1],
-"gemm__microkernel_8c.html#a757a5b148b758bc38cbc87a99d33de9f":[2,0,1,1,100,8],
-"gemm__microkernel_8c.html#a901f57b4416f1abe2f441bfdfe444e74":[2,0,1,1,100,17],
-"gemm__microkernel_8c.html#a9ecbd9f86f95534f1bcf71015d5ae81a":[2,0,1,1,100,3],
-"gemm__microkernel_8c.html#ac779265214c020d37db4915eee9937c8":[2,0,1,1,100,12],
-"gemm__microkernel_8c.html#adcc8293c7a06a4f12c2acfccb8d3cac0":[2,0,1,1,100,19],
-"gemm__microkernel_8c.html#add90afcf3ff08dff14e0c824ad1075f6":[2,0,1,1,100,13],
-"gemm__microkernel_8c.html#af146485306ae74a2edf18636300fd107":[2,0,1,1,100,6],
-"gemm__microkernel_8c.html#af3dd4e1707c284abe511ed15be5c4f8f":[2,0,1,1,100,7],
-"gemm__microkernel_8c.html#af4c2881c7acb7acd3e792dcce0469e27":[2,0,1,1,100,15]
+"gemm__microkernel_8c.html#a757a5b148b758bc38cbc87a99d33de9f":[2,0,1,1,100,8]
 };

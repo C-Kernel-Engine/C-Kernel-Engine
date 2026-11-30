@@ -1,5 +1,13 @@
 var NAVTREEINDEX19 =
 {
+"mega__fused__attention__avx_8c.html#a8dac2945f1e6614acad014658a67c25c":[2,0,1,1,0,3,5],
+"mega__fused__attention__avx_8c.html#ab74480f5b3519b41f21a0f8c25fd6498":[2,0,1,1,0,3,17],
+"mega__fused__attention__avx_8c.html#abb23ccebfb6305a7d1b4f76e35587484":[2,0,1,1,0,3,8],
+"mega__fused__attention__avx_8c.html#ad3b0b6d8d5d3de58e5d56ce84e667b20":[2,0,1,1,0,3,9],
+"mega__fused__attention__avx_8c.html#aec2d9f29e69cc84b40b2a6504a54d812":[2,0,1,1,0,3,0],
+"mega__fused__attention__avx_8c.html#afb10ce2e9784bf731312a52032176aaa":[2,0,1,1,0,3,4],
+"mega__fused__attention__avx_8c_source.html":[2,0,1,1,0,3],
+"mega__fused__attention__decode__q5__0_8c.html":[2,0,1,1,0,4],
 "mega__fused__attention__decode__q5__0_8c.html#a3c6fc830704a70059d6f5ae9df4b0fce":[2,0,1,1,0,4,5],
 "mega__fused__attention__decode__q5__0_8c.html#a3cb6880844a013eaf338e5e24851a831":[2,0,1,1,0,4,4],
 "mega__fused__attention__decode__q5__0_8c.html#a63d5de133ef52f96c5e24906eeca3226":[2,0,1,1,0,4,2],
@@ -241,13 +249,5 @@ var NAVTREEINDEX19 =
 "qk__norm__kernels_8c.html#a6b18327fb094891e5bdbcf8e8a4f16ea":[2,0,1,1,142,8],
 "qk__norm__kernels_8c.html#a6e8e7f59cda7dc65eaf5b9754f10d293":[2,0,1,1,142,10],
 "qk__norm__kernels_8c.html#a7520c628ab3cdfbb8b5d6303a2db125a":[2,0,1,1,142,6],
-"qk__norm__kernels_8c.html#a78420e30999558da045c41f3a26f6a7e":[2,0,1,1,142,7],
-"qk__norm__kernels_8c.html#a84e08713e6234a99c0559a1538fa7a0c":[2,0,1,1,142,20],
-"qk__norm__kernels_8c.html#a9a068ed02d809a81a23f09e61b820baf":[2,0,1,1,142,16],
-"qk__norm__kernels_8c.html#a9d288461faa85bf5221bd23ec71650f1":[2,0,1,1,142,22],
-"qk__norm__kernels_8c.html#aa2928cdac0b208401493b0b4ba405785":[2,0,1,1,142,1],
-"qk__norm__kernels_8c.html#ac094b4db531cfe6007a2a579eea9fa2e":[2,0,1,1,142,3],
-"qk__norm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0":[2,0,1,1,142,15],
-"qk__norm__kernels_8c.html#ae67acb71f1be377608b0f2ccc63361c7":[2,0,1,1,142,13],
-"qk__norm__kernels_8c.html#af86dc450313b9669b3fff9d6b3f01e71":[2,0,1,1,142,14]
+"qk__norm__kernels_8c.html#a78420e30999558da045c41f3a26f6a7e":[2,0,1,1,142,7]
 };

@@ -19,5 +19,6 @@ var searchData=
   ['buffers_16',['buffers',['../decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484',1,'decision_tensor_ops.c']]],
   ['build_5fplan_17',['build_plan',['../ckernel__mem__plan_8c.html#a2ac35f81413e92025c1492d78f45a703',1,'ckernel_mem_plan.c']]],
   ['bump_5fbytes_18',['bump_bytes',['../ckernel__model__layout_8c.html#a1b626cc9eda38d35b5e64d1885783452',1,'ckernel_model_layout.c']]],
-  ['byte_5fto_5fgpt2_19',['byte_to_gpt2',['../true__bpe_8c.html#ae3fa01999c02fdd82a6745e66e5bc74e',1,'true_bpe.c']]]
+  ['byte_5fround_19',['byte_round',['../affine__pointwise__checked_8c.html#ade829986682a2f2f1da1377c5dd47d60',1,'affine_pointwise_checked.c']]],
+  ['byte_5fto_5fgpt2_20',['byte_to_gpt2',['../true__bpe_8c.html#ae3fa01999c02fdd82a6745e66e5bc74e',1,'true_bpe.c']]]
 ];

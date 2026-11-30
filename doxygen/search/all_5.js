@@ -79,6 +79,7 @@ var searchData=
   ['bw_5ftest_5fnum_5fthreads_76',['bw_test_num_threads',['../structMemoryInfo.html#ac9d849331a689ebbfa4c6e65da74f990',1,'MemoryInfo']]],
   ['bw_5ftest_5fnuma_5fnode_77',['bw_test_numa_node',['../structMemoryInfo.html#af134427563f2d7794d5cb40fe77aac7f',1,'MemoryInfo']]],
   ['byte_5ffallback_78',['byte_fallback',['../structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5',1,'CKBPEConfig']]],
-  ['byte_5fto_5fgpt2_79',['byte_to_gpt2',['../true__bpe_8c.html#ae3fa01999c02fdd82a6745e66e5bc74e',1,'true_bpe.c']]],
-  ['byte_5ftoken_5fid_80',['byte_token_id',['../structCKTokenizer.html#a2c76d620f385ed5352621a9e8a0bfaec',1,'CKTokenizer']]]
+  ['byte_5fround_79',['byte_round',['../affine__pointwise__checked_8c.html#ade829986682a2f2f1da1377c5dd47d60',1,'affine_pointwise_checked.c']]],
+  ['byte_5fto_5fgpt2_80',['byte_to_gpt2',['../true__bpe_8c.html#ae3fa01999c02fdd82a6745e66e5bc74e',1,'true_bpe.c']]],
+  ['byte_5ftoken_5fid_81',['byte_token_id',['../structCKTokenizer.html#a2c76d620f385ed5352621a9e8a0bfaec',1,'CKTokenizer']]]
 ];

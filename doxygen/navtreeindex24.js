@@ -1,5 +1,13 @@
 var NAVTREEINDEX24 =
 {
+"structCKMemPool.html#ac7919cceb17dccce7584f443a2f9eb4e":[1,0,63,1],
+"structCKMemPool.html#ac7e607885b7d68b849240ab7cd91ddac":[1,0,63,2],
+"structCKMemSpan.html":[1,0,64],
+"structCKMemSpan.html#a0d967f0eca56cf7113b4552d67b208e5":[1,0,64,1],
+"structCKMemSpan.html#a1a8d564452e900aa6e0978ac20b63c5e":[1,0,64,3],
+"structCKMemSpan.html#a818835e50806e8d1fd141cf97b4ea806":[1,0,64,0],
+"structCKMemSpan.html#af281883bfadbea82697819bbf12aa759":[1,0,64,2],
+"structCKMergeRule.html":[1,0,65],
 "structCKMergeRule.html#a2f4fb999c8ad7581926948836ad96949":[1,0,65,0],
 "structCKMergeRule.html#ad429814a773c9faa0526991078347e4f":[1,0,65,3],
 "structCKMergeRule.html#adacd50b760f95bfe3bd04d8618fb4c19":[1,0,65,1],
@@ -241,13 +249,5 @@ var NAVTREEINDEX24 =
 "structCKTokenizer.html#ad8067ae4221aff10afea445bcd64422a":[1,0,83,9],
 "structCKTokenizer.html#ada5e95a402ab1abb0295df8e1ecccc04":[1,0,83,31],
 "structCKTokenizer.html#ae31c798891c023a15b286fb5c6432fd1":[1,0,83,4],
-"structCKTokenizer.html#ae92078c4ca97a78a2fcce8d3193d4cd1":[1,0,83,10],
-"structCKTokenizer.html#af13d7f81c356bfb82e80d6742352a376":[1,0,83,0],
-"structCKTokenizer.html#af683cca99ab7ca70c6b680c4a276277b":[1,0,83,19],
-"structCKTokenizerConfig.html":[1,0,84],
-"structCKTokenizerConfig.html#a1c6c52e64b87d70be97a2e9547f950e5":[1,0,84,0],
-"structCKTokenizerConfig.html#a25de8175fe44fc209d958136ce3c669e":[1,0,84,9],
-"structCKTokenizerConfig.html#a61cf1a1974d46e1da99c1c86f43fad4b":[1,0,84,7],
-"structCKTokenizerConfig.html#a6318844b8b3efb4e6e5e352f1967c4a9":[1,0,84,2],
-"structCKTokenizerConfig.html#a6a4c7a490b1e83f6dfc73b351b3826ec":[1,0,84,10]
+"structCKTokenizer.html#ae92078c4ca97a78a2fcce8d3193d4cd1":[1,0,83,10]
 };
