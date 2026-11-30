@@ -5484,6 +5484,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "audio_conv2d": "audio_conv2d",
     "image_nearest2x_chw_checked": "image_nearest2x_chw_checked",
     "image_sigmoid_checked": "image_sigmoid_checked",
+    "affine_qdq_u8_checked": "affine_qdq_u8_checked",
+    "ctc_top1_confidence_checked": "ctc_top1_confidence_checked",
     "attention_full_token_major_checked": "attention_full_token_major_checked",
     "linear_rows_checked": "linear_rows_checked",
     "clip_strided_checked": "clip_strided_checked",

@@ -1,0 +1,127 @@
+{
+  "id": "affine_qdq_u8_f32",
+  "op": "affine_qdq_u8_checked",
+  "operation_interface": "affine_qdq_u8_checked.f32.v1",
+  "variant": "dense_fp32",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "impl": {
+    "function": "affine_qdq_u8_f32",
+    "c_declaration": "int affine_qdq_u8_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements, float scale, size_t zero_point);",
+    "sources": [
+      "src/kernels/image_plane_ops_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "elements",
+        "source": "runtime:elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scale",
+        "source": "param:scale"
+      },
+      {
+        "name": "zero_point",
+        "source": "runtime:zero_point",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "elements"
+        ]
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "elements"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ocria_generated_latin.py"
+    ],
+    "oracle": "NumPy nearest-even UINT8 affine quantization"
+  }
+}
