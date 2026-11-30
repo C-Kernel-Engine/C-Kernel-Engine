@@ -2389,6 +2389,7 @@ TEST_SUITES = {
         "Vision HTTP Admission and Worker Lifecycle",
         "inference",
         ROOT / "server" / "tests" / "test_vision_http.py",
+        unittest_targets=("server.tests.test_vision_http", "server.tests.test_vision_linear_contract"),
         timeout_sec=120,
     ),
     "v8_pi_vision_attachment": TestSuite(
