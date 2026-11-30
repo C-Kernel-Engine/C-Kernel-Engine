@@ -1,0 +1,17 @@
+{
+  "schema": "cke.nemotron_asr.cached_subsampling.v1",
+  "checkpoint_revision": "ebe59e5a817142986528bbbee5dba8db7b38ed50",
+  "audio_sha256": "32066ee167a8b234ce93622ff1b0ce1892dbed9d37e5bbfcb64f7cb31e32804d",
+  "fixture_sha256": "57f1a6556fe6cdeef7846749d64c0d4c95a42efb705f475e7ef2dadac00b4e88",
+  "oracle": "PyTorch 2.13.0+cpu and Transformers 5.15.1 on Ryzen",
+  "input": "FP32 mel rows with explicit preceding input row for each of three stages",
+  "cases": [
+    {"lookahead": 1, "mel_rows": [9, 16], "encoder_rows": [2, 2]},
+    {"lookahead": 6, "mel_rows": [49, 56], "encoder_rows": [7, 7]}
+  ],
+  "absolute_tolerance": 0.0003,
+  "relative_tolerance": 0.00003,
+  "max_absolute_error": {"stem": 0.0000033378601, "subsampling_before_projection": 0.000038146973, "projected": 0.00061035156},
+  "native_mel_frontend": "NOT_TESTED",
+  "native_conformer_blocks": "NOT_TESTED"
+}

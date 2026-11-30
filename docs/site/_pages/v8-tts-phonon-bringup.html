@@ -30,3 +30,66 @@ path remain open.</p>
 nightly runs the synthetic cases and reports the released-weight skip.
 <a href="https://huggingface.co/gradium/phonon-31m-en/tree/8f7a37c94a4c58b04c8287300c53f11d2e208eae">Pinned checkpoint</a> ·
 <a href="https://github.com/gradium-ai/xn-ptts/tree/ece09255bee59e877e42ee50884a38ece8867738">Publisher runtime</a></p>
+<h2>Generate the released flow step and waveform</h2>
+<p>The Phonon 31M configuration uses one flow step from time zero to one.
+The checked graph declares both time embeddings, six adaptive-normalized
+residual blocks and the velocity projection. A second generated entry
+feeds the resulting normalized latents directly into the Mimi codec.</p>
+<p>On two supplied nonzero conditioning and noise rows, CKE matched the
+PyTorch latent within 5.37e-7 and the 3,840-sample waveform within 6.64e-7.
+The release stores the flow tensors in BF16. The replay widens those
+values exactly and computes in FP32. The fixture supplies the backbone
+rows and begins with a fresh codec state.</p>
+<pre><code>python -m version.v8.tts.run_phonon31m_lsd_flow \
+  --checkpoint /path/to/phonon --condition condition.npy --noise noise.npy \
+  --build-dir /tmp/phonon-flow-build --wav /tmp/phonon-flow.wav</code></pre>
+<p>The condition has 512 columns and the noise has 32 columns. Both
+are FP32 with an equal number of rows. Text conditioning and persistent
+streaming remain open.</p>
+<h2>Verify the first frame from prepared voice and text</h2>
+<p>The 6-layer FlowLM backbone now uses the same checked transformer
+authoring as Mimi, with plain residuals and its own final normalization
+and EOS projection. The connected circuit selects the final valid
+BOS row and runs the existing flow sampler and codec.</p>
+<p>The released default voice, six text tokens for “Hello from CKE.”
+and one BOS row form a 132-row fixture. The maximum condition error
+is 1.97e-6, and the maximum raw EOS logit error is 2.87e-6. Given
+identical noise, the generated first 1,920-sample audio frame differs
+from independent PyTorch by at most 3.80e-8.</p>
+<pre><code>python -m version.v8.tts.run_phonon31m_text_backbone \
+  --checkpoint /path/to/phonon --prompt-rows prompt.npy --noise noise.npy \
+  --build-dir /tmp/phonon-first-frame --wav /tmp/phonon-first-frame.wav</code></pre>
+<p>This is a prepared-prompt diagnostic for the first 80 ms of PCM.
+Converting raw text and voice assets at the normal entry point and
+continuing to the model’s EOS still need a connected harness.</p>
+<h2>Run a short English sentence from raw text</h2>
+<p>The bounded CPU harness uses the released tokenizer and default voice.
+Mapped C entries execute text lookup, voice projection, feedback,
+backbone, flow and waveform decoding. The host normalizes a short
+English prompt, supplies seeded noise, and follows the EOS frame policy.</p>
+<pre><code>CK_NUM_THREADS=4 python -m version.v8.tts.run_phonon31m_text_to_wav \
+  --checkpoint /path/to/phonon --text 'Hello from CKE.' \
+  --build-dir /tmp/phonon-text-build --wav /tmp/phonon-text.wav</code></pre>
+<p>P3 generated 26 frames and returned EOS after the configured tail.
+The 49,920 samples represent 2.08 seconds at 24 kHz. The generated
+Nemotron ASR harness transcribed the resampled WAV as “Hello from CKE”.
+The CPU diagnostic took about 28 seconds including compilation and
+recomputes the padded backbone each frame. This path has no live
+playback timing or headset result.</p>
+<p>PyTorch matched the EOS decision and frame count. The waveform
+matched within 1.26e-6 when both codecs received the same generated
+latents. Free-running waveform RMSE was 1.71e-5. The pointwise maximum
+was 5.20e-4, above the 4e-4 diagnostic absolute bound. The test retains
+that known failure as XFAIL.</p>
+<h2>Reuse the text backbone cache</h2>
+<p>Add <code>--cached</code> to the same command to execute one causal
+prefill and then append one position per audio frame. The generated
+decode entry uses the shared checked FP32 attention provider. On P3
+with four threads, the paired generation stages took 10.540 seconds
+for prefix recomputation and 0.548 seconds for cached decoding. Both
+produced 26 frames and stopped at EOS. Their waveform RMSE was
+3.69e-6. Generation timing excludes compilation and codec decoding.
+A separate cached command took 11.80 seconds to prepare and compile
+the graphs, 0.60 seconds to generate frames, and 8.56 seconds to
+compile and run the codec. Streaming waveform output and headset
+acceptance remain open.</p>

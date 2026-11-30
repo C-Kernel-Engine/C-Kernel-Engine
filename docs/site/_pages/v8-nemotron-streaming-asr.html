@@ -16,8 +16,7 @@ in the one-token mode.</p>
 one of the 7,175 logits matched an independent FP64 projection oracle with
 FP32 stores between operations. The maximum difference against PyTorch’s
 FP32 reduction was 3.05e-5, and all blank and token choices agreed. This
-certifies the scoring boundary. CKE’s convolution and attention cache,
-stateful prediction and full streaming transcription still need validation.</p>
+certifies the scoring boundary.</p>
 <pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_reference \
   --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-asr-reference
 
@@ -26,3 +25,124 @@ CK_NEMOTRON_ASR_RNNT_REFERENCE=/tmp/nemotron-asr-reference \
 <p>The reference environment uses PyTorch, Transformers 5.15.1 and librosa.
 Nightly includes a synthetic generated-C test and reports the released-weight
 comparison as a skip unless the reference directory is provided.</p>
+<h2>Decode captured acoustic features</h2>
+<p>The native greedy loop connects the generated predictor and joint scorer.
+A blank advances the frame while retaining the prediction. A nonblank
+advances the predictor. The configured symbol limit also bounds work per
+frame. The checked runner publishes events after the successful request.</p>
+<p>On the released 2.16-second speech fixture, the native loop matched all
+37 publisher events at each of two captured lookaheads, including the initial
+blank marker. It decoded the eight nonblank tokens to “Hello from CKE.”
+The silence capture matched 29 blank events, and the first speech request
+repeated exactly after silence. This accepts encoder features supplied by
+the independent publisher reference. Native acoustic encoding and continuous
+streaming input still need their own validation.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_rnnt_acoustic \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/rnnt-acoustic.npz
+
+CK_NEMOTRON_RNNT_ACOUSTIC_REFERENCE=/tmp/rnnt-acoustic.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_native_rnnt_decode.py
+
+python -m version.v8.scripts.run_nemotron_rnnt_acoustic \
+  --checkpoint /path/to/nemotron --build-dir /path/to/decoder-build \
+  --acoustic /path/to/encoder-rows.npy</code></pre>
+<p>The CLI input is an FP32 NumPy array of shape <code>[frames, 1024]</code>.
+The capture stores a six-lookahead example as <code>lk6_acoustic</code>
+and a one-lookahead example as <code>lk1_acoustic</code>. The registered
+synthetic test also exercises first-index tie handling, forced advancement
+at the symbol limit and recovery after a rejected frame.</p>
+<h2>Cached acoustic subsampling</h2>
+<p>The generated stem reuses the checked FP32 Conv2D and ReLU providers.
+The caller supplies frequency padding and an explicit time prefix with two
+zero rows for the first chunk, or the previous mel row for continuation.
+With released weights, CKE matches both first and continuation chunks at
+both lookaheads within 3.34e-6. Clearing the previous row changes only the
+first continuation output row.</p>
+<p>The complete subsampling entry then connects frequency padding, all
+three convolution stages, the token layout conversion and the final 1,024-wide
+projection. It takes three explicit state prefixes. Passing the last input
+row for each stage from the first call into the next call preserves the
+publisher's cache behavior on both released chunk geometries. Before the final
+projection the largest error is 3.82e-5. The largest projected absolute
+error is 6.10e-4, within the test's combined absolute and relative bounds.
+An invalid deep cache row leaves the last output intact and valid replay
+is bit-identical. The 24 Conformer blocks and the native mel front end are
+the remaining acoustic path.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_streaming_stem \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-stem.npz
+
+CK_NEMOTRON_ASR_STEM_REFERENCE=/tmp/nemotron-stem.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py
+
+python -m version.v8.scripts.capture_nemotron_asr_streaming_stem --complete \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-subsampling.npz
+
+CK_NEMOTRON_SUBSAMPLING_REFERENCE=/tmp/nemotron-subsampling.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_streaming_stem.py</code></pre>
+<h2>Replay relative attention across the first cache boundary</h2>
+<p>The checked generated provider reuses the two-range attention reduction
+and takes projected relative keys and both query biases as explicit inputs.
+The relative score row is the query count minus one minus the query index
+plus the key index. This supports rectangular queries over cached keys.</p>
+<p>The released first-layer context passed at both lookaheads. For the first
+and continuation chunks, the maximum absolute errors were 9.54e-7 and
+1.20e-6 at lookahead one, and 1.67e-6 and 2.39e-6 at lookahead six. The
+comparison used publisher Q/K/V, masks and positions. Native cache append,
+cache eviction and the rest of the acoustic layers remain separate gates.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_relative_attention \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-relative.npz
+
+CK_NEMOTRON_ASR_RELATIVE_REFERENCE=/tmp/nemotron-relative.npz \
+  python -m pytest -q -s tests/test_v8_attention_relative_ranges_checked.py</code></pre>
+<h2>Generate the full first Conformer block</h2>
+<p>The circuit joins both half-scaled feed-forward branches, LayerNorm,
+relative attention, GLU and causal depthwise convolution. It accepts the
+input rows, positions and visibility and publishes K/V and GLU data that
+the harness carries into the next call. The released biasless depthwise
+convolution uses an explicit zero vector for the existing checked provider.</p>
+<p>The first block matched the released reference at both lookaheads.
+The largest final output difference was 3.06e-5. The harness uses its own
+generated history in continuation, rejects nonfinite history and recovers
+bit-identically. Cache eviction, all 24 blocks and audio-to-text remain to
+be exercised together.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_relative_attention --block \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-block.npz
+
+CK_NEMOTRON_ASR_CONFORMER_REFERENCE=/tmp/nemotron-block.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_conformer_block.py</code></pre>
+<h2>Connect all 24 Conformer blocks</h2>
+<p>One generated entry passes each block output directly into the next.
+Each block has its own K/V and convolution history. The harness reuses
+the generated histories across the first and continuation chunks.</p>
+<p>The released 24-block output matched PyTorch within 2.09e-7 maximum
+absolute error for two chunks at lookaheads one and six on Ryzen.
+The harness supplies post-subsampling hidden rows, positions and
+visibility. Cache eviction and a complete recording through the connected acoustic
+and RNNT stages remain open.</p>
+<pre><code>python -m version.v8.scripts.capture_nemotron_asr_relative_attention --stack \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav --output /tmp/nemotron-stack.npz
+
+CK_NEMOTRON_ASR_CHECKPOINT=/path/to/nemotron CK_NEMOTRON_ASR_STACK_REFERENCE=/tmp/nemotron-stack.npz \
+  python -m pytest -q -s tests/test_v8_nemotron_asr_conformer_stack.py</code></pre>
+<h2>Run the bounded WAV-to-text harness</h2>
+<p>The harness accepts mono 16 kHz PCM16 WAV. Generated C computes
+preemphasis, centered power spectra, Slaney log-mel features, subsampling,
+interleaved relative positions and the complete Conformer. The native
+RNNT greedy loop calls the generated predictor and joint entries.
+Python loads the bundle, schedules chunks and decodes the token IDs.</p>
+<pre><code>CK_NUM_THREADS=4 python -m version.v8.scripts.run_nemotron_asr_waveform \
+  --checkpoint /path/to/nemotron --audio /path/to/16k-mono.wav \
+  --build-dir /tmp/nemotron-native-build --lookahead 6</code></pre>
+<p>The harness bounds recordings to 30 seconds and validates PCM layout.
+It specializes a generated arena to the active chunk/cache geometry.
+Runtime startup includes C compilation and loading. This harness is an
+offline numerical acceptance path. Live microphone delivery, real-time
+latency and a production HTTP endpoint have separate acceptance gates.</p>
+<p>To produce an independent oracle for a released test recording, run
+the publisher reference capture with <code>--emit-acoustic</code>.
+Give the native tests the resulting <code>acoustic.npz</code> and the
+same recording and checkpoint.</p>
+<p>On Ryzen the 28-frame reference clip returned “Hello from CKE” with
+all 37 token and blank events matching PyTorch at lookaheads six and one.
+The 84-frame repeated phrase crossed the 70-frame history limit and
+matched all oracle events. Its largest encoder difference was 2.00e-6.</p>

@@ -1,0 +1,18 @@
+{
+  "schema": "cke.nemotron_asr.native_rnnt_decoding.v1",
+  "checkpoint_revision": "ebe59e5a817142986528bbbee5dba8db7b38ed50",
+  "fixture_sha256": "5f25aff399c21d84c4b0f59ef344098e746eed613b7456c1fd4d8d850986bf99",
+  "audio_sha256": "32066ee167a8b234ce93622ff1b0ce1892dbed9d37e5bbfcb64f7cb31e32804d",
+  "oracle": {"torch": "2.13.0+cpu", "transformers": "5.15.1", "hardware": "AMD Ryzen 9 9950X3D"},
+  "input_source": "PyTorch streaming acoustic encoder output rows",
+  "acoustic_frames_per_case": 28,
+  "cases": [
+    {"lookahead": 6, "silence": false, "events_matched": 37, "text": "Hello from CKE"},
+    {"lookahead": 1, "silence": false, "events_matched": 37, "text": "Hello from CKE"},
+    {"lookahead": 1, "silence": true, "events_matched": 29, "text": ""}
+  ],
+  "repeat_after_silence": "PASS",
+  "invalid_frame_recovery": "PASS",
+  "forced_advance_and_tie_order": "PASS",
+  "native_acoustic_encoder": "NOT_TESTED"
+}
