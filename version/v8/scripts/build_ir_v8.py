@@ -17766,7 +17766,7 @@ def _validate_kernel_call_abi(kernel_id: str, function: str, call_abi: Dict, sou
             "an ordered call_abi.params array."
         )
     last_token_dispatch = call_abi.get("last_token_dispatch")
-    if last_token_dispatch not in {None, "preserve_provider"}:
+    if last_token_dispatch not in {None, "preserve_provider", "final_chunk_row_provider"}:
         raise RuntimeError(
             f"HARD CALL ABI FAULT: kernel {kernel_id!r} in {source.name} declares "
             f"unsupported last_token_dispatch={last_token_dispatch!r}."

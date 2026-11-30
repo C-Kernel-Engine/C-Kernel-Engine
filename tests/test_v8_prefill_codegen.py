@@ -1735,11 +1735,12 @@ int main(void) {
         self.assertIn("(size_t)(num_tokens - 1) * 2048", emitted)
         self.assertNotIn("gemv_bf16(", emitted)
 
-    def test_last_logits_q4_provider_uses_registered_row_gemv(self) -> None:
+    def test_q4_last_logits_use_row_gemv_and_publish_at_request_end(self) -> None:
         op = {
             "function": "gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch",
             "op": "logits",
             "layer": -1,
+            "section": "footer",
             "call_abi": {
                 "version": 1,
                 "owner": "kernel_map",
@@ -1778,6 +1779,7 @@ int main(void) {
                 {
                     "name": "C",
                     "source": "output:c",
+                    "buffer_ref": "logits",
                     "expr": "(float*)(model->bump + A_LOGITS)",
                 },
             ],
@@ -1791,6 +1793,102 @@ int main(void) {
 
         self.assertIn("gemv_q4_k_q8_k(", emitted)
         self.assertNotIn("gemv_q4_k_q8_k_pairwise_split_min_parallel_dispatch", emitted)
+
+
+        config = {"embed_dim": 256, "vocab_size": 4, "logits_layout": "last",
+                  "context_length": 16, "prefill_chunk_length": 2}
+        softcap = {"op": "final_logit_softcap", "function": "gemma4_final_logit_softcap_forward",
+                   "layer": -1, "section": "footer"}
+        ops = [op, softcap]
+        self.assertIsNone(codegen_prefill_v8._discardable_last_readout_start(ops, config))
+        kernel_map = ROOT / "version/v8/kernel_maps/gemm_nt_q4_k_q8_k.json"
+        op["call_abi"].update(json.loads(kernel_map.read_text())["call_abi"])
+        generated = codegen_prefill_v8.emit_prefill_function(ops, config)
+        self.assertIn("consumed + chunk == num_tokens", generated)
+        for invalid in (
+            [op, {**softcap, "function": "unknown_footer"}],
+            [{**op, "section": "layer"}, softcap],
+            [op, softcap, {"op": "state_update", "function": "update_state", "layer": -1}],
+        ):
+            self.assertIsNone(codegen_prefill_v8._discardable_last_readout_start(invalid, config))
+        self.assertIsNone(codegen_prefill_v8._discardable_last_readout_start(
+            ops, {**config, "logits_layout": "full"}))
+        self.assertNotIn("publish_readout", codegen_prefill_v8.emit_prefill_function(ops, config, dump=True))
+
+        compiler = shutil.which("cc")
+        if compiler is None:
+            self.skipTest("C compiler unavailable")
+        source = r'''#define _POSIX_C_SOURCE 200809L
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#define MAX_SEQ_LEN 16
+#define VOCAB_SIZE 4
+#define A_TOKEN_IDS 0
+#define W_TOKEN_EMB 64
+#define A_LAYER_INPUT 80
+#define A_LOGITS 1024
+typedef struct { unsigned char *bump; int pos, rope_pos; } CKModel;
+typedef char block_q8_K[292];
+#define QK_K 256
+static int heads, softcaps, decoded;
+static int cancel_at_pos;
+static CKModel *active_model;
+static int ck_model_cancel_requested(void) {
+    return cancel_at_pos && active_model->pos >= cancel_at_pos;
+}
+static int ck_env_truthy_or_qwen3vl_ocr_profile(const char *key) { return 0; }
+static void ck_debug_export_hidden(CKModel *model, int layer, const char *name,
+                                   const float *data, int count) {}
+static void gemv_q4_k_q8_k(float *out, const void *w, const void *x, int n, int k) {
+    ++heads;
+    out[0] = 42.0f;
+}
+static void gemma4_final_logit_softcap_forward(float *out, int t, int n, float cap) {
+    ++softcaps;
+    out[0] += 1.0f;
+}
+static void ck_decode(CKModel *model, int32_t token) {
+    ++decoded;
+    ++model->pos;
+    ++model->rope_pos;
+    *(float *)(model->bump + A_LOGITS) = (float)token;
+}
+''' + generated + r'''
+int main(void) {
+    _Alignas(float) unsigned char data[1200] = {0};
+    CKModel model = {.bump = data};
+    active_model = &model;
+    int32_t tokens[] = {1, 2, 3, 4, 5, 6};
+    float *logits = (float *)(data + A_LOGITS);
+    unsetenv("CK_STOP_OP");
+    unsetenv("CK_DEBUG_EXPORT_HIDDEN");
+    ck_prefill(&model, tokens, 6);
+    if (heads != 1 || softcaps != 1 || model.pos != 6 || model.rope_pos != 6 || *logits != 43) return 1;
+    ck_prefill(&model, tokens, 5);
+    if (heads != 1 || decoded != 1 || model.pos != 11 || model.rope_pos != 11 || *logits != 5) return 2;
+    model.pos = model.rope_pos = 0;
+    setenv("CK_DEBUG_EXPORT_HIDDEN", "1", 1);
+    ck_prefill(&model, tokens, 6);
+    if (heads != 4 || softcaps != 4 || model.pos != 6 || *logits != 43) return 3;
+    unsetenv("CK_DEBUG_EXPORT_HIDDEN");
+    model.pos = model.rope_pos = 0;
+    cancel_at_pos = 2;
+    ck_prefill(&model, tokens, 6);
+    if (heads != 4 || softcaps != 4 || model.pos != 2 || model.rope_pos != 2) return 4;
+    cancel_at_pos = 0;
+    ck_prefill(&model, tokens + 2, 4);
+    if (heads != 5 || softcaps != 5 || model.pos != 6 || *logits != 43) return 5;
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as temp:
+            c_path = Path(temp) / "terminal_readout.c"
+            binary = Path(temp) / "terminal_readout"
+            c_path.write_text(source)
+            subprocess.run([compiler, "-std=c11", str(c_path), "-lm", "-o", str(binary)],
+                           check=True, capture_output=True)
+            subprocess.run([str(binary)], check=True)
 
     def test_last_logits_legacy_provider_keeps_bounded_row_dispatch(self) -> None:
         op = {

@@ -1837,6 +1837,36 @@ def emit_prefill_op(
     return "\n".join(lines)
 
 
+def _discardable_last_readout_start(ops: List[Dict], config: Dict) -> Optional[int]:
+    """Recognize a terminal readout that writes only the public logits buffer."""
+    if config.get("logits_layout") != "last" or int(config.get("embed_dim") or 0) <= 0:
+        return None
+    heads = [idx for idx, op in enumerate(ops) if op.get("op") == "logits"]
+    if len(heads) != 1:
+        return None
+    start = heads[0]
+    head, *tail = ops[start:]
+    if any(op.get("section") != "footer" or op.get("layer") != -1 for op in ops[start:]):
+        return None
+    if (head.get("call_abi") or {}).get("last_token_dispatch") != "final_chunk_row_provider":
+        return None
+    linear = resolved_quantized_linear_emission(head)
+    if not linear or not linear.get("row_quantized_function"):
+        return None
+    outputs = [arg for arg in head.get("args", []) if str(arg.get("source", "")).startswith("output:")]
+    if len(outputs) != 1:
+        return None
+    output = outputs[0]
+    if (output.get("name"), output.get("buffer_ref"), output.get("expr")) != (
+        "C", "logits", "(float*)(model->bump + A_LOGITS)",
+    ):
+        return None
+    if tail and not (len(tail) == 1 and tail[0].get("op") == "final_logit_softcap"
+                     and tail[0].get("function") == "gemma4_final_logit_softcap_forward"):
+        return None
+    return start
+
+
 def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, dump: bool = False) -> str:
     """Emit the prefill function with all ops unrolled."""
     lines = []
@@ -1895,6 +1925,7 @@ def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, 
         and "mlp_gate_up" not in segment_preserving_ops
     )
     embed_scale_emitted = False
+    readout_start = None if dump else _discardable_last_readout_start(ops, config)
     prologue = """
 /* ============================================================================
  * PREFILL - Batched processing from IR Lower (prefill mode)
@@ -1957,6 +1988,9 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
         f"int debug_outproj_fp32 = debug_outproj_env ? (atoi(debug_outproj_env) != 0) : {debug_outproj_default};",
     )
     prologue = prologue.replace("CK_Q4_GATEUP_SWIGLU_X16_DEFAULT", str(q4_gateup_swiglu_x16_default))
+    if readout_start is not None:
+        prologue = prologue.replace("int prefill_start_pos) {",
+                                    "int prefill_start_pos, int publish_readout) {", 1)
     lines.append(prologue)
 
     terminal_rows = any(op.get("prefill_row_selection") for op in ops)
@@ -1982,6 +2016,9 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
     swiglu_q8k_fusion_call: Optional[str] = None
 
     for seq_idx, op in enumerate(ops):
+        if seq_idx == readout_start:
+            lines.append("    /* Internal chunks advance state without publishing logits. */")
+            lines.append('    if (publish_readout || stop_env || getenv("CK_DEBUG_EXPORT_HIDDEN")) {')
         if op.get("prefill_row_selection"):
             lines.append(_emit_terminal_row_selection(op))
         op_type_for_instance = str(op.get("op", ""))
@@ -2094,6 +2131,8 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
             )
         lines.append("")
 
+    if readout_start is not None:
+        lines.append("    }")
     if terminal_rows:
         lines.append("    num_tokens = prefill_original_num_tokens;")
     lines.append("    if (ck_model_cancel_requested()) return;")
@@ -2142,7 +2181,8 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
         lines.append("        if (chunk == 1 && consumed > 0) {")
         lines.append("            ck_decode(model, tokens[consumed]);")
     lines.append("        } else {")
-    lines.append("            ck_prefill_range(model, tokens + consumed, chunk, start_pos + consumed);")
+    publish_readout = ", consumed + chunk == num_tokens" if readout_start is not None else ""
+    lines.append(f"            ck_prefill_range(model, tokens + consumed, chunk, start_pos + consumed{publish_readout});")
     lines.append("        }")
     lines.append("        if (ck_model_cancel_requested()) return;")
     lines.append("        consumed += chunk;")
