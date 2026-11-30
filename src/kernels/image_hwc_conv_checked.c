@@ -30,8 +30,10 @@ enum { IMAGE_LANES = 16 };
 #define image_broadcast _mm512_set1_ps
 #define image_fma _mm512_fmadd_ps
 #define image_load _mm512_maskz_loadu_ps
+#define image_load_full _mm512_loadu_ps
+#define image_store_full _mm512_storeu_ps
 
-static inline void write16(float *dst, __m512 x, __mmask16 valid, int relu, int *bad)
+static inline image_vec finish_vec(image_vec x, image_mask valid, int relu, int *bad)
 {
     if (relu) {
         const __m512 mag = _mm512_castsi512_ps(_mm512_and_si512(
@@ -40,7 +42,12 @@ static inline void write16(float *dst, __m512 x, __mmask16 valid, int relu, int 
         x = _mm512_mask_mov_ps(x,_mm512_cmp_ps_mask(x,_mm512_setzero_ps(),_CMP_LT_OQ),
                                _mm512_set1_ps(-0.0f));
     }
-    _mm512_mask_storeu_ps(dst,valid,x);
+    return x;
+}
+
+static inline void write16(float *dst, image_vec x, image_mask valid, int relu, int *bad)
+{
+    _mm512_mask_storeu_ps(dst,valid,finish_vec(x,valid,relu,bad));
 }
 
 static inline __mmask16 lanes(size_t n)
@@ -53,6 +60,8 @@ typedef __m256i image_mask;
 enum { IMAGE_LANES = 8 };
 #define image_broadcast _mm256_set1_ps
 #define image_fma _mm256_fmadd_ps
+#define image_load_full _mm256_loadu_ps
+#define image_store_full _mm256_storeu_ps
 
 static inline image_mask lanes(size_t n)
 {
@@ -64,7 +73,7 @@ static inline image_vec image_load(image_mask mask, const float *src)
     return _mm256_maskload_ps(src,mask);
 }
 
-static inline void write16(float *dst, image_vec x, image_mask valid, int relu, int *bad)
+static inline image_vec finish_vec(image_vec x, image_mask valid, int relu, int *bad)
 {
     if (relu) {
         const __m256 mag = _mm256_andnot_ps(_mm256_set1_ps(-0.0f),x);
@@ -72,7 +81,12 @@ static inline void write16(float *dst, image_vec x, image_mask valid, int relu, 
         *bad |= _mm256_movemask_ps(_mm256_and_ps(nonfinite,_mm256_castsi256_ps(valid))) != 0;
         x = _mm256_blendv_ps(x,_mm256_set1_ps(-0.0f),_mm256_cmp_ps(x,_mm256_setzero_ps(),_CMP_LT_OQ));
     }
-    _mm256_maskstore_ps(dst,valid,x);
+    return x;
+}
+
+static inline void write16(float *dst, image_vec x, image_mask valid, int relu, int *bad)
+{
+    _mm256_maskstore_ps(dst,valid,finish_vec(x,valid,relu,bad));
 }
 #endif
 
@@ -114,6 +128,38 @@ static void pointwise(size_t begin, size_t end, void *context)
     if (bad) atomic_store_explicit(&a->failed,1,memory_order_relaxed);
 }
 
+#if defined(__AVX512F__) || (defined(__AVX2__) && defined(__FMA__))
+static inline image_vec spatial_row3(image_vec v, const float *in, const float *w,
+                                     size_t ic, size_t oc, int broadcast)
+{
+    for (size_t x=0; x<3; ++x) {
+        const float *src = in+x*ic;
+        const image_vec value = broadcast ? image_broadcast(*src) : image_load_full(src);
+        v = image_fma(value,image_load_full(w+x*oc),v);
+    }
+    return v;
+}
+
+static inline size_t spatial_interior3(const struct image_conv *a, const float *in, float *out,
+                                       int broadcast, int *bad)
+{
+    const size_t row = a->iw*a->ic;
+    const image_mask full = lanes(IMAGE_LANES);
+    size_t c = 0;
+    for (; a->oc-c >= IMAGE_LANES; c += IMAGE_LANES) {
+        const float *src = in+(broadcast ? 0 : c);
+        const float *w = a->weight+c;
+        image_vec v = image_load_full(a->bias+c);
+        // Keep bias-first, row-major tap order, with one FP32 FMA per tap.
+        v = spatial_row3(v,src,w,a->ic,a->oc,broadcast);
+        v = spatial_row3(v,src+row,w+3*a->oc,a->ic,a->oc,broadcast);
+        v = spatial_row3(v,src+2*row,w+6*a->oc,a->ic,a->oc,broadcast);
+        image_store_full(out+c,finish_vec(v,full,a->relu,bad));
+    }
+    return c;
+}
+#endif
+
 static void spatial(size_t begin, size_t end, void *context)
 {
     struct image_conv *a = context;
@@ -122,6 +168,13 @@ static void spatial(size_t begin, size_t end, void *context)
         const int y0=(int)(p/a->ow*a->sy)-(int)a->py, x0=(int)(p%a->ow*a->sx)-(int)a->px;
         size_t c = 0;
 #if defined(__AVX512F__) || (defined(__AVX2__) && defined(__FMA__))
+        if (a->kh==3 && a->kw==3 && a->oc>=IMAGE_LANES &&
+            y0>=0 && x0>=0 && (size_t)y0+2<a->ih && (size_t)x0+2<a->iw) {
+            const float *in = a->input+((size_t)y0*a->iw+(size_t)x0)*a->ic;
+            float *out = a->output+p*a->oc;
+            c = a->ic==1 ? spatial_interior3(a,in,out,1,&bad)
+                         : spatial_interior3(a,in,out,0,&bad);
+        }
         for (; c < a->oc; c += IMAGE_LANES) {
             const image_mask mask = lanes(a->oc-c);
             image_vec v = image_load(mask,a->bias+c);

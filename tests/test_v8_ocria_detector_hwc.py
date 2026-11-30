@@ -10,16 +10,22 @@ from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit
 
 
 class HWCDetectorTest(unittest.TestCase):
-    def test_generated_depthwise_relu_resize_concat(self):
-        h,w,c = 3,7,19
-        src = (np.arange(h*w*c).reshape(h,w,c)%17-8).astype(np.float32)*0.5
-        weights = (np.arange(9*c).reshape(9,c)%7-3).astype(np.float32)*0.25
-        weights[4,-1] = 0.75
+    def test_generated_spatial_relu_resize_concat(self):
+        for ic, stride, px in ((19, 1, 1), (1, 2, 0)):
+            with self.subTest(ic=ic, stride=stride, px=px):
+                self.check_spatial_graph(ic, stride, px)
+
+    def check_spatial_graph(self, ic, stride, px):
+        h,w,c = 5,7,19
+        oh, ow = (h-1)//stride + 1, (w+2*px-3)//stride + 1
+        src = (np.arange(h*w*ic).reshape(h,w,ic)%17-8).astype(np.float32)*0.5
+        weights = (np.arange(9*c).reshape(9,c)%7-3).astype(np.float32)
+        weights[4,0] = weights[4,-1] = 2
         bias = np.arange(c,dtype=np.float32)-8
-        p = h*w
+        p = oh*ow
         stored = {'weights':weights,'bias':bias}
         dec = {key: (list(value.shape),'F32') for key,value in stored.items()}
-        dims = {'pixels':[p,c],'conv':[p,c],'up':[4*p,c],'cat':[4*p,2*c],'out':[4*p,2*c]}
+        dims = {'pixels':[h*w,ic],'conv':[p,c],'up':[4*p,c],'cat':[4*p,2*c],'out':[4*p,2*c]}
         ops = []
 
         def op(kernel, key, inputs, sizes, **extent):
@@ -30,12 +36,12 @@ class HWCDetectorTest(unittest.TestCase):
             return node
 
         conv = op('image_conv_hwc_f32','conv',{'input':'external:pixels'},
-                  {'ih':h,'oh':h,'iw':w,'ow':w,'ic':c,'oc':c,'kh':3,'kw':3,'sy':1,'sx':1,
-                   'py':1,'px':1,'groups':c,'relu':1,'ni':p*c,'nw':9*c,'no':p*c},
-                  IH=h,IW=w,IC=c,OP=p,OC=c,WK=9)
+                  {'ih':h,'oh':oh,'iw':w,'ow':ow,'ic':ic,'oc':c,'kh':3,'kw':3,'sy':stride,'sx':stride,
+                   'py':1,'px':px,'groups':ic,'relu':1,'ni':h*w*ic,'nw':9*c,'no':p*c},
+                  IH=h,IW=w,IC=ic,OP=p,OC=c,WK=9)
         conv['weight_refs'] = {'weight':'weights','bias':'bias'}
         op('image_nearest2x_hwc_f32','up',{'input':'conv'},
-           {'h':h,'w':w,'c':c,'ni':p*c,'no':4*p*c},H=h,W=w,C=c,OP=4*p)
+           {'h':oh,'w':ow,'c':c,'ni':p*c,'no':4*p*c},H=oh,W=ow,C=c,OP=4*p)
         op('image_concat_hwc_f32','cat',{'left':'up','right':'up'},
            {'p':4*p,'l':c,'r':c,'oc':2*c,'nl':4*p*c,'nr':4*p*c,'no':8*p*c},P=4*p,L=c,R=c,O=2*c)
         n = 8*p*c
@@ -43,11 +49,11 @@ class HWCDetectorTest(unittest.TestCase):
                  {'left_elements':n,'right_elements':n,'output_elements':n,'elements':n},N=n)
         add['op'] = 'add_rows_checked'
         circuit = checked_circuit('checked_image_hwc',{x:{'shape':s} for x,s in dims.items()},ops)
-        padded = np.pad(src,((1,1),(1,1),(0,0)))
-        expected = np.broadcast_to(bias,(h,w,c)).copy()
+        padded = np.pad(src,((1,1),(px,px),(0,0)))
+        expected = np.broadcast_to(bias,(oh,ow,c)).copy()
         for y in range(3):
             for x in range(3):
-                expected += padded[y:y+h,x:x+w,:]*weights[y*3+x]
+                expected += padded[y:y+oh*stride:stride,x:x+ow*stride:stride,:]*weights[y*3+x]
         expected = np.where(expected < 0,-np.float32(0),expected)
         up = expected.repeat(2,axis=0).repeat(2,axis=1)
         targets = ['portable']
@@ -61,17 +67,18 @@ class HWCDetectorTest(unittest.TestCase):
             with self.subTest(isa=isa), tempfile.TemporaryDirectory() as temp:
                 fn, arena, view, _ = compile_checked_weight_graph(Path(temp),circuit,stored,dec,
                     target_isa=isa,c_standard='gnu11')
-                view('pixels')[:] = src.reshape(p,c)
+                view('pixels')[:] = src.reshape(h*w,ic)
                 self.assertEqual(fn(arena,len(arena)),0)
                 np.testing.assert_array_equal(view('conv').view(np.uint32),expected.reshape(p,c).view(np.uint32))
                 final = np.concatenate((up,up),axis=2).reshape(4*p,2*c)*2
                 np.testing.assert_array_equal(view('out').view(np.uint32),final.view(np.uint32))
-                view('pixels')[-1,-1] = np.inf
-                self.assertNotEqual(fn(arena,len(arena)),0)
-                np.testing.assert_array_equal(view('out').view(np.uint32),final.view(np.uint32))
-                view('pixels')[-1,-1] = np.finfo(np.float32).max
-                self.assertNotEqual(fn(arena,len(arena)),0)
-                np.testing.assert_array_equal(view('out').view(np.uint32),final.view(np.uint32))
+                interior = stride*w + (1+stride-px)
+                for channel in sorted({0,ic-1}):
+                    for value in (np.inf,np.finfo(np.float32).max):
+                        view('pixels')[interior,channel] = value
+                        self.assertNotEqual(fn(arena,len(arena)),0)
+                        np.testing.assert_array_equal(view('out').view(np.uint32),final.view(np.uint32))
+                        view('pixels')[interior,channel] = src.reshape(h*w,ic)[interior,channel]
 
 
 if __name__ == '__main__':
