@@ -261,5 +261,15 @@
       "next": "Pin and run a released full denoiser before connecting the encoders and readouts.",
       "source_sha256": "78d035b3c240cb22a60276b7505298fd02157787a4df51485e554a10ca424e89"
     }
+  ],
+  "Wan video": [
+    {
+      "path": "version/v8/scripts/build_wan_video_ingress_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "Generated C rearranges normalized BF16 video into spatial patches and performs the causal encoder input convolution.",
+      "next": "Connect the released Wan residual and downsampling stack and compare the full camera latent.",
+      "source_sha256": "4087abd0e26332d2750059da6d07a5c69e39ce16357be639722d70dcc22deada"
+    }
   ]
 }

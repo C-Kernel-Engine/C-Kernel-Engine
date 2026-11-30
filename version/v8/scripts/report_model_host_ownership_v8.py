@@ -20,6 +20,7 @@ GROUPS = {
     "flux": "FLUX 3 Action",
     "cosmos": "Cosmos 3 Edge",
     "flow_unipc": "Flow UniPC",
+    "wan_video": "Wan video",
     "audio_transformer": "Shared audio transformer", "whisper_audio": "Whisper",
     "clef_flash": "Clef", "cohere_transcribe": "Cohere Transcribe",
     "cohere_compass": "Cohere Compass", "gemma4": "Gemma 4",

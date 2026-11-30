@@ -1,0 +1,129 @@
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "bf16_utils.h"
+
+static int region_valid(const uint16_t *ptr, size_t elements)
+{
+    return ptr && (uintptr_t)ptr % _Alignof(uint16_t) == 0 &&
+           elements <= (UINTPTR_MAX - (uintptr_t)ptr) / sizeof(*ptr);
+}
+
+static int overlap(const uint16_t *a, size_t a_count, const uint16_t *b, size_t b_count)
+{
+    return (uintptr_t)a < (uintptr_t)b + b_count * sizeof(*b) &&
+           (uintptr_t)b < (uintptr_t)a + a_count * sizeof(*a);
+}
+
+static int all_finite(const uint16_t *ptr, size_t elements)
+{
+    for (size_t i = 0; i < elements; ++i)
+        if (!isfinite(bf16_to_float(ptr[i])))
+            return 0;
+    return 1;
+}
+
+static int extent_product(const size_t dims[], size_t n, size_t *count)
+{
+    *count = 1;
+    for (size_t i = 0; i < n; ++i) {
+        if (!dims[i] || dims[i] > 65536 || *count > SIZE_MAX / dims[i])
+            return 0;
+        *count *= dims[i];
+    }
+    return 1;
+}
+
+/* Move each patch's X and Y offsets into the channel axis, in that order. */
+int ck_video_space_to_depth_bf16_checked(
+    const uint16_t *input, size_t input_elements, uint16_t *output, size_t output_elements,
+    size_t channels, size_t frames, size_t height, size_t width, size_t patch)
+{
+    size_t elements;
+    const size_t dims[] = {channels, frames, height, width};
+    if (!extent_product(dims, 4, &elements) || !patch || height % patch || width % patch ||
+        input_elements < elements || output_elements < elements ||
+        !region_valid(input, elements) || !region_valid(output, elements) ||
+        overlap(input, elements, output, elements))
+        return -2;
+    if (!all_finite(input, elements))
+        return -3;
+
+    size_t index = 0;
+    for (size_t c = 0; c < channels; ++c)
+        for (size_t x = 0; x < patch; ++x)
+            for (size_t y = 0; y < patch; ++y)
+                for (size_t t = 0; t < frames; ++t)
+                    for (size_t h = y; h < height; h += patch)
+                        for (size_t w = x; w < width; w += patch)
+                            output[index++] = input[((c * frames + t) * height + h) * width + w];
+    return 0;
+}
+
+/* CTHW causal convolution with zero past and same spatial extent. */
+int ck_video_causal_conv3d_bf16_checked(
+    const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements,
+    const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements, size_t channels, size_t out_channels,
+    size_t frames, size_t height, size_t width, size_t kernel_t, size_t kernel_h, size_t kernel_w)
+{
+    size_t source_count, weight_count, output_count;
+    const size_t source_dims[] = {channels, frames, height, width};
+    const size_t weight_dims[] = {out_channels, channels, kernel_t, kernel_h, kernel_w};
+    const size_t output_dims[] = {out_channels, frames, height, width};
+    if (!extent_product(source_dims, 4, &source_count) || !extent_product(weight_dims, 5, &weight_count) ||
+        !extent_product(output_dims, 4, &output_count) || !(kernel_h & 1) || !(kernel_w & 1) ||
+        input_elements < source_count || weight_elements < weight_count || bias_elements < out_channels ||
+        output_elements < output_count || staged_elements < output_count)
+        return -2;
+
+    const uint16_t *p[] = {input, weight, bias, output, staged};
+    const size_t count[] = {source_count, weight_count, out_channels, output_count, output_count};
+    for (size_t i = 0; i < 5; ++i) {
+        if (!region_valid(p[i], count[i]))
+            return -2;
+        if (i >= 3)
+            for (size_t j = 0; j < i; ++j)
+                if (overlap(p[i], count[i], p[j], count[j]))
+                    return -2;
+    }
+    for (size_t i = 0; i < 3; ++i)
+        if (!all_finite(p[i], count[i]))
+            return -3;
+
+    size_t out = 0;
+    for (size_t oc = 0; oc < out_channels; ++oc) {
+        for (size_t t = 0; t < frames; ++t) {
+            for (size_t h = 0; h < height; ++h) {
+                for (size_t w = 0; w < width; ++w) {
+                    double sum = 0.0;
+                    for (size_t ic = 0; ic < channels; ++ic) {
+                        for (size_t kt = 0; kt < kernel_t; ++kt) {
+                            const size_t delay = kernel_t - 1 - kt;
+                            if (delay > t) continue;
+                            for (size_t kh = 0; kh < kernel_h; ++kh) {
+                                const int sh = (int)(h + kh) - (int)(kernel_h / 2);
+                                if (sh < 0 || (size_t)sh >= height) continue;
+                                for (size_t kw = 0; kw < kernel_w; ++kw) {
+                                    const int sw = (int)(w + kw) - (int)(kernel_w / 2);
+                                    if (sw < 0 || (size_t)sw >= width) continue;
+                                    const size_t xi = ((ic * frames + t - delay) * height + (size_t)sh) * width + (size_t)sw;
+                                    const size_t wi = (((oc * channels + ic) * kernel_t + kt) * kernel_h + kh) * kernel_w + kw;
+                                    sum += (double)bf16_to_float(input[xi]) * bf16_to_float(weight[wi]);
+                                }
+                            }
+                        }
+                    }
+                    const uint16_t value = float_to_bf16((float)(sum + bf16_to_float(bias[oc])));
+                    if (!isfinite(bf16_to_float(value)))
+                        return -3;
+                    staged[out++] = value;
+                }
+            }
+        }
+    }
+    memcpy(output, staged, output_count * sizeof(*output));
+    return 0;
+}

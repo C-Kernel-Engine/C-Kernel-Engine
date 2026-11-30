@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 657,
+      "total": 659,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -328,6 +328,8 @@
         "transpose_strided_checked": 1,
         "unweighted_rmsnorm": 1,
         "v_norm": 1,
+        "video_causal_conv3d_bf16_checked": 1,
+        "video_space_to_depth_bf16_checked": 1,
         "vision_patchify": 2,
         "widen_bf16_checked": 1,
         "window_qkv_split_bf16_checked": 1,
@@ -138420,6 +138422,485 @@
       },
       "name": "transpose_strided_f32_checked",
       "_source_file": "transpose_strided_f32_checked.json"
+    },
+    {
+      "id": "video_causal_conv3d_bf16_checked",
+      "op": "video_causal_conv3d_bf16_checked",
+      "operation_interface": "tensor.video_causal_conv3d_bf16_checked.v1",
+      "variant": "cthw_ordered_bf16",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "C",
+            "T",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "bf16",
+          "shape": [
+            "O",
+            "C",
+            "U",
+            "V",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "O"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "O",
+            "T",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "staged",
+          "dtype": "bf16",
+          "shape": [
+            "O*T*H*W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "2 * O * T * H * W",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "C",
+        "T",
+        "H",
+        "W",
+        "O",
+        "U",
+        "V",
+        "K"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_video_causal_conv3d_bf16_checked",
+        "c_declaration": "int ck_video_causal_conv3d_bf16_checked(const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements, uint16_t *staged, size_t staged_elements, size_t channels, size_t out_channels, size_t frames, size_t height, size_t width, size_t kernel_t, size_t kernel_h, size_t kernel_w);",
+        "sources": [
+          "src/kernels/video_conv_bf16_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "staged",
+            "source": "scratch:staged",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "staged_elements",
+            "source": "runtime:staged_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "out_channels",
+            "source": "runtime:out_channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "frames",
+            "source": "runtime:frames",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kernel_t",
+            "source": "runtime:kernel_t",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kernel_h",
+            "source": "runtime:kernel_h",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kernel_w",
+            "source": "runtime:kernel_w",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "C": "channels",
+          "T": "frames",
+          "H": "height",
+          "W": "width",
+          "O": "out_channels",
+          "U": "kernel_t",
+          "V": "kernel_h",
+          "K": "kernel_w"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "channels",
+              "frames",
+              "height",
+              "width"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_elements",
+            "rows": 1,
+            "width": "weight_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "out_channels",
+              "channels",
+              "kernel_t",
+              "kernel_h",
+              "kernel_w"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "bias_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "out_channels"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "out_channels",
+              "frames",
+              "height",
+              "width"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "staged",
+            "elements": "staged_elements",
+            "rows": 1,
+            "width": "staged_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "out_channels",
+              "frames",
+              "height",
+              "width"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_wan_video_ingress.py"
+        ]
+      },
+      "notes": "Zero past, symmetric odd spatial kernels, unit strides, channel-first video. FP64 ordered dot and bias, followed by a single FP32-to-BF16 RNE conversion.",
+      "name": "video_causal_conv3d_bf16_checked",
+      "_source_file": "video_causal_conv3d_bf16_checked.json"
+    },
+    {
+      "id": "video_space_to_depth_bf16_checked",
+      "op": "video_space_to_depth_bf16_checked",
+      "operation_interface": "tensor.video_space_to_depth_bf16_checked.v1",
+      "variant": "cthw_ordered_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "C",
+            "T",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "C*P*P",
+            "T",
+            "H/P",
+            "W/P"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "C",
+        "T",
+        "H",
+        "W",
+        "P"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_video_space_to_depth_bf16_checked",
+        "c_declaration": "int ck_video_space_to_depth_bf16_checked(const uint16_t *input, size_t input_elements, uint16_t *output, size_t output_elements, size_t channels, size_t frames, size_t height, size_t width, size_t patch);",
+        "sources": [
+          "src/kernels/video_conv_bf16_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "frames",
+            "source": "runtime:frames",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "patch",
+            "source": "runtime:patch",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "C": "channels",
+          "T": "frames",
+          "H": "height",
+          "W": "width",
+          "P": "patch"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "channels",
+              "frames",
+              "height",
+              "width"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "channels",
+              "frames",
+              "height",
+              "width"
+            ],
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_wan_video_ingress.py"
+        ]
+      },
+      "notes": "Full spatial patches. Store source channel, patch X, then patch Y in the packed channel index.",
+      "name": "video_space_to_depth_bf16_checked",
+      "_source_file": "video_space_to_depth_bf16_checked.json"
     },
     {
       "id": "vision_position_ids_2d_merge",
