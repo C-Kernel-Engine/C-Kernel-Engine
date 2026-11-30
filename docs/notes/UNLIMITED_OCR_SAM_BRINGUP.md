@@ -64,11 +64,101 @@ pack, relative terms, attention, and raster recovery. The packed
 queries and restored output agree bitwise with NumPy. Masking padded
 positions would change the answer in this fixture.
 
-The fixture starts with raster Q/K/V and synthetic zero padding after
-projection. The publisher instead pads hidden rows before biased
-Q/K/V projections. A real block must project those zero hidden rows
-(so the padded keys and values carry the projection bias) or prove
-an equivalent explicitly biased pad. Do not use zero-padded Q/K/V
-as a substitute. Next, compare those actual padded operands and the
-connected block-0 output, then connect patch projection, the remaining
-encoder and the decoder.
+The raster Q/K/V fixture uses synthetic zero padding after projection.
+The publisher instead pads hidden rows before its biased projection.
+All 2,304 values of the real block-0 bias are nonzero; zero-padding Q/K/V
+after projection is not equivalent.
+
+## Generated padded QKV projection
+
+A separate generated probe packs hidden rows before a checked BF16
+biased projection, using the portable ordered reduction. The portable
+fixture detects double rounding if bias is applied after the dot has
+already been stored as BF16. The pinned case uses block-0 weights and
+bias with synthetic 768-channel hidden rows. Its padded QKV rows equal
+the publisher bias bitwise, and all 18x2304 outputs match the PyTorch
+CPU comparator within the declared rtol 0.008 and atol 3e-5.
+
+Set `CK_SAM_QKV` to the 3,543,552 byte inclusive range
+5876231984-5879775535 of the same pinned shard to reproduce the
+optionally asset-backed test. The probe validates SHA-256 and reads
+bias then weight. The portable test has no checkpoint dependency.
+
+## Connected block-0 attention
+
+The generated SAM attention circuit starts with post-normalization
+raster rows, pads before the biased QKV projection, splits its packed
+output into window/head planes, applies relative-position attention,
+restores raster order, and runs the output projection. Restoring raster
+before the pointwise output projection avoids projecting discarded rows.
+The asset-free test checks the exact split planes and final BF16 values
+against NumPy, and verifies a rejected input leaves the prior final
+output unchanged.
+
+The pinned PyTorch 2.6.0 CPU math comparison uses the publisher's
+block-0 attention weights and synthetic post-normalization rows
+(9x15, padded to two 14x14 windows, 12 heads, head dimension 64).
+Max absolute error was 0.0078125 and RMSE was 2.947013e-5, below
+the exploratory caps 0.03125 and 0.00390625. This is neither a
+bitwise contract nor a full-resolution or image-driven model result.
+To reproduce with the existing QKV and relative-table assets, also set
+`CK_SAM_OUTPUT_PROJ` to inclusive shard bytes 5875050800-5876231983
+(bias followed by weight), then run
+`python -m pytest -q -s tests/test_v8_sam_connected_attention.py`.
+
+## Complete generated block 0
+
+The block circuit adds both LayerNorms, the attention residual,
+biased MLP projections with exact erf GELU, and the second residual
+using existing checked providers. Explicit BF16-to-FP32 and FP32-to-BF16
+operations surround the FP32 LayerNorm and GELU providers; storage policy
+is declared by the source manifest. The asset-free test exercises
+nonzero residual and MLP inputs and verifies that nonfinite input
+does not replace the previous final output.
+
+On the same synthetic 9x15 hidden grid with two 14x14 windows and the
+publisher's full block-0 weights, the generated block reaches max
+absolute error 0.015625 and RMSE 0.000364686 against PyTorch 2.6.0
+CPU, within exploratory block caps of 0.125 and 0.015625. This is
+a full block, not a full-resolution encoder comparison. Add
+`CK_SAM_MLP_NORM` with inclusive shard bytes 5879782448-5889233455
+to the other three pinned assets and run the same test command.
+
+## Document pixels through block 0
+
+The image circuit accepts prepared RGB8 HWC pixels. Generated C
+normalizes to BF16, packs raster patches in channel/row/column order,
+projects using the pinned 16x16 patch weights and bias, and adds the
+learned absolute position tensor in BF16 before invoking block 0.
+The oracle computes independently from its prepared pixels with
+PyTorch BF16 normalization, Conv2d (stride 16), position addition, and
+the block. Both resize lanes use Pillow bicubic: the CKE host assembles
+resize and center padding explicitly, while the oracle uses ImageOps.pad.
+This does not establish independent RGB decoding or resize-library parity.
+
+The test derives portrait receipt and landscape cheque inputs from the
+existing public synthetic fixtures by adding neutral margins. It does
+not generate or score document text. It checks RGB pixels and normalized
+patch samples exactly, then records max absolute error and RMSE at
+projection, position addition, and the complete block output. The
+asset-free generated test checks the same wiring at small geometry.
+For the full 1024x1024 case, add `CK_SAM_PATCH_POS` with inclusive
+bytes 6058716464-6066189103 (patch bias, patch weights, absolute
+positions) from the pinned shard to the other assets.
+
+Results on P3 with Pillow 13.0 and PyTorch 2.6.0 CPU, seeded fixtures
+as described above. Each lane processed the full 1024x1024 image and
+64x64 patch grid. RGB and BF16 patch operands were bitwise equal.
+
+| Synthetic input | Projection max / RMSE | After position max / RMSE | Block 0 max / RMSE |
+| --- | ---: | ---: | ---: |
+| Portrait receipt | 0.00390625 / 3.76429e-6 | 0.0078125 / 5.22715e-6 | 0.0625 / 2.71212e-4 |
+| Landscape cheque | 0.0078125 / 1.41160e-5 | 0.015625 / 1.61824e-5 | 0.0625 / 5.97385e-4 |
+
+Both cases met the exploratory max/RMSE caps (0.03125 / 0.00390625
+for projection and position addition, 0.25 / 0.03125 for block 0).
+These are image-fed block-level results, not full encoder certification.
+
+Next: repeat the image-fed check through a complete SAM encoder,
+including global attention and the convolutional neck. CLIP, projector,
+decoder, scoring, and serving are separate remaining gates.

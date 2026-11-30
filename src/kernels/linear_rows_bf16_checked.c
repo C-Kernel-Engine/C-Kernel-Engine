@@ -29,9 +29,10 @@ static int overlap(const uint16_t *a, size_t a_count,
 
 /* Portable reference projection. Products and the ascending reduction
  * stay FP64. A FP32 intermediate is rounded to BF16 RNE on publication. */
-int ck_linear_rows_bf16_checked(
+static int linear_rows_bf16_checked(
     const uint16_t *input, size_t input_elements,
     const uint16_t *weight, size_t weight_elements,
+    const uint16_t *bias, size_t bias_elements,
     uint16_t *output, size_t output_elements,
     uint16_t *staged, size_t staged_elements,
     size_t rows, size_t input_width, size_t output_width)
@@ -43,7 +44,8 @@ int ck_linear_rows_bf16_checked(
     const size_t w_count = output_width * input_width;
     const size_t out_count = rows * output_width;
     if (input_elements < in_count || weight_elements < w_count ||
-        output_elements < out_count || staged_elements < out_count) return -2;
+        output_elements < out_count || staged_elements < out_count ||
+        (bias && bias_elements < output_width)) return -2;
     if (!region_valid(input, input_elements) || !region_valid(weight, weight_elements) ||
         !region_valid(output, output_elements) || !region_valid(staged, staged_elements) ||
         overlap(output, output_elements, input, input_elements) ||
@@ -51,6 +53,13 @@ int ck_linear_rows_bf16_checked(
         overlap(output, output_elements, staged, staged_elements) ||
         overlap(staged, staged_elements, input, input_elements) ||
         overlap(staged, staged_elements, weight, weight_elements)) return -1;
+    if (bias) {
+        if (!region_valid(bias, bias_elements) ||
+            overlap(output, output_elements, bias, bias_elements) ||
+            overlap(staged, staged_elements, bias, bias_elements)) return -1;
+        for (size_t o = 0; o < output_width; ++o)
+            if (!isfinite(bf16_to_float(bias[o]))) return -1;
+    }
     for (size_t i = 0; i < in_count; ++i)
         if (!isfinite(bf16_to_float(input[i]))) return -1;
     for (size_t i = 0; i < w_count; ++i)
@@ -65,6 +74,7 @@ int ck_linear_rows_bf16_checked(
                 volatile double product = (double)bf16_to_float(src[k]) * bf16_to_float(w[k]);
                 sum += product;
             }
+            if (bias) sum += bf16_to_float(bias[o]);
             const uint16_t b = float_to_bf16((float)sum);
             if (!isfinite(bf16_to_float(b))) return -1;
             staged[r * output_width + o] = b;
@@ -72,6 +82,32 @@ int ck_linear_rows_bf16_checked(
     }
     for (size_t i = 0; i < out_count; ++i) output[i] = staged[i];
     return 0;
+}
+
+int ck_linear_rows_bf16_checked(
+    const uint16_t *input, size_t input_elements,
+    const uint16_t *weight, size_t weight_elements,
+    uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements,
+    size_t rows, size_t input_width, size_t output_width)
+{
+    return linear_rows_bf16_checked(input, input_elements, weight, weight_elements,
+                                    NULL, 0, output, output_elements, staged, staged_elements,
+                                    rows, input_width, output_width);
+}
+
+int ck_linear_rows_bias_bf16_checked(
+    const uint16_t *input, size_t input_elements,
+    const uint16_t *weight, size_t weight_elements,
+    const uint16_t *bias, size_t bias_elements,
+    uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements,
+    size_t rows, size_t input_width, size_t output_width)
+{
+    if (!bias) return -1;
+    return linear_rows_bf16_checked(input, input_elements, weight, weight_elements,
+                                    bias, bias_elements, output, output_elements, staged, staged_elements,
+                                    rows, input_width, output_width);
 }
 
 typedef void (*ck_dgemm_fn)(const char *, const char *, const int *, const int *, const int *,
