@@ -2491,6 +2491,16 @@ TEST_SUITES = {
         "parity",
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
     ),
+    "v8_image_plane_ops_checked": TestSuite(
+        "Checked Image Plane Providers",
+        "inference", ROOT / "tests" / "test_v8_ocria_generated_detector.py",
+        unittest_targets=("tests.test_v8_ocria_generated_detector", "tests.test_v8_ocria_generated_latin"),
+    ),
+    "v8_pointwise_conv_schedule": TestSuite(
+        "Pointwise Conv Geometry and Thread Schedule",
+        "kernels", ROOT / "tests" / "test_v8_pointwise_conv_schedule.py",
+        unittest_targets=("tests.test_v8_pointwise_conv_schedule",),
+    ),
     "vision_encoder_resize_manifest_contract": TestSuite(
         "Vision Encoder Resize Manifest Capacity",
         "parity",
