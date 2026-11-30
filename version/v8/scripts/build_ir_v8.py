@@ -5528,6 +5528,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "attention_cross_token_major_checked": "attention_cross_token_major_checked",
     "linear_rows_bf16_checked": "linear_rows_bf16_checked",
     "gather_rows_bf16_checked": "gather_rows_bf16_checked",
+    "relative_position_terms_bf16_checked": "relative_position_terms_bf16_checked",
     "rmsnorm_rows_bf16_checked": "rmsnorm_rows_bf16_checked",
     "adaptive_rmsnorm_rows_bf16_checked": "adaptive_rmsnorm_rows_bf16_checked",
     "add_bf16_checked": "add_bf16_checked",
