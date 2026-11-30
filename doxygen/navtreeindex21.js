@@ -1,5 +1,8 @@
 var NAVTREEINDEX21 =
 {
+"rope__kernels_8c.html#ab189039b2b462896a7405a2a7be18024":[2,0,1,1,161,87],
+"rope__kernels_8c.html#ab18e790573adee17cd2cd875fda67a80":[2,0,1,1,161,8],
+"rope__kernels_8c.html#ab4e622d1413541185685c8dcba133c0e":[2,0,1,1,161,83],
 "rope__kernels_8c.html#ab66e6c6043dbad289134b335254c86c0":[2,0,1,1,161,41],
 "rope__kernels_8c.html#ab7badc49679f0bc8ee9fb2ea436278da":[2,0,1,1,161,73],
 "rope__kernels_8c.html#ab8364ed2b48ccd9e11d533165303c0df":[2,0,1,1,161,54],
@@ -246,8 +249,5 @@ var NAVTREEINDEX21 =
 "structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0":[1,0,33,2],
 "structCKBPEConfig.html":[1,0,34],
 "structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5":[1,0,34,2],
-"structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c":[1,0,34,4],
-"structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c":[1,0,34,3],
-"structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238":[1,0,34,0],
-"structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5":[1,0,34,1]
+"structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c":[1,0,34,4]
 };
