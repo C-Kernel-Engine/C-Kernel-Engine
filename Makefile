@@ -7025,9 +7025,15 @@ test-v8-kernel-allocations:
 	@$(PYTHON) version/v8/scripts/audit_kernel_allocations_v8.py --json > $(V8_KERNEL_ALLOCATION_AUDIT_REPORT)
 	@$(PYTHON) version/v8/scripts/audit_kernel_allocations_v8.py --check
 
-v8-kernel-registry-freshness:
+.PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry
+v8-regenerate-provider-inventories: v8-regenerate-kernel-registry
+	@$(PYTHON) version/v8/scripts/build_training_capability_ledger_v8.py
+
+v8-regenerate-kernel-registry:
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'version/v8/scripts'); import ck_run_v8; ck_run_v8.step_regenerate_kernel_registry(force=True)"
 	@$(PYTHON) version/v8/scripts/generate_kernel_dispatch_policy_v8.py
+
+v8-kernel-registry-freshness: v8-regenerate-kernel-registry
 	@git diff --exit-code -- version/v8/kernel_maps/KERNEL_REGISTRY.json || { \
 		echo "FAIL: KERNEL_REGISTRY.json is stale; regenerate via ck_run_v8.step_regenerate_kernel_registry"; \
 		exit 1; \
