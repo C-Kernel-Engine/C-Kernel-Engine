@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 629,
+      "total": 630,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -230,6 +230,7 @@
         "recurrent_split_conv_qkv": 2,
         "recurrent_split_qkv": 1,
         "recurrent_split_qkv_backward": 1,
+        "relative_position_terms_bf16_checked": 1,
         "relu2": 2,
         "relu2_bf16_checked": 1,
         "repetition_penalty_last_row_checked": 1,
@@ -104493,6 +104494,218 @@
       "notes": "Explicit split kernel for recurrent packed QKV rows.",
       "name": "recurrent_split_qkv_forward",
       "_source_file": "recurrent_split_qkv_forward.json"
+    },
+    {
+      "id": "relative_position_terms_bf16_checked",
+      "op": "relative_position_terms_bf16_checked",
+      "operation_interface": "vision.relative_position_terms.bf16.checked.v1",
+      "variant": "fixed_equal_grid_scalar_fp64_sum_fp32_then_bf16_rne",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "height_table",
+          "dtype": "bf16",
+          "shape": [
+            "RH",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "width_table",
+          "dtype": "bf16",
+          "shape": [
+            "RW",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "terms",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "D",
+        "RH",
+        "RW",
+        "A"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_relative_position_terms_bf16_checked",
+        "sources": [
+          "src/kernels/relative_position_terms_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_relative_position_terms_bf16_checked(const uint16_t *query, const uint16_t *height_table, const uint16_t *width_table, uint16_t *terms, size_t query_elements, size_t height_elements, size_t width_elements, size_t term_elements, size_t planes, size_t height, size_t width, size_t channels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "height_table",
+            "source": "weight:height_table",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:height_table"
+            ]
+          },
+          {
+            "name": "width_table",
+            "source": "weight:width_table",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:width_table"
+            ]
+          },
+          {
+            "name": "terms",
+            "source": "output:terms",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:terms"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height_elements",
+            "source": "runtime:height_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width_elements",
+            "source": "runtime:width_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "term_elements",
+            "source": "runtime:term_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "planes",
+            "source": "runtime:planes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "D": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": 1,
+            "width": "query_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "height_table",
+            "elements": "height_elements",
+            "rows": 1,
+            "width": "height_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "width_table",
+            "elements": "width_elements",
+            "rows": 1,
+            "width": "width_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "terms",
+            "elements": "term_elements",
+            "rows": 1,
+            "width": "term_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_relative_position_terms.py"
+        ]
+      },
+      "notes": "R=planes*H*W (plane, query_y, query_x), RH=2*H-1, RW=2*W-1, A=H+W. Terms are separate per-key height and width query dots in BF16 storage; the consumer supplies addition, masking and attention. Requires equal query/key grid and pre-sized tables; no interpolation. Nonfinite inputs and output aliasing reject before writes.",
+      "name": "relative_position_terms_bf16_checked",
+      "_source_file": "relative_position_terms_bf16_checked.json"
     },
     {
       "id": "relu2_backward_f32",
