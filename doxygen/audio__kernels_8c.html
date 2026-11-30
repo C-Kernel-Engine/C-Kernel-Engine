@@ -4426,9 +4426,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1593</span>    <span class="keywordtype">int</span> index = begin;</div>
 <div class="line"><span class="lineno"> 1594</span>    <span class="keywordflow">while</span> (index &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) {</div>
 <div class="line"><span class="lineno"> 1595</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> output_channel = index / outputs_per_channel;</div>
-<div class="line"><span class="lineno"> 1596</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> spatial = index - output_channel * outputs_per_channel;</div>
-<div class="line"><span class="lineno"> 1597</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> output_y = spatial / args-&gt;output_width;</div>
-<div class="line"><span class="lineno"> 1598</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> output_x = spatial - output_y * args-&gt;output_width;</div>
+<div class="line"><span class="lineno"> 1596</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_function" href="image__hwc__conv__checked_8c.html#a9c425fcd13c3cbd041f28aa0d7cc02fd">spatial</a> = index - output_channel * outputs_per_channel;</div>
+<div class="line"><span class="lineno"> 1597</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> output_y = <a class="code hl_function" href="image__hwc__conv__checked_8c.html#a9c425fcd13c3cbd041f28aa0d7cc02fd">spatial</a> / args-&gt;output_width;</div>
+<div class="line"><span class="lineno"> 1598</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> output_x = <a class="code hl_function" href="image__hwc__conv__checked_8c.html#a9c425fcd13c3cbd041f28aa0d7cc02fd">spatial</a> - output_y * args-&gt;output_width;</div>
 <div class="line"><span class="lineno"> 1599</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> group = output_channel / output_channels_per_group;</div>
 <div class="line"><span class="lineno"> 1600</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> input_channel_begin = group * input_channels_per_group;</div>
 <div class="line"><span class="lineno"> 1601</span><span class="preprocessor">#if defined(__AVX2__) &amp;&amp; defined(__FMA__)</span></div>
@@ -4512,8 +4512,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1679</span>        ++index;</div>
 <div class="line"><span class="lineno"> 1680</span>    }</div>
 <div class="line"><span class="lineno"> 1681</span>}</div>
+<div class="ttc" id="aimage__hwc__conv__checked_8c_html_a9c425fcd13c3cbd041f28aa0d7cc02fd"><div class="ttname"><a href="image__hwc__conv__checked_8c.html#a9c425fcd13c3cbd041f28aa0d7cc02fd">spatial</a></div><div class="ttdeci">static void spatial(size_t begin, size_t end, void *context)</div><div class="ttdef"><b>Definition</b> <a href="image__hwc__conv__checked_8c_source.html#l00117">image_hwc_conv_checked.c:117</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
+<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, and <a class="el" href="image__hwc__conv__checked_8c_source.html#l00117">spatial()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l01683">audio_conv2d_whc_grouped_f32()</a>.</p>
 

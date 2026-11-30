@@ -5,6 +5,7 @@ var linear__rows__bf16__checked_8c =
     [ "ck_dgemm_fn", "linear__rows__bf16__checked_8c.html#a8aebbad2a07c3d101b7654080ba59327", null ],
     [ "bind_bf16_gemm", "linear__rows__bf16__checked_8c.html#adfe4fbbac62977abbbeebf4476579bb1", null ],
     [ "bind_dgemm", "linear__rows__bf16__checked_8c.html#a647dd98e86d260a01f620d31e2b046db", null ],
+    [ "ck_indexed_linear_rows_bf16_checked", "linear__rows__bf16__checked_8c.html#a64d5277d140c1d1c599f90bc8c0d84b8", null ],
     [ "ck_linear_rows_bf16_blas_checked", "linear__rows__bf16__checked_8c.html#a7c7946f7f5bc18d3e9d9d643edcd7e20", null ],
     [ "ck_linear_rows_bf16_cblas_checked", "linear__rows__bf16__checked_8c.html#aa525aa58baab36911217e27b5e69ee90", null ],
     [ "ck_linear_rows_bf16_checked", "linear__rows__bf16__checked_8c.html#aa859d5718cd35edd7b2c60811f7391dc", null ],

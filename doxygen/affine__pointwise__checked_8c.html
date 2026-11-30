@@ -205,31 +205,41 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00307">307</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  310</span>{</div>
-<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>,n) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>,n) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,n) ||</div>
-<div class="line"><span class="lineno">  312</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>,n,output,n) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>,n,output,n) ||</div>
-<div class="line"><span class="lineno">  313</span>        !isfinite(left_ratio) || !isfinite(right_ratio) || left_ratio &lt;= 0 || right_ratio &lt;= 0 ||</div>
-<div class="line"><span class="lineno">  314</span>        left_ratio &gt; FLT_MAX/1024 || right_ratio &gt; FLT_MAX/1024 ||</div>
-<div class="line"><span class="lineno">  315</span>        left_zero &gt; 255 || right_zero &gt; 255 || output_zero &gt; 255)</div>
-<div class="line"><span class="lineno">  316</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  317</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  318</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
-<div class="line"><span class="lineno">  319</span>    <span class="keywordflow">for</span> (; n-i &gt;= 16; i += 16) {</div>
-<div class="line"><span class="lineno">  320</span>        <span class="keyword">const</span> __m512i a = _mm512_cvtepu8_epi32(_mm_loadu_si128((<span class="keyword">const</span> __m128i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>+i)));</div>
-<div class="line"><span class="lineno">  321</span>        <span class="keyword">const</span> __m512i b = _mm512_cvtepu8_epi32(_mm_loadu_si128((<span class="keyword">const</span> __m128i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>+i)));</div>
-<div class="line"><span class="lineno">  322</span>        <span class="keyword">const</span> __m512 l = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(a,_mm512_set1_epi32((<span class="keywordtype">int</span>)left_zero))),</div>
-<div class="line"><span class="lineno">  323</span>                                     _mm512_set1_ps(left_ratio));</div>
-<div class="line"><span class="lineno">  324</span>        <span class="keyword">const</span> __m512 r = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(b,_mm512_set1_epi32((<span class="keywordtype">int</span>)right_zero))),</div>
-<div class="line"><span class="lineno">  325</span>                                     _mm512_set1_ps(right_ratio));</div>
-<div class="line"><span class="lineno">  326</span>        store_u8(output+i,_mm512_add_ps(l,r),(<span class="keywordtype">int</span>)output_zero,16);</div>
-<div class="line"><span class="lineno">  327</span>    }</div>
-<div class="line"><span class="lineno">  328</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  329</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i)</div>
-<div class="line"><span class="lineno">  330</span>        output[i] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>((<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>[i]-(<span class="keywordtype">int</span>)left_zero)*left_ratio+</div>
-<div class="line"><span class="lineno">  331</span>                               (<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>[i]-(<span class="keywordtype">int</span>)right_zero)*right_ratio,(<span class="keywordtype">int</span>)output_zero);</div>
-<div class="line"><span class="lineno">  332</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  333</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00388">388</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  391</span>{</div>
+<div class="line"><span class="lineno">  392</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>,n) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>,n) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,n) ||</div>
+<div class="line"><span class="lineno">  393</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>,n,output,n) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>,n,output,n) ||</div>
+<div class="line"><span class="lineno">  394</span>        !isfinite(left_ratio) || !isfinite(right_ratio) || left_ratio &lt;= 0 || right_ratio &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  395</span>        left_ratio &gt; FLT_MAX/1024 || right_ratio &gt; FLT_MAX/1024 ||</div>
+<div class="line"><span class="lineno">  396</span>        left_zero &gt; 255 || right_zero &gt; 255 || output_zero &gt; 255)</div>
+<div class="line"><span class="lineno">  397</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  398</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  399</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
+<div class="line"><span class="lineno">  400</span>    <span class="keywordflow">for</span> (; n-i &gt;= 16; i += 16) {</div>
+<div class="line"><span class="lineno">  401</span>        <span class="keyword">const</span> __m512i a = _mm512_cvtepu8_epi32(_mm_loadu_si128((<span class="keyword">const</span> __m128i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>+i)));</div>
+<div class="line"><span class="lineno">  402</span>        <span class="keyword">const</span> __m512i b = _mm512_cvtepu8_epi32(_mm_loadu_si128((<span class="keyword">const</span> __m128i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>+i)));</div>
+<div class="line"><span class="lineno">  403</span>        <span class="keyword">const</span> __m512 l = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(a,_mm512_set1_epi32((<span class="keywordtype">int</span>)left_zero))),</div>
+<div class="line"><span class="lineno">  404</span>                                     _mm512_set1_ps(left_ratio));</div>
+<div class="line"><span class="lineno">  405</span>        <span class="keyword">const</span> __m512 r = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(b,_mm512_set1_epi32((<span class="keywordtype">int</span>)right_zero))),</div>
+<div class="line"><span class="lineno">  406</span>                                     _mm512_set1_ps(right_ratio));</div>
+<div class="line"><span class="lineno">  407</span>        store_u8(output+i,_mm512_add_ps(l,r),(<span class="keywordtype">int</span>)output_zero,16);</div>
+<div class="line"><span class="lineno">  408</span>    }</div>
+<div class="line"><span class="lineno">  409</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">  410</span>    <span class="keywordflow">for</span> (; n-i&gt;=8; i+=8) {</div>
+<div class="line"><span class="lineno">  411</span>        <span class="keyword">const</span> __m256i a=_mm256_cvtepu8_epi32(load_bytes8(<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>+i));</div>
+<div class="line"><span class="lineno">  412</span>        <span class="keyword">const</span> __m256i b=_mm256_cvtepu8_epi32(load_bytes8(<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>+i));</div>
+<div class="line"><span class="lineno">  413</span>        <span class="keyword">const</span> __m256 l=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_sub_epi32(a,_mm256_set1_epi32((<span class="keywordtype">int</span>)left_zero))),</div>
+<div class="line"><span class="lineno">  414</span>                                     _mm256_set1_ps(left_ratio));</div>
+<div class="line"><span class="lineno">  415</span>        <span class="keyword">const</span> __m256 r=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_sub_epi32(b,_mm256_set1_epi32((<span class="keywordtype">int</span>)right_zero))),</div>
+<div class="line"><span class="lineno">  416</span>                                     _mm256_set1_ps(right_ratio));</div>
+<div class="line"><span class="lineno">  417</span>        store_u8_256(output+i,_mm256_add_ps(l,r),(<span class="keywordtype">int</span>)output_zero,8);</div>
+<div class="line"><span class="lineno">  418</span>    }</div>
+<div class="line"><span class="lineno">  419</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  420</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i)</div>
+<div class="line"><span class="lineno">  421</span>        output[i] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>((<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>[i]-(<span class="keywordtype">int</span>)left_zero)*left_ratio+</div>
+<div class="line"><span class="lineno">  422</span>                               (<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>[i]-(<span class="keywordtype">int</span>)right_zero)*right_ratio,(<span class="keywordtype">int</span>)output_zero);</div>
+<div class="line"><span class="lineno">  423</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  424</span>}</div>
 <div class="ttc" id="aaffine__pointwise__checked_8c_html_a084cdb3577ae8f45e8c18bf9dfdeb950"><div class="ttname"><a href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a></div><div class="ttdeci">static int valid_region(const void *p, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00011">affine_pointwise_checked.c:11</a></div></div>
 <div class="ttc" id="aaffine__pointwise__checked_8c_html_a123d0108a84d9bfbe954606dcb79b5d4"><div class="ttname"><a href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a></div><div class="ttdeci">static int overlaps(const void *a, size_t an, const void *b, size_t bn)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00031">affine_pointwise_checked.c:31</a></div></div>
 <div class="ttc" id="aaffine__pointwise__checked_8c_html_ade829986682a2f2f1da1377c5dd47d60"><div class="ttname"><a href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a></div><div class="ttdeci">static uint8_t byte_round(float x, int zero)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00092">affine_pointwise_checked.c:92</a></div></div>
@@ -284,19 +294,19 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00335">335</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  337</span>{</div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">if</span> (!positions || positions &gt; (1u&lt;&lt;16) || !channels || channels &gt; 8192 ||</div>
-<div class="line"><span class="lineno">  339</span>        !isfinite(scale) || scale &lt;= 0 || scale &gt; FLT_MAX/255 || zero &gt; 255)</div>
-<div class="line"><span class="lineno">  340</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  341</span>    <span class="keywordflow">if</span> (n != positions*channels) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  342</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(input,n) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output,n) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(input,n,output,n*4))</div>
-<div class="line"><span class="lineno">  343</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  344</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c)</div>
-<div class="line"><span class="lineno">  345</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions; ++p)</div>
-<div class="line"><span class="lineno">  346</span>            output[c*positions+p] = (input[p*channels+c]-(<span class="keywordtype">int</span>)zero)*scale;</div>
-<div class="line"><span class="lineno">  347</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  348</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00426">426</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  428</span>{</div>
+<div class="line"><span class="lineno">  429</span>    <span class="keywordflow">if</span> (!positions || positions &gt; (1u&lt;&lt;16) || !channels || channels &gt; 8192 ||</div>
+<div class="line"><span class="lineno">  430</span>        !isfinite(scale) || scale &lt;= 0 || scale &gt; FLT_MAX/255 || zero &gt; 255)</div>
+<div class="line"><span class="lineno">  431</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  432</span>    <span class="keywordflow">if</span> (n != positions*channels) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  433</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(input,n) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output,n) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(input,n,output,n*4))</div>
+<div class="line"><span class="lineno">  434</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  435</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c)</div>
+<div class="line"><span class="lineno">  436</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions; ++p)</div>
+<div class="line"><span class="lineno">  437</span>            output[c*positions+p] = (input[p*channels+c]-(<span class="keywordtype">int</span>)zero)*scale;</div>
+<div class="line"><span class="lineno">  438</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  439</span>}</div>
 <div class="ttc" id="achecked__float__buffer_8h_html_ada07e31487d86edb37408386003ac841"><div class="ttname"><a href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a></div><div class="ttdeci">static int ck_checked_region(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00011">checked_float_buffer.h:11</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00011">valid_region()</a>.</p>
@@ -412,79 +422,79 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00189">189</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  195</span>{</div>
-<div class="line"><span class="lineno">  196</span>    <span class="keywordflow">if</span> (!channels || channels &gt; 8192 || channels % 4 || !outputs || outputs &gt; 8192 ||</div>
-<div class="line"><span class="lineno">  197</span>        !positions || positions &gt; (1u&lt;&lt;16) || blocks != (outputs + 15)/16 ||</div>
-<div class="line"><span class="lineno">  198</span>        input_elements != channels * positions || weight_bytes != blocks * channels * 16 ||</div>
-<div class="line"><span class="lineno">  199</span>        bias_elements != blocks * 16 || scale_elements != bias_elements ||</div>
-<div class="line"><span class="lineno">  200</span>        workspace_bytes != input_elements || output_elements != outputs * positions ||</div>
-<div class="line"><span class="lineno">  201</span>        !isfinite(input_scale) || input_scale &lt;= 0 || !isfinite(output_scale) ||</div>
-<div class="line"><span class="lineno">  202</span>        output_scale &lt;= 0 || output_scale &gt; FLT_MAX / 255.0f || input_zero &gt; 255 || output_zero &gt; 255 ||</div>
-<div class="line"><span class="lineno">  203</span>        !weights || !workspace || (uintptr_t)weights &gt; UINTPTR_MAX-weight_bytes ||</div>
-<div class="line"><span class="lineno">  204</span>        (uintptr_t)workspace &gt; UINTPTR_MAX-workspace_bytes ||</div>
-<div class="line"><span class="lineno">  205</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input,input_elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output,output_elements) ||</div>
-<div class="line"><span class="lineno">  206</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scales,scale_elements) ||</div>
-<div class="line"><span class="lineno">  207</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>((<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)corrected_bias,bias_elements) ||</div>
-<div class="line"><span class="lineno">  208</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input,input_elements))</div>
-<div class="line"><span class="lineno">  209</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  210</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *sources[] = {input, weights, corrected_bias, scales};</div>
-<div class="line"><span class="lineno">  211</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {input_elements*4, weight_bytes, bias_elements*4, scale_elements*4};</div>
-<div class="line"><span class="lineno">  212</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 4; ++i)</div>
-<div class="line"><span class="lineno">  213</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_elements*4,sources[i],sizes[i]) ||</div>
-<div class="line"><span class="lineno">  214</span>            <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(workspace,workspace_bytes,sources[i],sizes[i]))</div>
-<div class="line"><span class="lineno">  215</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  216</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(workspace,workspace_bytes,output,output_elements*4)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  217</span>    <span class="keyword">const</span> int64_t max_dot = (int64_t)channels * 255 * 128;</div>
-<div class="line"><span class="lineno">  218</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; bias_elements; ++i)</div>
-<div class="line"><span class="lineno">  219</span>        <span class="keywordflow">if</span> (!isfinite(scales[i]) || scales[i] &lt; 0 || scales[i] &gt; FLT_MAX / (<span class="keywordtype">float</span>)INT32_MAX ||</div>
-<div class="line"><span class="lineno">  220</span>            (i &lt; outputs &amp;&amp; scales[i] == 0) ||</div>
-<div class="line"><span class="lineno">  221</span>            (int64_t)corrected_bias[i] - max_dot &lt; INT32_MIN ||</div>
-<div class="line"><span class="lineno">  222</span>            (int64_t)corrected_bias[i] + max_dot &gt; INT32_MAX)</div>
-<div class="line"><span class="lineno">  223</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  224</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> iz = (int)input_zero, oz = (<span class="keywordtype">int</span>)output_zero;</div>
-<div class="line"><span class="lineno">  225</span>    <span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0;</div>
-<div class="line"><span class="lineno">  226</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
-<div class="line"><span class="lineno">  227</span>    <span class="keyword">const</span> __m512i lane = _mm512_setr_epi32(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15);</div>
-<div class="line"><span class="lineno">  228</span>    <span class="keyword">const</span> __m512 iscale = _mm512_set1_ps(input_scale);</div>
-<div class="line"><span class="lineno">  229</span>    <span class="keyword">const</span> __m512 ilo = _mm512_set1_ps((<span class="keywordtype">float</span>)-iz), ihi = _mm512_set1_ps((<span class="keywordtype">float</span>)(255-iz));</div>
-<div class="line"><span class="lineno">  230</span>    <span class="keyword">const</span> __m512i zp = _mm512_set1_epi32(iz);</div>
-<div class="line"><span class="lineno">  231</span>    <span class="keyword">const</span> __m512i istep = _mm512_mullo_epi32(lane, _mm512_set1_epi32((<span class="keywordtype">int</span>)channels));</div>
-<div class="line"><span class="lineno">  232</span>    <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = positions &amp; ~(size_t)15;</div>
-<div class="line"><span class="lineno">  233</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4) {</div>
-<div class="line"><span class="lineno">  234</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = input+k*positions;</div>
-<div class="line"><span class="lineno">  235</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>; p += 16) {</div>
-<div class="line"><span class="lineno">  236</span>            __m512i a = quant16(x+p, iscale, ilo, ihi, zp);</div>
-<div class="line"><span class="lineno">  237</span>            <span class="keyword">const</span> __m512i b = quant16(x+p+positions, iscale, ilo, ihi, zp);</div>
-<div class="line"><span class="lineno">  238</span>            <span class="keyword">const</span> __m512i c = quant16(x+p+2*positions, iscale, ilo, ihi, zp);</div>
-<div class="line"><span class="lineno">  239</span>            <span class="keyword">const</span> __m512i d = quant16(x+p+3*positions, iscale, ilo, ihi, zp);</div>
-<div class="line"><span class="lineno">  240</span>            a = _mm512_or_si512(a, _mm512_slli_epi32(b,8));</div>
-<div class="line"><span class="lineno">  241</span>            a = _mm512_or_si512(a, _mm512_slli_epi32(c,16));</div>
-<div class="line"><span class="lineno">  242</span>            a = _mm512_or_si512(a, _mm512_slli_epi32(d,24));</div>
-<div class="line"><span class="lineno">  243</span>            _mm512_i32scatter_epi32(workspace+p*channels+k, istep, a, 1);</div>
-<div class="line"><span class="lineno">  244</span>        }</div>
-<div class="line"><span class="lineno">  245</span>    }</div>
-<div class="line"><span class="lineno">  246</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  247</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; ++k)</div>
-<div class="line"><span class="lineno">  248</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>; p &lt; positions; ++p)</div>
-<div class="line"><span class="lineno">  249</span>            workspace[p*channels+k] = (uint8_t)(<a class="code hl_function" href="#aeb357393fc5fc77b7102a726d5aad913">nearest_even</a>(<a class="code hl_function" href="#abe13161c8f6ae0bce1ba216eb6485dde">centered</a>(input[k*positions+p]/input_scale,iz))+iz);</div>
-<div class="line"><span class="lineno">  250</span> </div>
-<div class="line"><span class="lineno">  251</span>    <span class="keyword">struct </span>pointwise_work work = {workspace, weights, corrected_bias, scales, output,</div>
-<div class="line"><span class="lineno">  252</span>                                  channels, outputs, positions, output_scale, oz, NULL};</div>
-<div class="line"><span class="lineno">  253</span>    <span class="keywordflow">if</span> (positions * channels &gt;= 4096)</div>
-<div class="line"><span class="lineno">  254</span>        <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(blocks, 1, <a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>, &amp;work);</div>
-<div class="line"><span class="lineno">  255</span>    <span class="keywordflow">else</span></div>
-<div class="line"><span class="lineno">  256</span>        <a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>(0, blocks, &amp;work);</div>
-<div class="line"><span class="lineno">  257</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  258</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00267">267</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  273</span>{</div>
+<div class="line"><span class="lineno">  274</span>    <span class="keywordflow">if</span> (!channels || channels &gt; 8192 || channels % 4 || !outputs || outputs &gt; 8192 ||</div>
+<div class="line"><span class="lineno">  275</span>        !positions || positions &gt; (1u&lt;&lt;16) || blocks != (outputs + 15)/16 ||</div>
+<div class="line"><span class="lineno">  276</span>        input_elements != channels * positions || weight_bytes != blocks * channels * 16 ||</div>
+<div class="line"><span class="lineno">  277</span>        bias_elements != blocks * 16 || scale_elements != bias_elements ||</div>
+<div class="line"><span class="lineno">  278</span>        workspace_bytes != input_elements || output_elements != outputs * positions ||</div>
+<div class="line"><span class="lineno">  279</span>        !isfinite(input_scale) || input_scale &lt;= 0 || !isfinite(output_scale) ||</div>
+<div class="line"><span class="lineno">  280</span>        output_scale &lt;= 0 || output_scale &gt; FLT_MAX / 255.0f || input_zero &gt; 255 || output_zero &gt; 255 ||</div>
+<div class="line"><span class="lineno">  281</span>        !weights || !workspace || (uintptr_t)weights &gt; UINTPTR_MAX-weight_bytes ||</div>
+<div class="line"><span class="lineno">  282</span>        (uintptr_t)workspace &gt; UINTPTR_MAX-workspace_bytes ||</div>
+<div class="line"><span class="lineno">  283</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input,input_elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output,output_elements) ||</div>
+<div class="line"><span class="lineno">  284</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scales,scale_elements) ||</div>
+<div class="line"><span class="lineno">  285</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>((<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)corrected_bias,bias_elements) ||</div>
+<div class="line"><span class="lineno">  286</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input,input_elements))</div>
+<div class="line"><span class="lineno">  287</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  288</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *sources[] = {input, weights, corrected_bias, scales};</div>
+<div class="line"><span class="lineno">  289</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {input_elements*4, weight_bytes, bias_elements*4, scale_elements*4};</div>
+<div class="line"><span class="lineno">  290</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 4; ++i)</div>
+<div class="line"><span class="lineno">  291</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_elements*4,sources[i],sizes[i]) ||</div>
+<div class="line"><span class="lineno">  292</span>            <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(workspace,workspace_bytes,sources[i],sizes[i]))</div>
+<div class="line"><span class="lineno">  293</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  294</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(workspace,workspace_bytes,output,output_elements*4)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  295</span>    <span class="keyword">const</span> int64_t max_dot = (int64_t)channels * 255 * 128;</div>
+<div class="line"><span class="lineno">  296</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; bias_elements; ++i)</div>
+<div class="line"><span class="lineno">  297</span>        <span class="keywordflow">if</span> (!isfinite(scales[i]) || scales[i] &lt; 0 || scales[i] &gt; FLT_MAX / (<span class="keywordtype">float</span>)INT32_MAX ||</div>
+<div class="line"><span class="lineno">  298</span>            (i &lt; outputs &amp;&amp; scales[i] == 0) ||</div>
+<div class="line"><span class="lineno">  299</span>            (int64_t)corrected_bias[i] - max_dot &lt; INT32_MIN ||</div>
+<div class="line"><span class="lineno">  300</span>            (int64_t)corrected_bias[i] + max_dot &gt; INT32_MAX)</div>
+<div class="line"><span class="lineno">  301</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  302</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> iz = (int)input_zero, oz = (<span class="keywordtype">int</span>)output_zero;</div>
+<div class="line"><span class="lineno">  303</span>    <span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0;</div>
+<div class="line"><span class="lineno">  304</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
+<div class="line"><span class="lineno">  305</span>    <span class="keyword">const</span> __m512i lane = _mm512_setr_epi32(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15);</div>
+<div class="line"><span class="lineno">  306</span>    <span class="keyword">const</span> __m512 iscale = _mm512_set1_ps(input_scale);</div>
+<div class="line"><span class="lineno">  307</span>    <span class="keyword">const</span> __m512 ilo = _mm512_set1_ps((<span class="keywordtype">float</span>)-iz), ihi = _mm512_set1_ps((<span class="keywordtype">float</span>)(255-iz));</div>
+<div class="line"><span class="lineno">  308</span>    <span class="keyword">const</span> __m512i zp = _mm512_set1_epi32(iz);</div>
+<div class="line"><span class="lineno">  309</span>    <span class="keyword">const</span> __m512i istep = _mm512_mullo_epi32(lane, _mm512_set1_epi32((<span class="keywordtype">int</span>)channels));</div>
+<div class="line"><span class="lineno">  310</span>    <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = positions &amp; ~(size_t)15;</div>
+<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4) {</div>
+<div class="line"><span class="lineno">  312</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = input+k*positions;</div>
+<div class="line"><span class="lineno">  313</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>; p += 16) {</div>
+<div class="line"><span class="lineno">  314</span>            __m512i a = quant16(x+p, iscale, ilo, ihi, zp);</div>
+<div class="line"><span class="lineno">  315</span>            <span class="keyword">const</span> __m512i b = quant16(x+p+positions, iscale, ilo, ihi, zp);</div>
+<div class="line"><span class="lineno">  316</span>            <span class="keyword">const</span> __m512i c = quant16(x+p+2*positions, iscale, ilo, ihi, zp);</div>
+<div class="line"><span class="lineno">  317</span>            <span class="keyword">const</span> __m512i d = quant16(x+p+3*positions, iscale, ilo, ihi, zp);</div>
+<div class="line"><span class="lineno">  318</span>            a = _mm512_or_si512(a, _mm512_slli_epi32(b,8));</div>
+<div class="line"><span class="lineno">  319</span>            a = _mm512_or_si512(a, _mm512_slli_epi32(c,16));</div>
+<div class="line"><span class="lineno">  320</span>            a = _mm512_or_si512(a, _mm512_slli_epi32(d,24));</div>
+<div class="line"><span class="lineno">  321</span>            _mm512_i32scatter_epi32(workspace+p*channels+k, istep, a, 1);</div>
+<div class="line"><span class="lineno">  322</span>        }</div>
+<div class="line"><span class="lineno">  323</span>    }</div>
+<div class="line"><span class="lineno">  324</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  325</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; ++k)</div>
+<div class="line"><span class="lineno">  326</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>; p &lt; positions; ++p)</div>
+<div class="line"><span class="lineno">  327</span>            workspace[p*channels+k] = (uint8_t)(<a class="code hl_function" href="#aeb357393fc5fc77b7102a726d5aad913">nearest_even</a>(<a class="code hl_function" href="#abe13161c8f6ae0bce1ba216eb6485dde">centered</a>(input[k*positions+p]/input_scale,iz))+iz);</div>
+<div class="line"><span class="lineno">  328</span> </div>
+<div class="line"><span class="lineno">  329</span>    <span class="keyword">struct </span>pointwise_work work = {workspace, weights, corrected_bias, scales, output,</div>
+<div class="line"><span class="lineno">  330</span>                                  channels, outputs, positions, output_scale, oz, NULL};</div>
+<div class="line"><span class="lineno">  331</span>    <span class="keywordflow">if</span> (positions * channels &gt;= 4096)</div>
+<div class="line"><span class="lineno">  332</span>        <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(blocks, 1, <a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>, &amp;work);</div>
+<div class="line"><span class="lineno">  333</span>    <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">  334</span>        <a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>(0, blocks, &amp;work);</div>
+<div class="line"><span class="lineno">  335</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  336</span>}</div>
 <div class="ttc" id="aaffine__pointwise__checked_8c_html_abe13161c8f6ae0bce1ba216eb6485dde"><div class="ttname"><a href="#abe13161c8f6ae0bce1ba216eb6485dde">centered</a></div><div class="ttdeci">static float centered(float value, int zero)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00025">affine_pointwise_checked.c:25</a></div></div>
-<div class="ttc" id="aaffine__pointwise__checked_8c_html_adc78cd6d5c673279e0dfe54a85b33eb9"><div class="ttname"><a href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a></div><div class="ttdeci">static void pointwise_range(size_t begin, size_t end, void *data)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00097">affine_pointwise_checked.c:97</a></div></div>
+<div class="ttc" id="aaffine__pointwise__checked_8c_html_adc78cd6d5c673279e0dfe54a85b33eb9"><div class="ttname"><a href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a></div><div class="ttdeci">static void pointwise_range(size_t begin, size_t end, void *data)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00169">affine_pointwise_checked.c:169</a></div></div>
 <div class="ttc" id="aaffine__pointwise__checked_8c_html_aeb357393fc5fc77b7102a726d5aad913"><div class="ttname"><a href="#aeb357393fc5fc77b7102a726d5aad913">nearest_even</a></div><div class="ttdeci">static int nearest_even(float x)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00016">affine_pointwise_checked.c:16</a></div></div>
 <div class="ttc" id="achecked__float__buffer_8h_html_a1b266161b71bde9ca8d45c2fb5ac889a"><div class="ttname"><a href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a></div><div class="ttdeci">static int ck_checked_finite(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00019">checked_float_buffer.h:19</a></div></div>
 <div class="ttc" id="achecked__parallel_8h_html_a7081faaa75564b9eb08d0e433cd84f9b"><div class="ttname"><a href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a></div><div class="ttdeci">static void ck_checked_parallel_for(size_t count, int grain, ck_checked_range_fn fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="checked__parallel_8h_source.html#l00024">checked_parallel.h:24</a></div></div>
 <div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00016">nearest_even()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00097">pointwise_range()</a>, and <a class="el" href="utf8_8c_source.html#l00214">start</a>.</p>
+<p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00016">nearest_even()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00169">pointwise_range()</a>, and <a class="el" href="utf8_8c_source.html#l00214">start</a>.</p>
 
 </div>
 </div>
@@ -572,33 +582,33 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00260">260</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  265</span>{</div>
-<div class="line"><span class="lineno">  266</span>    <span class="keywordflow">if</span> (!channels || channels &gt; 8192 || channels % 4 || !outputs || outputs &gt; 8192 ||</div>
-<div class="line"><span class="lineno">  267</span>        !positions || positions &gt; (1u&lt;&lt;16) || blocks != (outputs+15)/16 ||</div>
-<div class="line"><span class="lineno">  268</span>        input_bytes != positions*channels || weight_bytes != blocks*channels*16 ||</div>
-<div class="line"><span class="lineno">  269</span>        bias_elements != blocks*16 || scale_elements != bias_elements ||</div>
-<div class="line"><span class="lineno">  270</span>        output_bytes != positions*outputs || output_zero &gt; 255 ||</div>
-<div class="line"><span class="lineno">  271</span>        !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(input,input_bytes) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(weights,weight_bytes) ||</div>
-<div class="line"><span class="lineno">  272</span>        !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,output_bytes) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scales,scale_elements) ||</div>
-<div class="line"><span class="lineno">  273</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>((<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)bias,bias_elements) ||</div>
-<div class="line"><span class="lineno">  274</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,input,input_bytes) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,weights,weight_bytes) ||</div>
-<div class="line"><span class="lineno">  275</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,bias,bias_elements*4) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,scales,scale_elements*4))</div>
-<div class="line"><span class="lineno">  276</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  277</span>    <span class="keyword">const</span> int64_t max_dot = (int64_t)channels*255*128;</div>
-<div class="line"><span class="lineno">  278</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; bias_elements; ++i)</div>
-<div class="line"><span class="lineno">  279</span>        <span class="keywordflow">if</span> (!isfinite(scales[i]) || scales[i] &lt; 0 || scales[i] &gt; FLT_MAX/(<span class="keywordtype">float</span>)INT32_MAX ||</div>
-<div class="line"><span class="lineno">  280</span>            (i &lt; outputs &amp;&amp; scales[i] == 0) ||</div>
-<div class="line"><span class="lineno">  281</span>            (int64_t)bias[i]-max_dot &lt; INT32_MIN || (int64_t)bias[i]+max_dot &gt; INT32_MAX)</div>
-<div class="line"><span class="lineno">  282</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  283</span>    <span class="keyword">struct </span>pointwise_work work = {input,weights,bias,scales,NULL,channels,outputs,positions,0,</div>
-<div class="line"><span class="lineno">  284</span>                                  (int)output_zero,output};</div>
-<div class="line"><span class="lineno">  285</span>    <span class="keywordflow">if</span> (positions*channels &gt;= 4096) <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(blocks,1,<a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>,&amp;work);</div>
-<div class="line"><span class="lineno">  286</span>    <span class="keywordflow">else</span> <a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>(0,blocks,&amp;work);</div>
-<div class="line"><span class="lineno">  287</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  288</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00338">338</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  343</span>{</div>
+<div class="line"><span class="lineno">  344</span>    <span class="keywordflow">if</span> (!channels || channels &gt; 8192 || channels % 4 || !outputs || outputs &gt; 8192 ||</div>
+<div class="line"><span class="lineno">  345</span>        !positions || positions &gt; (1u&lt;&lt;16) || blocks != (outputs+15)/16 ||</div>
+<div class="line"><span class="lineno">  346</span>        input_bytes != positions*channels || weight_bytes != blocks*channels*16 ||</div>
+<div class="line"><span class="lineno">  347</span>        bias_elements != blocks*16 || scale_elements != bias_elements ||</div>
+<div class="line"><span class="lineno">  348</span>        output_bytes != positions*outputs || output_zero &gt; 255 ||</div>
+<div class="line"><span class="lineno">  349</span>        !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(input,input_bytes) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(weights,weight_bytes) ||</div>
+<div class="line"><span class="lineno">  350</span>        !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,output_bytes) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scales,scale_elements) ||</div>
+<div class="line"><span class="lineno">  351</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>((<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)bias,bias_elements) ||</div>
+<div class="line"><span class="lineno">  352</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,input,input_bytes) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,weights,weight_bytes) ||</div>
+<div class="line"><span class="lineno">  353</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,bias,bias_elements*4) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,output_bytes,scales,scale_elements*4))</div>
+<div class="line"><span class="lineno">  354</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  355</span>    <span class="keyword">const</span> int64_t max_dot = (int64_t)channels*255*128;</div>
+<div class="line"><span class="lineno">  356</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; bias_elements; ++i)</div>
+<div class="line"><span class="lineno">  357</span>        <span class="keywordflow">if</span> (!isfinite(scales[i]) || scales[i] &lt; 0 || scales[i] &gt; FLT_MAX/(<span class="keywordtype">float</span>)INT32_MAX ||</div>
+<div class="line"><span class="lineno">  358</span>            (i &lt; outputs &amp;&amp; scales[i] == 0) ||</div>
+<div class="line"><span class="lineno">  359</span>            (int64_t)bias[i]-max_dot &lt; INT32_MIN || (int64_t)bias[i]+max_dot &gt; INT32_MAX)</div>
+<div class="line"><span class="lineno">  360</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  361</span>    <span class="keyword">struct </span>pointwise_work work = {input,weights,bias,scales,NULL,channels,outputs,positions,0,</div>
+<div class="line"><span class="lineno">  362</span>                                  (int)output_zero,output};</div>
+<div class="line"><span class="lineno">  363</span>    <span class="keywordflow">if</span> (positions*channels &gt;= 4096) <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(blocks,1,<a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>,&amp;work);</div>
+<div class="line"><span class="lineno">  364</span>    <span class="keywordflow">else</span> <a class="code hl_function" href="#adc78cd6d5c673279e0dfe54a85b33eb9">pointwise_range</a>(0,blocks,&amp;work);</div>
+<div class="line"><span class="lineno">  365</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  366</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00097">pointwise_range()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00011">valid_region()</a>.</p>
+<p class="reference">References <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00169">pointwise_range()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00011">valid_region()</a>.</p>
 
 </div>
 </div>
@@ -636,22 +646,25 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00290">290</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  291</span>{</div>
-<div class="line"><span class="lineno">  292</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input,n) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,n) || !isfinite(scale) ||</div>
-<div class="line"><span class="lineno">  293</span>        scale &lt;= 0 || zero &gt; 255 || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(input,n*4,output,n) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input,n))</div>
-<div class="line"><span class="lineno">  294</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  295</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  296</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
-<div class="line"><span class="lineno">  297</span>    <span class="keywordflow">for</span> (; n-i &gt;= 16; i += 16) {</div>
-<div class="line"><span class="lineno">  298</span>        <span class="keyword">const</span> __m512i q = quant16(input+i,_mm512_set1_ps(scale),_mm512_set1_ps((<span class="keywordtype">float</span>)-(<span class="keywordtype">int</span>)zero),</div>
-<div class="line"><span class="lineno">  299</span>            _mm512_set1_ps((<span class="keywordtype">float</span>)(255-zero)),_mm512_set1_epi32((<span class="keywordtype">int</span>)zero));</div>
-<div class="line"><span class="lineno">  300</span>        _mm_storeu_si128((__m128i *)(<span class="keywordtype">void</span> *)(output+i),_mm512_cvtusepi32_epi8(q));</div>
-<div class="line"><span class="lineno">  301</span>    }</div>
-<div class="line"><span class="lineno">  302</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  303</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) output[i] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>(input[i]/scale,(<span class="keywordtype">int</span>)zero);</div>
-<div class="line"><span class="lineno">  304</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  305</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00368">368</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  369</span>{</div>
+<div class="line"><span class="lineno">  370</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input,n) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,n) || !isfinite(scale) ||</div>
+<div class="line"><span class="lineno">  371</span>        scale &lt;= 0 || zero &gt; 255 || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(input,n*4,output,n) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input,n))</div>
+<div class="line"><span class="lineno">  372</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  373</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  374</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
+<div class="line"><span class="lineno">  375</span>    <span class="keywordflow">for</span> (; n-i &gt;= 16; i += 16) {</div>
+<div class="line"><span class="lineno">  376</span>        <span class="keyword">const</span> __m512i q = quant16(input+i,_mm512_set1_ps(scale),_mm512_set1_ps((<span class="keywordtype">float</span>)-(<span class="keywordtype">int</span>)zero),</div>
+<div class="line"><span class="lineno">  377</span>            _mm512_set1_ps((<span class="keywordtype">float</span>)(255-zero)),_mm512_set1_epi32((<span class="keywordtype">int</span>)zero));</div>
+<div class="line"><span class="lineno">  378</span>        _mm_storeu_si128((__m128i *)(<span class="keywordtype">void</span> *)(output+i),_mm512_cvtusepi32_epi8(q));</div>
+<div class="line"><span class="lineno">  379</span>    }</div>
+<div class="line"><span class="lineno">  380</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">  381</span>    <span class="keywordflow">for</span> (; n-i &gt;= 8; i+=8)</div>
+<div class="line"><span class="lineno">  382</span>        store_u8_256(output+i,_mm256_div_ps(_mm256_loadu_ps(input+i),_mm256_set1_ps(scale)),(<span class="keywordtype">int</span>)zero,8);</div>
+<div class="line"><span class="lineno">  383</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  384</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) output[i] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>(input[i]/scale,(<span class="keywordtype">int</span>)zero);</div>
+<div class="line"><span class="lineno">  385</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  386</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00011">valid_region()</a>.</p>
 
@@ -776,34 +789,34 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00405">405</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  410</span>{</div>
-<div class="line"><span class="lineno">  411</span>    <span class="keywordflow">if</span> (!iw || iw&gt;4096 || !ih || ih&gt;4096 || !oc || oc&gt;8192 ||</div>
-<div class="line"><span class="lineno">  412</span>        (ic!=1 &amp;&amp; ic!=oc) || !kh || kh&gt;16 || !kw || kw&gt;16 || !sy || sy&gt;16 ||</div>
-<div class="line"><span class="lineno">  413</span>        !sx || sx&gt;16 || py&gt;16 || px&gt;16 || ih+2*py&lt;kh || iw+2*px&lt;kw ||</div>
-<div class="line"><span class="lineno">  414</span>        oh!=(ih+2*py-kh)/sy+1 || ow!=(iw+2*px-kw)/sx+1 || input_zero&gt;255 || output_zero&gt;255)</div>
-<div class="line"><span class="lineno">  415</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  416</span>    <span class="keywordflow">if</span> (iw*ih &gt; SIZE_MAX/ic || ow*oh &gt; SIZE_MAX/oc ||</div>
-<div class="line"><span class="lineno">  417</span>        ni != iw*ih*ic || nw != kh*kw*oc || ny != ow*oh*oc) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  418</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(input,ni) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(weights,nw) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,ny) ||</div>
-<div class="line"><span class="lineno">  419</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>((<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)bias,oc) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scales,oc) ||</div>
-<div class="line"><span class="lineno">  420</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,input,ni) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,weights,nw) ||</div>
-<div class="line"><span class="lineno">  421</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,bias,oc*4) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,scales,oc*4))</div>
-<div class="line"><span class="lineno">  422</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  423</span>    <span class="keyword">const</span> int64_t max_dot = (int64_t)kh*kw*255*128;</div>
-<div class="line"><span class="lineno">  424</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; oc; ++c)</div>
-<div class="line"><span class="lineno">  425</span>        <span class="keywordflow">if</span> (!isfinite(scales[c]) || scales[c]&lt;=0 || scales[c]&gt;FLT_MAX/(<span class="keywordtype">float</span>)INT32_MAX ||</div>
-<div class="line"><span class="lineno">  426</span>            (int64_t)bias[c]-max_dot&lt;INT32_MIN || (int64_t)bias[c]+max_dot&gt;INT32_MAX)</div>
-<div class="line"><span class="lineno">  427</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  428</span>    <span class="keyword">struct </span>spatial_work args = {input,weights,bias,scales,output,iw,ih,ic,ow,oc,kh,kw,sy,sx,py,px,</div>
-<div class="line"><span class="lineno">  429</span>                                (int)input_zero,(<span class="keywordtype">int</span>)output_zero};</div>
-<div class="line"><span class="lineno">  430</span>    <span class="keywordflow">if</span> (ny &gt;= 32768) <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(ow*oh,32,<a class="code hl_function" href="#a124472d96d4abe90250ad15bcc0bddbc">spatial_range</a>,&amp;args);</div>
-<div class="line"><span class="lineno">  431</span>    <span class="keywordflow">else</span> <a class="code hl_function" href="#a124472d96d4abe90250ad15bcc0bddbc">spatial_range</a>(0,ow*oh,&amp;args);</div>
-<div class="line"><span class="lineno">  432</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  433</span>}</div>
-<div class="ttc" id="aaffine__pointwise__checked_8c_html_a124472d96d4abe90250ad15bcc0bddbc"><div class="ttname"><a href="#a124472d96d4abe90250ad15bcc0bddbc">spatial_range</a></div><div class="ttdeci">static void spatial_range(size_t begin, size_t end, void *data)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00359">affine_pointwise_checked.c:359</a></div></div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00515">515</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  520</span>{</div>
+<div class="line"><span class="lineno">  521</span>    <span class="keywordflow">if</span> (!iw || iw&gt;4096 || !ih || ih&gt;4096 || !oc || oc&gt;8192 ||</div>
+<div class="line"><span class="lineno">  522</span>        (ic!=1 &amp;&amp; ic!=oc) || !kh || kh&gt;16 || !kw || kw&gt;16 || !sy || sy&gt;16 ||</div>
+<div class="line"><span class="lineno">  523</span>        !sx || sx&gt;16 || py&gt;16 || px&gt;16 || ih+2*py&lt;kh || iw+2*px&lt;kw ||</div>
+<div class="line"><span class="lineno">  524</span>        oh!=(ih+2*py-kh)/sy+1 || ow!=(iw+2*px-kw)/sx+1 || input_zero&gt;255 || output_zero&gt;255)</div>
+<div class="line"><span class="lineno">  525</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  526</span>    <span class="keywordflow">if</span> (iw*ih &gt; SIZE_MAX/ic || ow*oh &gt; SIZE_MAX/oc ||</div>
+<div class="line"><span class="lineno">  527</span>        ni != iw*ih*ic || nw != kh*kw*oc || ny != ow*oh*oc) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  528</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(input,ni) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(weights,nw) || !<a class="code hl_function" href="#a084cdb3577ae8f45e8c18bf9dfdeb950">valid_region</a>(output,ny) ||</div>
+<div class="line"><span class="lineno">  529</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>((<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)bias,oc) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scales,oc) ||</div>
+<div class="line"><span class="lineno">  530</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,input,ni) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,weights,nw) ||</div>
+<div class="line"><span class="lineno">  531</span>        <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,bias,oc*4) || <a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(output,ny,scales,oc*4))</div>
+<div class="line"><span class="lineno">  532</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  533</span>    <span class="keyword">const</span> int64_t max_dot = (int64_t)kh*kw*255*128;</div>
+<div class="line"><span class="lineno">  534</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; oc; ++c)</div>
+<div class="line"><span class="lineno">  535</span>        <span class="keywordflow">if</span> (!isfinite(scales[c]) || scales[c]&lt;=0 || scales[c]&gt;FLT_MAX/(<span class="keywordtype">float</span>)INT32_MAX ||</div>
+<div class="line"><span class="lineno">  536</span>            (int64_t)bias[c]-max_dot&lt;INT32_MIN || (int64_t)bias[c]+max_dot&gt;INT32_MAX)</div>
+<div class="line"><span class="lineno">  537</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  538</span>    <span class="keyword">struct </span>spatial_work args = {input,weights,bias,scales,output,iw,ih,ic,ow,oc,kh,kw,sy,sx,py,px,</div>
+<div class="line"><span class="lineno">  539</span>                                (int)input_zero,(<span class="keywordtype">int</span>)output_zero};</div>
+<div class="line"><span class="lineno">  540</span>    <span class="keywordflow">if</span> (ny &gt;= 32768) <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(ow*oh,32,<a class="code hl_function" href="#a124472d96d4abe90250ad15bcc0bddbc">spatial_range</a>,&amp;args);</div>
+<div class="line"><span class="lineno">  541</span>    <span class="keywordflow">else</span> <a class="code hl_function" href="#a124472d96d4abe90250ad15bcc0bddbc">spatial_range</a>(0,ow*oh,&amp;args);</div>
+<div class="line"><span class="lineno">  542</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  543</span>}</div>
+<div class="ttc" id="aaffine__pointwise__checked_8c_html_a124472d96d4abe90250ad15bcc0bddbc"><div class="ttname"><a href="#a124472d96d4abe90250ad15bcc0bddbc">spatial_range</a></div><div class="ttdeci">static void spatial_range(size_t begin, size_t end, void *data)</div><div class="ttdef"><b>Definition</b> <a href="affine__pointwise__checked_8c_source.html#l00450">affine_pointwise_checked.c:450</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00359">spatial_range()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00011">valid_region()</a>.</p>
+<p class="reference">References <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00031">overlaps()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00450">spatial_range()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00011">valid_region()</a>.</p>
 
 </div>
 </div>
@@ -841,7 +854,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00016">nearest_even()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00307">affine_add_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00290">affine_quantize_f32_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00097">pointwise_range()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00359">spatial_range()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00388">affine_add_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00368">affine_quantize_f32_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00169">pointwise_range()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00450">spatial_range()</a>.</p>
 
 </div>
 </div>
@@ -878,7 +891,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   28</span>    <span class="keywordflow">return</span> value &lt; lo ? lo : value &gt; hi ? hi : value;</div>
 <div class="line"><span class="lineno">   29</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00189">affine_pointwise_u8_i8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00047">layernorm_forward_ggml_exact()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00097">pointwise_range()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00267">affine_pointwise_u8_i8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00047">layernorm_forward_ggml_exact()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00169">pointwise_range()</a>.</p>
 
 </div>
 </div>
@@ -914,7 +927,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   22</span>    <span class="keywordflow">return</span> base;</div>
 <div class="line"><span class="lineno">   23</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00189">affine_pointwise_u8_i8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00097">pointwise_range()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00267">affine_pointwise_u8_i8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00169">pointwise_range()</a>.</p>
 
 </div>
 </div>
@@ -960,7 +973,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   33</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b + bn &amp;&amp; (uintptr_t)b &lt; (uintptr_t)a + an;</div>
 <div class="line"><span class="lineno">   34</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00307">affine_add_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00335">affine_dequantize_pc_u8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00189">affine_pointwise_u8_i8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00260">affine_pointwise_u8_i8_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00290">affine_quantize_f32_u8()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00405">affine_spatial_u8_i8_u8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00388">affine_add_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00426">affine_dequantize_pc_u8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00267">affine_pointwise_u8_i8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00338">affine_pointwise_u8_i8_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00368">affine_quantize_f32_u8()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00515">affine_spatial_u8_i8_u8()</a>.</p>
 
 </div>
 </div>
@@ -996,102 +1009,108 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00097">97</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   98</span>{</div>
-<div class="line"><span class="lineno">   99</span>    <span class="keyword">const</span> <span class="keyword">struct </span>pointwise_work *work = data;</div>
-<div class="line"><span class="lineno">  100</span>    <span class="keyword">const</span> uint8_t *workspace = work-&gt;workspace, *weights = work-&gt;weights;</div>
-<div class="line"><span class="lineno">  101</span>    <span class="keyword">const</span> int32_t *corrected_bias = work-&gt;bias;</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *scales = work-&gt;scales;</div>
-<div class="line"><span class="lineno">  103</span>    <span class="keywordtype">float</span> *output = work-&gt;output;</div>
-<div class="line"><span class="lineno">  104</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> channels = work-&gt;channels, outputs = work-&gt;outputs, positions = work-&gt;positions;</div>
-<div class="line"><span class="lineno">  105</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> output_scale = work-&gt;output_scale;</div>
-<div class="line"><span class="lineno">  106</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> oz = work-&gt;output_zero;</div>
-<div class="line"><span class="lineno">  107</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
-<div class="line"><span class="lineno">  108</span>    <span class="keyword">const</span> __m512i lane = _mm512_setr_epi32(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15);</div>
-<div class="line"><span class="lineno">  109</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  110</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> block = begin; block &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++block) {</div>
-<div class="line"><span class="lineno">  111</span>        <span class="keyword">const</span> uint8_t *panel = weights + block*16*channels;</div>
-<div class="line"><span class="lineno">  112</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> remain = outputs-block*16, lanes = remain &lt; 16 ? remain : 16;</div>
-<div class="line"><span class="lineno">  113</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
-<div class="line"><span class="lineno">  114</span>        <span class="keyword">const</span> __m512i init = _mm512_loadu_si512(corrected_bias+block*16);</div>
-<div class="line"><span class="lineno">  115</span>        <span class="keyword">const</span> __m512 <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a> = _mm512_loadu_ps(scales+block*16);</div>
-<div class="line"><span class="lineno">  116</span>        <span class="keyword">const</span> __m512 lo = _mm512_set1_ps((<span class="keywordtype">float</span>)-oz), hi = _mm512_set1_ps((<span class="keywordtype">float</span>)(255-oz));</div>
-<div class="line"><span class="lineno">  117</span>        <span class="keyword">const</span> __m512 oscale = _mm512_set1_ps(output_scale);</div>
-<div class="line"><span class="lineno">  118</span>        <span class="keyword">const</span> __m512i stride = _mm512_mullo_epi32(_mm512_set1_epi32((<span class="keywordtype">int</span>)positions), lane);</div>
-<div class="line"><span class="lineno">  119</span>        <span class="keyword">const</span> __mmask16 valid = (__mmask16)((1u &lt;&lt; lanes)-1u);</div>
-<div class="line"><span class="lineno">  120</span>        <span class="keywordflow">if</span> (work-&gt;byte_output) {</div>
-<div class="line"><span class="lineno">  121</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions;) {</div>
-<div class="line"><span class="lineno">  122</span>                __m512i a = init, b = init, c = init, d = init;</div>
-<div class="line"><span class="lineno">  123</span>                <span class="keyword">const</span> uint8_t *x = workspace+p*channels;</div>
-<div class="line"><span class="lineno">  124</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> rows = positions-p &gt;= 4 ? 4 : 1;</div>
-<div class="line"><span class="lineno">  125</span>                <span class="keywordflow">if</span> (rows == 4) {</div>
-<div class="line"><span class="lineno">  126</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4) {</div>
-<div class="line"><span class="lineno">  127</span>                        <span class="keyword">const</span> __m512i w = _mm512_loadu_si512(panel+k*16);</div>
-<div class="line"><span class="lineno">  128</span>                        a = dot4(a,x+k,w); b = dot4(b,x+k+channels,w);</div>
-<div class="line"><span class="lineno">  129</span>                        c = dot4(c,x+k+2*channels,w); d = dot4(d,x+k+3*channels,w);</div>
-<div class="line"><span class="lineno">  130</span>                    }</div>
-<div class="line"><span class="lineno">  131</span>                } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno">  132</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4)</div>
-<div class="line"><span class="lineno">  133</span>                        a = dot4(a,x+k,_mm512_loadu_si512(panel+k*16));</div>
-<div class="line"><span class="lineno">  134</span>                }</div>
-<div class="line"><span class="lineno">  135</span>                uint8_t *out = work-&gt;byte_output+p*outputs+block*16;</div>
-<div class="line"><span class="lineno">  136</span>                store_u8(out,_mm512_mul_ps(_mm512_cvtepi32_ps(a),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
-<div class="line"><span class="lineno">  137</span>                <span class="keywordflow">if</span> (rows == 4) {</div>
-<div class="line"><span class="lineno">  138</span>                    store_u8(out+outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(b),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
-<div class="line"><span class="lineno">  139</span>                    store_u8(out+2*outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(c),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
-<div class="line"><span class="lineno">  140</span>                    store_u8(out+3*outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(d),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
-<div class="line"><span class="lineno">  141</span>                }</div>
-<div class="line"><span class="lineno">  142</span>                p += rows;</div>
-<div class="line"><span class="lineno">  143</span>            }</div>
-<div class="line"><span class="lineno">  144</span>            <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  145</span>        }</div>
-<div class="line"><span class="lineno">  146</span>        <span class="keywordtype">size_t</span> p = 0;</div>
-<div class="line"><span class="lineno">  147</span>        <span class="keywordflow">for</span> (; p + 4 &lt;= positions; p += 4) {</div>
-<div class="line"><span class="lineno">  148</span>            __m512i a = init, b = init, c = init, d = init;</div>
-<div class="line"><span class="lineno">  149</span>            <span class="keyword">const</span> uint8_t *x = workspace+p*channels;</div>
-<div class="line"><span class="lineno">  150</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4) {</div>
-<div class="line"><span class="lineno">  151</span>                <span class="keyword">const</span> __m512i w = _mm512_loadu_si512(panel + k*16);</div>
-<div class="line"><span class="lineno">  152</span>                a = dot4(a, x+k, w);</div>
-<div class="line"><span class="lineno">  153</span>                b = dot4(b, x+k+channels, w);</div>
-<div class="line"><span class="lineno">  154</span>                c = dot4(c, x+k+2*channels, w);</div>
-<div class="line"><span class="lineno">  155</span>                d = dot4(d, x+k+3*channels, w);</div>
-<div class="line"><span class="lineno">  156</span>            }</div>
-<div class="line"><span class="lineno">  157</span>            <span class="keywordtype">float</span> *out = output+block*16*positions+p;</div>
-<div class="line"><span class="lineno">  158</span>            store_result(out, a, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  159</span>            store_result(out+1, b, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  160</span>            store_result(out+2, c, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  161</span>            store_result(out+3, d, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  162</span>        }</div>
-<div class="line"><span class="lineno">  163</span>        <span class="keywordflow">for</span> (; p &lt; positions; ++p) {</div>
-<div class="line"><span class="lineno">  164</span>            __m512i sum = init;</div>
-<div class="line"><span class="lineno">  165</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4)</div>
-<div class="line"><span class="lineno">  166</span>                sum = dot4(sum, workspace+p*channels+k, _mm512_loadu_si512(panel+k*16));</div>
-<div class="line"><span class="lineno">  167</span>            store_result(output+block*16*positions+p, sum, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
-<div class="line"><span class="lineno">  168</span>        }</div>
-<div class="line"><span class="lineno">  169</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  170</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions; ++p)</div>
-<div class="line"><span class="lineno">  171</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> lane = 0; lane &lt; lanes; ++lane) {</div>
-<div class="line"><span class="lineno">  172</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> oc = block*16+lane;</div>
-<div class="line"><span class="lineno">  173</span>                int32_t acc = corrected_bias[oc];</div>
-<div class="line"><span class="lineno">  174</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; ++k) {</div>
-<div class="line"><span class="lineno">  175</span>                    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">byte</span> = panel[(k/4)*64+lane*4+k%4];</div>
-<div class="line"><span class="lineno">  176</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> weight = (int)(<span class="keywordtype">byte</span> ^ 128u)-128;</div>
-<div class="line"><span class="lineno">  177</span>                    acc += workspace[p*channels+k]*weight;</div>
-<div class="line"><span class="lineno">  178</span>                }</div>
-<div class="line"><span class="lineno">  179</span>                <span class="keywordflow">if</span> (work-&gt;byte_output)</div>
-<div class="line"><span class="lineno">  180</span>                    work-&gt;byte_output[p*outputs+oc] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>((<span class="keywordtype">float</span>)acc*scales[oc],oz);</div>
-<div class="line"><span class="lineno">  181</span>                <span class="keywordflow">else</span></div>
-<div class="line"><span class="lineno">  182</span>                    output[oc*positions+p] = (float)<a class="code hl_function" href="#aeb357393fc5fc77b7102a726d5aad913">nearest_even</a>(<a class="code hl_function" href="#abe13161c8f6ae0bce1ba216eb6485dde">centered</a>((<span class="keywordtype">float</span>)acc*scales[oc],oz))*output_scale;</div>
-<div class="line"><span class="lineno">  183</span>            }</div>
-<div class="line"><span class="lineno">  184</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  185</span>    }</div>
-<div class="line"><span class="lineno">  186</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00169">169</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  170</span>{</div>
+<div class="line"><span class="lineno">  171</span>    <span class="keyword">const</span> <span class="keyword">struct </span>pointwise_work *work = data;</div>
+<div class="line"><span class="lineno">  172</span><span class="preprocessor">#if defined(__AVXVNNI__) &amp;&amp; !(defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__))</span></div>
+<div class="line"><span class="lineno">  173</span>    <span class="keywordflow">if</span> (work-&gt;byte_output) {</div>
+<div class="line"><span class="lineno">  174</span>        pointwise_byte_vnni256(work,begin,<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>);</div>
+<div class="line"><span class="lineno">  175</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  176</span>    }</div>
+<div class="line"><span class="lineno">  177</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  178</span>    <span class="keyword">const</span> uint8_t *workspace = work-&gt;workspace, *weights = work-&gt;weights;</div>
+<div class="line"><span class="lineno">  179</span>    <span class="keyword">const</span> int32_t *corrected_bias = work-&gt;bias;</div>
+<div class="line"><span class="lineno">  180</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *scales = work-&gt;scales;</div>
+<div class="line"><span class="lineno">  181</span>    <span class="keywordtype">float</span> *output = work-&gt;output;</div>
+<div class="line"><span class="lineno">  182</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> channels = work-&gt;channels, outputs = work-&gt;outputs, positions = work-&gt;positions;</div>
+<div class="line"><span class="lineno">  183</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> output_scale = work-&gt;output_scale;</div>
+<div class="line"><span class="lineno">  184</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> oz = work-&gt;output_zero;</div>
+<div class="line"><span class="lineno">  185</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
+<div class="line"><span class="lineno">  186</span>    <span class="keyword">const</span> __m512i lane = _mm512_setr_epi32(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15);</div>
+<div class="line"><span class="lineno">  187</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  188</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> block = begin; block &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++block) {</div>
+<div class="line"><span class="lineno">  189</span>        <span class="keyword">const</span> uint8_t *panel = weights + block*16*channels;</div>
+<div class="line"><span class="lineno">  190</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> remain = outputs-block*16, lanes = remain &lt; 16 ? remain : 16;</div>
+<div class="line"><span class="lineno">  191</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
+<div class="line"><span class="lineno">  192</span>        <span class="keyword">const</span> __m512i init = _mm512_loadu_si512(corrected_bias+block*16);</div>
+<div class="line"><span class="lineno">  193</span>        <span class="keyword">const</span> __m512 <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a> = _mm512_loadu_ps(scales+block*16);</div>
+<div class="line"><span class="lineno">  194</span>        <span class="keyword">const</span> __m512 lo = _mm512_set1_ps((<span class="keywordtype">float</span>)-oz), hi = _mm512_set1_ps((<span class="keywordtype">float</span>)(255-oz));</div>
+<div class="line"><span class="lineno">  195</span>        <span class="keyword">const</span> __m512 oscale = _mm512_set1_ps(output_scale);</div>
+<div class="line"><span class="lineno">  196</span>        <span class="keyword">const</span> __m512i stride = _mm512_mullo_epi32(_mm512_set1_epi32((<span class="keywordtype">int</span>)positions), lane);</div>
+<div class="line"><span class="lineno">  197</span>        <span class="keyword">const</span> __mmask16 valid = (__mmask16)((1u &lt;&lt; lanes)-1u);</div>
+<div class="line"><span class="lineno">  198</span>        <span class="keywordflow">if</span> (work-&gt;byte_output) {</div>
+<div class="line"><span class="lineno">  199</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions;) {</div>
+<div class="line"><span class="lineno">  200</span>                __m512i a = init, b = init, c = init, d = init;</div>
+<div class="line"><span class="lineno">  201</span>                <span class="keyword">const</span> uint8_t *x = workspace+p*channels;</div>
+<div class="line"><span class="lineno">  202</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> rows = positions-p &gt;= 4 ? 4 : 1;</div>
+<div class="line"><span class="lineno">  203</span>                <span class="keywordflow">if</span> (rows == 4) {</div>
+<div class="line"><span class="lineno">  204</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4) {</div>
+<div class="line"><span class="lineno">  205</span>                        <span class="keyword">const</span> __m512i w = _mm512_loadu_si512(panel+k*16);</div>
+<div class="line"><span class="lineno">  206</span>                        a = dot4(a,x+k,w); b = dot4(b,x+k+channels,w);</div>
+<div class="line"><span class="lineno">  207</span>                        c = dot4(c,x+k+2*channels,w); d = dot4(d,x+k+3*channels,w);</div>
+<div class="line"><span class="lineno">  208</span>                    }</div>
+<div class="line"><span class="lineno">  209</span>                } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  210</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4)</div>
+<div class="line"><span class="lineno">  211</span>                        a = dot4(a,x+k,_mm512_loadu_si512(panel+k*16));</div>
+<div class="line"><span class="lineno">  212</span>                }</div>
+<div class="line"><span class="lineno">  213</span>                uint8_t *out = work-&gt;byte_output+p*outputs+block*16;</div>
+<div class="line"><span class="lineno">  214</span>                store_u8(out,_mm512_mul_ps(_mm512_cvtepi32_ps(a),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
+<div class="line"><span class="lineno">  215</span>                <span class="keywordflow">if</span> (rows == 4) {</div>
+<div class="line"><span class="lineno">  216</span>                    store_u8(out+outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(b),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
+<div class="line"><span class="lineno">  217</span>                    store_u8(out+2*outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(c),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
+<div class="line"><span class="lineno">  218</span>                    store_u8(out+3*outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(d),<a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>),oz,lanes);</div>
+<div class="line"><span class="lineno">  219</span>                }</div>
+<div class="line"><span class="lineno">  220</span>                p += rows;</div>
+<div class="line"><span class="lineno">  221</span>            }</div>
+<div class="line"><span class="lineno">  222</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  223</span>        }</div>
+<div class="line"><span class="lineno">  224</span>        <span class="keywordtype">size_t</span> p = 0;</div>
+<div class="line"><span class="lineno">  225</span>        <span class="keywordflow">for</span> (; p + 4 &lt;= positions; p += 4) {</div>
+<div class="line"><span class="lineno">  226</span>            __m512i a = init, b = init, c = init, d = init;</div>
+<div class="line"><span class="lineno">  227</span>            <span class="keyword">const</span> uint8_t *x = workspace+p*channels;</div>
+<div class="line"><span class="lineno">  228</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4) {</div>
+<div class="line"><span class="lineno">  229</span>                <span class="keyword">const</span> __m512i w = _mm512_loadu_si512(panel + k*16);</div>
+<div class="line"><span class="lineno">  230</span>                a = dot4(a, x+k, w);</div>
+<div class="line"><span class="lineno">  231</span>                b = dot4(b, x+k+channels, w);</div>
+<div class="line"><span class="lineno">  232</span>                c = dot4(c, x+k+2*channels, w);</div>
+<div class="line"><span class="lineno">  233</span>                d = dot4(d, x+k+3*channels, w);</div>
+<div class="line"><span class="lineno">  234</span>            }</div>
+<div class="line"><span class="lineno">  235</span>            <span class="keywordtype">float</span> *out = output+block*16*positions+p;</div>
+<div class="line"><span class="lineno">  236</span>            store_result(out, a, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  237</span>            store_result(out+1, b, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  238</span>            store_result(out+2, c, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  239</span>            store_result(out+3, d, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  240</span>        }</div>
+<div class="line"><span class="lineno">  241</span>        <span class="keywordflow">for</span> (; p &lt; positions; ++p) {</div>
+<div class="line"><span class="lineno">  242</span>            __m512i sum = init;</div>
+<div class="line"><span class="lineno">  243</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; k += 4)</div>
+<div class="line"><span class="lineno">  244</span>                sum = dot4(sum, workspace+p*channels+k, _mm512_loadu_si512(panel+k*16));</div>
+<div class="line"><span class="lineno">  245</span>            store_result(output+block*16*positions+p, sum, <a class="code hl_function" href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a>, oscale, lo, hi, stride, valid);</div>
+<div class="line"><span class="lineno">  246</span>        }</div>
+<div class="line"><span class="lineno">  247</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">  248</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions; ++p)</div>
+<div class="line"><span class="lineno">  249</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> lane = 0; lane &lt; lanes; ++lane) {</div>
+<div class="line"><span class="lineno">  250</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> oc = block*16+lane;</div>
+<div class="line"><span class="lineno">  251</span>                int32_t acc = corrected_bias[oc];</div>
+<div class="line"><span class="lineno">  252</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; channels; ++k) {</div>
+<div class="line"><span class="lineno">  253</span>                    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">byte</span> = panel[(k/4)*64+lane*4+k%4];</div>
+<div class="line"><span class="lineno">  254</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> weight = (int)(<span class="keywordtype">byte</span> ^ 128u)-128;</div>
+<div class="line"><span class="lineno">  255</span>                    acc += workspace[p*channels+k]*weight;</div>
+<div class="line"><span class="lineno">  256</span>                }</div>
+<div class="line"><span class="lineno">  257</span>                <span class="keywordflow">if</span> (work-&gt;byte_output)</div>
+<div class="line"><span class="lineno">  258</span>                    work-&gt;byte_output[p*outputs+oc] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>((<span class="keywordtype">float</span>)acc*scales[oc],oz);</div>
+<div class="line"><span class="lineno">  259</span>                <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">  260</span>                    output[oc*positions+p] = (float)<a class="code hl_function" href="#aeb357393fc5fc77b7102a726d5aad913">nearest_even</a>(<a class="code hl_function" href="#abe13161c8f6ae0bce1ba216eb6485dde">centered</a>((<span class="keywordtype">float</span>)acc*scales[oc],oz))*output_scale;</div>
+<div class="line"><span class="lineno">  261</span>            }</div>
+<div class="line"><span class="lineno">  262</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  263</span>    }</div>
+<div class="line"><span class="lineno">  264</span>}</div>
 <div class="ttc" id="ahead__backward_8c_html_ae6a8e3a1b9707894c2f132dbaf465a99"><div class="ttname"><a href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a></div><div class="ttdeci">static int mul(size_t a, size_t b, size_t *out)</div><div class="ttdef"><b>Definition</b> <a href="head__backward_8c_source.html#l00007">head_backward.c:7</a></div></div>
 <div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00016">nearest_even()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00189">affine_pointwise_u8_i8_f32()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00260">affine_pointwise_u8_i8_u8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00267">affine_pointwise_u8_i8_f32()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00338">affine_pointwise_u8_i8_u8()</a>.</p>
 
 </div>
 </div>
@@ -1127,55 +1146,74 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00359">359</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  360</span>{</div>
-<div class="line"><span class="lineno">  361</span>    <span class="keyword">const</span> <span class="keyword">struct </span>spatial_work *a = data;</div>
-<div class="line"><span class="lineno">  362</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = begin; p &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++p) {</div>
-<div class="line"><span class="lineno">  363</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> y0 = (int)((p/a-&gt;ow)*a-&gt;sy)-(int)a-&gt;py;</div>
-<div class="line"><span class="lineno">  364</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> x0 = (int)((p%a-&gt;ow)*a-&gt;sx)-(int)a-&gt;px;</div>
-<div class="line"><span class="lineno">  365</span>        <span class="keywordtype">size_t</span> c = 0;</div>
-<div class="line"><span class="lineno">  366</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
-<div class="line"><span class="lineno">  367</span>        <span class="keywordflow">for</span> (; a-&gt;oc-c &gt;= 16; c += 16) {</div>
-<div class="line"><span class="lineno">  368</span>            __m512i acc = _mm512_loadu_si512(a-&gt;bias+c);</div>
-<div class="line"><span class="lineno">  369</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> ky = 0; ky &lt; a-&gt;kh; ++ky) {</div>
-<div class="line"><span class="lineno">  370</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> y = (size_t)(y0+(<span class="keywordtype">int</span>)ky);</div>
-<div class="line"><span class="lineno">  371</span>                <span class="keywordflow">if</span> (y &gt;= a-&gt;ih) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  372</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> kx = 0; kx &lt; a-&gt;kw; ++kx) {</div>
-<div class="line"><span class="lineno">  373</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> x = (size_t)(x0+(<span class="keywordtype">int</span>)kx);</div>
-<div class="line"><span class="lineno">  374</span>                    <span class="keywordflow">if</span> (x &gt;= a-&gt;iw) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  375</span>                    <span class="keyword">const</span> uint8_t *in = a-&gt;input+(y*a-&gt;iw+x)*a-&gt;ic;</div>
-<div class="line"><span class="lineno">  376</span>                    <span class="keyword">const</span> __m512i values = a-&gt;ic == 1 ? _mm512_set1_epi32(*in-a-&gt;iz) :</div>
-<div class="line"><span class="lineno">  377</span>                        _mm512_sub_epi32(_mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)(const void *)(in+c))),</div>
-<div class="line"><span class="lineno">  378</span>                                         _mm512_set1_epi32(a-&gt;iz));</div>
-<div class="line"><span class="lineno">  379</span>                    <span class="keyword">const</span> uint8_t *w = a-&gt;weights+(ky*a-&gt;kw+kx)*a-&gt;oc+c;</div>
-<div class="line"><span class="lineno">  380</span>                    <span class="keyword">const</span> __m512i weight = _mm512_cvtepi8_epi32(_mm_loadu_si128((<span class="keyword">const</span> __m128i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)w));</div>
-<div class="line"><span class="lineno">  381</span>                    acc = _mm512_add_epi32(acc,_mm512_mullo_epi32(weight,values));</div>
-<div class="line"><span class="lineno">  382</span>                }</div>
-<div class="line"><span class="lineno">  383</span>            }</div>
-<div class="line"><span class="lineno">  384</span>            store_u8(a-&gt;output+p*a-&gt;oc+c,_mm512_mul_ps(_mm512_cvtepi32_ps(acc),_mm512_loadu_ps(a-&gt;scales+c)),a-&gt;oz,16);</div>
-<div class="line"><span class="lineno">  385</span>        }</div>
-<div class="line"><span class="lineno">  386</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  387</span>        <span class="keywordflow">for</span> (; c &lt; a-&gt;oc; ++c) {</div>
-<div class="line"><span class="lineno">  388</span>            int32_t acc = a-&gt;bias[c];</div>
-<div class="line"><span class="lineno">  389</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> ky = 0; ky &lt; a-&gt;kh; ++ky) {</div>
-<div class="line"><span class="lineno">  390</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> y = (size_t)(y0+(<span class="keywordtype">int</span>)ky);</div>
-<div class="line"><span class="lineno">  391</span>                <span class="keywordflow">if</span> (y &gt;= a-&gt;ih) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  392</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> kx = 0; kx &lt; a-&gt;kw; ++kx) {</div>
-<div class="line"><span class="lineno">  393</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> x = (size_t)(x0+(<span class="keywordtype">int</span>)kx);</div>
-<div class="line"><span class="lineno">  394</span>                    <span class="keywordflow">if</span> (x &gt;= a-&gt;iw) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  395</span>                    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> b = a-&gt;weights[(ky*a-&gt;kw+kx)*a-&gt;oc+c];</div>
-<div class="line"><span class="lineno">  396</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> v = a-&gt;input[(y*a-&gt;iw+x)*a-&gt;ic+(a-&gt;ic==1 ? 0 : c)]-a-&gt;iz;</div>
-<div class="line"><span class="lineno">  397</span>                    acc += ((int)(b^128u)-128)*v;</div>
-<div class="line"><span class="lineno">  398</span>                }</div>
-<div class="line"><span class="lineno">  399</span>            }</div>
-<div class="line"><span class="lineno">  400</span>            a-&gt;output[p*a-&gt;oc+c] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>((<span class="keywordtype">float</span>)acc*a-&gt;scales[c],a-&gt;oz);</div>
-<div class="line"><span class="lineno">  401</span>        }</div>
-<div class="line"><span class="lineno">  402</span>    }</div>
-<div class="line"><span class="lineno">  403</span>}</div>
+<p class="definition">Definition at line <a class="el" href="affine__pointwise__checked_8c_source.html#l00450">450</a> of file <a class="el" href="affine__pointwise__checked_8c_source.html">affine_pointwise_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  451</span>{</div>
+<div class="line"><span class="lineno">  452</span>    <span class="keyword">const</span> <span class="keyword">struct </span>spatial_work *a = data;</div>
+<div class="line"><span class="lineno">  453</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = begin; p &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++p) {</div>
+<div class="line"><span class="lineno">  454</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> y0 = (int)((p/a-&gt;ow)*a-&gt;sy)-(int)a-&gt;py;</div>
+<div class="line"><span class="lineno">  455</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> x0 = (int)((p%a-&gt;ow)*a-&gt;sx)-(int)a-&gt;px;</div>
+<div class="line"><span class="lineno">  456</span>        <span class="keywordtype">size_t</span> c = 0;</div>
+<div class="line"><span class="lineno">  457</span><span class="preprocessor">#if defined(__AVX512F__) &amp;&amp; defined(__AVX512VNNI__)</span></div>
+<div class="line"><span class="lineno">  458</span>        <span class="keywordflow">for</span> (; a-&gt;oc-c &gt;= 16; c += 16) {</div>
+<div class="line"><span class="lineno">  459</span>            __m512i acc = _mm512_loadu_si512(a-&gt;bias+c);</div>
+<div class="line"><span class="lineno">  460</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> ky = 0; ky &lt; a-&gt;kh; ++ky) {</div>
+<div class="line"><span class="lineno">  461</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> y = (size_t)(y0+(<span class="keywordtype">int</span>)ky);</div>
+<div class="line"><span class="lineno">  462</span>                <span class="keywordflow">if</span> (y &gt;= a-&gt;ih) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  463</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> kx = 0; kx &lt; a-&gt;kw; ++kx) {</div>
+<div class="line"><span class="lineno">  464</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> x = (size_t)(x0+(<span class="keywordtype">int</span>)kx);</div>
+<div class="line"><span class="lineno">  465</span>                    <span class="keywordflow">if</span> (x &gt;= a-&gt;iw) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  466</span>                    <span class="keyword">const</span> uint8_t *in = a-&gt;input+(y*a-&gt;iw+x)*a-&gt;ic;</div>
+<div class="line"><span class="lineno">  467</span>                    <span class="keyword">const</span> __m512i values = a-&gt;ic == 1 ? _mm512_set1_epi32(*in-a-&gt;iz) :</div>
+<div class="line"><span class="lineno">  468</span>                        _mm512_sub_epi32(_mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)(const void *)(in+c))),</div>
+<div class="line"><span class="lineno">  469</span>                                         _mm512_set1_epi32(a-&gt;iz));</div>
+<div class="line"><span class="lineno">  470</span>                    <span class="keyword">const</span> uint8_t *w = a-&gt;weights+(ky*a-&gt;kw+kx)*a-&gt;oc+c;</div>
+<div class="line"><span class="lineno">  471</span>                    <span class="keyword">const</span> __m512i weight = _mm512_cvtepi8_epi32(_mm_loadu_si128((<span class="keyword">const</span> __m128i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)w));</div>
+<div class="line"><span class="lineno">  472</span>                    acc = _mm512_add_epi32(acc,_mm512_mullo_epi32(weight,values));</div>
+<div class="line"><span class="lineno">  473</span>                }</div>
+<div class="line"><span class="lineno">  474</span>            }</div>
+<div class="line"><span class="lineno">  475</span>            store_u8(a-&gt;output+p*a-&gt;oc+c,_mm512_mul_ps(_mm512_cvtepi32_ps(acc),_mm512_loadu_ps(a-&gt;scales+c)),a-&gt;oz,16);</div>
+<div class="line"><span class="lineno">  476</span>        }</div>
+<div class="line"><span class="lineno">  477</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">  478</span>        <span class="keywordflow">for</span> (; a-&gt;oc-c&gt;=8; c+=8) {</div>
+<div class="line"><span class="lineno">  479</span>            __m256i acc=_mm256_loadu_si256((<span class="keyword">const</span> __m256i *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)(a-&gt;bias+c));</div>
+<div class="line"><span class="lineno">  480</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> ky=0; ky&lt;a-&gt;kh; ++ky) {</div>
+<div class="line"><span class="lineno">  481</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> y=(size_t)(y0+(<span class="keywordtype">int</span>)ky);</div>
+<div class="line"><span class="lineno">  482</span>                <span class="keywordflow">if</span> (y&gt;=a-&gt;ih) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  483</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> kx=0; kx&lt;a-&gt;kw; ++kx) {</div>
+<div class="line"><span class="lineno">  484</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> x=(size_t)(x0+(<span class="keywordtype">int</span>)kx);</div>
+<div class="line"><span class="lineno">  485</span>                    <span class="keywordflow">if</span> (x&gt;=a-&gt;iw) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  486</span>                    <span class="keyword">const</span> uint8_t *in=a-&gt;input+(y*a-&gt;iw+x)*a-&gt;ic;</div>
+<div class="line"><span class="lineno">  487</span>                    <span class="keyword">const</span> __m256i values=a-&gt;ic==1 ? _mm256_set1_epi32(*in-a-&gt;iz) :</div>
+<div class="line"><span class="lineno">  488</span>                        _mm256_sub_epi32(_mm256_cvtepu8_epi32(load_bytes8(in+c)),_mm256_set1_epi32(a-&gt;iz));</div>
+<div class="line"><span class="lineno">  489</span>                    <span class="keyword">const</span> __m256i w=_mm256_cvtepi8_epi32(load_bytes8(a-&gt;weights+(ky*a-&gt;kw+kx)*a-&gt;oc+c));</div>
+<div class="line"><span class="lineno">  490</span>                    acc=_mm256_add_epi32(acc,_mm256_mullo_epi32(values,w));</div>
+<div class="line"><span class="lineno">  491</span>                }</div>
+<div class="line"><span class="lineno">  492</span>            }</div>
+<div class="line"><span class="lineno">  493</span>            store_u8_256(a-&gt;output+p*a-&gt;oc+c,</div>
+<div class="line"><span class="lineno">  494</span>                _mm256_mul_ps(_mm256_cvtepi32_ps(acc),_mm256_loadu_ps(a-&gt;scales+c)),a-&gt;oz,8);</div>
+<div class="line"><span class="lineno">  495</span>        }</div>
+<div class="line"><span class="lineno">  496</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  497</span>        <span class="keywordflow">for</span> (; c &lt; a-&gt;oc; ++c) {</div>
+<div class="line"><span class="lineno">  498</span>            int32_t acc = a-&gt;bias[c];</div>
+<div class="line"><span class="lineno">  499</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> ky = 0; ky &lt; a-&gt;kh; ++ky) {</div>
+<div class="line"><span class="lineno">  500</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> y = (size_t)(y0+(<span class="keywordtype">int</span>)ky);</div>
+<div class="line"><span class="lineno">  501</span>                <span class="keywordflow">if</span> (y &gt;= a-&gt;ih) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  502</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> kx = 0; kx &lt; a-&gt;kw; ++kx) {</div>
+<div class="line"><span class="lineno">  503</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> x = (size_t)(x0+(<span class="keywordtype">int</span>)kx);</div>
+<div class="line"><span class="lineno">  504</span>                    <span class="keywordflow">if</span> (x &gt;= a-&gt;iw) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  505</span>                    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> b = a-&gt;weights[(ky*a-&gt;kw+kx)*a-&gt;oc+c];</div>
+<div class="line"><span class="lineno">  506</span>                    <span class="keyword">const</span> <span class="keywordtype">int</span> v = a-&gt;input[(y*a-&gt;iw+x)*a-&gt;ic+(a-&gt;ic==1 ? 0 : c)]-a-&gt;iz;</div>
+<div class="line"><span class="lineno">  507</span>                    acc += ((int)(b^128u)-128)*v;</div>
+<div class="line"><span class="lineno">  508</span>                }</div>
+<div class="line"><span class="lineno">  509</span>            }</div>
+<div class="line"><span class="lineno">  510</span>            a-&gt;output[p*a-&gt;oc+c] = <a class="code hl_function" href="#ade829986682a2f2f1da1377c5dd47d60">byte_round</a>((<span class="keywordtype">float</span>)acc*a-&gt;scales[c],a-&gt;oz);</div>
+<div class="line"><span class="lineno">  511</span>        }</div>
+<div class="line"><span class="lineno">  512</span>    }</div>
+<div class="line"><span class="lineno">  513</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00092">byte_round()</a>, and <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00405">affine_spatial_u8_i8_u8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00515">affine_spatial_u8_i8_u8()</a>.</p>
 
 </div>
 </div>
@@ -1211,7 +1249,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   13</span>    <span class="keywordflow">return</span> p &amp;&amp; n &amp;&amp; (uintptr_t)p &lt;= UINTPTR_MAX-n;</div>
 <div class="line"><span class="lineno">   14</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00307">affine_add_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00335">affine_dequantize_pc_u8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00260">affine_pointwise_u8_i8_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00290">affine_quantize_f32_u8()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00405">affine_spatial_u8_i8_u8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="affine__pointwise__checked_8c_source.html#l00388">affine_add_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00426">affine_dequantize_pc_u8_f32()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00338">affine_pointwise_u8_i8_u8()</a>, <a class="el" href="affine__pointwise__checked_8c_source.html#l00368">affine_quantize_f32_u8()</a>, and <a class="el" href="affine__pointwise__checked_8c_source.html#l00515">affine_spatial_u8_i8_u8()</a>.</p>
 
 </div>
 </div>
