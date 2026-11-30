@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 643,
+      "total": 646,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -91,6 +91,8 @@
         "bias_add": 1,
         "bias_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
+        "cast_bf16_f32_checked": 1,
+        "cast_f32_bf16_checked": 1,
         "causal_depthwise_residual_checked": 2,
         "causal_dynamic_depthwise_residual_checked": 1,
         "channel_scale_rows_checked": 1,
@@ -105,6 +107,7 @@
         "decoder_features_sequence": 1,
         "depth_residual_mix_checked": 1,
         "diffusion_embedding_posterior_checked": 1,
+        "diffusion_flow_unipc_step_f32": 1,
         "diffusion_guidance_checked": 1,
         "diffusion_vp_condition_inputs_checked": 1,
         "diffusion_vp_ddim_step_checked": 1,
@@ -38281,6 +38284,232 @@
       "_source_file": "broadcast_add_rows_checked_f32.json"
     },
     {
+      "id": "cast_bf16_f32_checked",
+      "op": "cast_bf16_f32_checked",
+      "operation_interface": "tensor.cast.bf16.f32.finite.checked.v1",
+      "variant": "finite_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_cast_bf16_f32_checked",
+        "sources": [
+          "src/kernels/cast_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_cast_bf16_f32_checked(const uint16_t *input, float *output, size_t count);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "count",
+            "source": "runtime:count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_action_loop.py"
+        ]
+      },
+      "notes": "Reject overlapping or nonfinite operands before publishing. BF16 narrowing rounds to nearest even; widening is exact.",
+      "name": "cast_bf16_f32_checked",
+      "_source_file": "cast_bf16_f32_checked.json"
+    },
+    {
+      "id": "cast_f32_bf16_checked",
+      "op": "cast_f32_bf16_checked",
+      "operation_interface": "tensor.cast.f32.bf16.finite.checked.v1",
+      "variant": "finite_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_cast_f32_bf16_checked",
+        "sources": [
+          "src/kernels/cast_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_cast_f32_bf16_checked(const float *input, uint16_t *output, size_t count);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "count",
+            "source": "runtime:count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_action_loop.py"
+        ]
+      },
+      "notes": "Reject overlapping or nonfinite operands before publishing. BF16 narrowing rounds to nearest even; widening is exact.",
+      "name": "cast_f32_bf16_checked",
+      "_source_file": "cast_f32_bf16_checked.json"
+    },
+    {
       "id": "causal_depthwise_residual_checked_f32",
       "op": "causal_depthwise_residual_checked",
       "operation_interface": "conv.causal_depthwise.residual_history.checked.fp32.v1",
@@ -44248,6 +44477,345 @@
       ],
       "name": "diffusion_embedding_posterior_checked",
       "_source_file": "diffusion_embedding_posterior_checked.json"
+    },
+    {
+      "id": "diffusion_flow_unipc_step_f32",
+      "op": "diffusion_flow_unipc_step_f32",
+      "operation_interface": "diffusion.flow_unipc.bh2_order2.fp32.checked.v1",
+      "variant": "x0_predictor_corrector",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "latent",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "velocity",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "last_sample",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "last_clean",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "older_clean",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "next_latent",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "corrected_sample",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "clean",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "3*N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "12 * N",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_diffusion_flow_unipc_step_f32",
+        "sources": [
+          "src/kernels/diffusion_flow_unipc.c"
+        ],
+        "c_declaration": "int ck_diffusion_flow_unipc_step_f32(const float *latent, const float *velocity, const float *last_sample, const float *last_clean, const float *older_clean, float *next_latent, float *corrected_sample, float *clean, float *scratch, size_t count, size_t scratch_count, size_t step, float older_sigma, float last_sigma, float sigma, float next_sigma);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "latent",
+            "source": "activation:latent",
+            "cast": "const float*",
+            "ports": [
+              "input:latent"
+            ]
+          },
+          {
+            "name": "velocity",
+            "source": "activation:velocity",
+            "cast": "const float*",
+            "ports": [
+              "input:velocity"
+            ]
+          },
+          {
+            "name": "last_sample",
+            "source": "activation:last_sample",
+            "cast": "const float*",
+            "ports": [
+              "input:last_sample"
+            ]
+          },
+          {
+            "name": "last_clean",
+            "source": "activation:last_clean",
+            "cast": "const float*",
+            "ports": [
+              "input:last_clean"
+            ]
+          },
+          {
+            "name": "older_clean",
+            "source": "activation:older_clean",
+            "cast": "const float*",
+            "ports": [
+              "input:older_clean"
+            ]
+          },
+          {
+            "name": "next_latent",
+            "source": "output:next_latent",
+            "cast": "float*",
+            "ports": [
+              "output:next_latent"
+            ]
+          },
+          {
+            "name": "corrected_sample",
+            "source": "output:corrected_sample",
+            "cast": "float*",
+            "ports": [
+              "output:corrected_sample"
+            ]
+          },
+          {
+            "name": "clean",
+            "source": "output:clean",
+            "cast": "float*",
+            "ports": [
+              "output:clean"
+            ]
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:count",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch_count",
+            "source": "runtime:scratch_count",
+            "value_type": "size_t"
+          },
+          {
+            "name": "step",
+            "source": "runtime:step",
+            "value_type": "size_t"
+          },
+          {
+            "name": "older_sigma",
+            "source": "param:older_sigma"
+          },
+          {
+            "name": "last_sigma",
+            "source": "param:last_sigma"
+          },
+          {
+            "name": "sigma",
+            "source": "param:sigma"
+          },
+          {
+            "name": "next_sigma",
+            "source": "param:next_sigma"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "latent",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "velocity",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "last_sample",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "last_clean",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "older_clean",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "next_latent",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "corrected_sample",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "clean",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "scratch",
+            "elements": "scratch_count",
+            "rows": 3,
+            "width": "count",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              3,
+              "count"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_flow_unipc.py"
+        ]
+      },
+      "notes": "The static schedule declares strictly descending sigmas in (0,1) with a terminal zero. Step zero uses no history; step one uses one prior clean estimate and corrected sample; later steps use two clean estimates. Inputs and staged outputs are FP32. Use contraction off to preserve the stage arithmetic.",
+      "name": "diffusion_flow_unipc_step_f32",
+      "_source_file": "diffusion_flow_unipc_step_f32.json"
     },
     {
       "id": "diffusion_guidance_checked",
