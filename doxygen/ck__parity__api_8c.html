@@ -2312,9 +2312,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  571</span><span class="comment">     * For testing, use dim as aligned_embed_dim (no padding) */</span></div>
 <div class="line"><span class="lineno">  572</span>    <a class="code hl_function" href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a>(input, weight, output, NULL, n_tokens, dim, dim, eps);</div>
 <div class="line"><span class="lineno">  573</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_a9a068ed02d809a81a23f09e61b820baf"><div class="ttname"><a href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a></div><div class="ttdeci">void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00735">rmsnorm_kernels.c:735</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_a9a068ed02d809a81a23f09e61b820baf"><div class="ttname"><a href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a></div><div class="ttdeci">void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_kernels.c:783</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rmsnorm__kernels_8c_source.html#l00735">rmsnorm_forward()</a>.</p>
+<p class="reference">References <a class="el" href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_forward()</a>.</p>
 
 </div>
 </div>
@@ -5185,21 +5185,21 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels_8c_source.html#l00735">735</a> of file <a class="el" href="rmsnorm__kernels_8c_source.html">rmsnorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  743</span>{</div>
-<div class="line"><span class="lineno">  744</span>    <a class="code hl_function" href="rmsnorm__kernels_8c.html#aae8ede0a82b914bbd6191d39c29b4e76">rmsnorm_forward_strided_f32</a>(</div>
-<div class="line"><span class="lineno">  745</span>        input,</div>
-<div class="line"><span class="lineno">  746</span>        gamma,</div>
-<div class="line"><span class="lineno">  747</span>        output,</div>
-<div class="line"><span class="lineno">  748</span>        rstd_cache,</div>
-<div class="line"><span class="lineno">  749</span>        tokens,</div>
-<div class="line"><span class="lineno">  750</span>        d_model,</div>
-<div class="line"><span class="lineno">  751</span>        aligned_embed_dim,</div>
-<div class="line"><span class="lineno">  752</span>        aligned_embed_dim,</div>
-<div class="line"><span class="lineno">  753</span>        eps</div>
-<div class="line"><span class="lineno">  754</span>    );</div>
-<div class="line"><span class="lineno">  755</span>}</div>
-<div class="ttc" id="armsnorm__kernels_8c_html_aae8ede0a82b914bbd6191d39c29b4e76"><div class="ttname"><a href="rmsnorm__kernels_8c.html#aae8ede0a82b914bbd6191d39c29b4e76">rmsnorm_forward_strided_f32</a></div><div class="ttdeci">void rmsnorm_forward_strided_f32(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int input_stride, int output_stride, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00567">rmsnorm_kernels.c:567</a></div></div>
+<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels_8c_source.html#l00783">783</a> of file <a class="el" href="rmsnorm__kernels_8c_source.html">rmsnorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  791</span>{</div>
+<div class="line"><span class="lineno">  792</span>    <a class="code hl_function" href="rmsnorm__kernels_8c.html#aae8ede0a82b914bbd6191d39c29b4e76">rmsnorm_forward_strided_f32</a>(</div>
+<div class="line"><span class="lineno">  793</span>        input,</div>
+<div class="line"><span class="lineno">  794</span>        gamma,</div>
+<div class="line"><span class="lineno">  795</span>        output,</div>
+<div class="line"><span class="lineno">  796</span>        rstd_cache,</div>
+<div class="line"><span class="lineno">  797</span>        tokens,</div>
+<div class="line"><span class="lineno">  798</span>        d_model,</div>
+<div class="line"><span class="lineno">  799</span>        aligned_embed_dim,</div>
+<div class="line"><span class="lineno">  800</span>        aligned_embed_dim,</div>
+<div class="line"><span class="lineno">  801</span>        eps</div>
+<div class="line"><span class="lineno">  802</span>    );</div>
+<div class="line"><span class="lineno">  803</span>}</div>
+<div class="ttc" id="armsnorm__kernels_8c_html_aae8ede0a82b914bbd6191d39c29b4e76"><div class="ttname"><a href="rmsnorm__kernels_8c.html#aae8ede0a82b914bbd6191d39c29b4e76">rmsnorm_forward_strided_f32</a></div><div class="ttdeci">void rmsnorm_forward_strided_f32(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int input_stride, int output_stride, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00615">rmsnorm_kernels.c:615</a></div></div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00565">ck_test_rmsnorm()</a>.</p>
 

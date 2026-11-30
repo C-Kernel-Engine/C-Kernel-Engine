@@ -14,6 +14,7 @@ var ck__model__abi__v8_8h =
     [ "ck_model_get_abi_version_v8_fn", "ck__model__abi__v8_8h.html#a5385b6e9bc0a739d8b8edd12cf376521", null ],
     [ "ck_model_get_capabilities_v8_fn", "ck__model__abi__v8_8h.html#a36dc8190afb9f8678f05368dcad38cee", null ],
     [ "ck_model_get_runtime_descriptor_v8_fn", "ck__model__abi__v8_8h.html#a0b7c6d803b4d3ae2a169e5fd8e1e448c", null ],
+    [ "ck_model_get_visual_position_policy_v8_fn", "ck__model__abi__v8_8h.html#a8a5b6260bcb90ed2619c9ac63cb1c020", null ],
     [ "ck_model_get_visual_prefix_width_v8_fn", "ck__model__abi__v8_8h.html#a7062d995876d52d672e73ebb733b139d", null ],
     [ "ck_model_prefill_append_row_group_v8_fn", "ck__model__abi__v8_8h.html#ac81260f7275f8c9bc007111a341b3f62", null ],
     [ "ck_model_sequence_checkpoint_bind_instance_v8_fn", "ck__model__abi__v8_8h.html#a64c02cc076e545f18b49bd831dba3fbf", null ],
@@ -54,5 +55,9 @@ var ck__model__abi__v8_8h =
       [ "CK_MODEL_CAP_SEQUENCE_STATE_SWITCH", "ck__model__abi__v8_8h.html#a66bda251a7af012335928df3e1b04626a36650a9bcdebf503e0b11eac602e28fd", null ],
       [ "CK_MODEL_CAP_BATCH_DECODE_TWO_ROWS", "ck__model__abi__v8_8h.html#a66bda251a7af012335928df3e1b04626afbac4fd18b46ca874448256c93d5a82e", null ],
       [ "CK_MODEL_CAP_SEQUENCE_CHECKPOINT", "ck__model__abi__v8_8h.html#a66bda251a7af012335928df3e1b04626aa06c3dd7314c2c13d84365296009faa9", null ]
+    ] ],
+    [ "CKModelVisualPositionPolicyV8", "ck__model__abi__v8_8h.html#aba5dd518c237c92884997d125efd42df", [
+      [ "CK_MODEL_VISUAL_POSITION_MROPE_2D", "ck__model__abi__v8_8h.html#aba5dd518c237c92884997d125efd42dfa4d14d6bf9dc0438b6afb023c79864764", null ],
+      [ "CK_MODEL_VISUAL_POSITION_LINEAR", "ck__model__abi__v8_8h.html#aba5dd518c237c92884997d125efd42dfa8878a49fb0cecde97bf14201641a267f", null ]
     ] ]
 ];

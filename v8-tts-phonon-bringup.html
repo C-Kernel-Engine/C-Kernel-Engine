@@ -1108,8 +1108,32 @@ playback timing or headset result.</p>
 matched within 1.26e-6 when both codecs received the same generated
 latents. Free-running waveform RMSE was 1.71e-5. The pointwise maximum
 was 5.20e-4, above the 4e-4 diagnostic absolute bound. The test retains
-that known failure as XFAIL. Cached decoding and sustained streaming
-remain open.</p>
+that known failure as XFAIL.</p>
+<h2>Reuse the text backbone cache</h2>
+<p>Add <code>--cached</code> to the same command to execute one causal
+prefill and then append one position per audio frame. The generated
+decode entry uses the shared checked FP32 attention provider. On P3
+with four threads, the paired generation stages took 10.540 seconds
+for prefix recomputation and 0.548 seconds for cached decoding. Both
+produced 26 frames and stopped at EOS. Their waveform RMSE was
+3.69e-6. Generation timing excludes compilation and codec decoding.
+A separate cached command took 11.80 seconds to prepare and compile
+the graphs, 0.60 seconds to generate frames, and 8.56 seconds to
+compile and run the codec. Streaming waveform output and headset
+acceptance remain open.</p>
+<h2>Select the checked AVX2/FMA SEANet convolution</h2>
+<p>On a CPU with AVX2 and FMA, add <code>--codec-avx2</code> to the
+cached command to select the existing checked frame-vectorized
+convolution. The portable scalar path is the default. The selected
+AVX2 provider rejects CPUs without the required features.</p>
+<p>On P3, “Pull request eleven eighty-five is ready for review.”
+produced 44 frames, or 3.52 seconds of audio, and ended at EOS.
+Codec native execution took 8.00 seconds with the scalar provider
+and 3.48 seconds with AVX2/FMA. Codec compilation took about
+3.85 seconds for either provider. The optimized CLI WAV was
+byte-identical to the portable WAV. Generated Nemotron ASR
+recovered the full sentence. The command still assembles the
+whole WAV before playback.</p>
     </main>
 
     <!-- SVG Viewer Overlay (shared across all pages) -->
@@ -1359,7 +1383,7 @@ remain open.</p>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-11-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-11-30</p>
             </div>
         </div>
     </footer>

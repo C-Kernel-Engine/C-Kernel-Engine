@@ -2,6 +2,7 @@ var rmsnorm__kernels_8c =
 [
     [ "ck_rmsnorm_provider_name", "rmsnorm__kernels_8c.html#ac84f44f358ab2938364e36c4ed34e878", null ],
     [ "gemma4_v_norm_forward", "rmsnorm__kernels_8c.html#abf3180347af2f640c551aa53af1878b8", null ],
+    [ "rmsnorm_add_lanes", "rmsnorm__kernels_8c.html#a59120c6d5a4906db4898f8aa855d9690", null ],
     [ "rmsnorm_backward", "rmsnorm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0", null ],
     [ "rmsnorm_backward_strict_scalar", "rmsnorm__kernels_8c.html#ac429025594088a6caf98de6d42095692", null ],
     [ "rmsnorm_forward", "rmsnorm__kernels_8c.html#a9a068ed02d809a81a23f09e61b820baf", null ],
@@ -19,5 +20,9 @@ var rmsnorm__kernels_8c =
     [ "rmsnorm_forward_strict_scalar", "rmsnorm__kernels_8c.html#a6f5d41513aebcf5170ede8b64de0bea8", null ],
     [ "rmsnorm_forward_strided_f32", "rmsnorm__kernels_8c.html#aae8ede0a82b914bbd6191d39c29b4e76", null ],
     [ "rmsnorm_forward_strided_pytorch_bf16_storage", "rmsnorm__kernels_8c.html#ac7fcb3a53a8ee217dc90001f3d4e049e", null ],
-    [ "rmsnorm_llama_production_rstd", "rmsnorm__kernels_8c.html#adc6b003cb5d9f1c2977a6b9b209b84b7", null ]
+    [ "rmsnorm_llama_production_rstd", "rmsnorm__kernels_8c.html#adc6b003cb5d9f1c2977a6b9b209b84b7", null ],
+    [ "rmsnorm_load_lanes", "rmsnorm__kernels_8c.html#aa0b0edad1a9c486a6e02366a8d1bdc2c", null ],
+    [ "rmsnorm_square_lanes", "rmsnorm__kernels_8c.html#aabeb63194eb01b9ea4340b6f41aee8ed", null ],
+    [ "rmsnorm_store_lanes", "rmsnorm__kernels_8c.html#a58ce57ebaaf244cf92fc60aaba808e44", null ],
+    [ "rmsnorm_zero_lanes", "rmsnorm__kernels_8c.html#a532a6b8f6f39497bdf94273473963bdd", null ]
 ];

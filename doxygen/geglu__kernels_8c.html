@@ -148,11 +148,9 @@ Functions</h2></td></tr>
 <tr class="memitem:ac2146f8009ce79891bd0b7d54e174992" id="r_ac2146f8009ce79891bd0b7d54e174992"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac2146f8009ce79891bd0b7d54e174992">geglu_forward_bf16</a> (const uint16_t *x, uint16_t *out, int tokens, int dim, float *scratch)</td></tr>
 <tr class="memitem:a2a12d04e9c4613505f7519864d4afda5" id="r_a2a12d04e9c4613505f7519864d4afda5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2a12d04e9c4613505f7519864d4afda5">geglu_forward_exact</a> (const float *x, float *out, int tokens, int dim)</td></tr>
 <tr class="memitem:a80b1ec81e751b153977f05a3e44b4fda" id="r_a80b1ec81e751b153977f05a3e44b4fda"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a80b1ec81e751b153977f05a3e44b4fda">geglu_forward_fp32</a> (const float *x, float *out, int tokens, int dim)</td></tr>
-<tr class="memitem:a90c720d31b619809ed5e2cc723019b7b" id="r_a90c720d31b619809ed5e2cc723019b7b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a90c720d31b619809ed5e2cc723019b7b">geglu_forward_ggml_native</a> (const float *x, float *out, int tokens, int dim)</td></tr>
 <tr class="memitem:ac64c09951a9619da235ba9cef4ae857b" id="r_ac64c09951a9619da235ba9cef4ae857b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac64c09951a9619da235ba9cef4ae857b">geglu_forward_quick</a> (const float *x, float *out, int tokens, int dim)</td></tr>
 <tr class="memitem:a5c3f0e226acc65c4c53f1b047e796e9c" id="r_a5c3f0e226acc65c4c53f1b047e796e9c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5c3f0e226acc65c4c53f1b047e796e9c">geglu_forward_quick_fp16_table</a> (const float *x, float *out, int tokens, int dim)</td></tr>
 <tr class="memitem:abc5977fca1e95c2406a779657c4d2365" id="r_abc5977fca1e95c2406a779657c4d2365"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a> (float *data, size_t n)</td></tr>
-<tr class="memitem:ab48a772c053be8dd3cc0f5e4ea1a1223" id="r_ab48a772c053be8dd3cc0f5e4ea1a1223"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab48a772c053be8dd3cc0f5e4ea1a1223">gelu_ggml_native_inplace</a> (float *data, size_t n)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -187,22 +185,22 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00022">22</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   23</span>{</div>
-<div class="line"><span class="lineno">   24</span>    <span class="keywordflow">for</span> (<span class="keywordtype">unsigned</span> <span class="keywordtype">int</span> bits = 0; bits &lt; (1u &lt;&lt; 16); ++bits) {</div>
-<div class="line"><span class="lineno">   25</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>((<a class="code hl_typedef" href="ckernel__quant_8h.html#a6519446e531e4f1f13522326934a938f">ck_half</a>)bits);</div>
-<div class="line"><span class="lineno">   26</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gelu = gate * (1.0f / (1.0f + expf(-1.702f * gate)));</div>
-<div class="line"><span class="lineno">   27</span>        <a class="code hl_variable" href="#a9ac93e05f2d9ad0a50652c9cf76e41f7">ck_geglu_quick_fp16_table</a>[bits] = <a class="code hl_define" href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a>(gelu);</div>
-<div class="line"><span class="lineno">   28</span>    }</div>
-<div class="line"><span class="lineno">   29</span>}</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00021">21</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   22</span>{</div>
+<div class="line"><span class="lineno">   23</span>    <span class="keywordflow">for</span> (<span class="keywordtype">unsigned</span> <span class="keywordtype">int</span> bits = 0; bits &lt; (1u &lt;&lt; 16); ++bits) {</div>
+<div class="line"><span class="lineno">   24</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>((<a class="code hl_typedef" href="ckernel__quant_8h.html#a6519446e531e4f1f13522326934a938f">ck_half</a>)bits);</div>
+<div class="line"><span class="lineno">   25</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gelu = gate * (1.0f / (1.0f + expf(-1.702f * gate)));</div>
+<div class="line"><span class="lineno">   26</span>        <a class="code hl_variable" href="#a9ac93e05f2d9ad0a50652c9cf76e41f7">ck_geglu_quick_fp16_table</a>[bits] = <a class="code hl_define" href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a>(gelu);</div>
+<div class="line"><span class="lineno">   27</span>    }</div>
+<div class="line"><span class="lineno">   28</span>}</div>
 <div class="ttc" id="ackernel__quant_8h_html_a6519446e531e4f1f13522326934a938f"><div class="ttname"><a href="ckernel__quant_8h.html#a6519446e531e4f1f13522326934a938f">ck_half</a></div><div class="ttdeci">uint16_t ck_half</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00027">ckernel_quant.h:27</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00440">ckernel_quant.h:440</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_aa217c07d43400999fb76ccfcdda2a47d"><div class="ttname"><a href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a></div><div class="ttdeci">#define CK_FP32_TO_FP16(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00441">ckernel_quant.h:441</a></div></div>
-<div class="ttc" id="ageglu__kernels_8c_html_a9ac93e05f2d9ad0a50652c9cf76e41f7"><div class="ttname"><a href="#a9ac93e05f2d9ad0a50652c9cf76e41f7">ck_geglu_quick_fp16_table</a></div><div class="ttdeci">static ck_half ck_geglu_quick_fp16_table[1u&lt;&lt; 16]</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00019">geglu_kernels.c:19</a></div></div>
+<div class="ttc" id="ageglu__kernels_8c_html_a9ac93e05f2d9ad0a50652c9cf76e41f7"><div class="ttname"><a href="#a9ac93e05f2d9ad0a50652c9cf76e41f7">ck_geglu_quick_fp16_table</a></div><div class="ttdeci">static ck_half ck_geglu_quick_fp16_table[1u&lt;&lt; 16]</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00018">geglu_kernels.c:18</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00440">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00441">CK_FP32_TO_FP16</a>, and <a class="el" href="geglu__kernels_8c_source.html#l00019">ck_geglu_quick_fp16_table</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00440">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00441">CK_FP32_TO_FP16</a>, and <a class="el" href="geglu__kernels_8c_source.html#l00018">ck_geglu_quick_fp16_table</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00084">geglu_forward_quick_fp16_table()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00067">geglu_forward_quick_fp16_table()</a>.</p>
 
 </div>
 </div>
@@ -229,16 +227,16 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00047">47</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   48</span>{</div>
-<div class="line"><span class="lineno">   49</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
-<div class="line"><span class="lineno">   50</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
-<div class="line"><span class="lineno">   51</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> x3 = x * x * x;</div>
-<div class="line"><span class="lineno">   52</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
-<div class="line"><span class="lineno">   53</span>    <span class="keywordflow">return</span> 0.5f * x * (1.0f + tanhf(inner));</div>
-<div class="line"><span class="lineno">   54</span>}</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00030">30</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   31</span>{</div>
+<div class="line"><span class="lineno">   32</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
+<div class="line"><span class="lineno">   33</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
+<div class="line"><span class="lineno">   34</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> x3 = x * x * x;</div>
+<div class="line"><span class="lineno">   35</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
+<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">return</span> 0.5f * x * (1.0f + tanhf(inner));</div>
+<div class="line"><span class="lineno">   37</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00056">geglu_forward_exact()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00039">geglu_forward_exact()</a>.</p>
 
 </div>
 </div>
@@ -276,41 +274,41 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00184">184</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  189</span>{</div>
-<div class="line"><span class="lineno">  190</span>    <span class="keywordflow">if</span> (!x || !d_out || !d_x || tokens &lt;= 0 || dim &lt;= 0) {</div>
-<div class="line"><span class="lineno">  191</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  192</span>    }</div>
-<div class="line"><span class="lineno">  193</span> </div>
-<div class="line"><span class="lineno">  194</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
-<div class="line"><span class="lineno">  195</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
-<div class="line"><span class="lineno">  196</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00167">167</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  172</span>{</div>
+<div class="line"><span class="lineno">  173</span>    <span class="keywordflow">if</span> (!x || !d_out || !d_x || tokens &lt;= 0 || dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">  174</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  175</span>    }</div>
+<div class="line"><span class="lineno">  176</span> </div>
+<div class="line"><span class="lineno">  177</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
+<div class="line"><span class="lineno">  178</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
+<div class="line"><span class="lineno">  179</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
+<div class="line"><span class="lineno">  180</span> </div>
+<div class="line"><span class="lineno">  181</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">  182</span>        <span class="keyword">const</span> uint16_t *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
+<div class="line"><span class="lineno">  183</span>        <span class="keyword">const</span> uint16_t *d_out_ptr = d_out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">  184</span>        <span class="keywordtype">float</span> *d_x_ptr = d_x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
+<div class="line"><span class="lineno">  185</span> </div>
+<div class="line"><span class="lineno">  186</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">  187</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> a = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(x_ptr[d]);</div>
+<div class="line"><span class="lineno">  188</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> b = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(x_ptr[dim + d]);</div>
+<div class="line"><span class="lineno">  189</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> dout = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_out_ptr[d]);</div>
+<div class="line"><span class="lineno">  190</span> </div>
+<div class="line"><span class="lineno">  191</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> a2 = a * a;</div>
+<div class="line"><span class="lineno">  192</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> a3 = a2 * a;</div>
+<div class="line"><span class="lineno">  193</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> g = sqrt_2_over_pi * (a + coeff * a3);</div>
+<div class="line"><span class="lineno">  194</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> tanh_g = tanhf(g);</div>
+<div class="line"><span class="lineno">  195</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sech2_g = 1.0f - tanh_g * tanh_g;</div>
+<div class="line"><span class="lineno">  196</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> g_prime = sqrt_2_over_pi * (1.0f + 3.0f * coeff * a2);</div>
 <div class="line"><span class="lineno">  197</span> </div>
-<div class="line"><span class="lineno">  198</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">  199</span>        <span class="keyword">const</span> uint16_t *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
-<div class="line"><span class="lineno">  200</span>        <span class="keyword">const</span> uint16_t *d_out_ptr = d_out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">  201</span>        <span class="keywordtype">float</span> *d_x_ptr = d_x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
-<div class="line"><span class="lineno">  202</span> </div>
-<div class="line"><span class="lineno">  203</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">  204</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> a = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(x_ptr[d]);</div>
-<div class="line"><span class="lineno">  205</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> b = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(x_ptr[dim + d]);</div>
-<div class="line"><span class="lineno">  206</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> dout = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_out_ptr[d]);</div>
-<div class="line"><span class="lineno">  207</span> </div>
-<div class="line"><span class="lineno">  208</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> a2 = a * a;</div>
-<div class="line"><span class="lineno">  209</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> a3 = a2 * a;</div>
-<div class="line"><span class="lineno">  210</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> g = sqrt_2_over_pi * (a + coeff * a3);</div>
-<div class="line"><span class="lineno">  211</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> tanh_g = tanhf(g);</div>
-<div class="line"><span class="lineno">  212</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sech2_g = 1.0f - tanh_g * tanh_g;</div>
-<div class="line"><span class="lineno">  213</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> g_prime = sqrt_2_over_pi * (1.0f + 3.0f * coeff * a2);</div>
-<div class="line"><span class="lineno">  214</span> </div>
-<div class="line"><span class="lineno">  215</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> d_gelu = 0.5f * (1.0f + tanh_g) + 0.5f * a * sech2_g * g_prime;</div>
-<div class="line"><span class="lineno">  216</span>            d_x_ptr[d] = dout * d_gelu * b;</div>
-<div class="line"><span class="lineno">  217</span> </div>
-<div class="line"><span class="lineno">  218</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gelu_a = 0.5f * a * (1.0f + tanh_g);</div>
-<div class="line"><span class="lineno">  219</span>            d_x_ptr[dim + d] = dout * gelu_a;</div>
-<div class="line"><span class="lineno">  220</span>        }</div>
-<div class="line"><span class="lineno">  221</span>    }</div>
-<div class="line"><span class="lineno">  222</span>}</div>
+<div class="line"><span class="lineno">  198</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> d_gelu = 0.5f * (1.0f + tanh_g) + 0.5f * a * sech2_g * g_prime;</div>
+<div class="line"><span class="lineno">  199</span>            d_x_ptr[d] = dout * d_gelu * b;</div>
+<div class="line"><span class="lineno">  200</span> </div>
+<div class="line"><span class="lineno">  201</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gelu_a = 0.5f * a * (1.0f + tanh_g);</div>
+<div class="line"><span class="lineno">  202</span>            d_x_ptr[dim + d] = dout * gelu_a;</div>
+<div class="line"><span class="lineno">  203</span>        }</div>
+<div class="line"><span class="lineno">  204</span>    }</div>
+<div class="line"><span class="lineno">  205</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>.</p>
@@ -351,41 +349,41 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00144">144</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  149</span>{</div>
-<div class="line"><span class="lineno">  150</span>    <span class="keywordflow">if</span> (!x || !d_out || !d_x || tokens &lt;= 0 || dim &lt;= 0) {</div>
-<div class="line"><span class="lineno">  151</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  152</span>    }</div>
-<div class="line"><span class="lineno">  153</span> </div>
-<div class="line"><span class="lineno">  154</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
-<div class="line"><span class="lineno">  155</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
-<div class="line"><span class="lineno">  156</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00127">127</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  132</span>{</div>
+<div class="line"><span class="lineno">  133</span>    <span class="keywordflow">if</span> (!x || !d_out || !d_x || tokens &lt;= 0 || dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">  134</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  135</span>    }</div>
+<div class="line"><span class="lineno">  136</span> </div>
+<div class="line"><span class="lineno">  137</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
+<div class="line"><span class="lineno">  138</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
+<div class="line"><span class="lineno">  139</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
+<div class="line"><span class="lineno">  140</span> </div>
+<div class="line"><span class="lineno">  141</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">  142</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
+<div class="line"><span class="lineno">  143</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_out_ptr = d_out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">  144</span>        <span class="keywordtype">float</span> *d_x_ptr = d_x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
+<div class="line"><span class="lineno">  145</span> </div>
+<div class="line"><span class="lineno">  146</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">  147</span>            <span class="keywordtype">float</span> a = x_ptr[d];</div>
+<div class="line"><span class="lineno">  148</span>            <span class="keywordtype">float</span> b = x_ptr[dim + d];</div>
+<div class="line"><span class="lineno">  149</span>            <span class="keywordtype">float</span> dout = d_out_ptr[d];</div>
+<div class="line"><span class="lineno">  150</span> </div>
+<div class="line"><span class="lineno">  151</span>            <span class="keywordtype">float</span> a2 = a * a;</div>
+<div class="line"><span class="lineno">  152</span>            <span class="keywordtype">float</span> a3 = a2 * a;</div>
+<div class="line"><span class="lineno">  153</span>            <span class="keywordtype">float</span> g = sqrt_2_over_pi * (a + coeff * a3);</div>
+<div class="line"><span class="lineno">  154</span>            <span class="keywordtype">float</span> tanh_g = tanhf(g);</div>
+<div class="line"><span class="lineno">  155</span>            <span class="keywordtype">float</span> sech2_g = 1.0f - tanh_g * tanh_g;</div>
+<div class="line"><span class="lineno">  156</span>            <span class="keywordtype">float</span> g_prime = sqrt_2_over_pi * (1.0f + 3.0f * coeff * a2);</div>
 <div class="line"><span class="lineno">  157</span> </div>
-<div class="line"><span class="lineno">  158</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">  159</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
-<div class="line"><span class="lineno">  160</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_out_ptr = d_out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">  161</span>        <span class="keywordtype">float</span> *d_x_ptr = d_x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
-<div class="line"><span class="lineno">  162</span> </div>
-<div class="line"><span class="lineno">  163</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">  164</span>            <span class="keywordtype">float</span> a = x_ptr[d];</div>
-<div class="line"><span class="lineno">  165</span>            <span class="keywordtype">float</span> b = x_ptr[dim + d];</div>
-<div class="line"><span class="lineno">  166</span>            <span class="keywordtype">float</span> dout = d_out_ptr[d];</div>
-<div class="line"><span class="lineno">  167</span> </div>
-<div class="line"><span class="lineno">  168</span>            <span class="keywordtype">float</span> a2 = a * a;</div>
-<div class="line"><span class="lineno">  169</span>            <span class="keywordtype">float</span> a3 = a2 * a;</div>
-<div class="line"><span class="lineno">  170</span>            <span class="keywordtype">float</span> g = sqrt_2_over_pi * (a + coeff * a3);</div>
-<div class="line"><span class="lineno">  171</span>            <span class="keywordtype">float</span> tanh_g = tanhf(g);</div>
-<div class="line"><span class="lineno">  172</span>            <span class="keywordtype">float</span> sech2_g = 1.0f - tanh_g * tanh_g;</div>
-<div class="line"><span class="lineno">  173</span>            <span class="keywordtype">float</span> g_prime = sqrt_2_over_pi * (1.0f + 3.0f * coeff * a2);</div>
-<div class="line"><span class="lineno">  174</span> </div>
-<div class="line"><span class="lineno">  175</span>            <span class="keywordtype">float</span> d_gelu = 0.5f * (1.0f + tanh_g) + 0.5f * a * sech2_g * g_prime;</div>
-<div class="line"><span class="lineno">  176</span>            d_x_ptr[d] = dout * d_gelu * b;</div>
-<div class="line"><span class="lineno">  177</span> </div>
-<div class="line"><span class="lineno">  178</span>            <span class="keywordtype">float</span> gelu_a = 0.5f * a * (1.0f + tanh_g);</div>
-<div class="line"><span class="lineno">  179</span>            d_x_ptr[dim + d] = dout * gelu_a;</div>
-<div class="line"><span class="lineno">  180</span>        }</div>
-<div class="line"><span class="lineno">  181</span>    }</div>
-<div class="line"><span class="lineno">  182</span>}</div>
+<div class="line"><span class="lineno">  158</span>            <span class="keywordtype">float</span> d_gelu = 0.5f * (1.0f + tanh_g) + 0.5f * a * sech2_g * g_prime;</div>
+<div class="line"><span class="lineno">  159</span>            d_x_ptr[d] = dout * d_gelu * b;</div>
+<div class="line"><span class="lineno">  160</span> </div>
+<div class="line"><span class="lineno">  161</span>            <span class="keywordtype">float</span> gelu_a = 0.5f * a * (1.0f + tanh_g);</div>
+<div class="line"><span class="lineno">  162</span>            d_x_ptr[dim + d] = dout * gelu_a;</div>
+<div class="line"><span class="lineno">  163</span>        }</div>
+<div class="line"><span class="lineno">  164</span>    }</div>
+<div class="line"><span class="lineno">  165</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -423,26 +421,26 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00128">128</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  129</span>{</div>
-<div class="line"><span class="lineno">  130</span>    <span class="keywordflow">if</span> (!x || !out || !scratch || tokens &lt;= 0 || dim &lt;= 0) {</div>
-<div class="line"><span class="lineno">  131</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  132</span>    }</div>
-<div class="line"><span class="lineno">  133</span> </div>
-<div class="line"><span class="lineno">  134</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> fp32_size = (size_t)tokens * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">  135</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> input_size = fp32_size * 2;</div>
-<div class="line"><span class="lineno">  136</span>    <span class="keywordtype">float</span> *fp32_input = scratch;</div>
-<div class="line"><span class="lineno">  137</span>    <span class="keywordtype">float</span> *fp32_output = scratch + input_size;</div>
-<div class="line"><span class="lineno">  138</span> </div>
-<div class="line"><span class="lineno">  139</span>    <a class="code hl_function" href="bf16__utils_8h.html#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a>(x, fp32_input, input_size);</div>
-<div class="line"><span class="lineno">  140</span>    <a class="code hl_function" href="#a80b1ec81e751b153977f05a3e44b4fda">geglu_forward_fp32</a>(fp32_input, fp32_output, tokens, dim);</div>
-<div class="line"><span class="lineno">  141</span>    <a class="code hl_function" href="bf16__utils_8h.html#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a>(fp32_output, out, fp32_size);</div>
-<div class="line"><span class="lineno">  142</span>}</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00111">111</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  112</span>{</div>
+<div class="line"><span class="lineno">  113</span>    <span class="keywordflow">if</span> (!x || !out || !scratch || tokens &lt;= 0 || dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">  114</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  115</span>    }</div>
+<div class="line"><span class="lineno">  116</span> </div>
+<div class="line"><span class="lineno">  117</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> fp32_size = (size_t)tokens * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">  118</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> input_size = fp32_size * 2;</div>
+<div class="line"><span class="lineno">  119</span>    <span class="keywordtype">float</span> *fp32_input = scratch;</div>
+<div class="line"><span class="lineno">  120</span>    <span class="keywordtype">float</span> *fp32_output = scratch + input_size;</div>
+<div class="line"><span class="lineno">  121</span> </div>
+<div class="line"><span class="lineno">  122</span>    <a class="code hl_function" href="bf16__utils_8h.html#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a>(x, fp32_input, input_size);</div>
+<div class="line"><span class="lineno">  123</span>    <a class="code hl_function" href="#a80b1ec81e751b153977f05a3e44b4fda">geglu_forward_fp32</a>(fp32_input, fp32_output, tokens, dim);</div>
+<div class="line"><span class="lineno">  124</span>    <a class="code hl_function" href="bf16__utils_8h.html#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a>(fp32_output, out, fp32_size);</div>
+<div class="line"><span class="lineno">  125</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a027b5c4dd4c6ce7f656e922fc694e52a"><div class="ttname"><a href="bf16__utils_8h.html#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a></div><div class="ttdeci">static void float_tensor_to_bf16(const float *src, uint16_t *dst, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00271">bf16_utils.h:271</a></div></div>
 <div class="ttc" id="abf16__utils_8h_html_a94c0b1e3b43eb46dcce37900ed5c1333"><div class="ttname"><a href="bf16__utils_8h.html#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a></div><div class="ttdeci">static void bf16_tensor_to_float(const uint16_t *src, float *dst, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00250">bf16_utils.h:250</a></div></div>
-<div class="ttc" id="ageglu__kernels_8c_html_a80b1ec81e751b153977f05a3e44b4fda"><div class="ttname"><a href="#a80b1ec81e751b153977f05a3e44b4fda">geglu_forward_fp32</a></div><div class="ttdeci">void geglu_forward_fp32(const float *x, float *out, int tokens, int dim)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00100">geglu_kernels.c:100</a></div></div>
+<div class="ttc" id="ageglu__kernels_8c_html_a80b1ec81e751b153977f05a3e44b4fda"><div class="ttname"><a href="#a80b1ec81e751b153977f05a3e44b4fda">geglu_forward_fp32</a></div><div class="ttdeci">void geglu_forward_fp32(const float *x, float *out, int tokens, int dim)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00083">geglu_kernels.c:83</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00250">bf16_tensor_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00271">float_tensor_to_bf16()</a>, and <a class="el" href="geglu__kernels_8c_source.html#l00100">geglu_forward_fp32()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00250">bf16_tensor_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00271">float_tensor_to_bf16()</a>, and <a class="el" href="geglu__kernels_8c_source.html#l00083">geglu_forward_fp32()</a>.</p>
 
 </div>
 </div>
@@ -475,23 +473,23 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00056">56</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   57</span>{</div>
-<div class="line"><span class="lineno">   58</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
-<div class="line"><span class="lineno">   59</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">   60</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
-<div class="line"><span class="lineno">   61</span>        <span class="keywordtype">float</span> *out_ptr = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">   62</span> </div>
-<div class="line"><span class="lineno">   63</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">   64</span>            out_ptr[d] = <a class="code hl_function" href="#a1778c286255c06f19359edcbc72a01f7">ck_gelu_tanh_parity_f32</a>(x_ptr[d]) * x_ptr[dim + d];</div>
-<div class="line"><span class="lineno">   65</span>        }</div>
-<div class="line"><span class="lineno">   66</span>    }</div>
-<div class="line"><span class="lineno">   67</span>}</div>
-<div class="ttc" id="ageglu__kernels_8c_html_a1778c286255c06f19359edcbc72a01f7"><div class="ttname"><a href="#a1778c286255c06f19359edcbc72a01f7">ck_gelu_tanh_parity_f32</a></div><div class="ttdeci">static float ck_gelu_tanh_parity_f32(float x)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00047">geglu_kernels.c:47</a></div></div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00039">39</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   40</span>{</div>
+<div class="line"><span class="lineno">   41</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
+<div class="line"><span class="lineno">   42</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">   43</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
+<div class="line"><span class="lineno">   44</span>        <span class="keywordtype">float</span> *out_ptr = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">   45</span> </div>
+<div class="line"><span class="lineno">   46</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">   47</span>            out_ptr[d] = <a class="code hl_function" href="#a1778c286255c06f19359edcbc72a01f7">ck_gelu_tanh_parity_f32</a>(x_ptr[d]) * x_ptr[dim + d];</div>
+<div class="line"><span class="lineno">   48</span>        }</div>
+<div class="line"><span class="lineno">   49</span>    }</div>
+<div class="line"><span class="lineno">   50</span>}</div>
+<div class="ttc" id="ageglu__kernels_8c_html_a1778c286255c06f19359edcbc72a01f7"><div class="ttname"><a href="#a1778c286255c06f19359edcbc72a01f7">ck_gelu_tanh_parity_f32</a></div><div class="ttdeci">static float ck_gelu_tanh_parity_f32(float x)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00030">geglu_kernels.c:30</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="geglu__kernels_8c_source.html#l00047">ck_gelu_tanh_parity_f32()</a>.</p>
+<p class="reference">References <a class="el" href="geglu__kernels_8c_source.html#l00030">ck_gelu_tanh_parity_f32()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00100">geglu_forward_fp32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00083">geglu_forward_fp32()</a>.</p>
 
 </div>
 </div>
@@ -524,90 +522,40 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00100">100</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  101</span>{</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) {</div>
-<div class="line"><span class="lineno">  103</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  104</span>    }</div>
-<div class="line"><span class="lineno">  105</span> </div>
-<div class="line"><span class="lineno">  106</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>()) {</div>
-<div class="line"><span class="lineno">  107</span>        <a class="code hl_function" href="#a2a12d04e9c4613505f7519864d4afda5">geglu_forward_exact</a>(x, out, tokens, dim);</div>
-<div class="line"><span class="lineno">  108</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  109</span>    }</div>
-<div class="line"><span class="lineno">  110</span> </div>
-<div class="line"><span class="lineno">  111</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
-<div class="line"><span class="lineno">  112</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">  113</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
-<div class="line"><span class="lineno">  114</span>        <span class="keywordtype">float</span> *out_ptr = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">  115</span> </div>
-<div class="line"><span class="lineno">  116</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">  117</span>            out_ptr[d] = x_ptr[d];</div>
-<div class="line"><span class="lineno">  118</span>        }</div>
-<div class="line"><span class="lineno">  119</span> </div>
-<div class="line"><span class="lineno">  120</span>        <a class="code hl_function" href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a>(out_ptr, (<span class="keywordtype">size_t</span>)dim);</div>
-<div class="line"><span class="lineno">  121</span> </div>
-<div class="line"><span class="lineno">  122</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">  123</span>            out_ptr[d] *= x_ptr[dim + d];</div>
-<div class="line"><span class="lineno">  124</span>        }</div>
-<div class="line"><span class="lineno">  125</span>    }</div>
-<div class="line"><span class="lineno">  126</span>}</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00083">83</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   84</span>{</div>
+<div class="line"><span class="lineno">   85</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">   86</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   87</span>    }</div>
+<div class="line"><span class="lineno">   88</span> </div>
+<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>()) {</div>
+<div class="line"><span class="lineno">   90</span>        <a class="code hl_function" href="#a2a12d04e9c4613505f7519864d4afda5">geglu_forward_exact</a>(x, out, tokens, dim);</div>
+<div class="line"><span class="lineno">   91</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   92</span>    }</div>
+<div class="line"><span class="lineno">   93</span> </div>
+<div class="line"><span class="lineno">   94</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = dim * 2;</div>
+<div class="line"><span class="lineno">   95</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">   96</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_ptr = x + (size_t)t * (<span class="keywordtype">size_t</span>)inner_dim;</div>
+<div class="line"><span class="lineno">   97</span>        <span class="keywordtype">float</span> *out_ptr = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">   98</span> </div>
+<div class="line"><span class="lineno">   99</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">  100</span>            out_ptr[d] = x_ptr[d];</div>
+<div class="line"><span class="lineno">  101</span>        }</div>
+<div class="line"><span class="lineno">  102</span> </div>
+<div class="line"><span class="lineno">  103</span>        <a class="code hl_function" href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a>(out_ptr, (<span class="keywordtype">size_t</span>)dim);</div>
+<div class="line"><span class="lineno">  104</span> </div>
+<div class="line"><span class="lineno">  105</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">  106</span>            out_ptr[d] *= x_ptr[dim + d];</div>
+<div class="line"><span class="lineno">  107</span>        }</div>
+<div class="line"><span class="lineno">  108</span>    }</div>
+<div class="line"><span class="lineno">  109</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_aef8c9a331116ff9c2d77b03152aa8004"><div class="ttname"><a href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a></div><div class="ttdeci">int ck_strict_parity_enabled(void)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__strict_8c_source.html#l00043">ckernel_strict.c:43</a></div></div>
-<div class="ttc" id="ageglu__kernels_8c_html_a2a12d04e9c4613505f7519864d4afda5"><div class="ttname"><a href="#a2a12d04e9c4613505f7519864d4afda5">geglu_forward_exact</a></div><div class="ttdeci">void geglu_forward_exact(const float *x, float *out, int tokens, int dim)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00056">geglu_kernels.c:56</a></div></div>
-<div class="ttc" id="ageglu__kernels_8c_html_abc5977fca1e95c2406a779657c4d2365"><div class="ttname"><a href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a></div><div class="ttdeci">void gelu_fast_inplace(float *data, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00244">gelu_kernels.c:244</a></div></div>
+<div class="ttc" id="ageglu__kernels_8c_html_a2a12d04e9c4613505f7519864d4afda5"><div class="ttname"><a href="#a2a12d04e9c4613505f7519864d4afda5">geglu_forward_exact</a></div><div class="ttdeci">void geglu_forward_exact(const float *x, float *out, int tokens, int dim)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00039">geglu_kernels.c:39</a></div></div>
+<div class="ttc" id="ageglu__kernels_8c_html_abc5977fca1e95c2406a779657c4d2365"><div class="ttname"><a href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a></div><div class="ttdeci">void gelu_fast_inplace(float *data, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00245">gelu_kernels.c:245</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, <a class="el" href="geglu__kernels_8c_source.html#l00056">geglu_forward_exact()</a>, and <a class="el" href="gelu__kernels_8c_source.html#l00244">gelu_fast_inplace()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, <a class="el" href="geglu__kernels_8c_source.html#l00039">geglu_forward_exact()</a>, and <a class="el" href="gelu__kernels_8c_source.html#l00245">gelu_fast_inplace()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00128">geglu_forward_bf16()</a>.</p>
-
-</div>
-</div>
-<a id="a90c720d31b619809ed5e2cc723019b7b" name="a90c720d31b619809ed5e2cc723019b7b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a90c720d31b619809ed5e2cc723019b7b">&#9670;&#160;</a></span>geglu_forward_ggml_native()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">void geglu_forward_ggml_native </td>
-          <td>(</td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>dim</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00031">31</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   32</span>{</div>
-<div class="line"><span class="lineno">   33</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   34</span>    <span class="comment">/* Preserve ascending compaction when output aliases the gate/up input. */</span></div>
-<div class="line"><span class="lineno">   35</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">   36</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row = x + (size_t)t * (<span class="keywordtype">size_t</span>)dim * 2;</div>
-<div class="line"><span class="lineno">   37</span>        <span class="keywordtype">float</span> *dst = out + (size_t)t * dim;</div>
-<div class="line"><span class="lineno">   38</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">   39</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gate = row[d], up = row[dim + d];</div>
-<div class="line"><span class="lineno">   40</span>            <span class="keywordtype">float</span> value = gate;</div>
-<div class="line"><span class="lineno">   41</span>            <a class="code hl_function" href="#ab48a772c053be8dd3cc0f5e4ea1a1223">gelu_ggml_native_inplace</a>(&amp;value, 1);</div>
-<div class="line"><span class="lineno">   42</span>            dst[d] = gate &lt;= -10.0f ? 0.0f : value * up;</div>
-<div class="line"><span class="lineno">   43</span>        }</div>
-<div class="line"><span class="lineno">   44</span>    }</div>
-<div class="line"><span class="lineno">   45</span>}</div>
-<div class="ttc" id="ageglu__kernels_8c_html_ab48a772c053be8dd3cc0f5e4ea1a1223"><div class="ttname"><a href="#ab48a772c053be8dd3cc0f5e4ea1a1223">gelu_ggml_native_inplace</a></div><div class="ttdeci">void gelu_ggml_native_inplace(float *data, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00793">gelu_kernels.c:793</a></div></div>
-</div><!-- fragment -->
-<p class="reference">References <a class="el" href="gelu__kernels_8c_source.html#l00793">gelu_ggml_native_inplace()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00111">geglu_forward_bf16()</a>.</p>
 
 </div>
 </div>
@@ -640,20 +588,20 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00069">69</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   70</span>{</div>
-<div class="line"><span class="lineno">   71</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   72</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> inner_dim = (size_t)dim * 2u;</div>
-<div class="line"><span class="lineno">   73</span>    <span class="comment">/* Ascending compaction also permits input and output to alias. */</span></div>
-<div class="line"><span class="lineno">   74</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">   75</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row = x + (size_t)t * inner_dim;</div>
-<div class="line"><span class="lineno">   76</span>        <span class="keywordtype">float</span> *dst = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">   77</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">   78</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gate = row[d];</div>
-<div class="line"><span class="lineno">   79</span>            dst[d] = (gate * (1.0f / (1.0f + expf(-1.702f * gate)))) * row[dim + d];</div>
-<div class="line"><span class="lineno">   80</span>        }</div>
-<div class="line"><span class="lineno">   81</span>    }</div>
-<div class="line"><span class="lineno">   82</span>}</div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00052">52</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   53</span>{</div>
+<div class="line"><span class="lineno">   54</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   55</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> inner_dim = (size_t)dim * 2u;</div>
+<div class="line"><span class="lineno">   56</span>    <span class="comment">/* Ascending compaction also permits input and output to alias. */</span></div>
+<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">   58</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row = x + (size_t)t * inner_dim;</div>
+<div class="line"><span class="lineno">   59</span>        <span class="keywordtype">float</span> *dst = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">   60</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">   61</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gate = row[d];</div>
+<div class="line"><span class="lineno">   62</span>            dst[d] = (gate * (1.0f / (1.0f + expf(-1.702f * gate)))) * row[dim + d];</div>
+<div class="line"><span class="lineno">   63</span>        }</div>
+<div class="line"><span class="lineno">   64</span>    }</div>
+<div class="line"><span class="lineno">   65</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -686,26 +634,26 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00084">84</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   85</span>{</div>
-<div class="line"><span class="lineno">   86</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   87</span>    pthread_once(&amp;<a class="code hl_variable" href="#a9ad6fa7b1eaed02ef409bf61b181696f">ck_geglu_quick_fp16_once</a>, <a class="code hl_function" href="#a27c144b4c5f41b5573f53214034dd0cb">ck_geglu_quick_fp16_init</a>);</div>
-<div class="line"><span class="lineno">   88</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> inner_dim = (size_t)dim * 2u;</div>
-<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">   90</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row = x + (size_t)t * inner_dim;</div>
-<div class="line"><span class="lineno">   91</span>        <span class="keywordtype">float</span> *dst = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">   92</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">   93</span>            <span class="keyword">const</span> <a class="code hl_typedef" href="ckernel__quant_8h.html#a6519446e531e4f1f13522326934a938f">ck_half</a> gate = <a class="code hl_define" href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a>(row[d]);</div>
-<div class="line"><span class="lineno">   94</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a> = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(<a class="code hl_variable" href="#a9ac93e05f2d9ad0a50652c9cf76e41f7">ck_geglu_quick_fp16_table</a>[gate]);</div>
-<div class="line"><span class="lineno">   95</span>            dst[d] = <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a> * row[dim + d];</div>
-<div class="line"><span class="lineno">   96</span>        }</div>
-<div class="line"><span class="lineno">   97</span>    }</div>
-<div class="line"><span class="lineno">   98</span>}</div>
-<div class="ttc" id="ageglu__kernels_8c_html_a27c144b4c5f41b5573f53214034dd0cb"><div class="ttname"><a href="#a27c144b4c5f41b5573f53214034dd0cb">ck_geglu_quick_fp16_init</a></div><div class="ttdeci">static void ck_geglu_quick_fp16_init(void)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00022">geglu_kernels.c:22</a></div></div>
-<div class="ttc" id="ageglu__kernels_8c_html_a9ad6fa7b1eaed02ef409bf61b181696f"><div class="ttname"><a href="#a9ad6fa7b1eaed02ef409bf61b181696f">ck_geglu_quick_fp16_once</a></div><div class="ttdeci">static pthread_once_t ck_geglu_quick_fp16_once</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00020">geglu_kernels.c:20</a></div></div>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00067">67</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   68</span>{</div>
+<div class="line"><span class="lineno">   69</span>    <span class="keywordflow">if</span> (!x || !out || tokens &lt;= 0 || dim &lt;= 0) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   70</span>    pthread_once(&amp;<a class="code hl_variable" href="#a9ad6fa7b1eaed02ef409bf61b181696f">ck_geglu_quick_fp16_once</a>, <a class="code hl_function" href="#a27c144b4c5f41b5573f53214034dd0cb">ck_geglu_quick_fp16_init</a>);</div>
+<div class="line"><span class="lineno">   71</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> inner_dim = (size_t)dim * 2u;</div>
+<div class="line"><span class="lineno">   72</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">   73</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row = x + (size_t)t * inner_dim;</div>
+<div class="line"><span class="lineno">   74</span>        <span class="keywordtype">float</span> *dst = out + (size_t)t * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">   75</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">   76</span>            <span class="keyword">const</span> <a class="code hl_typedef" href="ckernel__quant_8h.html#a6519446e531e4f1f13522326934a938f">ck_half</a> gate = <a class="code hl_define" href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a>(row[d]);</div>
+<div class="line"><span class="lineno">   77</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a> = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(<a class="code hl_variable" href="#a9ac93e05f2d9ad0a50652c9cf76e41f7">ck_geglu_quick_fp16_table</a>[gate]);</div>
+<div class="line"><span class="lineno">   78</span>            dst[d] = <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a> * row[dim + d];</div>
+<div class="line"><span class="lineno">   79</span>        }</div>
+<div class="line"><span class="lineno">   80</span>    }</div>
+<div class="line"><span class="lineno">   81</span>}</div>
+<div class="ttc" id="ageglu__kernels_8c_html_a27c144b4c5f41b5573f53214034dd0cb"><div class="ttname"><a href="#a27c144b4c5f41b5573f53214034dd0cb">ck_geglu_quick_fp16_init</a></div><div class="ttdeci">static void ck_geglu_quick_fp16_init(void)</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00021">geglu_kernels.c:21</a></div></div>
+<div class="ttc" id="ageglu__kernels_8c_html_a9ad6fa7b1eaed02ef409bf61b181696f"><div class="ttname"><a href="#a9ad6fa7b1eaed02ef409bf61b181696f">ck_geglu_quick_fp16_once</a></div><div class="ttdeci">static pthread_once_t ck_geglu_quick_fp16_once</div><div class="ttdef"><b>Definition</b> <a href="geglu__kernels_8c_source.html#l00019">geglu_kernels.c:19</a></div></div>
 <div class="ttc" id="aprojection__bf16__train_8c_html_afcffd05a471aca5803c90dbe134ae5ca"><div class="ttname"><a href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a></div><div class="ttdeci">static float rounded(float x)</div><div class="ttdef"><b>Definition</b> <a href="projection__bf16__train_8c_source.html#l00022">projection_bf16_train.c:22</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00440">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00441">CK_FP32_TO_FP16</a>, <a class="el" href="geglu__kernels_8c_source.html#l00022">ck_geglu_quick_fp16_init()</a>, <a class="el" href="geglu__kernels_8c_source.html#l00020">ck_geglu_quick_fp16_once</a>, <a class="el" href="geglu__kernels_8c_source.html#l00019">ck_geglu_quick_fp16_table</a>, and <a class="el" href="projection__bf16__train_8c_source.html#l00022">rounded()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00440">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00441">CK_FP32_TO_FP16</a>, <a class="el" href="geglu__kernels_8c_source.html#l00021">ck_geglu_quick_fp16_init()</a>, <a class="el" href="geglu__kernels_8c_source.html#l00019">ck_geglu_quick_fp16_once</a>, <a class="el" href="geglu__kernels_8c_source.html#l00018">ck_geglu_quick_fp16_table</a>, and <a class="el" href="projection__bf16__train_8c_source.html#l00022">rounded()</a>.</p>
 
 </div>
 </div>
@@ -742,175 +690,127 @@ Variables</h2></td></tr>
 <p>Fast GELU approximation: 0.5 * x * (1 + tanh(sqrt(2/pi) * (x + 0.044715 * x^3))) In-place on contiguous buffer.</p>
 <p>After changes: make test &amp;&amp; make llamacpp-parity-full </p>
 
-<p class="definition">Definition at line <a class="el" href="gelu__kernels_8c_source.html#l00244">244</a> of file <a class="el" href="gelu__kernels_8c_source.html">gelu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  245</span>{</div>
-<div class="line"><span class="lineno">  246</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
-<div class="line"><span class="lineno">  247</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
-<div class="line"><span class="lineno">  248</span> </div>
-<div class="line"><span class="lineno">  249</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  250</span>    <span class="keyword">const</span> __m512 sqrt_2_pi_vec = _mm512_set1_ps(sqrt_2_over_pi);</div>
-<div class="line"><span class="lineno">  251</span>    <span class="keyword">const</span> __m512 coeff_vec = _mm512_set1_ps(coeff);</div>
-<div class="line"><span class="lineno">  252</span>    <span class="keyword">const</span> __m512 half_vec = _mm512_set1_ps(0.5f);</div>
-<div class="line"><span class="lineno">  253</span>    <span class="keyword">const</span> __m512 one_vec = _mm512_set1_ps(1.0f);</div>
-<div class="line"><span class="lineno">  254</span> </div>
-<div class="line"><span class="lineno">  255</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  256</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
-<div class="line"><span class="lineno">  257</span>        __m512 x = _mm512_loadu_ps(&amp;data[i]);</div>
-<div class="line"><span class="lineno">  258</span>        __m512 x2 = _mm512_mul_ps(x, x);</div>
-<div class="line"><span class="lineno">  259</span>        __m512 x3 = _mm512_mul_ps(x2, x);</div>
-<div class="line"><span class="lineno">  260</span> </div>
-<div class="line"><span class="lineno">  261</span>        <span class="comment">// inner = sqrt(2/pi) * (x + 0.044715 * x^3)</span></div>
-<div class="line"><span class="lineno">  262</span>        __m512 inner = _mm512_fmadd_ps(coeff_vec, x3, x);</div>
-<div class="line"><span class="lineno">  263</span>        inner = _mm512_mul_ps(sqrt_2_pi_vec, inner);</div>
-<div class="line"><span class="lineno">  264</span> </div>
-<div class="line"><span class="lineno">  265</span>        <span class="comment">// result = 0.5 * x * (1 + tanh(inner))</span></div>
-<div class="line"><span class="lineno">  266</span>        __m512 tanh_val = tanh512_fast(inner);</div>
-<div class="line"><span class="lineno">  267</span>        __m512 one_plus_tanh = _mm512_add_ps(one_vec, tanh_val);</div>
-<div class="line"><span class="lineno">  268</span>        __m512 result = _mm512_mul_ps(half_vec, _mm512_mul_ps(x, one_plus_tanh));</div>
-<div class="line"><span class="lineno">  269</span> </div>
-<div class="line"><span class="lineno">  270</span>        _mm512_storeu_ps(&amp;data[i], result);</div>
-<div class="line"><span class="lineno">  271</span>    }</div>
-<div class="line"><span class="lineno">  272</span>    <span class="comment">// Handle remaining elements</span></div>
-<div class="line"><span class="lineno">  273</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  274</span>        <span class="keywordtype">float</span> x = data[i];</div>
-<div class="line"><span class="lineno">  275</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
-<div class="line"><span class="lineno">  276</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
-<div class="line"><span class="lineno">  277</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
-<div class="line"><span class="lineno">  278</span>    }</div>
-<div class="line"><span class="lineno">  279</span> </div>
-<div class="line"><span class="lineno">  280</span><span class="preprocessor">#elif defined(__AVX2__) &amp;&amp; defined(__FMA__)</span></div>
-<div class="line"><span class="lineno">  281</span>    <span class="keyword">const</span> __m256 sqrt_2_pi_vec = _mm256_set1_ps(sqrt_2_over_pi);</div>
-<div class="line"><span class="lineno">  282</span>    <span class="keyword">const</span> __m256 coeff_vec = _mm256_set1_ps(coeff);</div>
-<div class="line"><span class="lineno">  283</span>    <span class="keyword">const</span> __m256 half_vec = _mm256_set1_ps(0.5f);</div>
-<div class="line"><span class="lineno">  284</span>    <span class="keyword">const</span> __m256 one_vec = _mm256_set1_ps(1.0f);</div>
-<div class="line"><span class="lineno">  285</span> </div>
-<div class="line"><span class="lineno">  286</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  287</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= n; i += 8) {</div>
-<div class="line"><span class="lineno">  288</span>        __m256 x = _mm256_loadu_ps(&amp;data[i]);</div>
-<div class="line"><span class="lineno">  289</span>        __m256 x2 = _mm256_mul_ps(x, x);</div>
-<div class="line"><span class="lineno">  290</span>        __m256 x3 = _mm256_mul_ps(x2, x);</div>
-<div class="line"><span class="lineno">  291</span> </div>
-<div class="line"><span class="lineno">  292</span>        <span class="comment">// inner = sqrt(2/pi) * (x + 0.044715 * x^3)</span></div>
-<div class="line"><span class="lineno">  293</span>        __m256 inner = _mm256_fmadd_ps(coeff_vec, x3, x);</div>
-<div class="line"><span class="lineno">  294</span>        inner = _mm256_mul_ps(sqrt_2_pi_vec, inner);</div>
-<div class="line"><span class="lineno">  295</span> </div>
-<div class="line"><span class="lineno">  296</span>        <span class="comment">// result = 0.5 * x * (1 + tanh(inner))</span></div>
-<div class="line"><span class="lineno">  297</span>        __m256 tanh_val = tanh256_fast(inner);</div>
-<div class="line"><span class="lineno">  298</span>        __m256 one_plus_tanh = _mm256_add_ps(one_vec, tanh_val);</div>
-<div class="line"><span class="lineno">  299</span>        __m256 result = _mm256_mul_ps(half_vec, _mm256_mul_ps(x, one_plus_tanh));</div>
-<div class="line"><span class="lineno">  300</span> </div>
-<div class="line"><span class="lineno">  301</span>        _mm256_storeu_ps(&amp;data[i], result);</div>
-<div class="line"><span class="lineno">  302</span>    }</div>
-<div class="line"><span class="lineno">  303</span>    <span class="comment">// Handle remaining elements</span></div>
-<div class="line"><span class="lineno">  304</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  305</span>        <span class="keywordtype">float</span> x = data[i];</div>
-<div class="line"><span class="lineno">  306</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
-<div class="line"><span class="lineno">  307</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
-<div class="line"><span class="lineno">  308</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
-<div class="line"><span class="lineno">  309</span>    }</div>
-<div class="line"><span class="lineno">  310</span> </div>
-<div class="line"><span class="lineno">  311</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
-<div class="line"><span class="lineno">  312</span>    <span class="comment">// AVX1: Vectorize arithmetic, use scalar tanh</span></div>
-<div class="line"><span class="lineno">  313</span>    <span class="keyword">const</span> __m256 sqrt_2_pi_vec = _mm256_set1_ps(sqrt_2_over_pi);</div>
-<div class="line"><span class="lineno">  314</span>    <span class="keyword">const</span> __m256 coeff_vec = _mm256_set1_ps(coeff);</div>
-<div class="line"><span class="lineno">  315</span>    <span class="keyword">const</span> __m256 half_vec = _mm256_set1_ps(0.5f);</div>
-<div class="line"><span class="lineno">  316</span>    <span class="keyword">const</span> __m256 one_vec = _mm256_set1_ps(1.0f);</div>
-<div class="line"><span class="lineno">  317</span> </div>
-<div class="line"><span class="lineno">  318</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  319</span>    <span class="keywordtype">float</span> inner_arr[8] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(32)));</div>
-<div class="line"><span class="lineno">  320</span>    <span class="keywordtype">float</span> tanh_arr[8] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(32)));</div>
-<div class="line"><span class="lineno">  321</span> </div>
-<div class="line"><span class="lineno">  322</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= n; i += 8) {</div>
-<div class="line"><span class="lineno">  323</span>        __m256 x = _mm256_loadu_ps(&amp;data[i]);</div>
-<div class="line"><span class="lineno">  324</span>        __m256 x2 = _mm256_mul_ps(x, x);</div>
-<div class="line"><span class="lineno">  325</span>        __m256 x3 = _mm256_mul_ps(x2, x);</div>
-<div class="line"><span class="lineno">  326</span> </div>
-<div class="line"><span class="lineno">  327</span>        <span class="comment">// inner = sqrt(2/pi) * (x + 0.044715 * x^3)</span></div>
-<div class="line"><span class="lineno">  328</span>        __m256 coeff_x3 = _mm256_mul_ps(coeff_vec, x3);</div>
-<div class="line"><span class="lineno">  329</span>        __m256 inner = _mm256_mul_ps(sqrt_2_pi_vec, _mm256_add_ps(x, coeff_x3));</div>
-<div class="line"><span class="lineno">  330</span> </div>
-<div class="line"><span class="lineno">  331</span>        <span class="comment">// Compute tanh scalarly</span></div>
-<div class="line"><span class="lineno">  332</span>        _mm256_store_ps(inner_arr, inner);</div>
-<div class="line"><span class="lineno">  333</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; 8; ++j) {</div>
-<div class="line"><span class="lineno">  334</span>            tanh_arr[j] = tanhf(inner_arr[j]);</div>
-<div class="line"><span class="lineno">  335</span>        }</div>
-<div class="line"><span class="lineno">  336</span>        __m256 tanh_val = _mm256_load_ps(tanh_arr);</div>
-<div class="line"><span class="lineno">  337</span> </div>
-<div class="line"><span class="lineno">  338</span>        <span class="comment">// result = 0.5 * x * (1 + tanh(inner))</span></div>
-<div class="line"><span class="lineno">  339</span>        __m256 one_plus_tanh = _mm256_add_ps(one_vec, tanh_val);</div>
-<div class="line"><span class="lineno">  340</span>        __m256 result = _mm256_mul_ps(half_vec, _mm256_mul_ps(x, one_plus_tanh));</div>
-<div class="line"><span class="lineno">  341</span> </div>
-<div class="line"><span class="lineno">  342</span>        _mm256_storeu_ps(&amp;data[i], result);</div>
-<div class="line"><span class="lineno">  343</span>    }</div>
-<div class="line"><span class="lineno">  344</span>    <span class="comment">// Handle remaining elements</span></div>
-<div class="line"><span class="lineno">  345</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  346</span>        <span class="keywordtype">float</span> x = data[i];</div>
-<div class="line"><span class="lineno">  347</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
-<div class="line"><span class="lineno">  348</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
-<div class="line"><span class="lineno">  349</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
-<div class="line"><span class="lineno">  350</span>    }</div>
-<div class="line"><span class="lineno">  351</span> </div>
-<div class="line"><span class="lineno">  352</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  353</span>    <span class="comment">// Scalar fallback</span></div>
-<div class="line"><span class="lineno">  354</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  355</span>        <span class="keywordtype">float</span> x = data[i];</div>
-<div class="line"><span class="lineno">  356</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
-<div class="line"><span class="lineno">  357</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
-<div class="line"><span class="lineno">  358</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
-<div class="line"><span class="lineno">  359</span>    }</div>
-<div class="line"><span class="lineno">  360</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  361</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gelu__kernels_8c_source.html#l00245">245</a> of file <a class="el" href="gelu__kernels_8c_source.html">gelu_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  246</span>{</div>
+<div class="line"><span class="lineno">  247</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> sqrt_2_over_pi = 0.7978845608f;</div>
+<div class="line"><span class="lineno">  248</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> coeff = 0.044715f;</div>
+<div class="line"><span class="lineno">  249</span> </div>
+<div class="line"><span class="lineno">  250</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno">  251</span>    <span class="keyword">const</span> __m512 sqrt_2_pi_vec = _mm512_set1_ps(sqrt_2_over_pi);</div>
+<div class="line"><span class="lineno">  252</span>    <span class="keyword">const</span> __m512 coeff_vec = _mm512_set1_ps(coeff);</div>
+<div class="line"><span class="lineno">  253</span>    <span class="keyword">const</span> __m512 half_vec = _mm512_set1_ps(0.5f);</div>
+<div class="line"><span class="lineno">  254</span>    <span class="keyword">const</span> __m512 one_vec = _mm512_set1_ps(1.0f);</div>
+<div class="line"><span class="lineno">  255</span> </div>
+<div class="line"><span class="lineno">  256</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  257</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
+<div class="line"><span class="lineno">  258</span>        __m512 x = _mm512_loadu_ps(&amp;data[i]);</div>
+<div class="line"><span class="lineno">  259</span>        __m512 x2 = _mm512_mul_ps(x, x);</div>
+<div class="line"><span class="lineno">  260</span>        __m512 x3 = _mm512_mul_ps(x2, x);</div>
+<div class="line"><span class="lineno">  261</span> </div>
+<div class="line"><span class="lineno">  262</span>        <span class="comment">// inner = sqrt(2/pi) * (x + 0.044715 * x^3)</span></div>
+<div class="line"><span class="lineno">  263</span>        __m512 inner = _mm512_fmadd_ps(coeff_vec, x3, x);</div>
+<div class="line"><span class="lineno">  264</span>        inner = _mm512_mul_ps(sqrt_2_pi_vec, inner);</div>
+<div class="line"><span class="lineno">  265</span> </div>
+<div class="line"><span class="lineno">  266</span>        <span class="comment">// result = 0.5 * x * (1 + tanh(inner))</span></div>
+<div class="line"><span class="lineno">  267</span>        __m512 tanh_val = tanh512_fast(inner);</div>
+<div class="line"><span class="lineno">  268</span>        __m512 one_plus_tanh = _mm512_add_ps(one_vec, tanh_val);</div>
+<div class="line"><span class="lineno">  269</span>        __m512 result = _mm512_mul_ps(half_vec, _mm512_mul_ps(x, one_plus_tanh));</div>
+<div class="line"><span class="lineno">  270</span> </div>
+<div class="line"><span class="lineno">  271</span>        _mm512_storeu_ps(&amp;data[i], result);</div>
+<div class="line"><span class="lineno">  272</span>    }</div>
+<div class="line"><span class="lineno">  273</span>    <span class="comment">// Handle remaining elements</span></div>
+<div class="line"><span class="lineno">  274</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  275</span>        <span class="keywordtype">float</span> x = data[i];</div>
+<div class="line"><span class="lineno">  276</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
+<div class="line"><span class="lineno">  277</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
+<div class="line"><span class="lineno">  278</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
+<div class="line"><span class="lineno">  279</span>    }</div>
+<div class="line"><span class="lineno">  280</span> </div>
+<div class="line"><span class="lineno">  281</span><span class="preprocessor">#elif defined(__AVX2__) &amp;&amp; defined(__FMA__)</span></div>
+<div class="line"><span class="lineno">  282</span>    <span class="keyword">const</span> __m256 sqrt_2_pi_vec = _mm256_set1_ps(sqrt_2_over_pi);</div>
+<div class="line"><span class="lineno">  283</span>    <span class="keyword">const</span> __m256 coeff_vec = _mm256_set1_ps(coeff);</div>
+<div class="line"><span class="lineno">  284</span>    <span class="keyword">const</span> __m256 half_vec = _mm256_set1_ps(0.5f);</div>
+<div class="line"><span class="lineno">  285</span>    <span class="keyword">const</span> __m256 one_vec = _mm256_set1_ps(1.0f);</div>
+<div class="line"><span class="lineno">  286</span> </div>
+<div class="line"><span class="lineno">  287</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= n; i += 8) {</div>
+<div class="line"><span class="lineno">  289</span>        __m256 x = _mm256_loadu_ps(&amp;data[i]);</div>
+<div class="line"><span class="lineno">  290</span>        __m256 x2 = _mm256_mul_ps(x, x);</div>
+<div class="line"><span class="lineno">  291</span>        __m256 x3 = _mm256_mul_ps(x2, x);</div>
+<div class="line"><span class="lineno">  292</span> </div>
+<div class="line"><span class="lineno">  293</span>        <span class="comment">// inner = sqrt(2/pi) * (x + 0.044715 * x^3)</span></div>
+<div class="line"><span class="lineno">  294</span>        __m256 inner = _mm256_fmadd_ps(coeff_vec, x3, x);</div>
+<div class="line"><span class="lineno">  295</span>        inner = _mm256_mul_ps(sqrt_2_pi_vec, inner);</div>
+<div class="line"><span class="lineno">  296</span> </div>
+<div class="line"><span class="lineno">  297</span>        <span class="comment">// result = 0.5 * x * (1 + tanh(inner))</span></div>
+<div class="line"><span class="lineno">  298</span>        __m256 tanh_val = tanh256_fast(inner);</div>
+<div class="line"><span class="lineno">  299</span>        __m256 one_plus_tanh = _mm256_add_ps(one_vec, tanh_val);</div>
+<div class="line"><span class="lineno">  300</span>        __m256 result = _mm256_mul_ps(half_vec, _mm256_mul_ps(x, one_plus_tanh));</div>
+<div class="line"><span class="lineno">  301</span> </div>
+<div class="line"><span class="lineno">  302</span>        _mm256_storeu_ps(&amp;data[i], result);</div>
+<div class="line"><span class="lineno">  303</span>    }</div>
+<div class="line"><span class="lineno">  304</span>    <span class="comment">// Handle remaining elements</span></div>
+<div class="line"><span class="lineno">  305</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  306</span>        <span class="keywordtype">float</span> x = data[i];</div>
+<div class="line"><span class="lineno">  307</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
+<div class="line"><span class="lineno">  308</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
+<div class="line"><span class="lineno">  309</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
+<div class="line"><span class="lineno">  310</span>    }</div>
+<div class="line"><span class="lineno">  311</span> </div>
+<div class="line"><span class="lineno">  312</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
+<div class="line"><span class="lineno">  313</span>    <span class="comment">// AVX1: Vectorize arithmetic, use scalar tanh</span></div>
+<div class="line"><span class="lineno">  314</span>    <span class="keyword">const</span> __m256 sqrt_2_pi_vec = _mm256_set1_ps(sqrt_2_over_pi);</div>
+<div class="line"><span class="lineno">  315</span>    <span class="keyword">const</span> __m256 coeff_vec = _mm256_set1_ps(coeff);</div>
+<div class="line"><span class="lineno">  316</span>    <span class="keyword">const</span> __m256 half_vec = _mm256_set1_ps(0.5f);</div>
+<div class="line"><span class="lineno">  317</span>    <span class="keyword">const</span> __m256 one_vec = _mm256_set1_ps(1.0f);</div>
+<div class="line"><span class="lineno">  318</span> </div>
+<div class="line"><span class="lineno">  319</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  320</span>    <span class="keywordtype">float</span> inner_arr[8] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(32)));</div>
+<div class="line"><span class="lineno">  321</span>    <span class="keywordtype">float</span> tanh_arr[8] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(32)));</div>
+<div class="line"><span class="lineno">  322</span> </div>
+<div class="line"><span class="lineno">  323</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= n; i += 8) {</div>
+<div class="line"><span class="lineno">  324</span>        __m256 x = _mm256_loadu_ps(&amp;data[i]);</div>
+<div class="line"><span class="lineno">  325</span>        __m256 x2 = _mm256_mul_ps(x, x);</div>
+<div class="line"><span class="lineno">  326</span>        __m256 x3 = _mm256_mul_ps(x2, x);</div>
+<div class="line"><span class="lineno">  327</span> </div>
+<div class="line"><span class="lineno">  328</span>        <span class="comment">// inner = sqrt(2/pi) * (x + 0.044715 * x^3)</span></div>
+<div class="line"><span class="lineno">  329</span>        __m256 coeff_x3 = _mm256_mul_ps(coeff_vec, x3);</div>
+<div class="line"><span class="lineno">  330</span>        __m256 inner = _mm256_mul_ps(sqrt_2_pi_vec, _mm256_add_ps(x, coeff_x3));</div>
+<div class="line"><span class="lineno">  331</span> </div>
+<div class="line"><span class="lineno">  332</span>        <span class="comment">// Compute tanh scalarly</span></div>
+<div class="line"><span class="lineno">  333</span>        _mm256_store_ps(inner_arr, inner);</div>
+<div class="line"><span class="lineno">  334</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; 8; ++j) {</div>
+<div class="line"><span class="lineno">  335</span>            tanh_arr[j] = tanhf(inner_arr[j]);</div>
+<div class="line"><span class="lineno">  336</span>        }</div>
+<div class="line"><span class="lineno">  337</span>        __m256 tanh_val = _mm256_load_ps(tanh_arr);</div>
+<div class="line"><span class="lineno">  338</span> </div>
+<div class="line"><span class="lineno">  339</span>        <span class="comment">// result = 0.5 * x * (1 + tanh(inner))</span></div>
+<div class="line"><span class="lineno">  340</span>        __m256 one_plus_tanh = _mm256_add_ps(one_vec, tanh_val);</div>
+<div class="line"><span class="lineno">  341</span>        __m256 result = _mm256_mul_ps(half_vec, _mm256_mul_ps(x, one_plus_tanh));</div>
+<div class="line"><span class="lineno">  342</span> </div>
+<div class="line"><span class="lineno">  343</span>        _mm256_storeu_ps(&amp;data[i], result);</div>
+<div class="line"><span class="lineno">  344</span>    }</div>
+<div class="line"><span class="lineno">  345</span>    <span class="comment">// Handle remaining elements</span></div>
+<div class="line"><span class="lineno">  346</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  347</span>        <span class="keywordtype">float</span> x = data[i];</div>
+<div class="line"><span class="lineno">  348</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
+<div class="line"><span class="lineno">  349</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
+<div class="line"><span class="lineno">  350</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
+<div class="line"><span class="lineno">  351</span>    }</div>
+<div class="line"><span class="lineno">  352</span> </div>
+<div class="line"><span class="lineno">  353</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">  354</span>    <span class="comment">// Scalar fallback</span></div>
+<div class="line"><span class="lineno">  355</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  356</span>        <span class="keywordtype">float</span> x = data[i];</div>
+<div class="line"><span class="lineno">  357</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
+<div class="line"><span class="lineno">  358</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
+<div class="line"><span class="lineno">  359</span>        data[i] = 0.5f * x * (1.0f + tanhf(inner));</div>
+<div class="line"><span class="lineno">  360</span>    }</div>
+<div class="line"><span class="lineno">  361</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  362</span>}</div>
 <div class="ttc" id="atokenizer_8h_html_a42cef42021e2391865cfbed2c2ee5278"><div class="ttname"><a href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a></div><div class="ttdeci">__attribute__((visibility(&quot;default&quot;))) CKTokenizer *ck_tokenizer_create(CKTokenizerType type)</div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00100">geglu_forward_fp32()</a>.</p>
-
-</div>
-</div>
-<a id="ab48a772c053be8dd3cc0f5e4ea1a1223" name="ab48a772c053be8dd3cc0f5e4ea1a1223"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab48a772c053be8dd3cc0f5e4ea1a1223">&#9670;&#160;</a></span>gelu_ggml_native_inplace()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void gelu_ggml_native_inplace </td>
-          <td>(</td>
-          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>data</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>n</em></span>&#160;)</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel extern">extern</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="gelu__kernels_8c_source.html#l00793">793</a> of file <a class="el" href="gelu__kernels_8c_source.html">gelu_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  794</span>{</div>
-<div class="line"><span class="lineno">  795</span>    pthread_once(&amp;<a class="code hl_variable" href="gelu__kernels_8c.html#a5eafec0c7299984eb731b697944ebdaa">ck_gelu_ggml_table_once</a>, <a class="code hl_function" href="gelu__kernels_8c.html#ab2ab62212a2b2e21b12d60f9977b31b0">ck_gelu_ggml_table_init</a>);</div>
-<div class="line"><span class="lineno">  796</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  797</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = data[i];</div>
-<div class="line"><span class="lineno">  798</span>        <span class="keywordflow">if</span> (x &lt;= -10.0f) data[i] = 0.0f;</div>
-<div class="line"><span class="lineno">  799</span>        <span class="keywordflow">else</span> <span class="keywordflow">if</span> (x &gt;= 10.0f) data[i] = x;</div>
-<div class="line"><span class="lineno">  800</span>        <span class="keywordflow">else</span> data[i] = <a class="code hl_define" href="ckernel__quant_8h.html#abc9374932a8d3d97cd60a4c47b5479ce">ggml_fp16_to_fp32</a>(</div>
-<div class="line"><span class="lineno">  801</span>            <a class="code hl_variable" href="gelu__kernels_8c.html#ab3debc2a69f7f85c072ab78453ec5565">ck_gelu_ggml_table_f16</a>[(uint16_t)<a class="code hl_define" href="ckernel__quant_8h.html#a428d91eb599be350065e91e178defd8d">ggml_fp32_to_fp16</a>(x)]);</div>
-<div class="line"><span class="lineno">  802</span>    }</div>
-<div class="line"><span class="lineno">  803</span>}</div>
-<div class="ttc" id="ackernel__quant_8h_html_a428d91eb599be350065e91e178defd8d"><div class="ttname"><a href="ckernel__quant_8h.html#a428d91eb599be350065e91e178defd8d">ggml_fp32_to_fp16</a></div><div class="ttdeci">#define ggml_fp32_to_fp16</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00450">ckernel_quant.h:450</a></div></div>
-<div class="ttc" id="ackernel__quant_8h_html_abc9374932a8d3d97cd60a4c47b5479ce"><div class="ttname"><a href="ckernel__quant_8h.html#abc9374932a8d3d97cd60a4c47b5479ce">ggml_fp16_to_fp32</a></div><div class="ttdeci">#define ggml_fp16_to_fp32</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00449">ckernel_quant.h:449</a></div></div>
-<div class="ttc" id="agelu__kernels_8c_html_a5eafec0c7299984eb731b697944ebdaa"><div class="ttname"><a href="gelu__kernels_8c.html#a5eafec0c7299984eb731b697944ebdaa">ck_gelu_ggml_table_once</a></div><div class="ttdeci">static pthread_once_t ck_gelu_ggml_table_once</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00046">gelu_kernels.c:46</a></div></div>
-<div class="ttc" id="agelu__kernels_8c_html_ab2ab62212a2b2e21b12d60f9977b31b0"><div class="ttname"><a href="gelu__kernels_8c.html#ab2ab62212a2b2e21b12d60f9977b31b0">ck_gelu_ggml_table_init</a></div><div class="ttdeci">static void ck_gelu_ggml_table_init(void)</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00132">gelu_kernels.c:132</a></div></div>
-<div class="ttc" id="agelu__kernels_8c_html_ab3debc2a69f7f85c072ab78453ec5565"><div class="ttname"><a href="gelu__kernels_8c.html#ab3debc2a69f7f85c072ab78453ec5565">ck_gelu_ggml_table_f16</a></div><div class="ttdeci">static ck_half ck_gelu_ggml_table_f16[1u&lt;&lt; 16]</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00045">gelu_kernels.c:45</a></div></div>
-</div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00031">geglu_forward_ggml_native()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00083">geglu_forward_fp32()</a>.</p>
 
 </div>
 </div>
@@ -935,9 +835,9 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00020">20</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00019">19</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00084">geglu_forward_quick_fp16_table()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00067">geglu_forward_quick_fp16_table()</a>.</p>
 
 </div>
 </div>
@@ -961,9 +861,9 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00019">19</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="geglu__kernels_8c_source.html#l00018">18</a> of file <a class="el" href="geglu__kernels_8c_source.html">geglu_kernels.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00022">ck_geglu_quick_fp16_init()</a>, and <a class="el" href="geglu__kernels_8c_source.html#l00084">geglu_forward_quick_fp16_table()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00021">ck_geglu_quick_fp16_init()</a>, and <a class="el" href="geglu__kernels_8c_source.html#l00067">geglu_forward_quick_fp16_table()</a>.</p>
 
 </div>
 </div>
