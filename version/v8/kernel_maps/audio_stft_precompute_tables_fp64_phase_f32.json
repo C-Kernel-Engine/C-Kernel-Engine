@@ -1,0 +1,145 @@
+{
+  "id": "audio_stft_precompute_tables_fp64_phase_f32",
+  "op": "audio_stft_tables",
+  "variant": "periodic_hann_trigonometric_tables_fp64_phase_fp32_store",
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "window",
+      "dtype": "fp32",
+      "shape": [
+        "N_fft"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cos_table",
+      "dtype": "fp32",
+      "shape": [
+        "N_bins",
+        "N_fft"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "sin_table",
+      "dtype": "fp32",
+      "shape": [
+        "N_bins",
+        "N_fft"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n_fft"
+  ],
+  "impl": {
+    "function": "audio_stft_precompute_tables_fp64_phase_f32",
+    "c_declaration": "int audio_stft_precompute_tables_fp64_phase_f32(int n_fft, float *window, float *cos_table, float *sin_table);",
+    "sources": [
+      "src/kernels/audio_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_stft_periodic_hann_tables_fp64_phase_fp32_store",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_stft_precompute_tables_fp64_phase_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "n_fft",
+        "source": "dim:n_fft"
+      },
+      {
+        "name": "window",
+        "source": "output:window",
+        "cast": "float*",
+        "ports": [
+          "output:window"
+        ]
+      },
+      {
+        "name": "cos_table",
+        "source": "output:cos_table",
+        "cast": "float*",
+        "ports": [
+          "output:cos_table"
+        ]
+      },
+      {
+        "name": "sin_table",
+        "source": "output:sin_table",
+        "cast": "float*",
+        "ports": [
+          "output:sin_table"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_nemotron_asr_waveform.py"
+    ]
+  },
+  "operation_interface": "audio.stft.tables.fp64_phase.fp32.v1",
+  "selection": {
+    "equivalence_group": "audio.stft.tables.fp64_phase.fp32.v1",
+    "status": "candidate",
+    "priority": 100,
+    "phases": [
+      "prefill"
+    ]
+  }
+}
