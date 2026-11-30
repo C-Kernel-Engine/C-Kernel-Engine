@@ -51,7 +51,7 @@ def native_run(run, arena, stage):
         raise RuntimeError(f"generated {stage} rejected the request ({status})")
 
 
-def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False):
+def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False, avx2_conv=False):
     from safetensors import safe_open
     from tokenizers import Tokenizer
 
@@ -123,9 +123,9 @@ def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False
             countdown -= 1
     values = np.concatenate(latents)
     decode_start = perf_counter()
-    pcm = render(checkpoint, folder / "codec", values)
+    pcm = render(checkpoint, folder / "codec", values, avx2_conv=avx2_conv)
     return pcm, values, {"text": sentence, "tokens": ids, "seed": seed, "frames": len(latents), "eos_scores": eos_scores,
-                 "stop": stop, "cached": cached, "compile_seconds": compile_seconds,
+                 "stop": stop, "cached": cached, "codec_avx2": avx2_conv, "compile_seconds": compile_seconds,
                  "generation_seconds": decode_start - start - compile_seconds,
                  "codec_seconds": perf_counter() - decode_start}
 
@@ -138,8 +138,10 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-frames", type=int, default=64)
     parser.add_argument("--cached", action="store_true", help="use generated one-row KV continuation")
+    parser.add_argument("--codec-avx2", action="store_true", help="select checked AVX2/FMA convolution")
     args = parser.parse_args()
-    pcm, _, report = synthesize(args.checkpoint, args.build_dir, args.text, seed=args.seed, max_frames=args.max_frames, cached=args.cached)
+    pcm, _, report = synthesize(args.checkpoint, args.build_dir, args.text, seed=args.seed, max_frames=args.max_frames,
+                                cached=args.cached, avx2_conv=args.codec_avx2)
     write_pcm16(args.wav, pcm)
     print(json.dumps(report, sort_keys=True))
 
