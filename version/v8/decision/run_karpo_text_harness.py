@@ -87,7 +87,7 @@ class Frontend:
 
 
 class Session:
-    def __init__(self, checkpoint, publisher, bundle, weights, build_dir, max_questions):
+    def __init__(self, checkpoint, publisher, bundle, weights, build_dir, max_questions, *, trained_readout=None):
         from safetensors.numpy import load_file
         from server.serving_bundle import verify_runtime_dependencies
 
@@ -101,7 +101,9 @@ class Session:
             "mkl_sgemm", "mkl_strsm", "mkl_vsexp", "sleef_expf16_u10", "sleef_log1pf16_u10",
         ]}, native_library=library)
         graph, config, declarations = build_circuit(max_questions)
-        readout = load_file(checkpoint / "readout.safetensors")["weight"]
+        readout = load_file(trained_readout or checkpoint / "readout.safetensors")["weight"]
+        if readout.shape != (LABELS, WIDTH) or readout.dtype != np.float32 or not np.isfinite(readout).all():
+            raise ValueError("Karpo readout must be a finite FP32 [255, 1024] matrix")
         build_dir.mkdir(parents=True, exist_ok=True)
         self.run_head, self.arena, self.view, _ = compile_checked_weight_graph(
             build_dir, graph, {"readout.weight": readout}, declarations, source_config=config,
@@ -139,7 +141,8 @@ class Session:
     def __exit__(self, *_):
         self.close()
 
-    def decide(self, request):
+    def capture(self, request):
+        """Collect generated native rows at the publisher's marker positions."""
         if self.model is None:
             raise RuntimeError("Karpo session is closed")
         ids, markers, options = self.frontend.prepare(
@@ -155,11 +158,15 @@ class Session:
         if not pointer or self.model.ck_model_get_named_activation_nbytes(output) < count * 4:
             raise RuntimeError("native backbone hidden output is too small")
         features = np.ctypeslib.as_array(C.cast(pointer, FP), shape=(count,)).reshape(-1, WIDTH)
+        return ids, markers, options, features[markers]
+
+    def decide(self, request):
+        ids, markers, options, marker_rows = self.capture(request)
         hidden = self.view("hidden")
         counts = self.view("choice_counts", np.int32)
         hidden.fill(0)
         counts.fill(1)
-        hidden[:len(markers)] = features[markers]
+        hidden[:len(markers)] = marker_rows
         counts[:len(markers)] = [len(group) for group in options]
         status = self.run_head(self.arena, len(self.arena))
         if status:
@@ -181,11 +188,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "publisher", "bundle", "weights", "build-dir"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--trained-readout", type=Path)
     parser.add_argument("--max-questions", type=int, default=8)
     parser.add_argument("--request", action="append", required=True, type=Path)
     args = parser.parse_args()
     with Session(args.checkpoint, args.publisher, args.bundle, args.weights,
-                 args.build_dir, args.max_questions) as session:
+                 args.build_dir, args.max_questions, trained_readout=args.trained_readout) as session:
         for filename in args.request:
             print(json.dumps(session.decide(json.loads(filename.read_text()))), flush=True)
 

@@ -15,7 +15,7 @@ def runtime(tmp_path_factory):
     return build_runtime(tmp_path_factory.mktemp("attention_ranges"), 4, 8)
 
 
-def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3, scale=0.5, bf16=False):
+def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3, scale=0.5, bf16=False, relative_rows=None):
     q_width, kv_width = heads * head_dim, kv_heads * head_dim
     q_elements, kv_elements = queries * q_width, memory * kv_width
     scratch = q_elements + memory
@@ -45,6 +45,16 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3, s
             },
         },
     }
+    if relative_rows is not None:
+        provider = "attention_relative_ranges_checked_f32"
+        op.update(op="attention_relative_ranges_checked", kernel=provider)
+        extra = {"relative_key": [relative_rows, q_width],
+                 "content_bias": [q_width], "position_bias": [q_width]}
+        buffers.update({name: {"shape": shape} for name, shape in extra.items()})
+        op["graph_slots"]["inputs"].update({name: f"external:{name}" for name in extra})
+        op["params"]["P"] = relative_rows
+        op["params"]["call_constants"].update(relative_rows=relative_rows,
+                                             relative_elements=relative_rows * q_width, bias_elements=q_width)
     graph = {
         "version": 3, "name": "bounded_attention_ranges", "family": "bounded_graph",
         "contract": {"runtime_invariants": {"inference_only": True}},
