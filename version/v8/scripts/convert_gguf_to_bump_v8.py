@@ -772,6 +772,28 @@ def _apply_special_tokenizer_overrides(
     return patched
 
 
+def _resolve_chat_stop_ids(special_tokens, chat_contract, vocab_offsets, vocab_strings):
+    """Bind declared chat terminators to whole tokens in the packed vocabulary."""
+    markers = (chat_contract or {}).get("token_stop_markers", [])
+    if not isinstance(markers, list) or any(not isinstance(marker, str) or not marker or "\0" in marker
+                                            for marker in markers):
+        raise GGUFError("invalid chat token stop markers")
+    if not markers or vocab_offsets is None or vocab_strings is None:
+        return special_tokens
+
+    stop_ids = list(special_tokens.get("stop_token_ids", []))
+    eos = special_tokens.get("eos_token_id", -1)
+    if eos >= 0:
+        stop_ids.append(eos)
+    for marker in markers:
+        raw = marker.encode("utf-8") + b"\0"
+        matches = [idx for idx, offset in enumerate(vocab_offsets) if vocab_strings.startswith(raw, offset)]
+        if len(matches) > 1:
+            raise GGUFError(f"chat stop marker is ambiguous in the packed vocabulary: {marker!r}")
+        stop_ids.extend(matches)
+    return dict(special_tokens, stop_token_ids=sorted(set(stop_ids)))
+
+
 def _normalize_gguf_chat_template(raw: object) -> Optional[str]:
     """Return the full GGUF-native Jinja template, or None when absent.
 
@@ -6254,6 +6276,7 @@ def main() -> None:
             )
             chat_contract = _extract_chat_contract(template_data, meta)
 
+            special_tokens = _resolve_chat_stop_ids(special_tokens, chat_contract, vocab_offsets, vocab_strings)
             if args.config_out:
                 os.makedirs(os.path.dirname(args.config_out) or ".", exist_ok=True)
                 cfg = build_llama_config(

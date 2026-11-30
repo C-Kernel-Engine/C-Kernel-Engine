@@ -19,7 +19,7 @@
   "impl": {
     "function": "audio_stft_power_centered_window_f32",
     "c_declaration": "int audio_stft_power_centered_window_f32(const float *samples, int n_samples, const float *window, int window_length, const float *cos_table, const float *sin_table, int n_fft, int hop_length, int reflect_padding, float *power, int n_frames);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": ["src/kernels/audio_kernels.c", "src/ck_threadpool.c", "src/ckernel_strict.c"]
   },
   "modes": {"inference": true, "training": false, "backward": false},
   "numerical_capabilities": [{

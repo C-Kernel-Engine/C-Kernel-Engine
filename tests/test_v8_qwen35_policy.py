@@ -10,6 +10,7 @@ sys.path.insert(0, str((REPO_ROOT / "version" / "v8" / "scripts").resolve()))
 
 from convert_gguf_to_bump_v8 import (  # type: ignore
     GGUFError,
+    _resolve_chat_stop_ids,
     build_qwen35_execution_plan,
     qwen35_decoder_layer_count,
     qwen35_mtp_source_reason,
@@ -19,6 +20,20 @@ from build_ir_v8 import _hydrate_manifest_template  # type: ignore
 
 
 class V8Qwen35PolicyTests(unittest.TestCase):
+    def test_gguf_stop_aliases_resolve_in_the_effective_vocabulary(self) -> None:
+        circuit = json.loads((REPO_ROOT / "version/v8/circuits/qwen35.json").read_text())
+        chat = circuit["contract"]["chat_contract"]
+        words = [b"text<|endoftext|>", b"<|endoftext|>", b"<|im_start|>", b"<|im_end|>", b"<pad>"]
+        offsets = [sum(len(word) + 1 for word in words[:idx]) for idx in range(len(words))]
+        vocab = b"\0".join(words) + b"\0"
+        source = {"eos_token_id": 3, "bos_token_id": 1, "pad_token_id": 4}
+        imported = _resolve_chat_stop_ids(source, chat, offsets, vocab)
+        self.assertEqual(imported["stop_token_ids"], [1, 3])
+        self.assertNotIn("stop_token_ids", source)
+        self.assertEqual(chat["min_response_tokens"], 0)
+        with self.assertRaisesRegex(GGUFError, "ambiguous"):
+            _resolve_chat_stop_ids(source, chat, [*offsets, len(vocab)], vocab + b"<|endoftext|>\0")
+
     def test_qwen36_gguf_block_count_excludes_mtp_from_runtime_layers(self) -> None:
         self.assertEqual(qwen35_decoder_layer_count(65, 1), 64)
         self.assertEqual(qwen35_decoder_layer_count(24, 0), 24)
