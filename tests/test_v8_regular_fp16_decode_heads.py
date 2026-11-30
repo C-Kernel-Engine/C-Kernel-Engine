@@ -135,6 +135,29 @@ class RegularFP16DecodeHeadsTests(unittest.TestCase):
                 with patch.dict(os.environ, {flag: "1"}):
                     self.assertEqual(self.invoke(long_cache, tokens, 0), expected)
 
+    def test_value_channels_preserve_token_order_and_zero_padding(self):
+        dim, stride, capacity, window = 31, 35, 19, 7
+        q = np.zeros((1, stride), dtype="f4")
+        k = np.zeros((1, capacity, stride), dtype="f2")
+        rng = np.random.default_rng(301)
+        v = rng.uniform(-16, 16, k.shape).astype("f2")
+        v[:, :, dim:] = np.nan
+        probability = float(np.float16(1.0 / window))
+        fma = C.CDLL("libm.so.6").fmaf
+        fma.argtypes = [C.c_float] * 3
+        fma.restype = C.c_float
+        expected = np.zeros(stride, dtype="f4")
+        reverse = expected.copy()
+        tokens = range(capacity - window, capacity)
+        for token, reverse_token in zip(tokens, reversed(tokens)):
+            for channel in range(dim):
+                expected[channel] = fma(probability, float(v[0, token, channel]), expected[channel])
+                reverse[channel] = fma(probability, float(v[0, reverse_token, channel]), reverse[channel])
+        self.assertNotEqual(expected.tobytes(), reverse.tobytes())
+        status, actual = self.invoke((q, k, v, dim), capacity, window)
+        self.assertEqual(status, 0)
+        self.assertEqual(actual, expected.tobytes())
+
     def test_regular_sliding_prefill_rows(self):
         prefill = self.lib.attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace
         prefill.argtypes = [C.c_void_p] * 4 + [C.c_int] * 9 + [

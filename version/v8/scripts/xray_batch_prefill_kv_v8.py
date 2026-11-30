@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from server.serving_bundle import verified_loaded_symbol_backing
+from server.serving_bundle import sha256_file as _sha256_path, verified_loaded_symbol_backing
 from server.session_v8 import SESSION_LIB_PATH, SessionV8
 
 _HEADER = struct.Struct("<8I")
@@ -38,14 +38,6 @@ def _cpu_identity() -> str:
     except OSError:
         pass
     return platform.processor() or platform.machine()
-
-
-def _sha256_path(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for part in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(part)
-    return digest.hexdigest()
 
 
 def parse_kv_export(data: bytes, *, layer: int, position: int) -> dict:

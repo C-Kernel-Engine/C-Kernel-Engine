@@ -1976,12 +1976,13 @@ def create_app(
     def _generate_with_prefix_cache(lease, prompt, *, max_tokens, temperature,
                                     top_p, on_token, flags, stop_on_text,
                                     stop_at_eos, owner_key="anonymous",
-                                    request_id=""):
+                                    request_id="", prompt_ids=None):
         if prefix_cache is None:
+            exact_prompt = {} if prompt_ids is None else {"prompt_ids": prompt_ids}
             return lease.session.generate(
                 None, prompt, max_tokens=max_tokens, temperature=temperature,
                 top_p=top_p, on_token=on_token, flags=flags,
-                stop_on_text=stop_on_text, stop_at_eos=stop_at_eos)
+                stop_on_text=stop_on_text, stop_at_eos=stop_at_eos, **exact_prompt)
         prepared = None
         started = time.monotonic()
         def was_cancelled():
@@ -2280,6 +2281,7 @@ def create_app(
                     err_type="invalid_request_error",
                     code="prompt_bytes_limit_exceeded",
                 )
+        prompt_ids = None
         if context_length is not None:
             if batch_http is not None and tok_limit > batch_http.max_output_tokens:
                 raise _harness_error(
@@ -2301,7 +2303,12 @@ def create_app(
             count_tokens = getattr(session, "count_tokens", None)
             if callable(count_tokens):
                 try:
-                    prompt_tokens = count_tokens(prompt)
+                    if (prefix_cache is None and batch_http is None
+                            and effective_flags & CK_SESSION_REQUEST_RAW_PROMPT):
+                        encode_once = getattr(session, "encode_prompt_once", None)
+                        if callable(encode_once):
+                            prompt_ids = encode_once(prompt, context_length)
+                    prompt_tokens = len(prompt_ids) if prompt_ids is not None else count_tokens(prompt)
                 except SessionBusyError as exc:
                     raise _harness_error(
                         429, "Session busy: another request is in progress. Retry later.",
@@ -2352,7 +2359,7 @@ def create_app(
                         err_type="invalid_request_error",
                         code="batch_prompt_limit_exceeded",
                     )
-        return prompt, tok_limit, temperature_eff, top_p_eff, effective_flags, generation_prefix
+        return prompt, tok_limit, temperature_eff, top_p_eff, effective_flags, generation_prefix, prompt_ids
 
     def build_response(
         body,
@@ -2575,6 +2582,7 @@ def create_app(
         effective_flags=None,
         request=None,
         generation_prefix="",
+        prompt_ids=None,
         lease=None,
     ):
         think_enabled = _resolve_thinking_mode(body) == "visible"
@@ -2653,6 +2661,7 @@ def create_app(
                     stop_at_eos=stop_at_eos,
                     owner_key=_prefix_owner_key(body),
                     request_id=response_id,
+                    prompt_ids=prompt_ids,
                 )
                 if splitter is not None:
                     for state, delta in splitter.flush():
@@ -3412,9 +3421,8 @@ def create_app(
                         code="batch_owner_unavailable",
                     ) from exc
             acquired = True
-            prompt, tok_limit, temperature_eff, top_p_eff, effective_flags, generation_prefix = (
-                _prepare_request(body)
-            )
+            (prompt, tok_limit, temperature_eff, top_p_eff, effective_flags,
+             generation_prefix, prompt_ids) = _prepare_request(body)
         except HTTPException as exc:
             _log_rejection(model, body, exc)
             if acquired:
@@ -3439,6 +3447,7 @@ def create_app(
                     effective_flags=effective_flags,
                     request=request,
                     generation_prefix=generation_prefix,
+                    prompt_ids=prompt_ids,
                     lease=lease,
                 ),
                 lease=lease,
@@ -3520,6 +3529,7 @@ def create_app(
                     stop_on_text=stop_markers,
                     stop_at_eos=stop_at_eos,
                     owner_key=_prefix_owner_key(body),
+                    prompt_ids=prompt_ids,
                 )
             except SessionBusyError:
                 busy_exc = _harness_error(

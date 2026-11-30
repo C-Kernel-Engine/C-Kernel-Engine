@@ -159,11 +159,18 @@ def main():
     if stale and not args.check:
         raise SystemExit(f"Reinspect changed or missing symbols before updating their source hashes: {stale}")
     if args.check:
+        failures = [f"{name}: unresolved explicit kernel {kernel} in {circuit}"
+                    for name, group in report["families"].items()
+                    for circuit, ids in group["unresolved_kernel_ids"].items()
+                    for kernel in ids]
+        failures.extend(f"{name}: changed or missing reviewed symbol" for name in stale)
+        if failures:
+            raise SystemExit("\n".join(f"ERROR: {message}" for message in failures))
         built = PAGE.parent.parent / PAGE.name
         content = rendered[rendered.index('<div class="container">'):].strip()
-        if (stale or not PAGE.is_file() or PAGE.read_text() != rendered
+        if (not PAGE.is_file() or PAGE.read_text() != rendered
                 or not built.is_file() or content not in built.read_text()):
-            raise SystemExit(f"Ownership review or page needs updating. Stale source findings: {stale}")
+            raise SystemExit("ERROR: regenerate the model execution ownership page and rebuild the site")
     else:
         PAGE.write_text(rendered)
 
