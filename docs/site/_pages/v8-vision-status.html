@@ -421,6 +421,59 @@ crop. This is a work count, not a measured cycle share. Profile those calls
 and compare a packed quantized pointwise provider next, preserving the
 existing accuracy fixtures. Review workspace liveness separately instead of
 inferring memory savings from generated code size.</p>
+<h2>AVX2 Q/DQ follow-up</h2>
+<p>On Ryzen, <code>perf record -e cycles:u</code> attributed 32.8% of baseline user
+cycles to the scalar Q/DQ body, plus at least 7.7% to its clamp calls.
+Pointwise GEMM was about 17.0%. Vectorizing Q/DQ reduced its share to
+2.8% in the follow-up profile. Pointwise convolution then took 31.8%,
+other grouped convolutions 20.4%, and worker loops 21.4%. These are
+whole-process sampled shares, not a per-layer roofline.</p>
+<p>Eight physical cores, 11 warm runs per process, baseline/candidate/
+candidate/baseline ordering on the shared Ryzen host:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th style="text-align:right">Baseline CKE median range</th>
+<th style="text-align:right">AVX2 Q/DQ median range</th>
+<th style="text-align:right">ORT in candidate processes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receipt</td>
+<td style="text-align:right">159.0-206.2 ms</td>
+<td style="text-align:right">56.8-61.8 ms</td>
+<td style="text-align:right">11.0-12.2 ms</td>
+</tr>
+<tr>
+<td>Cheque</td>
+<td style="text-align:right">136.8-143.6 ms</td>
+<td style="text-align:right">41.1-42.5 ms</td>
+<td style="text-align:right">9.3-9.9 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Separate <code>perf stat</code> receipt runs (35 measured iterations) had 11369 ms
+process task-clock over 7.38 s baseline and 7068 ms over 2.55 s candidate,
+averaging 1.54 and 2.77 busy core-equivalents. These include thread
+waiting/spinning and process overhead; they do not establish useful
+FMA utilization. Generic cache-miss counts did not consistently move the
+same way across the two images. This is not an LLC or bandwidth finding.
+The two builds matched heatmaps and used CTC confidences bitwise, as
+well as boxes, IDs and text, on both fixtures.</p>
+<p>The optional X-Ray adapter
+<code>python version/v8/scripts/xray_onnx_qdq_v8.py PACKET/bundle.json</code>
+executes an independent ONNX Q/DQ graph on verified packet operands,
+reporting mismatches without graph rewrites. It is not a replacement
+for the optimized connected ONNX oracle or a native replay-fidelity check.</p>
+<p>There is no KV-cache region in either OCR arena. Named detector features
+and input account for 109,969,408 bytes and Latin features/input account
+for 17,686,528 bytes. An offline lifetime count, retaining external inputs
+and final outputs, finds peaks of 15,728,640 and 1,638,400 bytes respectively
+among declared graph buffers. Those are live-byte lower bounds, not
+implemented allocation sizes. Reuse needs to follow resolved calls and
+exclude any aliased, exported, or persistent operands that outlive a call.</p>
 
 <h2>Next acceptance gate</h2>
 <p class="vision-status-next">For Gemma4, freeze the already compared visual prefix and forced tokens. Replay the first differing decoder operation on identical operands, distinguishing the first observed attention-output mismatch from a proven local cause. After a justified fix, rerun shared-prefix logits, independent-prefix logits, and scored image answers separately. Keep <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/851">the tracking issue</a> open until one exact artifact completes the image-to-answer and live-serving gates.</p>
