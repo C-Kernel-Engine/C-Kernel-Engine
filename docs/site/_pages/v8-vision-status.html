@@ -343,5 +343,544 @@ It does not add automatic file selection, resident model state or a Pi cancellat
 dynamic image geometry, and 2688-wide language bridge require a separate checked artifact contract.
 <a href="https://docs.nvidia.com/nemotron/nightly/nemotron/omni3/architecture.html">Publisher architecture</a>.</p>
 
+<h2>OCRia Nano 1.0.0 upright Latin image OCR</h2>
+<p>The detector and Latin recognizer are compiled to two checked CKE entries. ONNX
+parses the pinned model assets at build time only. The image runner uses Python,
+Pillow, NumPy and SciPy for image decoding, geometry, connected components and
+CTC string assembly. All learned operations, including the recognizer's affine
+quantization boundaries and CTC top-1/confidence head, execute in generated C
+and native kernel providers. The runner does not implement the model's
+orientation/script router, other recognizers, document layout or PDF parsing.
+Treat it as a bounded image lane, not as a replacement for the publisher's
+whole application. Review the upstream model terms before using the assets.</p>
+<pre><code class="language-sh">python version/v8/scripts/run_ocria_generated_v8.py build &quot;$ASSETS&quot; &quot;$NEW_BUNDLE&quot; \
+  --target-isa avx2_fma
+taskset -c 0-7 python version/v8/scripts/run_ocria_generated_v8.py run &quot;$NEW_BUNDLE&quot; \
+  tests/fixtures/nano_vl_ocr/receipt.png --threads 8 --repeats 9 \
+  --fact 'NORTH MARKET' --fact 'TOTAL 13.39' --oracle &quot;$ASSETS&quot;
+</code></pre>
+<p>Use the portable build by omitting <code>--target-isa</code>, and select one hardware
+thread per physical core appropriate to the host. Omit <code>--oracle</code> for a native
+run with neither ONNX package nor the original model files. The default
+bundle has a 512x512 detector and 512-wide Latin crops; the importer checks
+geometry and the runner refuses inputs outside the built geometry. The
+ONNX Runtime comparison uses the same crop padding and image-side code, a
+separate detector heatmap and recognizer inference, and the CPU provider
+with idle intra-op spinning disabled.
+Each timing median is from nine warmed image-to-text executions; image I/O,
+decode, preprocessing, detector, all crops, recognition and text assembly are
+included. Build, library/session load and the first warm-up are excluded.</p>
+<h3>Initial Ryzen comparison</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">Physical cores</th>
+<th style="text-align:right">Receipt CKE / ORT (ms)</th>
+<th style="text-align:right">Cheque CKE / ORT (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td style="text-align:right">201.88 / 20.97</td>
+<td style="text-align:right">131.42 / 14.59</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">159.09 / 12.22</td>
+<td style="text-align:right">104.10 / 8.88</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td style="text-align:right">152.33 / 10.88</td>
+<td style="text-align:right">98.65 / 8.02</td>
+</tr>
+</tbody>
+</table>
+<p>At eight cores the recognizer took 139.29 ms for the receipt and 85.94 ms
+for the cheque, versus 6.25 and 3.51 ms in ONNX Runtime 1.31.1. The
+receipt used 16 crops and 412 CTC steps; the cheque used 9 crops and 378
+steps. Both runtimes matched 8/8
+receipt facts and 4/4 cheque facts and returned identical strings, matching
+crop boxes and used CTC IDs. Both added an extra <code>:2</code> on the receipt date
+line. Detector maximum error was below 8.7e-7; maximum CTC confidence
+difference was 0.07030 on receipt and 5.97e-8 on cheque. These results are
+not a claim of confidence parity or general OCR accuracy.</p>
+<p>The generated sources total 52,858 bytes and the linked model libraries
+79,112 bytes (only system C and math libraries are dynamically needed).
+ONNX Runtime's standalone native library on that host was 29,352,200 bytes,
+excluding its Python binding and other support files. The ONNX detector and
+recognizer artifacts total 1,291,110 bytes including graph metadata. CKE
+requires 3,520,420 bytes for packed weights, including padding: the current
+import expands integer weights to FP32. Its two arena allocations reserve
+128,384,220 bytes outside the weight spans; those are explicit arena sizes,
+not RSS. ORT workspace and end-to-end process RSS were not measured.</p>
+<p>The 512-wide recognizer calls 29 convolutions per crop. Its 16 pointwise
+convolutions account for 139.5 million of the 146.0 million nominal MACs per
+crop. This is a work count, not a measured cycle share. Profile those calls
+and compare a packed quantized pointwise provider next, preserving the
+existing accuracy fixtures. Review workspace liveness separately instead of
+inferring memory savings from generated code size.</p>
+<h2>AVX2 Q/DQ follow-up</h2>
+<p>On Ryzen, <code>perf record -e cycles:u</code> attributed 32.8% of baseline user
+cycles to the scalar Q/DQ body, plus at least 7.7% to its clamp calls.
+Pointwise GEMM was about 17.0%. Vectorizing Q/DQ reduced its share to
+2.8% in the follow-up profile. Pointwise convolution then took 31.8%,
+other grouped convolutions 20.4%, and worker loops 21.4%. These are
+whole-process sampled shares, not a per-layer roofline.</p>
+<p>Eight physical cores, 11 warm runs per process, baseline/candidate/
+candidate/baseline ordering on the shared Ryzen host:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th style="text-align:right">Baseline CKE median range</th>
+<th style="text-align:right">AVX2 Q/DQ median range</th>
+<th style="text-align:right">ORT in candidate processes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receipt</td>
+<td style="text-align:right">159.0-206.2 ms</td>
+<td style="text-align:right">56.8-61.8 ms</td>
+<td style="text-align:right">11.0-12.2 ms</td>
+</tr>
+<tr>
+<td>Cheque</td>
+<td style="text-align:right">136.8-143.6 ms</td>
+<td style="text-align:right">41.1-42.5 ms</td>
+<td style="text-align:right">9.3-9.9 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Separate <code>perf stat</code> receipt runs (35 measured iterations) had 11369 ms
+process task-clock over 7.38 s baseline and 7068 ms over 2.55 s candidate,
+averaging 1.54 and 2.77 busy core-equivalents. These include thread
+waiting/spinning and process overhead; they do not establish useful
+FMA utilization. Generic cache-miss counts did not consistently move the
+same way across the two images. This is not an LLC or bandwidth finding.
+The two builds matched heatmaps and used CTC confidences bitwise, as
+well as boxes, IDs and text, on both fixtures.</p>
+<p>The optional X-Ray adapter
+<code>python version/v8/scripts/xray_onnx_qdq_v8.py PACKET/bundle.json</code>
+executes an independent ONNX Q/DQ graph on verified packet operands,
+reporting mismatches without graph rewrites. It is not a replacement
+for the optimized connected ONNX oracle or a native replay-fidelity check.</p>
+<p>There is no KV-cache region in either OCR arena. Named detector features
+and input account for 109,969,408 bytes and Latin features/input account
+for 17,686,528 bytes. An offline lifetime count, retaining external inputs
+and final outputs, finds peaks of 15,728,640 and 1,638,400 bytes respectively
+among declared graph buffers. Those are live-byte lower bounds, not
+implemented allocation sizes. Reuse needs to follow resolved calls and
+exclude any aliased, exported, or persistent operands that outlive a call.</p>
+<h2>Matched physical-core sweep</h2>
+<p>Use the same <code>taskset</code> and <code>--threads</code> for both processes. Run native
+without <code>--oracle</code>; add <code>--oracle &quot;$ASSETS&quot; --oracle-only</code> for a separate
+ONNX Runtime process that does not load the generated libraries. Set
+<code>OPENBLAS_NUM_THREADS=1</code> so the shared image host does not add BLAS workers.
+<code>busy_core_equivalents</code> is warmed process CPU seconds divided by elapsed
+seconds, including spins, not useful SIMD utilization.</p>
+<p>Ryzen 9950X3D, one hardware thread per physical core, receipt image and
+55 warm iterations per backend, pinned to CPU 0 through N-1:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">Cores allowed</th>
+<th style="text-align:right">CKE ms</th>
+<th style="text-align:right">ORT ms</th>
+<th style="text-align:right">CKE busy cores</th>
+<th style="text-align:right">ORT busy cores</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td style="text-align:right">86.14</td>
+<td style="text-align:right">20.88</td>
+<td style="text-align:right">1.00</td>
+<td style="text-align:right">1.00</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">44.36</td>
+<td style="text-align:right">11.56</td>
+<td style="text-align:right">2.65</td>
+<td style="text-align:right">2.27</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td style="text-align:right">38.52</td>
+<td style="text-align:right">11.03</td>
+<td style="text-align:right">4.31</td>
+<td style="text-align:right">3.25</td>
+</tr>
+<tr>
+<td style="text-align:right">16</td>
+<td style="text-align:right">50.41</td>
+<td style="text-align:right">21.96</td>
+<td style="text-align:right">7.59</td>
+<td style="text-align:right">4.63</td>
+</tr>
+</tbody>
+</table>
+<p>The 16-core run spans both CCDs. The measurement does not separate
+cross-CCD cost from additional dispatch and synchronization. At eight
+cores, detector was 8.89 / 1.39 ms and recognition 25.60 / 6.28 ms
+(CKE / ORT). The two stages acquire CPU time in separate worker pools,
+but have the same eight physical CPUs available and run sequentially.
+In separate 25-iteration receipt processes, <code>perf stat</code> counted
+approximately 54.4 billion instructions for CKE versus 14.2 billion for
+ORT at eight cores (including startup and host processing). At 16 cores,
+CKE's context switches increased from 57,199 to 270,745 and its CPU
+migrations from 31 to 2,339. Those are scheduling symptoms, not a
+measurement of L3 misses or the cause of each switch.</p>
+<p>A diagnostic static partition of equal-sized pointwise tiles was
+effectively tied on eight cores (receipt 38.4-38.7 ms baseline, 38.5 ms
+candidate). It regressed latency on both fixtures at 16 cores and was
+not shipped. A separate diagnostic, keeping the detector at eight
+threads but assigning up to eight simultaneous crops to single-threaded
+recognizer instances, improved receipt from 38.35 to 27.97 ms and cheque
+from 27.45 to 25.95 ms. Outputs remained bitwise equal at the used CTC
+confidence boundary, with the same IDs and text. That prototype replicates
+full recognizer arenas and weights; it is not a production mode.
+Treat packed pointwise projection and workspace reuse as the next
+steps, and retest crop scheduling once workspace per worker is bounded.</p>
+<h2>One-core attribution</h2>
+<p>On the same Ryzen CPU 0, with an idle SMT sibling, one intra-op thread,
+BLAS capped at one, and 60 warmed full receipt runs, CKE measured
+86.15 ms (19.16 detector, 63.02 Latin) and ORT 20.76 ms (3.39 detector,
+14.00 Latin). Each averaged one busy core and had no active worker
+threads. <code>perf stat</code> recorded about 29.49B versus 7.57B user cycles and
+124.15B versus 27.65B user instructions, including process startup.
+CKE's cycle samples were 41.2% pointwise and 30.4% other grouped
+convolutions. Annotating the hot pointwise loop showed YMM broadcasts,
+loads, and <code>vfmadd231ps</code>: FP32 SIMD is active.</p>
+<p>With ORT graph optimization disabled, the receipt took 47.07 ms instead
+of 20.83 ms in a separate run. Used IDs and text agreed. That switch
+changes multiple optimizations, not just quantization. The optimized
+graph used 29 <code>QLinearConv</code> and 11 <code>QLinearAdd</code> nodes for Latin, and
+blocked channel layouts in the detector. On a synthetic capturable
+head fixture using its real 192-by-792 weights and 128 input positions,
+isolated warm ORT <code>QLinearConv</code> took 37.33 us, versus 267.65 us for the
+current CKE FP32 convolution alone. Requantizing CKE's output matched
+all 101,376 output bytes for that fixture. Sampling the isolated ORT
+node and disassembling its hot addresses confirmed ZMM <code>vpdpbusds</code> with
+weight reuse across several input rows. This is a different arithmetic
+path; the one fixture does not establish general exact equivalence.</p>
+<p>CKE had about 4.81x as many demand-L2 data requests in a separate
+counter pass, but a higher L2 hit ratio (97.5% vs 93.3%). These counters
+include the whole pipeline and cannot isolate a kernel or prove
+bandwidth saturation. Do not infer a prefetch deficiency or peak FMA
+utilization from them. A proper roofline needs a per-operation
+measurement against a bandwidth ceiling for the actual residency level
+and separate FP32 and U8xI8 compute ceilings.</p>
+<p>Next acceptance experiment: a packed U8xI8 pointwise provider with an
+independent integer reference, identical logical operands, explicit
+accumulation/requantization semantics and portable fallback. Compare
+packing cost, cycles, cache traffic and output bytes independently
+from the connected OCR task. Evaluate blocked FP32 detector convolution
+separately.</p>
+<p>The first private, fixed-shape VNNI prototype on that same synthetic
+head fixture measured 53.46 us for the packed dot product plus native
+requantization, versus 256.58 us for CKE's FP32 convolution alone and
+37.35 us for ORT's quantized operator. Packing and session setup were
+outside the timed region. All 101,376 accumulators matched an
+independent int64 reference and all 101,376 U8 output bytes matched
+ORT. The padded weight panel occupied 153,600 bytes versus 608,256
+bytes for the FP32 weight matrix, before scales, bias and alignment.
+This is evidence for the quantized provider design, not a shipped
+provider or an end-to-end speedup.</p>
+<h2>Generated packed pointwise lane</h2>
+<p>Build with <code>--packed-pointwise --target-isa avx512_vnni</code> to select all
+16 eligible pointwise calls. The checked loader requires AVX2, FMA,
+AVX-512F and VNNI before loading this target. The portable target
+implements the same integer contract without VNNI. The FP32 path
+remains the default; the other 13 recognizer convolutions and
+the detector are unchanged at the graph level.</p>
+<p>Packed model weights stay INT8. The provider quantizes the input into
+planner-owned U8 scratch, performs zero-point-corrected INT32 dot
+products, and applies per-output scales, nearest-even rounding, and
+saturation. It emits the dequantized FP32 result for remaining mixed
+precision consumers. This is not yet an all-INT8 graph. Only explicit
+single-consumer affine output edges with compatible bias and scale
+semantics are fused. No ONNX dependency is needed to run either image.</p>
+<p>On Ryzen, warmed full image-to-text medians from 25 runs at fixed
+512 recognizer width:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">Physical cores</th>
+<th>Image</th>
+<th style="text-align:right">FP32 baseline</th>
+<th style="text-align:right">Packed VNNI</th>
+<th style="text-align:right">ORT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td>Receipt</td>
+<td style="text-align:right">86.07 ms</td>
+<td style="text-align:right">70.18 ms</td>
+<td style="text-align:right">21.02 ms</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td>Cheque</td>
+<td style="text-align:right">58.56 ms</td>
+<td style="text-align:right">49.56 ms</td>
+<td style="text-align:right">14.45 ms</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td>Receipt</td>
+<td style="text-align:right">38.31 ms</td>
+<td style="text-align:right">35.65 ms</td>
+<td style="text-align:right">11.10 ms</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td>Cheque</td>
+<td style="text-align:right">27.13 ms</td>
+<td style="text-align:right">25.35 ms</td>
+<td style="text-align:right">8.13 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Both runtimes matched 8/8 and 4/4 expected facts, crop boxes, used CTC
+IDs and raw text. ORT confidence differences remain; the maximum values
+are unchanged from the FP32 baseline on both fixtures. The packed
+recognizer's stored weights went from 3,191,136 to 877,824 bytes, and
+non-weight arena space from 18,051,168 to 12,836,928 bytes.</p>
+<p>An initial serial, dynamically indexed VNNI implementation regressed
+latency. Fixed register tiling, vector input packing, removal of unused
+FP32 Q/DQ results, and parallel output panels removed that regression.
+The eight-core receipt profile puts mixed grouped FP32 convolution and
+pool worker loops ahead of the packed dot product. A separate controlled
+320-wide receipt run took 26.81 ms and retained ORT text and CTC-ID
+agreement; it cannot accept the longest cheque crop. Do not generalize
+that result to arbitrary crops. A width bucket needs a verified
+right-context guard and a full-width fallback. Other next targets are
+the remaining spatial/depthwise operators and the blocked FP32 detector.</p>
+<h2>Byte-activation recognizer</h2>
+<p><code>--byte-activations --target-isa avx512_vnni</code> builds a separate circuit
+and native library. With <code>--target-isa portable</code> it uses scalar providers
+for the same arithmetic. The original default and <code>--packed-pointwise</code>
+remain available for A/B testing; the two opt-in modes are mutually
+exclusive. ONNX is not loaded when executing a generated bundle.</p>
+<p>The importer establishes matching affine scales and zero points before
+connecting U8 ports. The planner reserves one byte per element. The
+convolution maps resolve explicit INT32 reduction contracts and per-output
+FP32 requantization. Packing at build time produces position-major byte
+execution with 16 packed pointwise convolutions, 13 signed spatial or
+depthwise convolutions, and 11 affine byte adds. Within the recognizer,
+FP32 remains at normalized input and dequantized logits for CTC confidence.
+The detector remains FP32, as in the pinned oracle. Recognizer model weights
+occupy 838,144 bytes; its non-weight arena is 3,034,176 bytes, versus
+12,836,928 bytes for the previous mixed path.</p>
+<p>Eight physical Ryzen cores, 25 warmed full-image runs, same 512-wide
+recognizer geometry:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th style="text-align:right">Previous mixed path</th>
+<th style="text-align:right">Byte-activation path</th>
+<th style="text-align:right">ORT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receipt</td>
+<td style="text-align:right">35.58 ms</td>
+<td style="text-align:right">22.71 ms</td>
+<td style="text-align:right">11.11 ms</td>
+</tr>
+<tr>
+<td>Cheque</td>
+<td style="text-align:right">25.55 ms</td>
+<td style="text-align:right">17.97 ms</td>
+<td style="text-align:right">8.13 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Both images match ORT text, used CTC IDs and crop boxes; all 12
+fixture facts pass. Receipt confidence maximum difference is 5.96e-8;
+cheque is 0.01202. Comparing raw intermediate outputs against the
+optimized ORT graph gave 640/640 exact crop-operator outputs for the
+receipt and 302/360 for the cheque. The first cheque mismatch is one byte
+at a residual-add midpoint (CKE 110, ORT 109). Neither dtype agreement
+nor task agreement is a claim of universal bitwise parity. FMA
+experiments did not produce a proven portable replacement contract.</p>
+<p>The final detector is approximately 8.4 ms versus 1.45 ms in ORT,
+representing the majority of the remaining end-to-end latency gap.
+Detector-only perf samples put grouped FP32 convolution at 37%,
+pointwise FP32 at 22%, and dispatch/worker loops at 25%. Optimize its
+FP32 spatial execution and scheduling separately, rather
+than quantizing it merely to match the recognizer's dtype.</p>
+<h2>Detector row execution and guarded crop widths</h2>
+<p>The AVX-512 target now specializes eligible 3x3 FP32 one-input-per-group
+convolutions. Each worker processes disjoint rows. The vector interior
+avoids per-output geometry checks and the borders retain the original
+padding and accumulation order. A separate experiment widening the
+pointwise FP32 vectors did not materially improve full OCR and was not
+retained.</p>
+<p>Add <code>--latin-bucket-width 160 --latin-bucket-width 224 --latin-bucket-width 320</code>
+to a byte-activation build to enable optional shorter recognizable crops.
+The importer traces the local graph to determine the right-context
+bound: one position per four pixels, with 79 pixels of maximum right
+reach. The shortest compiled width that preserves every used position's
+support is selected. Crops not admitted by a smaller bucket continue
+through the full 512-wide entry; oversized crops are still rejected.
+The ONNX comparison uses exactly the same crop widths. Extra resident
+stages add 2.51 MB of weights and 4.76 MB of non-weight arena space in
+this three-bucket configuration; that space is reported separately.</p>
+<p>Eight physical Ryzen cores, 35 warmed runs on the final bucket build:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th style="text-align:right">Previous fixed-width CKE</th>
+<th style="text-align:right">CKE row path + buckets</th>
+<th style="text-align:right">ORT, same buckets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receipt</td>
+<td style="text-align:right">22.71 ms</td>
+<td style="text-align:right">16.74 ms</td>
+<td style="text-align:right">9.29 ms</td>
+</tr>
+<tr>
+<td>Cheque</td>
+<td style="text-align:right">17.97 ms</td>
+<td style="text-align:right">15.30 ms</td>
+<td style="text-align:right">7.51 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The detector-only row change saved about 0.9 ms at fixed width in
+alternating runs. Bucketed Latin time is 5.19 / 3.83 ms (receipt /
+cheque), versus 4.51 / 2.87 ms in ORT. The longest cheque crop falls
+back to width 512. The new path matched original fixed-width CKE
+heatmaps and used CTC confidences byte-for-byte, with identical boxes,
+IDs and text across receipt, cheque, then receipt again. The prior ORT
+cheque confidence difference is unchanged.</p>
+<p>The remaining dominant cost is detector execution: about 7.7 ms in
+CKE versus 1.4 ms in ORT. The inspected optimized ORT detector uses 40
+blocked NCHWc convolutions, with fused ReLU on 33 and sigmoid on one.
+CKE currently runs planar convolutions and separate activation passes.
+This evidence prioritizes blocked layout and fusion experiments over
+another vector-width change; it does not attribute the entire gap to
+any one operator.</p>
+<h2>Channel-contiguous detector and fused activations</h2>
+<p>Add <code>--detector-channel-layout</code> to opt in. The graph keeps the planar
+RGB-to-gray ingress, then uses FP32 position-major activations and
+reduction-major packed weights. The 27 single-consumer convolution/ReLU
+edges are fused without changing FMA order or negative-zero behavior.
+Resize and concat use matching HWC maps. The generic checked add keeps
+two-pass rejection-before-write and vectorizes both passes on AVX-512.
+The original detector path remains buildable without the flag.</p>
+<p>Eight physical Ryzen cores with 40 warmed runs per process, alternating
+baseline and candidate, at matched recognition widths:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th style="text-align:right">Planar CKE</th>
+<th style="text-align:right">HWC CKE + vector add</th>
+<th style="text-align:right">ORT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receipt</td>
+<td style="text-align:right">16.75-16.77 ms</td>
+<td style="text-align:right">11.86-11.87 ms</td>
+<td style="text-align:right">9.26-9.42 ms</td>
+</tr>
+<tr>
+<td>Cheque</td>
+<td style="text-align:right">15.25-15.26 ms</td>
+<td style="text-align:right">10.25-10.36 ms</td>
+<td style="text-align:right">7.58-7.60 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The HWC layout and ReLU fusion alone brought detector time from about
+7.7 to 4.4 ms. Its follow-up sampled profile attributed 14.4% of cycles
+to checked addition. Vectorizing residual adds reduced detector time
+to 3.05-3.11 ms; the matched ORT detector remains around 1.4-1.5 ms.
+Detector workspace fell from 110,333,052 to 79,645,820 bytes; stored
+detector parameters stayed at 329,284 bytes. The final detector and used
+CTC confidence tensors match the previous CKE build byte-for-byte, with
+matching boxes, IDs and text in an A/B/A request sequence. Both engines
+pass all 12 expected facts. Prior ORT confidence differences are unchanged.
+These two fixtures meet a 1.5x latency target, not full timing parity
+or general accuracy certification.</p>
+<h2>ThinkStation P3: physical P and E cores</h2>
+<p>The Intel Core i7-14700T exposes AVX2/FMA and VEX AVX-VNNI on both core
+types, but no AVX-512. The prior AVX2/FMA build still used scalar
+fallbacks for HWC convolution and for the recognizer's INT8 dot
+product. On eight P-cores that build took about 255 / 198 ms for
+receipt / cheque, despite producing the same text as ORT.</p>
+<p>Build with <code>--target-isa avx_vnni</code> on an admitted host, retaining
+<code>--byte-activations --detector-channel-layout</code> and the width buckets.
+The existing maps and accumulator contracts are unchanged. The new
+target emits YMM VEX <code>vpdpbusd</code> for byte pointwise ops. The 256-bit
+vector paths also cover affine byte operations, spatial convolution,
+FP32 HWC convolution and checked residual add. No ISA assumption
+about AVX-512 is made in the P3 build.</p>
+<p>Warm full OCR medians, same physical CPU affinity, thread count,
+images and crop widths in CKE and ORT 1.31.1. P-core tests pin one
+hardware thread per physical core:</p>
+<table>
+<thead>
+<tr>
+<th>Core set</th>
+<th style="text-align:right">Receipt CKE / ORT</th>
+<th style="text-align:right">Cheque CKE / ORT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 P</td>
+<td style="text-align:right">43.11 / 25.21 ms</td>
+<td style="text-align:right">39.54 / 21.23 ms</td>
+</tr>
+<tr>
+<td>2 P</td>
+<td style="text-align:right">35.64 / 20.77 ms</td>
+<td style="text-align:right">30.48 / 17.68 ms</td>
+</tr>
+<tr>
+<td>2 E</td>
+<td style="text-align:right">56.45 / 36.36 ms</td>
+<td style="text-align:right">48.62 / 30.21 ms</td>
+</tr>
+<tr>
+<td>8 P</td>
+<td style="text-align:right">25.11 / 18.61 ms</td>
+<td style="text-align:right">21.18 / 13.92 ms</td>
+</tr>
+<tr>
+<td>4 P + 4 E</td>
+<td style="text-align:right">26.05 / 20.45 ms</td>
+<td style="text-align:right">22.09 / 15.24 ms</td>
+</tr>
+</tbody>
+</table>
+<p>A separate reversed-order check used one backend per process. Eight
+P-cores reproduced 25.07 / 17.46 ms and 20.79 / 14.45 ms; 4P+4E
+reproduced 26.16 / 19.38 ms and 21.93 / 15.20 ms. Eight P-cores are
+faster in absolute terms even where adding E-cores lowers the ratio
+relative to ORT. CKE's 8P detector remains roughly 6.8-7.0 ms vs
+2.2-2.4 ms for ORT. The Ryzen ratio does not carry across unchanged in
+the single- or dual-core cases. Both fixtures retained matching CTC
+IDs and text across the sweep; the ORT confidence differences
+are unchanged.</p>
+
 <h2>Next acceptance gate</h2>
 <p class="vision-status-next">For Gemma4, freeze the already compared visual prefix and forced tokens. Replay the first differing decoder operation on identical operands, distinguishing the first observed attention-output mismatch from a proven local cause. After a justified fix, rerun shared-prefix logits, independent-prefix logits, and scored image answers separately. Keep <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/851">the tracking issue</a> open until one exact artifact completes the image-to-answer and live-serving gates.</p>

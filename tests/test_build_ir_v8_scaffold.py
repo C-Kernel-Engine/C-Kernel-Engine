@@ -104,6 +104,15 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     {op: {"x": "main_stream_q8"} for op in projections},
                 )
                 if name == "qwen35":
+                    # The v8 GGUF importer also accepts the end-of-text alias,
+                    # including on the first generated token. Check these two
+                    # intentional changes before comparing all remaining fields.
+                    v7_chat = v7_doc["contract"]["chat_contract"]
+                    v8_chat = v8_doc["contract"]["chat_contract"]
+                    self.assertEqual(v7_chat.pop("token_stop_markers"), ["<|im_end|>"])
+                    self.assertEqual(v8_chat.pop("token_stop_markers"), ["<|im_end|>", "<|endoftext|>"])
+                    self.assertEqual(v7_chat.pop("min_response_tokens"), 8)
+                    self.assertEqual(v8_chat.pop("min_response_tokens"), 0)
                     # Compare the inherited path with BF16 extensions inactive.
                     ops_by_kind = v8_doc["block_types"]["decoder"]["body"]["ops_by_kind"]
                     legacy_recurrent = []
