@@ -308,8 +308,10 @@ def test_generated_mixed_attention_and_depth_boundary(tmp_path):
         source = result
 
 
-@pytest.mark.parametrize("passes", [1, 2, 3])
-def test_generated_fixed_depth_backbone(tmp_path, passes):
+@pytest.mark.parametrize(("passes", "scratchpad", "decision"), [
+    (1, False, False), (2, False, False), (3, False, False), (2, True, False), (2, True, True),
+])
+def test_generated_fixed_depth_backbone(tmp_path, passes, scratchpad, decision):
     torch = pytest.importorskip("torch")
     import torch.nn.functional as F
 
@@ -327,14 +329,25 @@ def test_generated_fixed_depth_backbone(tmp_path, passes):
         "mlp_gate_softcap": 4.0, "mlp_up_softcap": 25.0, "log_scaling_n_floor": 2, "log_scaling_alpha": 0.35,
     }
     ids = [2, 16, 0, 2]
-    graph, config, schema = backbone(len(ids), cfg, passes=passes)
+    if decision:
+        from version.v8.decision.build_inkling_decision_bf16_request import build_circuit as request
+        from version.v8.decision.run_inkling_decision_bf16_request import bind_request
+
+        graph, config, schema = request(
+            len(ids), 2, 3, cfg, passes=passes, scratchpad_inner=7, head_width=12, head_heads=3, evidence_width=6,
+        )
+    else:
+        graph, config, schema = backbone(len(ids), cfg, passes=passes, scratchpad_inner=7 if scratchpad else None)
     generator = torch.Generator().manual_seed(117)
     weights = {name: (0.25 * torch.randn(shape, generator=generator)).to(
         torch.bfloat16 if dtype == "BF16" else torch.float32) for name, (shape, dtype) in schema.items()}
     raw = {name: t.view(torch.uint16).numpy() if t.dtype == torch.bfloat16 else t.numpy()
            for name, t in weights.items()}
     run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, raw, schema, source_config=config)
-    view("ids", np.int32)[:] = ids
+    if decision:
+        bind_request(view, ids, [3, 2, 1], [(0, 1), (1, 2), (2, 3)])
+    else:
+        view("ids", np.int32)[:] = ids
     assert run(arena, len(arena)) == 0
 
     def norm(x):
@@ -378,10 +391,34 @@ def test_generated_fixed_depth_backbone(tmp_path, passes):
         )
         if layer:
             bank = torch.cat((bank, state.unsqueeze(1)), dim=1)
+        if scratchpad and layer in (1, 2):
+            name = f"scratchpad.{layer - 1}."
+            pass_name = name + f"pass{iteration}."
+            normed = F.rms_norm(new_state, (width,), weights[name + "norm.weight"])
+            adapted = normed * weights[pass_name + "scale"] + weights[pass_name + "shift"]
+            gate = F.linear(adapted, weights[name + "gate_proj.weight"])
+            up = F.linear(adapted, weights[name + "up_proj.weight"])
+            down = F.linear(F.silu(gate) * up, weights[name + "down_proj.weight"])
+            new_state = new_state + down * weights[pass_name + "gain"]
         state = new_state
 
-    output = (norm(read(bank, state, weights["final.query"])) * weights["final.norm"]).bfloat16().float()
-    torch.testing.assert_close(torch.from_numpy(view("final_hidden_f32")), output, atol=0.004, rtol=0.016)
+    output = norm(read(bank, state, weights["final.query"])) * weights["final.norm"]
+    if not scratchpad:
+        output = output.bfloat16().float()
+    result = graph["contract"]["runtime_invariants"]["hidden_output"]
+    torch.testing.assert_close(torch.from_numpy(view(result)), output, atol=0.004, rtol=0.016)
+    if decision:
+        check_option_scores(torch, view, weights, output, result)
+        expected_scores = view("joint.scores").copy()
+        view("ids", np.int32)[-1] = cfg["vocab_size"]
+        assert run(arena, len(arena)) != 0
+        np.testing.assert_array_equal(view("joint.scores"), expected_scores)
+        for name in graph["activation_buffers"]:
+            if name.endswith("_history"):
+                view(name).fill(0)
+        bind_request(view, ids, [3, 1, 2], [(0, 1), (1, 2), (2, 3)])
+        assert run(arena, len(arena)) == 0
+        np.testing.assert_allclose(view("joint.scores"), expected_scores[::-1], atol=5e-6, rtol=0)
     if passes > 1:
         assert "slot4.k_history" in graph["activation_buffers"]
         assert "slot4.experts.gate_up" not in schema
@@ -395,3 +432,66 @@ def test_checkpoint_uses_shifted_attention_queries_and_deinterleaving():
     assert source_binding("blk.7.loop_msg_query.v", full_layers={5}) == ("middle_cycle_cross_pass_kv_queries", 3, None)
     packed = torch.tensor([[[1], [10], [2], [20], [3], [30]]])
     assert prepare_tensor(packed, transform="deinterleave").flatten().tolist() == [1, 2, 3, 10, 20, 30]
+
+
+def check_option_scores(torch, view, weights, output, hidden_port):
+    import torch.nn.functional as F
+
+    def expected(hidden):
+        def linear(name, x):
+            return F.linear(x, weights[name + ".weight"], weights.get(name + ".bias"))
+
+        def layer_norm(name, x):
+            return F.rms_norm(x, (x.shape[-1],), weights[name + ".weight"])
+
+        def attention(name, x, memory):
+            heads = 3
+            q = linear(name + ".q_proj", x).reshape(len(x), heads, 4).transpose(0, 1)
+            k = linear(name + ".k_proj", memory).reshape(len(memory), heads, 4).transpose(0, 1)
+            v = linear(name + ".v_proj", memory).reshape(len(memory), heads, 4).transpose(0, 1)
+            return linear(name + ".out_proj", ((q @ k.transpose(-1, -2) / 2).softmax(-1) @ v)
+                          .transpose(0, 1).reshape(len(x), 12))
+
+        source = hidden[:3]
+        pooled = source + linear("evidence.linear_down", F.silu(
+            linear("evidence.linear_up", layer_norm("evidence.norm", source))))
+        x = linear("joint.proj_q", hidden[[3, 2, 1]]) + weights["joint.type_emb.weight"][[0, 1, 1]]
+        kv = layer_norm("joint.norm1_kv", linear("joint.proj_ctx", pooled))
+        x = x + attention("joint.cross_attn", layer_norm("joint.norm1_q", x), kv)
+        y = layer_norm("joint.norm2", x)
+        x = x + attention("joint.self_attn", y, y)
+        x = layer_norm("joint.norm_out", x + linear(
+            "joint.ffn_down", F.silu(linear("joint.ffn_up", layer_norm("joint.norm3", x)))))
+        return (linear("joint.ptr_k", x[1:]) @ linear("joint.ptr_q", x[0]) / sqrt(12)
+                + linear("joint.opt_bias", x[1:]).ravel())
+
+    scores = torch.from_numpy(view("joint.scores").ravel())
+    torch.testing.assert_close(scores, expected(torch.from_numpy(view(hidden_port))), atol=5e-6, rtol=0)
+    torch.testing.assert_close(scores, expected(output), atol=0.004, rtol=0.016)
+
+
+def test_request_encoding_preserves_choice_order_and_rejects_overflow():
+    from types import SimpleNamespace
+
+    from version.v8.decision.run_inkling_decision_bf16_request import _MARKERS, encode
+
+    class Tokenizer:
+        def token_to_id(self, marker):
+            return _MARKERS.index(marker)
+
+        def encode(self, text, *, add_special_tokens):
+            assert not add_special_tokens
+            return SimpleNamespace(ids=[ord(char) + 5 for char in text])
+
+    tokenizer = Tokenizer()
+    question = {"type": "choice", "instructions": "Go?", "criteria": {"z": None, "a": "B"}}
+    tokens, selected, spans, keys = encode(tokenizer, "C", question)
+    assert keys == ["z", "a"]
+    assert tokens[selected[0]] == 4 and tokens[selected[1]] == 3 and tokens[selected[2]] == 3
+    assert tokens[selected[1] - 1] == ord("z") + 5
+    assert tokens[selected[2] - 1] == ord("B") + 5
+    assert spans[0][0] == 0 and spans[-1][1] == selected[1]
+    assert all(lo < hi and (index == 0 or lo == spans[index - 1][1])
+               for index, (lo, hi) in enumerate(spans))
+    with pytest.raises(ValueError, match="128-token"):
+        encode(tokenizer, "C" * 128, question)

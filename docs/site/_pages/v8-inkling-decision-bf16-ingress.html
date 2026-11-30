@@ -158,3 +158,79 @@ backbone layers in one native generated entry. This is the
 standalone text backbone. The decision wrapper also applies
 the separate released scratchpad experts and evidence pooling
 before scoring options.</p>
+<h2>Execute the decision scratchpad after each core layer</h2>
+<p>The decision release ships separate scratchpad experts. In fixed-pass
+mode, prepare their pass-specific affine vectors once from the released
+loop embedding and Ada projection. The generated circuit applies the
+weighted RMS normalization, BF16 scale and shift, SwiGLU projections,
+output gain and residual for each core layer. The circuit keeps shared
+projection weights across passes. Its output keeps the final FP32 norm,
+as in the publisher's decision driver.</p>
+<p>A reduced two-pass model checks these adapters together with message
+controllers against PyTorch. Enable the scratchpad in the native
+backbone harness with <code>--scratchpad</code>. This entry exports
+hidden rows for the next evidence and joint-head composition.</p>
+<h2>Score a fresh fixed-pass decision</h2>
+<p>The native request entry runs the BF16 backbone and scratchpad,
+selects decision and option rows, pools evidence over the released
+partition, and executes the existing generated joint head. The host
+uses the pinned tokenizer and prepares typed indices and immutable
+weights. It returns raw scores in the request's original option order.</p>
+<p>Run
+<code>python -m version.v8.decision.run_inkling_decision_bf16_request CHECKPOINT REQUEST_JSON QUESTION_ID OUTPUT --passes 1</code>.
+The JSON contains <code>state</code> and a <code>questions</code>
+mapping. The fixed-shape harness accepts up to 128 encoded tokens.
+Use <code>--expected SCORES_NPY</code> to retain the raw comparison
+and return a failure unless the maximum score difference is at
+most 0.02 and the selected option agrees.</p>
+<p>A synthetic two-pass request checks the connected score vector
+against PyTorch, option reordering, and recovery after a rejected
+token. The return-policy replay matches the publisher's token IDs,
+decision and option positions, and evidence counts for both questions.
+The fixed-pass harness covers raw option scores.</p>
+<p>Run nightly's <code>inkling_decision_bf16_full_request</code>
+lane with <code>CK_INKLING_DECISION_FULL_REQUEST=1</code>,
+<code>CK_INKLING_DECISION_CHECKPOINT</code> and
+<code>CK_INKLING_DECISION_BACKBONE_CAPTURE</code> to compare both
+pinned requests. The lane skips without explicit opt-in. It checks
+the capture hash, option identities, winner and raw scores. Pass
+<code>--trace</code> to the command-line harness to retain native
+hidden, routing and evidence checkpoints for X-ray analysis.</p>
+<p>To trace the publisher at the same individual request and pass count,
+run <code>capture_inkling_decision_reference</code> with
+<code>--question</code>, <code>--depth</code> and
+<code>--layer-trace</code>. Compare its capture against the native
+trace with <code>compare_inkling_decision_trace</code> to report the
+first differing layer and maximum and RMS errors per occurrence.</p>
+<p>On Ryzen, the 35-token one-pass eligibility request selected
+<code>false</code> and the 53-token two-pass action request selected
+<code>decline</code>. Both matched the publisher's winner. Their
+maximum raw-score errors were 0.400867 and 0.117857 respectively.
+Both exceeded the 0.02 gate. The
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/inkling-decision-bf16-fresh-request-20261129.json">fresh-request report</a>
+records the raw scores, timings and checked build identities.</p>
+<p>The publisher's single-question two-pass action replay reduces the
+score difference from 0.117857 to 0.036992 with the same input
+shape. The gate still fails. Its trace matches the token embeddings
+exactly and first differs at layer zero. On the native inputs, the
+published evidence pool and joint head agree with generated C within
+1.91e-6. An isolated oneDNN experiment reduced the one-pass execution
+time to 4.1 seconds and increased its raw-score error to 0.424027.
+The checked request keeps the portable provider.</p>
+<p>In a second isolated experiment, oneDNN projection and an ordered
+FP32 normalization reduction lowered early-layer RMS error but
+increased the two-pass same-shape raw-score error from 0.036992 to
+0.101147. The opt-in gate retains the portable generated provider.</p>
+<p>Generate the matching single-question oracle packets for the
+full-request lane with <code>capture_inkling_decision_reference
+CHECKPOINT ORACLE_OUTPUT --fresh-pair --layer-trace</code>.
+Compared with those same-shape publisher batches, the portable
+generated score errors are 0.324581 for eligibility and 0.036992 for
+action. The eligibility trace has identical embeddings and input
+normalization. Its first mismatch is the clipped query at layer zero.
+The maximum error increases at the routed expert mixture.</p>
+<p>An identical-input replay isolates the first eligibility mismatch to
+the BF16 query projection. The portable projection differs in 19 of
+107,520 values. Clipping is bit-identical with the same projected
+input. The oneDNN projection matches that operator exactly, but the
+full-request experiments still fail their score gate.</p>
