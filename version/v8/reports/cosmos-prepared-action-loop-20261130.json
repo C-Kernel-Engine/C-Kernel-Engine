@@ -1,0 +1,26 @@
+{
+  "publisher_revision": "a3fb34690e157972a9d04244c11b16022c9d6479",
+  "checkpoint": "nvidia/Cosmos3-Edge-Policy-DROID",
+  "checkpoint_revision": "a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14",
+  "host": "Ryzen 9 9950X3D, PyTorch 2.13 CPU, one thread",
+  "input_boundary": "Prepared three-axis positions, prefix KV, timestep features, domain IDs and initial FP32 latent",
+  "scope": "One generated C entry performs the four-step shift-5 schedule. Released replay uses the first GEN layer, final normalization and action weights for 32 rows of 64 action components.",
+  "synthetic_generated_execution": "PASS",
+  "synthetic_connected_oracle": "PASS",
+  "synthetic_max_absolute_error": 2.9802322387695312e-08,
+  "released_boundary_execution": "PASS",
+  "released_connected_numerical_parity": "FAIL",
+  "released_connected_latent_max_absolute_limit": 0.002,
+  "released_connected_latent_max_absolute_by_step": [0.00003053247928619385, 0.00006840378046035767, 0.0013743415474891663, 0.002440154552459717],
+  "released_same_latent_velocity_max_absolute_by_step": [0.00048828125, 0.00048828125, 0.00048828125, 0.00048828125],
+  "released_closed_loop_velocity_max_absolute_by_step": [0.00048828125, 0.00048828125, 0.00390625, 0.00390625],
+  "released_same_velocity_sampler_max_absolute": 5.960464477539063e-08,
+  "released_warm_native_seconds": {"portable": 4.827388952951878, "avx2": 5.160553951282054},
+  "timing_scope": "One warm call, supplied input preparation and compilation excluded. No paired policy latency measurement.",
+  "observation_to_action_end_to_end": "NOT_TESTED",
+  "remaining": [
+    "Localize the first BF16 velocity difference on identical input in the released layer and propagate the fix through the full GEN stack.",
+    "Build observation encoding and UND prefix KV and generate timestep features within the model.",
+    "Capture the pinned full publisher request and compare final actions, warm performance and fresh-process reload."
+  ]
+}

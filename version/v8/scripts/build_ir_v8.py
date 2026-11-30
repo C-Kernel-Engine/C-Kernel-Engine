@@ -5563,6 +5563,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "attention_ranges_checked": "attention_ranges_checked",
     "attention_relative_ranges_checked": "attention_relative_ranges_checked",
     "indexed_scale_checked": "indexed_scale_checked",
+    "cast_f32_bf16_checked": "cast_f32_bf16_checked",
+    "cast_bf16_f32_checked": "cast_bf16_f32_checked",
     "diffusion_flow_unipc_step_f32": "diffusion_flow_unipc_step_f32",
     "diffusion_vp_ddpm_step_checked": "diffusion_vp_ddpm_step_checked",
     "diffusion_vp_ddim_step_checked": "diffusion_vp_ddim_step_checked",

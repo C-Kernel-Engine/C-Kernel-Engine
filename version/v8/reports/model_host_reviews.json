@@ -208,16 +208,22 @@
       "stage": "The generated GEN block uses the released GEN projection layout, ReLU squared and externally supplied prefix K/V.",
       "next": "Connect the understanding and generator towers with published position and sampler contracts before full-request parity.",
       "source_sha256": "fc7ec633540b5705c00832222b35d1403fcf8b656e819f391df6bf94375e47bb"
-    }
-  ],
-  "FLUX 3 Action": [
+    },
     {
-      "path": "version/v8/scripts/build_flux_joint_block_v8.py",
+      "path": "version/v8/scripts/build_cosmos_action_velocity_v8.py",
       "symbol": "build_circuit",
       "kind": "Native delegation",
-      "stage": "The generated joint block performs normalization, modulation, attention, MLP and residual. The caller supplies hidden rows, modulation and rotary tables.",
-      "next": "Pin and run a released full denoiser before connecting the encoders and readouts.",
-      "source_sha256": "78d035b3c240cb22a60276b7505298fd02157787a4df51485e554a10ca424e89"
+      "stage": "Generated C connects indexed action ingress, a prepared timestep embedding, cached GEN layers, final RMSNorm and indexed action velocity readout.",
+      "next": "Generate the prefix and timestep features and feed velocities into the checked native sampler.",
+      "source_sha256": "4844dafa6d4b145742349ce495e986e05acde4bc30bcfa1443d55ad80edf8098"
+    },
+    {
+      "path": "version/v8/scripts/build_cosmos_action_loop_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "Generated C repeats action velocity and UniPC with typed latent and velocity edges. A request binds prepared timestep rows and cached prefix K/V.",
+      "next": "Generate the observation prefix and timestep embeddings and compare a recorded policy request.",
+      "source_sha256": "cc00a42064df69185f49ed6f154b81b9f4a6e838d8190d994f974a73a0f74a7d"
     }
   ],
   "Flow UniPC": [
@@ -228,6 +234,16 @@
       "stage": "The circuit declares solver history and the static sigma schedule. Generated C performs every update using supplied per-step velocities.",
       "next": "Bind generated denoiser outputs to each velocity and verify a full recorded policy request.",
       "source_sha256": "b0b32dcf587c645e4ca2d185ad271c1d2473c8d986678ddac092f8a0fbcec1c8"
+    }
+  ],
+  "FLUX 3 Action": [
+    {
+      "path": "version/v8/scripts/build_flux_joint_block_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "The generated joint block performs normalization, modulation, attention, MLP and residual. The caller supplies hidden rows, modulation and rotary tables.",
+      "next": "Pin and run a released full denoiser before connecting the encoders and readouts.",
+      "source_sha256": "78d035b3c240cb22a60276b7505298fd02157787a4df51485e554a10ca424e89"
     }
   ]
 }

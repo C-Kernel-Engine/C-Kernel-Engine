@@ -940,6 +940,14 @@ TEST_SUITES = {
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
     ),
+    "cosmos_action_loop": TestSuite(
+        "Generated Cosmos Action Denoising Loop from Prepared Prefix State", "inference",
+        ROOT / "tests" / "test_v8_cosmos_action_loop.py", pytest=True,
+    ),
+    "cosmos_action_velocity": TestSuite(
+        "Generated Cosmos Action Velocity from Prepared Prefix State", "inference",
+        ROOT / "tests" / "test_v8_cosmos_action_velocity.py", pytest=True,
+    ),
     "flux_joint_block": TestSuite(
         "FLUX BF16 Generated Five-Stream Joint Block", "inference",
         ROOT / "tests" / "test_v8_flux_joint_block.py", pytest=True,
