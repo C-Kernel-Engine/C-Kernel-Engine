@@ -37,6 +37,7 @@ if str(SCRIPT_DIR) not in sys.path:
 if str(V7_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(V7_SCRIPTS))
 
+from xray_operation_bundle_v8 import sha256 as _sha256
 import codegen_v8  # type: ignore  # noqa: E402
 import numeric_parity_qwen3vl_mmproj_v8 as npv8  # type: ignore  # noqa: E402
 import parity_test  # type: ignore  # noqa: E402
@@ -44,14 +45,6 @@ import parity_test  # type: ignore  # noqa: E402
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:
     subprocess.run(cmd, cwd=str(cwd or REPO_ROOT), env=env, check=True)
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _binary_provenance(path: Path) -> dict[str, Any]:

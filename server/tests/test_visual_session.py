@@ -16,7 +16,10 @@ def built(tmp_path_factory):
     folder=tmp_path_factory.mktemp('visual-session')
     run=subprocess.run(['make','--no-print-directory','ck-session-v8'],cwd=ROOT,capture_output=True,text=True,timeout=180)
     assert run.returncode==0,run.stdout+run.stderr
-    for name,flag in [('current',[]),('old',['-DOMIT_WIDTH'])]:
+    for name,flag in [('current',[]),('old',['-DOMIT_WIDTH']),
+                      ('linear',['-DPOSITION_POLICY=CK_MODEL_VISUAL_POSITION_LINEAR']),
+                      ('grid',['-DPOSITION_POLICY=CK_MODEL_VISUAL_POSITION_MROPE_2D']),
+                      ('unknown',['-DPOSITION_POLICY=77'])]:
         target=folder/name;target.mkdir()
         run=subprocess.run(['cc','-std=c11','-shared','-fPIC',*flag,'-I',str(ROOT/'include'),
             str(Path(__file__).parent/'fixtures/visual_session_model.c'),'-lm','-o',str(target/'libmodel.so')],capture_output=True,text=True,timeout=30)
@@ -40,6 +43,44 @@ def generate(session,**changes):
         text_position=4,max_tokens=3,on_token=lambda token,text:ids.append(token) or 0)
     args.update(changes)
     return session.generate_visual(**args),ids
+
+
+@pytest.mark.parametrize('bundle', ['current', 'grid', 'linear', 'unknown'])
+def test_declared_visual_geometry_is_checked_before_state_changes(built, bundle):
+    session = SessionV8.open(built / bundle, num_threads=1)
+    native = C.CDLL(str(built / bundle / 'libmodel.so'))
+    native.test_state.restype = C.c_float
+    try:
+        linear = dict(grid_x=0, grid_y=0, text_position=4, max_tokens=1)
+        grid = dict(grid_x=2, grid_y=1, text_position=4, max_tokens=1)
+        if bundle != 'unknown':
+            legal = linear if bundle == 'linear' else grid
+            native.ck_model_forward_segments_grid_ex.argtypes = [
+                C.POINTER(C.c_int32), C.c_int, C.POINTER(C.c_float),
+                C.c_int, C.c_int, C.c_int, C.c_int, C.c_int,
+                C.POINTER(C.c_int32), C.c_int, C.POINTER(C.c_float),
+            ]
+            before = (C.c_int32 * 2)(1, 2)
+            after = (C.c_int32 * 2)(3, 4)
+            prefix = (C.c_float * 8)(*([.25, 1.5, -.5, 2.25] * 2))
+            assert native.ck_model_forward_segments_grid_ex(
+                before, 2, prefix, 2, 4, legal['grid_x'], legal['grid_y'], 4, after, 2, None,
+            ) == 0
+            expected_state = native.test_state()
+            result, ids = generate(session, **legal)
+            assert result['prompt_tokens'] == 6 and len(ids) == 1
+            assert native.test_state() == expected_state
+        wrong = ([grid, dict(linear, text_position=3), dict(linear, text_position=5)]
+                 if bundle == 'linear' else [linear])
+        if bundle == 'unknown':
+            wrong.append(grid)
+        state = (native.test_calls(), native.test_resets(), native.test_state())
+        for bad in wrong:
+            with pytest.raises(SessionError):
+                generate(session, **bad)
+            assert (native.test_calls(), native.test_resets(), native.test_state()) == state
+    finally:
+        session.close()
 
 
 def test_direct_segment_reference_repeat_and_text_recovery(model):

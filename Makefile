@@ -4595,6 +4595,20 @@ test-v8-rwkv7-lowering:
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_safetensors_to_bump.py -k "rwkv7 or declared_layer_scope"
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_context_capacity_override.py tests/test_v8_rwkv7_channelmix_parallel.py tests/test_v8_rwkv7_context_memory_invariance.py tests/test_v8_rwkv7_context_resolution.py tests/test_v8_rwkv7_generated_rope_allocation.py
 
+.PHONY: test-v8-host-ownership test-v8-reverse-native
+test-v8-host-ownership:
+	@$(PYTHON) -m unittest discover -s tests -p test_v8_model_host_ownership.py
+	@$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
+
+test-v8-reverse-native:
+ifdef CK_REVERSE_NATIVE_JOB_RESULT
+	@test -s build/reverse-native/replay.log || { echo "ERROR: reverse-native job evidence missing"; exit 1; }
+	@cat build/reverse-native/replay.log
+	@test "$(CK_REVERSE_NATIVE_JOB_RESULT)" = success || { echo "ERROR: isolated reverse-native job $(CK_REVERSE_NATIVE_JOB_RESULT)"; exit 1; }
+else
+	@$(PYTHON) -m unittest -v tests.test_v8_reverse_native
+endif
+
 test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
 	@echo "Running v8 zero-hardcoding DSL policy tests..."
 	@$(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --json-out build/v8/dsl_policy_report.json

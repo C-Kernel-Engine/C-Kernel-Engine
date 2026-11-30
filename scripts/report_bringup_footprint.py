@@ -31,6 +31,18 @@ def area(path, compiler_paths):
     return "Other"
 
 
+def copied_test_files(base, head):
+    """Let reviewers inspect likely copies; Git also distinguishes renames."""
+    records = subprocess.check_output([
+        "git", "diff", "--find-copies=80%", "--find-copies-harder", "--diff-filter=C",
+        "--name-status", "-z", f"{base}...{head}", "--",
+        ":(glob)tests/**/test_*.py", ":(glob)unittest/**/test_*.py",
+        ":(glob)server/tests/**/test_*.py",
+    ]).decode("utf-8", "surrogateescape").split("\0")
+    return [(records[i + 1], records[i + 2], int(records[i][1:]))
+            for i in range(0, len(records) - 1, 3)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base")
@@ -70,6 +82,10 @@ def main():
     totals.setdefault("Policy-scoped compiler", [0, 0, 0, 0])
     for group, counts in sorted(totals.items()):
         print("|", group, "|", " | ".join(map(str, counts)), "|")
+    if "Tests" in totals:
+        for source, destination, similarity in copied_test_files(args.base, args.head):
+            print(f"\nTest consolidation candidate ({similarity}% Git similarity): "
+                  f"`{destination}` copies `{source}`. Review whether a named case fits the existing suite.")
     print("\nPath-based churn. Review model host code for execution outside generated C. "
           "Test lines measure changes, not passing cases.")
 
