@@ -1,5 +1,13 @@
 var NAVTREEINDEX25 =
 {
+"structCKSessionProgressV8.html#aeef5563640644566c7360bf112354618":[1,0,81,5],
+"structCKSessionProgressV8.html#af0dc9b2ca6ecee7c19038c9ad54aa289":[1,0,81,2],
+"structCKSessionVisualInputV8.html":[1,0,82],
+"structCKSessionVisualInputV8.html#a08272d3bee1be6f422cc97212c65406c":[1,0,82,0],
+"structCKSessionVisualInputV8.html#a497d2f82439ad5f675b430118c7e9bb3":[1,0,82,1],
+"structCKSessionVisualInputV8.html#a4dbe9cceed09174181b4865e1779f7fe":[1,0,82,2],
+"structCKSessionVisualInputV8.html#a54ca1456b6c9dd8754eedfe246196682":[1,0,82,7],
+"structCKSessionVisualInputV8.html#a62eb4476bb85ad2907e1176833d142b7":[1,0,82,4],
 "structCKSessionVisualInputV8.html#a7da776862f20af50a057ce002d12eef3":[1,0,82,6],
 "structCKSessionVisualInputV8.html#a8042c847ffa54c6a1259679215c48d27":[1,0,82,10],
 "structCKSessionVisualInputV8.html#a8bb4ed4da70b9290938baf054a319031":[1,0,82,12],
@@ -241,13 +249,5 @@ var NAVTREEINDEX25 =
 "structQWEN2__0__5B__DECODEFooterOffsets.html#aec463a130ddc1a065b9c753ec5c9bb19":[1,0,104,0],
 "structQWEN2__0__5B__DECODEGlobalOffsets.html":[1,0,105],
 "structQWEN2__0__5B__DECODEGlobalOffsets.html#a8e04d4088aaa68a9725b418e7566a6e9":[1,0,105,0],
-"structQWEN2__0__5B__DECODEGlobalOffsets.html#a927654a893e08df5673da7123577a3b9":[1,0,105,1],
-"structQWEN2__0__5B__DECODEHeaderOffsets.html":[1,0,106],
-"structQWEN2__0__5B__DECODEHeaderOffsets.html#a132bfc09c544e8e77e4643564e740d3b":[1,0,106,1],
-"structQWEN2__0__5B__DECODEHeaderOffsets.html#a60e3a70cccede22b6473dd0be408af24":[1,0,106,4],
-"structQWEN2__0__5B__DECODEHeaderOffsets.html#a7c4211b4f3a7c74aec65281818a81693":[1,0,106,3],
-"structQWEN2__0__5B__DECODEHeaderOffsets.html#a92c86736f04c96df7c5d506b32f1336a":[1,0,106,0],
-"structQWEN2__0__5B__DECODEHeaderOffsets.html#af69dcfddc1e9cf638b4ff5bd8399c865":[1,0,106,2],
-"structQWEN2__0__5B__DECODELayerOffsets.html":[1,0,107],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a1740d677a1cb121cb0f7b9a48a69662e":[1,0,107,12]
+"structQWEN2__0__5B__DECODEGlobalOffsets.html#a927654a893e08df5673da7123577a3b9":[1,0,105,1]
 };
