@@ -1,0 +1,36 @@
+{
+  "checkpoint": "nvidia/Cosmos3-Edge-Policy-DROID",
+  "revision": "a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14",
+  "publisher_code": "a3fb34690e157972a9d04244c11b16022c9d6479",
+  "host": "AMD Ryzen 9 9950X3D, one CPU thread",
+  "scope": "One checked generated C entry. UND self-attention uses raw rotated keys. GEN receives separately RMS-normalized then rotated UND keys and unchanged values. Its four-step flow loop computes native timestep conditioning.",
+  "released_layer": {
+    "generated_execution": "PASS",
+    "numerical_parity": "PASS",
+    "und_cross_key_max_absolute": 0.001953125,
+    "action_max_absolute_by_step": [0.00001526717096567154, 0.00006839632987976074, 0.0006871670484542847, 0.0006871819496154785]
+  },
+  "released_prompt": {
+    "generated_execution": "PASS",
+    "numerical_parity": "PASS",
+    "prompt": "Pick up the blue block.",
+    "token_ids": [1, 61083, 2015, 1278, 10991, 4950, 1046, 11, 20],
+    "und_cross_key_max_absolute": 0.0009765625,
+    "action_max_absolute_by_step": [0.000015273690223693848, 0.0000407099723815918, 0.00008690357208251953, 0.0012200772762298584]
+  },
+  "released_stack": {
+    "generated_execution": "PASS",
+    "numerical_parity": "FAIL",
+    "action_max_absolute_limit": 0.002,
+    "action_max_absolute_by_step": [0.005679383873939514, 0.024378925561904907, 0.023109465837478638, 0.01822906732559204],
+    "first_native_call_seconds": 110.51142952917144,
+    "pytorch_action_only_seconds": 1.0599253298714757,
+    "timing_scope": "One prepared-input native call with all 28 UND and 28 GEN layers, 32 action rows, and four steps. CPU oracle action-only timing excludes UND prefill. Model loading and compilation excluded from both."
+  },
+  "observation_to_action_end_to_end": "NOT_TESTED",
+  "remaining": [
+    "Close full-stack numerical drift and certify a fast BF16 provider for 32 rows.",
+    "Connect DROID camera bytes to the released Wan 2.2 VAE encoder, then map projected vision rows to GEN.",
+    "Reproduce the publisher multimodal packing, noisy vision path, action history and guidance schedule on a recorded observation."
+  ]
+}

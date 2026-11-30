@@ -82,16 +82,16 @@ def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216
     return graph, config, weights
 
 
-def build_stack(layers, rows, **geometry):
+def build_stack(layers, rows, *, block_builder=build_circuit, **geometry):
     """Stitch GEN blocks with separate per-layer prefix state and tied RoPE frequencies."""
     if type(layers) is not int or not 1 <= layers <= 32:
         raise ValueError("generator depth is outside the checked range")
     if layers == 1:
-        return build_circuit(rows, **geometry)
+        return block_builder(rows, **geometry)
 
     from copy import deepcopy
 
-    graph, config, block_weights = build_circuit(rows, **geometry)
+    graph, config, block_weights = block_builder(rows, **geometry)
     graph["name"] = "cosmos_dense_generator_stack"
     graph["native_entry"]["function"] = "ck_cosmos_dense_generator_stack"
     body = graph["block_types"]["block"]["body"]

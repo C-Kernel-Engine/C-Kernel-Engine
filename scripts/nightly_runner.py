@@ -928,6 +928,10 @@ TEST_SUITES = {
         "DaisyRose BF16 Pinned Serving and PyTorch Comparison", "inference",
         ROOT / "server" / "tests" / "test_daisyrose_bf16_assets.py", timeout_sec=3600, pytest=True,
     ),
+    "cosmos_und_prefix": TestSuite(
+        "Generated Cosmos UND Prefix and Action Flow", "inference",
+        ROOT / "tests" / "test_v8_cosmos_und_prefix.py", pytest=True,
+    ),
     "cosmos_native_timestep": TestSuite(
         "Generated Cosmos Timestep Conditioning and Action Flow", "inference",
         ROOT / "tests" / "test_v8_cosmos_native_timestep.py", pytest=True,
