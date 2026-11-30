@@ -932,6 +932,10 @@ TEST_SUITES = {
         "REKI BF16 Generated Adaptive RMSNorm", "inference",
         ROOT / "tests" / "test_v8_reki_adaptive_norm.py", pytest=True,
     ),
+    "reki_action_stack": TestSuite(
+        "REKI BF16 Generated Action Stack and Euler Schedule", "inference",
+        ROOT / "tests" / "test_v8_reki_action_stack.py", timeout_sec=300, pytest=True,
+    ),
     "reki_register_attention": TestSuite(
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,

@@ -1,0 +1,93 @@
+{
+  "schema": "cke.reki-action-stack-replay.v1",
+  "device": "AMD Ryzen 9 9950X3D",
+  "pytorch": "2.13.0+cpu",
+  "threads": 1,
+  "checkpoint": {
+    "repository": "kyutai/reki-2b-libero",
+    "revision": "589bd83a1237d45764fec65830a134ed8a5e3b69",
+    "weights_sha256": "255eae607b3e6d79ac16b03f73a5cb0c642547e08a32011afb417c5349915179"
+  },
+  "oracle": "Independent PyTorch BF16 action-expert replay with math SDPA. Released learned registers, attention and MLP weights, and modulation projections. Deterministic supplied VLM rows, rotary tables and conditioning input.",
+  "scope": {
+    "rows": 42,
+    "register_rows": 32,
+    "vlm_rows": 13,
+    "prior_rows": 0,
+    "layers": 10,
+    "synthesized_input": true,
+    "complete_observation_to_action": false
+  },
+  "ten_layer_acceptance": {
+    "status": "FAIL",
+    "max_abs_bound": 0.25,
+    "rmse_bound": 0.015,
+    "max_abs": 16.0,
+    "rmse": 0.2367527209216339
+  },
+  "same_cpu_single_sample_timing": {
+    "scope": "One expert pass after artifact build, loading and one warm-up call. This is a diagnostic sample without a latency distribution.",
+    "cke_seconds": 2.7857085317373276,
+    "torch_seconds": 0.035777078941464424,
+    "target_ratio": 2.0,
+    "status": "FAIL"
+  },
+  "experimental_avx512_bf16": {
+    "status": "FAIL",
+    "source_in_repository": false,
+    "max_abs": 16.0,
+    "rmse": 0.19390359051029774,
+    "cke_seconds": 0.7530105919577181,
+    "torch_seconds": 0.03494902700185776,
+    "note": "Temporary C-only projection experiment. Exact released certification remains open. This provider was not selected for the checked runtime."
+  },
+  "replay": "CK_REKI_STACK_ACCEPTANCE=1 CK_REKI_LIBERO_CHECKPOINT=/path/to/model.safetensors CK_REKI_REFERENCE=/path/to/reki OMP_NUM_THREADS=1 python -m pytest -qs tests/test_v8_reki_action_stack.py -k libero",
+  "open": [
+    "Native vision-language backbone and connected PyTorch observation replay",
+    "Publisher CUDA reference",
+    "Native state and time conditioning",
+    "Persistent cache eviction and reset across independent observation requests",
+    "Released ten-step trajectory and end-to-end latency"
+  ],
+  "captured_feature_action_replay": {
+    "input": "146 PyTorch BF16 VLM rows from two synthetic RGB images. Released LIBERO weights, fixed noise seed and supplied state/time modulation and rotary tables. One fresh observation.",
+    "capture_sha256": "07a7864051ed21f73b637238b0ba2e9a8afc201b76a48e3ce377e285c8aa8d07",
+    "scope": "Ten released Euler steps with 10 action rows and seven evaluated action channels. Timing excludes compilation, VLM inference, artifact preparation and conditioning. The CPU oracle recomputes registers and VLM projections, so these numbers do not establish speed against Kyutai's optimized reference.",
+    "ordinary_seconds": 51.794009739067405,
+    "shared_vlm_projection_seconds": 28.70045244600624,
+    "packed_action_only_seconds": 0.9376712120138109,
+    "cpu_oracle_seconds": 0.5100468373857439,
+    "final_seven_channel_max_abs": 0.0015111565589904785,
+    "final_seven_channel_rmse": 0.00048158830031752586,
+    "result_sha256": "4536eb562523c177163b497f01b45da4da04a8542cff58b4ad7794c8858bae35",
+    "connected_camera_to_action": "NOT_TESTED"
+  },
+  "native_vision_smoke": {
+    "generated_operations": 368,
+    "output_shape": [
+      64,
+      2048
+    ],
+    "finite": true,
+    "scope": "First synthetic camera image with released weights. Ordinary qwen3_vl_vision circuit and CKE native providers. The already-folded static-image patch projection was mapped to the first temporal slice with the second slice zero.",
+    "paired_publisher_cuda": "NOT_TESTED",
+    "raw_image_comparison": {
+      "max_abs": 4.9375,
+      "rmse": 0.2094242955686372,
+      "cosine": 0.791448593341874
+    },
+    "same_normalized_pixels": {
+      "max_abs": 0.421875,
+      "rmse": 0.016617926425470067,
+      "cosine": 0.998540055544955
+    }
+  },
+  "native_text_probe": {
+    "import": "PASS",
+    "default_bf16_build": "FAIL: the selected Qwen3.5 BF16 profile requires oneDNN development headers which are unavailable on Ryzen.",
+    "cke_only_probe": "Prefill resolves against CKE native BF16 pair-dot. The replacement decode requirement resolved to zero kernels.",
+    "mixed_observation_to_hidden": "NOT_TESTED",
+    "cke_only_full_logits_build": "PASS: ordinary lowering and codegen, CKE native BF16 pair-dot for prefill and accurate native BF16 dot for decode. libmodel.so linked only CKE engine and tokenizer plus system libraries.",
+    "remaining_boundary": "The generated embedding ingress accepts row replacement, but clears explicit positions on forward. The mixed-grid entry describes one visual prefix. The released two-camera request needs independent vision segments, exact three-axis positions and all final VLM feature rows exposed to the expert."
+  }
+}
