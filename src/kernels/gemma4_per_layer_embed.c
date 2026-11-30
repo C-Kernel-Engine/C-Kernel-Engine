@@ -488,6 +488,32 @@ void assistant_layer_scale_forward(float *hidden,
     }
 }
 
+typedef struct {
+    float *logits;
+    size_t count;
+    float inv_cap;
+    float cap;
+} ck_gemma4_softcap_args_t;
+
+static void ck_gemma4_softcap_values(const ck_gemma4_softcap_args_t *args,
+                                    size_t begin, size_t end)
+{
+    for (size_t i = begin; i < end; ++i) {
+        args->logits[i] = tanhf(args->logits[i] * args->inv_cap) * args->cap;
+    }
+}
+
+static void ck_gemma4_softcap_worker(int ith, int nth, void *opaque)
+{
+    const ck_gemma4_softcap_args_t *args = opaque;
+    const size_t span = args->count / (size_t)nth;
+    const size_t extra = args->count % (size_t)nth;
+    const size_t worker = (size_t)ith;
+    const size_t begin = worker * span + (worker < extra ? worker : extra);
+    const size_t end = begin + span + (worker < extra);
+    ck_gemma4_softcap_values(args, begin, end);
+}
+
 void gemma4_final_logit_softcap_forward(float *logits,
                                         int tokens,
                                         int vocab_size,
@@ -496,9 +522,18 @@ void gemma4_final_logit_softcap_forward(float *logits,
     if (!logits || tokens <= 0 || vocab_size <= 0 || cap <= 0.0f) {
         return;
     }
-    const float inv_cap = 1.0f / cap;
     const size_t total = (size_t)tokens * (size_t)vocab_size;
-    for (size_t i = 0; i < total; ++i) {
-        logits[i] = tanhf(logits[i] * inv_cap) * cap;
+    ck_gemma4_softcap_args_t args = {logits, total, 1.0f / cap, cap};
+    const size_t min_channels_per_worker = 16384;
+    if (total >= 2 * min_channels_per_worker) {
+        ck_threadpool_t *pool = ck_threadpool_global();
+        int active = pool ? ck_threadpool_n_threads(pool) : 1;
+        const size_t useful = total / min_channels_per_worker;
+        if ((size_t)active > useful) active = (int)useful;
+        if (active > 1 && !ck_threadpool_in_dispatch(pool)) {
+            ck_threadpool_dispatch_n(pool, active, ck_gemma4_softcap_worker, &args);
+            return;
+        }
     }
+    ck_gemma4_softcap_values(&args, 0, total);
 }
