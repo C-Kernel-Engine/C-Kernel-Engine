@@ -139,12 +139,17 @@ lib.mrope_qk_text_imrope.restype = None
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def precompute_freqs_cis_pytorch(head_dim: int, max_seq_len: int, base: float = 10000.0):
-    """PyTorch reference: compute cos/sin cache for RoPE."""
+    """Round each cache-construction operation to FP32, as in the C contract."""
     half_dim = head_dim // 2
-    freqs = 1.0 / (base ** (torch.arange(0, half_dim, dtype=torch.float32) * 2.0 / head_dim))
-    t = torch.arange(max_seq_len, dtype=torch.float32)
-    angles = torch.outer(t, freqs)
-    return torch.cos(angles), torch.sin(angles)
+    exponent = torch.arange(half_dim, dtype=torch.float32) * 2.0 / head_dim
+    # Evaluate transcendentals in double before rounding their results. This
+    # keeps the oracle independent of the host's optimized FP32 pow/cos/sin.
+    theta = torch.tensor(base, dtype=torch.float32).double()
+    denominator = torch.pow(theta, exponent.double()).float()
+    freqs = denominator.double().reciprocal().float()
+    positions = torch.arange(max_seq_len, dtype=torch.float32)
+    angles = torch.outer(positions.double(), freqs.double()).float()
+    return torch.cos(angles.double()).float(), torch.sin(angles.double()).float()
 
 
 def rope_forward_pytorch(x: torch.Tensor, cos_cache: torch.Tensor, sin_cache: torch.Tensor, pos_offset: int = 0):
@@ -330,6 +335,14 @@ def run_cache_tests(max_seq_len=128, head_dim=64, warmup=10, iterations=1000):
     diff_sin = max_diff(sin_c, sin_ref)
 
     cache_tolerance = 5e-6
+    for name, actual, expected in (("cos_cache", cos_c, cos_ref), ("sin_cache", sin_c, sin_ref)):
+        errors = (actual - expected).abs()
+        if not torch.all(errors <= cache_tolerance):
+            index = int(errors.argmax())
+            pos, lane = divmod(index, half_dim)
+            print(f"{name} position={pos} lane={lane} native={actual[pos, lane].item():.9g} "
+                  f"reference={expected[pos, lane].item():.9g} torch={torch.__version__}")
+
     report.add_result(TestResult(
         name="cos_cache",
         passed=diff_cos <= cache_tolerance,
