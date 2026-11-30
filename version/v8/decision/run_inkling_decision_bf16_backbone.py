@@ -13,7 +13,7 @@ from version.v8.decision.inkling_decision_checkpoint import checkpoint_arrays, s
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
-def run(root, tokens, folder, *, passes, scratchpad=False):
+def load_model_config(root):
     config_path = root / "config.json"
     identities = {
         "config.json": "3b186c6e3a0e0eb22b9610f0d05555518fb2d7053056caa909bd65cc25ee37f7",
@@ -22,7 +22,11 @@ def run(root, tokens, folder, *, passes, scratchpad=False):
     for name, expected in identities.items():
         if hashlib.sha256((root / name).read_bytes()).hexdigest() != expected:
             raise ValueError(f"unsupported checkpoint identity for {name}")
-    model = json.loads(config_path.read_text())
+    return json.loads(config_path.read_text())
+
+
+def run(root, tokens, folder, *, passes, scratchpad=False):
+    model = load_model_config(root)
     if not isinstance(tokens, list) or not 1 <= len(tokens) <= 128 or any(
             type(token) is not int or not 0 <= token < model["vocab_size"] for token in tokens):
         raise ValueError("expected 1 to 128 valid integer token IDs")

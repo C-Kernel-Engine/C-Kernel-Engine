@@ -1,0 +1,59 @@
+<!-- TITLE: Inkling Decision Core Gate -->
+<!-- NAV: decisions -->
+
+<h1>Inkling Decision core-gate replay</h1>
+<p>Inkling Decision uses a lightweight confidence probe at layer 17.
+The generated probe accepts FP32 question and option rows with an
+explicit owner index per option. It uses RMS normalization,
+biased query and key projections, and the checked indexed dot
+product also used by the Strands pointer.</p>
+<p>The released FP32 gate used in this test has 2,304 input channels
+and 256 projection channels. On two supplied nonzero questions with
+two and three options, its raw-score maximum absolute difference
+from the publisher’s PyTorch class was 3.28e-7. Reordering options
+preserved each score exactly. A bad owner index preserved the prior
+output and the next valid call recovered.</p>
+<pre><code>CK_INKLING_DECISION_GATE_ASSETS=/path/to/verified/inkling-heads \
+  python -m pytest -q -s tests/test_v8_inkling_decision_core_gate.py</code></pre>
+<p>The asset directory contains <code>heads.pt</code> and
+<code>modeling.py</code> from the pinned
+<a href="https://huggingface.co/eltokh7/inkling-2-mini-decision/tree/dc334283b9a69ef68622fae41317ba9c698ab7f6">publisher revision</a>.
+The released comparison verifies both file hashes. Ordinary nightly
+also covers the generated entry with synthetic weights and irregular
+projection widths.</p>
+<p>This milestone covers the confidence scores on supplied rows.
+The decision checkpoint still needs native backbone output,
+loop-conditioned adapters, the halting policy, and final decision
+scores before it can answer a fresh request.</p>
+
+<h2>Final joint-schema scores</h2>
+<p>A second generated entry accepts the decision row, option rows, and
+caller-supplied evidence rows for one question. It executes the
+published cross-attention, option self-attention, residual SiLU network
+and biased pointer. Weight preparation splits packed PyTorch Q/K/V
+tensors into the mapped projection weights.</p>
+<p>For the two- and three-option published-weight tests, the maximum
+absolute difference from the publisher’s PyTorch final scores was
+7.16e-7. The tests permute options, reject an out-of-bounds span and
+verify that a valid repeat reproduces the initial scores. Backbone
+execution, generation of the evidence rows, the halting policy, and
+calibration still need connected request coverage.</p>
+<h2>Compare fixed-depth backbone captures</h2>
+<p>The released standalone BF16 checkpoint ran the same two questions
+at one and two loops on Ryzen. The publisher’s final choices were
+“false” and “decline” at both depths. The CKE entries then consumed
+the publisher’s captured rows. All six confidence and four final
+head invocations kept the same winning option. The largest errors
+were 4.30e-6 for confidence and 2.39e-6 for final scores.</p>
+<p>The reference used CPU PyTorch 2.13.0 and Transformers 5.24.0 with
+Accelerate. The capture utility loads the standalone backbone directly
+to handle a wrapper lookup in the publisher driver. It verifies the
+release’s source, config, checkpoint index and auxiliary weights.</p>
+<pre><code>python -m version.v8.decision.capture_inkling_decision_reference \
+  /path/to/released-bf16-checkpoint /tmp/inkling-oracle
+CK_INKLING_DECISION_GATE_ASSETS=/path/to/released-bf16-checkpoint \
+CK_INKLING_DECISION_BACKBONE_CAPTURE=/tmp/inkling-oracle \
+  python -m pytest -q -s tests/test_v8_inkling_decision_core_gate.py</code></pre>
+<p>The exact-capture tests use the two retained archive digests.
+The replay starts at publisher features. The generated BF16
+backbone and its connection into the request still need verification.</p>

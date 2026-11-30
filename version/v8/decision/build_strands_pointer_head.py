@@ -2,7 +2,7 @@
 
 from math import sqrt
 
-from version.v8.scripts.checked_circuit_authoring_v8 import linear
+from version.v8.scripts.checked_circuit_authoring_v8 import indexed_scaled_dot, linear
 
 
 def build_circuit(questions, options, width=2048, pointer_width=768):
@@ -29,19 +29,10 @@ def build_circuit(questions, options, width=2048, pointer_width=768):
         "norm_decide": [questions, width], "norm_option": [options, width],
         "query": [questions, pointer_width], "key": [options, pointer_width], "scores": [options],
     }
-    kind = "indexed_scaled_dot_rows_checked"
-    scoring = {
-        "id": "option_score", "op": kind, "kernel": kind + "_f32", "returns_status": True,
-        "graph_slots": {"inputs": {"left": "query", "right": "key", "indices": "external:owner"},
-                        "outputs": {"output": "scores"}},
-        "params": {"G": questions, "R": options, "C": pointer_width, "X": options,
-                   "scale": 1.0 / sqrt(pointer_width), "call_constants": {
-                       "left_elements": questions * pointer_width,
-                       "right_elements": options * pointer_width, "indices_elements": options,
-                       "output_elements": options, "scratch_elements": options,
-                       "groups": questions, "rows": options, "channels": pointer_width,
-                   }},
-    }
+    scoring = indexed_scaled_dot(
+        "option_score", "query", "key", "external:owner", "scores",
+        groups=questions, rows=options, channels=pointer_width, scale=1.0 / sqrt(pointer_width),
+    )
     ops = [
         normalization("norm_decide", "external:decide", questions),
         normalization("norm_option", "external:option", options),
