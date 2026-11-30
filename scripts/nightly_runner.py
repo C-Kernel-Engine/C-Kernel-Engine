@@ -1223,6 +1223,10 @@ TEST_SUITES = {
                           "tests.test_v8_wide_frozen_adjoint",
                           "tests.test_v8_portable_training_runtime.PortableTrainingRuntime.test_relocated_lora_trains_without_checkout_or_python"),
     ),
+    "flow_unipc_native": TestSuite(
+        "Generated Flow UniPC Predictor-Corrector", "inference",
+        ROOT / "tests" / "test_v8_flow_unipc.py", pytest=True,
+    ),
     "training_projection_bf16": TestSuite(
         "BF16 Projection, FP32 Master Gradients and Native AdamW", "training",
         ROOT / "tests" / "test_v8_bf16_projection_training.py",
