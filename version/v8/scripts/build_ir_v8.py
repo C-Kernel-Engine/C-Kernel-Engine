@@ -5546,6 +5546,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "relu2_bf16_checked": "relu2_bf16_checked",
     "scale_rows_bf16_checked": "scale_rows_bf16_checked",
     "bias_rows_bf16_checked": "bias_rows_bf16_checked",
+    "broadcast_add_rows_bf16_checked": "broadcast_add_rows_bf16_checked",
     "indexed_affine_bf16_checked": "indexed_affine_bf16_checked",
     "indexed_residual_bf16_checked": "indexed_residual_bf16_checked",
     "widen_bf16_checked": "widen_bf16_checked",

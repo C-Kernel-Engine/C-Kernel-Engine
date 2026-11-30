@@ -940,6 +940,14 @@ TEST_SUITES = {
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
     ),
+    "cosmos_und_prefix": TestSuite(
+        "Generated Cosmos UND Prefix and Action Flow", "inference",
+        ROOT / "tests" / "test_v8_cosmos_und_prefix.py", pytest=True,
+    ),
+    "cosmos_native_timestep": TestSuite(
+        "Generated Cosmos Timestep Conditioning and Action Flow", "inference",
+        ROOT / "tests" / "test_v8_cosmos_native_timestep.py", pytest=True,
+    ),
     "cosmos_action_loop": TestSuite(
         "Generated Cosmos Action Denoising Loop from Prepared Prefix State", "inference",
         ROOT / "tests" / "test_v8_cosmos_action_loop.py", pytest=True,
