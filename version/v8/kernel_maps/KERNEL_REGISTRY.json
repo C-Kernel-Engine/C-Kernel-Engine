@@ -59491,6 +59491,21 @@
         "training": false,
         "backward": false
       },
+      "parallelization": {
+        "preferred": {
+          "prefill": "logit_channel",
+          "decode": "logit_channel"
+        },
+        "strategies": [
+          {
+            "name": "logit_channel",
+            "partition_dim": "V",
+            "param_style": "internal_dispatch",
+            "schedule": "static_contiguous_channels",
+            "notes": "Partition only large logits buffers using at least 16384 values per worker. Preserve scalar tanhf rounding per value."
+          }
+        ]
+      },
       "quant": {
         "weight": "none",
         "activation": "fp32",

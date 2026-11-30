@@ -880,6 +880,25 @@ class PrefillIndependentRowParallelTests(unittest.TestCase):
         self.gemma4_embed(parallel.ctypes.data_as(FLOAT_PTR), *common)
         np.testing.assert_array_equal(parallel.view(np.uint32), serial.view(np.uint32))
 
+    def test_gemma4_softcap_keeps_scalar_rounding_across_channel_tiles(self) -> None:
+        cap = np.float32(30.0)
+        inv_cap = np.float32(1.0) / cap
+        rng = np.random.default_rng(529)
+        values = rng.normal(0, 40, 32771).astype("f4")
+        values[:5] = [0.0, -0.0, np.inf, -np.inf, np.nan]
+        tanh = ctypes.CDLL("libm.so.6").tanhf
+        tanh.argtypes = [ctypes.c_float]
+        tanh.restype = ctypes.c_float
+        expected = np.asarray([tanh(value * inv_cap) for value in values], dtype="f4") * cap
+        softcap = self.engine.gemma4_final_logit_softcap_forward
+        softcap.argtypes = [FLOAT_PTR, ctypes.c_int, ctypes.c_int, ctypes.c_float]
+        softcap.restype = None
+        guarded = np.full(len(values) + 2, 123.0, dtype="f4")
+        guarded[1:-1] = values
+        softcap(guarded[1:-1].ctypes.data_as(FLOAT_PTR), 1, len(values), cap)
+        self.assertEqual((guarded[0], guarded[-1]), (123.0, 123.0))
+        np.testing.assert_array_equal(guarded[1:-1].view(np.uint32), expected.view(np.uint32))
+
     def test_gemma4_embed_segment_tail_uses_single_row_contract(self) -> None:
         tokens, width = 3, 256
         rng = np.random.default_rng(20261014)
