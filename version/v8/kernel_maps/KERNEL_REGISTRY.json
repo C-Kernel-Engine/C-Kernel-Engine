@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 647,
+      "total": 653,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -35,6 +35,7 @@
         "attention_relative_ranges_checked": 1,
         "attention_sliding": 15,
         "attention_sliding_bounded": 1,
+        "attention_spatial_terms_bf16_checked": 1,
         "attn_gate_sigmoid_mul": 2,
         "attn_gate_sigmoid_mul_backward": 1,
         "attn_gate_softplus_mul": 1,
@@ -156,6 +157,7 @@
         "image_conv_hwc_f32_checked": 1,
         "image_nearest2x_chw_checked": 1,
         "image_nearest2x_hwc_f32_checked": 1,
+        "image_patchify_rgb8_bf16_checked": 1,
         "image_sigmoid_checked": 1,
         "indexed_affine_bf16_checked": 1,
         "indexed_cosine_rows_backward_checked": 1,
@@ -185,6 +187,7 @@
         "leaky_relu_strided_checked": 1,
         "linear_rows_backward_train_f32": 1,
         "linear_rows_bf16_checked": 5,
+        "linear_rows_bias_bf16_checked": 1,
         "linear_rows_checked": 1,
         "linear_rows_checked_no_bias": 1,
         "linear_rows_q4_k_checked": 1,
@@ -243,6 +246,7 @@
         "recurrent_split_conv_qkv": 2,
         "recurrent_split_qkv": 1,
         "recurrent_split_qkv_backward": 1,
+        "relative_position_terms_bf16_checked": 1,
         "relu2": 2,
         "relu2_bf16_checked": 1,
         "repetition_penalty_last_row_checked": 1,
@@ -302,6 +306,7 @@
         "softcapped_swiglu_rows_checked": 1,
         "softmax": 1,
         "spatial_merge": 3,
+        "spatial_window_layout_bf16_checked": 1,
         "speculative_commit_or_reject": 1,
         "speculative_verify_greedy": 1,
         "split_q_gate": 1,
@@ -321,6 +326,7 @@
         "v_norm": 1,
         "vision_patchify": 2,
         "widen_bf16_checked": 1,
+        "window_qkv_split_bf16_checked": 1,
         "yarn_rope_init": 3
       }
     }
@@ -19617,6 +19623,298 @@
       },
       "name": "attention_sliding_head_major_bounded_f32",
       "_source_file": "attention_sliding_head_major_bounded_f32.json"
+    },
+    {
+      "id": "attention_spatial_terms_bf16_checked",
+      "op": "attention_spatial_terms_bf16_checked",
+      "operation_interface": "vision.attention.spatial_terms.bf16.checked.v1",
+      "variant": "scalar_full_plane_bias_bf16_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "terms",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "4 * T",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        },
+        {
+          "name": "staged",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "2 * R * D",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "R",
+        "D",
+        "A",
+        "T"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_attention_spatial_terms_bf16_checked",
+        "sources": [
+          "src/kernels/attention_spatial_terms_checked.c"
+        ],
+        "c_declaration": "int ck_attention_spatial_terms_bf16_checked(const uint16_t *query, const uint16_t *key, const uint16_t *value, const uint16_t *terms, uint16_t *output, float *scores, uint16_t *staged, size_t qkv_elements, size_t term_elements, size_t score_elements, size_t planes, size_t height, size_t width, size_t channels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "terms",
+            "source": "activation:terms",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:terms"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "scores",
+            "source": "scratch:scores",
+            "cast": "float*"
+          },
+          {
+            "name": "staged",
+            "source": "scratch:staged",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "qkv_elements",
+            "source": "runtime:qkv_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "term_elements",
+            "source": "runtime:term_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "score_elements",
+            "source": "runtime:score_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "planes",
+            "source": "runtime:planes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "D": "channels",
+          "T": "score_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "key",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "value",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "terms",
+            "elements": "term_elements",
+            "rows": 1,
+            "width": "term_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "scores",
+            "elements": "score_elements",
+            "rows": 1,
+            "width": "score_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "staged",
+            "elements": "qkv_elements",
+            "rows": 1,
+            "width": "qkv_elements",
+            "element_bytes": 2
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_relative_position_terms.py"
+        ]
+      },
+      "notes": "Full noncausal attention within each independent plane. R=planes*H*W, T=H*W, A=H+W; Q/K/V are plane-major BF16, and terms list key heights then key widths per query. Sum of the two terms rounds to BF16 before score addition. Scalar FP64 dot, scaled scores and exponentials stored as FP32, FP64 value sums and BF16 RNE output. Padding tokens supplied by the consumer participate normally. Output is committed only after successful execution.",
+      "name": "attention_spatial_terms_bf16_checked",
+      "_source_file": "attention_spatial_terms_bf16_checked.json"
     },
     {
       "id": "attn_gate_sigmoid_mul_backward_f32",
@@ -70121,6 +70419,155 @@
       "_source_file": "image_nearest2x_hwc_f32.json"
     },
     {
+      "id": "image_patchify_rgb8_bf16_checked",
+      "op": "image_patchify_rgb8_bf16_checked",
+      "operation_interface": "vision.patchify.rgb8.signed_unit.bf16.checked.v1",
+      "variant": "rgb8_hwc_to_raster_chw_bf16_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "rgb",
+          "dtype": "u8",
+          "shape": [
+            "H",
+            "W",
+            3
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "patches",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "H",
+        "W",
+        "R",
+        "D"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_image_patchify_rgb8_bf16_checked",
+        "sources": [
+          "src/kernels/image_patchify_rgb8_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_image_patchify_rgb8_bf16_checked(const uint8_t *rgb, uint16_t *patches, size_t rgb_elements, size_t patch_elements, size_t height, size_t width, size_t patch);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "rgb",
+            "source": "activation:rgb",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:rgb"
+            ]
+          },
+          {
+            "name": "patches",
+            "source": "output:patches",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:patches"
+            ]
+          },
+          {
+            "name": "rgb_elements",
+            "source": "runtime:rgb_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "patch_elements",
+            "source": "runtime:patch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "patch",
+            "source": "runtime:patch",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "H": "height",
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "rgb",
+            "elements": "rgb_elements",
+            "rows": 1,
+            "width": "rgb_elements",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "exact_elements_product": [
+              "height",
+              "width",
+              3
+            ]
+          },
+          {
+            "pointer": "patches",
+            "elements": "patch_elements",
+            "rows": 1,
+            "width": "patch_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "height",
+              "width",
+              3
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sam_connected_attention.py"
+        ]
+      },
+      "notes": "Disjoint prepared HWC RGB8 pixels mapped to non-overlapping raster patches with CHW sample order. Each byte is converted to FP32, divided by 255, centered and scaled by 0.5, then rounded to BF16 RNE. Decode, resize and padding are host operations.",
+      "name": "image_patchify_rgb8_bf16_checked",
+      "_source_file": "image_patchify_rgb8_bf16_checked.json"
+    },
+    {
       "id": "image_sigmoid_f32",
       "op": "image_sigmoid_checked",
       "operation_interface": "image_sigmoid_checked.f32.v1",
@@ -80210,6 +80657,247 @@
       "notes": "Requires x86-64 AVX-512 BF16 and an explicitly packed weight artifact. Store pairs of input coefficients for each of 16 output channels within each tile. The projection accumulates in FP32 within each declared pair chunk, sums chunks in order, and narrows once.",
       "name": "linear_rows_bf16_packed_checked",
       "_source_file": "linear_rows_bf16_packed_checked.json"
+    },
+    {
+      "id": "linear_rows_bias_bf16_checked",
+      "op": "linear_rows_bias_bf16_checked",
+      "operation_interface": "projection.row_major.bias.bf16.rne.checked.v1",
+      "variant": "scalar_fp64_sum_bias_fp32_then_bf16_rne",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "staged",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "2 * M * N",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_linear_rows_bias_bf16_checked",
+        "sources": [
+          "src/kernels/linear_rows_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_linear_rows_bias_bf16_checked(const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements, uint16_t *staged, size_t staged_elements, size_t rows, size_t input_width, size_t output_width);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "staged",
+            "source": "scratch:staged",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "staged_elements",
+            "source": "runtime:staged_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_width",
+            "source": "runtime:input_width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_width",
+            "source": "runtime:output_width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "input_width",
+          "N": "output_width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "input_width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_elements",
+            "rows": "output_width",
+            "width": "input_width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "output_width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "output_width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "staged",
+            "elements": "staged_elements",
+            "rows": "rows",
+            "width": "output_width",
+            "element_bytes": 2
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_relative_position_terms.py"
+        ]
+      },
+      "notes": "Ascending FP64 reduction of BF16 products, then BF16 bias added before any output rounding. FP32 intermediate then BF16 RNE storage. Uses disjoint planner-owned output staging. No unbiased ABI changes.",
+      "name": "linear_rows_bias_bf16_checked",
+      "_source_file": "linear_rows_bias_bf16_checked.json"
     },
     {
       "id": "linear_rows_checked_f32",
@@ -107868,6 +108556,218 @@
       "_source_file": "recurrent_split_qkv_forward.json"
     },
     {
+      "id": "relative_position_terms_bf16_checked",
+      "op": "relative_position_terms_bf16_checked",
+      "operation_interface": "vision.relative_position_terms.bf16.checked.v1",
+      "variant": "fixed_equal_grid_scalar_fp64_sum_fp32_then_bf16_rne",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "height_table",
+          "dtype": "bf16",
+          "shape": [
+            "RH",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "width_table",
+          "dtype": "bf16",
+          "shape": [
+            "RW",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "terms",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "D",
+        "RH",
+        "RW",
+        "A"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_relative_position_terms_bf16_checked",
+        "sources": [
+          "src/kernels/relative_position_terms_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_relative_position_terms_bf16_checked(const uint16_t *query, const uint16_t *height_table, const uint16_t *width_table, uint16_t *terms, size_t query_elements, size_t height_elements, size_t width_elements, size_t term_elements, size_t planes, size_t height, size_t width, size_t channels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "height_table",
+            "source": "weight:height_table",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:height_table"
+            ]
+          },
+          {
+            "name": "width_table",
+            "source": "weight:width_table",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:width_table"
+            ]
+          },
+          {
+            "name": "terms",
+            "source": "output:terms",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:terms"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height_elements",
+            "source": "runtime:height_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width_elements",
+            "source": "runtime:width_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "term_elements",
+            "source": "runtime:term_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "planes",
+            "source": "runtime:planes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "D": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": 1,
+            "width": "query_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "height_table",
+            "elements": "height_elements",
+            "rows": 1,
+            "width": "height_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "width_table",
+            "elements": "width_elements",
+            "rows": 1,
+            "width": "width_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "terms",
+            "elements": "term_elements",
+            "rows": 1,
+            "width": "term_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_relative_position_terms.py"
+        ]
+      },
+      "notes": "R=planes*H*W (plane, query_y, query_x), RH=2*H-1, RW=2*W-1, A=H+W. Terms are separate per-key height and width query dots in BF16 storage; the consumer supplies addition, masking and attention. Requires equal query/key grid and pre-sized tables; no interpolation. Nonfinite inputs and output aliasing reject before writes.",
+      "name": "relative_position_terms_bf16_checked",
+      "_source_file": "relative_position_terms_bf16_checked.json"
+    },
+    {
       "id": "relu2_backward_f32",
       "op": "relu2",
       "variant": "backward_fp32",
@@ -133047,6 +133947,160 @@
       "_source_file": "spatial_merge_contiguous_tiled.json"
     },
     {
+      "id": "spatial_window_layout_bf16_checked",
+      "op": "spatial_window_layout_bf16_checked",
+      "operation_interface": "vision.spatial_window_layout.bf16.checked.v1",
+      "variant": "exact_raster_to_window_head_major_or_inverse",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "IR",
+            "IC"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "OR",
+            "OC"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "IR",
+        "IC",
+        "OR",
+        "OC"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_spatial_window_layout_bf16_checked",
+        "sources": [
+          "src/kernels/spatial_window_layout_checked.c"
+        ],
+        "c_declaration": "int ck_spatial_window_layout_bf16_checked(const uint16_t *input, uint16_t *output, size_t input_elements, size_t output_elements, size_t height, size_t width, size_t window_h, size_t window_w, size_t heads, size_t channels, size_t unpack);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window_h",
+            "source": "runtime:window_h",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window_w",
+            "source": "runtime:window_w",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "unpack",
+            "source": "runtime:unpack",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_relative_position_terms.py"
+        ]
+      },
+      "notes": "unpack=0 maps [H,W,heads,channels] to [windows_y,windows_x,heads,window_h,window_w,channels], with bottom/right padding set to positive zero. unpack=1 inverts the layout and drops padded positions. BF16 storage bits are preserved. Invalid capacities, geometry or overlap reject before writes.",
+      "name": "spatial_window_layout_bf16_checked",
+      "_source_file": "spatial_window_layout_bf16_checked.json"
+    },
+    {
       "id": "speculative_commit_one_i32",
       "op": "speculative_commit_or_reject",
       "variant": "greedy_one_token",
@@ -136798,6 +137852,219 @@
       "notes": "Exact BF16 to FP32 widening for finite contiguous input values. Invalid input leaves the output unchanged.",
       "name": "widen_bf16_checked",
       "_source_file": "widen_bf16_checked.json"
+    },
+    {
+      "id": "window_qkv_split_bf16_checked",
+      "op": "window_qkv_split_bf16_checked",
+      "operation_interface": "vision.window_qkv_split.bf16.checked.v1",
+      "variant": "exact_bf16_storage_copy",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "packed",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "M",
+        "K",
+        "R",
+        "D"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_window_qkv_split_bf16_checked",
+        "sources": [
+          "src/kernels/window_qkv_split_checked.c"
+        ],
+        "c_declaration": "int ck_window_qkv_split_bf16_checked(const uint16_t *packed, uint16_t *query, uint16_t *key, uint16_t *value, size_t packed_elements, size_t plane_elements, size_t windows, size_t tokens, size_t heads, size_t channels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "packed",
+            "source": "activation:packed",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:packed"
+            ]
+          },
+          {
+            "name": "query",
+            "source": "output:query",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:query"
+            ]
+          },
+          {
+            "name": "key",
+            "source": "output:key",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:key"
+            ]
+          },
+          {
+            "name": "value",
+            "source": "output:value",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:value"
+            ]
+          },
+          {
+            "name": "packed_elements",
+            "source": "runtime:packed_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "plane_elements",
+            "source": "runtime:plane_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "windows",
+            "source": "runtime:windows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "D": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "packed",
+            "elements": "packed_elements",
+            "rows": 1,
+            "width": "packed_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              3,
+              "windows",
+              "tokens",
+              "heads",
+              "channels"
+            ]
+          },
+          {
+            "pointer": "query",
+            "elements": "plane_elements",
+            "rows": 1,
+            "width": "plane_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "windows",
+              "tokens",
+              "heads",
+              "channels"
+            ]
+          },
+          {
+            "pointer": "key",
+            "elements": "plane_elements",
+            "rows": 1,
+            "width": "plane_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "value",
+            "elements": "plane_elements",
+            "rows": 1,
+            "width": "plane_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sam_connected_attention.py"
+        ]
+      },
+      "notes": "Split [window, token, 3, head, channel] into three [window, head, token, channel] buffers. Copies BF16 bits, preserves projected padding, and requires all outputs and the packed input to be disjoint.",
+      "name": "window_qkv_split_bf16_checked",
+      "_source_file": "window_qkv_split_bf16_checked.json"
     },
     {
       "id": "yarn_rope_cache_contiguous_positions_f32",
