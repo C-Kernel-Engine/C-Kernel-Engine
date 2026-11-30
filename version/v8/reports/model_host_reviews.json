@@ -219,5 +219,15 @@
       "next": "Pin and run a released full denoiser before connecting the encoders and readouts.",
       "source_sha256": "78d035b3c240cb22a60276b7505298fd02157787a4df51485e554a10ca424e89"
     }
+  ],
+  "Flow UniPC": [
+    {
+      "path": "version/v8/scripts/build_flow_unipc_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "The circuit declares solver history and the static sigma schedule. Generated C performs every update using supplied per-step velocities.",
+      "next": "Bind generated denoiser outputs to each velocity and verify a full recorded policy request.",
+      "source_sha256": "b0b32dcf587c645e4ca2d185ad271c1d2473c8d986678ddac092f8a0fbcec1c8"
+    }
   ]
 }
