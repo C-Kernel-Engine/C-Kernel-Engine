@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 654,
+      "total": 656,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -92,6 +92,8 @@
         "bias_add": 1,
         "bias_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
+        "cast_bf16_f32_checked": 1,
+        "cast_f32_bf16_checked": 1,
         "causal_depthwise_residual_checked": 2,
         "causal_dynamic_depthwise_residual_checked": 1,
         "channel_scale_rows_checked": 1,
@@ -38581,6 +38583,232 @@
       "notes": "FP32 add of each row and a shared channel vector. Inference only; no backward provider claimed.",
       "name": "broadcast_add_rows_checked_f32",
       "_source_file": "broadcast_add_rows_checked_f32.json"
+    },
+    {
+      "id": "cast_bf16_f32_checked",
+      "op": "cast_bf16_f32_checked",
+      "operation_interface": "tensor.cast.bf16.f32.finite.checked.v1",
+      "variant": "finite_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_cast_bf16_f32_checked",
+        "sources": [
+          "src/kernels/cast_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_cast_bf16_f32_checked(const uint16_t *input, float *output, size_t count);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "count",
+            "source": "runtime:count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_action_loop.py"
+        ]
+      },
+      "notes": "Reject overlapping or nonfinite operands before publishing. BF16 narrowing rounds to nearest even; widening is exact.",
+      "name": "cast_bf16_f32_checked",
+      "_source_file": "cast_bf16_f32_checked.json"
+    },
+    {
+      "id": "cast_f32_bf16_checked",
+      "op": "cast_f32_bf16_checked",
+      "operation_interface": "tensor.cast.f32.bf16.finite.checked.v1",
+      "variant": "finite_rne",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_cast_f32_bf16_checked",
+        "sources": [
+          "src/kernels/cast_bf16_checked.c"
+        ],
+        "c_declaration": "int ck_cast_f32_bf16_checked(const float *input, uint16_t *output, size_t count);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "count",
+            "source": "runtime:count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "count",
+            "rows": 1,
+            "width": "count",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_action_loop.py"
+        ]
+      },
+      "notes": "Reject overlapping or nonfinite operands before publishing. BF16 narrowing rounds to nearest even; widening is exact.",
+      "name": "cast_f32_bf16_checked",
+      "_source_file": "cast_f32_bf16_checked.json"
     },
     {
       "id": "causal_depthwise_residual_checked_f32",
