@@ -5,7 +5,7 @@ _BLOCK_FP32_BUFFERS = frozenset(("norm1_in", "norm1_out", "norm2_in", "norm2_out
 
 def sam_activation_dtypes(graph):
     """Return the activation storage policy for the source manifest, not the circuit."""
-    return {name: "fp32" if name in _BLOCK_FP32_BUFFERS else "bf16"
+    return {name: "u8" if name == "rgb" else "fp32" if name in _BLOCK_FP32_BUFFERS else "bf16"
             for name in graph["activation_buffers"]}
 
 def _op(kind, name, inputs, outputs, dims, constants, *, kernel=None, **weights):
@@ -155,3 +155,52 @@ def sam_block_circuit(height, width, window_h, window_w, heads, channels, inner)
         add("post_attn", "mlp_down", "block_output"),
     ]
     return graph
+
+
+def sam_image_block_circuit(height, width, patch, window_h, window_w, heads, channels, inner):
+    if (any(type(x) is not int or x < 1 for x in (height,width,patch)) or
+            max(height,width) > 1024 or patch > 32 or height % patch or width % patch):
+        raise ValueError("invalid image patch geometry")
+    ph, pw = height // patch, width // patch
+    graph = sam_block_circuit(ph, pw, window_h, window_w, heads, channels, inner)
+    graph["name"] = "sam_image_block"
+    graph["native_entry"]["function"] = "ck_sam_image_block"
+    m, d, k = ph * pw, heads * channels, 3 * patch * patch
+    graph["activation_buffers"].update({
+        "rgb": {"shape": [height,width,3]}, "patches": {"shape": [m,k]},
+        "patch_projection": {"shape": [m,d]},
+    })
+    graph["activation_bindings"] = {name: name for name in graph["activation_buffers"]}
+    body = graph["block_types"]["block"]["body"]
+    for op in body["ops"]:
+        inputs = op["graph_slots"]["inputs"]
+        for port in inputs:
+            if inputs[port] == "external:hidden":
+                inputs[port] = "hidden"
+    body["ops"] = [
+        _op("image_patchify_rgb8_bf16_checked", "patchify", {"rgb": "external:rgb"}, {"patches": "patches"},
+            {"H": height, "W": width, "R": m, "D": k},
+            {"height": height, "width": width, "patch": patch, "rgb_elements": m*k, "patch_elements": m*k}),
+        _projection("patches", "patch_projection", m, k, d, "patch"),
+        _op("add_bf16_checked", "absolute_position", {"left": "patch_projection"}, {"out": "hidden"},
+            {"N": m*d}, {"elements": m*d}, kernel="add_weight_bf16_checked", right="absolute_position"),
+        *body["ops"],
+    ]
+    return graph
+
+
+def prepare_sam_base_rgb(image, size=1024):
+    """Publisher base geometry: contain with bicubic resize, center on RGB 127."""
+    from PIL import Image
+
+    rgb = image.convert("RGB")
+    w, h = rgb.size
+    if not w or not h or type(size) is not int or size < 1:
+        raise ValueError("invalid image dimensions")
+    target = (size, round(h/w*size)) if w >= h else (round(w/h*size), size)
+    if not min(target):
+        raise ValueError("image aspect ratio leaves an empty axis")
+    resized = rgb.resize(target, Image.Resampling.BICUBIC)
+    canvas = Image.new("RGB", (size,size), (127,127,127))
+    canvas.paste(resized, tuple(round((size-n)*0.5) for n in target))
+    return canvas

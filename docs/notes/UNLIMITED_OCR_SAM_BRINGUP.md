@@ -124,7 +124,41 @@ a full block, not a full-resolution encoder comparison. Add
 `CK_SAM_MLP_NORM` with inclusive shard bytes 5879782448-5889233455
 to the other three pinned assets and run the same test command.
 
-Next: pass independently prepared image pixels through generated
-patch projection and absolute position addition into this block.
-Then exercise the remaining SAM blocks, including global attention,
-and connect CLIP, the projector and decoder for image-to-text.
+## Document pixels through block 0
+
+The image circuit accepts prepared RGB8 HWC pixels. Generated C
+normalizes to BF16, packs raster patches in channel/row/column order,
+projects using the pinned 16x16 patch weights and bias, and adds the
+learned absolute position tensor in BF16 before invoking block 0.
+The oracle computes independently from its prepared pixels with
+PyTorch BF16 normalization, Conv2d (stride 16), position addition, and
+the block. Both resize lanes use Pillow bicubic: the CKE host assembles
+resize and center padding explicitly, while the oracle uses ImageOps.pad.
+This does not establish independent RGB decoding or resize-library parity.
+
+The test derives portrait receipt and landscape cheque inputs from the
+existing public synthetic fixtures by adding neutral margins. It does
+not generate or score document text. It checks RGB pixels and normalized
+patch samples exactly, then records max absolute error and RMSE at
+projection, position addition, and the complete block output. The
+asset-free generated test checks the same wiring at small geometry.
+For the full 1024x1024 case, add `CK_SAM_PATCH_POS` with inclusive
+bytes 6058716464-6066189103 (patch bias, patch weights, absolute
+positions) from the pinned shard to the other assets.
+
+Results on P3 with Pillow 13.0 and PyTorch 2.6.0 CPU, seeded fixtures
+as described above. Each lane processed the full 1024x1024 image and
+64x64 patch grid. RGB and BF16 patch operands were bitwise equal.
+
+| Synthetic input | Projection max / RMSE | After position max / RMSE | Block 0 max / RMSE |
+| --- | ---: | ---: | ---: |
+| Portrait receipt | 0.00390625 / 3.76429e-6 | 0.0078125 / 5.22715e-6 | 0.0625 / 2.71212e-4 |
+| Landscape cheque | 0.0078125 / 1.41160e-5 | 0.015625 / 1.61824e-5 | 0.0625 / 5.97385e-4 |
+
+Both cases met the exploratory max/RMSE caps (0.03125 / 0.00390625
+for projection and position addition, 0.25 / 0.03125 for block 0).
+These are image-fed block-level results, not full encoder certification.
+
+Next: repeat the image-fed check through a complete SAM encoder,
+including global attention and the convolutional neck. CLIP, projector,
+decoder, scoring, and serving are separate remaining gates.

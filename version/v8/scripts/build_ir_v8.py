@@ -4883,7 +4883,7 @@ def _template_activation_buffer_specs(
         if not isinstance(dtype_overrides, dict):
             raise RuntimeError("HARD CIRCUIT BUFFER FAULT: activation_buffer_dtypes must be an object")
         dtype = str(dtype_overrides.get(name, declaration.get("dtype", "fp32")) or "fp32").strip().lower()
-        supported_dtypes = {"fp64", "fp32", "f32", "bf16", "fp16", "f16", "i32", "int32", "q8_0", "q8_k"}
+        supported_dtypes = {"u8", "fp64", "fp32", "f32", "bf16", "fp16", "f16", "i32", "int32", "q8_0", "q8_k"}
         if dtype not in supported_dtypes:
             raise RuntimeError(
                 f"HARD CIRCUIT BUFFER FAULT: activation_buffers.{name}.dtype "
@@ -5527,6 +5527,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "spatial_window_layout_bf16_checked": "spatial_window_layout_bf16_checked",
     "linear_rows_bias_bf16_checked": "linear_rows_bias_bf16_checked",
     "window_qkv_split_bf16_checked": "window_qkv_split_bf16_checked",
+    "image_patchify_rgb8_bf16_checked": "image_patchify_rgb8_bf16_checked",
     "rmsnorm_rows_bf16_checked": "rmsnorm_rows_bf16_checked",
     "adaptive_rmsnorm_rows_bf16_checked": "adaptive_rmsnorm_rows_bf16_checked",
     "add_bf16_checked": "add_bf16_checked",
