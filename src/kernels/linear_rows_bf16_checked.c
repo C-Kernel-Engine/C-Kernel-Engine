@@ -204,3 +204,83 @@ int ck_linear_rows_bf16_cblas_checked(
         output[i] = float_to_bf16(work[i]);
     return 0;
 }
+
+#if defined(__x86_64__) && defined(__GNUC__)
+#include <immintrin.h>
+
+__attribute__((target("avx512f,avx512bf16")))
+static void project_packed_bf16(const uint16_t *input, const uint16_t *packed,
+                                uint16_t *stage, size_t rows, size_t channels,
+                                size_t width, size_t chunk)
+{
+    const size_t pairs = width / 2;
+    enum { ROW_TILE = 6 };
+    for (size_t n = 0; n < channels; n += 16) {
+        const uint16_t *block = packed + n * width;
+        for (size_t r = 0; r < rows; r += ROW_TILE) {
+            const size_t valid = rows - r < ROW_TILE ? rows - r : ROW_TILE;
+            __m512 sums[ROW_TILE] = {0};
+            for (size_t start = 0; start < pairs;) {
+                __m512 part[ROW_TILE] = {0};
+                const size_t stop = pairs - start < chunk ? pairs : start + chunk;
+                for (size_t k = start; k < stop; ++k) {
+                    const __m512bh y = (__m512bh)_mm512_loadu_si512(block + 32 * k);
+                    for (size_t t = 0; t < valid; ++t) {
+                        int32_t pair;
+                        memcpy(&pair, input + (r + t) * width + 2 * k, sizeof(pair));
+                        const __m512bh x = (__m512bh)_mm512_set1_epi32(pair);
+                        part[t] = _mm512_dpbf16_ps(part[t], x, y);
+                    }
+                }
+                for (size_t t = 0; t < valid; ++t) {
+                    sums[t] = _mm512_add_ps(sums[t], part[t]);
+                }
+                start = stop;
+            }
+            for (size_t t = 0; t < valid; ++t) {
+                const __m256bh narrowed = _mm512_cvtneps_pbh(sums[t]);
+                _mm256_storeu_si256((void *)(stage + (r + t) * channels + n),
+                                    (__m256i)narrowed);
+            }
+        }
+    }
+}
+#endif
+
+int ck_linear_rows_bf16_packed_checked(
+    const uint16_t *input, size_t input_elements, const uint16_t *weight,
+    size_t weight_elements, uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements, size_t rows, size_t input_width,
+    size_t output_width, size_t pair_chunk)
+{
+    if (!rows || !input_width || !output_width || input_width % 2 ||
+        output_width % 16 || !pair_chunk || pair_chunk > input_width / 2 ||
+        rows > SIZE_MAX / input_width || output_width > SIZE_MAX / input_width ||
+        rows > SIZE_MAX / output_width)
+        return -2;
+    const size_t in = rows * input_width, w = output_width * input_width, out = rows * output_width;
+    if (input_elements < in || weight_elements < w || output_elements < out || staged_elements < out ||
+        !region_valid(input, in) || !region_valid(weight, w) ||
+        !region_valid(output, out) || !region_valid(staged, out) ||
+        overlap(output, out, input, in) || overlap(output, out, weight, w) ||
+        overlap(output, out, staged, out) || overlap(staged, out, input, in) ||
+        overlap(staged, out, weight, w))
+        return -2;
+#if defined(__x86_64__) && defined(__GNUC__)
+    if (!__builtin_cpu_supports("avx512bf16"))
+        return -4;
+#else
+    return -4;
+#endif
+    for (size_t i = 0; i < in; ++i)
+        if (!isfinite(bf16_to_float(input[i]))) return -3;
+    for (size_t i = 0; i < w; ++i)
+        if (!isfinite(bf16_to_float(weight[i]))) return -3;
+#if defined(__x86_64__) && defined(__GNUC__)
+    project_packed_bf16(input, weight, staged, rows, output_width, input_width, pair_chunk);
+#endif
+    for (size_t i = 0; i < out; ++i)
+        if (!isfinite(bf16_to_float(staged[i]))) return -3;
+    memcpy(output, staged, out * sizeof(*output));
+    return 0;
+}

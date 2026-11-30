@@ -325,3 +325,69 @@ int ck_narrow_f32_bf16_checked(const float *input, uint16_t *out, size_t element
         out[i] = float_to_bf16(input[i]);
     return 0;
 }
+
+/* Table-driven split-half RoPE. The tables share the rows of the input,
+ * broadcast across heads, and contain only the unique half of each angle. */
+int ck_rope_split_tables_bf16_checked(
+    const uint16_t *input, const uint16_t *cosine, const uint16_t *sine,
+    uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim,
+    size_t rotary_dim, size_t elements, size_t table_elements)
+{
+    if (!tokens || !heads || !dim || !rotary_dim || rotary_dim > dim || rotary_dim % 2 ||
+        tokens > SIZE_MAX / heads || tokens * heads > SIZE_MAX / dim)
+        return -2;
+    const size_t half = rotary_dim / 2;
+    if (elements != tokens * heads * dim || table_elements != tokens * half ||
+        !valid_span(input, elements, 2) || !valid_span(out, elements, 2) ||
+        !valid_span(stage, elements, 2) || !valid_span(cosine, table_elements, 2) ||
+        !valid_span(sine, table_elements, 2))
+        return -2;
+    const size_t bytes = elements * 2;
+    const void *operands[] = {input, cosine, sine};
+    const size_t lengths[] = {bytes, table_elements * 2, table_elements * 2};
+    if (overlaps(stage, bytes, out, bytes))
+        return -2;
+    for (size_t i = 0; i < 3; ++i) {
+        if (overlaps(stage, bytes, operands[i], lengths[i]) ||
+            overlaps(out, bytes, operands[i], lengths[i]))
+            return -2;
+    }
+    for (size_t t = 0; t < tokens; ++t) {
+        for (size_t h = 0; h < heads; ++h) {
+            const size_t base = (t * heads + h) * dim;
+            for (size_t d = 0; d < half; ++d) {
+                const size_t i = base + d, table = t * half + d;
+                const float x = bf16_to_float(input[i]), y = bf16_to_float(input[i + half]);
+                const float c = bf16_to_float(cosine[table]), s = bf16_to_float(sine[table]);
+                const float xc = bf16_to_float(float_to_bf16(x * c));
+                const float ys = bf16_to_float(float_to_bf16(y * s));
+                const float yc = bf16_to_float(float_to_bf16(y * c));
+                const float xs = bf16_to_float(float_to_bf16(x * s));
+                stage[i] = float_to_bf16(xc - ys);
+                stage[i + half] = float_to_bf16(yc + xs);
+                if (!isfinite(bf16_to_float(stage[i])) || !isfinite(bf16_to_float(stage[i + half])))
+                    return -3;
+            }
+            for (size_t d = rotary_dim; d < dim; ++d) {
+                const uint16_t value = input[base + d];
+                if (!isfinite(bf16_to_float(value)))
+                    return -3;
+                stage[base + d] = value;
+            }
+        }
+    }
+    memcpy(out, stage, bytes);
+    return 0;
+}
+
+int ck_slice_bf16_checked(const uint16_t *input, uint16_t *out,
+                          size_t input_elements, size_t offset, size_t elements)
+{
+    if (!elements || offset > input_elements || elements > input_elements - offset ||
+        !valid_span(input, input_elements, sizeof(*input)) ||
+        !valid_span(out, elements, sizeof(*out)) ||
+        overlaps(input, input_elements * sizeof(*input), out, elements * sizeof(*out)))
+        return -2;
+    memcpy(out, input + offset, elements * sizeof(*out));
+    return 0;
+}
