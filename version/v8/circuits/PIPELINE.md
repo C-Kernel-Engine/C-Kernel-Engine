@@ -38,6 +38,22 @@ python3 version/v8/tts/build_kokoro_waveform_oracle_circuit.py --check
 The default output directory is `build/kokoro-diagnostics/`; use
 `--output PATH` to choose another location.
 
+## Qwen3-TTS diagnostic exports
+
+The fixed loop-to-codec, runtime loop-to-codec, and two-frame waveform builders
+emit expanded JSON under `build/qwen3-tts-diagnostics/`. The native session
+uses the builders directly. To materialize and check a copy, run the same
+builder twice:
+
+```sh
+python3 version/v8/tts/build_qwen3_tts_runtime_loop_codec_circuit.py
+python3 version/v8/tts/build_qwen3_tts_runtime_loop_codec_circuit.py --check
+```
+
+Each builder accepts `--output PATH`, including the former location, for
+consumers that need a file. The stage regression tests pin the original JSON
+hashes and check the generated entry geometry.
+
 ## Overview: The Three-Stage Pipeline
 
 ```

@@ -77,6 +77,14 @@ typedef int (*ck_model_get_runtime_descriptor_v8_fn)(
  * models lacking this export remain usable through their existing APIs. */
 typedef int (*ck_model_get_visual_prefix_width_v8_fn)(void);
 
+/* Optional geometry attestation. Older checked visual decoders without it
+ * retain the existing M-RoPE grid contract. Linear input requires opt-in. */
+enum CKModelVisualPositionPolicyV8 {
+    CK_MODEL_VISUAL_POSITION_MROPE_2D = 1,
+    CK_MODEL_VISUAL_POSITION_LINEAR = 2
+};
+typedef int (*ck_model_get_visual_position_policy_v8_fn)(void);
+
 /* Optional when CK_MODEL_CAP_SEQUENCE_STATE_SWITCH is set. All calls, including
  * decode and reset, remain serialized. Nonzero handles are generation-tagged
  * IDs; retired handles and handles from an earlier model load are rejected.
