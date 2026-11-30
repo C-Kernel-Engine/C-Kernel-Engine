@@ -1,5 +1,7 @@
 var NAVTREEINDEX21 =
 {
+"rope__kernels_8c.html#ad16d38cd049be55296b1fef5ca5fee8c":[2,0,1,1,160,67],
+"rope__kernels_8c.html#ad51fc299bc98d31775398592102bd44d":[2,0,1,1,160,42],
 "rope__kernels_8c.html#ad6b670bd710a898edf4af57914eaca9d":[2,0,1,1,160,61],
 "rope__kernels_8c.html#ae07827e58a921df0e3dc654e30da130c":[2,0,1,1,160,86],
 "rope__kernels_8c.html#ae679aa53249bd57adf55193c82b1b79f":[2,0,1,1,160,57],
@@ -247,7 +249,5 @@ var NAVTREEINDEX21 =
 "structCKBufferSpec.html#a3d2e80ce499f08ea3e9d969de367f945":[1,0,35,0],
 "structCKBufferSpec.html#a4af21c5671866d5883b7c95cd9032afd":[1,0,35,1],
 "structCKBufferSpec.html#a557043a61f56575dfa44c4f13b31cddb":[1,0,35,4],
-"structCKBufferSpec.html#a81f2619d250bfb5c7401070c0345353a":[1,0,35,6],
-"structCKBufferSpec.html#a92c6aec4e6937bbec34f20ddc341b14c":[1,0,35,3],
-"structCKBufferSpec.html#ae34b00c892e6e3ffd7928a0a31924b59":[1,0,35,7]
+"structCKBufferSpec.html#a81f2619d250bfb5c7401070c0345353a":[1,0,35,6]
 };

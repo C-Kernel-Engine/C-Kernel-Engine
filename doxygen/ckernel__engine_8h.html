@@ -30077,19 +30077,30 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00491">491</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  495</span>{</div>
-<div class="line"><span class="lineno">  496</span>    <span class="keywordflow">if</span> (!logits || tokens &lt;= 0 || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0 || cap &lt;= 0.0f) {</div>
-<div class="line"><span class="lineno">  497</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  498</span>    }</div>
-<div class="line"><span class="lineno">  499</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> inv_cap = 1.0f / cap;</div>
-<div class="line"><span class="lineno">  500</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>;</div>
-<div class="line"><span class="lineno">  501</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; total; ++i) {</div>
-<div class="line"><span class="lineno">  502</span>        logits[i] = tanhf(logits[i] * inv_cap) * cap;</div>
-<div class="line"><span class="lineno">  503</span>    }</div>
-<div class="line"><span class="lineno">  504</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00517">517</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  521</span>{</div>
+<div class="line"><span class="lineno">  522</span>    <span class="keywordflow">if</span> (!logits || tokens &lt;= 0 || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0 || cap &lt;= 0.0f) {</div>
+<div class="line"><span class="lineno">  523</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  524</span>    }</div>
+<div class="line"><span class="lineno">  525</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>;</div>
+<div class="line"><span class="lineno">  526</span>    ck_gemma4_softcap_args_t args = {logits, total, 1.0f / cap, cap};</div>
+<div class="line"><span class="lineno">  527</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> min_channels_per_worker = 16384;</div>
+<div class="line"><span class="lineno">  528</span>    <span class="keywordflow">if</span> (total &gt;= 2 * min_channels_per_worker) {</div>
+<div class="line"><span class="lineno">  529</span>        ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno">  530</span>        <span class="keywordtype">int</span> active = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
+<div class="line"><span class="lineno">  531</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> useful = total / min_channels_per_worker;</div>
+<div class="line"><span class="lineno">  532</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)active &gt; useful) active = (int)useful;</div>
+<div class="line"><span class="lineno">  533</span>        <span class="keywordflow">if</span> (active &gt; 1 &amp;&amp; !<a class="code hl_function" href="ck__threadpool_8h.html#a92ab47612f4b24d3ce156ad737bdd955">ck_threadpool_in_dispatch</a>(pool)) {</div>
+<div class="line"><span class="lineno">  534</span>            <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a>, &amp;args);</div>
+<div class="line"><span class="lineno">  535</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  536</span>        }</div>
+<div class="line"><span class="lineno">  537</span>    }</div>
+<div class="line"><span class="lineno">  538</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a>(&amp;args, 0, total);</div>
+<div class="line"><span class="lineno">  539</span>}</div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_a327edb72784cd87df4f59509fe097860"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a></div><div class="ttdeci">static void ck_gemma4_softcap_values(const ck_gemma4_softcap_args_t *args, size_t begin, size_t end)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00498">gemma4_per_layer_embed.c:498</a></div></div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_ad2f1d1f68272472d30b83422ea61ebc6"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a></div><div class="ttdeci">static void ck_gemma4_softcap_worker(int ith, int nth, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00506">gemma4_per_layer_embed.c:506</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00498">ck_gemma4_softcap_values()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00506">ck_gemma4_softcap_worker()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00647">ck_threadpool_in_dispatch()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
 
 </div>
 </div>

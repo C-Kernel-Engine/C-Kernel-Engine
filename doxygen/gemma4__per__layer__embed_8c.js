@@ -13,6 +13,8 @@ var gemma4__per__layer__embed_8c =
     [ "ck_gemma4_prepare_q5_range", "gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2", null ],
     [ "ck_gemma4_q5_k_value", "gemma4__per__layer__embed_8c.html#ae099e36bff3b434c5da1eb299ef80646", null ],
     [ "ck_gemma4_rmsnorm_tmp", "gemma4__per__layer__embed_8c.html#ae09646e3100c56024ea482a3125a6fc6", null ],
+    [ "ck_gemma4_softcap_values", "gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860", null ],
+    [ "ck_gemma4_softcap_worker", "gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6", null ],
     [ "ck_gemma4_unpack_q5_k_scales", "gemma4__per__layer__embed_8c.html#a562d10af21415229ce39871223295450", null ],
     [ "gemm_nt_f32_llama_production_output_range", "gemma4__per__layer__embed_8c.html#a21bf1789acc5556879531b42b0bd40cd", null ],
     [ "gemma4_final_logit_softcap_forward", "gemma4__per__layer__embed_8c.html#a9a92ee48822b984fe47eef09eec7c2b3", null ],

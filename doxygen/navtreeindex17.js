@@ -1,16 +1,18 @@
 var NAVTREEINDEX17 =
 {
+"gemma4__per__layer__embed_8c.html#a3bd934b2994fd4fd15d2819330100b04":[2,0,1,1,100,9],
 "gemma4__per__layer__embed_8c.html#a44ec1cbc9e8de0e2cad3dc725c59fdd9":[2,0,1,1,100,5],
-"gemma4__per__layer__embed_8c.html#a4eead89f0a06792f12d01d53959144c6":[2,0,1,1,100,16],
-"gemma4__per__layer__embed_8c.html#a562d10af21415229ce39871223295450":[2,0,1,1,100,13],
+"gemma4__per__layer__embed_8c.html#a4eead89f0a06792f12d01d53959144c6":[2,0,1,1,100,18],
+"gemma4__per__layer__embed_8c.html#a562d10af21415229ce39871223295450":[2,0,1,1,100,15],
 "gemma4__per__layer__embed_8c.html#a86d5ed3bc2576b6c5b7c824aa1d6ef8e":[2,0,1,1,100,2],
 "gemma4__per__layer__embed_8c.html#a8df789062851b1738820b4eeecd5fded":[2,0,1,1,100,7],
 "gemma4__per__layer__embed_8c.html#a93be87f3d867edd2bfecc967ef7d677f":[2,0,1,1,100,1],
 "gemma4__per__layer__embed_8c.html#a97d42409795897cef50e90f5fadb95e2":[2,0,1,1,100,3],
-"gemma4__per__layer__embed_8c.html#a99f72efdd7f3e0a2d23047c6f9905a90":[2,0,1,1,100,17],
-"gemma4__per__layer__embed_8c.html#a9a92ee48822b984fe47eef09eec7c2b3":[2,0,1,1,100,15],
+"gemma4__per__layer__embed_8c.html#a99f72efdd7f3e0a2d23047c6f9905a90":[2,0,1,1,100,19],
+"gemma4__per__layer__embed_8c.html#a9a92ee48822b984fe47eef09eec7c2b3":[2,0,1,1,100,17],
 "gemma4__per__layer__embed_8c.html#aa2ceae6e66aad8127a5f680b2bf70fd1":[2,0,1,1,100,8],
 "gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2":[2,0,1,1,100,10],
+"gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6":[2,0,1,1,100,14],
 "gemma4__per__layer__embed_8c.html#ae09646e3100c56024ea482a3125a6fc6":[2,0,1,1,100,12],
 "gemma4__per__layer__embed_8c.html#ae099e36bff3b434c5da1eb299ef80646":[2,0,1,1,100,11],
 "gemma4__per__layer__embed_8c_source.html":[2,0,1,1,100],
@@ -247,7 +249,5 @@ var NAVTREEINDEX17 =
 "head__backward__bf16_8c.html#a15a398942b9fb99af49f994a870ef1e3":[2,0,1,1,109,5],
 "head__backward__bf16_8c.html#a16270422422d48cce054bc5c29c7fcd0":[2,0,1,1,109,8],
 "head__backward__bf16_8c.html#a316daefc74c05dd470e9cf89e8578b47":[2,0,1,1,109,7],
-"head__backward__bf16_8c.html#a45f82c70b43eb3f4d08f6fedecced8c4":[2,0,1,1,109,1],
-"head__backward__bf16_8c.html#a6715f7ab3883e3bbc346fb10a20e2292":[2,0,1,1,109,9],
-"head__backward__bf16_8c.html#a7d99b72a311398a55492652dcb4b73a2":[2,0,1,1,109,0]
+"head__backward__bf16_8c.html#a45f82c70b43eb3f4d08f6fedecced8c4":[2,0,1,1,109,1]
 };

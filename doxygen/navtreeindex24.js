@@ -1,5 +1,7 @@
 var NAVTREEINDEX24 =
 {
+"structCKMetric.html#ac7fc629fa6869ee876ee3cdb097ebd38":[1,0,66,4],
+"structCKMetricsContext.html":[1,0,67],
 "structCKMetricsContext.html#a084f8b64a56a8ce8210c85013f2cf503":[1,0,67,13],
 "structCKMetricsContext.html#a1044aa6b9b6973e3560d9bdf9c3e482b":[1,0,67,11],
 "structCKMetricsContext.html#a12dc0a7f9f6d79c77eb47bbca040f868":[1,0,67,4],
@@ -247,7 +249,5 @@ var NAVTREEINDEX24 =
 "structCKTokenizerHashEntry.html":[1,0,85],
 "structCKTokenizerHashEntry.html#a2ca07dab0e09edf9f60f6e5059bbcb27":[1,0,85,1],
 "structCKTokenizerHashEntry.html#a5636de7cf6ff6ad7fb7d40e500cfa9ff":[1,0,85,2],
-"structCKTokenizerHashEntry.html#a577cb4e16aad79410f9255006f494aa4":[1,0,85,0],
-"structCKTokenizerHashTable.html":[1,0,86],
-"structCKTokenizerHashTable.html#a152ddc4a230c3f1c98073cd3c3b48d58":[1,0,86,2]
+"structCKTokenizerHashEntry.html#a577cb4e16aad79410f9255006f494aa4":[1,0,85,0]
 };
