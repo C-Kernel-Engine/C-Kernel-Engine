@@ -136,6 +136,7 @@ typedef uintptr_t (*get_named_activation_ptr_t)(const char *name);
 
 /* Tokenizer API - uses model's built-in tokenizer (one source of truth) */
 typedef int (*encode_text_t)(const char *text, int text_len);
+typedef int (*encode_prompt_ids_t)(const char *text, int text_len, int32_t *output, int capacity);
 typedef int (*decode_tokens_t)(const int32_t *ids, int num_ids, char *text, int max_len);
 typedef int (*has_tokenizer_t)(void);
 typedef int (*can_encode_text_t)(void);
@@ -185,6 +186,7 @@ typedef struct {
     forward_mixed_grid_ex_t forward_mixed_grid_ex;
     forward_segments_grid_ex_t forward_segments_grid_ex;
     get_int_t get_visual_prefix_width;
+    ck_model_get_visual_position_policy_v8_fn get_visual_position_policy;
     get_logits_t get_logits;
     get_int_t get_logits_stride;
     get_int_t get_context;
@@ -200,6 +202,7 @@ typedef struct {
     /* Built-in tokenizer API (from generated model) */
     encode_text_t encode_text;
     encode_text_t count_text_tokens;
+    encode_prompt_ids_t encode_prompt_ids;
     decode_tokens_t decode_tokens;
     has_tokenizer_t has_tokenizer;
     can_encode_text_t can_encode_text;
@@ -1886,6 +1889,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     resolve_symbol(api->handle, "ck_model_forward_mixed_grid_ex", (void **)&api->forward_mixed_grid_ex, false);
     resolve_symbol(api->handle, "ck_model_forward_segments_grid_ex", (void **)&api->forward_segments_grid_ex, false);
     resolve_symbol(api->handle, "ck_model_get_visual_prefix_width", (void **)&api->get_visual_prefix_width, false);
+    resolve_symbol(api->handle, "ck_model_get_visual_position_policy", (void **)&api->get_visual_position_policy, false);
     resolve_symbol(api->handle, "ck_model_get_logits", (void **)&api->get_logits, false);
     resolve_symbol(api->handle, "ck_model_get_logits_stride", (void **)&api->get_logits_stride, false);
     resolve_symbol(api->handle, "ck_model_kv_cache_enable", (void **)&api->kv_enable, false);
@@ -1905,6 +1909,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     /* Built-in tokenizer API (v7 models have tokenizer in generated code) */
     resolve_symbol(api->handle, "ck_model_encode_text", (void **)&api->encode_text, false);
     resolve_symbol(api->handle, "ck_model_count_text_tokens", (void **)&api->count_text_tokens, false);
+    resolve_symbol(api->handle, "ck_model_encode_prompt_ids", (void **)&api->encode_prompt_ids, false);
     resolve_symbol(api->handle, "ck_model_decode_tokens", (void **)&api->decode_tokens, false);
     resolve_symbol(api->handle, "ck_model_has_tokenizer", (void **)&api->has_tokenizer, false);
     resolve_symbol(api->handle, "ck_model_can_encode_text", (void **)&api->can_encode_text, false);
@@ -5983,6 +5988,24 @@ int ck_session_v8_encode(
     return count;
 }
 
+int ck_session_v8_encode_prompt_ids(
+    CKSessionV8 *session,
+    const char *text,
+    int32_t *output,
+    int32_t capacity) {
+    if (!session || !text || !output || capacity <= 0 ||
+        capacity > session->context_length) {
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    }
+    if (!session->api.encode_prompt_ids || !session->api.get_vocab_size) {
+        return CK_SESSION_V8_ERROR_CAPABILITY;
+    }
+    const int count = session->api.encode_prompt_ids(text, -1, output, capacity);
+    if (count < 0 || count > capacity) return CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
+    if (count == 0 && text[0] != '\0') return CK_SESSION_V8_ERROR_RUNTIME;
+    return count;
+}
+
 int ck_session_v8_decode(
     CKSessionV8 *session,
     const int32_t *tokens,
@@ -6056,6 +6079,19 @@ static int session_validate_visual(CKSessionV8 *session,
         !api->get_logits_stride || !api->get_active_tokens || !api->kv_reset)
         return session_error(session, CK_SESSION_V8_ERROR_CAPABILITY,
                              "loaded model lacks checked visual generation contract");
+    const int policy = api->get_visual_position_policy ? api->get_visual_position_policy() :
+        CK_MODEL_VISUAL_POSITION_MROPE_2D;
+    if (policy != CK_MODEL_VISUAL_POSITION_LINEAR &&
+        policy != CK_MODEL_VISUAL_POSITION_MROPE_2D)
+        return session_error(session, CK_SESSION_V8_ERROR_CAPABILITY,
+                             "loaded model has an unsupported visual position policy");
+    const int64_t linear_end = (int64_t)v->tokens_before_count + v->prefix_tokens;
+    const bool valid_positions = policy == CK_MODEL_VISUAL_POSITION_LINEAR ?
+        v->grid_x == 0 && v->grid_y == 0 && v->text_position == linear_end :
+        v->grid_x > 0 && v->grid_y > 0 &&
+        (int64_t)v->grid_x * v->grid_y == v->prefix_tokens &&
+        (int64_t)v->text_position >= (int64_t)v->tokens_before_count +
+            (v->grid_x > v->grid_y ? v->grid_x : v->grid_y);
     int capacity = session->context_length;
     if (api->descriptor.context_length > 0 && api->descriptor.context_length < capacity)
         capacity = api->descriptor.context_length;
@@ -6080,12 +6116,9 @@ static int session_validate_visual(CKSessionV8 *session,
         (v->tokens_after_count && !v->tokens_after) ||
         v->prefix_float_count != (uint64_t)v->prefix_tokens * (uint64_t)v->prefix_width ||
         v->prefix_float_count > SIZE_MAX / sizeof(float) ||
-        v->grid_x <= 0 || v->grid_y <= 0 ||
-        (int64_t)v->grid_x * v->grid_y != v->prefix_tokens ||
+        !valid_positions ||
         total <= 0 || total > capacity ||
         request->max_tokens > capacity - total ||
-        (int64_t)v->text_position < (int64_t)v->tokens_before_count +
-            (v->grid_x > v->grid_y ? v->grid_x : v->grid_y) ||
         (int64_t)v->text_position + v->tokens_after_count + request->max_tokens > capacity)
         return session_error(session, CK_SESSION_V8_ERROR_INVALID_ARGUMENT,
                              "invalid visual segments, geometry or capacity");

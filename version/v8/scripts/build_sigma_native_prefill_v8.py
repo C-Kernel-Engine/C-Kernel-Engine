@@ -1,5 +1,6 @@
 """Build the clean-token encoder entry that supplies Sigma's read-only prefix K/V."""
 from version.v8.scripts.build_sigma_bf16_denoiser_stack_v8 import build_circuit as encoder
+from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_weight_lookup
 
 
 def build_circuit(rows, *, vocabulary=131072, **geometry):
@@ -17,17 +18,8 @@ def build_circuit(rows, *, vocabulary=131072, **geometry):
         for port, source in inputs.items():
             if source == "external:input":
                 inputs[port] = "input"
-    ops.insert(0, {
-        "id": "prefix_token_lookup", "op": "gather_rows_bf16_checked",
-        "kernel": "gather_weight_rows_bf16_checked", "returns_status": True,
-        "weight_refs": {"input": "encoder.embed_tokens.weight"},
-        "graph_slots": {
-            "inputs": {"indices": "external:prefix_tokens"},
-            "outputs": {"output": "input"},
-        },
-        "params": {"R": vocabulary, "S": rows, "D": width, "call_constants": {
-            "input_elements": vocabulary * width, "index_elements": rows, "output_elements": rows * width,
-            "input_rows": vocabulary, "output_rows": rows, "width": width,
-        }},
-    })
+    ops.insert(0, bf16_weight_lookup(
+        "prefix_token_lookup", "external:prefix_tokens", "input", vocabulary, rows, width,
+        "encoder.embed_tokens.weight",
+    ))
     return graph, config, schema

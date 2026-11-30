@@ -26,6 +26,7 @@ if str(SCRIPT_DIR) not in sys.path:
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from xray_operation_bundle_v8 import sha256 as _sha256_file
 from gguf_tokenizer import GGUFTokenizer  # type: ignore  # noqa: E402
 from vision_mtmd_prefix_parity_v8 import compare_prefixes as compare_mtmd_prefixes  # type: ignore  # noqa: E402
 
@@ -499,14 +500,6 @@ def _materialize_llama_prefix(
     resolved.parent.mkdir(parents=True, exist_ok=True)
     resolved.write_bytes(prefix_embeddings.tobytes())
     return resolved
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _verify_encoder_prefix_report(
