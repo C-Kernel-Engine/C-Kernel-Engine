@@ -8,8 +8,8 @@
     "version": {"const": 1},
     "last_token_dispatch": {
       "type": "string",
-      "enum": ["preserve_provider"],
-      "description": "Keep the resolved provider for last-only logits instead of deriving a row GEMV."
+      "enum": ["preserve_provider", "final_chunk_row_provider"],
+      "description": "Select the last-token readout contract. preserve_provider retains the resolved GEMM. final_chunk_row_provider permits skipping an intermediate pure logits readout using the declared row provider."
     },
     "params": {
       "type": "array",
