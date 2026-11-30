@@ -84,7 +84,81 @@ Set `CK_SAM_QKV` to the 3,543,552 byte inclusive range
 optionally asset-backed test. The probe validates SHA-256 and reads
 bias then weight. The portable test has no checkpoint dependency.
 
-Next, split the window-token-major BF16 QKV output into independent
-window/head planes and feed the existing relative terms and attention.
-Then connect the output projection, residuals and MLP for a complete
-block before taking on the full image encoder and decoder.
+## Connected block-0 attention
+
+The generated SAM attention circuit starts with post-normalization
+raster rows, pads before the biased QKV projection, splits its packed
+output into window/head planes, applies relative-position attention,
+restores raster order, and runs the output projection. Restoring raster
+before the pointwise output projection avoids projecting discarded rows.
+The asset-free test checks the exact split planes and final BF16 values
+against NumPy, and verifies a rejected input leaves the prior final
+output unchanged.
+
+The pinned PyTorch 2.6.0 CPU math comparison uses the publisher's
+block-0 attention weights and synthetic post-normalization rows
+(9x15, padded to two 14x14 windows, 12 heads, head dimension 64).
+Max absolute error was 0.0078125 and RMSE was 2.947013e-5, below
+the exploratory caps 0.03125 and 0.00390625. This is neither a
+bitwise contract nor a full-resolution or image-driven model result.
+To reproduce with the existing QKV and relative-table assets, also set
+`CK_SAM_OUTPUT_PROJ` to inclusive shard bytes 5875050800-5876231983
+(bias followed by weight), then run
+`python -m pytest -q -s tests/test_v8_sam_connected_attention.py`.
+
+## Complete generated block 0
+
+The block circuit adds both LayerNorms, the attention residual,
+biased MLP projections with exact erf GELU, and the second residual
+using existing checked providers. Explicit BF16-to-FP32 and FP32-to-BF16
+operations surround the FP32 LayerNorm and GELU providers; storage policy
+is declared by the source manifest. The asset-free test exercises
+nonzero residual and MLP inputs and verifies that nonfinite input
+does not replace the previous final output.
+
+On the same synthetic 9x15 hidden grid with two 14x14 windows and the
+publisher's full block-0 weights, the generated block reaches max
+absolute error 0.015625 and RMSE 0.000364686 against PyTorch 2.6.0
+CPU, within exploratory block caps of 0.125 and 0.015625. This is
+a full block, not a full-resolution encoder comparison. Add
+`CK_SAM_MLP_NORM` with inclusive shard bytes 5879782448-5889233455
+to the other three pinned assets and run the same test command.
+
+## Document pixels through block 0
+
+The image circuit accepts prepared RGB8 HWC pixels. Generated C
+normalizes to BF16, packs raster patches in channel/row/column order,
+projects using the pinned 16x16 patch weights and bias, and adds the
+learned absolute position tensor in BF16 before invoking block 0.
+The oracle computes independently from its prepared pixels with
+PyTorch BF16 normalization, Conv2d (stride 16), position addition, and
+the block. Both resize lanes use Pillow bicubic: the CKE host assembles
+resize and center padding explicitly, while the oracle uses ImageOps.pad.
+This does not establish independent RGB decoding or resize-library parity.
+
+The test derives portrait receipt and landscape cheque inputs from the
+existing public synthetic fixtures by adding neutral margins. It does
+not generate or score document text. It checks RGB pixels and normalized
+patch samples exactly, then records max absolute error and RMSE at
+projection, position addition, and the complete block output. The
+asset-free generated test checks the same wiring at small geometry.
+For the full 1024x1024 case, add `CK_SAM_PATCH_POS` with inclusive
+bytes 6058716464-6066189103 (patch bias, patch weights, absolute
+positions) from the pinned shard to the other assets.
+
+Results on P3 with Pillow 13.0 and PyTorch 2.6.0 CPU, seeded fixtures
+as described above. Each lane processed the full 1024x1024 image and
+64x64 patch grid. RGB and BF16 patch operands were bitwise equal.
+
+| Synthetic input | Projection max / RMSE | After position max / RMSE | Block 0 max / RMSE |
+| --- | ---: | ---: | ---: |
+| Portrait receipt | 0.00390625 / 3.76429e-6 | 0.0078125 / 5.22715e-6 | 0.0625 / 2.71212e-4 |
+| Landscape cheque | 0.0078125 / 1.41160e-5 | 0.015625 / 1.61824e-5 | 0.0625 / 5.97385e-4 |
+
+Both cases met the exploratory max/RMSE caps (0.03125 / 0.00390625
+for projection and position addition, 0.25 / 0.03125 for block 0).
+These are image-fed block-level results, not full encoder certification.
+
+Next: repeat the image-fed check through a complete SAM encoder,
+including global attention and the convolutional neck. CLIP, projector,
+decoder, scoring, and serving are separate remaining gates.
