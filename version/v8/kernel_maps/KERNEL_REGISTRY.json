@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 634,
+      "total": 635,
       "by_op": {
         "add_backward": 1,
         "add_bf16_checked": 1,
@@ -83,6 +83,7 @@
         "audio_zero_pad1d_left_checked": 1,
         "bias_add": 1,
         "bias_rows_bf16_checked": 1,
+        "broadcast_add_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
         "cast_bf16_f32_checked": 1,
         "cast_f32_bf16_checked": 1,
@@ -36217,6 +36218,182 @@
       "notes": "Broadcast a BF16 bias vector over contiguous rows. Round once to BF16. Validate finite values and disjoint staging before publishing.",
       "name": "bias_rows_bf16_checked",
       "_source_file": "bias_rows_bf16_checked.json"
+    },
+    {
+      "id": "broadcast_add_rows_bf16_checked",
+      "op": "broadcast_add_rows_bf16_checked",
+      "operation_interface": "tensor.broadcast_add_rows.checked.bf16.v1",
+      "variant": "runtime_bf16_row",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "output",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "stage",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "2 * N",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "N",
+        "D"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_bias_rows_bf16_checked",
+        "c_declaration": "int ck_bias_rows_bf16_checked(const uint16_t *input, const uint16_t *bias, uint16_t *out, uint16_t *stage, size_t elements, size_t bias_elements);",
+        "sources": [
+          "src/kernels/bf16_checked_tensor_ops.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "activation:bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:bias"
+            ]
+          },
+          {
+            "name": "out",
+            "source": "output:out",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "stage",
+            "source": "scratch:stage",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements",
+          "D": "bias_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "bias_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "out",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "stage",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 2
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_native_timestep.py"
+        ]
+      },
+      "notes": "Uses the checked BF16 bias arithmetic with a read-only runtime vector. Broadcast across exact complete rows and stage output before publication.",
+      "name": "broadcast_add_rows_bf16_checked",
+      "_source_file": "broadcast_add_rows_bf16_checked.json"
     },
     {
       "id": "broadcast_add_rows_checked_f32",
