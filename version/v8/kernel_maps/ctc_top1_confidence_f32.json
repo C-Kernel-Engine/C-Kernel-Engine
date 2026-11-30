@@ -1,0 +1,159 @@
+{
+  "id": "ctc_top1_confidence_f32",
+  "op": "ctc_top1_confidence_checked",
+  "operation_interface": "ctc_top1_confidence_checked.f32.v1",
+  "variant": "dense_fp32",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "ids",
+      "dtype": "i32",
+      "shape": [
+        "T"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "confidence",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "impl": {
+    "function": "ctc_top1_confidence_f32",
+    "c_declaration": "int ctc_top1_confidence_f32(const float *input, size_t input_elements, int32_t *ids, size_t ids_elements, float *confidence, size_t confidence_elements, size_t classes, size_t steps);",
+    "sources": [
+      "src/kernels/image_plane_ops_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "ids",
+        "source": "output:ids",
+        "cast": "int32_t*",
+        "ports": [
+          "output:ids"
+        ]
+      },
+      {
+        "name": "ids_elements",
+        "source": "runtime:ids_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "confidence",
+        "source": "output:confidence",
+        "cast": "float*",
+        "ports": [
+          "output:confidence"
+        ]
+      },
+      {
+        "name": "confidence_elements",
+        "source": "runtime:confidence_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "classes",
+        "source": "runtime:classes",
+        "value_type": "size_t"
+      },
+      {
+        "name": "steps",
+        "source": "runtime:steps",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "classes",
+          "steps"
+        ]
+      },
+      {
+        "pointer": "ids",
+        "elements": "ids_elements",
+        "rows": 1,
+        "width": "ids_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "steps"
+        ]
+      },
+      {
+        "pointer": "confidence",
+        "elements": "confidence_elements",
+        "rows": 1,
+        "width": "confidence_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "steps"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ocria_generated_latin.py"
+    ],
+    "oracle": "NumPy first-maximum and normalized probability"
+  }
+}

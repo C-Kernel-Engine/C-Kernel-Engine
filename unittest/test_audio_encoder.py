@@ -853,6 +853,16 @@ def check_grouped_conv2d() -> None:
     pointwise_tail = run_case(
         17, 9, 1, width=19, height=5, kernel_width=1, kernel_height=1,
         stride_width=1, stride_height=1, padding_width=0, padding_height=0)
+    grouped_pointwise = [
+        run_case(14, 18, 2, width=width, height=3, kernel_width=1, kernel_height=1,
+                 stride_width=1, stride_height=1, padding_width=0, padding_height=0,
+                 with_bias=width % 2 == 0)
+        for width in (5, 6, 42, 43, 44)
+    ]
+    stride_two_width = [
+        run_case(4, 6, 2, width=width, height=7)
+        for width in (17, 18, 19, 33, 34)
+    ]
     depthwise_width = run_case(
         8, 8, 8, width=19, height=5, stride_width=1, stride_height=1,
         with_bias=False)
@@ -882,6 +892,8 @@ def check_grouped_conv2d() -> None:
         "audio_grouped_conv2d "
         f"regular_max_diff={regular:.8e} depthwise_max_diff={depthwise:.8e} "
         f"pointwise_tail_max_diff={pointwise_tail:.8e} "
+        f"grouped_pointwise_max_diff={max(grouped_pointwise):.8e} "
+        f"stride_two_width_max_diff={max(stride_two_width):.8e} "
         f"depthwise_width_max_diff={depthwise_width:.8e} "
         f"stride_one_general_max_diff={stride_one_general:.8e} "
         f"grouped_stride_one_max_diff={grouped_stride_one:.8e} "
