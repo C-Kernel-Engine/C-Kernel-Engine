@@ -112,6 +112,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "head_backward_bf16.c", "head__backward__bf16_8c.html", "head__backward__bf16_8c" ],
     [ "hybrid_attention_kernels.c", "hybrid__attention__kernels_8c.html", "hybrid__attention__kernels_8c" ],
     [ "hyper_connection_kernels.c", "hyper__connection__kernels_8c.html", "hyper__connection__kernels_8c" ],
+    [ "image_plane_ops_checked.c", "image__plane__ops__checked_8c.html", "image__plane__ops__checked_8c" ],
     [ "indexed_rows_train.c", "indexed__rows__train_8c.html", "indexed__rows__train_8c" ],
     [ "indexed_scale.c", "indexed__scale_8c.html", "indexed__scale_8c" ],
     [ "indexed_sum_rows_checked.c", "indexed__sum__rows__checked_8c.html", "indexed__sum__rows__checked_8c" ],

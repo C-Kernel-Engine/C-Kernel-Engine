@@ -1846,10 +1846,11 @@ var searchData=
   ['cpuinfo_1843',['CPUInfo',['../structCPUInfo.html',1,'']]],
   ['create_5fentry_1844',['create_entry',['../hash__table_8c.html#a983e15e7b082f5fd2601a1b2b639b44e',1,'hash_table.c']]],
   ['create_5fnode_1845',['create_node',['../trie_8c.html#a734094de5084a9f900ccae8826df8e66',1,'trie.c']]],
-  ['curl_5fhandle_1846',['curl_handle',['../structCKMetricsContext.html#a1a381eb6c9fdf4d038e2c1970a95e85d',1,'CKMetricsContext']]],
-  ['current_1847',['current',['../structCKMemPool.html#a4fa13f6e99896ec541cba40c99e70f9c',1,'CKMemPool']]],
-  ['current_5fpos_1848',['current_pos',['../structCKModel.html#a9b0ad93300ab3b15395daf0d8e720f4d',1,'CKModel']]],
-  ['current_5fseq_5flen_1849',['current_seq_len',['../structCKModel.html#aeb95a6d38bdc2c75a2c482e92b4e5e80',1,'CKModel']]],
-  ['current_5fstep_1850',['current_step',['../structCKMetricsContext.html#af12a798c2203700eae491e439a50315a',1,'CKMetricsContext']]],
-  ['cyan_1851',['CYAN',['../show__config_8c.html#ad243f93c16bc4c1d3e0a13b84421d760',1,'show_config.c']]]
+  ['ctc_5ftop1_5fconfidence_5ff32_1846',['ctc_top1_confidence_f32',['../image__plane__ops__checked_8c.html#a64ac1bf06d84277019010a942c80e985',1,'image_plane_ops_checked.c']]],
+  ['curl_5fhandle_1847',['curl_handle',['../structCKMetricsContext.html#a1a381eb6c9fdf4d038e2c1970a95e85d',1,'CKMetricsContext']]],
+  ['current_1848',['current',['../structCKMemPool.html#a4fa13f6e99896ec541cba40c99e70f9c',1,'CKMemPool']]],
+  ['current_5fpos_1849',['current_pos',['../structCKModel.html#a9b0ad93300ab3b15395daf0d8e720f4d',1,'CKModel']]],
+  ['current_5fseq_5flen_1850',['current_seq_len',['../structCKModel.html#aeb95a6d38bdc2c75a2c482e92b4e5e80',1,'CKModel']]],
+  ['current_5fstep_1851',['current_step',['../structCKMetricsContext.html#af12a798c2203700eae491e439a50315a',1,'CKMetricsContext']]],
+  ['cyan_1852',['CYAN',['../show__config_8c.html#ad243f93c16bc4c1d3e0a13b84421d760',1,'show_config.c']]]
 ];

@@ -984,5 +984,6 @@ var searchData=
   ['count_5fset_5fbits_981',['count_set_bits',['../system__topology_8c.html#a817c234eb71a734950fee25dceb5b02b',1,'system_topology.c']]],
   ['cpu_5ffeatures_5finit_982',['cpu_features_init',['../cpu__features_8h.html#ab051fa0f4c2fc0723066eab07401fed6',1,'cpu_features_init(void):&#160;cpu_features.c'],['../cpu__features_8c.html#ab051fa0f4c2fc0723066eab07401fed6',1,'cpu_features_init(void):&#160;cpu_features.c']]],
   ['create_5fentry_983',['create_entry',['../hash__table_8c.html#a983e15e7b082f5fd2601a1b2b639b44e',1,'hash_table.c']]],
-  ['create_5fnode_984',['create_node',['../trie_8c.html#a734094de5084a9f900ccae8826df8e66',1,'trie.c']]]
+  ['create_5fnode_984',['create_node',['../trie_8c.html#a734094de5084a9f900ccae8826df8e66',1,'trie.c']]],
+  ['ctc_5ftop1_5fconfidence_5ff32_985',['ctc_top1_confidence_f32',['../image__plane__ops__checked_8c.html#a64ac1bf06d84277019010a942c80e985',1,'image_plane_ops_checked.c']]]
 ];
