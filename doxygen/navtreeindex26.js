@@ -1,5 +1,10 @@
 var NAVTREEINDEX26 =
 {
+"structQWEN2__0__5B__DECODEFooterOffsets.html#ac6811e11a982eaed8ba5bab63e4d7289":[1,0,104,2],
+"structQWEN2__0__5B__DECODEFooterOffsets.html#aec463a130ddc1a065b9c753ec5c9bb19":[1,0,104,0],
+"structQWEN2__0__5B__DECODEGlobalOffsets.html":[1,0,105],
+"structQWEN2__0__5B__DECODEGlobalOffsets.html#a8e04d4088aaa68a9725b418e7566a6e9":[1,0,105,0],
+"structQWEN2__0__5B__DECODEGlobalOffsets.html#a927654a893e08df5673da7123577a3b9":[1,0,105,1],
 "structQWEN2__0__5B__DECODEHeaderOffsets.html":[1,0,106],
 "structQWEN2__0__5B__DECODEHeaderOffsets.html#a132bfc09c544e8e77e4643564e740d3b":[1,0,106,1],
 "structQWEN2__0__5B__DECODEHeaderOffsets.html#a60e3a70cccede22b6473dd0be408af24":[1,0,106,4],
@@ -244,10 +249,5 @@ var NAVTREEINDEX26 =
 "structck__diffusion__schedule__request.html#a8197f1069f0f5eb527801f5998fb8725":[1,0,25,0],
 "structck__diffusion__schedule__request.html#a9627538024d637f017ec4d6b4134d274":[1,0,25,15],
 "structck__diffusion__schedule__request.html#aba829e1335cdeaa8bd261508e647ec6c":[1,0,25,5],
-"structck__diffusion__schedule__request.html#ac5b26b8c367a9c3868fc5ef07d33e133":[1,0,25,10],
-"structck__diffusion__schedule__request.html#aca31ec4dd4109902d1e632ad08fe0d44":[1,0,25,13],
-"structck__diffusion__schedule__request.html#adf272c50bd3c1a30cf8d26b9b8dff9b6":[1,0,25,2],
-"structck__diffusion__schedule__request.html#aec038d8d4db493a5f1d077e8a07b7f13":[1,0,25,8],
-"structck__diffusion__schedule__request.html#af4e7a34ffbc9412efdf8d8230f8b6bbd":[1,0,25,4],
-"structck__diffusion__schedule__request.html#afdf9eb9f4625229483812db2606ee621":[1,0,25,12]
+"structck__diffusion__schedule__request.html#ac5b26b8c367a9c3868fc5ef07d33e133":[1,0,25,10]
 };
