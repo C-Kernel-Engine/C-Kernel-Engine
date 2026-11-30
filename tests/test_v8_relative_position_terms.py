@@ -118,7 +118,102 @@ def pinned_tables():
     return np.frombuffer(raw, dtype="<u2").astype(np.uint16).reshape(2, 27, 64)
 
 
+def build_padded_projection(folder, h, w, wh, ww, weight, bias):
+    n, d = weight.shape
+    rows = ((h+wh-1)//wh) * ((w+ww-1)//ww) * wh * ww
+    layout = "spatial_window_layout_bf16_checked"
+    project = "linear_rows_bias_bf16_checked"
+    shapes = {"hidden": [h*w, d], "padded": [rows, d], "qkv": [rows, n]}
+    graph = {
+        "version": 3, "name": "window_projection_probe", "family": "bounded_graph",
+        "checked_native_entry": True,
+        "contract": {"runtime_invariants": {"inference_only": True}},
+        "activation_buffers": {k: {"shape": s} for k, s in shapes.items()},
+        "activation_bindings": {k: k for k in shapes},
+        "native_entry": {
+            "function": "ck_window_projection_probe",
+            "params": [{"c_type": "uint8_t *", "name": "arena"},
+                       {"c_type": "size_t", "name": "arena_bytes"}],
+            "arena": {"pointer": "arena", "bytes": "arena_bytes"},
+        },
+        "sequence": ["block"],
+        "block_types": {"block": {
+            "sequence": ["header", "body", "footer"], "header": [], "footer": [],
+            "body": {"type": "dense", "ops": [
+                {
+                    "id": "pad", "op": layout, "kernel": layout, "returns_status": True,
+                    "graph_slots": {"inputs": {"input": "external:hidden"},
+                                    "outputs": {"output": "padded"}},
+                    "params": {"IR": h*w, "IC": d, "OR": rows, "OC": d, "call_constants": {
+                        "height": h, "width": w, "window_h": wh, "window_w": ww,
+                        "heads": 1, "channels": d, "unpack": 0,
+                        "input_elements": h*w*d, "output_elements": rows*d,
+                    }},
+                },
+                {
+                    "id": "project", "op": project, "kernel": project, "returns_status": True,
+                    "weight_refs": {"weight": "qkv.weight", "bias": "qkv.bias"},
+                    "graph_slots": {"inputs": {"input": "padded"}, "outputs": {"output": "qkv"}},
+                    "params": {"M": rows, "K": d, "N": n, "call_constants": {
+                        "input_elements": rows*d, "weight_elements": n*d, "bias_elements": n,
+                        "output_elements": rows*n, "staged_elements": rows*n,
+                        "rows": rows, "input_width": d, "output_width": n,
+                    }},
+                },
+            ]},
+        }},
+    }
+    weights = {"qkv.weight": weight, "qkv.bias": bias}
+    return compile_checked_weight_graph(
+        folder, graph, weights, {k: (list(v.shape), "BF16") for k, v in weights.items()},
+        source_config={"num_layers": 1, "embed_dim": d, "head_dim": d, "intermediate_size": n,
+                       "num_heads": 1, "num_kv_heads": 1, "context_length": rows,
+                       "max_seq_len": rows, "activation_buffer_dtypes": dict.fromkeys(shapes, "bf16")},
+    )
+
+
 class RelativePositionTermsTest(unittest.TestCase):
+    def test_generated_padding_precedes_single_round_biased_projection(self):
+        weight = bf16([[1, 1], [-1, 0]])
+        bias = bf16([1/256, 0.5])
+        with TemporaryDirectory() as temp:
+            fn, arena, view, _ = build_padded_projection(Path(temp), 1, 2, 1, 3, weight, bias)
+            hidden = view("hidden", np.uint16)
+            hidden[:] = bf16([[1, 1/256], [0, 0]])
+            self.assertEqual(fn(arena, len(arena)), 0)
+            expected = bf16([[1+1/128, -0.5], [1/256, 0.5], [1/256, 0.5]])
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+            hidden[-1, -1] = 0x7fc0
+            self.assertNotEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+
+    def test_pinned_sam_biased_qkv_projection(self):
+        asset = os.environ.get("CK_SAM_QKV")
+        if not asset:
+            self.skipTest("optional pinned SAM QKV is not configured")
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("optional PyTorch oracle is not installed")
+        raw = Path(asset).read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "24e0779dd746cc61b8a0ccb38f7b38480cd6225a5afdce068e98370b88114abb")
+        bits = np.frombuffer(raw, dtype="<u2").astype(np.uint16)
+        bias, weight = bits[:2304], bits[2304:].reshape(2304,768)
+        rng = torch.Generator().manual_seed(1319)
+        hidden = torch.randn(15,768,generator=rng).bfloat16()
+        # One partial 3x6 window: each source row ends with one padded token.
+        padded = torch.nn.functional.pad(hidden.reshape(3,5,768), (0,0,0,1)).reshape(18,768)
+        expected = torch.nn.functional.linear(padded, torch.from_numpy(weight).view(torch.bfloat16),
+                                              torch.from_numpy(bias).view(torch.bfloat16))
+        with TemporaryDirectory() as temp:
+            fn, arena, view, _ = build_padded_projection(Path(temp), 3, 5, 3, 6, weight, bias)
+            view("hidden", np.uint16)[:] = hidden.view(torch.uint16).numpy()
+            self.assertEqual(fn(arena, len(arena)), 0)
+            actual = view("qkv", np.uint16)
+            np.testing.assert_array_equal(actual[5::6], np.broadcast_to(bias, (3,2304)))
+            np.testing.assert_allclose(as_float(actual), expected.float().numpy(), rtol=0.008, atol=3e-5)
+
     def test_generated_asymmetric_axes_and_prewrite_rejection(self):
         shape = (2, 3, 5, 8)
         p, h, w, d = shape

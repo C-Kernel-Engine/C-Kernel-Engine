@@ -64,11 +64,27 @@ pack, relative terms, attention, and raster recovery. The packed
 queries and restored output agree bitwise with NumPy. Masking padded
 positions would change the answer in this fixture.
 
-The fixture starts with raster Q/K/V and synthetic zero padding after
-projection. The publisher instead pads hidden rows before biased
-Q/K/V projections. A real block must project those zero hidden rows
-(so the padded keys and values carry the projection bias) or prove
-an equivalent explicitly biased pad. Do not use zero-padded Q/K/V
-as a substitute. Next, compare those actual padded operands and the
-connected block-0 output, then connect patch projection, the remaining
-encoder and the decoder.
+The raster Q/K/V fixture uses synthetic zero padding after projection.
+The publisher instead pads hidden rows before its biased projection.
+All 2,304 values of the real block-0 bias are nonzero; zero-padding Q/K/V
+after projection is not equivalent.
+
+## Generated padded QKV projection
+
+A separate generated probe packs hidden rows before a checked BF16
+biased projection, using the portable ordered reduction. The portable
+fixture detects double rounding if bias is applied after the dot has
+already been stored as BF16. The pinned case uses block-0 weights and
+bias with synthetic 768-channel hidden rows. Its padded QKV rows equal
+the publisher bias bitwise, and all 18x2304 outputs match the PyTorch
+CPU comparator within the declared rtol 0.008 and atol 3e-5.
+
+Set `CK_SAM_QKV` to the 3,543,552 byte inclusive range
+5876231984-5879775535 of the same pinned shard to reproduce the
+optionally asset-backed test. The probe validates SHA-256 and reads
+bias then weight. The portable test has no checkpoint dependency.
+
+Next, split the window-token-major BF16 QKV output into independent
+window/head planes and feed the existing relative terms and attention.
+Then connect the output projection, residuals and MLP for a complete
+block before taking on the full image encoder and decoder.
