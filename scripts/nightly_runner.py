@@ -806,6 +806,14 @@ TEST_SUITES = {
         "Phonon 31M Generated Streaming Mimi Upsample", "inference",
         ROOT / "tests" / "test_v8_phonon31m_mimi_upsample.py", pytest=True,
     ),
+    "tts_phonon31m_mimi_transformer": TestSuite(
+        "Phonon 31M Generated Mimi Upsample and Transformer", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_mimi_transformer.py", pytest=True,
+    ),
+    "tts_phonon31m_seanet_waveform": TestSuite(
+        "Phonon 31M Generated Mimi Latent-to-PCM Decoder", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_seanet_waveform.py", pytest=True,
+    ),
     "tts_ming3_generated_dit_fp32": TestSuite(
         "Ming3 Full Generated DiT FP32 Composition", "inference",
         ROOT / "tests" / "test_v8_ming3_dit.py",
@@ -1122,6 +1130,7 @@ TEST_SUITES = {
         "Generated Embedded Entry and Declared Visual Layer Output", "inference",
         ROOT / "tests" / "test_v8_codegen_bridge.py",
         unittest_targets=("tests.test_v8_codegen_bridge.EmbeddedEntryContractTests",
+                          "tests.test_v8_codegen_bridge.V8CodegenBridgeTests.test_generated_visual_position_policy_is_exported_from_the_contract",
                           "tests.test_v8_codegen_bridge.V8CodegenBridgeTests.test_qwen3vl_decoder_codegen_without_prefill_layout_keeps_prefill_bridge_api"),
     ),
     "generated_composition_training": TestSuite(
@@ -1247,9 +1256,17 @@ TEST_SUITES = {
         "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
         ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
     ),
+    "decision_karpo_native_text": TestSuite(
+        "Karpo Native Text Decisions and Request Recovery", "inference",
+        ROOT / "tests" / "test_v8_karpo_text_harness.py", pytest=True,
+    ),
     "decision_clef_flash_complete_head": TestSuite(
         "Clef-Flash Complete Generated Decision Head", "inference",
         ROOT / "tests" / "test_v8_clef_flash_complete_head.py",
+    ),
+    "decision_strands_pointer": TestSuite(
+        "Strands Generated Pointer Scores and Option Ownership", "inference",
+        ROOT / "tests" / "test_v8_strands_pointer_head.py", pytest=True,
     ),
     "decision_grouped_weighted_rows": TestSuite(
         "Checked Grouped Softmax Weighted Rows", "kernels",
@@ -1422,11 +1439,19 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_inkling2_q4km_block",),
         timeout_sec=360,
     ),
+    "inkling_decision_bf16_ingress": TestSuite(
+        "Inkling Decision Generated BF16 Token and Attention Ingress", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_bf16_ingress.py", pytest=True, timeout_sec=300,
+    ),
     "inkling2_mini_text_loop": TestSuite(
         "Inkling 2 Mini Generated Packed Text Loop", "inference",
         ROOT / "tests" / "test_v8_inkling2_text_loop.py",
         unittest_targets=("tests.test_v8_inkling2_text_loop",),
         timeout_sec=300,
+    ),
+    "inkling_decision_core_gate": TestSuite(
+        "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
+        ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,
     ),
     "inkling2_mini_gguf_import_contract": TestSuite(
         "Inkling 2 Mini GGUF Tensor and Loop Contract", "inference",
@@ -1830,6 +1855,58 @@ TEST_SUITES = {
         "Kokoro to Whisper Long-Reply Integrity and Critical-Fact Evaluation", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_long_reply_eval.py",
     ),
+    "nemotron_asr_rnnt_predictor": TestSuite(
+        "Nemotron ASR Generated RNNT Prediction and LSTM State", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_predictor.py", pytest=True,
+    ),
+    "nemotron_asr_native_rnnt_decode": TestSuite(
+        "Nemotron ASR Native RNNT Decoding and Blank Control", "inference",
+        ROOT / "tests" / "test_v8_nemotron_native_rnnt_decode.py", pytest=True,
+    ),
+    "strands_fresh_text": TestSuite(
+        "Strands Fresh Text Decisions and Session Recovery", "inference",
+        ROOT / "tests" / "test_v8_strands_text_harness.py", pytest=True,
+    ),
+    "strands_adapted_replay": TestSuite(
+        "Strands Released Adapted Backbone and Pointer Replay", "inference",
+        ROOT / "tests" / "test_v8_strands_adapted_replay.py", pytest=True,
+    ),
+    "phonon31m_text_to_wav": TestSuite(
+        "Phonon 31M Generated Text to WAV and Frame Trajectory", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_to_wav.py", pytest=True, timeout_sec=300,
+    ),
+    "phonon31m_cached_decode": TestSuite(
+        "Phonon 31M Checked Resident Causal Decode", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_cached_decode.py", pytest=True,
+    ),
+    "phonon31m_text_backbone": TestSuite(
+        "Phonon 31M Generated Text Backbone and First Frame", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_text_backbone.py", pytest=True,
+    ),
+    "phonon31m_lsd_flow": TestSuite(
+        "Phonon 31M Generated LSD Step and Waveform", "inference",
+        ROOT / "tests" / "test_v8_phonon31m_lsd_flow.py", pytest=True,
+    ),
+    "nemotron_asr_waveform_harness": TestSuite(
+        "Nemotron ASR Generated Audio Frontend and WAV Harness", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_waveform.py", pytest=True, timeout_sec=300,
+    ),
+    "nemotron_asr_conformer_stack": TestSuite(
+        "Nemotron ASR Generated Conformer Stack", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_conformer_stack.py", pytest=True,
+    ),
+    "nemotron_asr_conformer_block": TestSuite(
+        "Nemotron ASR Generated Conformer Block With History", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_conformer_block.py", pytest=True,
+    ),
+    "nemotron_asr_relative_attention": TestSuite(
+        "Nemotron ASR Generated Streaming Relative Attention", "inference",
+        ROOT / "tests" / "test_v8_attention_relative_ranges_checked.py", pytest=True,
+    ),
+    "nemotron_asr_streaming_stem": TestSuite(
+        "Nemotron ASR Generated Causal Convolution Stem", "inference",
+        ROOT / "tests" / "test_v8_nemotron_asr_streaming_stem.py", pytest=True,
+    ),
     "whisper_public_audio_spawn": TestSuite(
         "Whisper Public Audio Spawn Contract", "inference",
         ROOT / "tests" / "test_v8_kokoro_whisper_roundtrip.py",
@@ -2134,6 +2211,11 @@ TEST_SUITES = {
         "Kokoro Pinned Predictor Checkpoint Recapture", "kernels",
         ROOT / "tests" / "test_v8_kokoro_checkpoint_capture_live.py",
     ),
+    "repository_hygiene": TestSuite(
+        "Repository Test and Circuit Inventory Hygiene", "inference",
+        ROOT / "tests" / "test_repository_hygiene.py",
+        unittest_targets=("tests.test_repository_hygiene",),
+    ),
     "kernel_oracle_reporting": TestSuite(
         "Kernel Oracle Reporting and Registration Contracts", "kernels",
         ROOT / "tests" / "test_kernel_oracle_reporting.py",
@@ -2303,6 +2385,7 @@ TEST_SUITES = {
         "Vision HTTP Admission and Worker Lifecycle",
         "inference",
         ROOT / "server" / "tests" / "test_vision_http.py",
+        unittest_targets=("server.tests.test_vision_http", "server.tests.test_vision_linear_contract"),
         timeout_sec=120,
     ),
     "v8_pi_vision_attachment": TestSuite(
@@ -2316,6 +2399,11 @@ TEST_SUITES = {
         "inference",
         ROOT / "server" / "tests" / "test_vision_repl.py",
         timeout_sec=120,
+    ),
+    "v8_visual_session": TestSuite(
+        "Native Visual Session Geometry and Lifecycle",
+        "inference", ROOT / "server" / "tests" / "test_visual_session.py",
+        timeout_sec=240, pytest=True,
     ),
     "v8_hidden_export_extents": TestSuite(
         "Generated Hidden Export Extents",
@@ -2386,6 +2474,12 @@ TEST_SUITES = {
         "Qwen3-VL Encoder Input Contract",
         "parity",
         ROOT / "tests" / "test_v8_numeric_parity_qwen3vl_mmproj.py",
+    ),
+    "v8_qwen35_import_policy": TestSuite(
+        "Qwen Hybrid GGUF Import and Stop Policy",
+        "inference",
+        ROOT / "tests" / "test_v8_qwen35_policy.py",
+        timeout_sec=120,
     ),
     "vision_encoder_accuracy_contract": TestSuite(
         "Vision Encoder Accuracy Contract",
@@ -2773,6 +2867,18 @@ MAKE_TARGETS = {
         "timeout_sec": 21600,
         "redact_output": True,
     },
+    "v8_host_ownership": {
+        "name": "v8 Python Host Ownership and Explicit Kernel References",
+        "category": "inference",
+        "target": "test-v8-host-ownership",
+        "timeout_sec": 120,
+    },
+    "v8_reverse_native": {
+        "name": "v8 Reverse DSL and Python-Free Component Replay",
+        "category": "inference",
+        "target": "test-v8-reverse-native",
+        "timeout_sec": 300,
+    },
     "v8_dsl_policy": {
         "name": "v8 DSL Zero-Hardcoding Policy",
         "category": "inference",
@@ -3020,6 +3126,8 @@ NIGHTLY_PROFILES = {
         "v8_qwen38_flash_contracts",
         "v8_multimodal_ocr_contracts",
         "v8_command_a_plus_nvfp4",
+        "v8_host_ownership",
+        "v8_reverse_native",
         "v8_dsl_policy",
         "v8_template_circuit_audit",
         "v8_architecture_contracts",

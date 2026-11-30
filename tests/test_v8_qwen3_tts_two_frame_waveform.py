@@ -10,6 +10,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from tests.v8_qwen3_tts_snapshot import assert_diagnostic_snapshot
+
 import numpy as np
 
 from tests.test_v8_qwen3_tts_first_frame_waveform import (
@@ -20,7 +22,8 @@ from tests.test_v8_qwen3_tts_prompt_first_block import (
 )
 from tests.test_v8_qwen3_tts_second_generated_frame import prepare_inputs
 from version.v8.tts.build_qwen3_tts_two_frame_waveform_circuit import (
-    OUTPUT, SAMPLES, build_circuit,
+    SNAPSHOT_SHA256,
+    SAMPLES, build_circuit,
 )
 
 CAPTURE = FIXTURE / "qwen3_tts_two_frame_codec.npz"
@@ -30,7 +33,7 @@ MANIFEST = FIXTURE / "qwen3_tts_two_frame_codec.json"
 class Qwen3TTSTwoFrameWaveformTest(unittest.TestCase):
     def test_graph_and_oracle_integrity_without_assets(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        assert_diagnostic_snapshot(self, graph, SNAPSHOT_SHA256)
         self.assertNotIn("segments", graph["native_entry"])
         manifest = json.loads(MANIFEST.read_text())
         self.assertEqual(hashlib.sha256(CAPTURE.read_bytes()).hexdigest(),

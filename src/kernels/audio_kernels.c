@@ -593,6 +593,28 @@ int audio_stft_precompute_tables_f32(
     return 0;
 }
 
+/* Use an exact integer cycle and FP64 phase before the FP32 table store. */
+int audio_stft_precompute_tables_fp64_phase_f32(
+    int n_fft, float *window, float *cos_table, float *sin_table)
+{
+    if (!window || !cos_table || !sin_table) return -1;
+    if (n_fft < 2 || (n_fft & 1) != 0 ||
+        (size_t)(n_fft / 2 + 1) > SIZE_MAX / sizeof(float) / (size_t)n_fft)
+        return -2;
+    int status = audio_hann_window_f32(window, n_fft, 1);
+    if (status) return status;
+    for (int bin = 0; bin <= n_fft / 2; ++bin) {
+        for (int sample = 0; sample < n_fft; ++sample) {
+            uint64_t cycle = ((uint64_t)bin * (uint64_t)sample) % (uint64_t)n_fft;
+            double angle = -2.0 * CK_AUDIO_PI_D * (double)cycle / (double)n_fft;
+            size_t index = (size_t)bin * (size_t)n_fft + (size_t)sample;
+            cos_table[index] = (float)cos(angle);
+            sin_table[index] = (float)sin(angle);
+        }
+    }
+    return 0;
+}
+
 static double audio_hz_to_mel_slaney(double hz)
 {
     if (hz < 1000.0) {

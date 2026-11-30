@@ -1065,6 +1065,42 @@
       "position_transform": null,
       "description": "Checked row selection from two FP32 sources using i32 indices. A -1 index omits that source, preserving exact single-source values; two selected sources use one FP32 addition. No reduction or heap allocation; rejection leaves output unchanged."
     },
+    "elu_strided_f32_checked_system_expm1f": {
+      "operator_family": "elu",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "finite_nonnegative_identity_negative_expm1f"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "ELU with alpha one. Preserve finite nonnegative values and apply expm1f to negative values. Check strided buffers before publishing valid rows."
+    },
     "tanh_strided_f32_checked_system_tanhf": {
       "operator_family": "tanh",
       "status": "validated",
@@ -1816,6 +1852,28 @@
       "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Constructs the periodic Hann window and FP32 cosine/sine tables consumed by the selected STFT provider."
+    },
+    "multiply_add_rows_fp32_ordered": {
+      "operator_family": "multiply_add_rows_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "offset_then_multiply_then_add"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Pointwise FP32 factor offset, multiply and add with separate FP32 stores. Reject a nonfinite product or sum before publishing."
+    },
+    "audio_stft_periodic_hann_tables_fp64_phase_fp32_store": {
+      "operator_family": "audio_stft_tables",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "ascending_window_sample_then_ascending_frequency_sample_trigonometric_table"},
+      "rounding": {"mode": "rne", "points": ["weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Generate periodic Hann and trigonometric STFT tables. Round the reduced integer-cycle FP64 phase sine and cosine to FP32 at the table store."
     },
     "audio_stft_centered_hann_precomputed_fp32": {
       "operator_family": "audio_stft",
@@ -2967,6 +3025,44 @@
       },
       "position_transform": null,
       "description": "CPU chunk64 gated DeltaNet matching the Transformers 5.13.0 Qwen3.5 CPU fallback. Q/K normalization is BF16 before FP32 chunk arithmetic. FP64 cumulative gate sum rounded to FP32, then FP32 VML decay, ordered triangular transform and FP32 BLAS. Split BF16 vector/scalar rsqrt at the expanded Q/K head boundary. Preserve the FP32 state across chunks. The standalone C reduction disables contraction. External FP32 BLAS uses the selected MKL implementation, certified with MKL_NUM_THREADS=1."
+    },
+    "gated_deltanet_grouped_chunk64_fp32_qk_bf16_beta_triangular": {
+      "operator_family": "gated_deltanet",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "evaluation_order": "fp32_qk_bf16_beta_unit_lower_triangular_solve_fp32_scan"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "hierarchical_cascade",
+        "partial_accumulator": "fp32",
+        "merge_order": "hierarchical_cascade"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": true
+      },
+      "position_transform": null,
+      "description": "Normalize Q/K in FP32. Store beta sigmoid as BF16 then form FP32 weighted keys and values. Solve the unit-lower temporal system with BLAS and maintain an FP32 state. Round output to BF16."
     },
     "gated_deltanet_grouped_chunk64_fp32_qk_beta_bf16_output": {
       "operator_family": "gated_deltanet",
@@ -5446,6 +5542,17 @@
       "position_transform": null,
       "description": "Checked grouped-query token-major attention with two ordered half-open key ranges per query. FP64 dot and weighted accumulation use FP32 rounded scores and exponential weights. Staged output remains untouched on rejection."
     },
+    "attention_relative_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax": {
+      "operator_family": "attention",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "ascending_query_head_visible_key_and_channel"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "softmax_probability_store", "output_store"]},
+      "reduction": {"kind": "sum", "order": "ascending_index", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Checked grouped-query relative attention over ordered key ranges. Add FP32 query biases, reduce each dot product in FP64, and separately round and scale in FP32 before adding scores. Relative row is query count minus one minus query index plus key index. Masked softmax and weighted values reduce in FP64. Staged output remains untouched on rejection."
+    },
     "attention_ranges_scalar_fp64_reduction_bf16_eager_boundaries": {
       "operator_family": "attention",
       "status": "validated",
@@ -5500,6 +5607,47 @@
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Channel-major FP32 InstanceNorm1d with ascending FP64 mean and biased variance over valid frames, FP32 norm weight/bias, then FP32 (1+style_gamma)*norm+style_beta. The style projection is a separate circuit operation. Caller-owned buffers, no scratch or hidden allocation; output unchanged on rejection. PyTorch 2.13 fixture and live CPU comparison are primitive evidence, not Kokoro F0/noise branch certification."
+    },
+    "audio_lstm_pytorch_ifgo_out_of_place_fp32": {
+      "operator_family": "audio_lstm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "PyTorch IFGO gate order; add input and recurrent biases, ascend input dot, ascend hidden dot, then sigmoid/tanh state update"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "weighted_product",
+          "reduction_update",
+          "vector_exponential",
+          "activation_intermediate_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 PyTorch IFGO-ordered arithmetic with separate input and output state rows. Stage the update in caller scratch and publish finite state on success."
     },
     "audio_lstm_pytorch_ifgo_single_step_fp32": {
       "operator_family": "audio_lstm",
@@ -5928,6 +6076,42 @@
       },
       "position_transform": null,
       "description": "Gather left row by index; concatenate left, right, FP32 product, absolute FP32 difference in that order. Nonoverlapping caller buffers; rejected calls leave output unchanged. No fast-math."
+    },
+    "indexed_scaled_dot_rows_fp64_accum_f32_v1": {
+      "operator_family": "indexed_scaled_dot_rows_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp64",
+        "evaluation_order": "ascending_channels_fp64_product_sum_then_fp32_scale"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "activation_intermediate_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "ascending_index",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Index the matching query row, multiply and sum in FP64 in ascending channel order. Round the dot product, then multiply by an explicit FP32 scale. Reject invalid indices, nonfinite results and overlapping writable buffers."
     },
     "indexed_cosine_rows_checked_ordered_f32_v1": {
       "operator_family": "indexed_cosine_rows_checked",
