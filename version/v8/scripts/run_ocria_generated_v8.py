@@ -51,11 +51,11 @@ def pack(folder, graph, weights, declarations, ports, isa, config=None):
 
 
 def build(assets, bundle, height, width, rec_width, isa, *, packed_pointwise=False, byte_activations=False,
-          bucket_widths=()):
+          bucket_widths=(), detector_channel_layout=False):
     det = read_pinned(assets/'det.onnx', DETECTOR_SHA256)
     rec = read_pinned(assets/'rec_latin.onnx', LATIN_SHA256)
     charset = read_pinned(assets/'rec_latin.charset.json', CHARSET_SHA256)
-    dg, dw, dd, heat, shape = import_detector(det, height, width)
+    dg, dw, dd, heat, shape = import_detector(det,height,width,channel_layout=detector_channel_layout)
     rg, rw, rd, classes, config = import_latin(rec, rec_width, packed_pointwise=packed_pointwise,
                                               byte_activations=byte_activations)
     if len(json.loads(charset)) + 1 != classes:
@@ -391,7 +391,10 @@ def main():
     create.add_argument('--width', type=int, default=512)
     create.add_argument('--latin-width', type=int, default=512)
     create.add_argument('--latin-bucket-width', type=int, action='append', default=[])
-    create.add_argument('--target-isa', choices=('portable', 'avx2_fma', 'avx512_vnni'), default='portable')
+    create.add_argument('--detector-channel-layout', action='store_true',
+                        help='use the detector channel-contiguous FP32 circuit with fused ReLU')
+    create.add_argument('--target-isa', choices=('portable', 'avx2_fma', 'avx_vnni', 'avx512_vnni'),
+                        default='portable')
     modes = create.add_mutually_exclusive_group()
     modes.add_argument('--packed-pointwise', action='store_true',
                         help='opt in to the affine INT8 recognizer pointwise provider')
@@ -410,7 +413,7 @@ def main():
     if args.command == 'build':
         build(args.assets, args.bundle, args.height, args.width, args.latin_width, args.target_isa,
               packed_pointwise=args.packed_pointwise, byte_activations=args.byte_activations,
-              bucket_widths=args.latin_bucket_width)
+              bucket_widths=args.latin_bucket_width, detector_channel_layout=args.detector_channel_layout)
     else:
         if not 1 <= args.threads <= len(os.sched_getaffinity(0)) or not 1 <= args.repeats <= 100:
             parser.error('invalid thread or repeat count')

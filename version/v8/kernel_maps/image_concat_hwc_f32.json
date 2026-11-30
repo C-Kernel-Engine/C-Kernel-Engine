@@ -1,0 +1,178 @@
+{
+  "id": "image_concat_hwc_f32",
+  "op": "image_concat_hwc_f32_checked",
+  "operation_interface": "image_concat_hwc_f32_checked.v1",
+  "variant": "f32_hwc_channel_append",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "left",
+      "dtype": "fp32",
+      "shape": [
+        "P",
+        "L"
+      ],
+      "layout": "positions_channels",
+      "storage_class": "activation",
+      "access": "read",
+      "consumption": "required"
+    },
+    {
+      "name": "right",
+      "dtype": "fp32",
+      "shape": [
+        "P",
+        "R"
+      ],
+      "layout": "positions_channels",
+      "storage_class": "activation",
+      "access": "read",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "P",
+        "O"
+      ],
+      "layout": "positions_channels",
+      "storage_class": "activation",
+      "access": "write",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "impl": {
+    "function": "image_concat_hwc_f32",
+    "c_declaration": "int image_concat_hwc_f32(const float* left, const float* right, float* output, size_t p, size_t l, size_t r, size_t oc, size_t nl, size_t nr, size_t no);",
+    "sources": [
+      "src/kernels/image_hwc_conv_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "left",
+        "source": "activation:left",
+        "cast": "const float*",
+        "ports": [
+          "input:left"
+        ]
+      },
+      {
+        "name": "right",
+        "source": "activation:right",
+        "cast": "const float*",
+        "ports": [
+          "input:right"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "p",
+        "source": "runtime:p",
+        "value_type": "size_t"
+      },
+      {
+        "name": "l",
+        "source": "runtime:l",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r",
+        "source": "runtime:r",
+        "value_type": "size_t"
+      },
+      {
+        "name": "oc",
+        "source": "runtime:oc",
+        "value_type": "size_t"
+      },
+      {
+        "name": "nl",
+        "source": "runtime:nl",
+        "value_type": "size_t"
+      },
+      {
+        "name": "nr",
+        "source": "runtime:nr",
+        "value_type": "size_t"
+      },
+      {
+        "name": "no",
+        "source": "runtime:no",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "buffer_spans": [
+      {
+        "pointer": "left",
+        "elements": "nl",
+        "rows": 1,
+        "width": "nl",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "p",
+          "l"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "right",
+        "elements": "nr",
+        "rows": 1,
+        "width": "nr",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "p",
+          "r"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "no",
+        "rows": 1,
+        "width": "no",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "p",
+          "oc"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ocria_detector_hwc.py"
+    ],
+    "oracle": "Independent planar FP32 convolution and structured host transforms"
+  }
+}

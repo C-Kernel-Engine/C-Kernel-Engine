@@ -17,6 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackedPointwiseTest(unittest.TestCase):
+    def test_avx_vnni_requires_vex_dot_product_on_each_cpu(self):
+        with patch.object(Path,'read_text',return_value='flags : avx2 fma avx_vnni\nflags : avx2 fma\n'):
+            with self.assertRaisesRegex(ValueError,'AVX_VNNI'):
+                checked_target_flags('avx_vnni')
+        with patch.object(Path,'read_text',return_value='flags : avx2 fma avx_vnni\n'):
+            self.assertEqual(checked_target_flags('avx_vnni'),('-mavx2','-mfma','-mavxvnni'))
+
     def test_generated_storage_and_span_checks(self):
         k, o, p = 4, 2, 5
         weights = np.array([[1, 2, -1, 0], [0, 1, 1, -2]], dtype=np.int8)
