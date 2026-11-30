@@ -4,7 +4,6 @@ from __future__ import annotations
 """Schedule-preserving X-ray attribution for recurrent text decoders."""
 
 import argparse
-import hashlib
 import json
 import multiprocessing
 import os
@@ -14,6 +13,7 @@ from typing import Any, Iterator, Sequence
 
 import numpy as np
 
+from xray_operation_bundle_v8 import sha256 as _sha256_file
 from compare_first_token_logits_v8 import load_ck_logits_segmented
 from decoder_first_token_parity_v8 import _run_llama_capture
 
@@ -31,14 +31,6 @@ SUPPORTED_RECURRENT_STATE_LAYOUTS = {
     "head_key_value_contiguous",
     "head_value_key_contiguous",
 }
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def validate_runtime_provenance(model_dir: Path) -> dict[str, Any]:

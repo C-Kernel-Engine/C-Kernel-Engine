@@ -7,7 +7,6 @@ import argparse
 import ast
 import ctypes
 import gc
-import hashlib
 import inspect
 import json
 import os
@@ -21,6 +20,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from xray_operation_bundle_v8 import sha256 as _sha256
 import xray_numerical_parity_v8 as xray
 from compare_first_token_logits_v8 import compare_logits
 from compare_multitoken_logits_v8 import load_ck_greedy_trajectory
@@ -169,14 +169,6 @@ def _instrument_attention_resolver(
         return instrumented_interface
 
     return instrumented_resolver
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def _write_tensor(path: Path, values: np.ndarray) -> dict[str, Any]:

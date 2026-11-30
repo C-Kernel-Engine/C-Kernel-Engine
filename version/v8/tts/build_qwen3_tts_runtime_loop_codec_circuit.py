@@ -3,12 +3,10 @@
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
-from pathlib import Path
 
 if __package__:
+    from .diagnostic_circuit import emit_diagnostic
     from .build_qwen3_tts_loop_codec_circuit import (
         ROOT, build_circuit as fixed_loop,
     )
@@ -16,6 +14,7 @@ if __package__:
         build_circuit as runtime_frames,
     )
 else:
+    from diagnostic_circuit import emit_diagnostic
     from build_qwen3_tts_loop_codec_circuit import (
         ROOT, build_circuit as fixed_loop,
     )
@@ -24,7 +23,8 @@ else:
     )
 
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_runtime_loop_codec_bounded.json"
+SNAPSHOT_SHA256 = "2ce70fa39836323c135479bc1ceba42a7ba1767d781051497ccb5ba3e50be251"
+OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_runtime_loop_codec_bounded.json"
 
 
 def build_circuit(*, context_capacity: int = 16,
@@ -72,16 +72,7 @@ def build_circuit(*, context_capacity: int = 16,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("runtime loop-codec circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    emit_diagnostic(build_circuit, OUTPUT, SNAPSHOT_SHA256, __doc__)
 
 
 if __name__ == "__main__":
