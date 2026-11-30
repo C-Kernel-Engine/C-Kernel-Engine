@@ -448,7 +448,7 @@ def main() -> int:
                         default="avx2_fma")
     parser.add_argument("--repeat", type=int, default=1,
                         help="run the same request repeatedly on one loaded model")
-    parser.add_argument("--speaker-vector", type=Path, help="use the pinned 0.6B Base with a local FP32 x-vector .npy")
+    parser.add_argument("--speaker-vector", type=Path, help="local FP32 .npy from prepare_qwen3_tts_speaker.py for the pinned 0.6B Base")
     args = parser.parse_args()
     speaker = None
     if not 1 <= args.repeat <= 8:
@@ -465,7 +465,7 @@ def main() -> int:
             _prompt_ids(args.model_dir, args.text, tokenizer, context_tokens=None, base=speaker is not None)
         else:
             _prompt_ids(args.model_dir, args.text, base=speaker is not None)
-    except ValueError as exc:
+    except (OSError, EOFError, ValueError) as exc:
         parser.error(str(exc))
     with tempfile.TemporaryDirectory(prefix="cke-qwen3tts-") as temp:
         session = PinnedQwenSession(args.model_dir, Path(temp),
