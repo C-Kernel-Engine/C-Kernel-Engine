@@ -2421,6 +2421,20 @@ jq -r '.decoder.transcript_text' \
 </div>
 
 <div class="card">
+    <h3>Replay GitHub coverage gaps on a model host</h3>
+    <p>Fetch the published report once per weekly sweep. Run the selector from a clean checkout of the
+        main revision being tested. It matches whole-suite skips and unexecuted unittest or pytest cases
+        inside passing suites to registered invocations. Managed or unmatched invocations appear under
+        <code>unselected_gaps</code>. Cases absent from the published run and numerical diagnostics
+        require separate coverage tracking.</p>
+<pre>curl -fsSL https://c-kernel-engine.github.io/C-Kernel-Engine/site/nightly-results/latest.json -o hosted.json
+python scripts/nightly_runner.py --github-gaps hosted.json &gt; gaps.json
+# Example when the suite appears in gaps.json and its model assets are configured
+python scripts/nightly_runner.py --github-gaps hosted.json --replay-gap tts_kokoro_whisper_roundtrip --json local-audio.json</pre>
+    <p>Start with a small cached model. Rotate a private OCR corpus, larger decoder, audio or training
+        suite into the available memory and time budget. Save each result separately with the hosted
+        report. Check local and hosted revisions before attributing a difference to hardware. Inspect
+        numerical and task verdicts inside each suite before claiming model parity.</p>
     <h3 style="margin-top: 0;">Short Exact And Long Nightly Gates</h3>
     <p>
         Nightly already covers the log-Mel frontend against PyTorch, the audio transformer primitives, and the portable v8 audio
