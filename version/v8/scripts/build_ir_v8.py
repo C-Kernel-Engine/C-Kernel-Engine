@@ -5524,6 +5524,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "gather_rows_bf16_checked": "gather_rows_bf16_checked",
     "relative_position_terms_bf16_checked": "relative_position_terms_bf16_checked",
     "attention_spatial_terms_bf16_checked": "attention_spatial_terms_bf16_checked",
+    "spatial_window_layout_bf16_checked": "spatial_window_layout_bf16_checked",
     "rmsnorm_rows_bf16_checked": "rmsnorm_rows_bf16_checked",
     "adaptive_rmsnorm_rows_bf16_checked": "adaptive_rmsnorm_rows_bf16_checked",
     "add_bf16_checked": "add_bf16_checked",

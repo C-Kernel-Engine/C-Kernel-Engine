@@ -14,7 +14,7 @@ def bf16(values):
     return ((bits + 0x7fff + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
 
 
-def build(folder, shape, ht, wt, *, term_extra=0, attention=False):
+def build(folder, shape, ht, wt, *, term_extra=0, attention=False, raster=None):
     planes, h, w, d = shape
     rows = planes * h * w
     name = "relative_position_terms_bf16_checked"
@@ -65,6 +65,36 @@ def build(folder, shape, ht, wt, *, term_extra=0, attention=False):
                 "qkv_elements": rows*d, "term_elements": rows*(h+w), "score_elements": h*w,
             }},
         })
+    if raster:
+        ih, iw, heads = raster
+        ops = graph["block_types"]["block"]["body"]["ops"]
+        terms_op, attention_op = ops
+        terms_op["graph_slots"]["inputs"]["query"] = "query"
+        attention_op["graph_slots"]["inputs"].update({n: n for n in ("query", "key", "value")})
+        raster_shape, window_shape = (ih*iw, heads*d), (rows, d)
+
+        def layout(src, dst, unpack):
+            name = "spatial_window_layout_bf16_checked"
+            ir, ic = window_shape if unpack else raster_shape
+            rr, rc = raster_shape if unpack else window_shape
+            return {
+                "id": dst, "op": name, "kernel": name, "returns_status": True,
+                "graph_slots": {"inputs": {"input": src}, "outputs": {"output": dst}},
+                "params": {"IR": ir, "IC": ic, "OR": rr, "OC": rc, "call_constants": {
+                    "height": ih, "width": iw, "window_h": h, "window_w": w,
+                    "heads": heads, "channels": d, "unpack": unpack,
+                    "input_elements": ir*ic, "output_elements": rr*rc,
+                }},
+            }
+
+        for i, name in enumerate(("query", "key", "value")):
+            source = "raster_" + name
+            graph["activation_buffers"][source] = {"shape": list(raster_shape)}
+            graph["activation_bindings"][source] = source
+            ops.insert(i, layout("external:" + source, name, 0))
+        graph["activation_buffers"]["raster_output"] = {"shape": list(raster_shape)}
+        graph["activation_bindings"]["raster_output"] = "raster_output"
+        ops.append(layout("output", "raster_output", 1))
     weights = {"rel.h": bf16(ht), "rel.w": bf16(wt)}
     return compile_checked_weight_graph(
         folder, graph, weights, {k: (list(v.shape), "BF16") for k, v in weights.items()},
@@ -149,6 +179,42 @@ class RelativePositionTermsTest(unittest.TestCase):
             key[-1,-1] = 0x7fc0
             self.assertNotEqual(fn(arena, len(arena)), 0)
             np.testing.assert_array_equal(out, expected)
+
+    def test_generated_raster_attention_restores_partial_windows(self):
+        ih, iw, heads = raster = (3, 5, 2)
+        h, w, d = 2, 3, 4
+        ny, nx = 2, 2
+        p = ny*nx*heads
+        rng = np.random.default_rng(8)
+        q, k, v = [rng.integers(-7, 8, size=(ih,iw,heads,d)).astype(np.float32)/8 for _ in range(3)]
+        ht = rng.integers(-5, 6, size=(2*h-1,d)).astype(np.float32)/8
+        wt = rng.integers(-6, 7, size=(2*w-1,d)).astype(np.float32)/8
+
+        def pack(a):
+            padded = np.pad(a, ((0,ny*h-ih), (0,nx*w-iw), (0,0), (0,0)))
+            return padded.reshape(ny,h,nx,w,heads,d).transpose(0,2,4,1,3,5).reshape(p,h*w,d)
+
+        qp, kp, vp = map(pack, (q, k, v))
+        grid = qp.reshape(p,h,w,d)
+        y, x = np.arange(h), np.arange(w)
+        rh = as_float(bf16(np.einsum("pyxd,ykd->pyxk", grid, ht[y[:,None]-y[None,:]+h-1])))
+        rw = as_float(bf16(np.einsum("pyxd,xkd->pyxk", grid, wt[x[:,None]-x[None,:]+w-1])))
+        bias = as_float(bf16(rh[..., None] + rw[..., None, :])).reshape(p,h*w,h*w)
+        logits = qp @ kp.transpose(0,2,1) / 2 + bias
+        probs = np.exp(logits - logits.max(axis=-1, keepdims=True))
+        out = bf16((probs / probs.sum(axis=-1,keepdims=True)) @ vp)
+        masked = probs * pack(np.ones_like(q))[:, None, :, 0]
+        self.assertFalse(np.array_equal(out, bf16((masked / masked.sum(axis=-1,keepdims=True)) @ vp)))
+        expected = out.reshape(ny,nx,heads,h,w,d).transpose(0,3,1,4,2,5)
+        expected = expected.reshape(ny*h,nx*w,heads,d)[:ih,:iw].reshape(ih*iw,heads*d)
+        with TemporaryDirectory() as temp:
+            fn, arena, view, _ = build(Path(temp), (p,h,w,d), ht, wt, attention=True, raster=raster)
+            for name, data in zip(("query", "key", "value"), (q,k,v)):
+                view("raster_" + name, np.uint16)[:] = bf16(data.reshape(ih*iw,heads*d))
+            view("query", np.uint16).fill(0xffff)
+            self.assertEqual(fn(arena,len(arena)), 0)
+            np.testing.assert_array_equal(view("query", np.uint16), bf16(qp.reshape(-1,d)))
+            np.testing.assert_array_equal(view("raster_output", np.uint16), expected)
 
     def test_pytorch_sam_window_terms(self):
         try:

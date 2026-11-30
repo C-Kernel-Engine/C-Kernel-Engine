@@ -54,6 +54,21 @@ atol 3e-5, not a bitwise SDPA contract. A no-bias control confirms that
 the tested positional bias materially changes the output. This scalar
 provider establishes numerical behavior, not CPU speed at full scale.
 
-Next: prove window partition and recovery, including zero padding,
-then connect block-0 projections and residuals before patch projection,
-the rest of SAM, CLIP and the decoder.
+## Spatial window layout
+
+The checked BF16 layout op maps raster rows to window-major, then
+head-major, rows and can invert that mapping. It writes positive zero
+to partial windows when packing and drops those positions on unpack.
+An asymmetric asset-free generated graph runs raster Q/K/V, window
+pack, relative terms, attention, and raster recovery. The packed
+queries and restored output agree bitwise with NumPy. Masking padded
+positions would change the answer in this fixture.
+
+The fixture starts with raster Q/K/V and synthetic zero padding after
+projection. The publisher instead pads hidden rows before biased
+Q/K/V projections. A real block must project those zero hidden rows
+(so the padded keys and values carry the projection bias) or prove
+an equivalent explicitly biased pad. Do not use zero-padded Q/K/V
+as a substitute. Next, compare those actual padded operands and the
+connected block-0 output, then connect patch projection, the remaining
+encoder and the decoder.
