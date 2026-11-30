@@ -1,0 +1,165 @@
+{
+  "id": "affine_add_u8",
+  "op": "affine_add_u8_checked",
+  "operation_interface": "affine_add_u8_checked.v1",
+  "variant": "u8_affine_add_fp32_fp32_nearest_even",
+  "quant": {
+    "activation": "u8",
+    "weight": "none",
+    "output": "u8"
+  },
+  "inputs": [
+    {
+      "name": "left",
+      "dtype": "u8",
+      "shape": [
+        "N"
+      ],
+      "storage_class": "activation",
+      "access": "read",
+      "layout": "contiguous",
+      "consumption": "required"
+    },
+    {
+      "name": "right",
+      "dtype": "u8",
+      "shape": [
+        "N"
+      ],
+      "storage_class": "activation",
+      "access": "read",
+      "layout": "contiguous",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "u8",
+      "shape": [
+        "N"
+      ],
+      "storage_class": "activation",
+      "access": "write",
+      "layout": "contiguous",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "impl": {
+    "function": "affine_add_u8",
+    "c_declaration": "int affine_add_u8(const uint8_t* left, const uint8_t* right, uint8_t* output, size_t n, float left_ratio, float right_ratio, size_t left_zero, size_t right_zero, size_t output_zero);",
+    "sources": [
+      "src/kernels/affine_pointwise_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "left",
+        "source": "activation:left",
+        "cast": "const uint8_t*",
+        "ports": [
+          "input:left"
+        ]
+      },
+      {
+        "name": "right",
+        "source": "activation:right",
+        "cast": "const uint8_t*",
+        "ports": [
+          "input:right"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint8_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      },
+      {
+        "name": "left_ratio",
+        "source": "param:left_ratio"
+      },
+      {
+        "name": "right_ratio",
+        "source": "param:right_ratio"
+      },
+      {
+        "name": "left_zero",
+        "source": "runtime:left_zero",
+        "value_type": "size_t"
+      },
+      {
+        "name": "right_zero",
+        "source": "runtime:right_zero",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_zero",
+        "source": "runtime:output_zero",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "buffer_spans": [
+      {
+        "pointer": "left",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 1,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "u8"
+      },
+      {
+        "pointer": "right",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 1,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "u8"
+      },
+      {
+        "pointer": "output",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 1,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "u8"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ocria_byte_activations.py"
+    ],
+    "oracle": "Independent affine integer arithmetic"
+  }
+}

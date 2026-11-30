@@ -50,14 +50,25 @@ def pack(folder, graph, weights, declarations, ports, isa, config=None):
             'generated_c_bytes': (folder/'generated.c').stat().st_size}
 
 
-def build(assets, bundle, height, width, rec_width, isa, *, packed_pointwise=False):
+def build(assets, bundle, height, width, rec_width, isa, *, packed_pointwise=False, byte_activations=False,
+          bucket_widths=()):
     det = read_pinned(assets/'det.onnx', DETECTOR_SHA256)
     rec = read_pinned(assets/'rec_latin.onnx', LATIN_SHA256)
     charset = read_pinned(assets/'rec_latin.charset.json', CHARSET_SHA256)
     dg, dw, dd, heat, shape = import_detector(det, height, width)
-    rg, rw, rd, classes, config = import_latin(rec, rec_width, packed_pointwise=packed_pointwise)
+    rg, rw, rd, classes, config = import_latin(rec, rec_width, packed_pointwise=packed_pointwise,
+                                              byte_activations=byte_activations)
     if len(json.loads(charset)) + 1 != classes:
         raise ValueError('charset does not cover recognizer classes')
+    bucket_widths = sorted(set(bucket_widths))
+    if bucket_widths and (not byte_activations or len(bucket_widths) > 4 or any(
+            type(w) is not int or w % 32 or not 32 <= w < rec_width for w in bucket_widths)):
+        raise ValueError('byte crop buckets must be at most four distinct smaller multiples of 32')
+    if bucket_widths:
+        from version.v8.scripts.ocria_byte_circuit_v8 import horizontal_crop_guard
+        step, right = horizontal_crop_guard(rec)
+        if step != 4:
+            raise ValueError('unexpected crop time stride')
     bundle.mkdir(parents=True)
     specs = {}
     specs['detector'] = pack(bundle/'detector', dg, dw, dd,
@@ -65,6 +76,14 @@ def build(assets, bundle, height, width, rec_width, isa, *, packed_pointwise=Fal
     specs['latin'] = pack(bundle/'latin', rg, rw, rd,
         [('pixels', [1, 1, 32, rec_width], 'fp32'), ('ids', [1, rec_width//4], 'i32'),
          ('confidence', [1, rec_width//4], 'fp32')], isa, config)
+    if bucket_widths:
+        specs['crop_guard'] = {'step': step, 'right': right}
+        specs['buckets'] = {}
+        for w in bucket_widths:
+            bg, bw, bd, _, cfg = import_latin(rec,w,byte_activations=True)
+            specs['buckets'][str(w)] = pack(bundle/f'latin-{w}',bg,bw,bd,
+                [('pixels',[1,1,32,w],'fp32'),('ids',[1,w//4],'i32'),
+                 ('confidence',[1,w//4],'fp32')],isa,cfg)
     (bundle/'charset.json').write_bytes(charset)
     (bundle/'ocria.json').write_text(json.dumps({'version': 1, 'heat': heat, **specs}, indent=2) + '\n')
 
@@ -181,7 +200,19 @@ def score_facts(text, facts):
     return {'matched': len(facts)-len(missing), 'expected': len(facts), 'missing': missing}
 
 
-def ocr(image, detector, recognizer, input_size, rec_width, charset):
+def choose_rec_width(width, rec_width, bucket_widths, guard):
+    if width > rec_width:
+        raise ValueError('text crop exceeds generated Latin width')
+    if not bucket_widths:
+        return rec_width
+    step, right = guard
+    # A shorter graph must retain the white right context of the full graph
+    # for the last CTC position actually read by the caller.
+    reach = (width//step-1)*step+right+1
+    return next((w for w in sorted(bucket_widths) if w >= max(width,reach)),rec_width)
+
+
+def ocr(image, detector, recognizer, input_size, rec_width, charset, *, buckets=None, guard=None):
     import numpy as np
     from PIL import Image, ImageOps
 
@@ -200,19 +231,19 @@ def ocr(image, detector, recognizer, input_size, rec_width, charset):
     heat, = detector(pixels)
     detector_ms = (time.perf_counter()-tick)*1000
     boxes = crop_boxes(heat[0, 0], *rgb.size)
-    regions, ids_by_box, confidences, rec_ms = [], [], [], 0.0
+    regions, ids_by_box, confidences, widths, rec_ms = [], [], [], [], 0.0
     for box in boxes:
         gray = rgb.crop(box).convert('L')
         width = min(1024, max(16, round(gray.width * 32 / gray.height)))
-        if width > rec_width:
-            raise ValueError('text crop exceeds generated Latin width')
-        crop = np.ones((1, 1, 32, rec_width), dtype=np.float32)
+        padded = choose_rec_width(width,rec_width,buckets,guard)
+        widths.append(padded)
+        crop = np.ones((1, 1, 32, padded), dtype=np.float32)
         resample = Image.Resampling.BOX if gray.height > 32 else Image.Resampling.BILINEAR
         crop[0, 0, :, :width] = np.asarray(gray.resize((width, 32), resample), dtype=np.float32)/127.5 - 1
         tick = time.perf_counter()
-        ids, confidence = recognizer(crop)
+        ids, confidence = (buckets[padded] if padded != rec_width else recognizer)(crop)
         rec_ms += (time.perf_counter()-tick)*1000
-        if (ids.shape != (1, rec_width//4) or ids.shape != confidence.shape
+        if (ids.shape != (1, padded//4) or ids.shape != confidence.shape
                 or not np.isfinite(confidence).all()):
             raise ValueError('invalid CTC outputs')
         used = ids[0, :width//4].tolist()
@@ -224,16 +255,17 @@ def ocr(image, detector, recognizer, input_size, rec_width, charset):
     text = read_rows(regions)
     elapsed = (time.perf_counter()-start)*1000
     return {'text': text, 'boxes': boxes, 'ids': ids_by_box, 'confidences': confidences,
-            'heat': heat.copy(), 'ms': {'full_ocr': elapsed, 'detector': detector_ms, 'latin': rec_ms}}
+            'widths': widths, 'heat': heat.copy(),
+            'ms': {'full_ocr': elapsed, 'detector': detector_ms, 'latin': rec_ms}}
 
 
-def benchmark(pair, image, size, width, charset, repeats):
-    first = ocr(image, *pair, size, width, charset)
+def benchmark(pair, image, size, width, charset, repeats, **routing):
+    first = ocr(image, *pair, size, width, charset, **routing)
     samples = []
     wall, cpu = time.perf_counter(), time.process_time()
     for _ in range(repeats):
-        value = ocr(image, *pair, size, width, charset)
-        if any(value[k] != first[k] for k in ('text', 'boxes', 'ids')):
+        value = ocr(image, *pair, size, width, charset, **routing)
+        if any(value[k] != first[k] for k in ('text', 'boxes', 'ids', 'widths')):
             raise ValueError('unstable OCR result on repeated execution')
         samples.append(value['ms'])
     elapsed = time.perf_counter() - wall
@@ -269,19 +301,40 @@ def run(bundle, image, threads, repeats, facts, oracle=None, *, oracle_only=Fals
     def summary(lane):
         output = {k: lane[k] for k in ('text', 'timing', 'busy_core_equivalents')}
         output.update({'crop_count': len(lane['boxes']), 'ctc_steps': sum(map(len, lane['ids']))})
+        if 'widths' in lane:
+            output['crop_widths'] = lane['widths']
         if facts:
             output['facts'] = score_facts(lane['text'], facts)
         return output
 
     result = {'scope': 'bounded PNG/JPEG, upright Latin only; no router or PDF pipeline',
               'threads': threads, 'cpu_affinity': sorted(os.sched_getaffinity(0))}
+    bucket_specs = spec.get('buckets', {})
+    if not isinstance(bucket_specs, dict):
+        raise ValueError('invalid crop bucket manifest')
+    if bucket_specs:
+        declared = spec.get('crop_guard')
+        full_width = spec['latin']['ports']['pixels']['shape'][-1]
+        if (not isinstance(declared, dict) or declared != {'step': 4, 'right': 79}
+                or any(type(n) is not int for n in declared.values()) or len(bucket_specs) > 4
+                or any(not re.fullmatch(r'[1-9][0-9]{1,3}', k) for k in bucket_specs)):
+            raise ValueError('invalid pinned crop bucket spec')
+        widths = sorted(map(int,bucket_specs))
+        if any(not 32 <= w < full_width or w % 32 for w in widths):
+            raise ValueError('invalid pinned crop bucket spec')
+        guard = (declared['step'], declared['right'])
+
+    def routing_for(recognizer):
+        return {'buckets': {w: recognizer for w in widths}, 'guard': guard} if bucket_specs else {}
+
     if oracle_only:
         if oracle is None:
             raise ValueError('oracle-only measurement requires pinned ONNX assets')
         size = tuple(spec['detector']['ports']['pixels']['shape'][:1:-1])
         width = spec['latin']['ports']['pixels']['shape'][-1]
         pair, identity = oracle_pair(oracle, threads)
-        result['oracle'] = {**summary(benchmark(pair, image, size, width, charset, repeats)), **identity}
+        result['oracle'] = {**summary(benchmark(pair, image, size, width, charset, repeats,
+                                                **routing_for(pair[1]))), **identity}
         return result
 
     os.environ['CK_NUM_THREADS'] = os.environ['CK_THREADPOOL_CAPACITY'] = str(threads)
@@ -292,7 +345,13 @@ def run(bundle, image, threads, repeats, facts, oracle=None, *, oracle_only=Fals
         'confidence': ((1, None), 'fp32')})
     size = detector.views['pixels'].shape[:1:-1]
     width = latin.views['pixels'].shape[-1]
-    native = benchmark((detector.run, latin.run), image, size, width, charset, repeats)
+    native_routing = {}
+    if bucket_specs:
+        native_routing = {'guard': guard, 'buckets': {w: NativeStage(
+            bundle/f'latin-{w}',bucket_specs[str(w)],'ck_ocria_latin',{
+                'pixels': ((1,1,32,w),'fp32'),'ids': ((1,w//4),'i32'),
+                'confidence': ((1,w//4),'fp32')}).run for w in widths}}
+    native = benchmark((detector.run, latin.run), image, size, width, charset, repeats, **native_routing)
     if any(k == 'onnx' or k.startswith(('onnx.', 'onnxruntime')) for k in sys.modules):
         raise ValueError('native runtime unexpectedly loaded ONNX')
     result.update({'native': summary(native), 'native_onnx_loaded': False,
@@ -302,9 +361,14 @@ def run(bundle, image, threads, repeats, facts, oracle=None, *, oracle_only=Fals
                   'generated_c_bytes': spec[stage]['generated_c_bytes'],
                   'library_bytes': (bundle/stage/'generated.so').stat().st_size}
                   for stage in ('detector', 'latin')}})
+    if bucket_specs:
+        result['additional_bucket_footprint'] = {w: {
+            'weight_bytes': bucket_specs[str(w)]['weights_bytes'],
+            'workspace_bytes': bucket_specs[str(w)]['arena_bytes']-bucket_specs[str(w)]['weights_bytes'],
+            'library_bytes': (bundle/f'latin-{w}'/'generated.so').stat().st_size} for w in widths}
     if oracle is not None:
         pair, identity = oracle_pair(oracle, threads)
-        reference = benchmark(pair, image, size, width, charset, repeats)
+        reference = benchmark(pair, image, size, width, charset, repeats, **routing_for(pair[1]))
         same_boxes = reference['boxes'] == native['boxes']
         result['oracle'] = {**summary(reference), **identity}
         result['comparison'] = {
@@ -326,9 +390,13 @@ def main():
     create.add_argument('--height', type=int, default=512)
     create.add_argument('--width', type=int, default=512)
     create.add_argument('--latin-width', type=int, default=512)
+    create.add_argument('--latin-bucket-width', type=int, action='append', default=[])
     create.add_argument('--target-isa', choices=('portable', 'avx2_fma', 'avx512_vnni'), default='portable')
-    create.add_argument('--packed-pointwise', action='store_true',
+    modes = create.add_mutually_exclusive_group()
+    modes.add_argument('--packed-pointwise', action='store_true',
                         help='opt in to the affine INT8 recognizer pointwise provider')
+    modes.add_argument('--byte-activations', action='store_true',
+                       help='opt in to UINT8 activations across the full recognizer backbone')
     execute = sub.add_parser('run')
     execute.add_argument('bundle', type=Path)
     execute.add_argument('image', type=Path)
@@ -341,7 +409,8 @@ def main():
     args = parser.parse_args()
     if args.command == 'build':
         build(args.assets, args.bundle, args.height, args.width, args.latin_width, args.target_isa,
-              packed_pointwise=args.packed_pointwise)
+              packed_pointwise=args.packed_pointwise, byte_activations=args.byte_activations,
+              bucket_widths=args.latin_bucket_width)
     else:
         if not 1 <= args.threads <= len(os.sched_getaffinity(0)) or not 1 <= args.repeats <= 100:
             parser.error('invalid thread or repeat count')

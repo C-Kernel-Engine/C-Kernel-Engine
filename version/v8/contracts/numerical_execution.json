@@ -1589,6 +1589,28 @@
       "position_transform": null,
       "description": "Exact FP32 left zero padding for channel-major rows, with checked capacities, strides and output-preserving rejection."
     },
+    "affine_pointwise_u8_i8_int32_requant_nearest_even": {
+      "operator_family": "affine_pointwise_u8_i8_u8_checked",
+      "status": "validated",
+      "storage": {"input": "uint8", "weight": "int8", "output": "uint8"},
+      "compute": {"input": "uint8", "weight": "int8", "accumulator": "int32", "contraction": "disabled", "evaluation_order": "bias_corrected_ascending_reduction_then_fp32_scale_nearest_even_saturation"},
+      "rounding": {"mode": "rne", "points": ["weight_scale", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "int32", "merge_order": "none"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Packed signed weights and position-major unsigned activations, INT32 accumulation with folded input zero point, nearest-even UINT8 requantization."
+    },
+    "affine_spatial_u8_i8_int32_requant_nearest_even": {
+      "operator_family": "affine_spatial_u8_i8_u8_checked",
+      "status": "validated",
+      "storage": {"input": "uint8", "weight": "int8", "output": "uint8"},
+      "compute": {"input": "uint8", "weight": "int8", "accumulator": "int32", "contraction": "disabled", "evaluation_order": "center_activation_and_sum_spatial_taps_then_fp32_scale_nearest_even_saturation"},
+      "rounding": {"mode": "rne", "points": ["weight_scale", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "int32", "merge_order": "none"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Single-input or depthwise convolution with zero-point padding and independently requantized UINT8 output."
+    },
     "runtime_extent_sum_checked_i32": {
       "operator_family": "runtime_extent_sum",
       "status": "validated",

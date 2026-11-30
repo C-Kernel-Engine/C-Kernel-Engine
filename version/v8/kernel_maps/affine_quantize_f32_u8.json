@@ -1,0 +1,121 @@
+{
+  "id": "affine_quantize_f32_u8",
+  "op": "affine_quantize_f32_u8_checked",
+  "operation_interface": "affine_quantize_f32_u8_checked.v1",
+  "variant": "fp32_to_u8_nearest_even",
+  "quant": {
+    "activation": "fp32",
+    "weight": "none",
+    "output": "u8"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "storage_class": "activation",
+      "access": "read",
+      "layout": "contiguous",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "u8",
+      "shape": [
+        "N"
+      ],
+      "storage_class": "activation",
+      "access": "write",
+      "layout": "contiguous",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "impl": {
+    "function": "affine_quantize_f32_u8",
+    "c_declaration": "int affine_quantize_f32_u8(const float* input, uint8_t* output, size_t n, float scale, size_t zero);",
+    "sources": [
+      "src/kernels/affine_pointwise_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint8_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scale",
+        "source": "param:scale"
+      },
+      {
+        "name": "zero",
+        "source": "runtime:zero",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "n",
+        "rows": 1,
+        "width": "n",
+        "element_bytes": 1,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "u8"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ocria_byte_activations.py"
+    ],
+    "oracle": "Independent affine integer arithmetic"
+  }
+}

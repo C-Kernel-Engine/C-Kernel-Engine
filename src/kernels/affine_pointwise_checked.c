@@ -8,6 +8,11 @@
 #include <immintrin.h>
 #endif
 
+static int valid_region(const void *p, size_t n)
+{
+    return p && n && (uintptr_t)p <= UINTPTR_MAX-n;
+}
+
 static inline int nearest_even(float x)
 {
     const int base = (int)x;
@@ -65,7 +70,29 @@ struct pointwise_work {
     size_t channels, outputs, positions;
     float output_scale;
     int output_zero;
+    uint8_t *byte_output;
 };
+
+#if defined(__AVX512F__) && defined(__AVX512VNNI__)
+static inline void store_u8(uint8_t *out, __m512 value, int zero, size_t lanes)
+{
+    const __m512 v = _mm512_max_ps(_mm512_set1_ps((float)-zero),
+        _mm512_min_ps(_mm512_set1_ps((float)(255-zero)),value));
+    const __m512i q = _mm512_add_epi32(_mm512_set1_epi32(zero),
+        _mm512_cvt_roundps_epi32(v,_MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+    if (lanes == 16) _mm_storeu_si128((__m128i *)(void *)out,_mm512_cvtusepi32_epi8(q));
+    else {
+        uint8_t bytes[16];
+        _mm_storeu_si128((__m128i *)(void *)bytes,_mm512_cvtusepi32_epi8(q));
+        memcpy(out,bytes,lanes);
+    }
+}
+#endif
+
+static inline uint8_t byte_round(float x, int zero)
+{
+    return (uint8_t)(nearest_even(centered(x,zero))+zero);
+}
 
 static void pointwise_range(size_t begin, size_t end, void *data)
 {
@@ -90,6 +117,32 @@ static void pointwise_range(size_t begin, size_t end, void *data)
         const __m512 oscale = _mm512_set1_ps(output_scale);
         const __m512i stride = _mm512_mullo_epi32(_mm512_set1_epi32((int)positions), lane);
         const __mmask16 valid = (__mmask16)((1u << lanes)-1u);
+        if (work->byte_output) {
+            for (size_t p = 0; p < positions;) {
+                __m512i a = init, b = init, c = init, d = init;
+                const uint8_t *x = workspace+p*channels;
+                const size_t rows = positions-p >= 4 ? 4 : 1;
+                if (rows == 4) {
+                    for (size_t k = 0; k < channels; k += 4) {
+                        const __m512i w = _mm512_loadu_si512(panel+k*16);
+                        a = dot4(a,x+k,w); b = dot4(b,x+k+channels,w);
+                        c = dot4(c,x+k+2*channels,w); d = dot4(d,x+k+3*channels,w);
+                    }
+                } else {
+                    for (size_t k = 0; k < channels; k += 4)
+                        a = dot4(a,x+k,_mm512_loadu_si512(panel+k*16));
+                }
+                uint8_t *out = work->byte_output+p*outputs+block*16;
+                store_u8(out,_mm512_mul_ps(_mm512_cvtepi32_ps(a),mul),oz,lanes);
+                if (rows == 4) {
+                    store_u8(out+outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(b),mul),oz,lanes);
+                    store_u8(out+2*outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(c),mul),oz,lanes);
+                    store_u8(out+3*outputs,_mm512_mul_ps(_mm512_cvtepi32_ps(d),mul),oz,lanes);
+                }
+                p += rows;
+            }
+            continue;
+        }
         size_t p = 0;
         for (; p + 4 <= positions; p += 4) {
             __m512i a = init, b = init, c = init, d = init;
@@ -123,7 +176,10 @@ static void pointwise_range(size_t begin, size_t end, void *data)
                     const int weight = (int)(byte ^ 128u)-128;
                     acc += workspace[p*channels+k]*weight;
                 }
-                output[oc*positions+p] = (float)nearest_even(centered((float)acc*scales[oc],oz))*output_scale;
+                if (work->byte_output)
+                    work->byte_output[p*outputs+oc] = byte_round((float)acc*scales[oc],oz);
+                else
+                    output[oc*positions+p] = (float)nearest_even(centered((float)acc*scales[oc],oz))*output_scale;
             }
 #endif
     }
@@ -193,10 +249,185 @@ int affine_pointwise_u8_i8_f32(
             workspace[p*channels+k] = (uint8_t)(nearest_even(centered(input[k*positions+p]/input_scale,iz))+iz);
 
     struct pointwise_work work = {workspace, weights, corrected_bias, scales, output,
-                                  channels, outputs, positions, output_scale, oz};
+                                  channels, outputs, positions, output_scale, oz, NULL};
     if (positions * channels >= 4096)
         ck_checked_parallel_for(blocks, 1, pointwise_range, &work);
     else
         pointwise_range(0, blocks, &work);
+    return 0;
+}
+
+int affine_pointwise_u8_i8_u8(
+    const uint8_t *input, size_t input_bytes, const uint8_t *weights, size_t weight_bytes,
+    const int32_t *bias, size_t bias_elements, const float *scales, size_t scale_elements,
+    uint8_t *output, size_t output_bytes, size_t channels, size_t outputs,
+    size_t positions, size_t blocks, size_t output_zero)
+{
+    if (!channels || channels > 8192 || channels % 4 || !outputs || outputs > 8192 ||
+        !positions || positions > (1u<<16) || blocks != (outputs+15)/16 ||
+        input_bytes != positions*channels || weight_bytes != blocks*channels*16 ||
+        bias_elements != blocks*16 || scale_elements != bias_elements ||
+        output_bytes != positions*outputs || output_zero > 255 ||
+        !valid_region(input,input_bytes) || !valid_region(weights,weight_bytes) ||
+        !valid_region(output,output_bytes) || !ck_checked_region(scales,scale_elements) ||
+        !ck_checked_region((const float *)(const void *)bias,bias_elements) ||
+        overlaps(output,output_bytes,input,input_bytes) || overlaps(output,output_bytes,weights,weight_bytes) ||
+        overlaps(output,output_bytes,bias,bias_elements*4) || overlaps(output,output_bytes,scales,scale_elements*4))
+        return -1;
+    const int64_t max_dot = (int64_t)channels*255*128;
+    for (size_t i = 0; i < bias_elements; ++i)
+        if (!isfinite(scales[i]) || scales[i] < 0 || scales[i] > FLT_MAX/(float)INT32_MAX ||
+            (i < outputs && scales[i] == 0) ||
+            (int64_t)bias[i]-max_dot < INT32_MIN || (int64_t)bias[i]+max_dot > INT32_MAX)
+            return -1;
+    struct pointwise_work work = {input,weights,bias,scales,NULL,channels,outputs,positions,0,
+                                  (int)output_zero,output};
+    if (positions*channels >= 4096) ck_checked_parallel_for(blocks,1,pointwise_range,&work);
+    else pointwise_range(0,blocks,&work);
+    return 0;
+}
+
+int affine_quantize_f32_u8(const float *input, uint8_t *output, size_t n, float scale, size_t zero)
+{
+    if (!ck_checked_region(input,n) || !valid_region(output,n) || !isfinite(scale) ||
+        scale <= 0 || zero > 255 || overlaps(input,n*4,output,n) || !ck_checked_finite(input,n))
+        return -1;
+    size_t i = 0;
+#if defined(__AVX512F__) && defined(__AVX512VNNI__)
+    for (; n-i >= 16; i += 16) {
+        const __m512i q = quant16(input+i,_mm512_set1_ps(scale),_mm512_set1_ps((float)-(int)zero),
+            _mm512_set1_ps((float)(255-zero)),_mm512_set1_epi32((int)zero));
+        _mm_storeu_si128((__m128i *)(void *)(output+i),_mm512_cvtusepi32_epi8(q));
+    }
+#endif
+    for (; i < n; ++i) output[i] = byte_round(input[i]/scale,(int)zero);
+    return 0;
+}
+
+int affine_add_u8(const uint8_t *left, const uint8_t *right, uint8_t *output,
+                  size_t n, float left_ratio, float right_ratio,
+                  size_t left_zero, size_t right_zero, size_t output_zero)
+{
+    if (!valid_region(left,n) || !valid_region(right,n) || !valid_region(output,n) ||
+        overlaps(left,n,output,n) || overlaps(right,n,output,n) ||
+        !isfinite(left_ratio) || !isfinite(right_ratio) || left_ratio <= 0 || right_ratio <= 0 ||
+        left_ratio > FLT_MAX/1024 || right_ratio > FLT_MAX/1024 ||
+        left_zero > 255 || right_zero > 255 || output_zero > 255)
+        return -1;
+    size_t i = 0;
+#if defined(__AVX512F__) && defined(__AVX512VNNI__)
+    for (; n-i >= 16; i += 16) {
+        const __m512i a = _mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)(const void *)(left+i)));
+        const __m512i b = _mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)(const void *)(right+i)));
+        const __m512 l = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(a,_mm512_set1_epi32((int)left_zero))),
+                                     _mm512_set1_ps(left_ratio));
+        const __m512 r = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_sub_epi32(b,_mm512_set1_epi32((int)right_zero))),
+                                     _mm512_set1_ps(right_ratio));
+        store_u8(output+i,_mm512_add_ps(l,r),(int)output_zero,16);
+    }
+#endif
+    for (; i < n; ++i)
+        output[i] = byte_round((left[i]-(int)left_zero)*left_ratio+
+                               (right[i]-(int)right_zero)*right_ratio,(int)output_zero);
+    return 0;
+}
+
+int affine_dequantize_pc_u8_f32(const uint8_t *input, float *output, size_t n, size_t positions, size_t channels,
+                                float scale, size_t zero)
+{
+    if (!positions || positions > (1u<<16) || !channels || channels > 8192 ||
+        !isfinite(scale) || scale <= 0 || scale > FLT_MAX/255 || zero > 255)
+        return -1;
+    if (n != positions*channels) return -1;
+    if (!valid_region(input,n) || !ck_checked_region(output,n) || overlaps(input,n,output,n*4))
+        return -1;
+    for (size_t c = 0; c < channels; ++c)
+        for (size_t p = 0; p < positions; ++p)
+            output[c*positions+p] = (input[p*channels+c]-(int)zero)*scale;
+    return 0;
+}
+
+struct spatial_work {
+    const uint8_t *input, *weights;
+    const int32_t *bias;
+    const float *scales;
+    uint8_t *output;
+    size_t iw, ih, ic, ow, oc, kh, kw, sy, sx, py, px;
+    int iz, oz;
+};
+
+static void spatial_range(size_t begin, size_t end, void *data)
+{
+    const struct spatial_work *a = data;
+    for (size_t p = begin; p < end; ++p) {
+        const int y0 = (int)((p/a->ow)*a->sy)-(int)a->py;
+        const int x0 = (int)((p%a->ow)*a->sx)-(int)a->px;
+        size_t c = 0;
+#if defined(__AVX512F__) && defined(__AVX512VNNI__)
+        for (; a->oc-c >= 16; c += 16) {
+            __m512i acc = _mm512_loadu_si512(a->bias+c);
+            for (size_t ky = 0; ky < a->kh; ++ky) {
+                const size_t y = (size_t)(y0+(int)ky);
+                if (y >= a->ih) continue;
+                for (size_t kx = 0; kx < a->kw; ++kx) {
+                    const size_t x = (size_t)(x0+(int)kx);
+                    if (x >= a->iw) continue;
+                    const uint8_t *in = a->input+(y*a->iw+x)*a->ic;
+                    const __m512i values = a->ic == 1 ? _mm512_set1_epi32(*in-a->iz) :
+                        _mm512_sub_epi32(_mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)(const void *)(in+c))),
+                                         _mm512_set1_epi32(a->iz));
+                    const uint8_t *w = a->weights+(ky*a->kw+kx)*a->oc+c;
+                    const __m512i weight = _mm512_cvtepi8_epi32(_mm_loadu_si128((const __m128i *)(const void *)w));
+                    acc = _mm512_add_epi32(acc,_mm512_mullo_epi32(weight,values));
+                }
+            }
+            store_u8(a->output+p*a->oc+c,_mm512_mul_ps(_mm512_cvtepi32_ps(acc),_mm512_loadu_ps(a->scales+c)),a->oz,16);
+        }
+#endif
+        for (; c < a->oc; ++c) {
+            int32_t acc = a->bias[c];
+            for (size_t ky = 0; ky < a->kh; ++ky) {
+                const size_t y = (size_t)(y0+(int)ky);
+                if (y >= a->ih) continue;
+                for (size_t kx = 0; kx < a->kw; ++kx) {
+                    const size_t x = (size_t)(x0+(int)kx);
+                    if (x >= a->iw) continue;
+                    const unsigned b = a->weights[(ky*a->kw+kx)*a->oc+c];
+                    const int v = a->input[(y*a->iw+x)*a->ic+(a->ic==1 ? 0 : c)]-a->iz;
+                    acc += ((int)(b^128u)-128)*v;
+                }
+            }
+            a->output[p*a->oc+c] = byte_round((float)acc*a->scales[c],a->oz);
+        }
+    }
+}
+
+int affine_spatial_u8_i8_u8(
+    const uint8_t *input, const uint8_t *weights, const int32_t *bias,
+    const float *scales, uint8_t *output, size_t iw, size_t ih, size_t ic, size_t ow,
+    size_t oh, size_t oc, size_t kh, size_t kw, size_t sy, size_t sx, size_t py,
+    size_t px, size_t input_zero, size_t output_zero, size_t ni, size_t nw, size_t ny)
+{
+    if (!iw || iw>4096 || !ih || ih>4096 || !oc || oc>8192 ||
+        (ic!=1 && ic!=oc) || !kh || kh>16 || !kw || kw>16 || !sy || sy>16 ||
+        !sx || sx>16 || py>16 || px>16 || ih+2*py<kh || iw+2*px<kw ||
+        oh!=(ih+2*py-kh)/sy+1 || ow!=(iw+2*px-kw)/sx+1 || input_zero>255 || output_zero>255)
+        return -1;
+    if (iw*ih > SIZE_MAX/ic || ow*oh > SIZE_MAX/oc ||
+        ni != iw*ih*ic || nw != kh*kw*oc || ny != ow*oh*oc) return -1;
+    if (!valid_region(input,ni) || !valid_region(weights,nw) || !valid_region(output,ny) ||
+        !ck_checked_region((const float *)(const void *)bias,oc) || !ck_checked_region(scales,oc) ||
+        overlaps(output,ny,input,ni) || overlaps(output,ny,weights,nw) ||
+        overlaps(output,ny,bias,oc*4) || overlaps(output,ny,scales,oc*4))
+        return -1;
+    const int64_t max_dot = (int64_t)kh*kw*255*128;
+    for (size_t c = 0; c < oc; ++c)
+        if (!isfinite(scales[c]) || scales[c]<=0 || scales[c]>FLT_MAX/(float)INT32_MAX ||
+            (int64_t)bias[c]-max_dot<INT32_MIN || (int64_t)bias[c]+max_dot>INT32_MAX)
+            return -1;
+    struct spatial_work args = {input,weights,bias,scales,output,iw,ih,ic,ow,oc,kh,kw,sy,sx,py,px,
+                                (int)input_zero,(int)output_zero};
+    if (ny >= 32768) ck_checked_parallel_for(ow*oh,32,spatial_range,&args);
+    else spatial_range(0,ow*oh,&args);
     return 0;
 }
