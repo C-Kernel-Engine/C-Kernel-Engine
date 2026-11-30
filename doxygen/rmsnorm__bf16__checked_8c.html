@@ -141,6 +141,7 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a426b32cf7d4097b614757c493421e809" id="r_a426b32cf7d4097b614757c493421e809"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a426b32cf7d4097b614757c493421e809">ck_adaptive_rmsnorm_rows_bf16_checked</a> (const uint16_t *input, size_t input_elements, const uint16_t *modulation, size_t modulation_elements, const uint16_t *register_weight, size_t register_weight_elements, uint16_t *output, size_t output_elements, uint16_t *gate, size_t gate_elements, float *work, size_t work_elements, size_t rows, size_t width, size_t register_rows, float epsilon)</td></tr>
 <tr class="memitem:a46407320d266f82cb86d452b3082c27b" id="r_a46407320d266f82cb86d452b3082c27b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a46407320d266f82cb86d452b3082c27b">ck_rmsnorm_rows_bf16_checked</a> (const uint16_t *input, size_t input_elements, const uint16_t *gamma, size_t gamma_elements, uint16_t *output, size_t output_elements, float *work, size_t work_elements, size_t rows, size_t width, float epsilon)</td></tr>
 <tr class="memitem:aafcc69b4e6dad0fe1bbf09881ea1750f" id="r_aafcc69b4e6dad0fe1bbf09881ea1750f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aafcc69b4e6dad0fe1bbf09881ea1750f">ck_rmsnorm_rows_centered_single_round_bf16_checked</a> (const uint16_t *input, size_t input_elements, const uint16_t *gamma, size_t gamma_elements, uint16_t *output, size_t output_elements, float *work, size_t work_elements, size_t rows, size_t width, float epsilon)</td></tr>
 <tr class="memitem:a43f6d42d441f677ceda5b27f86ddccb4" id="r_a43f6d42d441f677ceda5b27f86ddccb4"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a43f6d42d441f677ceda5b27f86ddccb4">ck_rmsnorm_rows_weighted_single_round_bf16_checked</a> (const uint16_t *input, size_t input_elements, const uint16_t *gamma, size_t gamma_elements, uint16_t *output, size_t output_elements, float *work, size_t work_elements, size_t rows, size_t width, float epsilon)</td></tr>
@@ -166,6 +167,177 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a426b32cf7d4097b614757c493421e809" name="a426b32cf7d4097b614757c493421e809"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a426b32cf7d4097b614757c493421e809">&#9670;&#160;</a></span>ck_adaptive_rmsnorm_rows_bf16_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_adaptive_rmsnorm_rows_bf16_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>modulation</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>modulation_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>register_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>register_weight_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>gate</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>gate_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>work</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>work_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>register_rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00113">113</a> of file <a class="el" href="rmsnorm__bf16__checked_8c_source.html">rmsnorm_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  120</span>{</div>
+<div class="line"><span class="lineno">  121</span>    <span class="keywordflow">if</span> (!rows || !width || width &gt; SIZE_MAX / 3 || rows &gt; SIZE_MAX / width ||</div>
+<div class="line"><span class="lineno">  122</span>        register_rows &gt; rows || !isfinite(epsilon) || epsilon &lt;= 0.0f) {</div>
+<div class="line"><span class="lineno">  123</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  124</span>    }</div>
+<div class="line"><span class="lineno">  125</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * width;</div>
+<div class="line"><span class="lineno">  126</span>    <span class="keywordflow">if</span> (input_elements &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> || output_elements &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> || gate_elements &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> ||</div>
+<div class="line"><span class="lineno">  127</span>        work_elements &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> || modulation_elements &lt; 3 * width ||</div>
+<div class="line"><span class="lineno">  128</span>        register_weight_elements &lt; width) {</div>
+<div class="line"><span class="lineno">  129</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  130</span>    }</div>
+<div class="line"><span class="lineno">  131</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *<a class="code hl_function" href="decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484">buffers</a>[] = {input, modulation, register_weight, output, gate, work};</div>
+<div class="line"><span class="lineno">  132</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> lengths[] = {<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, 3 * width, width, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>};</div>
+<div class="line"><span class="lineno">  133</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {2, 2, 2, 2, 2, 4};</div>
+<div class="line"><span class="lineno">  134</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 6; ++i) {</div>
+<div class="line"><span class="lineno">  135</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a3ce82a42644866d5957a0f64b9b5c356">valid_span</a>(<a class="code hl_function" href="decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484">buffers</a>[i], lengths[i], sizes[i])) {</div>
+<div class="line"><span class="lineno">  136</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  137</span>        }</div>
+<div class="line"><span class="lineno">  138</span>    }</div>
+<div class="line"><span class="lineno">  139</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 3; i &lt; 6; ++i) {</div>
+<div class="line"><span class="lineno">  140</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; i; ++j) {</div>
+<div class="line"><span class="lineno">  141</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="#a2e1b2d3a2d931e48cee84b3ead04b739">overlap</a>(<a class="code hl_function" href="decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484">buffers</a>[i], lengths[i] * sizes[i], <a class="code hl_function" href="decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484">buffers</a>[j], lengths[j] * sizes[j])) {</div>
+<div class="line"><span class="lineno">  142</span>                <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  143</span>            }</div>
+<div class="line"><span class="lineno">  144</span>        }</div>
+<div class="line"><span class="lineno">  145</span>    }</div>
+<div class="line"><span class="lineno">  146</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
+<div class="line"><span class="lineno">  147</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(register_weight[c])) ||</div>
+<div class="line"><span class="lineno">  148</span>            !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(modulation[c])) ||</div>
+<div class="line"><span class="lineno">  149</span>            !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(modulation[width + c])) ||</div>
+<div class="line"><span class="lineno">  150</span>            !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(modulation[2 * width + c]))) {</div>
+<div class="line"><span class="lineno">  151</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  152</span>        }</div>
+<div class="line"><span class="lineno">  153</span>    }</div>
+<div class="line"><span class="lineno">  154</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  155</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = r * width;</div>
+<div class="line"><span class="lineno">  156</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> is_register = r &lt; register_rows;</div>
+<div class="line"><span class="lineno">  157</span>        <span class="keywordtype">double</span> sum = 0.0;</div>
+<div class="line"><span class="lineno">  158</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
+<div class="line"><span class="lineno">  159</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + c]);</div>
+<div class="line"><span class="lineno">  160</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> square = value * value;</div>
+<div class="line"><span class="lineno">  161</span>            sum += square;</div>
+<div class="line"><span class="lineno">  162</span>        }</div>
+<div class="line"><span class="lineno">  163</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> mean = (float)(sum / (<span class="keywordtype">double</span>)width);</div>
+<div class="line"><span class="lineno">  164</span>        <span class="keywordflow">if</span> (!isfinite(mean + epsilon)) {</div>
+<div class="line"><span class="lineno">  165</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  166</span>        }</div>
+<div class="line"><span class="lineno">  167</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> reciprocal = 1.0f / sqrtf(mean + epsilon);</div>
+<div class="line"><span class="lineno">  168</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
+<div class="line"><span class="lineno">  169</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> normed = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + c]) * reciprocal;</div>
+<div class="line"><span class="lineno">  170</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> scale = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(is_register ? register_weight[c] : modulation[c]);</div>
+<div class="line"><span class="lineno">  171</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> shift = is_register ? 0.0f : <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(modulation[width + c]);</div>
+<div class="line"><span class="lineno">  172</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> scaled = normed * (1.0f + scale);</div>
+<div class="line"><span class="lineno">  173</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> result = is_register ? scaled : scaled + shift;</div>
+<div class="line"><span class="lineno">  174</span>            <span class="keywordflow">if</span> (!isfinite(result) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(result)))) {</div>
+<div class="line"><span class="lineno">  175</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  176</span>            }</div>
+<div class="line"><span class="lineno">  177</span>            work[<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> + c] = result;</div>
+<div class="line"><span class="lineno">  178</span>        }</div>
+<div class="line"><span class="lineno">  179</span>    }</div>
+<div class="line"><span class="lineno">  180</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  181</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
+<div class="line"><span class="lineno">  182</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> index = r * width + c;</div>
+<div class="line"><span class="lineno">  183</span>            output[index] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(work[index]);</div>
+<div class="line"><span class="lineno">  184</span>            gate[index] = r &lt; register_rows ? <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(1.0f) : modulation[2 * width + c];</div>
+<div class="line"><span class="lineno">  185</span>        }</div>
+<div class="line"><span class="lineno">  186</span>    }</div>
+<div class="line"><span class="lineno">  187</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  188</span>}</div>
+<div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
+<div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
+<div class="ttc" id="adecision__tensor__ops_8c_html_a3b0f37e61a34f1e54a900bdf137a0484"><div class="ttname"><a href="decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484">buffers</a></div><div class="ttdeci">static int buffers(const void **inputs, const size_t *sizes, size_t count, float *out, size_t on, float *scratch, size_t sn, size_t needed)</div><div class="ttdef"><b>Definition</b> <a href="decision__tensor__ops_8c_source.html#l00020">decision_tensor_ops.c:20</a></div></div>
+<div class="ttc" id="armsnorm__bf16__checked_8c_html_a2e1b2d3a2d931e48cee84b3ead04b739"><div class="ttname"><a href="#a2e1b2d3a2d931e48cee84b3ead04b739">overlap</a></div><div class="ttdeci">static int overlap(const void *a, size_t a_bytes, const void *b, size_t b_bytes)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__bf16__checked_8c_source.html#l00016">rmsnorm_bf16_checked.c:16</a></div></div>
+<div class="ttc" id="armsnorm__bf16__checked_8c_html_a3ce82a42644866d5957a0f64b9b5c356"><div class="ttname"><a href="#a3ce82a42644866d5957a0f64b9b5c356">valid_span</a></div><div class="ttdeci">static int valid_span(const void *base, size_t length, size_t element_size)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__bf16__checked_8c_source.html#l00010">rmsnorm_bf16_checked.c:10</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00016">overlap()</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, and <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00010">valid_span()</a>.</p>
+
+</div>
+</div>
 <a id="a46407320d266f82cb86d452b3082c27b" name="a46407320d266f82cb86d452b3082c27b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a46407320d266f82cb86d452b3082c27b">&#9670;&#160;</a></span>ck_rmsnorm_rows_bf16_checked()</h2>
 
@@ -438,7 +610,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   19</span>           (uintptr_t)b &lt; (uintptr_t)a + a_bytes;</div>
 <div class="line"><span class="lineno">   20</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00025">rmsnorm_rows_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00113">ck_adaptive_rmsnorm_rows_bf16_checked()</a>, and <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00025">rmsnorm_rows_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -572,11 +744,6 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   79</span>    }</div>
 <div class="line"><span class="lineno">   80</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   81</span>}</div>
-<div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
-<div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
-<div class="ttc" id="armsnorm__bf16__checked_8c_html_a2e1b2d3a2d931e48cee84b3ead04b739"><div class="ttname"><a href="#a2e1b2d3a2d931e48cee84b3ead04b739">overlap</a></div><div class="ttdeci">static int overlap(const void *a, size_t a_bytes, const void *b, size_t b_bytes)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__bf16__checked_8c_source.html#l00016">rmsnorm_bf16_checked.c:16</a></div></div>
-<div class="ttc" id="armsnorm__bf16__checked_8c_html_a3ce82a42644866d5957a0f64b9b5c356"><div class="ttname"><a href="#a3ce82a42644866d5957a0f64b9b5c356">valid_span</a></div><div class="ttdeci">static int valid_span(const void *base, size_t length, size_t element_size)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__bf16__checked_8c_source.html#l00010">rmsnorm_bf16_checked.c:10</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00016">overlap()</a>, and <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00010">valid_span()</a>.</p>
 
@@ -622,7 +789,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   13</span>           length &lt;= (UINTPTR_MAX - (uintptr_t)base) / element_size;</div>
 <div class="line"><span class="lineno">   14</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00025">rmsnorm_rows_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00113">ck_adaptive_rmsnorm_rows_bf16_checked()</a>, and <a class="el" href="rmsnorm__bf16__checked_8c_source.html#l00025">rmsnorm_rows_bf16_checked()</a>.</p>
 
 </div>
 </div>

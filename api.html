@@ -4168,8 +4168,18 @@
 
 
 <details open>
-    <summary>RMS Normalization (78)</summary>
+    <summary>RMS Normalization (79)</summary>
     <div class="accordion-content">
+
+
+        <div class="card" style="margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <code style="font-size: 1rem; background: none; color: var(--orange); padding: 0;">ck_adaptive_rmsnorm_rows_bf16_checked</code>
+                <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
+            </div>
+            <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">int ck_adaptive_rmsnorm_rows_bf16_checked(const uint16_t * input, size_t input_elements, const uint16_t * modulation, size_t modulation_elements, const uint16_t * register_weight, size_t register_weight_elements, uint16_t * output, size_t output_elements, uint16_t * gate, size_t gate_elements, float * work, size_t work_elements, size_t rows, size_t width, size_t register_rows, float epsilon)</pre>
+            <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
+        </div>
 
 
         <div class="card" style="margin-bottom: 1rem;">
@@ -10244,7 +10254,7 @@ test_rope.py::TestRoPECache::test_cache_values</p>
 
 
 <details open>
-    <summary>Other Functions (1843)</summary>
+    <summary>Other Functions (1844)</summary>
     <div class="accordion-content">
 
 
@@ -15135,6 +15145,16 @@ hugepage_mode
                 <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
             </div>
             <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">size_t ck_moe_up_idx(int e, int i, int h, int intermediate_dim, int hidden_dim)</pre>
+            <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
+        </div>
+
+
+        <div class="card" style="margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <code style="font-size: 1rem; background: none; color: var(--orange); padding: 0;">ck_mul_bf16_checked</code>
+                <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
+            </div>
+            <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">int ck_mul_bf16_checked(const uint16_t * left, const uint16_t * right, uint16_t * out, uint16_t * stage, size_t elements)</pre>
             <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
         </div>
 

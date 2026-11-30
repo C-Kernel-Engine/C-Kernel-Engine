@@ -1,5 +1,6 @@
 var NAVTREEINDEX13 =
 {
+"copy__i32__span__checked_8c.html#abf4ffc8637a85eb70917f8dc3ce88228":[2,0,1,1,48,1],
 "copy__i32__span__checked_8c_source.html":[2,0,1,1,48],
 "cpu__features_8c.html":[2,0,1,28],
 "cpu__features_8c.html#a538a4414821926cda2c9e989764c00fd":[2,0,1,28,5],
@@ -248,6 +249,5 @@ var NAVTREEINDEX13 =
 "embedding__three__table__layer__norm_8c.html#a94ab7bf421a7020acd0b5607d5b7e0fe":[2,0,1,1,61,0],
 "embedding__three__table__layer__norm_8c_source.html":[2,0,1,1,61],
 "equal__i32__scalar__checked_8c.html":[2,0,1,1,62],
-"equal__i32__scalar__checked_8c.html#a245847a275b17bddad3ba10da0b8869e":[2,0,1,1,62,1],
-"equal__i32__scalar__checked_8c.html#a9ccc86653a6649de267a2f6036847d87":[2,0,1,1,62,0]
+"equal__i32__scalar__checked_8c.html#a245847a275b17bddad3ba10da0b8869e":[2,0,1,1,62,1]
 };

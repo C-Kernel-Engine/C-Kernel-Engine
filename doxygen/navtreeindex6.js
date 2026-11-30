@@ -1,5 +1,6 @@
 var NAVTREEINDEX6 =
 {
+"ckernel__alloc__v6_85_8c_source.html":[2,0,1,7,3],
 "ckernel__alloc__v6_86_8c.html":[2,0,1,8,4],
 "ckernel__alloc__v6_86_8c.html#a19108c1ddea653d46840daefcf542bb5":[2,0,1,8,4,2],
 "ckernel__alloc__v6_86_8c.html#a34793e13c1b596328dfcc805c14381ab":[2,0,1,8,4,7],
@@ -248,6 +249,5 @@ var NAVTREEINDEX6 =
 "ckernel__codegen__v2__sections_8c.html#a21a270a5a12b9a2b3f0e203fcc7b260c":[2,0,1,4,5,17],
 "ckernel__codegen__v2__sections_8c.html#a26bdf2b8cd441142de5a6cdd668fc6e4":[2,0,1,4,5,3],
 "ckernel__codegen__v2__sections_8c.html#a53921362b48f16a09556f3a2ed1a7cad":[2,0,1,4,5,4],
-"ckernel__codegen__v2__sections_8c.html#a58509f625e7fe7618d779aa877148934":[2,0,1,4,5,14],
-"ckernel__codegen__v2__sections_8c.html#a5c49554f4bb548792ba71593098ee340":[2,0,1,4,5,7]
+"ckernel__codegen__v2__sections_8c.html#a58509f625e7fe7618d779aa877148934":[2,0,1,4,5,14]
 };
