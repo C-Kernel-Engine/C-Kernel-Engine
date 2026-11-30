@@ -50,11 +50,32 @@ static int overlaps(const void *a, size_t a_bytes, const void *b, size_t b_bytes
     return (uintptr_t)a < (uintptr_t)b + b_bytes && (uintptr_t)b < (uintptr_t)a + a_bytes;
 }
 
-static int routed_geglu_bf16_checked(
+typedef struct {
+    int projection_mode;
+    float gate_cap, up_cap;
+} expert_arithmetic;
+
+static int softcapped_swiglu(const uint16_t *gate, const uint16_t *up,
+                            uint16_t *output, size_t inner, expert_arithmetic math)
+{
+    const float gate_scale = 1.0f / math.gate_cap, up_scale = 1.0f / math.up_cap;
+    for (size_t i = 0; i < inner; ++i) {
+        const float g = bf16_to_float(gate[i]), u = bf16_to_float(up[i]);
+        const float bounded_gate = tanhf(g * gate_scale) * math.gate_cap;
+        const float bounded_up = tanhf(u * up_scale) * math.up_cap;
+        const float sigmoid = 1.0f / (1.0f + expf(-g));
+        const uint16_t value = float_to_bf16((bounded_gate * sigmoid) * bounded_up);
+        if (!isfinite(bf16_to_float(value))) return -3;
+        output[i] = value;
+    }
+    return 0;
+}
+
+static int routed_experts_bf16_checked(
     const uint16_t *input, const int32_t *ids, const float *scores,
     const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes,
     void *workspace, size_t workspace_bytes, size_t rows, size_t width,
-    size_t inner, size_t experts, size_t top_k, int projection_mode,
+    size_t inner, size_t experts, size_t top_k, expert_arithmetic math,
     size_t hidden_elements, size_t selected_elements, size_t route_elements,
     size_t gate_elements, size_t down_elements)
 {
@@ -65,12 +86,15 @@ static int routed_geglu_bf16_checked(
         width > SIZE_MAX / 64 || inner > SIZE_MAX / 64 || rows > SIZE_MAX / (64 * (width + inner)) ||
         experts > SIZE_MAX / (64 * width) / inner || top_k > SIZE_MAX / (64 * rows) / width)
         return -2;
+    const int softcapped = math.gate_cap > 0.0f;
+    const int projection_mode = math.projection_mode;
     const size_t rh = rows * width, ri = rows * inner;
     const size_t rk = rows * top_k, routed = rk * width;
     const size_t hi = width * inner;
-    const size_t blas_elements = rh + 2 * ri + (projection_mode == 2 ? 0 : 2 * hi);
+    const size_t blas_elements = softcapped ? 0 : rh + 2 * ri + (projection_mode == 2 ? 0 : 2 * hi);
     const size_t blas_bytes = blas_elements * (projection_mode == 2 ? sizeof(float) : sizeof(double));
-    const size_t work_bytes = blas_bytes + 4 * inner + 2 * (4 * rh + 5 * ri + routed);
+    const size_t float_elements = softcapped ? rh : inner;
+    const size_t work_bytes = blas_bytes + 4 * float_elements + 2 * (4 * rh + 5 * ri + routed);
     if (workspace_bytes < work_bytes ||
         hidden_elements != rh || selected_elements != rk || route_elements != routed ||
         gate_elements != experts * 2 * hi || down_elements != experts * hi)
@@ -103,15 +127,16 @@ static int routed_geglu_bf16_checked(
     }
 
     double *blas = workspace;
-    float *gelu = (float *)((uint8_t *)workspace + blas_bytes);
-    uint16_t *gathered = (uint16_t *)(gelu + inner);
+    float *float_work = (float *)((uint8_t *)workspace + blas_bytes);
+    uint16_t *gathered = (uint16_t *)(float_work + float_elements);
     uint16_t *gate = gathered + rh;
     uint16_t *active = gate + 2 * ri;
     uint16_t *projected = active + ri;
     uint16_t *stage = projected + rh;
     uint16_t *accum = stage + rh + 2 * ri;
     uint16_t *route_stage = accum + rh;
-    memset(accum, 0, rh * sizeof(*accum));
+    if (softcapped) memset(float_work, 0, rh * sizeof(*float_work));
+    else memset(accum, 0, rh * sizeof(*accum));
     const projection_workspace projection = {blas, blas_elements, stage, rh + 2 * ri, projection_mode};
 
     // Match expert-major index_add order. The route slot is used only to
@@ -129,8 +154,10 @@ static int routed_geglu_bf16_checked(
         if (status)
             return status;
         for (size_t row = 0; row < count; ++row) {
-            status = ck_geglu_tanh_bf16_checked(gate + row * 2 * inner,
-                gate + row * 2 * inner + inner, active + row * inner, gelu, inner);
+            const uint16_t *gate_row = gate + row * 2 * inner;
+            uint16_t *active_row = active + row * inner;
+            status = softcapped ? softcapped_swiglu(gate_row, gate_row + inner, active_row, inner, math)
+                               : ck_geglu_tanh_bf16_checked(gate_row, gate_row + inner, active_row, float_work, inner);
             if (status)
                 return status;
         }
@@ -144,6 +171,15 @@ static int routed_geglu_bf16_checked(
             uint16_t *destination = accum + (index / top_k) * width;
             const uint16_t *unweighted = projected + row * width;
             memcpy(route_stage + index * width, unweighted, width * 2);
+            if (softcapped) {
+                float *sum = float_work + (index / top_k) * width;
+                for (size_t col = 0; col < width; ++col) {
+                    volatile float scaled = bf16_to_float(unweighted[col]) * scores[index];
+                    sum[col] += scaled;
+                }
+                ++row;
+                continue;
+            }
             for (size_t col = 0; col < width; ++col) {
                 const uint16_t scaled = float_to_bf16(bf16_to_float(unweighted[col]) * scores[index]);
                 const uint16_t sum = float_to_bf16(bf16_to_float(destination[col]) + bf16_to_float(scaled));
@@ -154,6 +190,11 @@ static int routed_geglu_bf16_checked(
             ++row;
         }
     }
+    if (softcapped)
+        for (size_t i = 0; i < rh; ++i) {
+            accum[i] = float_to_bf16(float_work[i]);
+            if (!isfinite(bf16_to_float(accum[i]))) return -3;
+        }
     memcpy(out, accum, rh * 2);
     memcpy(routes, route_stage, routed * 2);
     return 0;
@@ -170,8 +211,8 @@ int ck_routed_geglu_bf16_checked(
 {
     if (use_blas != 0 && use_blas != 1)
         return -2;
-    return routed_geglu_bf16_checked(input, ids, scores, gate_up, down, out, routes,
-        workspace, workspace_bytes, rows, width, inner, experts, top_k, use_blas,
+    return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){use_blas, 0, 0},
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 
@@ -183,7 +224,22 @@ int ck_routed_geglu_bf16_cblas_checked(
     size_t hidden_elements, size_t selected_elements, size_t route_elements,
     size_t gate_elements, size_t down_elements)
 {
-    return routed_geglu_bf16_checked(input, ids, scores, gate_up, down, out, routes,
-        workspace, workspace_bytes, rows, width, inner, experts, top_k, 2,
+    return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){2, 0, 0},
+        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
+}
+
+int ck_routed_softcapped_experts_checked_bf16(
+    const uint16_t *input, const int32_t *ids, const float *scores,
+    const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes,
+    void *workspace, size_t workspace_bytes, size_t rows, size_t width,
+    size_t inner, size_t experts, size_t top_k, float gate_cap, float up_cap,
+    size_t hidden_elements, size_t selected_elements, size_t route_elements,
+    size_t gate_elements, size_t down_elements)
+{
+    if (!isfinite(gate_cap) || gate_cap <= 0 || !isfinite(1.0f / gate_cap) ||
+        !isfinite(up_cap) || up_cap <= 0 || !isfinite(1.0f / up_cap)) return -2;
+    return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){0, gate_cap, up_cap},
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }

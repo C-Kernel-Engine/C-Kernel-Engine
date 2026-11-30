@@ -27,6 +27,15 @@ def bf16_weight_lookup(name, indices, output, vocabulary, rows, width, weight):
     }
 
 
+def bf16_conversion(name, source, output, elements, target_dtype):
+    kind = {"fp32": "widen_bf16_checked", "bf16": "narrow_f32_bf16_checked"}[target_dtype]
+    return {
+        "id": name, "op": kind, "kernel": kind, "returns_status": True,
+        "graph_slots": {"inputs": {"input": source}, "outputs": {"out": output}},
+        "params": {"N": elements, "call_constants": {"elements": elements}},
+    }
+
+
 def bf16_qkv_ingress(*, name, entry, rows, width, q_width, kv_width, epsilon, norm):
     if any(type(n) is not int or n < 1 for n in (rows, width, q_width, kv_width)):
         raise ValueError("BF16 attention ingress dimensions must be positive integers")
