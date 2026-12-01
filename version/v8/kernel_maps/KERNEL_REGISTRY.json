@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 664,
+      "total": 665,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -333,6 +333,7 @@
         "video_block_mean_bf16_checked": 1,
         "video_causal_conv3d_bf16_checked": 1,
         "video_space_to_depth_bf16_checked": 1,
+        "video_spatial_attention_bf16_checked": 1,
         "video_spatial_conv2d_bf16_checked": 1,
         "video_temporal_stride_bf16_checked": 1,
         "vision_patchify": 2,
@@ -139483,6 +139484,250 @@
       "notes": "Full spatial patches. Store source channel, patch X, then patch Y in the packed channel index.",
       "name": "video_space_to_depth_bf16_checked",
       "_source_file": "video_space_to_depth_bf16_checked.json"
+    },
+    {
+      "id": "video_spatial_attention_bf16_checked",
+      "op": "video_spatial_attention_bf16_checked",
+      "operation_interface": "tensor.video_spatial_attention_bf16_checked.v1",
+      "variant": "cthw_ordered_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "qkv",
+          "dtype": "bf16",
+          "shape": [
+            "Q",
+            "T",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "C",
+            "T",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "staged",
+          "dtype": "bf16",
+          "shape": [
+            "C",
+            "T",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "2 * C * T * H * W",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        },
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "S"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "4 * S",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "Q",
+        "C",
+        "T",
+        "H",
+        "W",
+        "S"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_video_spatial_attention_bf16_checked",
+        "c_declaration": "int ck_video_spatial_attention_bf16_checked(const uint16_t *qkv, uint16_t *output, uint16_t *staged, float *scores, size_t input_elements, size_t output_elements, size_t positions, size_t channels, size_t frames, size_t height, size_t width, size_t qkv_channels);",
+        "sources": [
+          "src/kernels/video_conv_bf16_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "qkv",
+            "source": "activation:qkv",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:qkv"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "staged",
+            "source": "scratch:staged",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "scores",
+            "source": "scratch:scores",
+            "cast": "float*"
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "positions",
+            "source": "runtime:positions",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "frames",
+            "source": "runtime:frames",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "qkv_channels",
+            "source": "runtime:qkv_channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "C": "channels",
+          "T": "frames",
+          "H": "height",
+          "W": "width",
+          "Q": "qkv_channels",
+          "S": "positions"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "qkv",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "qkv_channels",
+              "frames",
+              "height",
+              "width"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "channels",
+              "frames",
+              "height",
+              "width"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "staged",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "channels",
+              "frames",
+              "height",
+              "width"
+            ]
+          },
+          {
+            "pointer": "scores",
+            "elements": "positions",
+            "rows": 1,
+            "width": "positions",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "height",
+              "width"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_wan_video_ingress.py"
+        ]
+      },
+      "notes": "One full spatial attention head per frame, with Q, K and V stored in contiguous CTHW channel segments. FP64 dot product, scaled FP32 logits and shifted exponentials, FP64 weighted sums and normalization, then FP32 to BF16 output. No attention between frames.",
+      "name": "video_spatial_attention_bf16_checked",
+      "_source_file": "video_spatial_attention_bf16_checked.json"
     },
     {
       "id": "video_spatial_conv2d_bf16_checked",

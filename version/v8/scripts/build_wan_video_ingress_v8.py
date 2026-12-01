@@ -1,4 +1,4 @@
-"""Declare checked Wan-style video patch ingress and its causal encoder down blocks."""
+"""Declare checked Wan-style video patch ingress and the causal encoder through Gaussian moments."""
 
 from math import prod
 
@@ -6,7 +6,7 @@ from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
 def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=160, kernel=(3, 3, 3),
-                  residual_blocks=0, spatial_downsample=False, second_stage_channels=None, final_stage_channels=None):
+                  residual_blocks=0, spatial_downsample=False, second_stage_channels=None, final_stage_channels=None, latent_channels=None):
     dims = [frames, height, width, patch, channels, out_channels, *kernel]
     if (any(type(n) is not int or not 1 <= n <= 65536 for n in dims)
             or type(residual_blocks) is not int or not 0 <= residual_blocks <= 2
@@ -28,7 +28,12 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
             or second_stage_channels is None or h % 8 or w % 8
             or (second_stage_channels * 8) % final_stage_channels):
         raise ValueError("invalid final encoder stage geometry")
-    if max(channels * frames * height * width, out_channels * frames * h * w,
+    if latent_channels is not None and (
+            type(latent_channels) is not int or not 1 <= latent_channels <= 32768
+            or final_stage_channels is None):
+        raise ValueError("latent projection requires the complete encoder down stack")
+    if max(4 * (latent_channels or 0)**2, (latent_channels or 0) * (final_stage_channels or 0) * 54,
+           channels * frames * height * width, out_channels * frames * h * w,
            (second_stage_channels or 0) * frames * (h // 2) * (w // 2),
            (final_stage_channels or 0) * ((frames + 1) // 2) * (h // 4) * (w // 4),
            out_channels * packed * kt * kh * kw,
@@ -56,7 +61,7 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
     weights = {}
     ops = [patchify]
 
-    def convolution(name, source, output, output_channels, taps):
+    def convolution(name, source, output, output_channels, taps, *, spatial_weight=False):
         in_channels, t, height, width = shapes[source]
         kt, kh, kw = taps
         weight_shape = [output_channels, in_channels, *taps]
@@ -70,7 +75,7 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
                 "kernel_t": kt, "kernel_h": kh, "kernel_w": kw,
             })
         conv["weight_refs"] = {"weight": f"{name}.weight", "bias": f"{name}.bias"}
-        weights[f"{name}.weight"] = (weight_shape, "BF16")
+        weights[f"{name}.weight"] = (weight_shape[:2] + weight_shape[3:] if spatial_weight else weight_shape, "BF16")
         weights[f"{name}.bias"] = ([output_channels], "BF16")
         ops.append(conv)
         return output
@@ -82,27 +87,34 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
                              {"N": elements}, {"elements": elements}, "out"))
         return output
 
+    def normalize(source, output, gamma, *, spatial_weight=False):
+        channels, t, height, width = shapes[source]
+        positions = t * height * width
+        elements = channels * positions
+        shapes[output] = shapes[source]
+        norm = operation("channel_l2_scale_bf16_checked", {"input": source}, output,
+            {"N": elements, "C": channels, "S": positions},
+            {"elements": elements, "channels": channels, "positions": positions}, "out")
+        norm["weight_refs"] = {"gamma": gamma}
+        weights[gamma] = ([channels, 1, 1] if spatial_weight else [channels, 1, 1, 1], "BF16")
+        ops.append(norm)
+        return output
+
+    def silu(source, output):
+        shapes[output] = shapes[source]
+        elements = prod(shapes[source])
+        ops.append(operation("silu_bf16_checked", {"input": source}, output,
+                             {"N": elements}, {"elements": elements}, "out"))
+        return output
+
     def residual(name, tag, source, output, output_channels):
         shortcut = source
         if shapes[source][0] != output_channels:
             shortcut = convolution(f"{name}.conv_shortcut", source, f"{tag}_shortcut", output_channels, (1, 1, 1))
         for layer in (1, 2):
-            input_channels, t, height, width = shapes[source]
-            positions = t * height * width
-            elements = input_channels * positions
-            norm_output = f"{tag}_norm{layer}"
-            active_output = f"{tag}_silu{layer}"
-            shapes[norm_output] = shapes[active_output] = shapes[source]
-            gamma = f"{name}.norm{layer}.gamma"
-            norm = operation("channel_l2_scale_bf16_checked", {"input": source}, norm_output,
-                {"N": elements, "C": input_channels, "S": positions},
-                {"elements": elements, "channels": input_channels, "positions": positions}, "out")
-            norm["weight_refs"] = {"gamma": gamma}
-            weights[gamma] = ([input_channels, 1, 1, 1], "BF16")
-            ops.extend([norm, operation("silu_bf16_checked", {"input": norm_output}, active_output,
-                                       {"N": elements}, {"elements": elements}, "out")])
-            source = convolution(f"{name}.conv{layer}", active_output, f"{tag}_conv{layer}",
-                                 output_channels, (3, 3, 3))
+            norm = normalize(source, f"{tag}_norm{layer}", f"{name}.norm{layer}.gamma")
+            active = silu(norm, f"{tag}_silu{layer}")
+            source = convolution(f"{name}.conv{layer}", active, f"{tag}_conv{layer}", output_channels, (3, 3, 3))
         return add(shortcut, source, output)
 
     def downsample(index, source, skip, output, *, temporal):
@@ -175,7 +187,30 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
                 output = "output" if stage == len(later_stages) else f"stage{stage}_out"
                 source = downsample(stage, source, skip, output, temporal=True)
             else:
-                add(source, skip, "output")
+                source = add(source, skip, "output" if latent_channels is None else "stage3_out")
+    if latent_channels is not None:
+        width_channels = final_stage_channels
+        mid = residual("encoder.mid_block.resnets.0", "mid_res0", source, "mid_ingress", width_channels)
+        name = "encoder.mid_block.attentions.0"
+        norm = normalize(mid, "mid_attn_norm", f"{name}.norm.gamma", spatial_weight=True)
+        qkv = convolution(f"{name}.to_qkv", norm, "mid_qkv", width_channels * 3, (1, 1, 1), spatial_weight=True)
+        channels, t, height, width = shapes[mid]
+        positions = height * width
+        shapes["mid_attention"] = shapes[mid]
+        ops.append(operation("video_spatial_attention_bf16_checked", {"qkv": qkv}, "mid_attention",
+            {"C": channels, "T": t, "H": height, "W": width, "S": positions, "Q": channels * 3}, {
+                "input_elements": prod(shapes[qkv]), "output_elements": prod(shapes[mid]),
+                "positions": positions, "channels": channels, "frames": t,
+                "height": height, "width": width, "qkv_channels": channels * 3,
+            }))
+        projected = convolution(f"{name}.proj", "mid_attention", "mid_projected", width_channels,
+                                (1, 1, 1), spatial_weight=True)
+        source = add(mid, projected, "mid_residual")
+        source = residual("encoder.mid_block.resnets.1", "mid_res1", source, "mid_out", width_channels)
+        norm = normalize(source, "head_norm", "encoder.norm_out.gamma")
+        active = silu(norm, "head_silu")
+        moments = convolution("encoder.conv_out", active, "encoder_moments", 2 * latent_channels, (3, 3, 3))
+        convolution("quant_conv", moments, "output", 2 * latent_channels, (1, 1, 1))
 
     graph["activation_buffers"] = {name: {"shape": shape} for name, shape in shapes.items()}
     graph["activation_bindings"] = {name: name for name in shapes}

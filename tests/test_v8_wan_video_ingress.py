@@ -196,7 +196,7 @@ def test_release_wan_encoder_residuals(tmp_path, wan_vae_oracle):
     print(report, flush=True)
 
 
-def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, full_stack=False):
+def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, full_stack=False, latent_channels=None):
     import time
     from torch.nn import functional as F
 
@@ -207,7 +207,7 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
     final_channels = 4 * channels if full_stack else None
     graph, config, schema = build_circuit(frames, side, side, out_channels=channels, residual_blocks=2,
                                           spatial_downsample=True, second_stage_channels=2 * channels,
-                                          final_stage_channels=final_channels)
+                                          final_stage_channels=final_channels, latent_channels=latent_channels)
     run, arena, view, _ = compile_checked_weight_graph(folder, graph,
         {name: bits(val) for name, val in parameters.items()}, schema, source_config=config)
 
@@ -222,6 +222,8 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
 
     def convolution(x, name, *, stride=1, padding=(1, 1, 1, 1, 2, 0), exact=False):
         w, b = parameters[f"{name}.weight"], parameters[f"{name}.bias"]
+        if w.ndim == 4:
+            w = w.unsqueeze(2)
         if exact:
             x, w, b = x.double(), w.double(), b.double()
         return F.conv3d(F.pad(x[None], padding), w, b, stride=stride)[0].float().bfloat16()
@@ -242,6 +244,36 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
 
     grid = side // 2
     packed = video.reshape(3, frames, grid, 2, grid, 2).permute(0, 5, 3, 1, 2, 4).reshape(12, frames, grid, grid)
+    def normalize(x, gamma, *, exact):
+        if exact:
+            source = x.float().numpy()
+            magnitude = np.sqrt(np.sum(source.astype(np.float64)**2, axis=0, keepdims=True).astype(np.float32))
+            unit = torch.from_numpy(source / np.maximum(magnitude, np.float32(1e-12))).bfloat16()
+        else:
+            unit = F.normalize(x.float(), dim=0).bfloat16()
+        return (unit * x.size(0)**0.5) * gamma.reshape(x.size(0), 1, 1, 1)
+
+    def attention(qkv, *, exact):
+        _, t, h, w = qkv.shape
+        channels = qkv.size(0) // 3
+        q, k, v = qkv.reshape(3, channels, t, h * w).permute(0, 2, 3, 1)
+        if exact:
+            scale = np.float32(1) / np.sqrt(np.float32(channels))
+            scores = (q.double() @ k.double().transpose(-2, -1)).float() * float(scale)
+            probs = (scores - scores.amax(dim=-1, keepdim=True)).exp().double()
+            attended = (probs @ v.double() / probs.sum(dim=-1, keepdim=True)).float().bfloat16()
+        else:
+            attended = F.scaled_dot_product_attention(q[:, None], k[:, None], v[:, None])[:, 0]
+        return attended.permute(2, 0, 1).reshape(channels, t, h, w)
+
+    def residual(x, name, output_channels, *, exact):
+        identity = (x if x.size(0) == output_channels else
+                    convolution(x, f"{name}.conv_shortcut", padding=(0,) * 6, exact=exact))
+        for index in (1, 2):
+            gamma = parameters[f"{name}.norm{index}.gamma"]
+            x = convolution(F.silu(normalize(x, gamma, exact=exact)), f"{name}.conv{index}", exact=exact)
+        return x + identity
+
     def reference(*, exact):
         x = convolution(packed, "encoder.conv_in", exact=exact)
         for stage in range(4 if full_stack else 2):
@@ -249,20 +281,7 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
             skip = x
             output_channels = channels << min(stage, 2)
             for layer in (0, 1):
-                name = f"{prefix}.resnets.{layer}"
-                identity = (x if x.size(0) == output_channels else
-                            convolution(x, f"{name}.conv_shortcut", padding=(0,) * 6, exact=exact))
-                for index in (1, 2):
-                    gamma = parameters[f"{name}.norm{index}.gamma"]
-                    if exact:
-                        source = x.float().numpy()
-                        magnitude = np.sqrt(np.sum(source.astype(np.float64)**2, axis=0, keepdims=True).astype(np.float32))
-                        unit = torch.from_numpy(source / np.maximum(magnitude, np.float32(1e-12))).bfloat16()
-                    else:
-                        unit = F.normalize(x.float(), dim=0).bfloat16()
-                    activated = F.silu((unit * x.size(0)**0.5) * gamma)
-                    x = convolution(activated, f"{name}.conv{index}", exact=exact)
-                x = x + identity
+                x = residual(x, f"{prefix}.resnets.{layer}", output_channels, exact=exact)
             if stage == 3:
                 x = x + skip
                 continue
@@ -272,6 +291,16 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
                                        stride=(2, 1, 1), padding=(0,) * 6, exact=exact)
                 x = torch.cat((x[:, :1], filtered), dim=1)
             x = x + average(skip, min(stage + 1, 2), output_channels)
+        if latent_channels is not None:
+            x = residual(x, "encoder.mid_block.resnets.0", final_channels, exact=exact)
+            name = "encoder.mid_block.attentions.0"
+            norm = normalize(x, parameters[f"{name}.norm.gamma"], exact=exact)
+            qkv = convolution(norm, f"{name}.to_qkv", padding=(0,) * 6, exact=exact)
+            x = x + convolution(attention(qkv, exact=exact), f"{name}.proj", padding=(0,) * 6, exact=exact)
+            x = residual(x, "encoder.mid_block.resnets.1", final_channels, exact=exact)
+            norm = normalize(x, parameters["encoder.norm_out.gamma"], exact=exact)
+            moments = convolution(F.silu(norm), "encoder.conv_out", exact=exact)
+            x = convolution(moments, "quant_conv", padding=(0,) * 6, exact=exact)
         return x
 
     x = reference(exact=False)
@@ -287,6 +316,9 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
         equal_bits(selected[:, 1:], exact)
         assert torch.any(selected[:, 1:] != native("stage1_time_conv")[:, 1::2])
     equal_bits(native("stage1_averaged"), average(native("stage0_out"), 2, channels * 2))
+    if latent_channels is not None:
+        torch.testing.assert_close(native("mid_attention"), attention(native("mid_qkv"), exact=True),
+                                   atol=0.0005, rtol=0.008)
     native_output = native("output")
     error = float((native_output.float() - x.float()).abs().max())
     outside = int((~torch.isclose(native_output, x, atol=0.02, rtol=0.02)).sum())
@@ -297,7 +329,7 @@ def run_temporal_stage_case(folder, torch, parameters, channels, frames=5, *, fu
                    default_mismatches=outside, elements=native_output.numel(), ordered_max_abs=ordered_error),
               flush=True)
         torch.testing.assert_close(native_output, ordered, atol=0.002, rtol=0.008)
-    else:
+    if not full_stack or latent_channels is not None:
         torch.testing.assert_close(native_output, x, atol=0.02, rtol=0.02)
     original = native("output")
     view("video", np.uint16)[:, -1] = bits(torch.full((3, side, side), -0.75).bfloat16())
@@ -343,3 +375,22 @@ def test_release_wan_encoder_downstack(tmp_path, wan_vae_oracle):
     with safe_open(artifact, framework="pt", device="cpu") as weights:
         params = {name: weights.get_tensor(name) for name in schema}
     print(run_temporal_stage_case(tmp_path, torch, params, 160, full_stack=True), flush=True)
+
+
+def test_generated_wan_vae_encoder_moments(tmp_path):
+    torch = pytest.importorskip("torch")
+    generator = torch.Generator().manual_seed(851)
+    _, _, schema = build_circuit(5, 32, 32, out_channels=7, residual_blocks=2, spatial_downsample=True,
+                                  second_stage_channels=14, final_stage_channels=28, latent_channels=3)
+    weights = {name: (torch.randn(shape, generator=generator) * 0.08 + ("gamma" in name)).bfloat16()
+               for name, (shape, _) in schema.items()}
+    run_temporal_stage_case(tmp_path, torch, weights, 7, full_stack=True, latent_channels=3)
+
+
+def test_release_wan_vae_encoder_moments(tmp_path, wan_vae_oracle):
+    artifact, torch, safe_open = wan_vae_oracle
+    _, _, schema = build_circuit(5, 32, 32, residual_blocks=2, spatial_downsample=True, second_stage_channels=320,
+                                  final_stage_channels=640, latent_channels=48)
+    with safe_open(artifact, framework="pt", device="cpu") as weights:
+        params = {name: weights.get_tensor(name) for name in schema}
+    print(run_temporal_stage_case(tmp_path, torch, params, 160, full_stack=True, latent_channels=48), flush=True)
