@@ -1,11 +1,11 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>c1eaadde66c6764a3561f89bf813abb9ad9cd134f574f51d1f4f9dc661cd31e3</code>; provider maps: 670.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>209564a118be96ab715b4f09a661bb5d5ffec78f2e59f0560776d797186d4374</code>; provider maps: 671.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>392</td><td>348</td><td>29</td><td>44</td><td>5</td><td>353</td></tr>
-<tr><td>bf16-tagged</td><td>162</td><td>157</td><td>2</td><td>5</td><td>0</td><td>142</td></tr>
+<tr><td>bf16-tagged</td><td>163</td><td>158</td><td>2</td><td>5</td><td>0</td><td>143</td></tr>
 <tr><td>quantized</td><td>88</td><td>88</td><td>0</td><td>0</td><td>0</td><td>68</td></tr>
 <tr><td>unspecified</td><td>28</td><td>28</td><td>1</td><td>0</td><td>0</td><td>22</td></tr>
 </tbody></table>
@@ -81,6 +81,7 @@
 <tr><td>bf16-tagged</td><td>ple_gate_conv_inject</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>ple_ngram_embed</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>position_embeddings</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>prepend_weight_row_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>projection_bf16_train_backward</td><td>1</td><td>projection_bf16_train_backward</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>projection_bf16_train_bias_backward</td><td>1</td><td>projection_bf16_train_bias_backward</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>projection_bf16_train_bias_forward</td><td>1</td><td>—</td><td>—</td></tr>
@@ -416,7 +417,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 670 provider maps</summary>
+<details><summary>All 671 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_f32.json">version/v8/kernel_maps/adamw_update_f32.json</a></td><td>adamw_update_f32</td><td>optimizer</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adaptive_rmsnorm_rows_bf16_checked.json">version/v8/kernel_maps/adaptive_rmsnorm_rows_bf16_checked.json</a></td><td>adaptive_rmsnorm_rows_bf16_checked</td><td>adaptive_rmsnorm_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -897,6 +898,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/prefix_cross_entropy_checked_f32.json">version/v8/kernel_maps/prefix_cross_entropy_checked_f32.json</a></td><td>prefix_cross_entropy_checked_f32</td><td>grouped_cross_entropy_checked</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/prefix_pad_channel_rows_f32_checked.json">version/v8/kernel_maps/prefix_pad_channel_rows_f32_checked.json</a></td><td>prefix_pad_channel_rows_f32_checked</td><td>layout_transform</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/prefix_softmax_rows_checked_f32.json">version/v8/kernel_maps/prefix_softmax_rows_checked_f32.json</a></td><td>prefix_softmax_rows_checked_f32</td><td>prefix_softmax_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/prepend_weight_row_bf16_checked.json">version/v8/kernel_maps/prepend_weight_row_bf16_checked.json</a></td><td>prepend_weight_row_bf16_checked</td><td>prepend_weight_row_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/projection_bf16_train_backward.json">version/v8/kernel_maps/projection_bf16_train_backward.json</a></td><td>projection_bf16_train_backward</td><td>projection_bf16_train_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/projection_bf16_train_bias_backward.json">version/v8/kernel_maps/projection_bf16_train_bias_backward.json</a></td><td>projection_bf16_train_bias_backward</td><td>projection_bf16_train_bias_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/projection_bf16_train_bias_forward.json">version/v8/kernel_maps/projection_bf16_train_bias_forward.json</a></td><td>projection_bf16_train_bias_forward</td><td>projection_bf16_train_bias_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>

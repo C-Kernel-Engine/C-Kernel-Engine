@@ -18,6 +18,23 @@ static int overlaps(const void *a, size_t abytes, const void *b, size_t bbytes)
            (uintptr_t)b < (uintptr_t)a + abytes;
 }
 
+int ck_prepend_weight_row_bf16_checked(const uint16_t *input, const uint16_t *row,
+                                       uint16_t *out, size_t input_elements,
+                                       size_t row_elements, size_t output_elements)
+{
+    if (!row_elements || !input_elements || input_elements % row_elements ||
+        input_elements > SIZE_MAX - row_elements ||
+        output_elements != input_elements + row_elements ||
+        !valid_span(input, input_elements, 2) || !valid_span(row, row_elements, 2) ||
+        !valid_span(out, output_elements, 2) ||
+        overlaps(out, output_elements * 2, input, input_elements * 2) ||
+        overlaps(out, output_elements * 2, row, row_elements * 2))
+        return -2;
+    memcpy(out, row, row_elements * 2);
+    memcpy(out + row_elements, input, input_elements * 2);
+    return 0;
+}
+
 static int binary_bf16(const uint16_t *left, const uint16_t *right, size_t rhs_count,
                        uint16_t *out, uint16_t *stage, size_t n, int multiply)
 {
