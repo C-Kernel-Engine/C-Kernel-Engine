@@ -445,15 +445,27 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--template", type=Path, help="v8 template JSON to audit for explicit circuit edges")
     ap.add_argument("--require-explicit-template-edges", action="store_true", help="fail if critical template op inputs rely on implicit defaults")
+    ap.add_argument("--expected-bindings", type=Path, help="independently reviewed port bindings for a checked-entry template")
     ap.add_argument("--ir1", type=Path, help="ir1_*.json artifact")
     ap.add_argument("--lowered", type=Path, help="lowered_*.json artifact")
     ap.add_argument("--c-source", type=Path, help="generated model_v8.c artifact")
     ap.add_argument("--json-out", type=Path)
     args = ap.parse_args()
+    if args.expected_bindings and not args.template:
+        ap.error("--expected-bindings requires --template")
     errors: list[str] = []
     checks: dict[str, Any] = {}
     if args.template:
-        template_report = audit_template_explicit_edges(_load_json(args.template))
+        template = _load_json(args.template)
+        if args.expected_bindings:
+            from audit_checked_entry_v8 import check_declared_bindings
+            try:
+                check_declared_bindings(template, _load_json(args.expected_bindings))
+                checks["reviewed_bindings"] = "pass"
+            except ValueError as exc:
+                checks["reviewed_bindings"] = "fail"
+                errors.append(str(exc))
+        template_report = audit_template_explicit_edges(template)
         checks["template_explicit_edges"] = template_report
         if args.require_explicit_template_edges and template_report["missing_count"]:
             errors.extend([f"template missing explicit input edge: {item}" for item in template_report["missing"]])

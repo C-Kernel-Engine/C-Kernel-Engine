@@ -239,6 +239,19 @@
   to verify that the comparison detects it. For a new family, retain a run of its own generated entry
   and compare its outputs with the pinned reference.</p>
 
+  <h3 id="circuit-port-verification">Verify named circuit ports before lowering</h3>
+  <p>For a checked native entry, record the independently expected operation IDs, input and output slots,
+  and weight roles for the boundary under review. The two examples in <code>tests/fixtures/v8/*_bindings.json</code>
+  cover Inkling attention projections and the Unlimited-OCR bridge. Keep these expectations independent of the builder.
+  A Q/K swap can preserve shapes and tensor counts while changing the result.</p>
+  <pre>python3 version/v8/scripts/audit_template_circuit_v8.py --template circuit.json \
+    --expected-bindings tests/fixtures/v8/unlimited_ocr_bridge_bindings.json</pre>
+  <p>The reverse-native PR and nightly checks exercise these declared roles and a BF16 rounding boundary.
+  The audio contract suite separately probes ordinary Whisper FP32 decode in a two-layer fixture. It extracts
+  the actual store and attention arguments from generated C and checks the K/V plane addresses and position
+  arguments at each legal position. These checks cover the named ports and fixture geometry. Use numerical
+  replay and a task test for full model acceptance.</p>
+
   <h2 id="example">2. Choose the example and inventory operations first</h2>
   <p>The tutorial spine is <strong>Qwen2 0.5B Instruct</strong> (<code>hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf</code>) through the current compiler: 24 layers, embed dim 896, 14 query heads with 2 KV heads (GQA), head dim 64, RoPE theta 1000000, SwiGLU MLP with intermediate size 4864, RMSNorm, tied embeddings, per-tensor mixed quantization (Q5_0 / Q8_0 / Q4_K / Q6_K / F32 across 290 tensors). It exercises the real path: circuit <code>version/v8/circuits/qwen2.json</code>, map-owned call ABIs, the region memory planner, generated C, and the native CLI.</p>
   <p>For a new model, your first deliverable is an <strong>operation inventory</strong>, not a <code>.c</code> file. Identify from the model card, config, and tensor list:</p>
