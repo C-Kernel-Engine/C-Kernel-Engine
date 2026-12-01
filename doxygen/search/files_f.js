@@ -21,6 +21,7 @@ var searchData=
   ['rope_5fpairwise_5frows_5fchecked_2ec_18',['rope_pairwise_rows_checked.c',['../rope__pairwise__rows__checked_8c.html',1,'']]],
   ['routed_5fgeglu_5fbf16_5fchecked_2ec_19',['routed_geglu_bf16_checked.c',['../routed__geglu__bf16__checked_8c.html',1,'']]],
   ['routed_5fsoftcapped_5fexperts_5fchecked_2ec_20',['routed_softcapped_experts_checked.c',['../routed__softcapped__experts__checked_8c.html',1,'']]],
-  ['runtime_5fextent_2ec_21',['runtime_extent.c',['../runtime__extent_8c.html',1,'']]],
-  ['rwkv7_5fdecode_2ec_22',['rwkv7_decode.c',['../rwkv7__decode_8c.html',1,'']]]
+  ['row_5fprefix_5ff32_5fchecked_2ec_21',['row_prefix_f32_checked.c',['../row__prefix__f32__checked_8c.html',1,'']]],
+  ['runtime_5fextent_2ec_22',['runtime_extent.c',['../runtime__extent_8c.html',1,'']]],
+  ['rwkv7_5fdecode_2ec_23',['rwkv7_decode.c',['../rwkv7__decode_8c.html',1,'']]]
 ];

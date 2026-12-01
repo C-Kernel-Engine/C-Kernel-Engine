@@ -175,6 +175,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "rope_pairwise_rows_checked.c", "rope__pairwise__rows__checked_8c.html", "rope__pairwise__rows__checked_8c" ],
     [ "routed_geglu_bf16_checked.c", "routed__geglu__bf16__checked_8c.html", "routed__geglu__bf16__checked_8c" ],
     [ "routed_softcapped_experts_checked.c", "routed__softcapped__experts__checked_8c.html", "routed__softcapped__experts__checked_8c" ],
+    [ "row_prefix_f32_checked.c", "row__prefix__f32__checked_8c.html", "row__prefix__f32__checked_8c" ],
     [ "runtime_extent.c", "runtime__extent_8c.html", "runtime__extent_8c" ],
     [ "rwkv7_decode.c", "rwkv7__decode_8c.html", "rwkv7__decode_8c" ],
     [ "select_next_id_checked.c", "select__next__id__checked_8c.html", "select__next__id__checked_8c" ],
