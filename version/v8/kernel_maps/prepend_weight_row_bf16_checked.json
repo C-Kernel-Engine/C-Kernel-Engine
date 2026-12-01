@@ -1,0 +1,44 @@
+{
+  "id": "prepend_weight_row_bf16_checked",
+  "op": "prepend_weight_row_bf16_checked",
+  "operation_interface": "tensor.prepend_weight_row.bf16.checked.v1",
+  "variant": "contiguous_exact_copy",
+  "quant": {"weight": "bf16", "activation": "bf16", "output": "bf16"},
+  "inputs": [
+    {"name": "input", "dtype": "bf16", "shape": ["R", "D"], "layout": "contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"}
+  ],
+  "weights": [
+    {"name": "row", "dtype": "bf16", "shape": ["D"], "layout": "contiguous", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "required"}
+  ],
+  "outputs": [
+    {"name": "out", "dtype": "bf16", "shape": ["O", "D"], "layout": "contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}
+  ],
+  "dims": ["R", "O", "D"],
+  "modes": {"inference": true, "training": false, "backward": false},
+  "impl": {
+    "function": "ck_prepend_weight_row_bf16_checked",
+    "sources": ["src/kernels/bf16_checked_tensor_ops.c"],
+    "c_declaration": "int ck_prepend_weight_row_bf16_checked(const uint16_t *input, const uint16_t *row, uint16_t *out, size_t input_elements, size_t row_elements, size_t output_elements);"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {"name": "input", "source": "activation:input", "cast": "const uint16_t*", "ports": ["input:input"]},
+      {"name": "row", "source": "weight:row", "cast": "const uint16_t*", "ports": ["weight:row"]},
+      {"name": "out", "source": "output:out", "cast": "uint16_t*", "ports": ["output:out"]},
+      {"name": "input_elements", "source": "runtime:input_elements", "value_type": "size_t"},
+      {"name": "row_elements", "source": "runtime:row_elements", "value_type": "size_t"},
+      {"name": "output_elements", "source": "runtime:output_elements", "value_type": "size_t"}
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {"D": "row_elements"},
+    "buffer_spans": [
+      {"pointer": "input", "elements": "input_elements", "rows": 1, "width": "input_elements", "element_bytes": 2, "storage_dtype": "bf16"},
+      {"pointer": "row", "elements": "row_elements", "rows": 1, "width": "row_elements", "element_bytes": 2, "storage_dtype": "bf16"},
+      {"pointer": "out", "elements": "output_elements", "rows": 1, "width": "output_elements", "element_bytes": 2, "storage_dtype": "bf16"}
+    ]
+  },
+  "tests": {"unit": ["tests/test_v8_unlimited_ocr_clip.py"]},
+  "notes": "Copy an immutable BF16 row before a contiguous BF16 input matrix. The output extent is exactly one row larger. Copy bits without numerical interpretation. Reject invalid spans and aliasing before writing."
+}
