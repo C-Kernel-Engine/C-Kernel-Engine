@@ -1,0 +1,140 @@
+"""Check the compiler-owned camera-to-GEN edge in a single call."""
+
+import numpy as np
+
+from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as build_velocity
+from version.v8.scripts.build_cosmos_camera_observation_v8 import build_circuit as build_camera
+from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_circuit
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+
+def test_camera_conditions_the_native_joint_policy_step(tmp_path):
+    geometry = dict(heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3, axis_pairs=(1, 1), action_width=7, banks=3)
+    model_width = 18
+    combined = build_circuit(
+        2, 5, 3, height=16, width=16, model_width=model_width, base_channels=7, latent_channels=3, **geometry,
+    )
+    camera = build_camera(1, 16, 16, model_width=model_width, base_channels=7, latent_channels=3)
+    joint = build_velocity(2, 5, width=model_width, vision=(1, 3, 12), **geometry)
+    rng = np.random.default_rng(68)
+
+    def bf16(values):
+        bits = values.astype(np.float32).view(np.uint32)
+        return ((bits + 0x7fff + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
+
+    weights = {
+        name: (bf16(rng.normal(0, 0.10, shape) + ("gamma" in name or name.endswith("norm.weight")))
+               if dtype == "BF16" else np.linspace(1.0, 0.001, num=shape[0], dtype=np.float32))
+        for name, (shape, dtype) in combined[2].items()
+    }
+    weights["camera.latents_inv_std"] = bf16(np.array([0.8, 1.1, 1.5]))
+
+    def compile_graph(name, declaration):
+        graph, config, schema = declaration
+        folder = tmp_path / name
+        folder.mkdir()
+        run, arena, view, _ = compile_checked_weight_graph(
+            folder, graph, {key: weights[key] for key in schema}, schema, source_config=config,
+        )
+        return lambda: run(arena, len(arena)), view
+
+    run_combo, combo = compile_graph("combined", combined)
+    run_camera, camera_view = compile_graph("camera", camera)
+    run_joint, joint_view = compile_graph("joint", joint)
+
+    for name in ("noisy_vision_patches", "vision_timestep", "actions", "timestep_embedding",
+                 "layer_0.prefix_key", "layer_0.prefix_value", "layer_1.prefix_key", "layer_1.prefix_value"):
+        value = bf16(rng.normal(0, 0.1, combo(name, np.uint16).shape))
+        combo(name, np.uint16)[:] = joint_view(name, np.uint16)[:] = value
+    for name, value in (
+        ("domains", np.arange(5) % 3),
+        ("positions", np.arange(27).reshape(9, 3)),
+        ("ranges", [0, 12, 12, 12]),
+    ):
+        combo(name, np.int32)[:] = joint_view(name, np.int32)[:] = value
+
+    previous, first = None, None
+    for request, amplitude in enumerate((0.7, -0.7, 0.7)):
+        pixels = bf16(amplitude * np.linspace(-1, 1, 3 * 16 * 16).reshape(3, 1, 16, 16))
+        combo("camera.video", np.uint16)[:] = camera_view("video", np.uint16)[:] = pixels
+        assert run_combo() == run_camera() == 0
+        joint_view("clean_vision", np.uint16)[:] = camera_view("vision_prefix", np.uint16)
+        assert run_joint() == 0
+        if previous is not None:
+            assert any(np.any(combo(name, np.uint16) != previous[name])
+                       for name in ("vision_velocity", "velocity"))
+        previous = {name: combo(name, np.uint16).copy() for name in ("vision_velocity", "velocity")}
+        for name, actual in previous.items():
+            np.testing.assert_array_equal(actual, joint_view(name, np.uint16))
+        if request == 0:
+            first = previous
+        if request == 2:
+            for name, expected in first.items():
+                np.testing.assert_array_equal(previous[name], expected)
+    combo("camera.video", np.uint16)[0, 0, 0, 0] = 0x7FC1
+    assert run_combo() == -3
+    for name, expected in previous.items():
+        np.testing.assert_array_equal(combo(name, np.uint16), expected)
+
+
+def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
+    from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_policy_loop
+    from version.v8.scripts.build_cosmos_native_timestep_v8 import (
+        PUBLISHED_TIMESTEP_WEIGHTS, timestep_artifact,
+    )
+
+    geometry = dict(heads=4, kv_heads=2, dim=6, inner=19, axis_pairs=(1, 1), action_width=7, banks=3, frequencies=8)
+    graph, config, schema, times = build_policy_loop(
+        2, 5, 3, 4, 5.0, observation_rows=3, vocabulary=20,
+        height=16, width=16, model_width=18, base_channels=7, latent_channels=3, **geometry,
+    )
+    rng = np.random.default_rng(771)
+
+    def bf16(values):
+        bits = values.astype(np.float32).view(np.uint32)
+        return ((bits + 0x7fff + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
+
+    weights = {name: bf16(rng.normal(0, 0.15, shape) + ("gamma" in name or name.endswith("norm.weight")))
+               for name, (shape, dtype) in schema.items() if dtype == "BF16"}
+    weights["camera.latents_inv_std"] = bf16(np.array([0.8, 1.1, 1.5]))
+    weights["inv_freq"] = np.linspace(1.0, 0.001, 3, dtype=np.float32)
+    weights.update(timestep_artifact(times, 8, {
+        name: rng.normal(0, 0.1, schema[name][0]).astype(np.float32) for name in PUBLISHED_TIMESTEP_WEIGHTS
+    }))
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, weights, schema, source_config=config)
+    pixels = bf16(rng.normal(0, 0.2, (3, 1, 16, 16)))
+    text_ids = [1, 3, 6]
+    for name, value in (
+        ("domains", np.arange(5) % 3),
+        ("positions", np.arange(27).reshape(9, 3)),
+        ("ranges", [0, 12, 12, 12]),
+        ("und.positions", np.arange(9).reshape(3, 3)),
+        ("und.ranges", [0, 3, 3, 3]),
+        ("und.token_ids", text_ids),
+    ):
+        view(name, np.int32)[:] = value
+    view("camera.video", np.uint16)[:] = pixels
+    for name in ("initial", "vision.initial"):
+        buf = view(name, np.float32)
+        buf[:] = rng.normal(0, 0.15, buf.shape)
+    ends = ("step_3_next_latent", "vision.step_3_next_latent")
+    assert run(arena, len(arena)) == 0
+    before = {name: view(name).copy() for name in ends}
+    for stem in ("", "vision."):
+        assert np.any(view(stem + "step_0_velocity") != view(stem + "step_3_velocity"))
+    for name, value, original, dtype in (
+        ("camera.video", bf16(rng.normal(0, 0.3, pixels.shape)), pixels, np.uint16),
+        ("und.token_ids", [10, 4, 16], text_ids, np.int32),
+    ):
+        view(name, dtype)[:] = value
+        assert run(arena, len(arena)) == 0
+        for result in ends:
+            assert np.any(view(result) != before[result])
+        view(name, dtype)[:] = original
+        assert run(arena, len(arena)) == 0
+        for result in ends:
+            np.testing.assert_array_equal(view(result), before[result])
+    view("camera.video", np.uint16)[0, 0, 0, 0] = 0x7FC1
+    assert run(arena, len(arena)) == -3
+    for result in ends:
+        np.testing.assert_array_equal(view(result), before[result])
