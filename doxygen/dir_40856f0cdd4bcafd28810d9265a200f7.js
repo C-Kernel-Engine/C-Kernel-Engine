@@ -133,6 +133,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "layout_kernels.c", "layout__kernels_8c.html", "layout__kernels_8c" ],
     [ "linear_rows_bf16_checked.c", "linear__rows__bf16__checked_8c.html", "linear__rows__bf16__checked_8c" ],
     [ "linear_rows_bf16_interleaved64_checked.c", "linear__rows__bf16__interleaved64__checked_8c.html", "linear__rows__bf16__interleaved64__checked_8c" ],
+    [ "linear_rows_bias_bf16_avx2_panel_checked.c", "linear__rows__bias__bf16__avx2__panel__checked_8c.html", "linear__rows__bias__bf16__avx2__panel__checked_8c" ],
     [ "linear_rows_checked.c", "linear__rows__checked_8c.html", "linear__rows__checked_8c" ],
     [ "linear_rows_packed_k_checked.c", "linear__rows__packed__k__checked_8c.html", "linear__rows__packed__k__checked_8c" ],
     [ "linear_rows_q8_0_checked.c", "linear__rows__q8__0__checked_8c.html", "linear__rows__q8__0__checked_8c" ],

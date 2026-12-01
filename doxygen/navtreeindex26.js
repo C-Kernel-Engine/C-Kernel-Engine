@@ -1,5 +1,8 @@
 var NAVTREEINDEX26 =
 {
+"structPCIeDevice.html#afc1f0a1bb21313d965608d9dac1f2ab4":[1,0,101,8],
+"structPCIeDevice.html#afc8e2ec8cb06bb20fd879836155ad92a":[1,0,101,0],
+"structPCIeTopology.html":[1,0,102],
 "structPCIeTopology.html#a1bee054acd7b3485af38b94205bfd15a":[1,0,102,3],
 "structPCIeTopology.html#a609de1883e5729bd1a9e658ef6f062fe":[1,0,102,1],
 "structPCIeTopology.html#a63e90e092c8c9aa11e8d664fa2a21afd":[1,0,102,2],
@@ -246,8 +249,5 @@ var NAVTREEINDEX26 =
 "structck__diffusion__cache__plane.html#a22d8b5a06aee7103535ba8f36eeb8627":[1,0,23,0],
 "structck__diffusion__cache__plane.html#a790e2c35c02e7ce80408658340aea211":[1,0,23,2],
 "structck__diffusion__cache__plane.html#aa2b6e82f9c639ecbe9a8458ff90dd950":[1,0,23,1],
-"structck__diffusion__clean__entry.html":[1,0,24],
-"structck__diffusion__clean__entry.html#ad8c3ba45ab5513629425d497b38a9cbf":[1,0,24,1],
-"structck__diffusion__clean__entry.html#adcb7e03ac32c866ad38d84915f26238d":[1,0,24,0],
-"structck__diffusion__clean__entry.html#add80cdf2bd525f4ba1e85eed6e16e948":[1,0,24,3]
+"structck__diffusion__clean__entry.html":[1,0,24]
 };
