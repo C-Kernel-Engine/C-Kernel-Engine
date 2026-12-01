@@ -31,13 +31,13 @@ def timestep_artifact(timesteps, frequencies, learned_weights):
     }
 
 
-def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, **geometry):
+def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, **geometry):
     if type(frequencies) is not int or not 1 <= frequencies <= 2048:
         raise ValueError("invalid number of timestep frequencies")
     if not math.isfinite(timestep_scale) or timestep_scale <= 0:
         raise ValueError("invalid timestep scale")
     sigmas, timesteps = fixed_schedule(steps, shift)
-    graph, config, schema = action_loop(layers, rows, sigmas, **geometry)
+    graph, config, schema = action_loop(layers, rows, sigmas, vision=vision, **geometry)
     width = config["embed_dim"]
     schema["time_embedder.frequencies"] = ([frequencies], "F32")
     for layer, inp in ((1, 2 * frequencies), (2, width)):
@@ -101,18 +101,23 @@ def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale
             "params": {"N": width, "call_constants": {"count": width}},
         }
         index = next(i for i, op in enumerate(ops) if op["id"] == scope + "conditioned_actions")
-        add = ops[index]
-        add.update(op="broadcast_add_rows_bf16_checked", kernel="broadcast_add_rows_bf16_checked")
-        add["graph_slots"]["inputs"] = {"input": scope + "action_embedding", "bias": narrowed}
-        add["params"] = {"N": rows * width, "D": width, "call_constants": {
-            "elements": rows * width, "bias_elements": width,
-        }}
+        targets = [("conditioned_actions", "action_embedding", rows)]
+        if vision is not None:
+            targets.append(("conditioned_vision", "noisy_vision", vision[1]))
+            del buffers[scope + "vision_timestep"], dtypes[scope + "vision_timestep"]
+        for name, source, target_rows in targets:
+            add = next(op for op in ops[index:] if op["id"] == scope + name)
+            add.update(op="broadcast_add_rows_bf16_checked", kernel="broadcast_add_rows_bf16_checked")
+            add["graph_slots"]["inputs"] = {"input": scope + source, "bias": narrowed}
+            add["params"] = {"N": target_rows * width, "D": width, "call_constants": {
+                "elements": target_rows * width, "bias_elements": width,
+            }}
         ops[index:index] = [
             sine_op, concat,
             linear(projected, feature, projected, 2 * frequencies, width, 1, "time_embedder.linear_1"),
             silu, linear(embedding, activated, embedding, width, width, 1, "time_embedder.linear_2"), cast,
         ]
-    graph["name"] = "cosmos_action_loop_native_timestep"
-    graph["native_entry"]["function"] = "ck_cosmos_action_loop_native_timestep"
+    graph["name"] = f"{graph['name']}_native_timestep"
+    graph["native_entry"]["function"] = "ck_" + graph["name"]
     graph["activation_bindings"] = {name: name for name in buffers}
     return graph, config, schema, timesteps
