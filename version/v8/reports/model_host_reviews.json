@@ -248,6 +248,22 @@
       "stage": "Generated C encodes normalized BF16 camera frames, selects clean VAE mean frames, normalizes and projects them to Cosmos vision rows.",
       "next": "Bind the clean observation rows and per-step noisy vision rows into joint GEN execution with action rows.",
       "source_sha256": "4564561e28c444db909637c2d70bd63f09ae967f3e1298c6f46a4d30770cdf95"
+    },
+    {
+      "path": "version/v8/scripts/build_cosmos_camera_policy_step_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "Generated C binds camera encoding directly to one joint GEN velocity evaluation.",
+      "next": "Reproduce the released guidance, preprocessing and action output contract. Verify full numerical parity and latency.",
+      "source_sha256": "2f107964b8354fa534fb0756fe8602bcc7dbbeb199b2b65578f931ebf91f8dda"
+    },
+    {
+      "path": "version/v8/scripts/build_cosmos_camera_policy_step_v8.py",
+      "symbol": "build_policy_loop",
+      "kind": "Native delegation",
+      "stage": "Generated C combines camera encoding, token-indexed UND and joint vision/action sampling. The caller supplies initial noise, positions and masks.",
+      "next": "Reproduce the released guidance, preprocessing and action output contract. Verify full numerical parity and latency.",
+      "source_sha256": "0e6b4b0de2b849aa8b6116825a28a4379be8d2e91414f1e6d7ef6963e33735c7"
     }
   ],
   "Flow UniPC": [
