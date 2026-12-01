@@ -1,0 +1,196 @@
+{
+  "id": "frame_token_grid_bf16_checked",
+  "op": "frame_token_grid_bf16_checked",
+  "operation_interface": "vision.frame_token_grid.bf16.checked.v1",
+  "variant": "append_newline_per_row_and_final_separator",
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "grid",
+      "dtype": "bf16",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "newline",
+      "dtype": "bf16",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "separator",
+      "dtype": "bf16",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "bf16",
+      "shape": [
+        "O",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "R",
+    "O",
+    "D"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_frame_token_grid_bf16_checked",
+    "sources": [
+      "src/kernels/frame_token_grid_bf16_checked.c"
+    ],
+    "c_declaration": "int ck_frame_token_grid_bf16_checked(const uint16_t *grid, const uint16_t *newline, const uint16_t *separator, uint16_t *out, size_t input_elements, size_t output_elements, size_t height, size_t width, size_t channels);"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grid",
+        "source": "activation:grid",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:grid"
+        ]
+      },
+      {
+        "name": "newline",
+        "source": "weight:newline",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:newline"
+        ]
+      },
+      {
+        "name": "separator",
+        "source": "weight:separator",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:separator"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "height",
+        "source": "runtime:height",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "D": "channels"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "grid",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16",
+        "exact_elements_product": [
+          "height",
+          "width",
+          "channels"
+        ]
+      },
+      {
+        "pointer": "newline",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "separator",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "out",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_unlimited_ocr_bridge.py"
+    ]
+  },
+  "notes": "Exact BF16 copies in raster order; append learned newline after each spatial row, then the learned view separator. Requires disjoint writable output."
+}
