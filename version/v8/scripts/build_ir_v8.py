@@ -5562,6 +5562,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "indexed_affine_bf16_checked": "indexed_affine_bf16_checked",
     "indexed_residual_bf16_checked": "indexed_residual_bf16_checked",
     "widen_bf16_checked": "widen_bf16_checked",
+    "standardize_vector_f32_checked": "standardize_vector_f32_checked",
     "slice_bf16_checked": "slice_bf16_checked",
     "prepend_weight_row_bf16_checked": "prepend_weight_row_bf16_checked",
     "routed_geglu_bf16_checked": "routed_geglu_bf16_checked",
