@@ -7014,6 +7014,7 @@ test-kernel-maps:
 		tests/test_v8_sam_full_stack.py \
 		tests/test_v8_unlimited_ocr_clip.py \
 		tests/test_v8_unlimited_ocr_dense_prefill.py \
+		tests/test_v8_unlimited_ocr_routed_prefill.py \
 		tests/test_v8_packed_question_layout.py \
 		tests/test_v8_bison_backbone_ingress.py \
 		tests/test_v8_bison_generated_layer.py \

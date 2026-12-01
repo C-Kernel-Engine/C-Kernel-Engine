@@ -79,7 +79,7 @@ def released_weights(root):
     return result
 
 
-def oracle_block(torch, hidden, weights, positions):
+def oracle_block(torch, hidden, weights, positions, *, ffn=None):
     # Source: publisher DeepseekV2DecoderLayer and SlidingWindowLlamaAttention.
     def bf(value):
         return torch.from_numpy(value).view(torch.bfloat16)
@@ -107,6 +107,8 @@ def oracle_block(torch, hidden, weights, positions):
     context = (probs @ v).transpose(0,1).reshape(-1,1280)
     residual = hidden+project(context,"self_attn.o_proj")
     x = norm(residual,"post_attention_layernorm")
+    if ffn is not None:
+        return residual+ffn(x),cosine,sine
     gate = torch.nn.functional.silu(project(x,"mlp.gate_proj"))
     out = residual+project(gate*project(x,"mlp.up_proj"),"mlp.down_proj")
     return out,cosine,sine

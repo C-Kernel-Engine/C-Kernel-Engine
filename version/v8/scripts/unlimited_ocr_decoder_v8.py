@@ -1,9 +1,22 @@
-"""Bounded Unlimited-OCR dense prefill block; no decode cache or MoE."""
+"""Bounded Unlimited-OCR prefill blocks; no decode cache."""
 
+from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
 
 
 def unlimited_ocr_dense_prefill_circuit(rows, width=1280, heads=10, inner=6848):
+    return _prefill_block(rows,width,heads,inner)
+
+
+def unlimited_ocr_routed_prefill_circuit(rows, width=1280, heads=10, inner=896,
+                                        experts=64, top_k=6, shared=2):
+    if (any(type(n) is not int or n < 1 for n in (experts,top_k,shared))
+            or experts > 64 or top_k > experts or shared > 2):
+        raise ValueError("unsupported routed prefill geometry")
+    return _prefill_block(rows,width,heads,inner,(experts,top_k,shared))
+
+
+def _prefill_block(rows, width, heads, inner, routing=None):
     if (any(type(n) is not int or n < 1 for n in (rows, width, heads, inner))
             or rows > 512 or width > 1280 or heads > 32 or inner > 6848
             or width % heads or (width // heads) % 2):
@@ -57,18 +70,50 @@ def unlimited_ocr_dense_prefill_circuit(rows, width=1280, heads=10, inner=6848):
     projected = project("attn_projected",context,width,width,"self_attn.o_proj")
     residual = add("post_attention",hidden,projected)
     normalized = norm("post_attention_layernorm",residual)
-    gate = project("gate",normalized,width,inner,"mlp.gate_proj")
-    up = project("up",normalized,width,inner,"mlp.up_proj")
-    gated = emit("swiglu_bf16_checked","gated",{"gate": gate,"up": up},
-                 {"N": rows*inner},{"elements": rows*inner},cols=inner)
-    down = project("down",gated,inner,width,"mlp.down_proj")
+    def mlp(stem, size):
+        gate = project("gate",normalized,width,size,stem+".gate_proj")
+        up = project("up",normalized,width,size,stem+".up_proj")
+        gated = emit("swiglu_bf16_checked","gated",{"gate": gate,"up": up},
+                     {"N": rows*size},{"elements": rows*size},cols=size)
+        return project("down",gated,size,width,stem+".down_proj")
+
+    name = "unlimited_ocr_dense_prefill"
+    if routing:
+        name = "unlimited_ocr_routed_prefill"
+        experts, top_k, shared = routing
+        logits_in = emit("widen_bf16_checked","router_input",{"input": normalized},
+                         {"N": elements},{"elements": elements})
+        shapes.update(router_logits=[rows,experts], ids=[rows,top_k], scores=[rows,top_k],
+                      routed=[rows,width], routes=[rows,top_k,width])
+        logits = linear("router_logits",logits_in,"router_logits",width,experts,rows,"mlp.gate")
+        logits.update(op="linear_rows_checked_no_bias",kernel="linear_rows_checked_no_bias_f32")
+        del logits["weight_refs"]["bias"]
+        del logits["params"]["call_constants"]["linear_bias_elements"]
+        ops.append(logits)
+        kind = "full_softmax_topk_unrenormalized_f32_checked"
+        ops.append(_op(kind,"route",{"logits": "router_logits"},{"ids": "ids","scores": "scores"},
+                       {"R": rows,"E": experts,"K": top_k},
+                       {"rows": rows,"experts": experts,"top_k": top_k,
+                        "logits_elements": rows*experts,"route_elements": rows*top_k}))
+        kind = "routed_swiglu_fp32_route_sum_bf16_checked"
+        ops.append(_op(kind,"routed_experts",{"input": normalized,"ids": "ids","scores": "scores"},
+                       {"out": "routed","routes": "routes"},
+                       {"R": rows,"E": experts,"K": top_k,"H": width,"I": inner},
+                       {"rows": rows,"experts": experts,"top_k": top_k,"width": width,"inner": inner,
+                        "hidden_elements": elements,"selected_elements": rows*top_k,
+                        "route_elements": rows*top_k*width,"gate_elements": experts*2*inner*width,
+                        "down_elements": experts*width*inner},
+                       gate_up="mlp.experts.gate_up",down="mlp.experts.down"))
+        down = add("ffn","routed",mlp("mlp.shared_experts",inner*shared))
+    else:
+        down = mlp("mlp",inner)
     add("output",residual,down)
     return {
-        "version": 3, "name": "unlimited_ocr_dense_prefill", "family": "bounded_graph",
+        "version": 3, "name": name, "family": "bounded_graph",
         "checked_native_entry": True, "contract": {"runtime_invariants": {"inference_only": True}},
         "activation_buffers": {name: {"shape": shape} for name,shape in shapes.items()},
         "activation_bindings": {name: name for name in shapes},
-        "native_entry": {"function": "ck_unlimited_ocr_dense_prefill",
+        "native_entry": {"function": "ck_"+name,
                          "params": [{"c_type": "uint8_t *","name": "arena"},
                                     {"c_type": "size_t","name": "arena_bytes"}],
                          "arena": {"pointer": "arena","bytes": "arena_bytes"}},

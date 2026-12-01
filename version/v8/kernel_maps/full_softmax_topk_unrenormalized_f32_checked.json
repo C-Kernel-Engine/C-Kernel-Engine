@@ -1,0 +1,195 @@
+{
+  "id": "full_softmax_topk_unrenormalized_f32_checked",
+  "op": "full_softmax_topk_unrenormalized_f32_checked",
+  "operation_interface": "moe.full_softmax_topk.unrenormalized.fp32.checked.v1",
+  "variant": "stable_scalar",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "dims": [
+    "R",
+    "E",
+    "K"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "inputs": [
+    {
+      "name": "logits",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "E"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "ids",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "output",
+      "consumption": "required"
+    },
+    {
+      "name": "scores",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "output",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "work",
+      "dtype": "fp32",
+      "size_bytes": "4*E",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "impl": {
+    "function": "ck_full_softmax_topk_unrenormalized_f32_checked",
+    "sources": [
+      "src/kernels/routed_geglu_bf16_checked.c",
+      "src/kernels/bf16_checked_tensor_ops.c",
+      "src/kernels/linear_rows_bf16_checked.c",
+      "src/kernels/gelu_kernels.c"
+    ],
+    "c_declaration": "int ck_full_softmax_topk_unrenormalized_f32_checked(const float *logits, int32_t *ids, float *scores, float *work, size_t rows, size_t experts, size_t top_k, size_t logits_elements, size_t route_elements);"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "source": "activation:logits",
+        "cast": "const float*",
+        "ports": [
+          "input:logits"
+        ]
+      },
+      {
+        "name": "ids",
+        "source": "output:ids",
+        "cast": "int32_t*",
+        "ports": [
+          "output:ids"
+        ]
+      },
+      {
+        "name": "scores",
+        "source": "output:scores",
+        "cast": "float*",
+        "ports": [
+          "output:scores"
+        ]
+      },
+      {
+        "name": "work",
+        "source": "scratch:work",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "experts",
+        "source": "runtime:experts",
+        "value_type": "size_t"
+      },
+      {
+        "name": "top_k",
+        "source": "runtime:top_k",
+        "value_type": "size_t"
+      },
+      {
+        "name": "logits_elements",
+        "source": "runtime:logits_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "route_elements",
+        "source": "runtime:route_elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows",
+      "E": "experts",
+      "K": "top_k"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "logits",
+        "elements": "logits_elements",
+        "rows": "rows",
+        "width": "experts",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "exact_elements_product": [
+          "rows",
+          "experts"
+        ]
+      },
+      {
+        "pointer": "ids",
+        "elements": "route_elements",
+        "rows": "rows",
+        "width": "top_k",
+        "element_bytes": 4,
+        "storage_dtype": "i32",
+        "exact_elements_product": [
+          "rows",
+          "top_k"
+        ]
+      },
+      {
+        "pointer": "scores",
+        "elements": "route_elements",
+        "rows": "rows",
+        "width": "top_k",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "exact_elements_product": [
+          "rows",
+          "top_k"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_unlimited_ocr_routed_prefill.py"
+    ]
+  },
+  "notes": "Full FP32 softmax; top-k descending by probability with lower expert ID first at ties. Retain original probabilities, without selected-mass renormalization. Validate all logits before publishing."
+}

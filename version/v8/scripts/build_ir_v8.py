@@ -5566,6 +5566,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "slice_bf16_checked": "slice_bf16_checked",
     "prepend_weight_row_bf16_checked": "prepend_weight_row_bf16_checked",
     "routed_geglu_bf16_checked": "routed_geglu_bf16_checked",
+    "routed_swiglu_fp32_route_sum_bf16_checked": "routed_swiglu_fp32_route_sum_bf16_checked",
+    "full_softmax_topk_unrenormalized_f32_checked": "full_softmax_topk_unrenormalized_f32_checked",
     "geglu_tanh_bf16_checked": "geglu_tanh_bf16_checked",
     "concat_features_bf16_checked": "concat_features_bf16_checked",
     "argmax_values_bf16_checked": "argmax_values_bf16_checked",
