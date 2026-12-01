@@ -1090,9 +1090,23 @@ as described above. Each lane processed the full 1024x1024 image and
 <p>Both cases met the exploratory max/RMSE caps (0.03125 / 0.00390625
 for projection and position addition, 0.25 / 0.03125 for block 0).
 These are image-fed block-level results, not full encoder certification.</p>
-<p>Next: repeat the image-fed check through a complete SAM encoder,
-including global attention and the convolutional neck. CLIP, projector,
-decoder, scoring, and serving are separate remaining gates.</p>
+<h3>Image-fed prefix through the first global block</h3>
+<p>The generated graph passes the portrait receipt through patch
+projection and blocks 0, 1, and 2 using the pinned weights. The first
+two blocks use 14x14 windows; block 2 uses a 64x64 global window with
+all 4,096 keys per head. Against PyTorch CPU math, max error / RMSE
+was 0.0625 / 2.71212e-4 for block 0, 0.0625 / 8.62551e-4 for
+block 1, and 0.0546875 / 1.49862e-3 for block 2. These meet the
+exploratory checkpoint caps; the final block is not bitwise equal.</p>
+<p>To repeat, add <code>CK_SAM_BLOCK1</code> with inclusive shard
+bytes 5889233456-5903416111 and <code>CK_SAM_BLOCK2</code> with
+bytes 5931807024-5946015279 to the previous block-0 and patch assets.
+The test validates both hashes. Run
+<code>python -m pytest -q -s tests/test_v8_sam_connected_attention.py -k first_global</code>.
+The asset-free two-block fixture checks input handoff and exact output.</p>
+<p>Next: reuse arena buffers for the remaining SAM blocks and add the
+convolutional neck. CLIP, projector, decoder, scoring, and serving
+are separate remaining gates.</p>
 </section>
 
 <h2>Next acceptance gate</h2>
