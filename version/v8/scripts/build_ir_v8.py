@@ -5547,6 +5547,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "window_qkv_split_bf16_checked": "window_qkv_split_bf16_checked",
     "image_patchify_rgb8_bf16_checked": "image_patchify_rgb8_bf16_checked",
     "frame_token_grid_bf16_checked": "frame_token_grid_bf16_checked",
+    "spatial_im2rows_bf16_checked": "spatial_im2rows_bf16_checked",
+    "layernorm_rows_step_bf16_checked": "layernorm_rows_step_bf16_checked",
     "rmsnorm_rows_bf16_checked": "rmsnorm_rows_bf16_checked",
     "adaptive_rmsnorm_rows_bf16_checked": "adaptive_rmsnorm_rows_bf16_checked",
     "add_bf16_checked": "add_bf16_checked",

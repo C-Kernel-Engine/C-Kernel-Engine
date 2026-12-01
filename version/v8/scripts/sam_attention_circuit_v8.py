@@ -19,12 +19,16 @@ def _op(kind, name, inputs, outputs, dims, constants, *, kernel=None, **weights)
     return result
 
 
-def _projection(src, dst, m, k, n, name):
-    return _op("linear_rows_bias_bf16_checked", dst, {"input": src}, {"output": dst},
-               {"M": m, "K": k, "N": n},
-               {"rows": m, "input_width": k, "output_width": n, "input_elements": m*k,
-                "weight_elements": n*k, "bias_elements": n, "output_elements": m*n,
-                "staged_elements": m*n}, weight=name+".weight", bias=name+".bias")
+def _projection(src, dst, m, k, n, name, *, bias=True):
+    kind = "linear_rows_bias_bf16_checked" if bias else "linear_rows_bf16_checked"
+    counts = {"rows": m, "input_width": k, "output_width": n, "input_elements": m*k,
+              "weight_elements": n*k, "output_elements": m*n, "staged_elements": m*n}
+    refs = {"weight": name+".weight"}
+    if bias:
+        counts["bias_elements"] = n
+        refs["bias"] = name+".bias"
+    return _op(kind, dst, {"input": src}, {"output": dst}, {"M": m, "K": k, "N": n},
+               counts, **refs)
 
 
 def sam_attention_circuit(height, width, window_h, window_w, heads, channels):
@@ -193,18 +197,36 @@ def sam_image_prefix_circuit(height, width, patch, windows, heads, channels, inn
     """Compose up to three SAM blocks without releasing intermediate boundaries."""
     if not 1 <= len(windows) <= 3:
         raise ValueError("the retained-checkpoint SAM prefix supports one to three blocks")
+    return _sam_image_blocks(height, width, patch, windows, heads, channels, inner, reuse=False)
+
+
+def sam_image_stack_circuit(height, width, patch, windows, heads, channels, inner):
+    """Compose an image stack with reusable per-geometry activation storage."""
+    if not 2 <= len(windows) <= 12 or len({tuple(w) for w in windows}) > 2:
+        raise ValueError("SAM stack requires 2 to 12 blocks with at most two window geometries")
+    return _sam_image_blocks(height, width, patch, windows, heads, channels, inner, reuse=True)
+
+
+def _sam_image_blocks(height, width, patch, windows, heads, channels, inner, *, reuse):
     graph = sam_image_block_circuit(height, width, patch, *windows[0], heads, channels, inner)
-    graph["name"] = "sam_image_prefix"
-    graph["native_entry"]["function"] = "ck_sam_image_prefix"
+    graph["name"] = "sam_image_stack" if reuse else "sam_image_prefix"
+    graph["native_entry"]["function"] = "ck_" + graph["name"]
     body = graph["block_types"]["block"]["body"]
     previous = "block_output"
+    physical = dict(graph["activation_bindings"])
+    workspaces = {tuple(windows[0]): ""}
     for index, window in enumerate(windows[1:], 1):
         namespace = f"block_{index}__"
+        workspace = workspaces.setdefault(tuple(window), namespace) if reuse else namespace
         nxt = sam_block_circuit(height // patch, width // patch, *window, heads, channels, inner)
         bindings = {name: namespace + name for name in nxt["activation_buffers"]}
         for name, spec in nxt["activation_buffers"].items():
             if name != "hidden":
-                graph["activation_buffers"][bindings[name]] = spec
+                target = workspace + name
+                if reuse and index == len(windows) - 1 and name == "block_output":
+                    target = "encoder_output"
+                graph["activation_buffers"].setdefault(target, spec)
+                physical[bindings[name]] = target
         for step in nxt["block_types"]["block"]["body"]["ops"]:
             step["id"] = namespace + step["id"]
             slots = step["graph_slots"]
@@ -215,8 +237,82 @@ def sam_image_prefix_circuit(height, width, patch, windows, heads, channels, inn
                 step["weight_refs"] = {port: namespace + key for port, key in step["weight_refs"].items()}
             body["ops"].append(step)
         previous = bindings["block_output"]
-    graph["activation_bindings"] = {name: name for name in graph["activation_buffers"]}
+    graph["activation_bindings"] = physical
     return graph
+
+
+def _append_sam_neck(graph, source, height, width, channels, base_channels):
+    if type(base_channels) is not int or not 1 <= base_channels <= 256:
+        raise ValueError("unsupported SAM neck width")
+    ops = graph["block_types"]["block"]["body"]["ops"]
+
+    def buffer(name, shape):
+        graph["activation_buffers"][name] = {"shape": shape}
+        graph["activation_bindings"][name] = name
+        return name
+
+    def conv(src, dst, name, h, w, cin, cout, kernel, stride, pad):
+        oh, ow = (h+2*pad-kernel)//stride+1, (w+2*pad-kernel)//stride+1
+        m, k = oh*ow, cin*kernel*kernel
+        if kernel != 1 or stride != 1 or pad:
+            rows = buffer(dst+"_rows", [m,k])
+            ops.append(_op("spatial_im2rows_bf16_checked", rows, {"input": src}, {"rows": rows},
+                           {"R": h*w, "C": cin, "O": m, "D": k},
+                           {"input_elements": h*w*cin, "row_elements": m*k, "height": h,
+                            "width": w, "channels": cin, "kernel": kernel, "stride": stride, "pad": pad}))
+            src = rows
+        buffer(dst,[m,cout])
+        ops.append(_projection(src,dst,m,k,cout,name,bias=False))
+        return oh, ow
+
+    def norm(src, dst, name, rows):
+        elements = rows*base_channels
+        buffer(dst,[rows,base_channels])
+        ops.append(_op("layernorm_rows_step_bf16_checked", dst, {"input": src}, {"output": dst},
+                       {"R": rows, "D": base_channels, "N": elements, "epsilon": 1e-6},
+                       {"rows": rows, "channels": base_channels, "elements": elements},
+                       gamma=name+".weight", beta=name+".bias"))
+
+    d = base_channels
+    conv(source,"neck_pointwise","neck.0",height,width,channels,d,1,1,0)
+    norm("neck_pointwise","neck_norm1","neck.1",height*width)
+    conv("neck_norm1","neck_spatial","neck.2",height,width,d,d,3,1,1)
+    norm("neck_spatial","neck_norm2","neck.3",height*width)
+    h, w = conv("neck_norm2","neck_down1","net_2",height,width,d,2*d,3,2,1)
+    conv("neck_down1","sam_features","net_3",h,w,2*d,4*d,3,2,1)
+    return graph
+
+
+def sam_image_encoder_circuit(height, width, patch, windows, heads, channels, inner, neck_channels=256):
+    graph = sam_image_stack_circuit(height,width,patch,windows,heads,channels,inner)
+    graph["name"] = "sam_image_encoder"
+    graph["native_entry"]["function"] = "ck_sam_image_encoder"
+    output_alias = f"block_{len(windows)-1}__block_output"
+    return _append_sam_neck(graph,output_alias,height//patch,width//patch,heads*channels,neck_channels)
+
+
+def sam_neck_circuit(height, width, channels, neck_channels=256):
+    """Stand-alone checked neck entry for exact-input diagnosis."""
+    if any(type(v) is not int for v in (height,width,channels)) or not (
+            1 <= height <= 64 and 1 <= width <= 64 and 1 <= channels <= 1024):
+        raise ValueError("unsupported SAM neck input")
+    graph = {
+        "version": 3, "name": "sam_neck", "family": "bounded_graph",
+        "checked_native_entry": True,
+        "contract": {"runtime_invariants": {"inference_only": True}},
+        "activation_buffers": {"neck_input": {"shape": [height*width,channels]}},
+        "activation_bindings": {"neck_input": "neck_input"},
+        "native_entry": {
+            "function": "ck_sam_neck",
+            "params": [{"c_type": "uint8_t *", "name": "arena"},
+                       {"c_type": "size_t", "name": "arena_bytes"}],
+            "arena": {"pointer": "arena", "bytes": "arena_bytes"},
+        },
+        "sequence": ["block"],
+        "block_types": {"block": {"sequence": ["header", "body", "footer"],
+                                  "header": [], "body": {"type": "dense", "ops": []}, "footer": []}},
+    }
+    return _append_sam_neck(graph,"external:neck_input",height,width,channels,neck_channels)
 
 
 def prepare_sam_base_rgb(image, size=1024):
