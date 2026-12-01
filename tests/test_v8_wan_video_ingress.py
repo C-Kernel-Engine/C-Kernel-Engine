@@ -88,7 +88,7 @@ def run_residual_case(folder, torch, parameters, channels):
     def bits(tensor):
         return tensor.contiguous().view(torch.uint16).numpy()
 
-    graph, config, schema = build_circuit(5, 8, 12, out_channels=channels, residual_blocks=2)
+    graph, config, schema = build_circuit(5, 8, 16, out_channels=channels, residual_blocks=2, spatial_downsample=True)
     run, arena, view, _ = compile_checked_weight_graph(folder, graph,
         {name: bits(val) for name, val in parameters.items()}, schema, source_config=config)
 
@@ -103,15 +103,16 @@ def run_residual_case(folder, torch, parameters, channels):
         return F.conv3d(F.pad(x[None], (1, 1, 1, 1, 2, 0)), weights, bias)[0].float().bfloat16()
 
     generator = torch.Generator().manual_seed(802)
-    video = (torch.rand(3, 5, 8, 12, generator=generator) * 2 - 1).bfloat16()
+    video = (torch.rand(3, 5, 8, 16, generator=generator) * 2 - 1).bfloat16()
     video = video.contiguous()
     view("video", np.uint16)[:] = bits(video)
     start = time.perf_counter()
     assert run(arena, len(arena)) == 0
     native_elapsed = time.perf_counter() - start
-    packed = video.reshape(3, 5, 4, 2, 6, 2).permute(0, 5, 3, 1, 2, 4).reshape(12, 5, 4, 6)
+    packed = video.reshape(3, 5, 4, 2, 8, 2).permute(0, 5, 3, 1, 2, 4).reshape(12, 5, 4, 8)
     ref = convolution(packed, "encoder.conv_in")
     torch.testing.assert_close(native("stem"), ref, atol=0.001, rtol=0.008)
+    ref_stem = ref
     source = "stem"
     for block in range(2):
         name = f"encoder.down_blocks.0.resnets.{block}"
@@ -131,15 +132,39 @@ def run_residual_case(folder, torch, parameters, channels):
             np.testing.assert_array_equal(bits(native(conv_name)), bits(convolution(native(silu_name), conv, exact=True)))
             ref = convolution(F.silu(F.normalize(ref.float(), dim=0).bfloat16() * (channels**0.5) * gamma), conv)
             source = conv_name
-        out = "output" if block == 1 else "res0_out"
+        out = f"res{block}_out"
         np.testing.assert_array_equal(bits(native(out)), bits(native(source) + shortcut))
         ref = ref + ref_shortcut
         source = out
+    name = "encoder.down_blocks.0.downsampler.resample.1"
+    weight, bias = parameters[f"{name}.weight"], parameters[f"{name}.bias"]
+    stage_error = float((native(source).float() - ref.float()).abs().max())
+    torch.testing.assert_close(native(source), ref, atol=0.015, rtol=0.02)
+
+    def downsample(x, *, exact=False):
+        padded = F.pad(x.transpose(0, 1), (0, 1, 0, 1))
+        if exact:
+            result = F.conv2d(padded.double(), weight.double(), bias.double(), stride=2)
+        else:
+            result = F.conv2d(padded, weight, bias, stride=2)
+        return result.transpose(0, 1).float().bfloat16()
+
+    np.testing.assert_array_equal(bits(native("spatial")), bits(downsample(native(source), exact=True)))
+    shifted = F.pad(native(source).transpose(0, 1).double(), (1, 0, 0, 1))
+    wrong = F.conv2d(shifted, weight.double(), bias.double(), stride=2).transpose(0, 1).bfloat16()
+    assert not torch.equal(native("spatial"), wrong)
+
+    def block_mean(x):
+        return x.reshape(channels, 5, 2, 2, 4, 2).permute(0, 3, 5, 1, 2, 4).reshape(channels, 4, 5, 2, 4).mean(dim=1)
+
+    np.testing.assert_array_equal(bits(native("averaged")), bits(block_mean(native("stem"))))
+    np.testing.assert_array_equal(bits(native("output")), bits(native("spatial") + native("averaged")))
+    ref = downsample(ref) + block_mean(ref_stem)
     output = view("output", np.uint16)
     original = output.copy()
     error = float((native("output").float() - ref.float()).abs().max())
     torch.testing.assert_close(native("output"), ref, atol=0.015, rtol=0.02)
-    view("video", np.uint16)[:, -1] = bits(torch.full((3, 8, 12), -0.75).bfloat16())
+    view("video", np.uint16)[:, -1] = bits(torch.full((3, 8, 16), -0.75).bfloat16())
     assert run(arena, len(arena)) == 0
     np.testing.assert_array_equal(output[:, :-1], original[:, :-1])
     assert np.any(output[:, -1] != original[:, -1])
@@ -150,13 +175,13 @@ def run_residual_case(folder, torch, parameters, channels):
     view("video", np.uint16)[:] = bits(video)
     assert run(arena, len(arena)) == 0
     np.testing.assert_array_equal(output, original)
-    return dict(max_abs_vs_pytorch_bf16=error, generated_run_seconds=native_elapsed)
+    return dict(residual_max_abs=stage_error, downsample_max_abs=error, generated_run_seconds=native_elapsed)
 
 
 def test_generated_video_residuals(tmp_path):
     torch = pytest.importorskip("torch")
     rng = torch.Generator().manual_seed(851)
-    _, _, schema = build_circuit(5, 8, 12, out_channels=7, residual_blocks=2)
+    _, _, schema = build_circuit(5, 8, 16, out_channels=7, residual_blocks=2, spatial_downsample=True)
     parameters = {name: (torch.randn(shape, generator=rng) * 0.08 + ("gamma" in name)).bfloat16()
                   for name, (shape, _) in schema.items()}
     run_residual_case(tmp_path, torch, parameters, 7)
@@ -164,7 +189,7 @@ def test_generated_video_residuals(tmp_path):
 
 def test_release_wan_encoder_residuals(tmp_path, wan_vae_oracle):
     artifact, torch, safe_open = wan_vae_oracle
-    _, _, schema = build_circuit(5, 8, 12, residual_blocks=2)
+    _, _, schema = build_circuit(5, 8, 16, residual_blocks=2, spatial_downsample=True)
     with safe_open(artifact, framework="pt", device="cpu") as weights:
         parameters = {name: weights.get_tensor(name) for name in schema}
     report = run_residual_case(tmp_path, torch, parameters, 160)

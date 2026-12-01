@@ -267,9 +267,9 @@
       "path": "version/v8/scripts/build_wan_video_ingress_v8.py",
       "symbol": "build_circuit",
       "kind": "Native delegation",
-      "stage": "Generated C rearranges normalized BF16 camera samples into spatial patches, applies the causal input convolution and runs the two initial encoder residual blocks.",
-      "next": "Connect the released spatial downsampler and remaining encoder stages, then compare the full camera latent.",
-      "source_sha256": "bc57957267b7b32c7f30b549a7551befa851cfa5183dfbb47bf13e9e95176458"
+      "stage": "Generated C executes patch rearrangement, causal stem convolution and the first full Wan encoder stage, including two residual blocks, strided spatial convolution and the grouped-average shortcut.",
+      "next": "Connect channel-changing residual stages, temporal downsampling and the latent projection. Compare the complete camera latent.",
+      "source_sha256": "d70db2dd3a126fdaed6132a9a390a20b707d02f14a0869b919b13e3cb1cddfe2"
     }
   ]
 }
