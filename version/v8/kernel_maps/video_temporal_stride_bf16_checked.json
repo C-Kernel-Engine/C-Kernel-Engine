@@ -1,0 +1,209 @@
+{
+  "id": "video_temporal_stride_bf16_checked",
+  "op": "video_temporal_stride_bf16_checked",
+  "operation_interface": "tensor.video_temporal_stride_bf16_checked.v1",
+  "variant": "cthw_ordered_bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "first",
+      "dtype": "bf16",
+      "shape": [
+        "C",
+        "T",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "filtered",
+      "dtype": "bf16",
+      "shape": [
+        "C",
+        "T",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "C",
+        "U",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "C",
+    "T",
+    "H",
+    "W",
+    "U"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_video_temporal_stride_bf16_checked",
+    "c_declaration": "int ck_video_temporal_stride_bf16_checked(const uint16_t *first, const uint16_t *filtered, uint16_t *output, size_t input_elements, size_t output_elements, size_t channels, size_t frames, size_t height, size_t width, size_t out_frames, size_t stride);",
+    "sources": [
+      "src/kernels/video_conv_bf16_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "first",
+        "source": "activation:first",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:first"
+        ]
+      },
+      {
+        "name": "filtered",
+        "source": "activation:filtered",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:filtered"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "frames",
+        "source": "runtime:frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "height",
+        "source": "runtime:height",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "out_frames",
+        "source": "runtime:out_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "stride",
+        "source": "runtime:stride",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "C": "channels",
+      "T": "frames",
+      "H": "height",
+      "W": "width",
+      "U": "out_frames"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "first",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "channels",
+          "frames",
+          "height",
+          "width"
+        ],
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "filtered",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "channels",
+          "frames",
+          "height",
+          "width"
+        ],
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "channels",
+          "out_frames",
+          "height",
+          "width"
+        ],
+        "storage_dtype": "bf16"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_wan_video_ingress.py"
+    ]
+  },
+  "notes": "Copies frame zero from the first tensor, then copies indices stride, 2 * stride, and so on from the filtered tensor. Only selected frames are read. Validates the selected BF16 values before committing CTHW output."
+}
