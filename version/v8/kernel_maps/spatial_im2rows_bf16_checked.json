@@ -1,0 +1,155 @@
+{
+  "id": "spatial_im2rows_bf16_checked",
+  "op": "spatial_im2rows_bf16_checked",
+  "operation_interface": "vision.spatial_im2rows.bf16.checked.v1",
+  "variant": "exact_hwc_to_flat_chw_rows",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "R",
+        "C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "rows",
+      "dtype": "bf16",
+      "shape": [
+        "O",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "R",
+    "C",
+    "O",
+    "D"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_spatial_im2rows_bf16_checked",
+    "sources": [
+      "src/kernels/spatial_neck_bf16_checked.c"
+    ],
+    "c_declaration": "int ck_spatial_im2rows_bf16_checked(const uint16_t *input, uint16_t *rows, size_t input_elements, size_t row_elements, size_t height, size_t width, size_t channels, size_t kernel, size_t stride, size_t pad);"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "output:rows",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:rows"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "row_elements",
+        "source": "runtime:row_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "height",
+        "source": "runtime:height",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "kernel",
+        "source": "runtime:kernel",
+        "value_type": "size_t"
+      },
+      {
+        "name": "stride",
+        "source": "runtime:stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "pad",
+        "source": "runtime:pad",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "C": "channels"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16",
+        "exact_elements_product": [
+          "height",
+          "width",
+          "channels"
+        ]
+      },
+      {
+        "pointer": "rows",
+        "elements": "row_elements",
+        "rows": 1,
+        "width": "row_elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_sam_full_stack.py"
+    ]
+  },
+  "notes": "Copy prepared HWC BF16 storage into raster convolution rows ordered channel/ky/kx. Zero pad outside the grid. Output extents and overlap checked before writes."
+}

@@ -1,0 +1,221 @@
+{
+  "id": "layernorm_rows_step_bf16_checked",
+  "op": "layernorm_rows_step_bf16_checked",
+  "operation_interface": "vision.layernorm.rows.step_bf16.checked.v1",
+  "variant": "bf16_store_each_primitive",
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "bf16",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "bf16",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "stage",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "2 * N",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "R",
+    "D",
+    "N"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_layernorm_rows_step_bf16_checked",
+    "sources": [
+      "src/kernels/spatial_neck_bf16_checked.c"
+    ],
+    "c_declaration": "int ck_layernorm_rows_step_bf16_checked(const uint16_t *input, const uint16_t *gamma, const uint16_t *beta, uint16_t *output, uint16_t *stage, size_t rows, size_t channels, size_t elements, float epsilon);"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "weight:gamma",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "beta",
+        "source": "weight:beta",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "stage",
+        "source": "scratch:stage",
+        "cast": "uint16_t*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "elements",
+        "source": "runtime:elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "epsilon",
+        "source": "param:epsilon"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows",
+      "D": "channels",
+      "N": "elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16",
+        "exact_elements_product": [
+          "rows",
+          "channels"
+        ]
+      },
+      {
+        "pointer": "gamma",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "beta",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "output",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "stage",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_sam_full_stack.py"
+    ]
+  },
+  "notes": "Centering, square, means, epsilon add, sqrt, division, scale and shift store BF16 separately; means use ordered FP64 accumulation with a FP32 intermediate. Output commits only after validation."
+}

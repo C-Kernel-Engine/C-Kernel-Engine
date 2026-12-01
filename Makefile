@@ -7010,6 +7010,7 @@ test-kernel-maps:
 		tests/test_v8_relative_position_terms.py \
 		tests/test_v8_sam_connected_attention.py \
 		tests/test_v8_unlimited_ocr_bridge.py \
+		tests/test_v8_sam_full_stack.py \
 		tests/test_v8_packed_question_layout.py \
 		tests/test_v8_bison_backbone_ingress.py \
 		tests/test_v8_bison_generated_layer.py \
