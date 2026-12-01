@@ -121,3 +121,68 @@ def _prefill_block(rows, width, heads, inner, routing=None):
         "block_types": {"block": {"sequence": ["header","body","footer"], "header": [],
                                   "body": {"type": "dense","ops": ops},"footer": []}},
     }
+
+
+def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner=6848,
+                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280):
+    """Generate fixed-length, last-position prefill logits. No KV continuation."""
+    if (type(layers) is not int or not 2 <= layers <= 12
+            or type(vocab) is not int or not 1 <= vocab <= 129280):
+        raise ValueError("unsupported prefill readout geometry")
+    graph = unlimited_ocr_dense_prefill_circuit(rows,width,heads,dense_inner)
+    routed = unlimited_ocr_routed_prefill_circuit(rows,width,heads,inner,experts,top_k)
+    graph.update(name="unlimited_ocr_prefill_logits")
+    graph["native_entry"]["function"] = "ck_unlimited_ocr_prefill_logits"
+    shapes,bindings = graph["activation_buffers"],graph["activation_bindings"]
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    for op in ops:
+        if "weight_refs" in op:
+            op["weight_refs"] = {port: "layers.0."+name for port,name in op["weight_refs"].items()}
+
+    previous = "output"
+    external = {"cosine","sine","ranges"}
+    for layer in range(1,layers):
+        scope = f"layer_{layer}__"
+        for name,shape in routed["activation_buffers"].items():
+            if name not in external | {"hidden"}:
+                storage = "moe_"+name
+                shapes.setdefault(storage,shape)
+                bindings[scope+name] = storage
+
+        def source(name):
+            if name == "external:hidden":
+                return previous
+            return name if name.startswith("external:") else scope+name
+
+        for op in routed["block_types"]["block"]["body"]["ops"]:
+            slots = op["graph_slots"]
+            wiring = {"inputs": {port: source(name) for port,name in slots["inputs"].items()},
+                      "outputs": {port: scope+name for port,name in slots["outputs"].items()}}
+            node = {**op,"id": scope+op["id"],"graph_slots": wiring}
+            if "weight_refs" in op:
+                node["weight_refs"] = {port: f"layers.{layer}."+name for port,name in op["weight_refs"].items()}
+            ops.append(node)
+        previous = scope+"output"
+
+    for name,n in (("last_hidden",width),("final_norm",width),("vocab_bf16",vocab),("logits",vocab)):
+        shapes[name] = {"shape": [1,n]}
+        bindings[name] = name
+    ops.extend((
+        _op("slice_bf16_checked","last_hidden",{"input": previous},{"out": "last_hidden"},
+            {"S": rows*width,"N": width},{"input_elements": rows*width,"offset": (rows-1)*width,"elements": width}),
+        _op("rmsnorm_rows_bf16_checked","final_norm",{"input": "last_hidden"},{"output": "final_norm"},
+            {"M": 1,"K": width,"epsilon": 1e-6},
+            {"input_elements": width,"gamma_elements": width,"output_elements": width,
+             "work_elements": 2*width,"rows": 1,"width": width},gamma="norm.weight"),
+        _projection("final_norm","vocab_bf16",1,width,vocab,"lm_head",bias=False),
+        _op("widen_bf16_checked","logits",{"input": "vocab_bf16"},{"out": "logits"},
+            {"N": vocab},{"elements": vocab}),
+    ))
+    return graph
+
+
+def prefill_logits_dtypes(graph):
+    dtypes = dict.fromkeys(graph["activation_buffers"],"bf16")
+    dtypes.update(ranges="i32",moe_ids="i32",moe_scores="fp32",moe_router_logits="fp32",
+                  moe_router_input="fp32",logits="fp32")
+    return dtypes
