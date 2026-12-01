@@ -139990,7 +139990,9 @@
         "function": "ck_video_causal_conv3d_bf16_checked",
         "c_declaration": "int ck_video_causal_conv3d_bf16_checked(const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements, uint16_t *staged, size_t staged_elements, size_t channels, size_t out_channels, size_t frames, size_t height, size_t width, size_t kernel_t, size_t kernel_h, size_t kernel_w);",
         "sources": [
-          "src/kernels/video_conv_bf16_checked.c"
+          "src/kernels/video_conv_bf16_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {

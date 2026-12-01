@@ -60,6 +60,19 @@ def test_generated_video_ingress_and_causality(tmp_path):
     run_case(tmp_path, torch, 3, 6, 8, 7, parameters)
 
 
+def test_generated_convolution_parallel_tile_tail(tmp_path, monkeypatch):
+    monkeypatch.setenv("CK_NUM_THREADS", "2")
+    monkeypatch.setenv("CK_THREADPOOL_CAPACITY", "2")
+    torch = pytest.importorskip("torch")
+    # Nineteen output columns force both a complete tile and a tail.
+    frames, height, width, channels = 3, 4, 38, 103
+    rng = torch.Generator().manual_seed(81)
+    _, _, schema = build_circuit(frames, height, width, out_channels=channels)
+    weights = {name: (torch.randn(shape, generator=rng) * 0.08).bfloat16()
+               for name, (shape, _) in schema.items()}
+    run_case(tmp_path, torch, frames, height, width, channels, weights)
+
+
 @pytest.fixture(scope="session")
 def wan_vae_oracle():
     artifact = os.environ.get("CK_COSMOS_WAN_VAE")
