@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 672,
+      "total": 673,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -277,6 +277,7 @@
         "rope_split_tables_bf16_checked": 1,
         "routed_geglu_bf16_checked": 2,
         "routed_softcapped_experts_checked": 18,
+        "row_prefix_f32_checked": 1,
         "rowwise_bias_add": 1,
         "runtime_copy_valid": 1,
         "runtime_extent_affine": 1,
@@ -128021,6 +128022,158 @@
       "notes": "Packed Q8_0 expert weights and nearest-even Q8_0 activations. SiTU uses rounded FP32 reciprocal scaling, tanh and sigmoid stages, followed by a separate weighted FP32 multiply and router-slot accumulation.",
       "name": "routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ",
       "_source_file": "routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ.json"
+    },
+    {
+      "id": "row_prefix_f32_checked",
+      "op": "row_prefix_f32_checked",
+      "operation_interface": "tensor.row_prefix_f32_checked.v1",
+      "variant": "contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "output",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_row_prefix_f32_checked",
+        "sources": [
+          "src/kernels/row_prefix_f32_checked.c"
+        ],
+        "c_declaration": "int ck_row_prefix_f32_checked(const float *input, float *out, size_t input_elements, size_t output_elements, size_t rows, size_t input_width, size_t output_width, size_t prefix_width);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "out",
+            "source": "output:out",
+            "cast": "float*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_width",
+            "source": "runtime:input_width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_width",
+            "source": "runtime:output_width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "prefix_width",
+            "source": "runtime:prefix_width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "input_width",
+          "N": "output_width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "input_width",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "exact_elements_product": [
+              "rows",
+              "input_width"
+            ]
+          },
+          {
+            "pointer": "out",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "output_width",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "exact_elements_product": [
+              "rows",
+              "output_width"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_action_width.py"
+        ]
+      },
+      "notes": "Copy a finite row prefix bit for bit and zero-fill the rest of the destination. Validate every consumed value before publishing.",
+      "name": "row_prefix_f32_checked",
+      "_source_file": "row_prefix_f32_checked.json"
     },
     {
       "id": "rowwise_bias_add",
