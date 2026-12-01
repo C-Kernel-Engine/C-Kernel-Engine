@@ -6,7 +6,11 @@ from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as 
 from version.v8.scripts.build_flow_unipc_v8 import build_circuit as flow_circuit
 
 
-def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, **geometry):
+def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, raw_action_width=None, **geometry):
+    if raw_action_width is not None and (
+            type(raw_action_width) is not int or not 1 <= raw_action_width <= action_width):
+        raise ValueError("raw action width exceeds the declared model width")
+    narrow_actions = raw_action_width is not None and raw_action_width != action_width
     graph, config, schema = velocity_circuit(layers, rows, action_width=action_width, banks=banks, vision=vision, **geometry)
     body = graph["block_types"]["block"]["body"]
     velocity_ops, body["ops"] = body["ops"], []
@@ -35,6 +39,24 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
         dtypes[name] = velocity_dtypes[name]
     buffers["initial"] = {"shape": [rows, action_width]}
 
+    def action_prefix(source, output, input_width, output_width):
+        buffers[output] = {"shape": [rows, output_width]}
+        dtypes[output] = "fp32"
+        provider = "row_prefix_f32_checked"
+        return {
+            "id": output, "op": provider, "kernel": provider, "returns_status": True,
+            "graph_slots": {"inputs": {"input": source}, "outputs": {"out": output}},
+            "params": {"M": rows, "K": input_width, "N": output_width, "call_constants": {
+                "input_elements": rows * input_width, "output_elements": rows * output_width,
+                "rows": rows, "input_width": input_width, "output_width": output_width,
+                "prefix_width": raw_action_width,
+            }},
+        }
+
+    if narrow_actions:
+        buffers["initial"] = {"shape": [rows, raw_action_width]}
+        body["ops"].append(action_prefix("external:initial", "initial_padded", raw_action_width, action_width))
+
     def cast(name, source, output, kernel, elements):
         return {
             "id": name, "op": kernel, "kernel": kernel, "returns_status": True,
@@ -57,6 +79,11 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             buffers[local(name)] = spec
             dtypes[local(name)] = velocity_dtypes[name]
 
+        if narrow_actions:
+            inputs = solver["graph_slots"]["inputs"]
+            for port, ref in inputs.items():
+                if ref == "external:initial":
+                    inputs[port] = "initial_padded"
         latent = solver["graph_slots"]["inputs"]["latent"]
         body["ops"].append(cast(scope + "action_cast", latent, scope + "actions", "cast_f32_bf16_checked", count))
         endogenous = {"actions"}
@@ -84,7 +111,14 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             body["ops"].append(op)
 
         velocity = f"step_{step}_velocity"
-        body["ops"].append(cast(scope + "velocity_cast", scope + "velocity", velocity, "cast_bf16_f32_checked", count))
+        widened = velocity
+        if narrow_actions:
+            widened = scope + "unmasked_velocity"
+            buffers[widened] = {"shape": [rows, action_width]}
+            dtypes[widened] = "fp32"
+        body["ops"].append(cast(scope + "velocity_cast", scope + "velocity", widened, "cast_bf16_f32_checked", count))
+        if narrow_actions:
+            body["ops"].append(action_prefix(widened, velocity, action_width, action_width))
         solver["graph_slots"]["inputs"]["velocity"] = velocity
         body["ops"].append(solver)
         if vision_flow is not None:
@@ -93,6 +127,10 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
                                     vision_velocity, "cast_bf16_f32_checked", vision_count))
             vision_solver["graph_slots"]["inputs"]["velocity"] = vision_velocity
             body["ops"].append(vision_solver)
+
+    if narrow_actions:
+        body["ops"].append(action_prefix(f"step_{len(schedule_ops) - 1}_next_latent",
+                                         "action_output", action_width, raw_action_width))
 
     graph["name"] = "cosmos_joint_loop" if vision_flow is not None else "cosmos_action_loop"
     graph["native_entry"]["function"] = "ck_" + graph["name"]
