@@ -1,0 +1,57 @@
+{
+  "circuit": "unlimited_ocr_bridge",
+  "operations": {
+    "drop_clip_class": {
+      "inputs": {
+        "input": "external:clip_with_class"
+      },
+      "outputs": {
+        "out": "clip"
+      }
+    },
+    "join_features": {
+      "inputs": {
+        "left": "clip",
+        "right": "external:sam"
+      },
+      "outputs": {
+        "out": "joined"
+      }
+    },
+    "projected": {
+      "inputs": {
+        "input": "joined"
+      },
+      "weights": {
+        "weight": "projector.weight",
+        "bias": "projector.bias"
+      },
+      "outputs": {
+        "output": "projected"
+      }
+    },
+    "image_prefix": {
+      "inputs": {
+        "grid": "projected"
+      },
+      "weights": {
+        "newline": "image_newline",
+        "separator": "view_separator"
+      }
+    }
+  },
+  "precedes": [
+    [
+      "drop_clip_class",
+      "join_features"
+    ],
+    [
+      "join_features",
+      "projected"
+    ],
+    [
+      "projected",
+      "image_prefix"
+    ]
+  ]
+}

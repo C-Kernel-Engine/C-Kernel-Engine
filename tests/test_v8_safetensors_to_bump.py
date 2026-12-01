@@ -1503,6 +1503,20 @@ def test_whisper_decoder_safetensors_keeps_self_and_cross_attention_distinct(
         check=True,
     )
     generated = generated_c.read_text(encoding="utf-8")
+    from version.v8.testing.whisper_decode_cache_probe import check_cache_calls, decode_cache_calls, source_expr
+
+    geometry = dict(layers=2, heads=2, capacity=8, width=4)
+    check_cache_calls(generated_c, out, **geometry)
+    # Redirect only the ordinary decode reader. Both planes have identical shapes.
+    raw = generated_c.read_bytes()
+    _, read, *_ = decode_cache_calls(generated_c, geometry["layers"])
+    span = read[2]["range"]
+    start = span["begin"]["offset"]
+    end = span["end"]["offset"] + span["end"]["tokLen"]
+    wrong = out / "wrong_cache_reader.c"
+    wrong.write_bytes(raw[:start] + source_expr(raw, read[1]).encode() + raw[end:])
+    with pytest.raises(ValueError, match=r"Whisper decode layer 0 attention.v at pos 0"):
+        check_cache_calls(wrong, out, **geometry)
     assert "position_embeddings_add_at_offset" in generated
     assert "attention_forward_query_key_head_major_f32" in generated
     assert "CK_EXPORT int ck_model_set_encoder_memory(" in generated

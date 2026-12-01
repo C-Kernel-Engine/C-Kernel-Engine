@@ -1,0 +1,38 @@
+{
+  "circuit": "inkling2_mini_layer6_attention_projections_fp32",
+  "operations": {
+    "q": {
+      "inputs": {
+        "input": "external:query_input"
+      },
+      "weights": {
+        "weight": "model.llm.layers.6.attn.wq_du.weight"
+      },
+      "outputs": {
+        "output": "q"
+      }
+    },
+    "k": {
+      "inputs": {
+        "input": "external:key_input"
+      },
+      "weights": {
+        "weight": "model.llm.layers.6.attn.wk_dv.weight"
+      },
+      "outputs": {
+        "output": "k"
+      }
+    },
+    "v": {
+      "inputs": {
+        "input": "external:value_input"
+      },
+      "weights": {
+        "weight": "model.llm.layers.6.attn.wv_dv.weight"
+      },
+      "outputs": {
+        "output": "v"
+      }
+    }
+  }
+}
