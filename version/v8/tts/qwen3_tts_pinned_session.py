@@ -39,12 +39,16 @@ from version.v8.tts.capture_qwen3_tts_customvoice_oracle import (
     DEFAULT_TEXT, MODEL_REVISION, BASE_MODEL_REVISION, verify_model_dir,
 )
 
-from version.v8.tts.qwen3_tts_base_prompt import add_base_speaker, bind_base_speaker, check_speaker
+from version.v8.tts.qwen3_tts_base_prompt import (
+    INCREMENTAL_PREFILL_ROWS, add_base_speaker, add_incremental_text,
+    bind_base_speaker, check_speaker, incremental_prompt_plan,
+)
 
 CODE_FRAMES = 46
 CODEBOOKS = 16
 MAX_FRAMES = 64
-SAMPLES = 88320
+SAMPLES_PER_FRAME = 1920
+SAMPLES = CODE_FRAMES * SAMPLES_PER_FRAME
 SAMPLE_RATE = 24000
 CONTEXT_TOKENS = 7
 PROMPT_ROWS = 18
@@ -239,12 +243,13 @@ def _prompt_ids(model_dir: Path, text: str, tokenizer=None,
     return text_ids, codec_ids
 
 
-def _set_inputs(arena, acts, text_ids, codec_ids):
+def _set_inputs(arena, acts, text_ids, codec_ids, *, incremental=False):
     context_tokens = len(text_ids) - 6
-    prompt_rows = context_tokens + 11
+    prompt_rows = INCREMENTAL_PREFILL_ROWS if incremental else context_tokens + 11
     _view(arena, acts, "text_ids", np.int32, (len(text_ids),))[:] = text_ids
     _view(arena, acts, "codec_ids", np.int32, (7,))[:] = codec_ids
-    for name, indices in prompt_plan(context_tokens).items():
+    plan = incremental_prompt_plan(context_tokens, MAX_FRAMES) if incremental else prompt_plan(context_tokens)
+    for name, indices in plan.items():
         _view(arena, acts, name, np.int32, (len(indices),))[:] = indices
     for name, indices in bridge_plan(prompt_rows).items():
         _view(arena, acts, "bridge_" + name, np.int32, (2,))[:] = indices
@@ -258,9 +263,10 @@ def _set_inputs(arena, acts, text_ids, codec_ids):
     _view(arena, acts, "second_bridge_right_indices", np.int32, (2,))[:] = [-1, 0]
 
 
-def write_wav(path: Path, samples: np.ndarray):
-    if (samples.ndim != 1 or not 0 < samples.size <= SAMPLES or
-            samples.size % (SAMPLES // CODE_FRAMES) or
+def write_wav(path: Path, samples: np.ndarray, *, codec_frames: int = CODE_FRAMES):
+    if (type(codec_frames) is not int or not 2 <= codec_frames <= MAX_FRAMES or
+            samples.ndim != 1 or not 0 < samples.size <= codec_frames * SAMPLES_PER_FRAME or
+            samples.size % SAMPLES_PER_FRAME or
             not np.isfinite(samples).all()):
         raise ValueError("invalid generated PCM extent or values")
     pcm = np.rint(np.clip(samples, -1.0, 1.0) * 32767.0).astype("<i2")
@@ -276,22 +282,31 @@ class PinnedQwenSession:
 
     def __init__(self, model_dir: Path, build_dir: Path,
                  provider: str = "avx2_fma", *, runtime_prompts: bool = False,
-                 speaker_vector: np.ndarray | None = None):
+                 speaker_vector: np.ndarray | None = None, incremental_text: bool = False,
+                 codec_frames: int = CODE_FRAMES):
         from safetensors import safe_open
         from transformers import AutoTokenizer
 
+        if incremental_text and not runtime_prompts:
+            raise ValueError("incremental text requires runtime prompts")
+        if type(codec_frames) is not int or not 2 <= codec_frames <= MAX_FRAMES:
+            raise ValueError(f"codec_frames must be in 2..{MAX_FRAMES}")
+        self.codec_frames = codec_frames
+        self.incremental_text = incremental_text
         self.model_dir = Path(model_dir)
         self._speaker = check_speaker(speaker_vector) if speaker_vector is not None else None
         self.model_hashes = verify_model_dir(self.model_dir, base=self._speaker is not None)
         self._runtime_prompts = runtime_prompts
         circuit_builder = build_runtime_circuit if runtime_prompts else build_circuit
-        options = {"frames": CODE_FRAMES, "max_generated_frames": MAX_FRAMES,
+        options = {"frames": self.codec_frames, "max_generated_frames": MAX_FRAMES,
                    "codec_conv_provider": provider}
         if runtime_prompts:
             options["context_capacity"] = RUNTIME_CONTEXT_CAPACITY
         self.graph = circuit_builder(**options)
         if self._speaker is not None:
             add_base_speaker(self.graph)
+        if incremental_text:
+            add_incremental_text(self.graph, MAX_FRAMES)
         started = time.monotonic()
         with safe_open(self.model_dir / "model.safetensors", framework="pt", device="cpu") as main, \
              safe_open(self.model_dir / "speech_tokenizer/model.safetensors",
@@ -358,7 +373,8 @@ class PinnedQwenSession:
             samples, metric = self._synthesize_checked(text_ids, codec_ids)
             metric["text_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
             metric["text_tokens"] = context_tokens
-            metric["prompt_rows"] = context_tokens + 11
+            metric["prompt_rows"] = INCREMENTAL_PREFILL_ROWS if self.incremental_text else context_tokens + 11
+            metric["text_conditioning"] = "incremental" if self.incremental_text else "full_prompt"
             return samples, metric
 
     def stop(self) -> None:
@@ -370,7 +386,7 @@ class PinnedQwenSession:
         # This also clears recurrent/KV state before each request.
         ctypes.memset(ctypes.addressof(self.arena) + self.activation_base, 0,
                       self.arena_bytes - self.activation_base)
-        _set_inputs(self.arena, self.acts, text_ids, codec_ids)
+        _set_inputs(self.arena, self.acts, text_ids, codec_ids, incremental=self.incremental_text)
         if self._speaker is not None:
             bind_base_speaker(self.arena, self.acts, self._speaker)
         first = ["talker_first_code_id", "pred_predictor_codebook0_selected_id"] + [
@@ -384,7 +400,8 @@ class PinnedQwenSession:
             *(self.acts[name]["abs_offset"] for name in later))
         staging = np.full(MAX_FRAMES * CODEBOOKS, -901, np.int32)
         codes = np.full(MAX_FRAMES * CODEBOOKS, -901, np.int32)
-        samples = np.full(SAMPLES + 64, -901, np.float32)
+        sample_capacity = self.codec_frames * SAMPLES_PER_FRAME
+        samples = np.full(sample_capacity + 64, -901, np.float32)
         frames = ctypes.c_size_t(0)
         valid = ctypes.c_size_t(0)
         loop = FrameLoop(
@@ -401,12 +418,12 @@ class PinnedQwenSession:
         request = FrameCodecPrefixControl(FrameCodecPrefix(FrameCodec(
             ctypes.pointer(loop), ctypes.cast(self._segments[2], ctypes.c_void_p),
             self.acts["loop_frame_major_codes"]["abs_offset"],
-            CODEBOOKS, CODE_FRAMES,
+            CODEBOOKS, self.codec_frames,
             self.acts["codec_waveform_output"]["abs_offset"],
             self.acts["waveform_valid_samples"]["abs_offset"],
-            SAMPLES,
+            sample_capacity,
             samples.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-            len(samples), ctypes.pointer(valid)), SAMPLES // CODE_FRAMES),
+            len(samples), ctypes.pointer(valid)), SAMPLES_PER_FRAME),
             self._cancel_callback, None)
         started = time.monotonic()
         status = self._run(ctypes.byref(request))
@@ -417,10 +434,13 @@ class PinnedQwenSession:
             raise SynthesisCancelled("native Qwen synthesis was cancelled")
         if status == 2 and valid.value == 0:
             raise RuntimeError(f"native Qwen synthesis reached its {MAX_FRAMES}-frame budget before EOS")
-        if status != 0 or not 0 < frames.value <= CODE_FRAMES or \
-                valid.value != frames.value * (SAMPLES // CODE_FRAMES):
+        if status != 0 or not 0 < frames.value <= self.codec_frames or \
+                valid.value != frames.value * SAMPLES_PER_FRAME:
             if valid.value != 0:
                 raise RuntimeError("failed synthesis published an output extent")
+            if status == -4 and frames.value > self.codec_frames:
+                raise RuntimeError(f"Qwen generated {frames.value} frames before EOS, "
+                                   f"exceeding the compiled codec capacity of {self.codec_frames}")
             raise RuntimeError(f"native Qwen synthesis failed: status={status}, frames={frames.value}")
         if not np.isfinite(samples[:valid.value]).all() or \
                 np.any(samples[valid.value:] != -901):
@@ -449,7 +469,14 @@ def main() -> int:
     parser.add_argument("--repeat", type=int, default=1,
                         help="run the same request repeatedly on one loaded model")
     parser.add_argument("--speaker-vector", type=Path, help="local FP32 .npy from prepare_qwen3_tts_speaker.py for the pinned 0.6B Base")
+    parser.add_argument("--incremental-text", action="store_true", help="condition each speech frame on the next text token")
+    parser.add_argument("--codec-frames", type=int, default=CODE_FRAMES,
+                        help="waveform decoder capacity (2..64 frames, default 46)")
     args = parser.parse_args()
+    if not 2 <= args.codec_frames <= MAX_FRAMES:
+        parser.error(f"--codec-frames must be in 2..{MAX_FRAMES}")
+    if args.incremental_text and not args.runtime_prompts:
+        parser.error("--incremental-text requires --runtime-prompts")
     speaker = None
     if not 1 <= args.repeat <= 8:
         parser.error("--repeat must be in 1..8")
@@ -470,7 +497,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="cke-qwen3tts-") as temp:
         session = PinnedQwenSession(args.model_dir, Path(temp),
                                     args.codec_conv_provider,
-                                    runtime_prompts=args.runtime_prompts, speaker_vector=speaker)
+                                    runtime_prompts=args.runtime_prompts, speaker_vector=speaker,
+                                    incremental_text=args.incremental_text, codec_frames=args.codec_frames)
         print("QWEN3_TTS_PINNED_LOAD " + json.dumps({
             "model_revision": BASE_MODEL_REVISION if speaker is not None else MODEL_REVISION,
             "voice_mode": "base_xvector" if speaker is not None else "custom_voice_ryan",
@@ -478,6 +506,7 @@ def main() -> int:
             "library_sha256": session.library_sha256,
             "codec_conv_provider": args.codec_conv_provider,
             "runtime_prompts": args.runtime_prompts,
+            "codec_frames": session.codec_frames,
             "arena_bytes": session.arena_bytes,
             "compile_seconds": round(session.compile_seconds, 3),
             "cold_load_seconds": round(session.load_seconds, 3),
@@ -493,7 +522,7 @@ def main() -> int:
                   flush=True)
         if len(set(hashes)) != 1:
             raise RuntimeError("repeated requests produced different PCM")
-        write_wav(args.output, samples)
+        write_wav(args.output, samples, codec_frames=session.codec_frames)
         print("QWEN3_TTS_PINNED_WAV " + json.dumps({
             "path": str(args.output), "samples": len(samples),
             "sample_rate_hz": SAMPLE_RATE,

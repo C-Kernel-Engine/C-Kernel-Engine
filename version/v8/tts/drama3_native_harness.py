@@ -184,8 +184,10 @@ class Session:
         for index in range(1, TOWER_SETTINGS["residual_layers"]):
             view(f"residual{index}_code_rows", np.int32).fill(CODES)
         self.fill_tables(view, prefill=True)
-        if run(arena, len(arena)):
-            raise RuntimeError("generated tower prefill failed")
+        status = run(arena, len(arena))
+        if status:
+            raise RuntimeError(f"generated tower prefill failed for {rows} rows (status {status}); "
+                               "check that the tower BLAS provider can resolve dgemm_ via CK_BLAS_LIBRARY")
         for label in self.tables:
             for plane, name in (("key", "k_rotary"), ("value", "v")):
                 target = self.tower[2](f"{label}_prefix_{plane}", np.uint16)
@@ -240,7 +242,7 @@ class Session:
             raise RuntimeError("generated codec returned invalid PCM")
         return samples, elapsed
 
-    def synthesize(self, text, max_frames, *, stop_requested=lambda: False):
+    def synthesize(self, text, max_frames, *, stop_requested=lambda: False, require_eos=False):
         def check_cancel():
             if stop_requested():
                 raise Cancelled("Drama request cancelled")
@@ -276,6 +278,9 @@ class Session:
                     embedding, unseen = self.prepared_row(token, codes)
                     hidden = self.backbone.decode(embedding)
             check_cancel()
+            if require_eos and (finish != "eos" or not frames):
+                raise RuntimeError(f"Drama produced {len(frames)} frames with finish={finish}; "
+                                   "spoken readback requires a nonempty, naturally completed request")
             generated = perf_counter()
             samples, codec_seconds = self.waveform(frames, check_cancel)
             check_cancel()
@@ -295,11 +300,12 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--text", required=True, action="append")
     parser.add_argument("--max-frames", type=int, default=96)
+    parser.add_argument("--require-eos", action="store_true", help="publish only nonempty speech completed by the model")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     with Session(args.checkpoint, args.bundle, args.weights, args.output / "build") as session:
         for index, text in enumerate(args.text, 1):
-            samples, report = session.synthesize(text, args.max_frames)
+            samples, report = session.synthesize(text, args.max_frames, require_eos=args.require_eos)
             stem = args.output / f"request-{index}"
             temporary = stem.with_suffix(".wav.tmp")
             try:
