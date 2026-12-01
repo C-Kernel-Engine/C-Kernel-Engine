@@ -5,7 +5,7 @@ _BLOCK_FP32_BUFFERS = frozenset(("norm1_in", "norm1_out", "norm2_in", "norm2_out
 
 def sam_activation_dtypes(graph):
     """Return the activation storage policy for the source manifest, not the circuit."""
-    return {name: "u8" if name == "rgb" else "fp32" if name in _BLOCK_FP32_BUFFERS else "bf16"
+    return {name: "u8" if name == "rgb" else "fp32" if name.rsplit("__", 1)[-1] in _BLOCK_FP32_BUFFERS else "bf16"
             for name in graph["activation_buffers"]}
 
 def _op(kind, name, inputs, outputs, dims, constants, *, kernel=None, **weights):
@@ -186,6 +186,36 @@ def sam_image_block_circuit(height, width, patch, window_h, window_w, heads, cha
             {"N": m*d}, {"elements": m*d}, kernel="add_weight_bf16_checked", right="absolute_position"),
         *body["ops"],
     ]
+    return graph
+
+
+def sam_image_prefix_circuit(height, width, patch, windows, heads, channels, inner):
+    """Compose up to three SAM blocks without releasing intermediate boundaries."""
+    if not 1 <= len(windows) <= 3:
+        raise ValueError("the retained-checkpoint SAM prefix supports one to three blocks")
+    graph = sam_image_block_circuit(height, width, patch, *windows[0], heads, channels, inner)
+    graph["name"] = "sam_image_prefix"
+    graph["native_entry"]["function"] = "ck_sam_image_prefix"
+    body = graph["block_types"]["block"]["body"]
+    previous = "block_output"
+    for index, window in enumerate(windows[1:], 1):
+        namespace = f"block_{index}__"
+        nxt = sam_block_circuit(height // patch, width // patch, *window, heads, channels, inner)
+        bindings = {name: namespace + name for name in nxt["activation_buffers"]}
+        for name, spec in nxt["activation_buffers"].items():
+            if name != "hidden":
+                graph["activation_buffers"][bindings[name]] = spec
+        for step in nxt["block_types"]["block"]["body"]["ops"]:
+            step["id"] = namespace + step["id"]
+            slots = step["graph_slots"]
+            slots["inputs"] = {port: previous if source == "external:hidden" else bindings[source]
+                               for port, source in slots["inputs"].items()}
+            slots["outputs"] = {port: bindings[dest] for port, dest in slots["outputs"].items()}
+            if "weight_refs" in step:
+                step["weight_refs"] = {port: namespace + key for port, key in step["weight_refs"].items()}
+            body["ops"].append(step)
+        previous = bindings["block_output"]
+    graph["activation_bindings"] = {name: name for name in graph["activation_buffers"]}
     return graph
 
 
