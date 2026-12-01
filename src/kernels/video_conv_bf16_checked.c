@@ -313,3 +313,66 @@ int ck_video_temporal_stride_bf16_checked(
     }
     return 0;
 }
+
+/* Each frame is an independent one-head spatial attention sequence. */
+int ck_video_spatial_attention_bf16_checked(
+    const uint16_t *qkv, uint16_t *output, uint16_t *staged, float *scores,
+    size_t input_elements, size_t output_elements, size_t positions,
+    size_t channels, size_t frames, size_t height, size_t width, size_t qkv_channels)
+{
+    size_t count, area;
+    const size_t dims[] = {channels, frames, height, width};
+    const size_t spatial_dims[] = {height, width};
+    if (!extent_product(dims, 4, &count) || !extent_product(spatial_dims, 2, &area) ||
+        count > SIZE_MAX / 3 || area > SIZE_MAX / 2 || positions != area || qkv_channels != 3 * channels ||
+        input_elements < count * 3 || output_elements < count ||
+        (uintptr_t)scores % _Alignof(float) ||
+        !region_valid((const uint16_t *)scores, area * 2))
+        return -2;
+    const uint16_t *buffers[] = {qkv, output, staged, (const uint16_t *)scores};
+    const size_t sizes[] = {count * 3, count, count, area * 2};
+    for (size_t i = 0; i < 4; ++i) {
+        if (!region_valid(buffers[i], sizes[i]))
+            return -2;
+        for (size_t j = 0; j < i; ++j)
+            if (overlap(buffers[i], sizes[i], buffers[j], sizes[j]))
+                return -2;
+    }
+    if (!all_finite(qkv, count * 3))
+        return -3;
+
+    const float scale = 1.0f / sqrtf((float)channels);
+    for (size_t t = 0; t < frames; ++t) {
+        for (size_t q = 0; q < area; ++q) {
+            float max_score = -INFINITY;
+            for (size_t k = 0; k < area; ++k) {
+                double dot = 0.0;
+                for (size_t c = 0; c < channels; ++c) {
+                    const size_t base = (c * frames + t) * area;
+                    dot += (double)bf16_to_float(qkv[base + q]) * bf16_to_float(qkv[count + base + k]);
+                }
+                scores[k] = (float)dot * scale;
+                if (!isfinite(scores[k]))
+                    return -3;
+                max_score = fmaxf(max_score, scores[k]);
+            }
+            double total = 0.0;
+            for (size_t k = 0; k < area; ++k) {
+                scores[k] = expf(scores[k] - max_score);
+                total += scores[k];
+            }
+            for (size_t c = 0; c < channels; ++c) {
+                const size_t base = (c * frames + t) * area;
+                double sum = 0.0;
+                for (size_t k = 0; k < area; ++k)
+                    sum += (double)scores[k] * bf16_to_float(qkv[2 * count + base + k]);
+                const uint16_t value = float_to_bf16((float)(sum / total));
+                if (!isfinite(bf16_to_float(value)))
+                    return -3;
+                staged[base + q] = value;
+            }
+        }
+    }
+    memcpy(output, staged, count * sizeof(*output));
+    return 0;
+}

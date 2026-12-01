@@ -267,9 +267,9 @@
       "path": "version/v8/scripts/build_wan_video_ingress_v8.py",
       "symbol": "build_circuit",
       "kind": "Native delegation",
-      "stage": "Generated C executes camera patch ingress and the first two Wan encoder stages, including projected residuals, grouped-average shortcuts and causal spatial and temporal downsampling.",
-      "next": "Connect the remaining encoder stages, middle attention and latent projection. Compare the complete camera latent.",
-      "source_sha256": "20413a88b7a3a219dc2db4cb6ca1755aa4fe35ad9ad4ff2f57a88b5dd8607d2b"
+      "stage": "Generated C executes the Wan VAE encoder from normalized BF16 camera frames through down blocks, middle spatial attention, residuals and Gaussian moment projection.",
+      "next": "Connect deterministic latent selection and normalization to the Cosmos observation prefix and validate a recorded policy request.",
+      "source_sha256": "ba821763e9165a4b42e78b96989c8146472ef3fe53cd116651dd4671b5ed0ded"
     }
   ]
 }

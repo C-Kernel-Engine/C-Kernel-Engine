@@ -5535,6 +5535,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "silu_bf16_checked": "silu_bf16_checked",
     "video_block_mean_bf16_checked": "video_block_mean_bf16_checked",
     "video_temporal_stride_bf16_checked": "video_temporal_stride_bf16_checked",
+    "video_spatial_attention_bf16_checked": "video_spatial_attention_bf16_checked",
     "video_spatial_conv2d_bf16_checked": "video_spatial_conv2d_bf16_checked",
     "video_causal_conv3d_bf16_checked": "video_causal_conv3d_bf16_checked",
     "video_space_to_depth_bf16_checked": "video_space_to_depth_bf16_checked",
