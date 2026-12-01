@@ -1,5 +1,10 @@
 var NAVTREEINDEX23 =
 {
+"structCKKokoroShapeV8.html#a3dd5f3215bcf6411a5a191d29bf574f3":[1,0,53,6],
+"structCKKokoroShapeV8.html#a419da08571927d13b4cc74730c1f039a":[1,0,53,7],
+"structCKKokoroShapeV8.html#a80bb32ace7694678728349c1391ba66c":[1,0,53,2],
+"structCKKokoroShapeV8.html#a80d05b8c0de18d313bce97f5ec990318":[1,0,53,5],
+"structCKKokoroShapeV8.html#a84fdd59d9dc382e00ee0b6a977d079da":[1,0,53,4],
 "structCKKokoroShapeV8.html#aba74ccfb8aa33b752a027a8f1ab074f9":[1,0,53,3],
 "structCKKokoroShapeV8.html#af82a7ac64f96c0db649cc3b216b3c2f2":[1,0,53,1],
 "structCKLayerBackwardParams.html":[1,0,54],
@@ -244,10 +249,5 @@ var NAVTREEINDEX23 =
 "structCKLayerOffsets.html#a13f7bd9b925dd8d55fb6cfa885e8b7d7":[1,0,59,6],
 "structCKLayerOffsets.html#a207b51ce0a5d8afb92fbb3f810ca4574":[1,0,59,8],
 "structCKLayerOffsets.html#a21dedb037033c59edb5c355268bbbad5":[1,0,59,37],
-"structCKLayerOffsets.html#a253ebe103830f66006e992c1942359c6":[1,0,59,30],
-"structCKLayerOffsets.html#a4394bd2a46480cc9ad149128ba576354":[1,0,59,9],
-"structCKLayerOffsets.html#a4b9708d80f644d75e1fcbb65b08263fd":[1,0,59,32],
-"structCKLayerOffsets.html#a4bb907fd60ba2d980d91b4af199671ce":[1,0,59,18],
-"structCKLayerOffsets.html#a4f2f21241cc69041cc62d5ae1c9f8c14":[1,0,59,21],
-"structCKLayerOffsets.html#a52f48fdcdf2b539423f0313b5cab029e":[1,0,59,24]
+"structCKLayerOffsets.html#a253ebe103830f66006e992c1942359c6":[1,0,59,30]
 };
