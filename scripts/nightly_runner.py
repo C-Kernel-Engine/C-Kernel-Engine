@@ -960,6 +960,10 @@ TEST_SUITES = {
         "Generated Cosmos Joint UniPC and Timestep", "inference",
         ROOT / "tests" / "test_v8_cosmos_joint_loop.py", pytest=True,
     ),
+    "cosmos_action_width": TestSuite(
+        "Generated Cosmos Action Width and Tail Mask", "inference",
+        ROOT / "tests" / "test_v8_cosmos_action_width.py", pytest=True,
+    ),
     "cosmos_action_loop": TestSuite(
         "Generated Cosmos Action Denoising Loop from Prepared Prefix State", "inference",
         ROOT / "tests" / "test_v8_cosmos_action_loop.py", pytest=True,
