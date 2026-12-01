@@ -1,0 +1,197 @@
+{
+  "id": "channel_l2_scale_bf16_checked",
+  "op": "channel_l2_scale_bf16_checked",
+  "operation_interface": "tensor.channel_l2_scale_bf16_checked.v1",
+  "variant": "ordered_bf16_storage",
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "bf16",
+      "shape": [
+        "C",
+        1,
+        1,
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "output",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "stage",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "consumption": "required",
+      "size_bytes": "2 * N",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "C",
+    "S",
+    "N"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_channel_l2_scale_bf16_checked",
+    "c_declaration": "int ck_channel_l2_scale_bf16_checked(const uint16_t *input, const uint16_t *gamma, uint16_t *out, uint16_t *stage, size_t channels, size_t positions, size_t elements);",
+    "sources": [
+      "src/kernels/video_conv_bf16_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "weight:gamma",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "stage",
+        "source": "scratch:stage",
+        "cast": "uint16_t*"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "positions",
+        "source": "runtime:positions",
+        "value_type": "size_t"
+      },
+      {
+        "name": "elements",
+        "source": "runtime:elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "C": "channels",
+      "S": "positions",
+      "N": "elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16",
+        "exact_elements_product": [
+          "channels",
+          "positions"
+        ]
+      },
+      {
+        "pointer": "gamma",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "out",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "storage_dtype": "bf16",
+        "exact_elements_product": [
+          "channels",
+          "positions"
+        ]
+      },
+      {
+        "pointer": "stage",
+        "elements": "elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "channels",
+          "positions"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_wan_video_ingress.py"
+    ]
+  },
+  "notes": "Channel-major input with contiguous positions. Ordered FP64 squared sum, rounded to FP32 before square root and 1e-12 clamp. FP32 division, sqrt(channel count) scaling and gamma multiplication each round to BF16 separately. Rejects incompatible spans and nonfinite operands before output commit."
+}
