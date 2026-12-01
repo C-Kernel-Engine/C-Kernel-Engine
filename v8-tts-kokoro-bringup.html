@@ -1627,6 +1627,8 @@ provide variable text, a persistent request session or audio streaming.</p>
   --text "Follow the current through the motor." --output ./trial.wav</code></pre>
 <p>Native prefill matched all 16 first-frame codec IDs from the publisher's FP32 non-streaming greedy run on one private reference. Some prompts exhausted the native frame budget. In a separate private trial, “Follow the current through the motor.” reached EOS in 25 native frames and an unprompted transcription recovered the sentence. Re-extracting the vector from the same reference and replaying this prompt on the same CPU produced a byte-identical WAV. In a three-prompt native replay on the same speaker, this sentence completed. “The current keeps flowing.” and “Now turn the upper switch off.” reached the 64-frame limit before EOS. Long-form narration and speaker similarity need separate evaluation. The publisher API can also condition on reference audio and its matching transcript for long-form narration. Keep recordings and speaker vectors local.</p>
 <p>For both failed sentences, the first 64 native frames matched all 16 codec IDs per frame from the FP32 publisher implementation using the same speaker vector and greedy non-streaming text mode. The publisher also exhausted 96 generation steps. Its incremental text-conditioning mode reached EOS with greedy decoding on both sentences, and Whisper recovered each sentence. This gives native continuation a concrete target. See <code>version/v8/tts/evidence/qwen3_base_speaker_completion_20261129.json</code>.</p>
+<p>With <code>--runtime-prompts --incremental-text</code>, the first text token enters prefill. Each acoustic step then receives the next projected text token, followed by text EOS and padding. The two motor sentences finished in 20 and 26 audio frames. “The build passed six tests.” finished in 30. Using the same Base speaker vector and greedy settings, all 16 IDs per frame matched the incremental publisher run on each sentence.</p>
+<p>CustomVoice Ryan took 51 frames for the build sentence. The default decoder holds 46. Use <code>--codec-frames 64</code> to compile space for the longer waveform. The 64-step generation limit still applies. The comparison records native timings, sample counts and waveform error in <code>version/v8/tts/evidence/qwen3_incremental_text_20261130.json</code>. The native command writes a complete WAV after EOS.</p>
 <p>For a repeatable private regression on the same CPU and software build, set <code>CKE_QWEN3_TTS_BASE_DIR</code>, <code>CKE_QWEN3_TTS_REFERENCE_WAV</code> and <code>CKE_QWEN3_TTS_EXPECTED_WAV_SHA256</code> to the pinned model, recording and digest of your accepted rendition of the motor sentence. Run <code>python -m unittest discover -s tests -p test_qwen3_tts_speaker_input.py</code> in the publisher environment. The preparation and synthesis stages run in separate processes.</p>
 <p><strong>Qwen3-TTS pinned native speech session:</strong> the bounded
 <code>version/v8/tts/qwen3_tts_pinned_session.py</code> command verifies the
@@ -2475,6 +2477,98 @@ absolute times from separate measurement windows should not be compared.</p>
 <p>The <a href="assets/speech-activation-performance-20261108.json">activation report</a>
 retains every trial, loaded libraries, compile commands, test counts and limitations.
 No live speech service was replaced.</p>
+</section>
+
+<section id="linux-speech-readback">
+<h2>Linux speech readback on P3 and Ryzen</h2>
+<p>Kokoro returned a checked WAV for <strong>13 written words in 11.74 seconds</strong> through the warm Linux service. The WAV contains <strong>6.225 seconds of speech</strong>. A separate Ming3 run took <strong>1,713.34 seconds for 100 written words</strong> and produced <strong>48.24 seconds of speech</strong>. The machine-readable record contains the exact text, transcripts, clocks, per-clip hashes, waveform comparisons and playback observations. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/evidence/linux_tts_readback_20261130.json">Download the measurements</a>.</p>
+<h3>What went into each model</h3>
+<p><strong>Five-word probe</strong></p>
+<blockquote>
+<p>The build passed six tests.</p>
+</blockquote>
+<p><strong>Thirteen-word reply</strong></p>
+<blockquote>
+<p>Pull request forty two is ready. Three tests passed. Switch to window two.</p>
+</blockquote>
+<p>Input lengths count whitespace-separated words. The Whisper scorer treats “forty two” and “42” as the same number, giving the technical reply 12 comparison tokens. All six voices preserved the words and the numbers 42, 3 and 2. On the five-word probe Whisper wrote “past” for “passed” with Ryan and Phonon. A round trip through ASR cannot determine which side caused a homophone substitution.</p>
+<table>
+<thead>
+<tr>
+  <th>Voice</th>
+  <th>Worker</th>
+  <th style="text-align:right">5 words, elapsed / audio (s)</th>
+  <th style="text-align:right">13 words, elapsed / audio (s)</th>
+  <th style="text-align:right">13 words, elapsed per second of audio</th>
+  <th>Timing of the 13-word run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Kokoro</td>
+  <td>P3</td>
+  <td style="text-align:right">4.33 / 2.10</td>
+  <td style="text-align:right">11.74 / 6.22</td>
+  <td style="text-align:right">1.89</td>
+  <td>Warm HTTP service</td>
+</tr>
+<tr>
+  <td>Qwen3-TTS Base</td>
+  <td>P3</td>
+  <td style="text-align:right">55.52 / 2.40</td>
+  <td style="text-align:right">173.48 / 5.36</td>
+  <td style="text-align:right">32.37</td>
+  <td>Three requests in one loaded session, excludes cold load of 146.1 s</td>
+</tr>
+<tr>
+  <td>Qwen3-TTS CustomVoice</td>
+  <td>P3</td>
+  <td style="text-align:right">85.26 / 4.08</td>
+  <td style="text-align:right">200.52 / 9.52</td>
+  <td style="text-align:right">21.06</td>
+  <td>Three requests in one loaded session, excludes cold load of 142.7 s</td>
+</tr>
+<tr>
+  <td>Phonon 31M</td>
+  <td>Ryzen</td>
+  <td style="text-align:right">12.18 / 2.32</td>
+  <td style="text-align:right">46.73 / 6.80</td>
+  <td style="text-align:right">6.87</td>
+  <td>Three cold processes, one per phrase</td>
+</tr>
+<tr>
+  <td>Ming3-TTS</td>
+  <td>P3</td>
+  <td style="text-align:right">125.04 / 2.64</td>
+  <td style="text-align:right">280.06 / 6.64</td>
+  <td style="text-align:right">42.18</td>
+  <td>One cold session for all three phrases</td>
+</tr>
+<tr>
+  <td>Drama 3</td>
+  <td>Ryzen</td>
+  <td style="text-align:right">286.43 / 2.18</td>
+  <td style="text-align:right">631.30 / 6.18</td>
+  <td style="text-align:right">102.21</td>
+  <td>One cold session for all three phrases</td>
+</tr>
+</tbody>
+</table>
+<p>P3 used an Intel Core i7-14700T. The other worker used an AMD Ryzen 9 9950X3D. Native Qwen, Phonon and Ming used four threads and Drama used eight. These are single observations on shared machines. Only Kokoro ran through the existing Linux reply service. The other recordings came from their CKE harnesses. All WAVs were checked on the ThinkPad through CKE Whisper Base. The clock column gives the startup and request boundaries needed to interpret each number.</p>
+<h3>The 100-word trial</h3>
+<blockquote>
+<p>Today we are testing a native speech system built with C-Kernel-Engine. The computer turns these written sentences into sound using generated code and bounded memory. We will count 3 examples, read 42 words, and check that every sentence reaches the listener. Clear pronunciation matters, but so do reliable cancellation, repeatable results, and recovery after an interrupted request. This trial keeps the original text, generated audio, model identity, and measured timings together for inspection. Please listen for missing words, unexpected repetitions, abrupt joins, and changes in the voice. The final goal is useful, accessible speech that remains honest about its limitations.</p>
+</blockquote>
+<p>Ming3 reached its own end of speech for all seven sentences. Generation accounted for <strong>1,578.48 s</strong>, waveform decoding for <strong>101.99 s</strong>, and loading for <strong>25.78 s</strong>. The joined file scored <strong>2 word edits in 102 normalized tokens</strong>. Whisper wrote “C-Cernel engine” for “C-Kernel-Engine” and “moderate” for “generated.” Scoring the original sentence WAVs independently gave one edit. Both approaches recovered 3 and 42. Hyphens in the project name account for the two extra scorer tokens.</p>
+<h3>Runtime changes and what to work on next</h3>
+<ul>
+<li><strong>Qwen3-TTS</strong> feeds successive text tokens to the acoustic model. The two motor sentences that previously exhausted the generation budget finished in 20 and 26 frames. Base finished the five-word probe in 30. All 16 codec IDs per frame matched the upstream greedy reference. CustomVoice Ryan finished the probe in 51 frames and needed a larger waveform decoder than the default 46. The opt-in 64-frame decoder matched all 816 publisher IDs. The Base test used a locally prepared private speaker vector. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/evidence/qwen3_incremental_text_20261130.json">Qwen settings and oracle evidence</a>.</li>
+<li><strong>Ming3</strong> publishes complete sentence WAVs atomically and records when each one becomes available. A repeat of the five-word probe produced a byte-identical WAV. Generation dominates the paragraph’s runtime.</li>
+<li><strong>Phonon and Drama 3</strong> gained an opt-in <code>--require-eos</code> check to prevent an unfinished prefix being published as a finished reply. On the Phonon five-word probe, acoustic generation took 0.30 s, compilation 7.76 s and the codec stage 3.81 s. Reusing a compiled Phonon worker is the next experiment. Drama spent 140.17 s inside its waveform codec on the same text.</li>
+<li><strong>Kokoro playback</strong> is in the companion LinuxUtilities change. On the 13-word reply the installed path produced first signal at 15.78 s. Streaming trials reached first signal at 6.75 and 12.36 s. Ctrl+C stopped the client in 20 ms. A replacement completed and cached replay began in 0.45 s. The replacement had a 3.34 s pause between phrases. These are PipeWire virtual-sink observations. Physical headset latency, voice similarity and Kokoro’s separately pinned waveform tolerance require their own checks. <a href="https://github.com/antshiv/LinuxUtilities/pull/5">LinuxUtilities PR 5</a>.</li>
+</ul>
+<h3>Repeating the comparison</h3>
+<p>Use the exact probe and reply above. Run Kokoro through the summary reader, Qwen through <code>qwen3_tts_pinned_session.py --runtime-prompts --incremental-text</code>, Phonon through <code>run_phonon31m_text_to_wav.py --cached --codec-avx2</code>, Ming through <code>run_ming3_paragraph_v8.py</code> and Drama through <code>drama3_native_harness.py</code>. For the 13-word Qwen trial, send the three sentences sequentially to one loaded session with a 64-frame decoder. For Phonon, start a process per sentence. Give Ming the entire text file, and give Drama the three sentences in one session. Record elapsed time, decoded sample count, sample rate and completion reason. Downsample the saved WAV to mono 16 kHz and retain the raw Whisper transcript before scoring.</p>
 </section>
 
 <p>Related experimental bring-up: <a href="v8-tts-ming3-bringup.html">Ming3 generated flow arithmetic</a>. This separate model is not certified by Kokoro evidence.</p>

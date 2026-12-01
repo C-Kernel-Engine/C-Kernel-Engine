@@ -2,6 +2,7 @@
 <!-- NAV: contributing -->
 
 <h1>Phonon 31M English CPU baseline and generated codec ingress</h1>
+<p>For spoken readback, add <code>--require-eos</code> to <code>version/v8/tts/run_phonon31m_text_to_wav.py</code>. A frame-budget stop raises before decoding or writing a WAV. The default diagnostic mode still permits bounded prefixes. On a Ryzen 9 9950X3D, cached backbone continuation and the AVX2 codec produced “The build passed six tests.” in 29 frames (2.32 seconds of audio). The cold process took 12.18 seconds, including graph compilation. Whisper transcribed “The build past six tests.”</p>
 <p>The pinned publisher runtime <code>ptts==0.8.0</code> streamed the 2,241-word
 technical summary on P3’s Intel Core i7-14700T. In Q8_0 it emitted 1,165.04 seconds
 of 24 kHz PCM in 60.52 seconds. First PCM arrived in 38 ms after submitting text
