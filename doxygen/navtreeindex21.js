@@ -1,5 +1,7 @@
 var NAVTREEINDEX21 =
 {
+"rmsnorm__qkv_8c_source.html":[2,0,1,1,0,11],
+"rope__kernels_8c.html":[2,0,1,1,170],
 "rope__kernels_8c.html#a0384ecc7d877033fb902b9906e7ff00a":[2,0,1,1,170,51],
 "rope__kernels_8c.html#a04bb3dcf0c06d694ed3461ca159b572d":[2,0,1,1,170,78],
 "rope__kernels_8c.html#a06e917de04762ee5e682d44a2f858c4b":[2,0,1,1,170,25],
@@ -247,7 +249,5 @@ var NAVTREEINDEX21 =
 "sigmoid__kernels_8c.html":[2,0,1,1,178],
 "sigmoid__kernels_8c.html#aaa76ef661048368434b452a237bc3669":[2,0,1,1,178,2],
 "sigmoid__kernels_8c.html#aad3b3666d63fcbaa243ad4a988e187d8":[2,0,1,1,178,0],
-"sigmoid__kernels_8c.html#af621782be75fb6a9acf541f7935b87d5":[2,0,1,1,178,1],
-"sigmoid__kernels_8c_source.html":[2,0,1,1,178],
-"sigmoid__kernels__bf16_8c.html":[2,0,1,1,179]
+"sigmoid__kernels_8c.html#af621782be75fb6a9acf541f7935b87d5":[2,0,1,1,178,1]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX26 =
 {
+"structPCIeDevice.html#ae033008e7db3ee6fb53a892836d93cf0":[1,0,101,7],
+"structPCIeDevice.html#ae2b77fabb6cbd4700ce8cff006bdf2ab":[1,0,101,1],
 "structPCIeDevice.html#afc1f0a1bb21313d965608d9dac1f2ab4":[1,0,101,8],
 "structPCIeDevice.html#afc8e2ec8cb06bb20fd879836155ad92a":[1,0,101,0],
 "structPCIeTopology.html":[1,0,102],
@@ -247,7 +249,5 @@ var NAVTREEINDEX26 =
 "structck__diffusion__block__request.html#afe1c1ad2ea6fe819fe18bce5e4135c0e":[1,0,22,9],
 "structck__diffusion__cache__plane.html":[1,0,23],
 "structck__diffusion__cache__plane.html#a22d8b5a06aee7103535ba8f36eeb8627":[1,0,23,0],
-"structck__diffusion__cache__plane.html#a790e2c35c02e7ce80408658340aea211":[1,0,23,2],
-"structck__diffusion__cache__plane.html#aa2b6e82f9c639ecbe9a8458ff90dd950":[1,0,23,1],
-"structck__diffusion__clean__entry.html":[1,0,24]
+"structck__diffusion__cache__plane.html#a790e2c35c02e7ce80408658340aea211":[1,0,23,2]
 };
