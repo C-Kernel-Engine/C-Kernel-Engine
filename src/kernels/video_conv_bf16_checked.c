@@ -167,3 +167,114 @@ int ck_channel_l2_scale_bf16_checked(const uint16_t *input, const uint16_t *gamm
     memcpy(output, staged, count * sizeof(*output));
     return 0;
 }
+
+/* Apply the same strided spatial convolution independently to each CTHW frame. */
+int ck_video_spatial_conv2d_bf16_checked(
+    const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements,
+    const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements, size_t channels, size_t out_channels,
+    size_t frames, size_t height, size_t width, size_t kernel_h, size_t kernel_w,
+    size_t out_height, size_t out_width, size_t stride, size_t pad_bottom, size_t pad_right)
+{
+    size_t source_count, weight_count, output_count;
+    const size_t source_dims[] = {channels, frames, height, width};
+    const size_t weight_dims[] = {out_channels, channels, kernel_h, kernel_w};
+    const size_t output_dims[] = {out_channels, frames, out_height, out_width};
+    if (!extent_product(source_dims, 4, &source_count) ||
+        !extent_product(weight_dims, 4, &weight_count) ||
+        !extent_product(output_dims, 4, &output_count) ||
+        !stride || stride > 65536 || pad_bottom > 65536 || pad_right > 65536 ||
+        height + pad_bottom < kernel_h || width + pad_right < kernel_w ||
+        out_height != 1 + (height + pad_bottom - kernel_h) / stride ||
+        out_width != 1 + (width + pad_right - kernel_w) / stride ||
+        input_elements < source_count || weight_elements < weight_count || bias_elements < out_channels ||
+        output_elements < output_count || staged_elements < output_count)
+        return -2;
+
+    const uint16_t *p[] = {input, weight, bias, output, staged};
+    const size_t count[] = {source_count, weight_count, out_channels, output_count, output_count};
+    for (size_t i = 0; i < 5; ++i) {
+        if (!region_valid(p[i], count[i]))
+            return -2;
+        if (i >= 3)
+            for (size_t j = 0; j < i; ++j)
+                if (overlap(p[i], count[i], p[j], count[j]))
+                    return -2;
+    }
+    for (size_t i = 0; i < 3; ++i)
+        if (!all_finite(p[i], count[i]))
+            return -3;
+
+    size_t out = 0;
+    for (size_t oc = 0; oc < out_channels; ++oc)
+        for (size_t t = 0; t < frames; ++t)
+            for (size_t h = 0; h < out_height; ++h)
+                for (size_t w = 0; w < out_width; ++w) {
+                    double sum = 0.0;
+                    for (size_t ic = 0; ic < channels; ++ic)
+                        for (size_t kh = 0; kh < kernel_h && h * stride + kh < height; ++kh)
+                            for (size_t kw = 0; kw < kernel_w && w * stride + kw < width; ++kw) {
+                                const size_t xi = ((ic * frames + t) * height + h * stride + kh) * width +
+                                                  w * stride + kw;
+                                const size_t wi = ((oc * channels + ic) * kernel_h + kh) * kernel_w + kw;
+                                sum += (double)bf16_to_float(input[xi]) * bf16_to_float(weight[wi]);
+                            }
+                    const uint16_t value = float_to_bf16((float)(sum + bf16_to_float(bias[oc])));
+                    if (!isfinite(bf16_to_float(value)))
+                        return -3;
+                    staged[out++] = value;
+                }
+    memcpy(output, staged, output_count * sizeof(*output));
+    return 0;
+}
+
+/* Average contiguous groups of channels and block offsets after packing CTHW. */
+int ck_video_block_mean_bf16_checked(
+    const uint16_t *input, uint16_t *output, uint16_t *staged,
+    size_t input_elements, size_t output_elements, size_t channels, size_t out_channels,
+    size_t frames, size_t height, size_t width, size_t out_frames, size_t out_height,
+    size_t out_width, size_t temporal_factor, size_t spatial_factor)
+{
+    size_t source_count, output_count, factor;
+    const size_t source_dims[] = {channels, frames, height, width};
+    const size_t output_dims[] = {out_channels, out_frames, out_height, out_width};
+    const size_t factors[] = {temporal_factor, spatial_factor, spatial_factor, channels};
+    if (!extent_product(source_dims, 4, &source_count) ||
+        !extent_product(output_dims, 4, &output_count) ||
+        !extent_product(factors, 4, &factor) || factor % out_channels ||
+        height % spatial_factor || width % spatial_factor ||
+        out_height != height / spatial_factor || out_width != width / spatial_factor ||
+        out_frames != 1 + (frames - 1) / temporal_factor ||
+        input_elements < source_count || output_elements < output_count ||
+        !region_valid(input, source_count) || !region_valid(output, output_count) ||
+        !region_valid(staged, output_count) || overlap(input, source_count, output, output_count) ||
+        overlap(input, source_count, staged, output_count) || overlap(output, output_count, staged, output_count))
+        return -2;
+    if (!all_finite(input, source_count))
+        return -3;
+
+    const size_t area = spatial_factor * spatial_factor;
+    const size_t block = temporal_factor * area;
+    const size_t group = factor / out_channels;
+    const size_t pad = out_frames * temporal_factor - frames;
+    size_t out = 0;
+    for (size_t oc = 0; oc < out_channels; ++oc)
+        for (size_t t = 0; t < out_frames; ++t)
+            for (size_t h = 0; h < out_height; ++h)
+                for (size_t w = 0; w < out_width; ++w) {
+                    double sum = 0.0;
+                    for (size_t k = oc * group; k < (oc + 1) * group; ++k) {
+                        const size_t padded_time = t * temporal_factor + (k % block) / area;
+                        if (padded_time < pad)
+                            continue;
+                        const size_t in_h = h * spatial_factor + (k % area) / spatial_factor;
+                        const size_t in_w = w * spatial_factor + k % spatial_factor;
+                        const size_t in_t = padded_time - pad;
+                        const size_t index = (((k / block) * frames + in_t) * height + in_h) * width + in_w;
+                        sum += bf16_to_float(input[index]);
+                    }
+                    staged[out++] = float_to_bf16((float)(sum / (double)group));
+                }
+    memcpy(output, staged, output_count * sizeof(*output));
+    return 0;
+}

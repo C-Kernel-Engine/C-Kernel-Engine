@@ -3,7 +3,8 @@
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
-def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=160, kernel=(3, 3, 3), residual_blocks=0):
+def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=160, kernel=(3, 3, 3),
+                  residual_blocks=0, spatial_downsample=False):
     dims = [frames, height, width, patch, channels, out_channels, *kernel]
     if (any(type(n) is not int or not 1 <= n <= 65536 for n in dims)
             or type(residual_blocks) is not int or not 0 <= residual_blocks <= 2
@@ -13,6 +14,8 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
     packed = channels * patch * patch
     h, w = height // patch, width // patch
     kt, kh, kw = kernel
+    if type(spatial_downsample) is not bool or (spatial_downsample and (residual_blocks != 2 or h % 2 or w % 2)):
+        raise ValueError("spatial downsampling requires both residual blocks and an even patch grid")
     if max(channels * frames * height * width, out_channels * frames * h * w,
            out_channels * packed * kt * kh * kw,
            27 * out_channels**2 if residual_blocks else 0) > 1 << 28:
@@ -84,11 +87,43 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
                 convolution(f"{name}.conv{layer}", active_output, conv_output, out_channels, (3, 3, 3)),
             ])
             source = conv_output
-        output = "output" if block + 1 == residual_blocks else f"res{block}_out"
+        output = "output" if block + 1 == residual_blocks and not spatial_downsample else f"res{block}_out"
         shapes[output] = shapes["output"]
         ops.append(operation("add_bf16_checked", {"left": shortcut, "right": source},
                              output, flat_dims, flat_constants, "out"))
         source = output
+
+    if spatial_downsample:
+        oh, ow = h // 2, w // 2
+        for buffer in ("spatial", "averaged", "output"):
+            shapes[buffer] = [out_channels, frames, oh, ow]
+        resized_elements = out_channels * frames * oh * ow
+        weight_shape = [out_channels, out_channels, 3, 3]
+        downsample = operation("video_spatial_conv2d_bf16_checked", {"input": source}, "spatial",
+            {"C": out_channels, "O": out_channels, "T": frames, "H": h, "W": w,
+             "X": oh, "Y": ow, "V": 3, "K": 3}, {
+                "input_elements": out_count, "weight_elements": 9 * out_channels**2,
+                "bias_elements": out_channels, "output_elements": resized_elements,
+                "staged_elements": resized_elements, "channels": out_channels,
+                "out_channels": out_channels, "frames": frames, "height": h, "width": w,
+                "out_height": oh, "out_width": ow, "kernel_h": 3, "kernel_w": 3,
+                "pad_bottom": 1, "pad_right": 1, "stride": 2,
+            })
+        name = "encoder.down_blocks.0.downsampler.resample.1"
+        downsample["weight_refs"] = {"weight": f"{name}.weight", "bias": f"{name}.bias"}
+        weights[f"{name}.weight"] = (weight_shape, "BF16")
+        weights[f"{name}.bias"] = ([out_channels], "BF16")
+        mean = operation("video_block_mean_bf16_checked", {"input": "stem"}, "averaged",
+            {"C": out_channels, "O": out_channels, "T": frames, "U": frames,
+             "H": h, "W": w, "X": oh, "Y": ow}, {
+                "input_elements": out_count, "output_elements": resized_elements,
+                "channels": out_channels, "out_channels": out_channels, "frames": frames,
+                "out_frames": frames, "height": h, "width": w, "out_height": oh, "out_width": ow,
+                "temporal_factor": 1, "spatial_factor": 2,
+            })
+        merge = operation("add_bf16_checked", {"left": "spatial", "right": "averaged"}, "output",
+                          {"N": resized_elements}, {"elements": resized_elements}, "out")
+        ops.extend([downsample, mean, merge])
 
     graph["activation_buffers"] = {name: {"shape": shape} for name, shape in shapes.items()}
     graph["activation_bindings"] = {name: name for name in shapes}

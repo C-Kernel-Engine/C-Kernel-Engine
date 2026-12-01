@@ -5533,6 +5533,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "indexed_linear_rows_bf16_checked": "indexed_linear_rows_bf16_checked",
     "channel_l2_scale_bf16_checked": "channel_l2_scale_bf16_checked",
     "silu_bf16_checked": "silu_bf16_checked",
+    "video_block_mean_bf16_checked": "video_block_mean_bf16_checked",
+    "video_spatial_conv2d_bf16_checked": "video_spatial_conv2d_bf16_checked",
     "video_causal_conv3d_bf16_checked": "video_causal_conv3d_bf16_checked",
     "video_space_to_depth_bf16_checked": "video_space_to_depth_bf16_checked",
     "gather_rows_bf16_checked": "gather_rows_bf16_checked",

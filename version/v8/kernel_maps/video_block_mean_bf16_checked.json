@@ -1,0 +1,235 @@
+{
+  "id": "video_block_mean_bf16_checked",
+  "op": "video_block_mean_bf16_checked",
+  "operation_interface": "tensor.video_block_mean_bf16_checked.v1",
+  "variant": "cthw_ordered_bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "C",
+        "T",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "O",
+        "U",
+        "X",
+        "Y"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "staged",
+      "dtype": "bf16",
+      "shape": [
+        "O",
+        "U",
+        "X",
+        "Y"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "consumption": "required",
+      "size_bytes": "2 * O * U * X * Y",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "C",
+    "T",
+    "H",
+    "W",
+    "O",
+    "U",
+    "X",
+    "Y"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_video_block_mean_bf16_checked",
+    "c_declaration": "int ck_video_block_mean_bf16_checked(const uint16_t *input, uint16_t *output, uint16_t *staged, size_t input_elements, size_t output_elements, size_t channels, size_t out_channels, size_t frames, size_t height, size_t width, size_t out_frames, size_t out_height, size_t out_width, size_t temporal_factor, size_t spatial_factor);",
+    "sources": [
+      "src/kernels/video_conv_bf16_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "staged",
+        "source": "scratch:staged",
+        "cast": "uint16_t*"
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "out_channels",
+        "source": "runtime:out_channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "frames",
+        "source": "runtime:frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "height",
+        "source": "runtime:height",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "out_frames",
+        "source": "runtime:out_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "out_height",
+        "source": "runtime:out_height",
+        "value_type": "size_t"
+      },
+      {
+        "name": "out_width",
+        "source": "runtime:out_width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "temporal_factor",
+        "source": "runtime:temporal_factor",
+        "value_type": "size_t"
+      },
+      {
+        "name": "spatial_factor",
+        "source": "runtime:spatial_factor",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "C": "channels",
+      "T": "frames",
+      "H": "height",
+      "W": "width",
+      "O": "out_channels",
+      "X": "out_height",
+      "Y": "out_width",
+      "U": "out_frames"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "channels",
+          "frames",
+          "height",
+          "width"
+        ],
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "out_channels",
+          "out_frames",
+          "out_height",
+          "out_width"
+        ],
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "staged",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "out_channels",
+          "out_frames",
+          "out_height",
+          "out_width"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_wan_video_ingress.py"
+    ]
+  },
+  "notes": "Pack each channel's temporal, height and width offsets in that order, then average contiguous groups. Time is zero-padded at the beginning to a full block. FP64 sum and mean with one FP32-to-BF16 store. Rejects invalid geometry before output commit."
+}
