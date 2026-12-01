@@ -1,5 +1,6 @@
 var NAVTREEINDEX22 =
 {
+"sinusoidal__rows__checked_8c_source.html":[2,0,1,1,178],
 "softmax__kernels_8c.html":[2,0,1,1,179],
 "softmax__kernels_8c.html#a3d0ffc191c77d983b953984f8012589d":[2,0,1,1,179,0],
 "softmax__kernels_8c.html#a6ea7267298ef550524a6277b817a8ffb":[2,0,1,1,179,2],
@@ -248,6 +249,5 @@ var NAVTREEINDEX22 =
 "structCKLayerBackwardParams.html#a5edd5b7050aad7e44c041ee40a0783ff":[1,0,54,37],
 "structCKLayerBackwardParams.html#a6471df0d3010d3f2abb0c0b4db7c5d97":[1,0,54,21],
 "structCKLayerBackwardParams.html#a65b03d62d559a5ed23691be213b88e80":[1,0,54,28],
-"structCKLayerBackwardParams.html#a716fb04babf520cbecee5e1030636a1c":[1,0,54,34],
-"structCKLayerBackwardParams.html#a763a742b7a501fec6ff59e1237b7bec4":[1,0,54,52]
+"structCKLayerBackwardParams.html#a716fb04babf520cbecee5e1030636a1c":[1,0,54,34]
 };

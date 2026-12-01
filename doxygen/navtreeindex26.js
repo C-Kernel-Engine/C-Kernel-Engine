@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structQWEN2__0__5B__DECODEFooterOffsets.html#ac589598a0405dd5321d3605f104c52af":[1,0,104,1],
 "structQWEN2__0__5B__DECODEFooterOffsets.html#ac6811e11a982eaed8ba5bab63e4d7289":[1,0,104,2],
 "structQWEN2__0__5B__DECODEFooterOffsets.html#aec463a130ddc1a065b9c753ec5c9bb19":[1,0,104,0],
 "structQWEN2__0__5B__DECODEGlobalOffsets.html":[1,0,105],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structck__diffusion__schedule__request.html#a61b0180853f7745f8965e763a68d8add":[1,0,25,3],
 "structck__diffusion__schedule__request.html#a8197f1069f0f5eb527801f5998fb8725":[1,0,25,0],
 "structck__diffusion__schedule__request.html#a9627538024d637f017ec4d6b4134d274":[1,0,25,15],
-"structck__diffusion__schedule__request.html#aba829e1335cdeaa8bd261508e647ec6c":[1,0,25,5],
-"structck__diffusion__schedule__request.html#ac5b26b8c367a9c3868fc5ef07d33e133":[1,0,25,10]
+"structck__diffusion__schedule__request.html#aba829e1335cdeaa8bd261508e647ec6c":[1,0,25,5]
 };

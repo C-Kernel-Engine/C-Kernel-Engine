@@ -155,6 +155,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a2802aab0189843941cb9c5bbd601e89d" id="r_a2802aab0189843941cb9c5bbd601e89d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2802aab0189843941cb9c5bbd601e89d">ck_scale_rows_bf16_checked</a> (const uint16_t *input, const uint16_t *weight, uint16_t *out, uint16_t *stage, size_t elements, size_t gain_elements)</td></tr>
 <tr class="memitem:a3260bd9616ca755c9d0ab0ccd7ec35e1" id="r_a3260bd9616ca755c9d0ab0ccd7ec35e1"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3260bd9616ca755c9d0ab0ccd7ec35e1">ck_scale_scalar_f32_bf16_checked</a> (const uint16_t *input, uint16_t *out, uint16_t *stage, size_t elements, float scale)</td></tr>
 <tr class="memitem:a7af77524a7a016325e2075b8e64a58af" id="r_a7af77524a7a016325e2075b8e64a58af"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7af77524a7a016325e2075b8e64a58af">ck_sigmoid_mul_bf16_checked</a> (const uint16_t *gate, const uint16_t *up, uint16_t *out, float *stage, size_t elements)</td></tr>
+<tr class="memitem:af94430b8cf8863db1f217c3b94bb305d" id="r_af94430b8cf8863db1f217c3b94bb305d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af94430b8cf8863db1f217c3b94bb305d">ck_silu_bf16_checked</a> (const uint16_t *input, uint16_t *out, uint16_t *stage, size_t elements)</td></tr>
 <tr class="memitem:aebede6fcfb911e43242f674ceae59b04" id="r_aebede6fcfb911e43242f674ceae59b04"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aebede6fcfb911e43242f674ceae59b04">ck_slice_bf16_checked</a> (const uint16_t *input, uint16_t *out, size_t input_elements, size_t offset, size_t elements)</td></tr>
 <tr class="memitem:a30e623c8b4f829c088810049ff5fc14c" id="r_a30e623c8b4f829c088810049ff5fc14c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a30e623c8b4f829c088810049ff5fc14c">ck_swiglu_bf16_checked</a> (const uint16_t *gate, const uint16_t *up, uint16_t *out, float *stage, size_t elements)</td></tr>
 <tr class="memitem:a30b7cb92c6af2ba1a81e652b068482d3" id="r_a30b7cb92c6af2ba1a81e652b068482d3"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a30b7cb92c6af2ba1a81e652b068482d3">ck_widen_bf16_checked</a> (const uint16_t *input, float *out, size_t elements)</td></tr>
@@ -1353,6 +1354,58 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="af94430b8cf8863db1f217c3b94bb305d" name="af94430b8cf8863db1f217c3b94bb305d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af94430b8cf8863db1f217c3b94bb305d">&#9670;&#160;</a></span>ck_silu_bf16_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_silu_bf16_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>stage</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>elements</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00515">515</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  517</span>{</div>
+<div class="line"><span class="lineno">  518</span>    <span class="keywordflow">if</span> (!elements || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) ||</div>
+<div class="line"><span class="lineno">  519</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
+<div class="line"><span class="lineno">  520</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  521</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*input);</div>
+<div class="line"><span class="lineno">  522</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, out, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, stage, bytes) ||</div>
+<div class="line"><span class="lineno">  523</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, stage, bytes))</div>
+<div class="line"><span class="lineno">  524</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  525</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
+<div class="line"><span class="lineno">  526</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]);</div>
+<div class="line"><span class="lineno">  527</span>        <span class="keywordflow">if</span> (!isfinite(x))</div>
+<div class="line"><span class="lineno">  528</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  529</span>        stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x / (1.0f + expf(-x)));</div>
+<div class="line"><span class="lineno">  530</span>    }</div>
+<div class="line"><span class="lineno">  531</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  532</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  533</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
+
+</div>
+</div>
 <a id="aebede6fcfb911e43242f674ceae59b04" name="aebede6fcfb911e43242f674ceae59b04"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aebede6fcfb911e43242f674ceae59b04">&#9670;&#160;</a></span>ck_slice_bf16_checked()</h2>
 
@@ -1718,7 +1771,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   18</span>           (uintptr_t)b &lt; (uintptr_t)a + abytes;</div>
 <div class="line"><span class="lineno">   19</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00334">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00355">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00095">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00262">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00370">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00314">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00422">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00081">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00118">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00435">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00176">rope_split_positions_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00334">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00355">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00095">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00262">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00370">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00314">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00515">ck_silu_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00422">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00081">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00118">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00435">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00176">rope_split_positions_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1999,7 +2052,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00334">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00355">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00095">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00262">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00370">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00314">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00422">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00081">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00118">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00435">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00176">rope_split_positions_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00334">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00355">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00095">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00262">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00370">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00314">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00515">ck_silu_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00422">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00081">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00118">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00435">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00176">rope_split_positions_bf16_checked()</a>.</p>
 
 </div>
 </div>

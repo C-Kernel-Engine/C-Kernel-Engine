@@ -1,5 +1,6 @@
 var NAVTREEINDEX25 =
 {
+"structCKSessionProgressV8.html#a159cf95997f2b35914fb1970d9ed882d":[1,0,81,3],
 "structCKSessionProgressV8.html#a28076ad7a37fdac6b65e8c22c4c6b092":[1,0,81,1],
 "structCKSessionProgressV8.html#aa6efbe2b5e7c067d50ef0b5ebf8998b1":[1,0,81,4],
 "structCKSessionProgressV8.html#ab5c72e9c3b4866f90cc753477f224a50":[1,0,81,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX25 =
 "structQWEN2__0__5B__DECODECanary.html#a18aabfa5f115473f97230e403dd86333":[1,0,103,0],
 "structQWEN2__0__5B__DECODECanary.html#aef48257f4afe7c0a5e13668d907fcc89":[1,0,103,1],
 "structQWEN2__0__5B__DECODEFooterOffsets.html":[1,0,104],
-"structQWEN2__0__5B__DECODEFooterOffsets.html#aa7f30858b9156e6490e32a352acc1e94":[1,0,104,3],
-"structQWEN2__0__5B__DECODEFooterOffsets.html#ac589598a0405dd5321d3605f104c52af":[1,0,104,1]
+"structQWEN2__0__5B__DECODEFooterOffsets.html#aa7f30858b9156e6490e32a352acc1e94":[1,0,104,3]
 };

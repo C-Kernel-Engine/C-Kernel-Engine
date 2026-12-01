@@ -137,6 +137,7 @@ $(function(){initNavTree('video__conv__bf16__checked_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a6c3f8d1a059a3194d01f5b50f72c079c" id="r_a6c3f8d1a059a3194d01f5b50f72c079c"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6c3f8d1a059a3194d01f5b50f72c079c">all_finite</a> (const uint16_t *ptr, size_t elements)</td></tr>
+<tr class="memitem:a4edaaf73d93b0c0a1cc8ec4b497b9657" id="r_a4edaaf73d93b0c0a1cc8ec4b497b9657"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4edaaf73d93b0c0a1cc8ec4b497b9657">ck_channel_l2_scale_bf16_checked</a> (const uint16_t *input, const uint16_t *gamma, uint16_t *output, uint16_t *staged, size_t channels, size_t positions, size_t elements)</td></tr>
 <tr class="memitem:a94016446c6573313e4eafcdf2907dc34" id="r_a94016446c6573313e4eafcdf2907dc34"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a94016446c6573313e4eafcdf2907dc34">ck_video_causal_conv3d_bf16_checked</a> (const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements, uint16_t *staged, size_t staged_elements, size_t channels, size_t out_channels, size_t frames, size_t height, size_t width, size_t kernel_t, size_t kernel_h, size_t kernel_w)</td></tr>
 <tr class="memitem:a741f4a489969795d23e5726d35544e29" id="r_a741f4a489969795d23e5726d35544e29"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a741f4a489969795d23e5726d35544e29">ck_video_space_to_depth_bf16_checked</a> (const uint16_t *input, size_t input_elements, uint16_t *output, size_t output_elements, size_t channels, size_t frames, size_t height, size_t width, size_t patch)</td></tr>
 <tr class="memitem:a176311595e6ebf7013a7a6d61bf94b23" id="r_a176311595e6ebf7013a7a6d61bf94b23"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a176311595e6ebf7013a7a6d61bf94b23">extent_product</a> (const size_t dims[], size_t n, size_t *<a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
@@ -182,7 +183,97 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="video__conv__bf16__checked_8c_source.html#l00066">ck_video_causal_conv3d_bf16_checked()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00040">ck_video_space_to_depth_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="video__conv__bf16__checked_8c_source.html#l00132">ck_channel_l2_scale_bf16_checked()</a>, <a class="el" href="video__conv__bf16__checked_8c_source.html#l00066">ck_video_causal_conv3d_bf16_checked()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00040">ck_video_space_to_depth_bf16_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a4edaaf73d93b0c0a1cc8ec4b497b9657" name="a4edaaf73d93b0c0a1cc8ec4b497b9657"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4edaaf73d93b0c0a1cc8ec4b497b9657">&#9670;&#160;</a></span>ck_channel_l2_scale_bf16_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_channel_l2_scale_bf16_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>gamma</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>staged</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>positions</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>elements</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="video__conv__bf16__checked_8c_source.html#l00132">132</a> of file <a class="el" href="video__conv__bf16__checked_8c_source.html">video_conv_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  135</span>{</div>
+<div class="line"><span class="lineno">  136</span>    <span class="keywordflow">if</span> (!channels || channels &gt; 65536 || !positions || positions &gt; SIZE_MAX / channels)</div>
+<div class="line"><span class="lineno">  137</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  138</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = channels * positions;</div>
+<div class="line"><span class="lineno">  139</span>    <span class="keywordflow">if</span> (elements &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> || !<a class="code hl_function" href="#a78df73c6b24df1165dea5b09d8cfa403">region_valid</a>(input, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || !<a class="code hl_function" href="#a78df73c6b24df1165dea5b09d8cfa403">region_valid</a>(gamma, channels) ||</div>
+<div class="line"><span class="lineno">  140</span>        !<a class="code hl_function" href="#a78df73c6b24df1165dea5b09d8cfa403">region_valid</a>(output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || !<a class="code hl_function" href="#a78df73c6b24df1165dea5b09d8cfa403">region_valid</a>(staged, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) ||</div>
+<div class="line"><span class="lineno">  141</span>        <a class="code hl_function" href="#af311e64dbc818b2c91892b45b67811e0">overlap</a>(output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, input, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || <a class="code hl_function" href="#af311e64dbc818b2c91892b45b67811e0">overlap</a>(output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, gamma, channels) ||</div>
+<div class="line"><span class="lineno">  142</span>        <a class="code hl_function" href="#af311e64dbc818b2c91892b45b67811e0">overlap</a>(staged, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, input, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || <a class="code hl_function" href="#af311e64dbc818b2c91892b45b67811e0">overlap</a>(staged, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, gamma, channels) ||</div>
+<div class="line"><span class="lineno">  143</span>        <a class="code hl_function" href="#af311e64dbc818b2c91892b45b67811e0">overlap</a>(staged, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>))</div>
+<div class="line"><span class="lineno">  144</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  145</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a6c3f8d1a059a3194d01f5b50f72c079c">all_finite</a>(input, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || !<a class="code hl_function" href="#a6c3f8d1a059a3194d01f5b50f72c079c">all_finite</a>(gamma, channels))</div>
+<div class="line"><span class="lineno">  146</span>        <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  147</span> </div>
+<div class="line"><span class="lineno">  148</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = sqrtf((<span class="keywordtype">float</span>)channels);</div>
+<div class="line"><span class="lineno">  149</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> p = 0; p &lt; positions; ++p) {</div>
+<div class="line"><span class="lineno">  150</span>        <span class="keywordtype">double</span> sum = 0.0;</div>
+<div class="line"><span class="lineno">  151</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c) {</div>
+<div class="line"><span class="lineno">  152</span>            <span class="keyword">const</span> <span class="keywordtype">double</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[c * positions + p]);</div>
+<div class="line"><span class="lineno">  153</span>            sum += x * x;</div>
+<div class="line"><span class="lineno">  154</span>        }</div>
+<div class="line"><span class="lineno">  155</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> norm = fmaxf(sqrtf((<span class="keywordtype">float</span>)sum), 1e-12f);</div>
+<div class="line"><span class="lineno">  156</span>        <span class="keywordflow">if</span> (!isfinite(norm))</div>
+<div class="line"><span class="lineno">  157</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  158</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c) {</div>
+<div class="line"><span class="lineno">  159</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = c * positions + p;</div>
+<div class="line"><span class="lineno">  160</span>            <span class="keyword">const</span> uint16_t unit = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]) / norm);</div>
+<div class="line"><span class="lineno">  161</span>            <span class="keyword">const</span> uint16_t scaled = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unit) * scale);</div>
+<div class="line"><span class="lineno">  162</span>            staged[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scaled) * <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(gamma[c]));</div>
+<div class="line"><span class="lineno">  163</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(staged[i])))</div>
+<div class="line"><span class="lineno">  164</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  165</span>        }</div>
+<div class="line"><span class="lineno">  166</span>    }</div>
+<div class="line"><span class="lineno">  167</span>    memcpy(output, staged, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * <span class="keyword">sizeof</span>(*output));</div>
+<div class="line"><span class="lineno">  168</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  169</span>}</div>
+<div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="avideo__conv__bf16__checked_8c_html_a6c3f8d1a059a3194d01f5b50f72c079c"><div class="ttname"><a href="#a6c3f8d1a059a3194d01f5b50f72c079c">all_finite</a></div><div class="ttdeci">static int all_finite(const uint16_t *ptr, size_t elements)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00020">video_conv_bf16_checked.c:20</a></div></div>
+<div class="ttc" id="avideo__conv__bf16__checked_8c_html_a78df73c6b24df1165dea5b09d8cfa403"><div class="ttname"><a href="#a78df73c6b24df1165dea5b09d8cfa403">region_valid</a></div><div class="ttdeci">static int region_valid(const uint16_t *ptr, size_t elements)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00008">video_conv_bf16_checked.c:8</a></div></div>
+<div class="ttc" id="avideo__conv__bf16__checked_8c_html_af311e64dbc818b2c91892b45b67811e0"><div class="ttname"><a href="#af311e64dbc818b2c91892b45b67811e0">overlap</a></div><div class="ttdeci">static int overlap(const uint16_t *a, size_t a_count, const uint16_t *b, size_t b_count)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00014">video_conv_bf16_checked.c:14</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="video__conv__bf16__checked_8c_source.html#l00020">all_finite()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="video__conv__bf16__checked_8c_source.html#l00014">overlap()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00008">region_valid()</a>.</p>
 
 </div>
 </div>
@@ -345,12 +436,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  127</span>    memcpy(output, staged, output_count * <span class="keyword">sizeof</span>(*output));</div>
 <div class="line"><span class="lineno">  128</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  129</span>}</div>
-<div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 <div class="ttc" id="avideo__conv__bf16__checked_8c_html_a176311595e6ebf7013a7a6d61bf94b23"><div class="ttname"><a href="#a176311595e6ebf7013a7a6d61bf94b23">extent_product</a></div><div class="ttdeci">static int extent_product(const size_t dims[], size_t n, size_t *count)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00028">video_conv_bf16_checked.c:28</a></div></div>
-<div class="ttc" id="avideo__conv__bf16__checked_8c_html_a6c3f8d1a059a3194d01f5b50f72c079c"><div class="ttname"><a href="#a6c3f8d1a059a3194d01f5b50f72c079c">all_finite</a></div><div class="ttdeci">static int all_finite(const uint16_t *ptr, size_t elements)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00020">video_conv_bf16_checked.c:20</a></div></div>
-<div class="ttc" id="avideo__conv__bf16__checked_8c_html_a78df73c6b24df1165dea5b09d8cfa403"><div class="ttname"><a href="#a78df73c6b24df1165dea5b09d8cfa403">region_valid</a></div><div class="ttdeci">static int region_valid(const uint16_t *ptr, size_t elements)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00008">video_conv_bf16_checked.c:8</a></div></div>
-<div class="ttc" id="avideo__conv__bf16__checked_8c_html_af311e64dbc818b2c91892b45b67811e0"><div class="ttname"><a href="#af311e64dbc818b2c91892b45b67811e0">overlap</a></div><div class="ttdeci">static int overlap(const uint16_t *a, size_t a_count, const uint16_t *b, size_t b_count)</div><div class="ttdef"><b>Definition</b> <a href="video__conv__bf16__checked_8c_source.html#l00014">video_conv_bf16_checked.c:14</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="video__conv__bf16__checked_8c_source.html#l00020">all_finite()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="video__conv__bf16__checked_8c_source.html#l00028">extent_product()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="video__conv__bf16__checked_8c_source.html#l00014">overlap()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00008">region_valid()</a>.</p>
 
@@ -529,7 +615,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   17</span>           (uintptr_t)b &lt; (uintptr_t)a + a_count * <span class="keyword">sizeof</span>(*a);</div>
 <div class="line"><span class="lineno">   18</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="video__conv__bf16__checked_8c_source.html#l00066">ck_video_causal_conv3d_bf16_checked()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00040">ck_video_space_to_depth_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="video__conv__bf16__checked_8c_source.html#l00132">ck_channel_l2_scale_bf16_checked()</a>, <a class="el" href="video__conv__bf16__checked_8c_source.html#l00066">ck_video_causal_conv3d_bf16_checked()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00040">ck_video_space_to_depth_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -566,7 +652,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   11</span>           elements &lt;= (UINTPTR_MAX - (uintptr_t)ptr) / <span class="keyword">sizeof</span>(*ptr);</div>
 <div class="line"><span class="lineno">   12</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="video__conv__bf16__checked_8c_source.html#l00066">ck_video_causal_conv3d_bf16_checked()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00040">ck_video_space_to_depth_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="video__conv__bf16__checked_8c_source.html#l00132">ck_channel_l2_scale_bf16_checked()</a>, <a class="el" href="video__conv__bf16__checked_8c_source.html#l00066">ck_video_causal_conv3d_bf16_checked()</a>, and <a class="el" href="video__conv__bf16__checked_8c_source.html#l00040">ck_video_space_to_depth_bf16_checked()</a>.</p>
 
 </div>
 </div>

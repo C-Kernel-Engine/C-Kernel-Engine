@@ -1,5 +1,6 @@
 var NAVTREEINDEX5 =
 {
+"ck__parity__api_8h.html#a70dc56b85050454040a47b2dc4e0f37f":[2,0,0,10,42],
 "ck__parity__api_8h.html#a7135e1b580a18f085b2d85b1e3fd0bf5":[2,0,0,10,19],
 "ck__parity__api_8h.html#a74e6f14b267d70440de389eae4620bae":[2,0,0,10,44],
 "ck__parity__api_8h.html#a7ef1a64465e46e6081b0e9d4f4ae2a14":[2,0,0,10,31],
@@ -248,6 +249,5 @@ var NAVTREEINDEX5 =
 "ck__topology_8h.html#a8753e0780f32d790b08708e609e6eb23":[2,0,0,16,0],
 "ck__topology_8h_source.html":[2,0,0,16],
 "ckernel__alloc_8c.html":[2,0,1,17],
-"ckernel__alloc_8c.html#a061d0a5618d0d2b70adb0b6df132b30d":[2,0,1,17,3],
-"ckernel__alloc_8c.html#a08198388fe890bfe4b28ab6edbb9fea0":[2,0,1,17,4]
+"ckernel__alloc_8c.html#a061d0a5618d0d2b70adb0b6df132b30d":[2,0,1,17,3]
 };

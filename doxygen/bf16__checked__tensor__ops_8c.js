@@ -18,6 +18,7 @@ var bf16__checked__tensor__ops_8c =
     [ "ck_scale_rows_bf16_checked", "bf16__checked__tensor__ops_8c.html#a2802aab0189843941cb9c5bbd601e89d", null ],
     [ "ck_scale_scalar_f32_bf16_checked", "bf16__checked__tensor__ops_8c.html#a3260bd9616ca755c9d0ab0ccd7ec35e1", null ],
     [ "ck_sigmoid_mul_bf16_checked", "bf16__checked__tensor__ops_8c.html#a7af77524a7a016325e2075b8e64a58af", null ],
+    [ "ck_silu_bf16_checked", "bf16__checked__tensor__ops_8c.html#af94430b8cf8863db1f217c3b94bb305d", null ],
     [ "ck_slice_bf16_checked", "bf16__checked__tensor__ops_8c.html#aebede6fcfb911e43242f674ceae59b04", null ],
     [ "ck_swiglu_bf16_checked", "bf16__checked__tensor__ops_8c.html#a30e623c8b4f829c088810049ff5fc14c", null ],
     [ "ck_widen_bf16_checked", "bf16__checked__tensor__ops_8c.html#a30b7cb92c6af2ba1a81e652b068482d3", null ],
