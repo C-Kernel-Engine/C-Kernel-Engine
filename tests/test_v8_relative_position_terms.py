@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -195,6 +196,33 @@ class RelativePositionTermsTest(unittest.TestCase):
             view("hidden",np.uint16)[-1,-1] = 0x7f80
             self.assertNotEqual(fn(arena,len(arena)),0)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+
+    def test_generated_parallel_projection_and_weight_rejection(self):
+        from unittest.mock import patch
+
+        rows, inner, outputs = 3, 1024, 513
+        rng = np.random.default_rng(167)
+        x = bf16(rng.integers(-12, 13, (rows, inner)).astype(np.float32) / 32)
+        w = bf16(rng.integers(-10, 11, (outputs, inner)).astype(np.float32) / 32)
+        bias = bf16(rng.integers(-5, 6, outputs).astype(np.float32) / 32)
+        exact = as_float(x).astype(np.float64) @ as_float(w).astype(np.float64).T + as_float(bias)
+        expected = bf16(exact.astype(np.float32))
+        with TemporaryDirectory() as temp, patch.dict(os.environ, {"CK_NUM_THREADS": "4"}):
+            folder = Path(temp)
+            fn, arena, view, _ = build_padded_projection(folder, 1, rows, 1, rows, w, bias)
+            view("hidden", np.uint16)[:] = x
+            self.assertEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+
+            layout = json.loads((folder / "layout.json").read_text())
+            entry = next(e for e in layout["memory"]["weights"]["entries"] if e["name"] == "qkv.weight")
+            live = np.ndarray(w.shape, np.uint16, buffer=arena, offset=entry["abs_offset"])
+            live[-1, -1] = 0x7fc1
+            self.assertNotEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+            live[-1, -1] = w[-1, -1]
+            self.assertEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
 
     def test_generated_padding_precedes_single_round_biased_projection(self):
         weight = bf16([[1, 1], [-1, 0]])
