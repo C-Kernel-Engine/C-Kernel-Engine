@@ -1,5 +1,7 @@
 var NAVTREEINDEX25 =
 {
+"structCKSessionConfigV8.html#a9d014eabf547a01723365c2632d5e439":[1,0,78,1],
+"structCKSessionConfigV8.html#adddfa06e356784ee8dc61967f1766fbd":[1,0,78,0],
 "structCKSessionConfigV8.html#aff2a54ae49d9384bce0b3cddae97a252":[1,0,78,2],
 "structCKSessionGenerateRequestV8.html":[1,0,79],
 "structCKSessionGenerateRequestV8.html#a24a2da51c5349c60b20a08880423a688":[1,0,79,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX25 =
 "structPCIeDevice.html#a3abe79544a7e4bac54aa643d784ed815":[1,0,101,9],
 "structPCIeDevice.html#a3acd9044981a0acf21e4bbad490782b0":[1,0,101,14],
 "structPCIeDevice.html#a3c9a5d7185811db52d5443d767c155e7":[1,0,101,2],
-"structPCIeDevice.html#a492fb416b29956d0442ec47c57c3f091":[1,0,101,6],
-"structPCIeDevice.html#a7179511c6502936e503a2ff80dcf464d":[1,0,101,4],
-"structPCIeDevice.html#a8119bb375e580a3302f3110f689fc213":[1,0,101,12]
+"structPCIeDevice.html#a492fb416b29956d0442ec47c57c3f091":[1,0,101,6]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX26 =
 {
+"structPCIeDevice.html#a7179511c6502936e503a2ff80dcf464d":[1,0,101,4],
+"structPCIeDevice.html#a8119bb375e580a3302f3110f689fc213":[1,0,101,12],
 "structPCIeDevice.html#a8dbbcf7fbfc94195d0832c48ae5c4fd0":[1,0,101,5],
 "structPCIeDevice.html#a97e23b1ccdb120c47d9fef6beb9b050b":[1,0,101,3],
 "structPCIeDevice.html#acd83cab295bf599ca7f3d1e8d6268094":[1,0,101,11],
@@ -247,7 +249,5 @@ var NAVTREEINDEX26 =
 "structck__diffusion__block__request.html#a8611fd85bff879c832944d44412bf868":[1,0,22,6],
 "structck__diffusion__block__request.html#a9a76cbcde0c04b616dc5a98306eb02d4":[1,0,22,2],
 "structck__diffusion__block__request.html#aa3b12a4d1cb315a7510ba6d57db982a0":[1,0,22,11],
-"structck__diffusion__block__request.html#aa7e31ff7641ea4c0fb2cef76fd1cd7b9":[1,0,22,0],
-"structck__diffusion__block__request.html#abf3026c361c034205d4afcb530a2b353":[1,0,22,7],
-"structck__diffusion__block__request.html#abf97ed41aaea1f249aaabc6d50191ca7":[1,0,22,12]
+"structck__diffusion__block__request.html#aa7e31ff7641ea4c0fb2cef76fd1cd7b9":[1,0,22,0]
 };

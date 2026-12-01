@@ -1,5 +1,7 @@
 var NAVTREEINDEX22 =
 {
+"show__config_8c.html#ae2a6ad58442a4e6de7cdfa4aeea1ec02":[2,0,1,29,32],
+"show__config_8c.html#ae982fbde8b0c5efdf8fdbff3afb2267f":[2,0,1,29,18],
 "show__config_8c.html#afbc559e029cc2c0fddd0a1dac9b1be20":[2,0,1,29,24],
 "show__config_8c_source.html":[2,0,1,29],
 "sigmoid__kernels_8c.html":[2,0,1,1,179],
@@ -247,7 +249,5 @@ var NAVTREEINDEX22 =
 "structCKKokoroShapeV8.html#a419da08571927d13b4cc74730c1f039a":[1,0,53,7],
 "structCKKokoroShapeV8.html#a80bb32ace7694678728349c1391ba66c":[1,0,53,2],
 "structCKKokoroShapeV8.html#a80d05b8c0de18d313bce97f5ec990318":[1,0,53,5],
-"structCKKokoroShapeV8.html#a84fdd59d9dc382e00ee0b6a977d079da":[1,0,53,4],
-"structCKKokoroShapeV8.html#aba74ccfb8aa33b752a027a8f1ab074f9":[1,0,53,3],
-"structCKKokoroShapeV8.html#af82a7ac64f96c0db649cc3b216b3c2f2":[1,0,53,1]
+"structCKKokoroShapeV8.html#a84fdd59d9dc382e00ee0b6a977d079da":[1,0,53,4]
 };

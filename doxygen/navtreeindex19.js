@@ -1,5 +1,7 @@
 var NAVTREEINDEX19 =
 {
+"logit__kernels_8c.html#af663e5281c62cbfa52c770bad37dc7f4":[2,0,1,1,138,0],
+"logit__kernels_8c_source.html":[2,0,1,1,138],
 "loss__kernels_8c.html":[2,0,1,1,139],
 "loss__kernels_8c.html#a06de4a9f510b34ead5fdf863738b4448":[2,0,1,1,139,6],
 "loss__kernels_8c.html#a132bd99a38413d1f66907b26521e26ea":[2,0,1,1,139,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX19 =
 "parallel__orchestration_8c_source.html":[2,0,1,8,7],
 "prefill__fused__gemm_8c.html":[2,0,1,1,0,9],
 "prefill__fused__gemm_8c.html#a0162ee60cbc1f12d4fbec5215075c35f":[2,0,1,1,0,9,16],
-"prefill__fused__gemm_8c.html#a0e9c7f8af15518baef7855f11cc7dc83":[2,0,1,1,0,9,15],
-"prefill__fused__gemm_8c.html#a153e9de294cb072631d85f152c121785":[2,0,1,1,0,9,13],
-"prefill__fused__gemm_8c.html#a1d851f3de1b977cd68171e227d0b86cf":[2,0,1,1,0,9,23]
+"prefill__fused__gemm_8c.html#a0e9c7f8af15518baef7855f11cc7dc83":[2,0,1,1,0,9,15]
 };
