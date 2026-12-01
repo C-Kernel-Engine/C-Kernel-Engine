@@ -278,3 +278,38 @@ int ck_video_block_mean_bf16_checked(
     memcpy(output, staged, output_count * sizeof(*output));
     return 0;
 }
+
+/* Keep the first input frame and sample the filtered stream at the stride. */
+int ck_video_temporal_stride_bf16_checked(
+    const uint16_t *first, const uint16_t *filtered, uint16_t *output,
+    size_t input_elements, size_t output_elements, size_t channels, size_t frames,
+    size_t height, size_t width, size_t out_frames, size_t stride)
+{
+    size_t source_count, output_count;
+    const size_t source_dims[] = {channels, frames, height, width};
+    const size_t output_dims[] = {channels, out_frames, height, width};
+    if (!extent_product(source_dims, 4, &source_count) ||
+        !extent_product(output_dims, 4, &output_count) ||
+        !stride || out_frames != 1 + (frames - 1) / stride ||
+        input_elements < source_count || output_elements < output_count ||
+        !region_valid(first, source_count) || !region_valid(filtered, source_count) ||
+        !region_valid(output, output_count) || overlap(output, output_count, first, source_count) ||
+        overlap(output, output_count, filtered, source_count))
+        return -2;
+
+    const size_t area = height * width;
+    for (size_t c = 0; c < channels; ++c) {
+        if (!all_finite(first + c * frames * area, area))
+            return -3;
+        for (size_t t = 1; t < out_frames; ++t)
+            if (!all_finite(filtered + (c * frames + t * stride) * area, area))
+                return -3;
+    }
+    for (size_t c = 0; c < channels; ++c) {
+        memcpy(output + c * out_frames * area, first + c * frames * area, area * sizeof(*output));
+        for (size_t t = 1; t < out_frames; ++t)
+            memcpy(output + (c * out_frames + t) * area,
+                   filtered + (c * frames + t * stride) * area, area * sizeof(*output));
+    }
+    return 0;
+}
