@@ -1,0 +1,277 @@
+{
+  "id": "video_mean_patch_rows_bf16_checked",
+  "op": "video_mean_patch_rows_bf16_checked",
+  "operation_interface": "tensor.video_mean_patch_rows_bf16_checked.v1",
+  "variant": "cthw_ordered_bf16",
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "moments",
+      "dtype": "bf16",
+      "shape": [
+        "Q",
+        "T",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "mean",
+      "dtype": "bf16",
+      "shape": [
+        "C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "inv_std",
+      "dtype": "bf16",
+      "shape": [
+        "C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "staged",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "consumption": "required",
+      "size_bytes": "2 * M * K",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64
+    }
+  ],
+  "dims": [
+    "Q",
+    "C",
+    "T",
+    "H",
+    "W",
+    "M",
+    "K"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_video_mean_patch_rows_bf16_checked",
+    "c_declaration": "int ck_video_mean_patch_rows_bf16_checked(const uint16_t *moments, const uint16_t *mean, const uint16_t *inv_std, uint16_t *output, uint16_t *staged, size_t input_elements, size_t output_elements, size_t channels, size_t moment_channels, size_t frames, size_t height, size_t width, size_t selected_frames, size_t patch, size_t rows, size_t row_width);",
+    "sources": [
+      "src/kernels/video_conv_bf16_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "moments",
+        "source": "activation:moments",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:moments"
+        ]
+      },
+      {
+        "name": "mean",
+        "source": "weight:mean",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:mean"
+        ]
+      },
+      {
+        "name": "inv_std",
+        "source": "weight:inv_std",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:inv_std"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "uint16_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "staged",
+        "source": "scratch:staged",
+        "cast": "uint16_t*"
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "moment_channels",
+        "source": "runtime:moment_channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "frames",
+        "source": "runtime:frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "height",
+        "source": "runtime:height",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      },
+      {
+        "name": "selected_frames",
+        "source": "runtime:selected_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "patch",
+        "source": "runtime:patch",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "row_width",
+        "source": "runtime:row_width",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "Q": "moment_channels",
+      "C": "channels",
+      "T": "frames",
+      "H": "height",
+      "W": "width",
+      "M": "rows",
+      "K": "row_width"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "moments",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "moment_channels",
+          "frames",
+          "height",
+          "width"
+        ],
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "rows",
+        "width": "row_width",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "rows",
+          "row_width"
+        ],
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "staged",
+        "elements": "output_elements",
+        "rows": "rows",
+        "width": "row_width",
+        "element_bytes": 2,
+        "exact_elements_product": [
+          "rows",
+          "row_width"
+        ]
+      },
+      {
+        "pointer": "mean",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "inv_std",
+        "elements": "channels",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cosmos_camera_observation.py"
+    ]
+  },
+  "notes": "Selects the mean half of CTHW Gaussian moments and the leading frames. Subtract and multiply each round to BF16. Packs rows in time, patch row, patch column order with patch height offset, width offset and channel inner order. Spatial padding is exact zero after normalization."
+}

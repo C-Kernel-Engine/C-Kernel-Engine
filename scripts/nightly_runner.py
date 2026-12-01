@@ -940,6 +940,10 @@ TEST_SUITES = {
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
     ),
+    "cosmos_camera_observation": TestSuite(
+        "Generated Cosmos Camera Observation Rows", "inference",
+        ROOT / "tests" / "test_v8_cosmos_camera_observation.py", pytest=True,
+    ),
     "cosmos_und_prefix": TestSuite(
         "Generated Cosmos UND Prefix and Action Flow", "inference",
         ROOT / "tests" / "test_v8_cosmos_und_prefix.py", pytest=True,

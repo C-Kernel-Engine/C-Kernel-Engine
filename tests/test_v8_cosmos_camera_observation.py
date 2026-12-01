@@ -1,0 +1,99 @@
+"""Check the generated Wan mean-to-Cosmos vision projection boundary."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from version.v8.scripts.build_cosmos_camera_observation_v8 import build_circuit
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+
+def case(folder, torch, weights, graph, config, schema, frames, side, *, patch=2):
+    from torch.nn import functional as F
+
+    def bits(x):
+        return x.contiguous().view(torch.uint16).numpy()
+
+    run, arena, view, _ = compile_checked_weight_graph(
+        folder, graph, {name: bits(tensor) for name, tensor in weights.items()}, schema, source_config=config,
+    )
+    rng = torch.Generator().manual_seed(802)
+    pixels = (torch.rand(3, frames, side, side, generator=rng) * 2 - 1).bfloat16()
+    view("video", np.uint16)[:] = bits(pixels)
+    assert run(arena, len(arena)) == 0
+    output = view("vision_prefix", np.uint16)
+    first = output.copy()
+    moments = torch.from_numpy(view("camera_moments", np.uint16).copy()).view(torch.bfloat16)
+    mean, inv_std = (weights[f"camera.latents_{suffix}"][:, None, None, None] for suffix in ("mean", "inv_std"))
+    clean = (moments[: moments.size(0) // 2, :1] - mean) * inv_std
+    c, t, h, w = clean.shape
+    clean = F.pad(clean, (0, -w % patch, 0, -h % patch))
+    h, w = clean.shape[-2:]
+    packed = clean.reshape(c, t, h // patch, patch, w // patch, patch).permute(1, 2, 4, 3, 5, 0)
+    packed = packed.reshape(-1, patch * patch * c)
+    np.testing.assert_array_equal(view("camera_patches", np.uint16), bits(packed))
+    projection, bias = weights["proj_in.weight"], weights["proj_in.bias"]
+    expected = F.linear(packed.double(), projection.double(), bias.double()).float().bfloat16()
+    np.testing.assert_array_equal(output, bits(expected))
+    native = torch.from_numpy(first).view(torch.bfloat16)
+    default = F.linear(packed, projection, bias)
+    torch.testing.assert_close(native, default, atol=0.005, rtol=0.012)
+
+    if frames > 1:
+        view("video", np.uint16)[:, 1:] = bits(torch.full_like(pixels[:, 1:], 0.8125))
+        assert run(arena, len(arena)) == 0
+        np.testing.assert_array_equal(output, first)
+    view("video", np.uint16)[0, 0, 0, 0] = 0x7FC1
+    assert run(arena, len(arena)) == -3
+    np.testing.assert_array_equal(output, first)
+    view("video", np.uint16)[:] = bits(pixels)
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(output, first)
+    return dict(shape=list(native.shape), max_abs_vs_pytorch=float((native.float() - default.float()).abs().max()))
+
+
+def test_generated_cosmos_camera_observation(tmp_path):
+    torch = pytest.importorskip("torch")
+    frames, side = 5, 16
+    graph, config, schema = build_circuit(frames, side, side, base_channels=7, latent_channels=3, model_width=11)
+    rng = torch.Generator().manual_seed(431)
+    weights = {name: (torch.randn(shape, generator=rng) * 0.07 + ("gamma" in name)).bfloat16()
+               for name, (shape, _) in schema.items()}
+    weights["camera.latents_inv_std"] = torch.tensor([0.66, 1.25, 1.5]).bfloat16()
+    case(tmp_path, torch, weights, graph, config, schema, frames, side)
+
+
+def test_released_cosmos_camera_observation(tmp_path):
+    release = os.environ.get("CK_COSMOS_DROID_RELEASE")
+    if not release:
+        pytest.skip("pinned Cosmos DROID VAE and transformer shards are required")
+    import torch
+    from safetensors import safe_open
+    root = Path(release)
+    frames, side = 1, 32
+    graph, config, schema = build_circuit(frames, side, side)
+    vae = root / "vae" / "diffusion_pytorch_model.safetensors"
+    with vae.open("rb") as file:
+        assert hashlib.file_digest(file, "sha256").hexdigest() == (
+            "230496cb59ff85bc9c040487737c4062480cb61c71e697b197b4c30142f2a0da")
+    with safe_open(vae, framework="pt", device="cpu") as file:
+        weights = {name: file.get_tensor(name) for name in schema if name.startswith(("encoder.", "quant_conv."))}
+    vae_config_bytes = (root / "vae" / "config.json").read_bytes()
+    assert hashlib.sha256(vae_config_bytes).hexdigest() == "2af4752d63e8b308b8bfd29798ec6663886583ab228d7c643f559612c54df1ca"
+    vae_config = json.loads(vae_config_bytes)
+    weights["camera.latents_mean"] = torch.tensor(vae_config["latents_mean"], dtype=torch.bfloat16)
+    weights["camera.latents_inv_std"] = 1 / torch.tensor(vae_config["latents_std"], dtype=torch.bfloat16)
+    directory = root / "transformer"
+    shards = json.loads((directory / "diffusion_pytorch_model.safetensors.index.json").read_text())["weight_map"]
+    for name, digest in {
+        "proj_in.weight": "7137a01f3a1ff7dc045d4d1b295bace8d6aacf331011df517eb9650039f24805",
+        "proj_in.bias": "93d2d61a3ef88ed2c337da1660c8c15deb9cf6abd8631c5667e07722032ec445",
+    }.items():
+        with safe_open(directory / shards[name], framework="pt", device="cpu") as file:
+            weights[name] = file.get_tensor(name)
+            assert hashlib.sha256(weights[name].contiguous().view(torch.uint16).numpy()).hexdigest() == digest
+    print(case(tmp_path, torch, weights, graph, config, schema, frames, side), flush=True)
