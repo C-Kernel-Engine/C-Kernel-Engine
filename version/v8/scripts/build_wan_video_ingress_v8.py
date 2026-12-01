@@ -1,4 +1,4 @@
-"""Declare checked Wan-style video patch ingress and the first two causal encoder stages."""
+"""Declare checked Wan-style video patch ingress and its causal encoder down blocks."""
 
 from math import prod
 
@@ -6,7 +6,7 @@ from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
 def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=160, kernel=(3, 3, 3),
-                  residual_blocks=0, spatial_downsample=False, second_stage_channels=None):
+                  residual_blocks=0, spatial_downsample=False, second_stage_channels=None, final_stage_channels=None):
     dims = [frames, height, width, patch, channels, out_channels, *kernel]
     if (any(type(n) is not int or not 1 <= n <= 65536 for n in dims)
             or type(residual_blocks) is not int or not 0 <= residual_blocks <= 2
@@ -23,10 +23,16 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
             or not spatial_downsample or h % 4 or w % 4 or frames % 4 != 1
             or (out_channels * 8) % second_stage_channels):
         raise ValueError("invalid second encoder stage geometry")
+    if final_stage_channels is not None and (
+            type(final_stage_channels) is not int or not 1 <= final_stage_channels <= 65536
+            or second_stage_channels is None or h % 8 or w % 8
+            or (second_stage_channels * 8) % final_stage_channels):
+        raise ValueError("invalid final encoder stage geometry")
     if max(channels * frames * height * width, out_channels * frames * h * w,
            (second_stage_channels or 0) * frames * (h // 2) * (w // 2),
+           (final_stage_channels or 0) * ((frames + 1) // 2) * (h // 4) * (w // 4),
            out_channels * packed * kt * kh * kw,
-           27 * max(out_channels, second_stage_channels or 0)**2 if residual_blocks else 0) > 1 << 28:
+           27 * max(out_channels, second_stage_channels or 0, final_stage_channels or 0)**2 if residual_blocks else 0) > 1 << 28:
         raise ValueError("video ingress arena exceeds the declared bound")
     graph = projection_graph(1, w, out_channels)
     graph["name"] = "wan_video_ingress"
@@ -156,11 +162,20 @@ def build_circuit(frames, height, width, *, patch=2, channels=3, out_channels=16
     if spatial_downsample:
         source = downsample(0, source, "stem", "output" if second_stage_channels is None else "stage0_out", temporal=False)
     if second_stage_channels is not None:
-        skip = source
-        for block in range(2):
-            tag = f"stage1_res{block}"
-            source = residual(f"encoder.down_blocks.1.resnets.{block}", tag, source, f"{tag}_out", second_stage_channels)
-        downsample(1, source, skip, "output", temporal=True)
+        later_stages = [second_stage_channels]
+        if final_stage_channels is not None:
+            later_stages.extend([final_stage_channels, final_stage_channels])
+        for stage, stage_channels in enumerate(later_stages, 1):
+            skip = source
+            for block in range(2):
+                tag = f"stage{stage}_res{block}"
+                source = residual(f"encoder.down_blocks.{stage}.resnets.{block}",
+                                  tag, source, f"{tag}_out", stage_channels)
+            if stage < 3:
+                output = "output" if stage == len(later_stages) else f"stage{stage}_out"
+                source = downsample(stage, source, skip, output, temporal=True)
+            else:
+                add(source, skip, "output")
 
     graph["activation_buffers"] = {name: {"shape": shape} for name, shape in shapes.items()}
     graph["activation_bindings"] = {name: name for name in shapes}
