@@ -376,3 +376,66 @@ int ck_video_spatial_attention_bf16_checked(
     memcpy(output, staged, count * sizeof(*output));
     return 0;
 }
+
+/* Pack normalized mean frames into row-major spatial patches, with channel innermost. */
+int ck_video_mean_patch_rows_bf16_checked(
+    const uint16_t *moments, const uint16_t *mean, const uint16_t *inv_std,
+    uint16_t *output, uint16_t *staged, size_t input_elements, size_t output_elements,
+    size_t channels, size_t moment_channels, size_t frames, size_t height, size_t width,
+    size_t selected_frames, size_t patch, size_t rows, size_t row_width)
+{
+    size_t source_count, output_count, expected_rows, expected_width;
+    if (!patch || patch > 65536 || !channels || channels > 32768 ||
+        moment_channels != 2 * channels || !selected_frames || selected_frames > frames)
+        return -2;
+    const size_t input_dims[] = {moment_channels, frames, height, width};
+    const size_t output_dims[] = {rows, row_width};
+    if (!extent_product(input_dims, 4, &source_count) || !extent_product(output_dims, 2, &output_count) ||
+        input_elements < source_count || output_elements < output_count)
+        return -2;
+    const size_t hp = 1 + (height - 1) / patch, wp = 1 + (width - 1) / patch;
+    const size_t row_dims[] = {selected_frames, hp, wp};
+    const size_t column_dims[] = {patch, patch, channels};
+    if (!extent_product(row_dims, 3, &expected_rows) || !extent_product(column_dims, 3, &expected_width) ||
+        rows != expected_rows || row_width != expected_width)
+        return -2;
+
+    const uint16_t *p[] = {moments, mean, inv_std, output, staged};
+    const size_t sizes[] = {source_count, channels, channels, output_count, output_count};
+    for (size_t i = 0; i < 5; ++i) {
+        if (!region_valid(p[i], sizes[i]))
+            return -2;
+        if (i >= 3)
+            for (size_t j = 0; j < i; ++j)
+                if (overlap(p[i], sizes[i], p[j], sizes[j]))
+                    return -2;
+    }
+    for (size_t c = 0; c < channels; ++c)
+        if (!isfinite(bf16_to_float(mean[c])) || !isfinite(bf16_to_float(inv_std[c])) ||
+            bf16_to_float(inv_std[c]) <= 0.0f)
+            return -3;
+
+    size_t offset = 0;
+    for (size_t t = 0; t < selected_frames; ++t)
+        for (size_t ph = 0; ph < hp; ++ph)
+            for (size_t pw = 0; pw < wp; ++pw)
+                for (size_t dh = 0; dh < patch; ++dh)
+                    for (size_t dw = 0; dw < patch; ++dw) {
+                        const size_t h = ph * patch + dh, w = pw * patch + dw;
+                        if (h >= height || w >= width) {
+                            memset(staged + offset, 0, channels * sizeof(*staged));
+                            offset += channels;
+                            continue;
+                        }
+                        for (size_t c = 0; c < channels; ++c) {
+                            const float x = bf16_to_float(moments[((c * frames + t) * height + h) * width + w]);
+                            const float centered = bf16_to_float(float_to_bf16(x - bf16_to_float(mean[c])));
+                            const uint16_t value = float_to_bf16(centered * bf16_to_float(inv_std[c]));
+                            if (!isfinite(x) || !isfinite(bf16_to_float(value)))
+                                return -3;
+                            staged[offset++] = value;
+                        }
+                    }
+    memcpy(output, staged, output_count * sizeof(*output));
+    return 0;
+}
