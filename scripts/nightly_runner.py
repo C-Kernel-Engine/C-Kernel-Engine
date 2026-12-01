@@ -1276,7 +1276,7 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_flow_unipc.py", pytest=True,
     ),
     "wan_video_ingress": TestSuite(
-        "Generated Wan Video Encoder Spatial and Temporal Stages", "inference",
+        "Generated Wan Video Encoder Down Blocks", "inference",
         ROOT / "tests" / "test_v8_wan_video_ingress.py", pytest=True,
     ),
     "training_projection_bf16": TestSuite(
