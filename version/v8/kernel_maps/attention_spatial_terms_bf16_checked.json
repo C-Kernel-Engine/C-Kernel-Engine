@@ -2,7 +2,7 @@
   "id": "attention_spatial_terms_bf16_checked",
   "op": "attention_spatial_terms_bf16_checked",
   "operation_interface": "vision.attention.spatial_terms.bf16.checked.v1",
-  "variant": "scalar_full_plane_bias_bf16_rne",
+  "variant": "independent_query_ranges_full_plane_bias_bf16_rne",
   "quant": {"weight": "none", "activation": "bf16", "output": "bf16"},
   "inputs": [
     {"name": "query", "dtype": "bf16", "shape": ["R", "D"], "layout": "contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"},
@@ -22,7 +22,7 @@
   "modes": {"inference": true, "training": false, "backward": false},
   "impl": {
     "function": "ck_attention_spatial_terms_bf16_checked",
-    "sources": ["src/kernels/attention_spatial_terms_checked.c"],
+    "sources": ["src/kernels/attention_spatial_terms_checked.c", "src/ck_threadpool.c", "src/ckernel_strict.c"],
     "c_declaration": "int ck_attention_spatial_terms_bf16_checked(const uint16_t *query, const uint16_t *key, const uint16_t *value, const uint16_t *terms, uint16_t *output, float *scores, uint16_t *staged, size_t qkv_elements, size_t term_elements, size_t score_elements, size_t planes, size_t height, size_t width, size_t channels);"
   },
   "call_abi": {
@@ -57,5 +57,5 @@
     ]
   },
   "tests": {"unit": ["tests/test_v8_relative_position_terms.py"]},
-  "notes": "Full noncausal attention within each independent plane. R=planes*H*W, T=H*W, A=H+W; Q/K/V are plane-major BF16, and terms list key heights then key widths per query. Sum of the two terms rounds to BF16 before score addition. Scalar FP64 dot, scaled scores and exponentials stored as FP32, FP64 value sums and BF16 RNE output. Padding tokens supplied by the consumer participate normally. Output is committed only after successful execution."
+  "notes": "Full noncausal attention within each independent plane. R=planes*H*W, T=lanes*H*W, A=H+W; Q/K/V are plane-major BF16, and terms list key heights then key widths per query. Each lane owns a contiguous query range and one H*W FP32 score buffer. A one-lane plan remains serial. Sum of the two terms rounds to BF16 before score addition. Ordered FP64 dot, scaled scores and exponentials stored as FP32, FP64 value sums and BF16 RNE output. Padding tokens supplied by the consumer participate normally. Output is committed only after all lanes succeed."
 }
