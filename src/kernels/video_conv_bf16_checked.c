@@ -127,3 +127,43 @@ int ck_video_causal_conv3d_bf16_checked(
     memcpy(output, staged, output_count * sizeof(*output));
     return 0;
 }
+
+/* Channel-first L2 normalization with separate BF16 stores around scaling. */
+int ck_channel_l2_scale_bf16_checked(const uint16_t *input, const uint16_t *gamma,
+                                     uint16_t *output, uint16_t *staged,
+                                     size_t channels, size_t positions, size_t elements)
+{
+    if (!channels || channels > 65536 || !positions || positions > SIZE_MAX / channels)
+        return -2;
+    const size_t count = channels * positions;
+    if (elements < count || !region_valid(input, count) || !region_valid(gamma, channels) ||
+        !region_valid(output, count) || !region_valid(staged, count) ||
+        overlap(output, count, input, count) || overlap(output, count, gamma, channels) ||
+        overlap(staged, count, input, count) || overlap(staged, count, gamma, channels) ||
+        overlap(staged, count, output, count))
+        return -2;
+    if (!all_finite(input, count) || !all_finite(gamma, channels))
+        return -3;
+
+    const float scale = sqrtf((float)channels);
+    for (size_t p = 0; p < positions; ++p) {
+        double sum = 0.0;
+        for (size_t c = 0; c < channels; ++c) {
+            const double x = bf16_to_float(input[c * positions + p]);
+            sum += x * x;
+        }
+        const float norm = fmaxf(sqrtf((float)sum), 1e-12f);
+        if (!isfinite(norm))
+            return -3;
+        for (size_t c = 0; c < channels; ++c) {
+            const size_t i = c * positions + p;
+            const uint16_t unit = float_to_bf16(bf16_to_float(input[i]) / norm);
+            const uint16_t scaled = float_to_bf16(bf16_to_float(unit) * scale);
+            staged[i] = float_to_bf16(bf16_to_float(scaled) * bf16_to_float(gamma[c]));
+            if (!isfinite(bf16_to_float(staged[i])))
+                return -3;
+        }
+    }
+    memcpy(output, staged, count * sizeof(*output));
+    return 0;
+}

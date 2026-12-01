@@ -511,3 +511,23 @@ int ck_indexed_residual_bf16_checked(
     memcpy(out, stage, bytes);
     return 0;
 }
+
+int ck_silu_bf16_checked(const uint16_t *input, uint16_t *out,
+                         uint16_t *stage, size_t elements)
+{
+    if (!elements || !valid_span(input, elements, 2) ||
+        !valid_span(out, elements, 2) || !valid_span(stage, elements, 2))
+        return -2;
+    const size_t bytes = elements * sizeof(*input);
+    if (overlaps(input, bytes, out, bytes) || overlaps(input, bytes, stage, bytes) ||
+        overlaps(out, bytes, stage, bytes))
+        return -2;
+    for (size_t i = 0; i < elements; ++i) {
+        const float x = bf16_to_float(input[i]);
+        if (!isfinite(x))
+            return -3;
+        stage[i] = float_to_bf16(x / (1.0f + expf(-x)));
+    }
+    memcpy(out, stage, bytes);
+    return 0;
+}

@@ -5531,6 +5531,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "attention_cross_token_major_checked": "attention_cross_token_major_checked",
     "linear_rows_bf16_checked": "linear_rows_bf16_checked",
     "indexed_linear_rows_bf16_checked": "indexed_linear_rows_bf16_checked",
+    "channel_l2_scale_bf16_checked": "channel_l2_scale_bf16_checked",
+    "silu_bf16_checked": "silu_bf16_checked",
     "video_causal_conv3d_bf16_checked": "video_causal_conv3d_bf16_checked",
     "video_space_to_depth_bf16_checked": "video_space_to_depth_bf16_checked",
     "gather_rows_bf16_checked": "gather_rows_bf16_checked",

@@ -60,16 +60,112 @@ def test_generated_video_ingress_and_causality(tmp_path):
     run_case(tmp_path, torch, 3, 6, 8, 7, parameters)
 
 
-def test_release_wan_encoder_ingress(tmp_path):
+@pytest.fixture(scope="session")
+def wan_vae_oracle():
     artifact = os.environ.get("CK_COSMOS_WAN_VAE")
     if not artifact:
         pytest.skip("pinned Cosmos DROID Wan VAE shard is required")
-    torch = pytest.importorskip("torch")
-    safe_open = pytest.importorskip("safetensors").safe_open
+    import torch
+    from safetensors import safe_open
     with Path(artifact).open("rb") as file:
         assert hashlib.file_digest(file, "sha256").hexdigest() == (
             "230496cb59ff85bc9c040487737c4062480cb61c71e697b197b4c30142f2a0da")
+    return artifact, torch, safe_open
+
+
+def test_release_wan_encoder_ingress(tmp_path, wan_vae_oracle):
+    artifact, torch, safe_open = wan_vae_oracle
     with safe_open(artifact, framework="pt", device="cpu") as weights:
         parameters = {name: weights.get_tensor(name)
                       for name in ("encoder.conv_in.weight", "encoder.conv_in.bias")}
     print(dict(bf16_pytorch_max_abs=run_case(tmp_path, torch, 5, 16, 24, 160, parameters)), flush=True)
+
+
+def run_residual_case(folder, torch, parameters, channels):
+    import time
+    from torch.nn import functional as F
+
+    def bits(tensor):
+        return tensor.contiguous().view(torch.uint16).numpy()
+
+    graph, config, schema = build_circuit(5, 8, 12, out_channels=channels, residual_blocks=2)
+    run, arena, view, _ = compile_checked_weight_graph(folder, graph,
+        {name: bits(val) for name, val in parameters.items()}, schema, source_config=config)
+
+    def native(name):
+        return torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
+
+    def convolution(x, name, *, exact=False):
+        weights = parameters[f"{name}.weight"]
+        bias = parameters[f"{name}.bias"]
+        if exact:
+            x, weights, bias = x.double(), weights.double(), bias.double()
+        return F.conv3d(F.pad(x[None], (1, 1, 1, 1, 2, 0)), weights, bias)[0].float().bfloat16()
+
+    generator = torch.Generator().manual_seed(802)
+    video = (torch.rand(3, 5, 8, 12, generator=generator) * 2 - 1).bfloat16()
+    video = video.contiguous()
+    view("video", np.uint16)[:] = bits(video)
+    start = time.perf_counter()
+    assert run(arena, len(arena)) == 0
+    native_elapsed = time.perf_counter() - start
+    packed = video.reshape(3, 5, 4, 2, 6, 2).permute(0, 5, 3, 1, 2, 4).reshape(12, 5, 4, 6)
+    ref = convolution(packed, "encoder.conv_in")
+    torch.testing.assert_close(native("stem"), ref, atol=0.001, rtol=0.008)
+    source = "stem"
+    for block in range(2):
+        name = f"encoder.down_blocks.0.resnets.{block}"
+        shortcut = native(source)
+        ref_shortcut = ref
+        for layer in (1, 2):
+            gamma = parameters[f"{name}.norm{layer}.gamma"]
+            conv = f"{name}.conv{layer}"
+            x = native(source)
+            norm = (x.double().square().sum(dim=0, keepdim=True).float().sqrt().clamp_min(1e-12))
+            exact_norm = ((x.float() / norm).bfloat16() * (channels**0.5)) * gamma
+            norm_name, silu_name, conv_name = (f"res{block}_{op}{layer}" for op in ("norm", "silu", "conv"))
+            np.testing.assert_array_equal(bits(native(norm_name)), bits(exact_norm))
+            # Compare the BF16 SiLU store with independently evaluated FP32 SiLU.
+            torch.testing.assert_close(native(silu_name), F.silu(native(norm_name).float()).bfloat16(),
+                                       atol=0.00005, rtol=0.008)
+            np.testing.assert_array_equal(bits(native(conv_name)), bits(convolution(native(silu_name), conv, exact=True)))
+            ref = convolution(F.silu(F.normalize(ref.float(), dim=0).bfloat16() * (channels**0.5) * gamma), conv)
+            source = conv_name
+        out = "output" if block == 1 else "res0_out"
+        np.testing.assert_array_equal(bits(native(out)), bits(native(source) + shortcut))
+        ref = ref + ref_shortcut
+        source = out
+    output = view("output", np.uint16)
+    original = output.copy()
+    error = float((native("output").float() - ref.float()).abs().max())
+    torch.testing.assert_close(native("output"), ref, atol=0.015, rtol=0.02)
+    view("video", np.uint16)[:, -1] = bits(torch.full((3, 8, 12), -0.75).bfloat16())
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(output[:, :-1], original[:, :-1])
+    assert np.any(output[:, -1] != original[:, -1])
+    last_valid = output.copy()
+    view("video", np.uint16)[0, 0, 0, 0] = 0x7FC1
+    assert run(arena, len(arena)) == -3
+    np.testing.assert_array_equal(output, last_valid)
+    view("video", np.uint16)[:] = bits(video)
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(output, original)
+    return dict(max_abs_vs_pytorch_bf16=error, generated_run_seconds=native_elapsed)
+
+
+def test_generated_video_residuals(tmp_path):
+    torch = pytest.importorskip("torch")
+    rng = torch.Generator().manual_seed(851)
+    _, _, schema = build_circuit(5, 8, 12, out_channels=7, residual_blocks=2)
+    parameters = {name: (torch.randn(shape, generator=rng) * 0.08 + ("gamma" in name)).bfloat16()
+                  for name, (shape, _) in schema.items()}
+    run_residual_case(tmp_path, torch, parameters, 7)
+
+
+def test_release_wan_encoder_residuals(tmp_path, wan_vae_oracle):
+    artifact, torch, safe_open = wan_vae_oracle
+    _, _, schema = build_circuit(5, 8, 12, residual_blocks=2)
+    with safe_open(artifact, framework="pt", device="cpu") as weights:
+        parameters = {name: weights.get_tensor(name) for name in schema}
+    report = run_residual_case(tmp_path, torch, parameters, 160)
+    print(report, flush=True)
