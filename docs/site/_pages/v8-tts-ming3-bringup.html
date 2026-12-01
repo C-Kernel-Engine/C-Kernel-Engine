@@ -1,6 +1,7 @@
 <!-- TITLE: Ming3 TTS Bring-up -->
 <!-- NAV: kernels -->
 <h1>Ming3 TTS: connected native components</h1>
+<p>The paragraph harness publishes each complete sentence WAV atomically. Its report records <code>first_chunk_ready_seconds</code> and the elapsed <code>wav_ready_seconds</code> for each chunk. A Linux reader can follow completed entries in <code>report.json</code> and measure the gaps before the next sentence becomes available. Device playback latency is measured separately.</p>
 <p><strong>Status: experimental native FP32 text-to-WAV, checked cached continuation and a sentence-chunked 100-word trial. Publisher BF16/RNG parity, human listening approval, practical speed and HTTP serving remain open.</strong></p>
 <p>The model is <a href="https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B">inclusionAI/Ming-3.0-tts-0.5B</a>.
 The publisher combines a Qwen2.5 backbone with a DiT flow head, an aggregator,

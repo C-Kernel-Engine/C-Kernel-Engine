@@ -2,6 +2,7 @@
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 import wave
 
 import numpy as np
@@ -18,6 +19,16 @@ class TextSegmentTests(unittest.TestCase):
         self.assertEqual(''.join(text[a:b] for a,b in spans),text);self.assertEqual(len(spans),4)
         for bad in (spans[:-1],[(0,3),(4,len(text))],[(0,len(text)),(1,2)]):
             with self.assertRaises(ValueError):validate_spans(text,bad)
+
+    def test_interrupted_chunk_never_replaces_complete_audio(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "chunk-0.wav"
+            path.write_bytes(b"previous")
+            with patch.object(wave.Wave_write, "writeframes", side_effect=OSError("sink full")):
+                with self.assertRaisesRegex(OSError, "sink full"):
+                    write_wav(path, np.zeros(12, dtype=np.float32), 44100)
+            self.assertEqual(path.read_bytes(), b"previous")
+            self.assertEqual(list(path.parent.glob(".chunk-*")), [])
 
     def test_wav_assembly_preserves_pcm_order_and_rejects_corrupt_chunk(self):
         with tempfile.TemporaryDirectory() as directory:

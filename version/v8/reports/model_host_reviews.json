@@ -4,9 +4,9 @@
       "path": "version/v8/tts/drama3_native_harness.py",
       "symbol": "Session.synthesize",
       "kind": "Python scheduling",
-      "stage": "The public speech request drives prefill, frame advancement, EOS and feedback in Python.",
+      "stage": "Python drives prefill, frame advancement and feedback, and enforces the optional EOS requirement before decoding the waveform.",
       "next": "Prioritize a bounded native frame driver. Check identical frame IDs, EOS, cancellation and repeated requests before text-to-WAV acceptance.",
-      "source_sha256": "e58b0f75fb259f7adb2dc076d216bd8fc5f49f709e3334b994299aced5dd3c95",
+      "source_sha256": "6e41842c8201519f5a219d0be3831dde7ccb0a589821e7cac099ad36a7041c46",
       "priority": "high"
     },
     {
@@ -117,9 +117,9 @@
       "path": "version/v8/tts/qwen3_tts_pinned_session.py",
       "symbol": "PinnedQwenSession._synthesize_checked",
       "kind": "Native delegation",
-      "stage": "Python stages request buffers and invokes the native frame and codec driver.",
+      "stage": "Python stages text and codec buffers, calls the native frame and codec driver, and validates the returned frame and sample counts against the compiled capacity.",
       "next": "Trace text preparation and the public command separately from the native frame loop.",
-      "source_sha256": "d6708e07c1a8567b6ee3a6548c0d2d83b790247ce4376535b0101788e5014040"
+      "source_sha256": "3598d75289e76c401b1b3721f98aa4f9ddc6f2069aca77ccdf92f806125814b3"
     }
   ],
   "Ming3-TTS": [
@@ -135,9 +135,9 @@
       "path": "version/v8/tts/run_ming3_paragraph_v8.py",
       "symbol": "main",
       "kind": "Python scheduling",
-      "stage": "The paragraph command iterates over planned text chunks and assembles output in Python.",
+      "stage": "Python schedules sentence synthesis, publishes each completed WAV atomically, records its availability and joins the chunks.",
       "next": "Measure segment continuity and validate a native document host if required.",
-      "source_sha256": "422f4d349e9a4abcbd874a403b610d0d9fed30e6f603737e3e4efb05e8cd2fe5"
+      "source_sha256": "c2b0643e40cdf9fdbefc5f375d42c55aba817a3cd46ca03fef10fef49f81ee57"
     }
   ],
   "Nemotron Sigma": [

@@ -51,7 +51,7 @@ def native_run(run, arena, stage):
         raise RuntimeError(f"generated {stage} rejected the request ({status})")
 
 
-def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False, avx2_conv=False):
+def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False, avx2_conv=False, require_eos=False):
     from safetensors import safe_open
     from tokenizers import Tokenizer
 
@@ -121,6 +121,8 @@ def synthesize(checkpoint, folder, text, *, seed=42, max_frames=64, cached=False
                 stop = "eos"
                 break
             countdown -= 1
+    if require_eos and stop != "eos":
+        raise RuntimeError(f"Phonon reached the {max_frames}-frame budget before end of speech")
     values = np.concatenate(latents)
     decode_start = perf_counter()
     pcm = render(checkpoint, folder / "codec", values, avx2_conv=avx2_conv)
@@ -139,9 +141,10 @@ def main():
     parser.add_argument("--max-frames", type=int, default=64)
     parser.add_argument("--cached", action="store_true", help="use generated one-row KV continuation")
     parser.add_argument("--codec-avx2", action="store_true", help="select checked AVX2/FMA convolution")
+    parser.add_argument("--require-eos", action="store_true", help="publish only speech completed by the model")
     args = parser.parse_args()
     pcm, _, report = synthesize(args.checkpoint, args.build_dir, args.text, seed=args.seed, max_frames=args.max_frames,
-                                cached=args.cached, avx2_conv=args.codec_avx2)
+                                cached=args.cached, avx2_conv=args.codec_avx2, require_eos=args.require_eos)
     write_pcm16(args.wav, pcm)
     print(json.dumps(report, sort_keys=True))
 

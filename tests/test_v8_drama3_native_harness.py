@@ -61,11 +61,15 @@ def test_request_rejection_cancel_and_recovery():
         session.synthesize("Hello", 64)
     assert not calls
 
-    samples, a = session.synthesize("Hello", 2)
+    samples, a = session.synthesize("Hello", 2, require_eos=True)
     assert a["finish_reason"] == "eos" and len(samples) == 2048
     _, b = session.synthesize("A longer sentence", 1)
     assert b["finish_reason"] == "length" and a["text_tokens"] < b["text_tokens"]
 
+    calls.clear()
+    with pytest.raises(RuntimeError, match="finish=length"):
+        session.synthesize("A longer sentence", 1, require_eos=True)
+    assert not any(call[0] == "codec" for call in calls)
     calls.clear()
     with pytest.raises(Cancelled):
         session.synthesize("Stop this", 2, stop_requested=lambda: ("feedback",) in calls)

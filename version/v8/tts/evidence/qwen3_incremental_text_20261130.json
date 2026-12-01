@@ -1,0 +1,86 @@
+{
+  "source_base": "bebf5cd21",
+  "cpu": "Intel Core i7-14700T",
+  "native_threads": 4,
+  "codec_provider": "avx2_fma",
+  "publisher": {
+    "dtype": "float32",
+    "attention": "eager",
+    "language": "English",
+    "do_sample": false,
+    "subtalker_dosample": false,
+    "repetition_penalty": 1.05,
+    "non_streaming_mode": false,
+    "max_new_tokens": 96
+  },
+  "native": {
+    "context_capacity": 16,
+    "generation_frame_limit": 64,
+    "codebooks": 16,
+    "sample_rate": 24000,
+    "samples_per_audio_frame": 1920
+  },
+  "comparison": "Natural end of speech and SHA-256 of every emitted code ID, in frame-major order. Comparing exported PCM16 divided by 32767 with the clipped publisher float waveform includes quantization error.",
+  "base": {
+    "checkpoint": "5d83992436eae1d760afd27aff78a71d676296fc",
+    "speaker": "one private reference x-vector shared with publisher",
+    "codec_capacity": 46,
+    "same_loaded_instance": true,
+    "cases": [
+      {
+        "text": "The current keeps flowing.",
+        "audio_frames": 20,
+        "codec_ids_sha256_le_i32": "aaa68533db48908defa8732b4a94ce47b630fd2f1d97f5d639d4cace824813a6",
+        "native_warm_seconds": 41.357,
+        "library_sha256": "4a5259a1a21f9e1de660b606ed466409f4537c2e3db8f0336be7f798e62b11bd",
+        "samples": 38400,
+        "pcm16_vs_oracle_clipped_float_rmse": 8.827742421051684e-06,
+        "max_abs": 2.0986506288220297e-05,
+        "snr_db": 85.35881906691657
+      },
+      {
+        "text": "Now turn the upper switch off.",
+        "audio_frames": 26,
+        "codec_ids_sha256_le_i32": "046fa9f605e1521840210fecef1309fba43d6c96401229ddd4bae89e09598ae4",
+        "native_warm_seconds": 52.62,
+        "library_sha256": "4a5259a1a21f9e1de660b606ed466409f4537c2e3db8f0336be7f798e62b11bd",
+        "samples": 49920,
+        "pcm16_vs_oracle_clipped_float_rmse": 9.437699650722284e-06,
+        "max_abs": 1.783363986546105e-05,
+        "snr_db": 85.80773395544671
+      },
+      {
+        "text": "The build passed six tests.",
+        "audio_frames": 30,
+        "codec_ids_sha256_le_i32": "87acbca89e2588d1ff0c77ad1afe1c6e974310b0be8134f3c6b3426450b12c5f",
+        "native_warm_seconds": 55.516,
+        "library_sha256": "4a5259a1a21f9e1de660b606ed466409f4537c2e3db8f0336be7f798e62b11bd",
+        "samples": 57600,
+        "pcm16_vs_oracle_clipped_float_rmse": 8.869363307346192e-06,
+        "max_abs": 2.4848558522777564e-05,
+        "snr_db": 84.0097503148757
+      }
+    ]
+  },
+  "custom_voice": {
+    "checkpoint": "85e237c12c027371202489a0ec509ded67b5e4b5",
+    "speaker": "Ryan",
+    "codec_capacity": 64,
+    "case": {
+      "text": "The build passed six tests.",
+      "audio_frames": 51,
+      "codec_ids_sha256_le_i32": "6491475e90a71a108656641ac4e62dba7242cc52541425670ff0130c72ad5007",
+      "native_warm_seconds": 85.264,
+      "library_sha256": "be361d605ab865b6efb9b8b43675a6b0ab8bb77a853a088d69b342171e37255d",
+      "samples": 97920,
+      "pcm16_vs_oracle_clipped_float_rmse": 8.879681620772807e-06,
+      "max_abs": 1.576516643808125e-05,
+      "snr_db": 68.79744426456698
+    }
+  },
+  "limitations": [
+    "Single-run timings on shared P3 hardware.",
+    "The incremental input schedule still produces a complete WAV per request.",
+    "No human speaker-similarity or long-text certification."
+  ]
+}

@@ -8,10 +8,18 @@ from version.v8.tts.run_ming3_native_v8 import NativeMingSession,prepare_tokens,
 from version.v8.tts.ming3_text_segments import sentence_spans,validate_spans
 from version.v8.tts.capture_ming3_synthesis_reference import digest
 
-def write_wav(path,audio,sample_rate):
-    with wave.open(str(path),'wb') as f:
-        f.setnchannels(1);f.setsampwidth(2);f.setframerate(sample_rate)
-        f.writeframes((np.clip(audio,-1,1)*32767).astype('<i2').tobytes())
+def write_wav(path, audio, sample_rate):
+    """Make the complete chunk visible to file-based players in one rename."""
+    fd, name = tempfile.mkstemp(prefix=".chunk-", suffix=".wav", dir=path.parent)
+    pending = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as file, wave.open(file, "wb") as writer:
+            writer.setparams((1, 2, sample_rate, 0, "NONE", "not compressed"))
+            writer.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
+
 
 def join_chunk_wavs(output, chunks, sample_rate):
     """Assemble the published PCM from validated chunks using bounded memory."""
@@ -55,6 +63,7 @@ def main():
     p.add_argument('--threads',type=int,default=2);p.add_argument('--capacity',type=int,default=512)
     p.add_argument('--max-frames',type=int,default=200);args=p.parse_args()
     if not 1<=args.threads<=64:p.error('threads must be 1..64')
+    requested = time.monotonic()
     args.output.mkdir(parents=True,exist_ok=False)
     report={'status':'INCOMPLETE','segmentation':'explicit English punctuation sentence spans; not whole-utterance equivalence',
         'chunks':[],'listening_verdict':'NOT_TESTED','numerical_verdict':'NOT_CERTIFIED','threads':args.threads}
@@ -83,11 +92,16 @@ def main():
                     last_progress[0]=now;print(json.dumps({'chunk':index,'elapsed_seconds':now-start}),flush=True)
                 return False
             audio,measurements,latents=session.synthesize(ids,seed=731+index,should_cancel=progress)
-            write_wav(args.output/f'chunk-{index}.wav',audio,session.plan['sample_rate']);np.save(args.output/f'latents-{index}.npy',latents)
+            write_wav(args.output / f"chunk-{index}.wav", audio, session.plan["sample_rate"])
+            ready_seconds = time.monotonic() - requested
+            if index == 0:
+                report["first_chunk_ready_seconds"] = ready_seconds
+            report["chunks"][-1]["wav_ready_seconds"] = ready_seconds
+            np.save(args.output / f"latents-{index}.npy", latents)
             report['chunks'][-1].update(status='GENERATED_NOT_CERTIFIED',measurements=measurements,wav_sha256=digest(args.output/f'chunk-{index}.wav'))
             save()
         samples = join_chunk_wavs(args.output, report["chunks"], session.plan["sample_rate"])
-        report.update(status='GENERATED_NOT_CERTIFIED',active_chunk=None,samples=samples,audio_seconds=samples/session.plan['sample_rate'],
+        report.update(status='GENERATED_NOT_CERTIFIED',active_chunk=None,elapsed_seconds=time.monotonic()-requested,samples=samples,audio_seconds=samples/session.plan['sample_rate'],
             join_policy='ordered direct sample concatenation; no invented overlap or omitted samples',wav_sha256=digest(args.output/'paragraph.wav'));save()
     except (CancelledSynthesis,KeyboardInterrupt) as exc:report.update(status='CANCELLED',error=str(exc));save();raise
     except IncompleteSynthesis as exc:report.update(status='INCOMPLETE',error=str(exc));save();raise

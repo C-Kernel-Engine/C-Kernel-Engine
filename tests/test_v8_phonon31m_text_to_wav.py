@@ -40,6 +40,16 @@ def test_normalization_and_prompt_ingress(tmp_path):
     np.testing.assert_array_equal(view("output"), saved)
 
 
+def test_bounded_readback_requires_model_stop(tmp_path):
+    checkpoint = os.environ.get("CK_PHONON31M_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("released Phonon checkpoint unavailable")
+    with pytest.raises(RuntimeError, match="before end of speech"):
+        synthesize(Path(checkpoint), tmp_path / "short", "The build passed six tests.",
+                   cached=True, max_frames=1, require_eos=True)
+    assert not (tmp_path / "short" / "codec").exists()
+
+
 @pytest.fixture(scope="module")
 def sentence_replay(tmp_path_factory):
     target = os.environ.get("CK_PHONON31M_CHECKPOINT")

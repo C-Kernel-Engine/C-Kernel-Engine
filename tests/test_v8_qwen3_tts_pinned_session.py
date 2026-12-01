@@ -25,6 +25,38 @@ SECOND_FIXTURE = (Path(__file__).resolve().parents[1] / "tests/fixtures/tts"
 
 
 class Qwen3TTSPinnedSessionTest(unittest.TestCase):
+    def test_incremental_rows_cover_each_text_token_then_eos_and_pad(self):
+        from version.v8.tts.qwen3_tts_base_prompt import incremental_prompt_plan
+
+        for tokens in (1, 2, 7, 16):
+            with self.subTest(tokens=tokens):
+                plan = incremental_prompt_plan(tokens, 64)
+                self.assertEqual(len(plan["left_indices"]), 10)
+                self.assertEqual(plan["left_indices"][-1], 6)
+                self.assertEqual(plan["right_indices"], [-1] * 3 + list(range(7)))
+                trailing = plan["trailing_text_indices"]
+                self.assertEqual(trailing[:tokens - 1], list(range(7, 6 + tokens)))
+                self.assertEqual(trailing[tokens - 1], 5)
+                self.assertEqual(trailing[tokens:], [3] * (64 - tokens))
+        for tokens in (0, 65):
+            with self.assertRaises(ValueError):
+                incremental_prompt_plan(tokens, 64)
+
+    @unittest.skipUnless(os.getenv("CKE_QWEN3_TTS_MODEL_DIR"), "pinned CustomVoice checkpoint required")
+    def test_incremental_named_voice_matches_independent_codec_reference(self):
+        evidence = (Path(__file__).resolve().parents[1] / "version/v8/tts/evidence"
+                    / "qwen3_incremental_text_20261130.json")
+        reference = json.loads(evidence.read_text())["custom_voice"]
+        case = reference["case"]
+        with tempfile.TemporaryDirectory() as folder:
+            session = PinnedQwenSession(Path(os.environ["CKE_QWEN3_TTS_MODEL_DIR"]), Path(folder),
+                                        runtime_prompts=True, incremental_text=True,
+                                        codec_frames=reference["codec_capacity"])
+            samples, metric = session.synthesize(case["text"])
+        self.assertEqual(metric["code_sha256"], case["codec_ids_sha256_le_i32"])
+        self.assertEqual(metric["frames"], case["audio_frames"])
+        self.assertEqual(len(samples), case["samples"])
+
     def test_base_speaker_replaces_only_the_codec_speaker_row(self):
         from version.v8.tts.qwen3_tts_base_prompt import add_base_speaker, bind_base_speaker, check_speaker
         from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import build_circuit
@@ -285,6 +317,12 @@ class Qwen3TTSPinnedSessionTest(unittest.TestCase):
             write_wav(path, shorter)
             with wave.open(str(path), "rb") as audio:
                 self.assertEqual(audio.getnframes(), len(shorter))
+            longer = np.zeros(51 * 1920, dtype=np.float32)
+            with self.assertRaises(ValueError):
+                write_wav(path, longer)
+            write_wav(path, longer, codec_frames=64)
+            with wave.open(str(path)) as audio:
+                self.assertEqual(audio.getnframes(), len(longer))
             path.write_bytes(original)
             for invalid in (values[:-1], values.reshape(2, -1),
                             np.full(SAMPLES, np.nan, np.float32)):

@@ -52,3 +52,52 @@ def bind_base_speaker(arena, acts, vector):
     right.fill(-1)
     right[SPEAKER_ROW] = 0
     view('speaker_vector', np.float32, WIDTH)[:] = vector
+
+
+# A language-conditioned x-vector prompt starts with three role rows, six
+# codec prefix rows, then the first content token paired with codec BOS.
+INCREMENTAL_PREFILL_ROWS = 10
+
+
+def incremental_prompt_plan(context_tokens, max_frames):
+    if not 1 <= context_tokens <= max_frames:
+        raise ValueError("invalid incremental text or frame capacity")
+    remaining = list(range(7, 6 + context_tokens))
+    trailing = remaining + [5] + [3] * (max_frames - context_tokens)
+    return {
+        "left_indices": [0, 1, 2] + [3] * 5 + [4, 6],
+        "right_indices": [-1] * 3 + list(range(7)),
+        # Each continuation consumes one projected content row, then text EOS,
+        # then projected padding while the acoustic model finishes speaking.
+        "trailing_text_indices": trailing,
+    }
+
+
+def add_incremental_text(graph, max_frames):
+    """Select one projected text row per frame in the generated continuation."""
+    from .build_qwen3_tts_second_generated_frame_circuit import copy_ids
+
+    blocks = graph["block_types"]
+    for block, name in (("text_projection", "check_valid_prompt_rows"),
+                        ("talker_code_feedback", "check_frame_prompt_rows")):
+        op = next(op for op in blocks[block]["header"] if op["id"] == name)
+        del op["runtime_scalar_bindings"], op["consumes_runtime_lengths"]
+        op["params"]["call_constants"].update(extent_affine_source=INCREMENTAL_PREFILL_ROWS,
+                                              extent_affine_offset=0)
+
+    graph["activation_buffers"]["trailing_text_indices"] = {"shape": [max_frames], "lifetime": "sequence"}
+    graph["activation_bindings"]["trailing_text_indices"] = "trailing_text_indices"
+    ops = blocks["talker_code_feedback"]["body"]["ops"]
+    add = next(op for op in ops if op["id"] == "feedback_add_projected_pad")
+    select = copy_ids("select_trailing_text_row", "external:trailing_text_indices",
+                      "feedback_right_indices", max_frames, 1)
+    del select["params"]["call_constants"]["source_offset"]
+    select["consumes_runtime_lengths"] = ["talker_step_index"]
+    select["runtime_scalar_bindings"] = {"source_offset": "talker_step_index"}
+    ops.insert(ops.index(add), select)
+    add["graph_slots"]["inputs"]["right_indices"] = "feedback_right_indices"
+    graph["name"] += "__incremental_text"
+    graph["contract"]["runtime_invariants"].update(
+        text_conditioning="first token in prefill, remaining text then EOS then pad at each continuation",
+        prefill_rows=INCREMENTAL_PREFILL_ROWS, runtime_prompt_rows=INCREMENTAL_PREFILL_ROWS,
+        continuation_position="10+step_index")

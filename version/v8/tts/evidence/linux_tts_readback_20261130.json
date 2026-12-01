@@ -1,0 +1,444 @@
+{
+  "runtime_revision": "cb5404b80f089c7afe8e26b9920bf553001d2539",
+  "linuxutilities_revision": "a0f16743178cc81ab330151236d5adc5f214e9be",
+  "hardware": {
+    "p3": "Linux 7.0.0-29-generic\nArchitecture:                            x86_64\nCPU(s):                                  28\nModel name:                              Intel(R) Core(TM) i7-14700T\nThread(s) per core:                      2\nCore(s) per socket:                      20\nSocket(s):                               1\nL3 cache:                                33 MiB (1 instance)\nMemTotal:       64413800 kB\n",
+    "ryzen": "Linux 7.0.0-38-generic\nArchitecture:                            x86_64\nCPU(s):                                  32\nModel name:                              AMD Ryzen 9 9950X3D 16-Core Processor\nThread(s) per core:                      2\nCore(s) per socket:                      16\nSocket(s):                               1\nL3 cache:                                128 MiB (2 instances)\nMemTotal:       157968924 kB\n"
+  },
+  "method": "One observation per configuration on shared workers. Elapsed seconds are synthesis-side clocks described per row. Audio seconds are measured from WAV sample counts. First signal is a separate PipeWire monitor measurement. ASR uses CKE Whisper Base on mono 16 kHz audio. Punctuation and case are ignored, number spellings normalized. Input words use whitespace.",
+  "prompts": {
+    "probe": {
+      "text": "The build passed six tests.",
+      "input_words": 5,
+      "normalized_reference_words": 5
+    },
+    "technical_reply": {
+      "text": "Pull request forty two is ready. Three tests passed. Switch to window two.",
+      "input_words": 13,
+      "normalized_reference_words": 12
+    },
+    "paragraph": {
+      "text": "Today we are testing a native speech system built with C-Kernel-Engine. The computer turns these written sentences into sound using generated code and bounded memory. We will count 3 examples, read 42 words, and check that every sentence reaches the listener. Clear pronunciation matters, but so do reliable cancellation, repeatable results, and recovery after an interrupted request. This trial keeps the original text, generated audio, model identity, and measured timings together for inspection. Please listen for missing words, unexpected repetitions, abrupt joins, and changes in the voice. The final goal is useful, accessible speech that remains honest about its limitations.",
+      "input_words": 100,
+      "normalized_reference_words": 102
+    }
+  },
+  "runs": [
+    {
+      "model": "Kokoro",
+      "host": "P3",
+      "probe": {
+        "clock": "Request to checked WAV, warm server",
+        "elapsed_seconds": 4.33,
+        "audio_seconds": 2.1,
+        "transcript": "The build passed six tests.",
+        "word_edits": 0,
+        "wav_sha256": "8c37425db43f689ab26a1fcf609aacd55438347034a07ef602e9ee3626c5b886",
+        "wall_seconds_per_audio_second": 2.062,
+        "input_words_per_wall_second": 1.155,
+        "completion": "CKE complete event and validated spans"
+      },
+      "technical_reply": {
+        "clock": "Warm HTTP service",
+        "elapsed_seconds": 11.74,
+        "audio_seconds": 6.225,
+        "transcript": "Pull Request 42 is ready. Three tests passed. Switch to Window 2.",
+        "word_edits": 0,
+        "wav_sha256": "afe149225f1abd493c59c9aab91fe1121a10b23ff05421b790d9189bba6f1844",
+        "wall_seconds_per_audio_second": 1.886,
+        "input_words_per_wall_second": 1.107
+      }
+    },
+    {
+      "model": "Qwen3-TTS Base",
+      "host": "P3",
+      "probe": {
+        "clock": "Loaded session, native synthesis",
+        "elapsed_seconds": 55.516,
+        "audio_seconds": 2.4,
+        "transcript": "The build passed six tests.",
+        "word_edits": 0,
+        "wav_sha256": "55dfc54a96be15742fb2eff7e9a1d1a4eff22407db9d840f0227479ff0e57af2",
+        "wall_seconds_per_audio_second": 23.132,
+        "input_words_per_wall_second": 0.09,
+        "completion": "30 frames to EOS"
+      },
+      "technical_reply": {
+        "clock": "Three requests in one loaded session, excludes cold load of 146.1 s",
+        "elapsed_seconds": 173.4817713983357,
+        "audio_seconds": 5.36,
+        "transcript": "Pull Request 42 is ready. 3 tests passed. Switch to Window 2.",
+        "word_edits": 0,
+        "wav_sha256": "8d09a47874cb57bfb9fc8014ada2e7999b5d2555a8b4095a6a0c5a4b477a3e4f",
+        "wall_seconds_per_audio_second": 32.366,
+        "input_words_per_wall_second": 0.075,
+        "sentences": [
+          {
+            "text": "Pull request forty two is ready.",
+            "elapsed": 64.3269267231226,
+            "frames": 28,
+            "samples": 53760,
+            "code_sha256": "fc8fe18d422f80384c4e176dac7d34663465ce58c4e0005064c1eab2d0b9519d",
+            "waveform_f32_sha256": "90fbde4a6800d9953200af1091753c274e673c8fad2e51245e7614c24df21bb5",
+            "library_sha256": "d954820f35dfee957015a1dfddd94af5d2af941b3de3f94f92f8b2389cdfe129",
+            "build_identity_sha256": "60139e55a849f2a037e60067d5a826884af062a6c7acded78520fc4aeed428ae",
+            "load_count": 1,
+            "run_seconds": 64.247,
+            "text_sha256": "bab8dab3c562a69ea4db934af63aeab98dd436994845d8218a4ac589288dd7af",
+            "text_tokens": 7,
+            "prompt_rows": 10,
+            "text_conditioning": "incremental"
+          },
+          {
+            "text": "Three tests passed.",
+            "elapsed": 58.983505580574274,
+            "frames": 19,
+            "samples": 36480,
+            "code_sha256": "2b19d5da03cf8a8409a508f7862e5808ba2877e2ddc288d526cc43fa12941cab",
+            "waveform_f32_sha256": "a80262b45bd4fa613b3bb85f20ec9116ad57d29eb0ddeaea6effd4627214d094",
+            "library_sha256": "d954820f35dfee957015a1dfddd94af5d2af941b3de3f94f92f8b2389cdfe129",
+            "build_identity_sha256": "60139e55a849f2a037e60067d5a826884af062a6c7acded78520fc4aeed428ae",
+            "load_count": 1,
+            "run_seconds": 58.921,
+            "text_sha256": "fdd1ad72e7289f5697b87c260a73b6dcff74c6390bd3dada135724cf444bc0dd",
+            "text_tokens": 4,
+            "prompt_rows": 10,
+            "text_conditioning": "incremental"
+          },
+          {
+            "text": "Switch to window two.",
+            "elapsed": 50.171339094638824,
+            "frames": 20,
+            "samples": 38400,
+            "code_sha256": "ecbf310ecc83232519a0cf394d52500442eae77e715c21bb7a4f18b15c97f86f",
+            "waveform_f32_sha256": "eb841a08db0aefd7e5377234f736c1827b5fafd95644cad098e2c6909d6eaee8",
+            "library_sha256": "d954820f35dfee957015a1dfddd94af5d2af941b3de3f94f92f8b2389cdfe129",
+            "build_identity_sha256": "60139e55a849f2a037e60067d5a826884af062a6c7acded78520fc4aeed428ae",
+            "load_count": 1,
+            "run_seconds": 50.111,
+            "text_sha256": "85e0b5488923784657ef1db27d686072036b036ac8d47dcc931b188b54df1b7a",
+            "text_tokens": 5,
+            "prompt_rows": 10,
+            "text_conditioning": "incremental"
+          }
+        ]
+      }
+    },
+    {
+      "model": "Qwen3-TTS CustomVoice",
+      "host": "P3",
+      "probe": {
+        "clock": "Loaded session, native synthesis",
+        "elapsed_seconds": 85.264,
+        "audio_seconds": 4.08,
+        "transcript": "The build past six tests.",
+        "word_edits": 1,
+        "wav_sha256": "7210b3f3c174bcc80c3208b806ddbbbdf6e9c9bf0ee4bda9f4685f42305a5852",
+        "wall_seconds_per_audio_second": 20.898,
+        "input_words_per_wall_second": 0.059,
+        "completion": "51 frames to EOS"
+      },
+      "technical_reply": {
+        "clock": "Three requests in one loaded session, excludes cold load of 142.7 s",
+        "elapsed_seconds": 200.5236477702856,
+        "audio_seconds": 9.52,
+        "transcript": "Pull Request 42 is ready. 3 tests passed. Switch to Window 2.",
+        "word_edits": 0,
+        "wav_sha256": "839c7e42594df5695e4bd9e9266cb75b2e01d41ce6147e3f250158a674de9ae8",
+        "wall_seconds_per_audio_second": 21.063,
+        "input_words_per_wall_second": 0.065,
+        "sentences": [
+          {
+            "text": "Pull request forty two is ready.",
+            "elapsed": 80.62744264304638,
+            "frames": 53,
+            "samples": 101760,
+            "code_sha256": "2faba043a6795de06fb3eea33cee38e1bbbae5ef15400f8e8a43e8f8e653c4e2",
+            "waveform_f32_sha256": "1ca01fe4217b90724db0b4d33d319e3eaa95f1dcac647649741253f377b29e26",
+            "library_sha256": "a47a610d4de4cd90290db58505cc9640ce665b53a6ae712e0ea1099d88d33b8c",
+            "build_identity_sha256": "be6a871f5696983a0db95ae0bf5148be45588dcabf737e36cacd494bc5b92703",
+            "load_count": 1,
+            "run_seconds": 80.57,
+            "text_sha256": "bab8dab3c562a69ea4db934af63aeab98dd436994845d8218a4ac589288dd7af",
+            "text_tokens": 7,
+            "prompt_rows": 10,
+            "text_conditioning": "incremental"
+          },
+          {
+            "text": "Three tests passed.",
+            "elapsed": 61.31742901541293,
+            "frames": 34,
+            "samples": 65280,
+            "code_sha256": "7ff2f8159fc252c00b17d17ca8fba385f25b88ca7f30adad708511fe81986b12",
+            "waveform_f32_sha256": "7763ad22ef97996942dac767f67ec8c99aea54f244a708df5657ba1656fc7927",
+            "library_sha256": "a47a610d4de4cd90290db58505cc9640ce665b53a6ae712e0ea1099d88d33b8c",
+            "build_identity_sha256": "be6a871f5696983a0db95ae0bf5148be45588dcabf737e36cacd494bc5b92703",
+            "load_count": 1,
+            "run_seconds": 61.262,
+            "text_sha256": "fdd1ad72e7289f5697b87c260a73b6dcff74c6390bd3dada135724cf444bc0dd",
+            "text_tokens": 4,
+            "prompt_rows": 10,
+            "text_conditioning": "incremental"
+          },
+          {
+            "text": "Switch to window two.",
+            "elapsed": 58.5787761118263,
+            "frames": 32,
+            "samples": 61440,
+            "code_sha256": "00df90a30957f8a05c857d1140c7167dbd912b6c1e09eb3811dfe9c973dc3493",
+            "waveform_f32_sha256": "f9b1f15bc52cab0c10f6e404e0c9125a31de78676681392b6d13302d8357e693",
+            "library_sha256": "a47a610d4de4cd90290db58505cc9640ce665b53a6ae712e0ea1099d88d33b8c",
+            "build_identity_sha256": "be6a871f5696983a0db95ae0bf5148be45588dcabf737e36cacd494bc5b92703",
+            "load_count": 1,
+            "run_seconds": 58.522,
+            "text_sha256": "85e0b5488923784657ef1db27d686072036b036ac8d47dcc931b188b54df1b7a",
+            "text_tokens": 5,
+            "prompt_rows": 10,
+            "text_conditioning": "incremental"
+          }
+        ]
+      }
+    },
+    {
+      "model": "Phonon 31M",
+      "host": "Ryzen",
+      "probe": {
+        "clock": "Cold process, including compilation",
+        "elapsed_seconds": 12.182,
+        "audio_seconds": 2.32,
+        "transcript": "the build past six tests.",
+        "word_edits": 1,
+        "wav_sha256": "3ad81354a08716698a46e1be07d1e934157ae2a45cee8e29ed5e2de575cb609b",
+        "wall_seconds_per_audio_second": 5.251,
+        "input_words_per_wall_second": 0.41,
+        "completion": "29 frames to EOS"
+      },
+      "technical_reply": {
+        "clock": "Three cold processes, one per phrase",
+        "elapsed_seconds": 46.730000000000004,
+        "audio_seconds": 6.8,
+        "transcript": "Pull Request 42 is ready. 3 tests passed. Switch to Window 2.",
+        "word_edits": 0,
+        "wav_sha256": "c8b2c0447f139757b433a3a6fa098e69f17b8d05beeb25ff9af01db15bffb3c6",
+        "wall_seconds_per_audio_second": 6.872,
+        "input_words_per_wall_second": 0.278
+      }
+    },
+    {
+      "model": "Ming3-TTS",
+      "host": "P3",
+      "probe": {
+        "clock": "Cold process, including load",
+        "elapsed_seconds": 125.04,
+        "audio_seconds": 2.64,
+        "transcript": "The build passed six tests.",
+        "word_edits": 0,
+        "wav_sha256": "1cbbaf0b1880e8b87ce1ce598fe0ecfc593f5ef0602d43ac7f5b768b9840a9a2",
+        "wall_seconds_per_audio_second": 47.364,
+        "input_words_per_wall_second": 0.04,
+        "completion": "33 frames to model stop"
+      },
+      "technical_reply": {
+        "clock": "One cold session for all three phrases",
+        "elapsed_seconds": 280.055,
+        "audio_seconds": 6.64,
+        "transcript": "Pull Request 42 is ready. 3 tests passed. Switch to Window 2.",
+        "word_edits": 0,
+        "wav_sha256": "bb5489017ed459136fd6de1cb867350f339ea6d0d5613e229bb6bdc83580bfe4",
+        "wall_seconds_per_audio_second": 42.177,
+        "input_words_per_wall_second": 0.046
+      }
+    },
+    {
+      "model": "Drama 3",
+      "host": "Ryzen",
+      "probe": {
+        "clock": "Cold process, including load",
+        "elapsed_seconds": 286.425,
+        "audio_seconds": 2.182675736961451,
+        "transcript": "The build passed six tests.",
+        "word_edits": 0,
+        "wav_sha256": "872e351b11fe2a545c8affce811313627cc050ed07552f93909104982a94b19b",
+        "wall_seconds_per_audio_second": 131.227,
+        "input_words_per_wall_second": 0.017,
+        "completion": "47 frames to EOS"
+      },
+      "technical_reply": {
+        "clock": "One cold session for all three phrases",
+        "elapsed_seconds": 631.301,
+        "audio_seconds": 6.176507936507937,
+        "transcript": "Pull Request 42 is ready. 3 tests passed. Switch to Window 2.",
+        "word_edits": 0,
+        "wav_sha256": "4f8e9dfd05081be37a5bfe5a5517268294844fd120e30541dd3d980fa9245216",
+        "wall_seconds_per_audio_second": 102.21,
+        "input_words_per_wall_second": 0.021
+      }
+    }
+  ],
+  "ming_paragraph": {
+    "clock": "Cold process including checkpoint load and seven sentences",
+    "elapsed_seconds": 1713.34,
+    "audio_seconds": 48.24,
+    "transcript": "Today we are testing a native speech system built with C-Cernel engine. The computer turns these written sentences into sound using generated code and bounded memory. We will count three examples, read 42 words and check that every sentence reaches the listener. Clear pronunciation matters, but so do reliable cancellation, repeatable results and recovery after an interrupted request. This trial keeps the original text moderate audio, model identity and measured timings together for inspection. Please listen for missing words, unexpected repetitions, abrupt joins and changes in the voice. The final goal is useful, accessible speech that remains honest about its limitations.",
+    "word_edits": 2,
+    "wav_sha256": "3439c44785b47f3b592f947f27973a851677958756b6bcbfbb7b1a375acad0a9",
+    "wall_seconds_per_audio_second": 35.517,
+    "input_words_per_wall_second": 0.058,
+    "sentences": 7,
+    "model_stops": [
+      "model_stop",
+      "model_stop",
+      "model_stop",
+      "model_stop",
+      "model_stop",
+      "model_stop",
+      "model_stop"
+    ],
+    "generation_seconds": 1578.478397263214,
+    "decode_seconds": 101.99102855660021,
+    "load_seconds": 25.78452617302537,
+    "phrase_transcriptions": [
+      {
+        "reference": "Today we are testing a native speech system built with C-Kernel-Engine.",
+        "transcript": "Today we are testing a native speech system built with C-Curnel engine.",
+        "audio_seconds": 4.96,
+        "asr_client_seconds": 5.190905375406146,
+        "word_edits": 1,
+        "reference_words": 13
+      },
+      {
+        "reference": "The computer turns these written sentences into sound using generated code and bounded memory.",
+        "transcript": "The computer turns these written sentences into sound using generated code and bounded memory.",
+        "audio_seconds": 6.8,
+        "asr_client_seconds": 5.195047367364168,
+        "word_edits": 0,
+        "reference_words": 14
+      },
+      {
+        "reference": "We will count 3 examples, read 42 words, and check that every sentence reaches the listener.",
+        "transcript": "We will count three examples, read 42 words and check that every sentence reaches the listener.",
+        "audio_seconds": 6.8,
+        "asr_client_seconds": 5.1107809115201235,
+        "word_edits": 0,
+        "reference_words": 16
+      },
+      {
+        "reference": "Clear pronunciation matters, but so do reliable cancellation, repeatable results, and recovery after an interrupted request.",
+        "transcript": "Clear pronunciation matters, but so do reliable cancellation, repeatable results, and recovery after an interrupted request.",
+        "audio_seconds": 8.72,
+        "asr_client_seconds": 5.408396331593394,
+        "word_edits": 0,
+        "reference_words": 16
+      },
+      {
+        "reference": "This trial keeps the original text, generated audio, model identity, and measured timings together for inspection.",
+        "transcript": "This trial keeps the original text, generated audio, model identity and measured timings together for inspection.",
+        "audio_seconds": 8.0,
+        "asr_client_seconds": 5.088035548105836,
+        "word_edits": 0,
+        "reference_words": 16
+      },
+      {
+        "reference": "Please listen for missing words, unexpected repetitions, abrupt joins, and changes in the voice.",
+        "transcript": "Please listen for missing words, unexpected repetitions, abrupt joins and changes in the voice.",
+        "audio_seconds": 6.72,
+        "asr_client_seconds": 5.074372675269842,
+        "word_edits": 0,
+        "reference_words": 14
+      },
+      {
+        "reference": "The final goal is useful, accessible speech that remains honest about its limitations.",
+        "transcript": "The final goal is useful accessible speech that remains honest about its limitations.",
+        "audio_seconds": 6.24,
+        "asr_client_seconds": 4.988522367551923,
+        "word_edits": 0,
+        "reference_words": 13
+      }
+    ],
+    "checkpoint_sha256": "45c4d78d8ad6b1d942e3da86ba035fece02de569f7b2ca7e9d121dfaf18d674c"
+  },
+  "kokoro_pipewire_seconds": {
+    "installed": {
+      "exit": 0,
+      "first_signal": 15.77546564862132,
+      "elapsed": 21.71685841679573,
+      "largest_silent_interval": 0.8266424667090178,
+      "cancel_seconds": null,
+      "tail_signal_after_cancel": null
+    },
+    "cancel": {
+      "exit": 130,
+      "first_signal": 6.754309648647904,
+      "elapsed": 6.78026301600039,
+      "largest_silent_interval": 0,
+      "cancel_seconds": 0.020291399210691452,
+      "tail_signal_after_cancel": 0.015492741018533707
+    },
+    "replacement": {
+      "exit": 0,
+      "first_signal": 12.364597860723734,
+      "elapsed": 22.991039976477623,
+      "largest_silent_interval": 3.3387779407203197,
+      "cancel_seconds": null,
+      "tail_signal_after_cancel": null
+    },
+    "replay": {
+      "exit": 0,
+      "first_signal": 0.45415022782981396,
+      "elapsed": 6.401258012279868,
+      "largest_silent_interval": 0.8320641331374645,
+      "cancel_seconds": null,
+      "tail_signal_after_cancel": null
+    },
+    "buffered": {
+      "exit": 0,
+      "first_signal": 12.811237754300237,
+      "elapsed": 18.75070616789162,
+      "largest_silent_interval": 0.826778182759881,
+      "cancel_seconds": null,
+      "tail_signal_after_cancel": null
+    }
+  },
+  "qwen_waveform_comparison": {
+    "base-parity-0": {
+      "samples": 38400,
+      "pcm16_vs_oracle_clipped_float_rmse": 8.827742421051684e-06,
+      "max_abs": 2.0986506288220297e-05,
+      "snr_db": 85.35881906691657
+    },
+    "base-parity-1": {
+      "samples": 49920,
+      "pcm16_vs_oracle_clipped_float_rmse": 9.437699650722284e-06,
+      "max_abs": 1.783363986546105e-05,
+      "snr_db": 85.80773395544671
+    },
+    "base-incremental": {
+      "samples": 57600,
+      "pcm16_vs_oracle_clipped_float_rmse": 8.869363307346192e-06,
+      "max_abs": 2.4848558522777564e-05,
+      "snr_db": 84.0097503148757
+    },
+    "custom64": {
+      "samples": 97920,
+      "pcm16_vs_oracle_clipped_float_rmse": 8.879681620772807e-06,
+      "max_abs": 1.576516643808125e-05,
+      "snr_db": 68.79744426456698
+    }
+  },
+  "ming_atomic_replay": {
+    "first_chunk_ready_seconds": 119.46820990368724,
+    "harness_elapsed_seconds": 119.46900955587626,
+    "process_elapsed_seconds": 120.79,
+    "old_wav_sha256": "1cbbaf0b1880e8b87ce1ce598fe0ecfc593f5ef0602d43ac7f5b768b9840a9a2",
+    "atomic_chunk_replay_wav_sha256": "1cbbaf0b1880e8b87ce1ce598fe0ecfc593f5ef0602d43ac7f5b768b9840a9a2",
+    "byte_identical": true
+  },
+  "next_work": {
+    "Kokoro": "Keep as the inbox default. Reduce gaps between phrases on a busy worker and verify physical headset latency. The separately pinned waveform comparison remains open.",
+    "Qwen3-TTS Base": "For personal-voice narration, profile the native frame driver and codec separately. The bounded prompt accepts 1–16 text tokens. Long replies need checked sentence planning and a playback endpoint.",
+    "Qwen3-TTS CustomVoice": "Ryan required 51 frames for this sentence. The original decoder held 46. Both the incremental text schedule and the 64-frame decoder are opt-in. Longer requests still need a duration policy.",
+    "Phonon 31M": "Keep a worker and compiled graphs loaded across sentences. The measured acoustic generation was 0.30 s. The cold compilation and codec stages took 7.76 s and 3.81 s respectively. Add the checked chunk, cancellation and replay contract.",
+    "Ming3-TTS": "Profile generation first. This short run spent 88.39 s generating and 6.90 s decoding. Sentence WAVs can be published as they finish. Each still needs to arrive fast enough for continuous playback.",
+    "Drama 3": "The waveform stage took 147.23 s, including 140.17 s inside the codec. Profile that stage first, package its native math dependencies, and expose checked cancellation and speech chunks."
+  }
+}
