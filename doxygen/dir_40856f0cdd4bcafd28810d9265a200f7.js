@@ -182,6 +182,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "sinusoidal_rows_checked.c", "sinusoidal__rows__checked_8c.html", "sinusoidal__rows__checked_8c" ],
     [ "softmax_kernels.c", "softmax__kernels_8c.html", "softmax__kernels_8c" ],
     [ "softmax_kernels_bf16.c", "softmax__kernels__bf16_8c.html", "softmax__kernels__bf16_8c" ],
+    [ "spatial_neck_bf16_checked.c", "spatial__neck__bf16__checked_8c.html", "spatial__neck__bf16__checked_8c" ],
     [ "spatial_window_layout_checked.c", "spatial__window__layout__checked_8c.html", "spatial__window__layout__checked_8c" ],
     [ "ssm_kernels.c", "ssm__kernels_8c.html", "ssm__kernels_8c" ],
     [ "strided_unary_checked.c", "strided__unary__checked_8c.html", "strided__unary__checked_8c" ],

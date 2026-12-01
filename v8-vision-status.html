@@ -2132,9 +2132,35 @@ bytes 5931807024-5946015279 to the previous block-0 and patch assets.
 The test validates both hashes. Run
 <code>python -m pytest -q -s tests/test_v8_sam_connected_attention.py -k first_global</code>.
 The asset-free two-block fixture checks input handoff and exact output.</p>
-<p>Next: reuse arena buffers for the remaining SAM blocks and add the
-convolutional neck. CLIP, projector, decoder, scoring, and serving
-are separate remaining gates.</p>
+<h3>Complete generated SAM stage</h3>
+<p>The 12-block generated stack reuses activation regions across
+blocks of the same window geometry. Its four global blocks use
+the entire 64x64 grid. The generated neck runs 1x1 and 3x3
+convolutions, two channel normalizations with explicit BF16
+rounding boundaries, and two stride-2 convolutions, emitting
+a 16x16 grid of 1024-channel BF16 features.</p>
+<p>The asset-free tests check bounded workspace reuse, padding,
+strided raster order, and rejection before publication.
+The optional released-weight comparison accepts the Safetensors
+header bytes 8-334639 and model bytes 5875050800-6066189103 as
+<code>header.json</code> and <code>sam.bf16</code>. Set
+<code>CK_SAM_FULL_ASSETS</code> to their directory and run
+<code>python -m pytest -q -s tests/test_v8_sam_full_stack.py</code>.
+Both input files are hash checked.</p>
+<p>On the pinned synthetic 1024x1024 receipt, the independent
+PyTorch CPU comparison measured max error / RMSE of 0.125 /
+0.00815685 before the neck and 0.00805664 / 0.000910964 at the
+SAM feature output. The identical-input neck probe using trained
+weights measured 0.001953125 / 0.0000977733. These are bounded
+numerical checks, not full-model parity.</p>
+<p>One execution with both backends pinned to the same P3 P-core
+took 489.03 seconds in the generated SAM stage and 75.59 seconds in
+PyTorch, excluding resize and load. The CKE arena includes weights
+and was 1,176,434,816 bytes. This is an initial latency baseline,
+not a warmed timing distribution or a speed pass.</p>
+<p>Next: feed SAM features into the 24-layer CLIP-derived encoder,
+connect the visual bridge and generated decoder, and score actual
+image answers. SAM evidence alone is not OCR or serving support.</p>
 </section>
 
 <h2>Unlimited-OCR base-image bridge</h2>
