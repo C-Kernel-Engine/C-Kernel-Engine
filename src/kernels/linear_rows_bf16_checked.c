@@ -66,14 +66,29 @@ static int linear_rows_bf16_checked(
         if (!isfinite(bf16_to_float(weight[i]))) return -1;
 
     for (size_t r = 0; r < rows; ++r) {
-        for (size_t o = 0; o < output_width; ++o) {
-            const uint16_t *src = input + r * input_width;
+        const uint16_t *src = input + r * input_width;
+        size_t o = 0;
+        for (; output_width - o >= 4; o += 4) {
+            const uint16_t *w = weight + o * input_width;
+            double sums[4] = {0};
+            // BF16 products are exact in FP64. Each output still folds k in ascending order.
+            for (size_t k = 0; k < input_width; ++k) {
+                const double x = bf16_to_float(src[k]);
+                for (size_t j = 0; j < 4; ++j)
+                    sums[j] += x * (double)bf16_to_float(w[j*input_width+k]);
+            }
+            for (size_t j = 0; j < 4; ++j) {
+                if (bias) sums[j] += bf16_to_float(bias[o+j]);
+                const uint16_t b = float_to_bf16((float)sums[j]);
+                if (!isfinite(bf16_to_float(b))) return -1;
+                staged[r * output_width + o+j] = b;
+            }
+        }
+        for (; o < output_width; ++o) {
             const uint16_t *w = weight + o * input_width;
             double sum = 0.0;
-            for (size_t k = 0; k < input_width; ++k) {
-                volatile double product = (double)bf16_to_float(src[k]) * bf16_to_float(w[k]);
-                sum += product;
-            }
+            for (size_t k = 0; k < input_width; ++k)
+                sum += (double)bf16_to_float(src[k]) * bf16_to_float(w[k]);
             if (bias) sum += bf16_to_float(bias[o]);
             const uint16_t b = float_to_bf16((float)sum);
             if (!isfinite(bf16_to_float(b))) return -1;

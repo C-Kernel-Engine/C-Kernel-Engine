@@ -173,6 +173,28 @@ def build_padded_projection(folder, h, w, wh, ww, weight, bias):
 
 
 class RelativePositionTermsTest(unittest.TestCase):
+    def test_generated_bf16_projection_full_tile_and_tail_preserve_order(self):
+        x = np.array([[2.0**50, 1, -(2.0**50), 1/256, 3],
+                      [-(2.0**50), 1, 2.0**50, 1/256, -3]],dtype=np.float32)
+        w = np.array([[1,1,1,i+1,0.5] for i in range(7)],dtype=np.float32)
+        b = np.arange(7,dtype=np.float32)/8
+        values = np.empty((2,7),dtype=np.float32)
+        for i, row in enumerate(x):
+            for j, coeff in enumerate(w):
+                acc = 0.0
+                for a, c in zip(row,coeff):
+                    acc += float(a)*float(c)
+                values[i,j] = acc+float(b[j])
+        with TemporaryDirectory() as temp:
+            fn, arena, view, _ = build_padded_projection(Path(temp),1,2,1,2,bf16(w),bf16(b))
+            view("hidden",np.uint16)[:] = bf16(x)
+            self.assertEqual(fn(arena,len(arena)),0)
+            expected = bf16(values)
+            np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+            view("hidden",np.uint16)[-1,-1] = 0x7f80
+            self.assertNotEqual(fn(arena,len(arena)),0)
+            np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+
     def test_generated_padding_precedes_single_round_biased_projection(self):
         weight = bf16([[1, 1], [-1, 0]])
         bias = bf16([1/256, 0.5])

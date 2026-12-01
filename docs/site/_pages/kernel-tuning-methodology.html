@@ -446,6 +446,59 @@ tie one profiler dot back to one function, one tensor layout, and one source pat
     <img src="assets/performance-balance.svg" alt="Performance balance">
 </div>
 
+<h2>Ordered BF16 projection output tiles</h2>
+<p>The checked portable projection accumulates products in ascending K
+order in FP64. A BF16 product is exactly representable in FP64, so a
+volatile product store is not part of the numerical contract. Grouping
+four independent outputs reuses the input conversion without changing
+any output's accumulation order, bias position, or storage rounding.
+Tail widths use the same scalar contract. Output remains staged until
+the entire projection succeeds.</p>
+<p>On P3 (one physical P-core, CPU 14), six iterations per implementation
+in alternating baseline/candidate/candidate/baseline order, median
+milliseconds for BF16 projections with bias:</p>
+<table>
+<thead>
+<tr>
+<th>Rows x input x output</th>
+<th style="text-align:right">Baseline CKE</th>
+<th style="text-align:right">Candidate CKE</th>
+<th style="text-align:right">PyTorch CPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128 x 768 x 2304</td>
+<td style="text-align:right">238.26</td>
+<td style="text-align:right">168.59</td>
+<td style="text-align:right">24.80</td>
+</tr>
+<tr>
+<td>256 x 2048 x 1280</td>
+<td style="text-align:right">717.02</td>
+<td style="text-align:right">513.25</td>
+<td style="text-align:right">71.57</td>
+</tr>
+<tr>
+<td>64 x 768 x 3073</td>
+<td style="text-align:right">174.92</td>
+<td style="text-align:right">125.18</td>
+<td style="text-align:right">17.99</td>
+</tr>
+</tbody>
+</table>
+<p>CKE libraries use GCC <code>-O3 -ffp-contract=off</code> and the portable
+provider, identical finite seeded PyTorch BF16 operands, and the same
+checked staging. CKE variant outputs are bitwise identical. The
+PyTorch 2.6 CPU timings used one thread and are a separate backend
+comparison, not an exact reduction comparison. These are projection
+microbenchmarks, not encoder or OCR measurements.</p>
+<p>On a running generated SAM encoder an eight-second sample attributed
+94.5% of sampled user cycles to the checked projection implementation.
+That sample motivates this change; it is not a breakdown of the
+entire encoder. The next experiments are ordered row parallelism
+and an explicit fast BF16 provider with an independent numerical gate.</p>
+
 <h2>Open Work</h2>
 
 <ul class="check-list">
