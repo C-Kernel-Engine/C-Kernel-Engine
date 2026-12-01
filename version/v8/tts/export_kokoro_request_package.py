@@ -36,6 +36,15 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def pinned_source_hash(bump_dir: Path, bindings: dict) -> str:
+    manifest = sha256_file(bump_dir / "weights_manifest.json")
+    bump = sha256_file(bump_dir / "weights.bump")
+    for source in (bindings, *bindings.get("additional_pinned_exports", [])):
+        if (manifest, bump) == (source["source_manifest_sha256"], source["source_bump_sha256"]):
+            return bump
+    raise ValueError("BUMP artifact does not match pinned request bindings")
+
+
 def _extent(item: dict, capacity: int) -> tuple[int, int]:
     offset, size = item["abs_offset"], item["size"]
     if (not isinstance(offset, int) or not isinstance(size, int) or
@@ -59,11 +68,8 @@ def package_request(layout_path: Path, bump_dir: Path, output: Path,
     bindings = json.loads(bindings_path.read_text())
     if bindings.get("schema") != "cke.kokoro.request_weight_bindings.v1":
         raise ValueError("unsupported Kokoro request binding schema")
-    manifest_path = bump_dir / "weights_manifest.json"
     bump_path = bump_dir / "weights.bump"
-    if (sha256_file(manifest_path) != bindings["source_manifest_sha256"] or
-            sha256_file(bump_path) != bindings["source_bump_sha256"]):
-        raise ValueError("BUMP artifact does not match pinned request bindings")
+    source_hash = pinned_source_hash(bump_dir, bindings)
     manifest = verify_bundle(bump_dir)
     source_entries = {entry["name"]: entry for entry in manifest["entries"]}
     memory = layout["memory"]
@@ -177,7 +183,7 @@ def package_request(layout_path: Path, bump_dir: Path, output: Path,
         "package_sha256": sha256_file(output),
         "layout_sha256": hashlib.sha256(layout_bytes).hexdigest(),
         "bindings_sha256": sha256_file(bindings_path),
-        "bump_sha256": bindings["source_bump_sha256"],
+        "bump_sha256": source_hash,
         "phoneme_count": tokens,
         "runtime_lengths": runtime_lengths,
         "arena_capacity": capacity,

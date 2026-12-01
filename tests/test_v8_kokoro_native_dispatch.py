@@ -156,6 +156,7 @@ class KokoroNativeDispatchTest(unittest.TestCase):
             return {
                 "host_sha256": _hash(host),
                 "library_sha256": _hash(library),
+                "source_bump_sha256": "synthetic",
                 "package_sha256": _hash(package),
                 "compiler_manifest_sha256": "synthetic",
                 "generated_c_sha256": "synthetic",
@@ -220,6 +221,7 @@ class KokoroNativeDispatchTest(unittest.TestCase):
             package.write_bytes(b"one synthetic runtime package")
             return {"host_sha256": _hash(host),
                     "library_sha256": _hash(library),
+                    "source_bump_sha256": "synthetic",
                     "package_sha256": _hash(package),
                     "compiler_manifest_sha256": "synthetic",
                     "generated_c_sha256": "synthetic",
