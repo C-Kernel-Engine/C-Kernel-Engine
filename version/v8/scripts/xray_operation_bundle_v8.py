@@ -17,6 +17,11 @@ from typing import Any
 
 import numpy as np
 
+if __package__:
+    from .strict_json_v8 import load_unique_json
+else:
+    from strict_json_v8 import load_unique_json
+
 
 _DTYPES = {
     "fp64": np.dtype("<f8"),
@@ -39,6 +44,14 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _check_finite(role, values, dtype_name):
+    if dtype_name == "bf16_bits":
+        if np.any((values & 0x7f80) == 0x7f80):
+            raise BundleError(f"{role} contains nonfinite BF16 values")
+    elif not np.isfinite(values).all():
+        raise BundleError(f"{role} contains nonfinite values")
 
 
 def write_bundle(
@@ -65,14 +78,9 @@ def write_bundle(
             raise BundleError(f"{role} has invalid logical axes or extent")
         if array.size > (1 << 27):
             raise BundleError(f"{role} exceeds diagnostic tensor limit")
-        if dtype_name != "bf16_bits" and not np.isfinite(array).all():
-            raise BundleError(f"{role} contains nonfinite values")
         if array.dtype != _DTYPES[dtype_name]:
             raise BundleError(f"{role} storage dtype does not match {dtype_name}")
-        if dtype_name == "bf16_bits" and not np.isfinite(
-            (array.astype(np.uint32) << 16).view(np.float32)
-        ).all():
-            raise BundleError(f"{role} contains nonfinite BF16 values")
+        _check_finite(role, array, dtype_name)
         raw = np.ascontiguousarray(array).tobytes()
         name = f"{role}.bin"
         path = directory / name
@@ -105,9 +113,9 @@ def write_bundle(
 
 def load_bundle(path: Path) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise BundleError("cannot read operation bundle") from exc
+        manifest = load_unique_json(path)
+    except (OSError, ValueError) as exc:
+        raise BundleError(f"cannot read operation bundle: {exc}") from exc
     if not isinstance(manifest, dict) or manifest.get("schema") != "cke.xray_operation_bundle" or manifest.get("schema_version") != 1:
         raise BundleError("unsupported operation bundle schema")
     for key in ("operation", "provider", "contract"):
@@ -150,7 +158,6 @@ def load_bundle(path: Path) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
         if not tensor_path.is_file() or tensor_path.stat().st_size != expected or sha256(tensor_path) != spec.get("sha256"):
             raise BundleError(f"{role} tensor bytes changed or are missing")
         values = np.fromfile(tensor_path, dtype=_DTYPES[dtype_name]).reshape(shape)
-        if dtype_name != "bf16_bits" and not np.isfinite(values).all():
-            raise BundleError(f"{role} contains nonfinite values")
+        _check_finite(role, values, dtype_name)
         tensors[role] = values
     return manifest, tensors

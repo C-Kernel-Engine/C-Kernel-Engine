@@ -1548,7 +1548,7 @@ TEST_SUITES = {
     "inkling2_mini_gguf_import_contract": TestSuite(
         "Inkling 2 Mini GGUF Tensor and Loop Contract", "inference",
         ROOT / "tests" / "test_v8_inkling2_gguf_import_contract.py",
-        unittest_targets=("tests.test_v8_inkling2_gguf_import_contract",),
+        unittest_targets=("tests.test_v8_inkling2_gguf_import_contract", "tests.test_v8_gguf_source_integrity"),
     ),
     "inkling2_mini_import_audit": TestSuite(
         "Inkling 2 Mini Import Metadata and State Schedule", "inference",

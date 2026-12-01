@@ -27,3 +27,5 @@ jobs:
         run: python -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
       - name: Check checkpoint shard ownership and tied weight reuse
         run: python -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
+      - name: Check GGUF source spans, circuit declarations and X-Ray bundle integrity
+        run: python -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle

@@ -31,6 +31,16 @@ def _op(op_id: int, layer: int, op: str, inputs: dict, outputs: dict) -> dict:
 
 
 class TemplateCircuitAuditTests(unittest.TestCase):
+    def test_duplicate_port_fails_at_manifest_and_auditor_ingress(self):
+        audit = _load_module()
+        from build_ir_v8 import load_manifest
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "circuit.json"
+            path.write_text('{"graph_slots":{"inputs":{"query":"q","query":"k"}}}')
+            for loader in (load_manifest, audit._load_json):
+                with self.subTest(loader=loader), self.assertRaisesRegex(ValueError, "duplicate JSON key 'query'"):
+                    loader(path)
+
     def test_instella_mla_phase_edges_are_audited_against_selected_ports(self) -> None:
         audit = _load_module()
         template = json.loads(

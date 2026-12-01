@@ -389,6 +389,11 @@
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <p>Use <code>convert_gguf_to_bump_v8.py --gguf MODEL.gguf --inspect --check-payload</code> on a complete local GGUF
+  to check physical alignment, overlap and file bounds using each tensor's storage type. Strict inspection reports
+  unknown storage sizes as unsupported. Plain inspection can still read a header-only capture. Split archives
+  need a merged source for conversion. The build manifest and circuit auditor reject duplicate JSON keys,
+  including repeated operand names. X-Ray operation replay checks BF16 finiteness even for hash-matching packets.</p>
   <p>For sharded safetensors, CKE checks every tensor name in the checkpoint index against the header of its declared shard before writing the manifest. Duplicate names across selected shards and unexpected tensors inside an indexed shard fail import. One source tensor may still supply several declared consumers, including tied embedding and output weights. Files outside the selected index are outside this check. For release certification, verify the selected index and files against the pinned publisher revision.</p>
   <p>The inventory table is the deliverable you paste into your PR description. Fill it from the GGUF/safetensors tensor list and the circuit you intend to reuse or extend:</p>
   <div class="mb-table"><table><thead><tr><th>Operation</th><th>Existing provider?</th><th>Same numerical contract?</th><th>Action</th></tr></thead><tbody>
