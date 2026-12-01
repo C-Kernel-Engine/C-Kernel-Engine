@@ -134,26 +134,50 @@ def _load_safetensors_headers(model_dir: Path) -> dict[str, HeaderTensor]:
         raise SystemExit("safetensors package is required") from exc
 
     index = model_dir / "model.safetensors.index.json"
-    out: dict[str, HeaderTensor] = {}
+    weight_map = None
     if index.exists():
-        weight_map = json.loads(index.read_text(encoding="utf-8")).get("weight_map", {})
-        shards = sorted({str(v) for v in weight_map.values()})
-        for shard_name in shards:
-            shard = model_dir / shard_name
-            with safe_open(shard, framework="pt") as sf:
-                for key in sf.keys():
-                    sl = sf.get_slice(key)
-                    out[key] = HeaderTensor(key, str(sl.get_dtype()), [int(x) for x in sl.get_shape()], shard)
-        return out
+        def unique_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise SystemExit(f"{index}: duplicate JSON key {key!r}")
+                result[key] = value
+            return result
 
-    files = sorted(model_dir.glob("*.safetensors"))
+        data = json.loads(index.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+        weight_map = data.get("weight_map") if isinstance(data, dict) else None
+        if not isinstance(weight_map, dict) or not weight_map or not all(
+            isinstance(shard, str) and shard for shard in weight_map.values()
+        ):
+            raise SystemExit(f"{index}: expected a nonempty tensor-to-shard weight_map")
+        files = sorted({model_dir / shard for shard in weight_map.values()})
+    else:
+        files = sorted(model_dir.glob("*.safetensors"))
     if not files:
         raise SystemExit(f"No safetensors files found in {model_dir}")
+
+    out: dict[str, HeaderTensor] = {}
     for shard in files:
-        with safe_open(shard, framework="pt") as sf:
+        if not shard.is_file():
+            raise SystemExit(f"Missing checkpoint shard: {shard}")
+        # Reading header metadata needs no PyTorch tensor allocation.
+        with safe_open(shard, framework="np") as sf:
             for key in sf.keys():
+                if key in out:
+                    raise SystemExit(f"Duplicate tensor {key!r} in {out[key].shard} and {shard}")
                 sl = sf.get_slice(key)
                 out[key] = HeaderTensor(key, str(sl.get_dtype()), [int(x) for x in sl.get_shape()], shard)
+
+    if weight_map is not None:
+        for key, name in weight_map.items():
+            if key not in out:
+                raise SystemExit(f"{index}: tensor {key!r} missing from {name}")
+            if out[key].shard != model_dir / name:
+                raise SystemExit(f"{index}: tensor {key!r} assigned to {name}, found in {out[key].shard}")
+        extras = out.keys() - weight_map.keys()
+        if extras:
+            key = min(extras)
+            raise SystemExit(f"{index}: unindexed tensor {key!r} in {out[key].shard}")
     return out
 
 

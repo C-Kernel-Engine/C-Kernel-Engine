@@ -4300,3 +4300,58 @@ def test_gemma4_per_layer_gqa_geometry_survives_import_and_lowering():
     headers[stem + "k_proj.weight"].shape[0] = 4096
     with pytest.raises(SystemExit, match="declared head geometry differs"):
         converter._build_gemma4_attention_plan_from_hf(raw, headers)
+
+
+@pytest.mark.parametrize("case", [
+    "valid_tied", "unindexed_duplicate", "indexed_duplicate", "wrong_shard",
+    "missing_tensor", "extra_tensor", "missing_shard", "duplicate_index_key",
+])
+def test_checkpoint_shard_inventory(tmp_path, case):
+    from safetensors.numpy import save_file
+
+    converter = _load_converter()
+    first, second = "part1.safetensors", "part2.safetensors"
+    weight_map = {"embedding": first, "norm": second}
+    weight = np.arange(4, dtype=np.float32)
+    save_file({"embedding": weight}, tmp_path / first)
+    other = {"norm": weight}
+    if case in {"unindexed_duplicate", "indexed_duplicate"}:
+        other["embedding"] = weight
+    if case == "extra_tensor":
+        other["router"] = weight
+    save_file(other, tmp_path / second)
+    if case == "missing_tensor":
+        weight_map["router"] = second
+    if case == "wrong_shard":
+        weight_map.update(embedding=second, norm=first)
+    if case == "missing_shard":
+        (tmp_path / second).unlink()
+    index = tmp_path / "model.safetensors.index.json"
+    if case != "unindexed_duplicate":
+        index.write_text(json.dumps({"weight_map": weight_map}))
+    if case == "duplicate_index_key":
+        index.write_text('{"weight_map":{"embedding":"part1.safetensors","embedding":"part2.safetensors"}}')
+    errors = {
+        "unindexed_duplicate": "Duplicate tensor 'embedding'.*part1.*part2",
+        "indexed_duplicate": "Duplicate tensor 'embedding'.*part1.*part2",
+        "wrong_shard": "tensor 'embedding' assigned to part2.*found in .*part1",
+        "missing_tensor": "tensor 'router' missing from part2",
+        "extra_tensor": "unindexed tensor 'router'.*part2",
+        "missing_shard": "Missing checkpoint shard: .*part2",
+        "duplicate_index_key": "duplicate JSON key 'embedding'",
+    }
+    if case in errors:
+        with pytest.raises(SystemExit, match=errors[case]):
+            converter._load_safetensors_headers(tmp_path)
+        return
+
+    # An indexed checkpoint can coexist with a separately packaged adapter.
+    save_file({"embedding": weight}, tmp_path / "adapter.safetensors")
+    headers = converter._load_safetensors_headers(tmp_path)
+    refs = [converter.TensorRef(target, (source,)) for target, source in [
+        ("token_emb", "embedding"), ("output", "embedding"), ("final_norm", "norm")
+    ]]
+    audit = converter._build_source_audit("llama", headers, refs)
+    assert audit["verdict"] == "pass"
+    assert audit["consumed_source_count"] == 2
+    assert audit["source_to_targets"]["embedding"] == ["output", "token_emb"]

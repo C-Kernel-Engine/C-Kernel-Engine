@@ -376,6 +376,7 @@
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <p>For sharded safetensors, CKE checks every tensor name in the checkpoint index against the header of its declared shard before writing the manifest. Duplicate names across selected shards and unexpected tensors inside an indexed shard fail import. One source tensor may still supply several declared consumers, including tied embedding and output weights. Files outside the selected index are outside this check. For release certification, verify the selected index and files against the pinned publisher revision.</p>
   <p>The inventory table is the deliverable you paste into your PR description. Fill it from the GGUF/safetensors tensor list and the circuit you intend to reuse or extend:</p>
   <div class="mb-table"><table><thead><tr><th>Operation</th><th>Existing provider?</th><th>Same numerical contract?</th><th>Action</th></tr></thead><tbody>
     <tr><td>rmsnorm (eps 1e-6)</td><td><code>rmsnorm_forward_parallel_dispatch</code></td><td>yes - ggml-order reduction, declared in map</td><td>reuse</td></tr>
