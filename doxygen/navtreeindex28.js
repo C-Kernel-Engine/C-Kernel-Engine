@@ -1,5 +1,6 @@
 var NAVTREEINDEX28 =
 {
+"tokenizer_8c.html#aea40301f8452f2b4cc6ed912d0b724b1":[2,0,1,3,4,9],
 "tokenizer_8c.html#aeb9bd4b615df8f1d58098a5755ed4c53":[2,0,1,3,4,28],
 "tokenizer_8c.html#aec44767b58e6c10421a99b4b7f2f65b1":[2,0,1,3,4,22],
 "tokenizer_8c.html#aee4da531cb3a141c94c3f985a62968e1":[2,0,1,3,4,18],
@@ -248,6 +249,5 @@ var NAVTREEINDEX28 =
 "true__bpe_8h_source.html":[2,0,0,1,4],
 "utf8_8c.html":[2,0,1,3,7],
 "utf8_8c.html#a1ad41b291650446986e5de149105626f":[2,0,1,3,7,6],
-"utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667":[2,0,1,3,7,11],
-"utf8_8c.html#a2c193f8c69997dc0e0db4742fb457741":[2,0,1,3,7,7]
+"utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667":[2,0,1,3,7,11]
 };

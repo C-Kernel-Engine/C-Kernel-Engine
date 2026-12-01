@@ -1,5 +1,6 @@
 var NAVTREEINDEX15 =
 {
+"gemm__kernels_8c.html#a22a37a53d15e04ad075a326967437567":[2,0,1,1,80,1],
 "gemm__kernels_8c.html#a24330b2f3614491ceed30ccb6d1acb3d":[2,0,1,1,80,10],
 "gemm__kernels_8c.html#a2731fd00008f7e887e94ec03af77325d":[2,0,1,1,80,15],
 "gemm__kernels_8c.html#a2ede2afc7813b9fa4fc663f93fa2e54d":[2,0,1,1,80,12],
@@ -248,6 +249,5 @@ var NAVTREEINDEX15 =
 "gemm__kernels__q4k__q8k__vnni_8c.html#a59a992525f5d17df769f5c0e52e1402f":[2,0,1,1,91,79],
 "gemm__kernels__q4k__q8k__vnni_8c.html#a5c4e0dcbc1e9733deb44031b4e08c503":[2,0,1,1,91,34],
 "gemm__kernels__q4k__q8k__vnni_8c.html#a5ff7ae0bca7739d9172f28e20391d403":[2,0,1,1,91,18],
-"gemm__kernels__q4k__q8k__vnni_8c.html#a6116389f2ccff10f9bc640673d000391":[2,0,1,1,91,22],
-"gemm__kernels__q4k__q8k__vnni_8c.html#a62f93d10701cc1e6b42e568f224b7473":[2,0,1,1,91,0]
+"gemm__kernels__q4k__q8k__vnni_8c.html#a6116389f2ccff10f9bc640673d000391":[2,0,1,1,91,22]
 };

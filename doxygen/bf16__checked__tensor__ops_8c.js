@@ -9,6 +9,7 @@ var bf16__checked__tensor__ops_8c =
     [ "ck_indexed_residual_bf16_checked", "bf16__checked__tensor__ops_8c.html#adcdca9ad84d16ff9f5160d87db3da7a2", null ],
     [ "ck_mul_bf16_checked", "bf16__checked__tensor__ops_8c.html#a1273f9995081571cc77d977c89fdd0bf", null ],
     [ "ck_narrow_f32_bf16_checked", "bf16__checked__tensor__ops_8c.html#a7e71c822effc18e5b1a2fd39b876ea3b", null ],
+    [ "ck_prepend_weight_row_bf16_checked", "bf16__checked__tensor__ops_8c.html#a537502b21a242b5c90c6236c82c189b2", null ],
     [ "ck_relu2_bf16_checked", "bf16__checked__tensor__ops_8c.html#ade391869c2512604f8e15aaf752537ad", null ],
     [ "ck_rope_interleaved_partial_bf16_checked", "bf16__checked__tensor__ops_8c.html#aaa8aaf22a43de37b9aa9ca5bb8439674", null ],
     [ "ck_rope_split_interleaved_3d_bf16_checked", "bf16__checked__tensor__ops_8c.html#a6a69e9e5001ad18c0465eb883bbe0cc3", null ],
