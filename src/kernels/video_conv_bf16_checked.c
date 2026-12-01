@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "bf16_utils.h"
+#include "checked_parallel.h"
+#include <stdatomic.h>
 
 static int region_valid(const uint16_t *ptr, size_t elements)
 {
@@ -62,6 +64,67 @@ int ck_video_space_to_depth_bf16_checked(
     return 0;
 }
 
+struct video_conv_job {
+    const uint16_t *input, *weight, *bias;
+    uint16_t *staged;
+    size_t channels, frames, height, width, kernel_t, kernel_h, kernel_w;
+    atomic_int failed;
+};
+
+static void video_conv_planes(size_t begin, size_t end, void *opaque)
+{
+    struct video_conv_job *job = opaque;
+    const uint16_t *input = job->input, *weight = job->weight, *bias = job->bias;
+    uint16_t *staged = job->staged;
+    const size_t channels = job->channels, frames = job->frames;
+    const size_t height = job->height, width = job->width;
+    const size_t kernel_t = job->kernel_t, kernel_h = job->kernel_h, kernel_w = job->kernel_w;
+    enum { TILE = 16 };
+    for (size_t oc = begin; oc < end; ++oc) {
+        const uint16_t *filter = weight + oc * channels * kernel_t * kernel_h * kernel_w;
+        const double offset = bf16_to_float(bias[oc]);
+        for (size_t t = 0; t < frames; ++t) {
+            const size_t first_tap_t = kernel_t - 1 > t ? kernel_t - 1 - t : 0;
+            for (size_t h = 0; h < height; ++h) {
+                const size_t pad_h = kernel_h / 2;
+                const size_t first_tap_h = pad_h > h ? pad_h - h : 0;
+                const size_t limit_h = height - h + pad_h;
+                const size_t end_tap_h = limit_h < kernel_h ? limit_h : kernel_h;
+                for (size_t w = 0; w < width; w += TILE) {
+                    const size_t count = width - w < TILE ? width - w : TILE;
+                    const size_t pad_w = kernel_w / 2;
+                    double sums[TILE] = {0.0};
+                    for (size_t ic = 0; ic < channels; ++ic)
+                        for (size_t kt = first_tap_t; kt < kernel_t; ++kt)
+                            for (size_t kh = first_tap_h; kh < end_tap_h; ++kh) {
+                                const size_t row_index = ((ic * frames + (t + kt + 1 - kernel_t)) * height +
+                                                          h + kh - pad_h) * width;
+                                const uint16_t *row = input + row_index;
+                                const uint16_t *taps = filter + ((ic * kernel_t + kt) * kernel_h + kh) * kernel_w;
+                                for (size_t kw = 0; kw < kernel_w; ++kw) {
+                                    const double wt = bf16_to_float(taps[kw]);
+                                    const size_t start = pad_w > w + kw ? pad_w - (w + kw) : 0;
+                                    const size_t end = width + pad_w > w + kw ? width + pad_w - (w + kw) : 0;
+                                    const size_t stop = end < count ? end : count;
+                                    for (size_t lane = start; lane < stop; ++lane)
+                                        sums[lane] += wt * (double)bf16_to_float(row[w + kw + lane - pad_w]);
+                                }
+                            }
+                    const size_t position = ((oc * frames + t) * height + h) * width + w;
+                    for (size_t lane = 0; lane < count; ++lane) {
+                        const uint16_t value = float_to_bf16((float)(sums[lane] + offset));
+                        if (!isfinite(bf16_to_float(value))) {
+                            atomic_store_explicit(&job->failed, 1, memory_order_relaxed);
+                            return;
+                        }
+                        staged[position + lane] = value;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /* CTHW causal convolution with zero past and same spatial extent. */
 int ck_video_causal_conv3d_bf16_checked(
     const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements,
@@ -93,37 +156,14 @@ int ck_video_causal_conv3d_bf16_checked(
         if (!all_finite(p[i], count[i]))
             return -3;
 
-    size_t out = 0;
-    for (size_t oc = 0; oc < out_channels; ++oc) {
-        for (size_t t = 0; t < frames; ++t) {
-            for (size_t h = 0; h < height; ++h) {
-                for (size_t w = 0; w < width; ++w) {
-                    double sum = 0.0;
-                    for (size_t ic = 0; ic < channels; ++ic) {
-                        for (size_t kt = 0; kt < kernel_t; ++kt) {
-                            const size_t delay = kernel_t - 1 - kt;
-                            if (delay > t) continue;
-                            for (size_t kh = 0; kh < kernel_h; ++kh) {
-                                const int sh = (int)(h + kh) - (int)(kernel_h / 2);
-                                if (sh < 0 || (size_t)sh >= height) continue;
-                                for (size_t kw = 0; kw < kernel_w; ++kw) {
-                                    const int sw = (int)(w + kw) - (int)(kernel_w / 2);
-                                    if (sw < 0 || (size_t)sw >= width) continue;
-                                    const size_t xi = ((ic * frames + t - delay) * height + (size_t)sh) * width + (size_t)sw;
-                                    const size_t wi = (((oc * channels + ic) * kernel_t + kt) * kernel_h + kh) * kernel_w + kw;
-                                    sum += (double)bf16_to_float(input[xi]) * bf16_to_float(weight[wi]);
-                                }
-                            }
-                        }
-                    }
-                    const uint16_t value = float_to_bf16((float)(sum + bf16_to_float(bias[oc])));
-                    if (!isfinite(bf16_to_float(value)))
-                        return -3;
-                    staged[out++] = value;
-                }
-            }
-        }
-    }
+    struct video_conv_job job = {input, weight, bias, staged, channels, frames, height, width,
+                                 kernel_t, kernel_h, kernel_w, 0};
+    if (output_count >= 1024 && weight_count >= 32768)
+        ck_checked_parallel_for(out_channels, 1, video_conv_planes, &job);
+    else
+        video_conv_planes(0, out_channels, &job);
+    if (atomic_load_explicit(&job.failed, memory_order_relaxed))
+        return -3;
     memcpy(output, staged, output_count * sizeof(*output));
     return 0;
 }
