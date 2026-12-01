@@ -14,6 +14,31 @@
 <div class="tts-page">
 <p><a href="index.html">C-Kernel-Engine</a> / TTS bring-up</p>
 <h1>Kokoro TTS bring-up</h1>
+<section id="linux-c-quickstart">
+<h2>Speak one sentence from a Linux C application</h2>
+<p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/tree/main/version/v8/examples/kokoro_linux">Linux C example</a> links a small POSIX shared library. Each call starts the native Kokoro text frontend, waits for it to write a WAV, and returns control to the caller. The waveform host runs inference with the generated model library. Playback is up to the application.</p>
+<h3>Build the model and the example</h3>
+<p>Start in the CKE checkout on x86-64 Linux with AVX2 and FMA. Use a C compiler, OpenSSL development headers and the build-side Python environment described in the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/reference/fixture_manifest.json">pinned exporter manifest</a>. Set <code>KOKORO_DIR</code> to the <a href="https://huggingface.co/hexgrad/Kokoro-82M/tree/e8a90b41091c3c5b70375c47cc959799920fa4d6">pinned checkpoint directory</a> containing <code>config.json</code>, <code>kokoro-v1_0.pth</code> and <code>voices/af_heart.pt</code>. Set <code>US_GOLD</code> to your local copy of the <a href="https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/us_gold.json">pinned English lexicon</a>. Choose a fresh output directory.</p>
+<pre><code>export KOKORO_DIR=/absolute/path/to/Kokoro-82M
+export US_GOLD=/absolute/path/to/us_gold.json
+export OUT="$PWD/kokoro-build"
+sh version/v8/examples/kokoro_linux/build-model.sh
+app="$PWD/version/v8/examples/kokoro_linux"
+sh "$app/build.sh"
+"$app/say" "$OUT/frontend/native-kokoro-text" "$OUT/bundle" \
+  "$OUT/frontend/us-gold.cklex" "$OUT/hello.wav" 'Hello there.'
+aplay "$OUT/hello.wav"</code></pre>
+<h3>Deploy the native runtime</h3>
+<p>Copy <code>say</code> and <code>libreadback.so</code> together, plus <code>native-kokoro-text</code> and <code>us-gold.cklex</code>. Preserve the bundle layout shown below. On a compatible Linux host with the required system libraries, invoke <code>say</code> with absolute paths and a fresh WAV filename. This runtime path needs no Python. The dispatcher checks hashes and accepted phoneme counts. The native text frontend uses a bounded English lexicon. The Linux speech service handles numeric normalization and long-text segmentation separately.</p>
+<pre><code>bundle/
+  native-kokoro-dispatch
+  af_heart.ckvoice
+  64/
+    generated.so
+    native-kokoro-wav
+    request.cktts</code></pre>
+<p>On an Intel i7-14700T with eight configured workers and seed 42, a cold run produced 36,000 PCM16 samples at 24 kHz for “Hello there.” in 2.76 seconds. The WAV matched the retained deployment byte for byte. Peak RSS was 2,449,708 KiB. The generated library occupied 163,616 bytes and the request package occupied 324,780,844 bytes. This measurement covers the x86-64 Linux child-process example. Mobile, bare-metal and fully in-process deployments require separate validation.</p>
+</section>
 <section id="deconv-performance-20261108">
 <h2>P3 transposed-convolution optimization — 2026-11-08</h2>
 <p>Three alternating pairs on the same resident Kokoro bundle measured
