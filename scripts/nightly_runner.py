@@ -952,6 +952,10 @@ TEST_SUITES = {
         "Generated Cosmos Timestep Conditioning and Action Flow", "inference",
         ROOT / "tests" / "test_v8_cosmos_native_timestep.py", pytest=True,
     ),
+    "cosmos_joint_velocity": TestSuite(
+        "Generated Cosmos Joint Vision and Action Velocity", "inference",
+        ROOT / "tests" / "test_v8_cosmos_joint_velocity.py", pytest=True,
+    ),
     "cosmos_action_loop": TestSuite(
         "Generated Cosmos Action Denoising Loop from Prepared Prefix State", "inference",
         ROOT / "tests" / "test_v8_cosmos_action_loop.py", pytest=True,
