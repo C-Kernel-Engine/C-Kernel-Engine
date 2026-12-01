@@ -7008,6 +7008,7 @@ test-kernel-maps:
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q -rs \
 		tests/test_v8_attention_ranges_checked.py \
 		tests/test_v8_relative_position_terms.py \
+		tests/test_v8_bf16_panel_projection.py \
 		tests/test_v8_sam_connected_attention.py \
 		tests/test_v8_unlimited_ocr_bridge.py \
 		tests/test_v8_sam_full_stack.py \

@@ -5,6 +5,22 @@ lowering, memory planning and code generation remain in the ordinary compiler.
 They contain no model-family dispatch and execute no neural computation.
 """
 
+import copy
+
+
+def select_ordered_bf16_avx2_panel(op):
+    """Select the AVX2 biased projection; the normal compiler validates the ABI and spans."""
+    if op.get("kernel") != "linear_rows_bias_bf16_checked":
+        raise ValueError("expected the checked biased BF16 projection")
+    result = copy.deepcopy(op)
+    result["kernel"] = "linear_rows_bias_bf16_avx2_panel_checked"
+    params = result["params"]
+    packed = (params["N"]+15)//16*16*params["K"]
+    params["P"] = packed
+    params["call_constants"]["packed_elements"] = packed
+    del params["call_constants"]["staged_elements"]
+    return result
+
 def linear(name: str, source: str, output: str, input_width: int,
            output_width: int, rows: int, prefix: str) -> dict:
     return {
