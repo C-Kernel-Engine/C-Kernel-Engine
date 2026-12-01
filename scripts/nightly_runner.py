@@ -1275,6 +1275,10 @@ TEST_SUITES = {
         "Generated Flow UniPC Predictor-Corrector", "inference",
         ROOT / "tests" / "test_v8_flow_unipc.py", pytest=True,
     ),
+    "wan_video_ingress": TestSuite(
+        "Generated Wan Video Patches and Causal Encoder Stem", "inference",
+        ROOT / "tests" / "test_v8_wan_video_ingress.py", pytest=True,
+    ),
     "training_projection_bf16": TestSuite(
         "BF16 Projection, FP32 Master Gradients and Native AdamW", "training",
         ROOT / "tests" / "test_v8_bf16_projection_training.py",
