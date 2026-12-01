@@ -2137,6 +2137,48 @@ convolutional neck. CLIP, projector, decoder, scoring, and serving
 are separate remaining gates.</p>
 </section>
 
+<h2>Unlimited-OCR base-image bridge</h2>
+<p>For the pinned Baidu revision <code>8249d20b2822a7d8a4c22c8d8c9069b5ac36bda3</code>,
+the generated bridge accepts 257 CLIP rows (including the class token)
+and 256 SAM rows. It drops the CLIP class row, concatenates CLIP then
+SAM per patch, runs the released linear projector, appends the learned
+newline after each of the 16 raster rows, and appends the view separator.
+It emits 273 rows of 1,280 BF16 features.</p>
+<p>The connected producers and decoder insertion are not part of this
+test. On seeded synthetic feature operands, the real released
+projector and framing weights matched the PyTorch CPU comparison at
+max absolute error 0.0009765625 and RMSE 2.540229e-6. Newline and
+separator bytes were exact. A portable asymmetric fixture also checks
+source order, class removal and no publication after nonfinite input.</p>
+<p>Run <code>python -m pytest -q -s tests/test_v8_unlimited_ocr_bridge.py</code>.
+For the optional pinned comparison, set <code>CK_UNLIMITED_OCR_BRIDGE_ASSETS</code>
+to a directory containing these inclusive byte ranges from
+<code>model-00001-of-000001.safetensors</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Filename</th>
+<th>Byte range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>projector.bf16</code></td>
+<td>5869805360-5875050799</td>
+</tr>
+<tr>
+<td><code>newline.bf16</code></td>
+<td>662248240-662250799</td>
+</tr>
+<tr>
+<td><code>separator.bf16</code></td>
+<td>6066189104-6066191663</td>
+</tr>
+</tbody>
+</table>
+<p>The test verifies the SHA-256 hashes before loading them. No model
+inference or OCR text was generated for this bridge-only comparison.</p>
+
 <h2>Next acceptance gate</h2>
 <p class="vision-status-next">For Gemma4, freeze the already compared visual prefix and forced tokens. Replay the first differing decoder operation on identical operands, distinguishing the first observed attention-output mismatch from a proven local cause. After a justified fix, rerun shared-prefix logits, independent-prefix logits, and scored image answers separately. Keep <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/851">the tracking issue</a> open until one exact artifact completes the image-to-answer and live-serving gates.</p>
     </main>
