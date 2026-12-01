@@ -221,25 +221,25 @@
       "path": "version/v8/scripts/build_cosmos_action_loop_v8.py",
       "symbol": "build_circuit",
       "kind": "Native delegation",
-      "stage": "Generated C repeats action or joint vision and action velocity, with typed latent feedback and distinct UniPC histories. An optional raw action width controls initial padding, per-step velocity masks and output cropping.",
+      "stage": "Generated C repeats action or joint vision and action velocity, with typed latent feedback and distinct UniPC histories. Optional guidance evaluates two GEN contexts with shared weights and feeds FP32 guided velocities to the solvers. The optional raw action width masks guided velocities before UniPC and crops the final result.",
       "next": "Bind real camera and text inputs, reproduce released policy guidance and compare recorded requests.",
-      "source_sha256": "a54e6a0d2d4e2452237e50cb16aca6eb04e8582ab45c11d7e24056f104039601"
+      "source_sha256": "1a2affdac406b7449efd0fd7ce8a261f67df6935bf5eb0efe3b1fd069a990a74"
     },
     {
       "path": "version/v8/scripts/build_cosmos_native_timestep_v8.py",
       "symbol": "build_circuit",
       "kind": "Native delegation",
-      "stage": "Generated C computes the FP32 timestep embedding and broadcasts its BF16 result to noisy vision and action rows.",
+      "stage": "Generated C computes the FP32 timestep embedding and broadcasts its BF16 result to noisy vision and action rows. A guided graph reuses one timestep row across both branches.",
       "next": "Replace externally supplied prefix state with generated UND observation prefill.",
-      "source_sha256": "89ee7fd6a9c9932d6bfc5d722999097ce594d9fcc520ba9487b5643c7083602a"
+      "source_sha256": "f750bacfc904f2fb2d46109d5321b24b29435403e57313021e435e53b9eb9e0c"
     },
     {
       "path": "version/v8/scripts/build_cosmos_und_prefix_v8.py",
       "symbol": "build_circuit",
       "kind": "Native delegation",
-      "stage": "Generated C builds the UND prefix from supplied token IDs or prepared rows and supplies each layer's normalized rotated keys directly to GEN.",
+      "stage": "Generated C builds the UND prefix from supplied token IDs or prepared rows and supplies each layer's normalized rotated keys directly to GEN. Both text contexts can be generated from caller-provided token IDs and retain separate K/V buffers.",
       "next": "Qualify the full-stack numerical gate and generate camera conditioning via the released vision VAE.",
-      "source_sha256": "9935a88389c6beb358eca19bde04fad30d32bf0e9cdf5ef5a081ff4f372eb300"
+      "source_sha256": "c1c48e5030c273364c34837808e998765c77da1cc6978cc44fd3b8c2f1f83242"
     },
     {
       "path": "version/v8/scripts/build_cosmos_camera_observation_v8.py",
