@@ -14,7 +14,7 @@ def bf16(values):
     return ((bits + 0x7fff + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
 
 
-def build(folder, shape, ht, wt, *, term_extra=0, attention=False, raster=None):
+def build(folder, shape, ht, wt, *, term_extra=0, attention=False, raster=None, score_lanes=1):
     planes, h, w, d = shape
     rows = planes * h * w
     name = "relative_position_terms_bf16_checked"
@@ -50,6 +50,7 @@ def build(folder, shape, ht, wt, *, term_extra=0, attention=False, raster=None):
     }
     if attention:
         name = "attention_spatial_terms_bf16_checked"
+        scores = score_lanes*h*w
         for buffer in ("key", "value", "output"):
             graph["activation_buffers"][buffer] = {"shape": [rows, d]}
             graph["activation_bindings"][buffer] = buffer
@@ -60,9 +61,9 @@ def build(folder, shape, ht, wt, *, term_extra=0, attention=False, raster=None):
                            "value": "external:value", "terms": "terms"},
                 "outputs": {"output": "output"},
             },
-            "params": {"R": rows, "D": d, "A": h+w, "T": h*w, "call_constants": {
+            "params": {"R": rows, "D": d, "A": h+w, "T": scores, "call_constants": {
                 "planes": planes, "height": h, "width": w, "channels": d,
-                "qkv_elements": rows*d, "term_elements": rows*(h+w), "score_elements": h*w,
+                "qkv_elements": rows*d, "term_elements": rows*(h+w), "score_elements": scores,
             }},
         })
     if raster:
@@ -332,6 +333,42 @@ class RelativePositionTermsTest(unittest.TestCase):
             self.assertEqual(fn(arena,len(arena)), 0)
             np.testing.assert_array_equal(view("query", np.uint16), bf16(qp.reshape(-1,d)))
             np.testing.assert_array_equal(view("raster_output", np.uint16), expected)
+
+    def test_generated_parallel_attention_matches_serial_and_withholds_failed_rows(self):
+        shape = (2, 3, 5, 7)
+        p, h, w, d = shape
+        rng = np.random.default_rng(1346)
+        q, k, v = [bf16(rng.standard_normal((p*h*w,d))) for _ in range(3)]
+        ht = rng.standard_normal((2*h-1,d))
+        wt = rng.standard_normal((2*w-1,d))
+        previous = {name: os.environ.get(name) for name in ("CK_NUM_THREADS", "CK_THREADPOOL_CAPACITY")}
+        try:
+            for name in previous:
+                os.environ[name] = "4"
+            with TemporaryDirectory() as temp:
+                outputs = []
+                for lanes in (1, 7):
+                    folder = Path(temp)/str(lanes)
+                    folder.mkdir()
+                    fn, arena, view, _ = build(folder, shape, ht, wt,
+                                                attention=True, score_lanes=lanes)
+                    for name, data in zip(("query","key","value"), (q,k,v)):
+                        view(name, np.uint16)[:] = data
+                    self.assertEqual(fn(arena,len(arena)), 0)
+                    out = view("output", np.uint16)
+                    outputs.append(out.copy())
+                    # Finite operands with an overflowing score fail inside the final range.
+                    view("query", np.uint16)[-1] = bf16(2.0**80)
+                    view("key", np.uint16)[-1] = bf16(2.0**80)
+                    self.assertEqual(fn(arena,len(arena)), -3)
+                    np.testing.assert_array_equal(out, outputs[-1])
+                np.testing.assert_array_equal(*outputs)
+        finally:
+            for name, value in previous.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
 
     def test_pytorch_sam_window_terms(self):
         try:

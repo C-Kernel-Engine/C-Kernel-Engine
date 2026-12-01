@@ -43,6 +43,7 @@ def sam_attention_circuit(height, width, window_h, window_w, heads, channels):
         raise ValueError("unsupported attention plane extent")
     width_model = heads * channels
     raster, padded, rows = height * width, windows * tokens, planes * tokens
+    score_elements = min(rows, 16) * tokens
     axes = window_h + window_w
     shapes = {
         "normalized": [raster, width_model], "padded": [padded, width_model],
@@ -79,9 +80,9 @@ def sam_attention_circuit(height, width, window_h, window_w, heads, channels):
             "width_elements": (2*window_w-1)*channels, "term_elements": rows*axes},
            height_table="rel.h", width_table="rel.w"),
         _op("attention_spatial_terms_bf16_checked", "attend", {**qkv, "terms": "terms"},
-           {"output": "window_result"}, {**term_dims, "T": tokens},
+           {"output": "window_result"}, {**term_dims, "T": score_elements},
            {**plane_dims, "qkv_elements": rows*channels, "term_elements": rows*axes,
-            "score_elements": tokens}),
+            "score_elements": score_elements}),
         layout("window_result", "raster_result", heads, inverse=True),
         _projection("raster_result", "output", raster, width_model, width_model, "proj"),
     ]
