@@ -167,7 +167,7 @@ def _build_into(bump_dir: Path, voice_bank: Path, output: Path,
         "execution_only_phoneme_counts": (list(sorted(experimental_counts))
                                            if runtime_lengths else []),
         "voice_sha256": expected_voice,
-        "source_bump_sha256": bindings["source_bump_sha256"],
+        "source_bump_sha256": report["source_bump_sha256"],
         "binding_catalog_sha256": sha256_file(DEFAULT_BINDINGS),
         "dispatcher_sha256": sha256_file(output / "native-kokoro-dispatch"),
         "bundle_identity_sha256": sha256_file(output / "bundle_identity.h"),

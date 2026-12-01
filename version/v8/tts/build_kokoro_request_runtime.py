@@ -17,7 +17,7 @@ import sys
 from build_kokoro_waveform_circuit import build_circuit
 from build_kokoro_runtime_waveform_circuit import build_circuit as build_runtime_circuit
 from export_kokoro_bump import verify_bundle
-from export_kokoro_request_package import DEFAULT_BINDINGS, package_request, sha256_file
+from export_kokoro_request_package import DEFAULT_BINDINGS, package_request, pinned_source_hash, sha256_file
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -77,11 +77,7 @@ def compiler_manifest(bump_dir: Path, tokens: int,
     bindings = json.loads(bindings_path.read_text())
     if bindings.get("schema") != "cke.kokoro.request_weight_bindings.v1":
         raise ValueError("unsupported request weight binding schema")
-    source_manifest_path = bump_dir / "weights_manifest.json"
-    source_bump_path = bump_dir / "weights.bump"
-    if (sha256_file(source_manifest_path) != bindings["source_manifest_sha256"] or
-            sha256_file(source_bump_path) != bindings["source_bump_sha256"]):
-        raise ValueError("BUMP artifact does not match pinned request bindings")
+    pinned_source_hash(bump_dir, bindings)
     source = verify_bundle(bump_dir)
     by_name = {entry["name"]: entry for entry in source["entries"]}
     if len(by_name) != len(source["entries"]):
@@ -207,6 +203,7 @@ def build_runtime(bump_dir: Path, output: Path, tokens: int,
     for source, name in ((HOST, "host.c"),
             (ROOT / "src/kernels/audio_noise_counter.c", "audio_noise_counter.c"),
             (ROOT / "src/kernels/checked_float_buffer.h", "checked_float_buffer.h"),
+            (ROOT / "include/ckernel_counter_gaussian.h", "ckernel_counter_gaussian.h"),
             (ROOT / "include/ckernel_tts.h", "ckernel_tts.h")):
         shutil.copy2(source, output / name)
     if conv_provider == "avx2_parallel":
@@ -240,6 +237,7 @@ def build_runtime(bump_dir: Path, output: Path, tokens: int,
               "library_sha256": library_sha256,
               "host_sha256": sha256_file(output / "native-kokoro-wav"),
               "package_sha256": package["package_sha256"],
+              "source_bump_sha256": package["bump_sha256"],
               "source_sha256": {path: sha256_file(ROOT / path) for path in sources},
               "weight_offset_contract": "compiler-planning offsets only; verified "
                   "source BUMP payloads are placed by the CKTTS004 exporter"

@@ -81,6 +81,18 @@ class KokoroRequestPackageTest(unittest.TestCase):
         return request_export.package_request(self.layout_path, self.bump_dir,
                                               self.output, self.catalog_path)
 
+    def test_source_pins_are_pairs_and_report_the_used_export(self):
+        source = {key: self.catalog[key] for key in
+                  ("source_manifest_sha256", "source_bump_sha256")}
+        self.catalog.update(source_manifest_sha256="legacy manifest",
+                            source_bump_sha256="legacy weights",
+                            additional_pinned_exports=[source.copy()])
+        self.assertEqual(self.build()["bump_sha256"], source["source_bump_sha256"])
+        self.catalog["source_bump_sha256"] = source["source_bump_sha256"]
+        self.catalog["additional_pinned_exports"][0]["source_bump_sha256"] = "other weights"
+        with self.assertRaisesRegex(ValueError, "pinned request bindings"):
+            self.build()
+
     def test_sparse_package_contains_only_weights_and_constants(self):
         report = self.build()
         data = self.output.read_bytes()
@@ -192,7 +204,7 @@ class KokoroRequestPackageTest(unittest.TestCase):
                                "sha256": "b" * 64}}}
         (self.bump_dir / "weights_manifest.json").write_text("stub")
         self.catalog_path.write_text(json.dumps(catalog))
-        with mock.patch.object(runtime_build, "sha256_file",
+        with mock.patch.object(request_export, "sha256_file",
                                side_effect=["manifest", "bump"]), \
                 mock.patch.object(runtime_build, "verify_bundle", return_value=source):
             manifest = runtime_build.compiler_manifest(self.bump_dir, 8,
@@ -216,7 +228,7 @@ class KokoroRequestPackageTest(unittest.TestCase):
                 else:
                     altered["entries"][2]["shape"] = [3]
                 self.catalog_path.write_text(json.dumps(invalid))
-                with mock.patch.object(runtime_build, "sha256_file",
+                with mock.patch.object(request_export, "sha256_file",
                                        side_effect=hashes), \
                         mock.patch.object(runtime_build, "verify_bundle",
                                           return_value=altered):
