@@ -10,8 +10,10 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdatomic.h>
 
 #include "bf16_utils.h"
+#include "checked_parallel.h"
 
 static int region_valid(const uint16_t *ptr, size_t elements)
 {
@@ -27,8 +29,55 @@ static int overlap(const uint16_t *a, size_t a_count,
            (uintptr_t)b < (uintptr_t)a + a_count * sizeof(uint16_t);
 }
 
-/* Portable reference projection. Products and the ascending reduction
- * stay FP64. A FP32 intermediate is rounded to BF16 RNE on publication. */
+struct ordered_projection {
+    const uint16_t *input, *weight, *bias;
+    uint16_t *stage;
+    size_t rows, input_width, output_width;
+    atomic_int failed;
+};
+
+static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
+{
+    struct ordered_projection *p = opaque;
+    const size_t k_count = p->input_width, n = p->output_width;
+    for (size_t tile = begin; tile < end; ++tile) {
+        const size_t start = tile * 4;
+        const size_t lanes = n - start >= 4 ? 4 : n - start;
+        const uint16_t *w = p->weight + start * k_count;
+        for (size_t i = 0; i < lanes * k_count; ++i)
+            if ((w[i] & 0x7f80u) == 0x7f80u) {
+                atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+                return;
+            }
+        for (size_t row = 0; row < p->rows; ++row) {
+            const uint16_t *x = p->input + row * k_count;
+            double sums[4] = {0};
+            if (lanes == 4) {
+                // Products are exact in FP64. Each lane still accumulates in ascending K order.
+                for (size_t k = 0; k < k_count; ++k) {
+                    const double value = bf16_to_float(x[k]);
+                    for (size_t j = 0; j < 4; ++j)
+                        sums[j] += value * (double)bf16_to_float(w[j * k_count + k]);
+                }
+            } else {
+                for (size_t j = 0; j < lanes; ++j)
+                    for (size_t k = 0; k < k_count; ++k)
+                        sums[j] += (double)bf16_to_float(x[k]) * bf16_to_float(w[j * k_count + k]);
+            }
+            for (size_t j = 0; j < lanes; ++j) {
+                if (p->bias) sums[j] += bf16_to_float(p->bias[start + j]);
+                const uint16_t value = float_to_bf16((float)sums[j]);
+                if ((value & 0x7f80u) == 0x7f80u) {
+                    atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+                    return;
+                }
+                p->stage[row * n + start + j] = value;
+            }
+        }
+    }
+}
+
+/* Ascending FP64 reduction, narrowed through FP32 to BF16 RNE on publication. */
 static int linear_rows_bf16_checked(
     const uint16_t *input, size_t input_elements,
     const uint16_t *weight, size_t weight_elements,
@@ -62,40 +111,14 @@ static int linear_rows_bf16_checked(
     }
     for (size_t i = 0; i < in_count; ++i)
         if (!isfinite(bf16_to_float(input[i]))) return -1;
-    for (size_t i = 0; i < w_count; ++i)
-        if (!isfinite(bf16_to_float(weight[i]))) return -1;
-
-    for (size_t r = 0; r < rows; ++r) {
-        const uint16_t *src = input + r * input_width;
-        size_t o = 0;
-        for (; output_width - o >= 4; o += 4) {
-            const uint16_t *w = weight + o * input_width;
-            double sums[4] = {0};
-            // BF16 products are exact in FP64. Each output still folds k in ascending order.
-            for (size_t k = 0; k < input_width; ++k) {
-                const double x = bf16_to_float(src[k]);
-                for (size_t j = 0; j < 4; ++j)
-                    sums[j] += x * (double)bf16_to_float(w[j*input_width+k]);
-            }
-            for (size_t j = 0; j < 4; ++j) {
-                if (bias) sums[j] += bf16_to_float(bias[o+j]);
-                const uint16_t b = float_to_bf16((float)sums[j]);
-                if (!isfinite(bf16_to_float(b))) return -1;
-                staged[r * output_width + o+j] = b;
-            }
-        }
-        for (; o < output_width; ++o) {
-            const uint16_t *w = weight + o * input_width;
-            double sum = 0.0;
-            for (size_t k = 0; k < input_width; ++k)
-                sum += (double)bf16_to_float(src[k]) * bf16_to_float(w[k]);
-            if (bias) sum += bf16_to_float(bias[o]);
-            const uint16_t b = float_to_bf16((float)sum);
-            if (!isfinite(bf16_to_float(b))) return -1;
-            staged[r * output_width + o] = b;
-        }
-    }
-    for (size_t i = 0; i < out_count; ++i) output[i] = staged[i];
+    struct ordered_projection work = {input, weight, bias, staged, rows, input_width, output_width, 0};
+    const size_t tiles = (output_width - 1) / 4 + 1;
+    if (w_count >= (1u << 19) && rows >= 2)
+        ck_checked_parallel_for(tiles, 4, project_ordered_tiles, &work);
+    else
+        project_ordered_tiles(0, tiles, &work);
+    if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -1;
+    memcpy(output, staged, out_count * sizeof(*output));
     return 0;
 }
 
