@@ -156,3 +156,27 @@ int ck_diffusion_guidance_checked(const float *conditional, const float *uncondi
         output[i] = guidance_value(conditional[i], unconditional[i], *scale);
     return 0;
 }
+
+static float guidance_f32_value(float cond, float uncond, float scale)
+{
+    if (scale == 1.0f) return cond;
+    const volatile float delta = cond - uncond;
+    const volatile float weighted = scale * delta;
+    return uncond + weighted;
+}
+
+int ck_diffusion_guidance_f32_checked(
+    const float *conditional, const float *unconditional, const float *scale,
+    float *output, size_t elements, size_t scale_elements)
+{
+    if (!elements || scale_elements != 1) return -1;
+    const tensor_span spans[] = {{conditional,elements,4}, {unconditional,elements,4},
+        {scale,1,4}, {output,elements,4}};
+    if (!checked_spans(spans, 3, sizeof spans / sizeof spans[0]) || !isfinite(*scale)) return -1;
+    for (size_t i = 0; i < elements; ++i)
+        if (!isfinite(conditional[i]) || !isfinite(unconditional[i]) ||
+            !isfinite(guidance_f32_value(conditional[i], unconditional[i], *scale))) return -1;
+    for (size_t i = 0; i < elements; ++i)
+        output[i] = guidance_f32_value(conditional[i], unconditional[i], *scale);
+    return 0;
+}

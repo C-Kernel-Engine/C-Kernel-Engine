@@ -31,13 +31,14 @@ def timestep_artifact(timesteps, frequencies, learned_weights):
     }
 
 
-def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, **geometry):
+def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, unconditional_prefix_rows=None, **geometry):
     if type(frequencies) is not int or not 1 <= frequencies <= 2048:
         raise ValueError("invalid number of timestep frequencies")
     if not math.isfinite(timestep_scale) or timestep_scale <= 0:
         raise ValueError("invalid timestep scale")
     sigmas, timesteps = fixed_schedule(steps, shift)
-    graph, config, schema = action_loop(layers, rows, sigmas, vision=vision, **geometry)
+    graph, config, schema = action_loop(layers, rows, sigmas, vision=vision,
+                                        unconditional_prefix_rows=unconditional_prefix_rows, **geometry)
     width = config["embed_dim"]
     schema["time_embedder.frequencies"] = ([frequencies], "F32")
     for layer, inp in ((1, 2 * frequencies), (2, width)):
@@ -105,13 +106,20 @@ def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale
         if vision is not None:
             targets.append(("conditioned_vision", "noisy_vision", vision[1]))
             del buffers[scope + "vision_timestep"], dtypes[scope + "vision_timestep"]
-        for name, source, target_rows in targets:
-            add = next(op for op in ops[index:] if op["id"] == scope + name)
-            add.update(op="broadcast_add_rows_bf16_checked", kernel="broadcast_add_rows_bf16_checked")
-            add["graph_slots"]["inputs"] = {"input": scope + source, "bias": narrowed}
-            add["params"] = {"N": target_rows * width, "D": width, "call_constants": {
-                "elements": target_rows * width, "bias_elements": width,
-            }}
+        namespaces = ("", "unconditional.") if unconditional_prefix_rows is not None else ("",)
+        for namespace in namespaces:
+            target_scope = scope + namespace
+            if namespace:
+                del buffers[target_scope + "timestep_embedding"], dtypes[target_scope + "timestep_embedding"]
+                if vision is not None:
+                    del buffers[target_scope + "vision_timestep"], dtypes[target_scope + "vision_timestep"]
+            for name, source, target_rows in targets:
+                add = next(op for op in ops[index:] if op["id"] == target_scope + name)
+                add.update(op="broadcast_add_rows_bf16_checked", kernel="broadcast_add_rows_bf16_checked")
+                add["graph_slots"]["inputs"] = {"input": target_scope + source, "bias": narrowed}
+                add["params"] = {"N": target_rows * width, "D": width, "call_constants": {
+                    "elements": target_rows * width, "bias_elements": width,
+                }}
         ops[index:index] = [
             sine_op, concat,
             linear(projected, feature, projected, 2 * frequencies, width, 1, "time_embedder.linear_1"),

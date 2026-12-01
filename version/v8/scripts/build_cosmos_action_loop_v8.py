@@ -6,12 +6,22 @@ from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as 
 from version.v8.scripts.build_flow_unipc_v8 import build_circuit as flow_circuit
 
 
-def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, raw_action_width=None, **geometry):
+def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, unconditional_prefix_rows=None, raw_action_width=None, **geometry):
     if raw_action_width is not None and (
             type(raw_action_width) is not int or not 1 <= raw_action_width <= action_width):
         raise ValueError("raw action width exceeds the declared model width")
     narrow_actions = raw_action_width is not None and raw_action_width != action_width
     graph, config, schema = velocity_circuit(layers, rows, action_width=action_width, banks=banks, vision=vision, **geometry)
+    unconditional = None
+    if unconditional_prefix_rows is not None:
+        if type(unconditional_prefix_rows) is not int or unconditional_prefix_rows < 1:
+            raise ValueError("unconditional prefix must have a positive row count")
+        unconditional, uncond_config, uncond_schema = velocity_circuit(
+            layers, rows, action_width=action_width, banks=banks, vision=vision,
+            **{**geometry, "prefix_rows": unconditional_prefix_rows},
+        )
+        if schema != uncond_schema:
+            raise ValueError("guidance passes must share one parameter schema")
     body = graph["block_types"]["block"]["body"]
     velocity_ops, body["ops"] = body["ops"], []
     count = rows * action_width
@@ -37,6 +47,9 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
     for name in shared:
         buffers[name] = velocity_buffers[name]
         dtypes[name] = velocity_dtypes[name]
+    if unconditional is not None:
+        buffers["guidance_scale"] = {"shape": [1]}
+        dtypes["guidance_scale"] = "fp32"
     buffers["initial"] = {"shape": [rows, action_width]}
 
     def action_prefix(source, output, input_width, output_width):
@@ -69,15 +82,55 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             return "external:vision." + ref.removeprefix("external:")
         return "vision." + ref
 
+    def bind_pass(scope, namespace, ops, specs, types, endogenous):
+        def local(name):
+            if name in {"domains", "clean_vision"}:
+                return name
+            if name in shared:
+                return namespace + name
+            if name in endogenous:
+                return scope + name
+            return scope + namespace + name
+
+        for name, spec in specs.items():
+            target = local(name)
+            buffers[target] = spec
+            dtypes[target] = types[name]
+        for template in ops:
+            op = deepcopy(template)
+            op["id"] = scope + namespace + op["id"]
+            slots = op["graph_slots"]
+            for port, ref in slots["inputs"].items():
+                bare = ref.removeprefix("external:")
+                name = local(bare)
+                if ref.startswith("external:") and bare not in endogenous:
+                    name = "external:" + name
+                slots["inputs"][port] = name
+            slots["outputs"] = {port: local(ref) for port, ref in slots["outputs"].items()}
+            body["ops"].append(op)
+
+    def solver_velocity(scope, port, target, elements):
+        if unconditional is None:
+            return [cast(scope + port + "_cast", scope + port, target, "cast_bf16_f32_checked", elements)]
+        inputs = {"scale": "external:guidance_scale"}
+        ops = []
+        for label, namespace in (("conditional", ""), ("unconditional", "unconditional.")):
+            source = scope + namespace + port
+            widened = source + "_f32"
+            buffers[widened] = {"shape": [elements]}
+            dtypes[widened] = "fp32"
+            ops.append(cast(widened, source, widened, "cast_bf16_f32_checked", elements))
+            inputs[label] = widened
+        provider = "diffusion_guidance_f32_checked"
+        ops.append({
+            "id": target, "op": provider, "kernel": provider, "returns_status": True,
+            "graph_slots": {"inputs": inputs, "outputs": {"output": target}},
+            "params": {"N": elements, "call_constants": {"elements": elements, "scale_elements": 1}},
+        })
+        return ops
+
     for step, solver in enumerate(schedule_ops):
         scope = f"denoise_{step}."
-
-        def local(name):
-            return name if name in shared else scope + name
-
-        for name, spec in velocity_buffers.items():
-            buffers[local(name)] = spec
-            dtypes[local(name)] = velocity_dtypes[name]
 
         if narrow_actions:
             inputs = solver["graph_slots"]["inputs"]
@@ -97,18 +150,10 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             body["ops"].append(cast(scope + "vision_cast", slots["inputs"]["latent"],
                 scope + "noisy_vision_patches", "cast_f32_bf16_checked", vision_count))
             endogenous.add("noisy_vision_patches")
-        for template in velocity_ops:
-            op = deepcopy(template)
-            op["id"] = scope + op["id"]
-            slots = op["graph_slots"]
-            for port, ref in slots["inputs"].items():
-                bare = ref.removeprefix("external:")
-                name = local(bare)
-                if ref.startswith("external:") and bare not in endogenous:
-                    name = "external:" + name
-                slots["inputs"][port] = name
-            slots["outputs"] = {port: local(ref) for port, ref in slots["outputs"].items()}
-            body["ops"].append(op)
+        bind_pass(scope, "", velocity_ops, velocity_buffers, velocity_dtypes, endogenous)
+        if unconditional is not None:
+            bind_pass(scope, "unconditional.", unconditional["block_types"]["block"]["body"]["ops"],
+                      unconditional["activation_buffers"], uncond_config["activation_buffer_dtypes"], endogenous)
 
         velocity = f"step_{step}_velocity"
         widened = velocity
@@ -116,16 +161,16 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             widened = scope + "unmasked_velocity"
             buffers[widened] = {"shape": [rows, action_width]}
             dtypes[widened] = "fp32"
-        body["ops"].append(cast(scope + "velocity_cast", scope + "velocity", widened, "cast_bf16_f32_checked", count))
+        body["ops"].extend(solver_velocity(scope, "velocity", widened, count))
         if narrow_actions:
             body["ops"].append(action_prefix(widened, velocity, action_width, action_width))
         solver["graph_slots"]["inputs"]["velocity"] = velocity
-        body["ops"].append(solver)
         if vision_flow is not None:
             vision_velocity = f"vision.step_{step}_velocity"
-            body["ops"].append(cast(scope + "vision_velocity_cast", scope + "vision_velocity",
-                                    vision_velocity, "cast_bf16_f32_checked", vision_count))
+            body["ops"].extend(solver_velocity(scope, "vision_velocity", vision_velocity, vision_count))
             vision_solver["graph_slots"]["inputs"]["velocity"] = vision_velocity
+        body["ops"].append(solver)
+        if vision_flow is not None:
             body["ops"].append(vision_solver)
 
     if narrow_actions:
