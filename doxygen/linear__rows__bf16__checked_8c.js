@@ -13,6 +13,7 @@ var linear__rows__bf16__checked_8c =
     [ "ck_linear_rows_bias_bf16_checked", "linear__rows__bf16__checked_8c.html#a6140c3193b74352fc4cf12d49bcc41bc", null ],
     [ "linear_rows_bf16_checked", "linear__rows__bf16__checked_8c.html#a6bee813dd5d2f63ab93dee0b8a3daff9", null ],
     [ "overlap", "linear__rows__bf16__checked_8c.html#af311e64dbc818b2c91892b45b67811e0", null ],
+    [ "project_ordered_tiles", "linear__rows__bf16__checked_8c.html#ae63aeb9881b04da328c7371d97e3fd2a", null ],
     [ "region_valid", "linear__rows__bf16__checked_8c.html#a78df73c6b24df1165dea5b09d8cfa403", null ],
     [ "bf16_gemm", "linear__rows__bf16__checked_8c.html#a998dc9290802be451d0cad2eddf09455", null ],
     [ "bf16_gemm_once", "linear__rows__bf16__checked_8c.html#ab8fe5f0317cc6db60f957d5bf2f0096a", null ],

@@ -1,5 +1,6 @@
 var NAVTREEINDEX21 =
 {
+"rmsnorm__qkv_8c.html#a9a068ed02d809a81a23f09e61b820baf":[2,0,1,1,0,11,1],
 "rmsnorm__qkv_8c.html#ace29bafba9f9aac796d14e6670fed9b9":[2,0,1,1,0,11,5],
 "rmsnorm__qkv_8c_source.html":[2,0,1,1,0,11],
 "rope__kernels_8c.html":[2,0,1,1,170],
@@ -248,6 +249,5 @@ var NAVTREEINDEX21 =
 "show__config_8c.html#afbc559e029cc2c0fddd0a1dac9b1be20":[2,0,1,29,24],
 "show__config_8c_source.html":[2,0,1,29],
 "sigmoid__kernels_8c.html":[2,0,1,1,178],
-"sigmoid__kernels_8c.html#aaa76ef661048368434b452a237bc3669":[2,0,1,1,178,2],
-"sigmoid__kernels_8c.html#aad3b3666d63fcbaa243ad4a988e187d8":[2,0,1,1,178,0]
+"sigmoid__kernels_8c.html#aaa76ef661048368434b452a237bc3669":[2,0,1,1,178,2]
 };
