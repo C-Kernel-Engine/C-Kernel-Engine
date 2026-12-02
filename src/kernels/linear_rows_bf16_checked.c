@@ -458,15 +458,30 @@ int ck_linear_rows_bf16_cblas_checked(
 #if defined(__x86_64__) && defined(__GNUC__)
 #include <immintrin.h>
 
+struct packed_projection {
+    const uint16_t *input, *weight;
+    uint16_t *stage;
+    size_t rows, channels, width, chunk;
+    atomic_int failed;
+};
+
 __attribute__((target("avx512f,avx512bf16")))
-static void project_packed_bf16(const uint16_t *input, const uint16_t *packed,
-                                uint16_t *stage, size_t rows, size_t channels,
-                                size_t width, size_t chunk)
+static void project_packed_bf16(size_t begin, size_t end, void *opaque)
 {
+    struct packed_projection *p = opaque;
+    const uint16_t *input = p->input;
+    uint16_t *stage = p->stage;
+    const size_t rows = p->rows, channels = p->channels, width = p->width, chunk = p->chunk;
     const size_t pairs = width / 2;
     enum { ROW_TILE = 6 };
-    for (size_t n = 0; n < channels; n += 16) {
-        const uint16_t *block = packed + n * width;
+    for (size_t tile = begin; tile < end; ++tile) {
+        const size_t n = tile * 16;
+        const uint16_t *block = p->weight + n * width;
+        for (size_t i = 0; i < 16 * width; ++i)
+            if ((block[i] & 0x7f80u) == 0x7f80u) {
+                atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+                return;
+            }
         for (size_t r = 0; r < rows; r += ROW_TILE) {
             const size_t valid = rows - r < ROW_TILE ? rows - r : ROW_TILE;
             __m512 sums[ROW_TILE] = {0};
@@ -524,10 +539,14 @@ int ck_linear_rows_bf16_packed_checked(
 #endif
     for (size_t i = 0; i < in; ++i)
         if (!isfinite(bf16_to_float(input[i]))) return -3;
-    for (size_t i = 0; i < w; ++i)
-        if (!isfinite(bf16_to_float(weight[i]))) return -3;
 #if defined(__x86_64__) && defined(__GNUC__)
-    project_packed_bf16(input, weight, staged, rows, output_width, input_width, pair_chunk);
+    struct packed_projection work = {input, weight, staged, rows, output_width, input_width, pair_chunk, 0};
+    const size_t tiles = output_width / 16;
+    if (w >= (1u << 19))
+        ck_checked_parallel_for(tiles, 4, project_packed_bf16, &work);
+    else
+        project_packed_bf16(0, tiles, &work);
+    if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -3;
 #endif
     for (size_t i = 0; i < out; ++i)
         if (!isfinite(bf16_to_float(staged[i]))) return -3;

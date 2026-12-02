@@ -348,8 +348,10 @@ def test_generated_two_observations_carry_registers(tmp_path):
     np.testing.assert_array_equal(output, original)
 
 
-def test_packed_projection_through_generated_c(tmp_path):
+@pytest.mark.parametrize(("width", "channels"), [(40, 32), (1024, 512)])
+def test_packed_projection_through_generated_c(tmp_path, monkeypatch, width, channels):
     torch = pytest.importorskip("torch")
+    import json
     from pathlib import Path
 
     from version.v8.scripts.reki_projection_layout_v8 import declare_projection, pack_weight
@@ -358,7 +360,8 @@ def test_packed_projection_through_generated_c(tmp_path):
     cpuinfo = Path("/proc/cpuinfo")
     if not cpuinfo.exists() or "avx512_bf16" not in cpuinfo.read_text():
         pytest.skip("packed projection requires AVX-512 BF16")
-    rows, width, channels = 7, 40, 32
+    rows = 7
+    monkeypatch.setenv("CK_NUM_THREADS", "4")
     graph = projection_graph(rows, width, channels)
     node = graph["block_types"]["block"]["body"]["ops"][0]
     declare_projection(node)
@@ -384,6 +387,16 @@ def test_packed_projection_through_generated_c(tmp_path):
     np.testing.assert_array_equal(view("output", np.uint16), expected)
     view("input", np.uint16)[0, 0] = 0x7FC0
     assert run(arena, len(arena)) != 0
+    np.testing.assert_array_equal(view("output", np.uint16), expected)
+    view("input", np.uint16)[:] = bits(source, torch)
+    layout = json.loads((tmp_path / "layout.json").read_text())
+    entry = next(item for item in layout["memory"]["weights"]["entries"] if item["name"] == name)
+    live = np.ndarray(packed.shape, np.uint16, buffer=arena, offset=entry["abs_offset"])
+    live[-1, -1] = 0x7F80
+    assert run(arena, len(arena)) == -3
+    np.testing.assert_array_equal(view("output", np.uint16), expected)
+    live[-1, -1] = packed[-1, -1]
+    assert run(arena, len(arena)) == 0
     np.testing.assert_array_equal(view("output", np.uint16), expected)
     np.testing.assert_array_equal(original, bits(weight, torch))
     with pytest.raises(ValueError, match="output tiles"):
