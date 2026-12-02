@@ -201,11 +201,25 @@ class RelativePositionTermsTest(unittest.TestCase):
                     acc += float(a)*float(c)
                 values[i,j] = acc+float(b[j])
         with TemporaryDirectory() as temp:
-            fn, arena, view, _ = build_padded_projection(Path(temp),1,len(x),1,len(x),bf16(w),bf16(b))
+            folder = Path(temp)
+            fn, arena, view, _ = build_padded_projection(folder,1,len(x),1,len(x),bf16(w),bf16(b))
             view("hidden",np.uint16)[:] = bf16(x)
             self.assertEqual(fn(arena,len(arena)),0)
             expected = bf16(values)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+            if rows == 1:
+                layout = json.loads((folder/"layout.json").read_text())
+                entry = next(e for e in layout["memory"]["weights"]["entries"] if e["name"] == "qkv.weight")
+                live = np.ndarray(w.shape,np.uint16,buffer=arena,offset=entry["abs_offset"])
+                # Reject a nonfinite lane in each paired group and the odd K tail.
+                for index in ((0,0),(7,7),(7,8)):
+                    previous = live[index]
+                    live[index] = 0x7f81
+                    self.assertNotEqual(fn(arena,len(arena)),0)
+                    np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+                    live[index] = previous
+                self.assertEqual(fn(arena,len(arena)),0)
+                np.testing.assert_array_equal(view("qkv",np.uint16),expected)
             view("hidden",np.uint16)[-1,-1] = 0x7f80
             self.assertNotEqual(fn(arena,len(arena)),0)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
