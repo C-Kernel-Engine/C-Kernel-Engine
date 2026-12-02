@@ -1,5 +1,6 @@
 /* Explicit LP64 CBLAS row-major projection. BLAS owns the FP32 reduction. */
 #include "checked_float_buffer.h"
+#include "checked_parallel.h"
 #include <dlfcn.h>
 #include <limits.h>
 #include <math.h>
@@ -59,17 +60,52 @@ int ck_linear_rows_sgemm_checked(const float *x, size_t xn, const float *w, size
     sgemm(101,111,112,(int)m,(int)n,(int)k,1.0f,x,(int)k,w,(int)k,0.0f,stage,(int)n);
     for (size_t i=0; i<m; ++i)
         for (size_t j=0; j<n; ++j) {
-            float v = stage[i*n+j] + bias[j];
-            if (!isfinite(v)) return -1;
-            stage[i*n+j] = v;
+            stage[i*n+j] += bias[j];
         }
+    if (!ck_checked_finite_bulk(stage,m*n)) return -1;
     memcpy(out,stage,m*n*sizeof(float));
     return 0;
 }
 
-int ck_attention_cross_sgemm_f32(const float *query, size_t qn, const float *key,
+struct attention_rows {
+    const float *query, *key, *value;
+    float *scores, *output;
+    size_t memory, heads, dim, width;
+    float scale;
+};
+static void attend_rows(size_t begin, size_t end, void *opaque)
+{
+    const struct attention_rows *a = opaque;
+    const size_t queries=end-begin, memory=a->memory, heads=a->heads, dim=a->dim, width=a->width;
+    const float *query=a->query+begin*width, *key=a->key, *value=a->value;
+    float *scratch=a->scores+begin*memory, *stage=a->output+begin*width;
+    const float scale=a->scale;
+    for (size_t h=0; h<heads; ++h) {
+        sgemm(101,111,112,(int)queries,(int)memory,(int)dim,scale,query+h*dim,(int)width,
+              key+h*dim,(int)width,0.0f,scratch,(int)memory);
+        for (size_t r=0; r<queries; ++r) {
+            float *row = scratch + r*memory;
+            float peak = row[0];
+            for (size_t j=0; j<memory; ++j) {
+                if (!isfinite(row[j])) { stage[0] = NAN; return; }
+                if (row[j] > peak) peak = row[j];
+            }
+            double sum = 0;
+            for (size_t j=0; j<memory; ++j) {
+                row[j] = expf(row[j] - peak);
+                sum += row[j];
+            }
+            float inv = (float)(1.0/sum);
+            for (size_t j=0; j<memory; ++j) row[j] *= inv;
+        }
+        sgemm(101,111,111,(int)queries,(int)dim,(int)memory,1.0f,scratch,(int)memory,
+              value+h*dim,(int)width,0.0f,stage+h*dim,(int)width);
+    }
+}
+
+static int attention_impl(const float *query, size_t qn, const float *key,
     size_t kn, const float *value, size_t vn, float *out, size_t on,
-    float *scratch, size_t sn, size_t queries, size_t memory, size_t heads, size_t dim)
+    float *scratch, size_t sn, size_t queries, size_t memory, size_t heads, size_t dim, int pool)
 {
     if (!heads || !dim || !queries || !memory || dim > INT_MAX / heads ||
         queries > INT_MAX || memory > INT_MAX) return -2;
@@ -85,34 +121,33 @@ int ck_attention_cross_sgemm_f32(const float *query, size_t qn, const float *key
     if (!sgemm) return -4;
     float *stage = scratch + queries * memory;
     float scale = 1.0f / sqrtf((float)dim);
-    for (size_t h=0; h<heads; ++h) {
-        sgemm(101,111,112,(int)queries,(int)memory,(int)dim,scale,query+h*dim,(int)width,
-              key+h*dim,(int)width,0.0f,scratch,(int)memory);
-        for (size_t r=0; r<queries; ++r) {
-            float *row = scratch + r*memory;
-            float peak = row[0];
-            for (size_t j=0; j<memory; ++j) {
-                if (!isfinite(row[j])) return -1;
-                if (row[j] > peak) peak = row[j];
-            }
-            double sum = 0;
-            for (size_t j=0; j<memory; ++j) {
-                row[j] = expf(row[j] - peak);
-                sum += row[j];
-            }
-            float inv = (float)(1.0/sum);
-            for (size_t j=0; j<memory; ++j) row[j] *= inv;
-        }
-        sgemm(101,111,111,(int)queries,(int)dim,(int)memory,1.0f,scratch,(int)memory,
-              value+h*dim,(int)width,0.0f,stage+h*dim,(int)width);
-    }
-    if (!ck_checked_finite(stage,queries*width)) return -1;
+    struct attention_rows work = {query,key,value,scratch,stage,memory,heads,dim,width,scale};
+    if (pool) ck_checked_parallel_for(queries,8,attend_rows,&work);
+    else attend_rows(0,queries,&work);
+    if (!ck_checked_finite_bulk(stage,queries*width)) return -1;
     memcpy(out,stage,queries*width*sizeof(float));
     return 0;
 }
 
-int ck_gelu_rows_vector_erf_f32(const float *x, size_t xn, size_t xs, float *out,
-    size_t on, size_t os, float *stage, size_t sn, size_t rows, size_t channels)
+struct gelu_rows {const float *x; float *stage; size_t xs, channels;};
+static void gelu_range(size_t begin,size_t end,void *opaque)
+{
+    const struct gelu_rows *g=opaque;
+    size_t channels=g->channels, xs=g->xs, rows=end-begin, count=rows*channels;
+    const float *x=g->x+begin*xs;
+    float *stage=g->stage+begin*channels;
+    for (size_t r=0; r<rows; ++r) {
+        for (size_t j=0; j<channels; ++j)
+            stage[r*channels+j] = x[r*xs+j]*0.7071067811865475f;
+    }
+    vector_erf((int)count,stage,stage);
+    for (size_t r=0; r<rows; ++r)
+        for (size_t j=0; j<channels; ++j)
+            stage[r*channels+j] = (0.5f*x[r*xs+j])*(1.0f+stage[r*channels+j]);
+}
+
+static int gelu_impl(const float *x, size_t xn, size_t xs, float *out,
+    size_t on, size_t os, float *stage, size_t sn, size_t rows, size_t channels, int pool)
 {
     size_t input_span, output_span;
     if (!ck_checked_span(rows,channels,xs,&input_span) ||
@@ -124,16 +159,30 @@ int ck_gelu_rows_vector_erf_f32(const float *x, size_t xn, size_t xs, float *out
         intersects(out,output_span,stage,count)) return -1;
     pthread_once(&once, bind_sgemm);
     if (!vector_erf) return -4;
-    for (size_t r=0; r<rows; ++r) {
-        if (!ck_checked_finite(x+r*xs,channels)) return -1;
-        for (size_t j=0; j<channels; ++j)
-            stage[r*channels+j] = x[r*xs+j]*0.7071067811865475f;
-    }
-    vector_erf((int)count,stage,stage);
     for (size_t r=0; r<rows; ++r)
-        for (size_t j=0; j<channels; ++j)
-            stage[r*channels+j] = (0.5f*x[r*xs+j])*(1.0f+stage[r*channels+j]);
-    if (!ck_checked_finite(stage,count)) return -1;
+        if (!ck_checked_finite_bulk(x+r*xs,channels)) return -1;
+    struct gelu_rows work={x,stage,xs,channels};
+    if (pool) ck_checked_parallel_for(rows,8,gelu_range,&work);
+    else gelu_range(0,rows,&work);
+    if (!ck_checked_finite_bulk(stage,count)) return -1;
     for (size_t r=0; r<rows; ++r) memcpy(out+r*os,stage+r*channels,channels*sizeof(float));
     return 0;
 }
+
+int ck_attention_cross_sgemm_f32(const float *query, size_t qn, const float *key,
+    size_t kn, const float *value, size_t vn, float *out, size_t on,
+    float *scratch, size_t sn, size_t queries, size_t memory, size_t heads, size_t dim)
+{ return attention_impl(query,qn,key,kn,value,vn,out,on,scratch,sn,queries,memory,heads,dim,0); }
+
+int ck_attention_cross_sgemm_pool_f32(const float *query, size_t qn, const float *key,
+    size_t kn, const float *value, size_t vn, float *out, size_t on,
+    float *scratch, size_t sn, size_t queries, size_t memory, size_t heads, size_t dim)
+{ return attention_impl(query,qn,key,kn,value,vn,out,on,scratch,sn,queries,memory,heads,dim,1); }
+
+int ck_gelu_rows_vector_erf_f32(const float *x, size_t xn, size_t xs, float *out,
+    size_t on, size_t os, float *stage, size_t sn, size_t rows, size_t channels)
+{ return gelu_impl(x,xn,xs,out,on,os,stage,sn,rows,channels,0); }
+
+int ck_gelu_rows_vector_erf_pool_f32(const float *x, size_t xn, size_t xs, float *out,
+    size_t on, size_t os, float *stage, size_t sn, size_t rows, size_t channels)
+{ return gelu_impl(x,xn,xs,out,on,os,stage,sn,rows,channels,1); }

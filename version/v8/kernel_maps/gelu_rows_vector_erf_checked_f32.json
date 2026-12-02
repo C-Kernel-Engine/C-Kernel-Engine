@@ -74,7 +74,9 @@
     "function": "ck_gelu_rows_vector_erf_f32",
     "c_declaration": "int ck_gelu_rows_vector_erf_f32(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels);",
     "sources": [
-      "src/kernels/linear_rows_sgemm_checked.c"
+      "src/kernels/linear_rows_sgemm_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "modes": {

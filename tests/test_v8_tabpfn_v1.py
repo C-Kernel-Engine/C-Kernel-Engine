@@ -63,7 +63,7 @@ def table_text(case):
     return "\n".join(lines) + "\n"
 
 
-@pytest.mark.parametrize("provider", ["portable", "sgemm", "fast_fp32"])
+@pytest.mark.parametrize("provider", ["portable", "sgemm", "fast_fp32", "packed_fp32"])
 def test_released_native_classifier(tmp_path, monkeypatch, provider):
     checkpoint = os.environ.get("CK_TABPFN_V1_CHECKPOINT")
     if not checkpoint:
@@ -74,11 +74,13 @@ def test_released_native_classifier(tmp_path, monkeypatch, provider):
         if not blas or not hasattr(ctypes.CDLL(blas), "cblas_sgemm"):
             pytest.skip("LP64 CBLAS unavailable")
         monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
-    if provider == "fast_fp32" and not hasattr(ctypes.CDLL(os.environ["CK_BLAS_LIBRARY"]), "vsErf"):
+    if provider in ("fast_fp32", "packed_fp32") and not hasattr(ctypes.CDLL(os.environ["CK_BLAS_LIBRARY"]), "vsErf"):
         pytest.skip("optional vector erf unavailable")
     cases = json.loads(FIXTURE.read_text())["cases"]
     bundle = tmp_path / "model"
-    build(bundle, Path(checkpoint), 12, 3, sgemm=provider == "sgemm", fast_fp32=provider == "fast_fp32")
+    build(bundle, Path(checkpoint), 12, 3, sgemm=provider == "sgemm",
+          fast_fp32=provider == "fast_fp32", packed_fp32=provider == "packed_fp32",
+          target_isa=local_target() if provider == "packed_fp32" else "portable")
     files = []
     for case in cases:
         path = tmp_path / case["dataset"]
@@ -146,7 +148,8 @@ def test_replay_publisher_oracle(monkeypatch):
         hook.remove()
 
 
-def test_cross_sgemm_head_stride_and_failure_atomicity(tmp_path, monkeypatch):
+@pytest.mark.parametrize("pool", [False, True])
+def test_cross_sgemm_head_stride_and_failure_atomicity(tmp_path, monkeypatch, pool):
     from ctypes.util import find_library
 
     blas = os.environ.get("CK_BLAS_LIBRARY") or find_library("blas")
@@ -157,20 +160,22 @@ def test_cross_sgemm_head_stride_and_failure_atomicity(tmp_path, monkeypatch):
     library = tmp_path / "checked.so"
     subprocess.run(["cc", "-std=c11", "-O2", "-shared", "-fPIC",
                     root / "src/kernels/linear_rows_sgemm_checked.c",
-                    "-o", library, "-lm", "-ldl", "-pthread"], check=True)
+                    root / "src/ck_threadpool.c", root / "src/ckernel_strict.c",
+                    "-I", root / "include", "-o", library, "-lm", "-ldl", "-pthread"], check=True)
     dll = ctypes.CDLL(str(library))
-    operate = dll.ck_attention_cross_sgemm_f32
+    monkeypatch.setenv("CK_NUM_THREADS", "4")
+    operate = dll.ck_attention_cross_sgemm_pool_f32 if pool else dll.ck_attention_cross_sgemm_f32
     size = ctypes.c_size_t
     ptr = np.ctypeslib.ndpointer(np.float32, flags="C_CONTIGUOUS")
     operate.argtypes = [ptr, size] * 5 + [size] * 4
     rng = np.random.default_rng(101)
-    q, k, v = [rng.standard_normal((rows, 2, 3)).astype("f") for rows in (5, 3, 3)]
-    scratch = np.empty(5 * (3 + 6), np.float32)
+    q, k, v = [rng.standard_normal((rows, 2, 3)).astype("f") for rows in (21, 3, 3)]
+    scratch = np.empty(21 * (3 + 6), np.float32)
     output = np.full_like(q, -11)
 
     def run(space):
         return operate(q, q.size, k, k.size, v, v.size, output, output.size,
-                       scratch, space, 5, 3, 2, 3)
+                       scratch, space, 21, 3, 2, 3)
 
     scores = np.einsum("qhd,khd->qhk", q, k) / np.sqrt(3)
     weights = np.exp(scores - scores.max(-1, keepdims=True))
@@ -184,3 +189,44 @@ def test_cross_sgemm_head_stride_and_failure_atomicity(tmp_path, monkeypatch):
     v[-1, -1, -1] = saved
     assert run(scratch.size) == 0
     np.testing.assert_allclose(output, expected, atol=5e-7, rtol=1e-6)
+
+def local_target():
+    from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
+    for target in ("avx512_vnni", "avx2_fma"):
+        try:
+            checked_target_flags(target)
+            return target
+        except ValueError:
+            continue
+    return "portable"
+
+
+@pytest.mark.parametrize("target", ["portable", "host"])
+def test_generated_immutable_panel_weights(tmp_path, monkeypatch, target):
+    monkeypatch.setenv("CK_NUM_THREADS", "4")
+    rng = np.random.default_rng(93)
+    rows, inputs, outputs = 13, 17, 96
+    x = rng.standard_normal((rows, inputs)).astype("f")
+    weights = rng.standard_normal((outputs, inputs)).astype("f")
+    bias = rng.standard_normal(outputs).astype("f")
+    graph = Graph("panel_projection_probe", rows, inputs, 1, inputs)
+    graph.project("result", "external:input", inputs, outputs, "projection")
+    op = graph.ops[0]
+    select_contiguous_sgemm(op)
+    op["kernel"] = "linear_rows_panel32_checked_f32"
+    graph.weights["projection.weight"] = ([outputs // 32, 2, inputs, 16], "F32")
+    packed = weights.reshape(-1, 2, 16, inputs).transpose(0, 1, 3, 2).copy()
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path, graph.finish().circuit, {"projection.weight": packed, "projection.bias": bias},
+        graph.weights, target_isa=local_target() if target == "host" else "portable")
+    view("input")[:] = x
+    assert run(arena, len(arena)) == 0
+    result = view("result").copy()
+    np.testing.assert_allclose(result, x.astype("d") @ weights.astype("d").T + bias,
+                               atol=3e-6, rtol=1e-6)
+    view("input")[-1, -1] = np.nan
+    assert run(arena, len(arena)) != 0
+    np.testing.assert_array_equal(view("result"), result)
+    view("input")[:] = x
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("result"), result)

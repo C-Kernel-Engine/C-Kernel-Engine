@@ -1581,6 +1581,28 @@ bundle/classify bundle/weights.arena table.txt</code></pre>
   Generalization accuracy, larger table throughput, regression, newer checkpoints and the default
   publisher ensemble each require additional evidence.</p>
 
+  <h4>Four-core prediction on labeled tables</h4>
+  <p>Build with <code>--packed-fp32 --target-isa avx2_fma</code> on P3 or
+  <code>--packed-fp32 --target-isa avx512_vnni</code> on the tested Zen 5 Ryzen.
+  The build stores 74 dense projections in output panels, each containing two input-major
+  groups of 16 FP32 weights per input channel. Predictions reuse the stored weights directly.
+  The CKE pool partitions the output columns and the independent rows of attention, GELU
+  and normalization. Set <code>CK_NUM_THREADS=4</code>, <code>MKL_THREADING_LAYER=SEQUENTIAL</code>
+  and point <code>CK_BLAS_LIBRARY</code> at LP64 oneMKL for the remaining math.</p>
+  <p>On four physical cores, 64 labeled rows plus 16 queries took a median 16.55 ms
+  on P3 and 6.35 ms on Ryzen. Earlier CKE FP32 took 21.33 and 19.04 ms in the same
+  comparisons. PyTorch took 18.79 and 16.31 ms, and ONNX Runtime took 13.02 and 6.47 ms.
+  These warm prepared-input timings exclude loading and text parsing. For 12 labeled rows
+  plus three queries, packed CKE p95 was 4.95 ms on P3 and 2.39 ms on Ryzen.</p>
+  <p>To repeat the raw-table test, build one bundle per row split with the flag above.
+  The replay writes each input table and a JSON record containing the prediction, independent
+  reference decision, held-out label and numerical errors. Four seeds for each split cover Iris,
+  Wine, Breast Cancer, Digits, generated clusters and XOR. Both hosts reproduced all 456
+  publisher decisions; 411 matched the labels.</p>
+  <pre class="mb-code"><code>python benchmarks/bench_tabpfn_tables.py --oracle upstream-tabpfn \
+    --checkpoint "$CK_TABPFN_V1_CHECKPOINT" --bundle12 bundle-12 --bundle64 bundle-64 \
+    --output tabpfn-table-results</code></pre>
+
   <h2 id="lowering">9. Run lowering and inspect the generated C</h2>
   <p>The verified entry point is the wrapper <code>version/v8/scripts/cks-v8-run</code> (it selects a Python, checks requirements, and drives <code>ck_run_v8.py</code>). The full pipeline, exactly as run for this page <span class="tag tag-executed">executed</span>:</p>
   <pre class="mb-code"><code>version/v8/scripts/cks-v8-run run \
