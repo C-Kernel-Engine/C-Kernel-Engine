@@ -203,7 +203,8 @@ class RelativePositionTermsTest(unittest.TestCase):
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
 
     def test_generated_bf16_projection_panel_preserves_order_across_all_tails(self):
-        rows, k, n = 65, 131, 259
+        # Cross row, input-width, output-width and threaded-dispatch boundaries.
+        rows, k, n = 75, 131, 4099
         rng = np.random.default_rng(1375)
         x = rng.integers(-12,13,size=(rows,k)).astype(np.float32)/8
         w = rng.integers(-12,13,size=(n,k)).astype(np.float32)/8
@@ -218,15 +219,20 @@ class RelativePositionTermsTest(unittest.TestCase):
         expected = bf16((expected+as_float(b)).astype(np.float32))
         with TemporaryDirectory() as temp:
             folder = Path(temp)
-            fn, arena, view, _ = build_padded_projection(folder,5,13,5,13,w,b)
+            fn, arena, view, _ = build_padded_projection(folder,3,25,3,25,w,b)
             view("hidden",np.uint16)[:] = x
             self.assertEqual(fn(arena,len(arena)),0)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
             layout = json.loads((folder/"layout.json").read_text())
             entry = next(e for e in layout["memory"]["weights"]["entries"] if e["name"] == "qkv.weight")
             live = np.ndarray(w.shape,np.uint16,buffer=arena,offset=entry["abs_offset"])
-            live[-4,-1] = 0xff80
-            self.assertNotEqual(fn(arena,len(arena)),0)
+            for index in ((-4,-1), (-1,-1)):
+                with self.subTest(invalid_weight=index):
+                    live[index] = 0xff80
+                    self.assertNotEqual(fn(arena,len(arena)),0)
+                    np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+                    live[index] = w[index]
+            self.assertEqual(fn(arena,len(arena)),0)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
 
     def check_generated_bf16_projection_order(self, rows, input_width=9):
