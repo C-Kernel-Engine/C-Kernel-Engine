@@ -2399,6 +2399,33 @@ python3 version/v8/scripts/compare_inkling2_llama_layer0_v8.py \
   Generated regression coverage also checks KV, all convolution histories,
   and append after using the single-row export.</p>
 
+
+  <h3 id="tabpfn-v1">TabPFN v1 numeric table classification</h3>
+  <p>The v8 circuit compiles the original PriorLabs epoch-42 classifier with 12 transformer layers.
+  Choose the number of labeled and query rows at build time. One loaded bundle accepts different
+  finite numeric tables of that shape, with 1–100 features and 2–10 integer classes indexed from zero.
+  The tested preset uses one ensemble member, training-only normalization, no power transform
+  and no feature or class rotation. Query rows attend only to labeled rows.</p>
+  <pre class="mb-code"><code>git clone --depth 1 -b tabpfn_v1 https://github.com/PriorLabs/TabPFN upstream-tabpfn
+export CK_TABPFN_V1_CHECKPOINT="$PWD/upstream-tabpfn/tabpfn/models_diff/prior_diff_real_checkpoint_n_0_epoch_42.cpkt"
+python version/v8/tabular/tabpfn_v1.py "$CK_TABPFN_V1_CHECKPOINT" bundle --train 12 --queries 3
+bundle/classify bundle/weights.arena table.txt</code></pre>
+  <p>The first two integers in the whitespace-separated table are the feature count and class count.
+  Each training row starts with its class index followed by the feature values. Query rows contain
+  only feature values. The native executable emits one probability row per query in class-index order.
+  Supply several file paths to reuse loaded weights, or supply <code>--logits</code> before the arena
+  path for all ten raw scores. The build writes the circuit, lowered calls, layout and generated C.</p>
+  <p>The default build uses CKE's checked FP64-accumulating projection. For a separate optimized bundle,
+  pass <code>--sgemm</code> and set <code>CK_BLAS_LIBRARY</code> to an LP64 CPU library exporting
+  <code>cblas_sgemm</code> at inference. The fast provider uses FP32 BLAS accumulation.
+  Both builds run without Python after packaging. Reproduce the released-weight gate with
+  <code>python -m pytest -q tests/test_v8_tabpfn_v1.py</code> and the checkpoint environment above.
+  Set <code>CK_TABPFN_V1_ORACLE</code> to the publisher checkout at
+  <code>bef0cf257f3c4c519a2f8e301e0b81a26ae73aff</code> for independent reference replay.
+  Coverage comprises two small datasets from scikit-learn (Iris and Wisconsin Diagnostic Breast Cancer).
+  Generalization accuracy, larger table throughput, regression, newer checkpoints and the default
+  publisher ensemble each require additional evidence.</p>
+
   <h2 id="lowering">9. Run lowering and inspect the generated C</h2>
   <p>The verified entry point is the wrapper <code>version/v8/scripts/cks-v8-run</code> (it selects a Python, checks requirements, and drives <code>ck_run_v8.py</code>). The full pipeline, exactly as run for this page <span class="tag tag-executed">executed</span>:</p>
   <pre class="mb-code"><code>version/v8/scripts/cks-v8-run run \
