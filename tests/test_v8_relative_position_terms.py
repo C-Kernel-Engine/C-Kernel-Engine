@@ -198,9 +198,15 @@ class RelativePositionTermsTest(unittest.TestCase):
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
 
     def test_generated_parallel_projection_and_weight_rejection(self):
+        self.check_generated_parallel_projection(3)
+
+    def test_generated_single_row_parallel_projection_and_weight_rejection(self):
+        self.check_generated_parallel_projection(1)
+
+    def check_generated_parallel_projection(self, rows):
         from unittest.mock import patch
 
-        rows, inner, outputs = 3, 1024, 513
+        inner, outputs = 1024, 513
         rng = np.random.default_rng(167)
         x = bf16(rng.integers(-12, 13, (rows, inner)).astype(np.float32) / 32)
         w = bf16(rng.integers(-10, 11, (outputs, inner)).astype(np.float32) / 32)

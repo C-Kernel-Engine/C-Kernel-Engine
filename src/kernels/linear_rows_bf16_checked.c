@@ -113,7 +113,7 @@ static int linear_rows_bf16_checked(
         if (!isfinite(bf16_to_float(input[i]))) return -1;
     struct ordered_projection work = {input, weight, bias, staged, rows, input_width, output_width, 0};
     const size_t tiles = (output_width - 1) / 4 + 1;
-    if (w_count >= (1u << 19) && rows >= 2)
+    if (w_count >= (1u << 19))
         ck_checked_parallel_for(tiles, 4, project_ordered_tiles, &work);
     else
         project_ordered_tiles(0, tiles, &work);
