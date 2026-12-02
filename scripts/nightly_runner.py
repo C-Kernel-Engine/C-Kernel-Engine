@@ -960,6 +960,10 @@ TEST_SUITES = {
         "Generated Cosmos Joint Vision and Action Velocity", "inference",
         ROOT / "tests" / "test_v8_cosmos_joint_velocity.py", pytest=True,
     ),
+    "smolvla_action_ingress": TestSuite(
+        "Generated SmolVLA Action and Timestep Ingress", "inference",
+        ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
+    ),
     "microduck_velstand": TestSuite(
         "Generated Microduck Velstand Policy", "inference",
         ROOT / "tests" / "test_v8_microduck_velstand.py", pytest=True,
