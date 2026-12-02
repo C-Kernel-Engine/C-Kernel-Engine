@@ -2418,7 +2418,14 @@ bundle/classify bundle/weights.arena table.txt</code></pre>
   <p>The default build uses CKE's checked FP64-accumulating projection. For a separate optimized bundle,
   pass <code>--sgemm</code> and set <code>CK_BLAS_LIBRARY</code> to an LP64 CPU library exporting
   <code>cblas_sgemm</code> at inference. The fast provider uses FP32 BLAS accumulation.
-  Both builds run without Python after packaging. Reproduce the released-weight gate with
+  For FP32 attention and vector erf GELU as well, build with <code>--fast-fp32</code>.
+  This option requires the same LP64 library to export <code>vsErf</code> (tested with Intel oneMKL).
+  The packaged executable runs without Python. On an i7-14700T pinned to one P-core, at
+  64 labeled rows and 16 queries, median warm prepared-input latency was 47.9 ms, versus
+  114.8 ms with <code>--sgemm</code>, 52.5 ms with publisher PyTorch, and 43.8 ms with ONNX Runtime.
+  Across 12 Iris and 12 digits tables, all 228 native FP32 decisions matched the publisher.
+  The tested ONNX dynamic INT8 export changed 202 decisions. These measurements exclude table
+  preparation and weight loading. Reproduce the released-weight gate with
   <code>python -m pytest -q tests/test_v8_tabpfn_v1.py</code> and the checkpoint environment above.
   Set <code>CK_TABPFN_V1_ORACLE</code> to the publisher checkout at
   <code>bef0cf257f3c4c519a2f8e301e0b81a26ae73aff</code> for independent reference replay.

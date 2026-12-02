@@ -63,20 +63,22 @@ def table_text(case):
     return "\n".join(lines) + "\n"
 
 
-@pytest.mark.parametrize("sgemm", [False, True])
-def test_released_native_classifier(tmp_path, monkeypatch, sgemm):
+@pytest.mark.parametrize("provider", ["portable", "sgemm", "fast_fp32"])
+def test_released_native_classifier(tmp_path, monkeypatch, provider):
     checkpoint = os.environ.get("CK_TABPFN_V1_CHECKPOINT")
     if not checkpoint:
         pytest.skip("set CK_TABPFN_V1_CHECKPOINT to the pinned epoch-42 checkpoint")
-    if sgemm and not os.environ.get("CK_BLAS_LIBRARY"):
+    if provider != "portable" and not os.environ.get("CK_BLAS_LIBRARY"):
         from ctypes.util import find_library
         blas = find_library("blas")
         if not blas or not hasattr(ctypes.CDLL(blas), "cblas_sgemm"):
             pytest.skip("LP64 CBLAS unavailable")
         monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
+    if provider == "fast_fp32" and not hasattr(ctypes.CDLL(os.environ["CK_BLAS_LIBRARY"]), "vsErf"):
+        pytest.skip("optional vector erf unavailable")
     cases = json.loads(FIXTURE.read_text())["cases"]
     bundle = tmp_path / "model"
-    build(bundle, Path(checkpoint), 12, 3, sgemm=sgemm)
+    build(bundle, Path(checkpoint), 12, 3, sgemm=provider == "sgemm", fast_fp32=provider == "fast_fp32")
     files = []
     for case in cases:
         path = tmp_path / case["dataset"]
@@ -142,3 +144,43 @@ def test_replay_publisher_oracle(monkeypatch):
             np.testing.assert_allclose(rows[-1], case["logits"], atol=2e-4, rtol=0)
     finally:
         hook.remove()
+
+
+def test_cross_sgemm_head_stride_and_failure_atomicity(tmp_path, monkeypatch):
+    from ctypes.util import find_library
+
+    blas = os.environ.get("CK_BLAS_LIBRARY") or find_library("blas")
+    if not blas or not hasattr(ctypes.CDLL(blas), "cblas_sgemm"):
+        pytest.skip("LP64 CBLAS unavailable")
+    monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
+    root = Path(__file__).resolve().parents[1]
+    library = tmp_path / "checked.so"
+    subprocess.run(["cc", "-std=c11", "-O2", "-shared", "-fPIC",
+                    root / "src/kernels/linear_rows_sgemm_checked.c",
+                    "-o", library, "-lm", "-ldl", "-pthread"], check=True)
+    dll = ctypes.CDLL(str(library))
+    operate = dll.ck_attention_cross_sgemm_f32
+    size = ctypes.c_size_t
+    ptr = np.ctypeslib.ndpointer(np.float32, flags="C_CONTIGUOUS")
+    operate.argtypes = [ptr, size] * 5 + [size] * 4
+    rng = np.random.default_rng(101)
+    q, k, v = [rng.standard_normal((rows, 2, 3)).astype("f") for rows in (5, 3, 3)]
+    scratch = np.empty(5 * (3 + 6), np.float32)
+    output = np.full_like(q, -11)
+
+    def run(space):
+        return operate(q, q.size, k, k.size, v, v.size, output, output.size,
+                       scratch, space, 5, 3, 2, 3)
+
+    scores = np.einsum("qhd,khd->qhk", q, k) / np.sqrt(3)
+    weights = np.exp(scores - scores.max(-1, keepdims=True))
+    expected = np.einsum("qhk,khd->qhd", weights / weights.sum(-1, keepdims=True), v)
+    assert run(scratch.size - 1) != 0
+    assert (output == -11).all()
+    saved = v[-1, -1, -1]
+    v[-1, -1, -1] = np.nan
+    assert run(scratch.size) != 0
+    assert (output == -11).all()
+    v[-1, -1, -1] = saved
+    assert run(scratch.size) == 0
+    np.testing.assert_allclose(output, expected, atol=5e-7, rtol=1e-6)

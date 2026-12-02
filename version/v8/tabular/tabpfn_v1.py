@@ -15,7 +15,7 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 CHECKPOINT_SHA256 = "3c9aadaeddbf51462af8c0ee4b3ca3c697890f77e92318abbb0821b75261c392"
 
 
-def circuit(train, queries, *, sgemm=False):
+def circuit(train, queries, *, sgemm=False, fast_fp32=False):
     if train < 2 or queries < 1 or train + queries > 1000:
         raise ValueError("require at least two training rows, one query and at most 1000 total rows")
     rows = train + queries
@@ -65,7 +65,16 @@ def circuit(train, queries, *, sgemm=False):
     g.project("decoded", source, width, inner, "decoder.0")
     gelu("decoder_gelu", "decoded")
     g.project("logits", "decoder_gelu", inner, 10, "decoder.2")
-    if sgemm:
+    if fast_fp32:
+        for op in g.ops:
+            if op["kernel"] == "attention_cross_token_major_checked_f32":
+                op["kernel"] = "attention_cross_sgemm_checked_f32"
+                params = op["params"]
+                params["X"] = params["Q"] * (params["S"] + params["H"] * params["D"])
+                params["call_constants"]["scratch_elements"] = params["X"]
+            elif op["kernel"] == "gelu_rows_erf_checked_f32":
+                op["kernel"] = "gelu_rows_vector_erf_checked_f32"
+    if sgemm or fast_fp32:
         for op in g.ops:
             if op["kernel"] == "linear_rows_checked_f32":
                 select_contiguous_sgemm(op)
@@ -93,8 +102,8 @@ def import_weights(path):
     return weights
 
 
-def build(folder, path, train, queries, *, sgemm=False):
-    graph = circuit(train, queries, sgemm=sgemm)
+def build(folder, path, train, queries, *, sgemm=False, fast_fp32=False):
+    graph = circuit(train, queries, sgemm=sgemm, fast_fp32=fast_fp32)
     weights = import_weights(path)
     folder.mkdir(parents=True, exist_ok=False)
     run, arena, view, _ = compile_checked_weight_graph(
@@ -120,5 +129,6 @@ if __name__ == "__main__":
     p.add_argument("--train", type=int, required=True)
     p.add_argument("--queries", type=int, required=True)
     p.add_argument("--sgemm", action="store_true", help="select LP64 CBLAS; set CK_BLAS_LIBRARY at inference")
+    p.add_argument("--fast-fp32", action="store_true", help="use LP64 SGEMM projections/attention and vector erf")
     args = p.parse_args()
-    build(args.output, args.checkpoint, args.train, args.queries, sgemm=args.sgemm)
+    build(args.output, args.checkpoint, args.train, args.queries, sgemm=args.sgemm, fast_fp32=args.fast_fp32)
