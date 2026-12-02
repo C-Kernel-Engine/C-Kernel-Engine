@@ -114,14 +114,20 @@ class LinearRowsOracleTest(unittest.TestCase):
         pool = runtime.ck_threadpool_global()
         self.assertTrue(pool)
         try:
-            for rows, channels in ((16, 515), (17, 515), (19, 515), (19, 67)):
-                with self.subTest(rows=rows, channels=channels):
-                    inputs = rng.normal(size=(rows, 261)).astype(np.float32)
-                    weights = rng.normal(size=(channels, 259)).astype(np.float32)
+            shapes = ((16, 515, 257), (17, 515, 257), (19, 515, 257), (19, 67, 257),
+                      (259, 139, 16), (19, 129, 31), (513, 515, 16))
+            for rows, channels, width in shapes:
+                with self.subTest(rows=rows, channels=channels, width=width):
+                    inputs = rng.normal(size=(rows, width + 4)).astype(np.float32)
+                    weights = rng.normal(size=(channels, width + 2)).astype(np.float32)
+                    inputs[0, :3] = [2.0 ** 65, 1.0, -(2.0 ** 65)]
+                    weights[:, :3] = 1.0
+                    inputs[:, width:] = np.nan
+                    weights[:, width:] = np.nan
                     bias = rng.normal(size=channels).astype(np.float32)
                     expected = np.full((rows, channels + 4), -777, np.float32)
                     output = expected.copy()
-                    dims = dict(m=rows, k=257, n=channels, xs=261, ws=259, ys=channels + 4)
+                    dims = dict(m=rows, k=width, n=channels, xs=width + 4, ws=width + 2, ys=channels + 4)
                     self.assertEqual(self.call(inputs, weights, bias, expected, **dims), 0)
                     self.fn = threaded
                     try:
@@ -132,10 +138,21 @@ class LinearRowsOracleTest(unittest.TestCase):
                         self.assertGreater(counters[0], 0)
                         np.testing.assert_array_equal(output.view(np.uint32), expected.view(np.uint32))
                         self.assertTrue(np.all(output[:, channels:] == -777))
-                        weights[-1, 256] = np.nan
+                        for index in ((0, 7), (rows - 1, width - 1)):
+                            previous = inputs[index]
+                            inputs[index] = np.inf
+                            output.fill(-777)
+                            self.assertEqual(self.call(inputs, weights, bias, output, **dims), -1)
+                            self.assertTrue(np.all(output == -777))
+                            inputs[index] = previous
+                        last_weight = weights[-1, width - 1]
+                        weights[-1, width - 1] = np.nan
                         output.fill(-777)
                         self.assertNotEqual(self.call(inputs, weights, bias, output, **dims), 0)
                         self.assertTrue(np.all(output == -777))
+                        weights[-1, width - 1] = last_weight
+                        self.assertEqual(self.call(inputs, weights, bias, output, **dims), 0)
+                        np.testing.assert_array_equal(output.view(np.uint32), expected.view(np.uint32))
                     finally:
                         del self.fn
         finally:
