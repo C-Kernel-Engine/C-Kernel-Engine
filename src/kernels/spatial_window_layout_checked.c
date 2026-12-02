@@ -7,7 +7,7 @@ int ck_spatial_window_layout_bf16_checked(
     size_t height, size_t width, size_t window_h, size_t window_w, size_t heads, size_t channels,
     size_t unpack)
 {
-    if (!height || height > 64 || !width || width > 64 ||
+    if (!height || height > 512 || !width || width > 512 ||
         !window_h || window_h > 64 || !window_w || window_w > 64 ||
         !heads || heads > 32 || !channels || channels > 1024 || heads * channels > 4096 ||
         unpack > 1)
@@ -16,7 +16,8 @@ int ck_spatial_window_layout_bf16_checked(
     const size_t nx = (width + window_w - 1) / window_w;
     const size_t raster = height * width * heads * channels;
     const size_t packed = ny * nx * heads * window_h * window_w * channels;
-    if (input_elements != (unpack ? packed : raster) || output_elements != (unpack ? raster : packed))
+    if (packed > (1u << 26) ||
+        input_elements != (unpack ? packed : raster) || output_elements != (unpack ? raster : packed))
         return -2;
 
     const size_t in_bytes = input_elements * sizeof(*input);
