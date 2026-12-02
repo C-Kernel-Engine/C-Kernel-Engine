@@ -184,6 +184,33 @@ class RelativePositionTermsTest(unittest.TestCase):
     def test_generated_bf16_projection_single_row_pair_and_tail_preserve_order(self):
         self.check_generated_bf16_projection_order(1)
 
+    def test_generated_bf16_projection_panel_preserves_order_across_all_tails(self):
+        rows, k, n = 65, 131, 259
+        rng = np.random.default_rng(1375)
+        x = rng.integers(-12,13,size=(rows,k)).astype(np.float32)/8
+        w = rng.integers(-12,13,size=(n,k)).astype(np.float32)/8
+        b = rng.integers(-12,13,size=n).astype(np.float32)/8
+        x[:,126:129] = [2.0**55,1,-(2.0**55)]
+        w[:,126:129] = 1
+        x, w, b = bf16(x), bf16(w), bf16(b)
+        xf, wf = as_float(x).astype(np.float64), as_float(w).astype(np.float64)
+        expected = np.zeros((rows,n),np.float64)
+        for i in range(k):
+            expected += xf[:,i,None]*wf[None,:,i]
+        expected = bf16((expected+as_float(b)).astype(np.float32))
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            fn, arena, view, _ = build_padded_projection(folder,5,13,5,13,w,b)
+            view("hidden",np.uint16)[:] = x
+            self.assertEqual(fn(arena,len(arena)),0)
+            np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+            layout = json.loads((folder/"layout.json").read_text())
+            entry = next(e for e in layout["memory"]["weights"]["entries"] if e["name"] == "qkv.weight")
+            live = np.ndarray(w.shape,np.uint16,buffer=arena,offset=entry["abs_offset"])
+            live[-4,-1] = 0xff80
+            self.assertNotEqual(fn(arena,len(arena)),0)
+            np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+
     def check_generated_bf16_projection_order(self, rows, input_width=9):
         x = np.array([[2.0**55, 1, -(2.0**55), 1/256, 3, 1, -2, 4, 1/8],
                       [-(2.0**55), 1, 2.0**55, 1/256, -3, 2, -1, 3, -1/8],

@@ -263,6 +263,79 @@ static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
 }
 
 #ifdef CK_ORDERED_AVX2
+enum { ORDERED_PANEL_N = 16, ORDERED_PANEL_K = 128, ORDERED_PANEL_M = 64 };
+
+static CK_ORDERED_AVX2 int project_avx2_panel(const struct ordered_projection *p, size_t start)
+{
+    const size_t k_count = p->input_width;
+    const uint16_t *w = p->weight + start*k_count;
+    if (!ordered_weights_finite(w, ORDERED_PANEL_N*k_count))
+        return 0;
+    double packed[ORDERED_PANEL_K][ORDERED_PANEL_N];
+    double sums[ORDERED_PANEL_M][ORDERED_PANEL_N];
+    for (size_t row = 0; row < p->rows; row += ORDERED_PANEL_M) {
+        const size_t rows = p->rows-row < ORDERED_PANEL_M ? p->rows-row : ORDERED_PANEL_M;
+        memset(sums, 0, rows*sizeof(*sums));
+        // Bound storage per worker while reusing converted weights across the row block.
+        for (size_t base = 0; base < k_count; base += ORDERED_PANEL_K) {
+            const size_t ks = k_count-base < ORDERED_PANEL_K ? k_count-base : ORDERED_PANEL_K;
+            size_t k = 0;
+            for (; ks-k >= 4; k += 4)
+                for (size_t g = 0; g < 4; ++g) {
+                    __m256d cols[4];
+                    ordered_cols(w+g*4*k_count+base+k,k_count,cols,0);
+                    for (size_t t = 0; t < 4; ++t)
+                        _mm256_storeu_pd(packed[k+t]+g*4,cols[t]);
+                }
+            for (; k < ks; ++k)
+                for (size_t j = 0; j < ORDERED_PANEL_N; ++j)
+                    packed[k][j] = bf16_to_float(w[j*k_count+base+k]);
+            for (size_t r = 0; r < rows; r += 2) {
+                const int second = r+1 < rows;
+                const uint16_t *x = p->input+(row+r)*k_count+base;
+                const uint16_t *y = second ? x+k_count : x;
+                __m256d a[4], b[4];
+                for (size_t j = 0; j < 4; ++j) {
+                    a[j] = _mm256_loadu_pd(sums[r]+j*4);
+                    b[j] = _mm256_loadu_pd(sums[r+(size_t)second]+j*4);
+                }
+                for (size_t t = 0; t < ks; ++t) {
+                    const __m256d xv = _mm256_set1_pd(bf16_to_float(x[t]));
+                    const __m256d yv = _mm256_set1_pd(bf16_to_float(y[t]));
+                    for (size_t j = 0; j < 4; ++j) {
+                        const __m256d v = _mm256_loadu_pd(packed[t]+j*4);
+                        a[j] = _mm256_fmadd_pd(xv,v,a[j]);
+                        b[j] = _mm256_fmadd_pd(yv,v,b[j]);
+                    }
+                }
+                for (size_t j = 0; j < 4; ++j) {
+                    _mm256_storeu_pd(sums[r]+j*4,a[j]);
+                    if (second) _mm256_storeu_pd(sums[r+1]+j*4,b[j]);
+                }
+            }
+        }
+        for (size_t r = 0; r < rows; ++r)
+            for (size_t j = 0; j < 4; ++j)
+                if (!store_avx2_row(p,start+j*4,row+r,_mm256_loadu_pd(sums[r]+j*4)))
+                    return 0;
+    }
+    return 1;
+}
+
+static void project_avx2_panels(size_t begin, size_t end, void *opaque)
+{
+    struct ordered_projection *p = opaque;
+    for (size_t tile = begin; tile < end; ++tile) {
+        const size_t start = tile*ORDERED_PANEL_N;
+        if (p->output_width-start < ORDERED_PANEL_N) {
+            project_ordered_tiles(start/4,(p->output_width-1)/4+1,p);
+        } else if (!project_avx2_panel(p,start)) {
+            atomic_store_explicit(&p->failed,1,memory_order_relaxed);
+            return;
+        }
+    }
+}
+
 static void project_avx2_single_pairs(size_t begin, size_t end, void *opaque)
 {
     struct ordered_projection *p = opaque;
@@ -324,6 +397,10 @@ static int linear_rows_bf16_checked(
         tiles = (output_width - 1) / 8 + 1;
         project = project_avx2_single_pairs;
         grain = 2;
+    } else if (avx2 && rows >= 16 && input_width >= 128 && output_width >= 256) {
+        tiles = (output_width-1)/ORDERED_PANEL_N+1;
+        project = project_avx2_panels;
+        grain = 1;
     }
 #endif
     if (w_count >= (1u << 19))
