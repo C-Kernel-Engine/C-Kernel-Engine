@@ -136,7 +136,7 @@ $(function(){initNavTree('spatial__window__layout__checked_8c_source.html','',''
 <div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span>    <span class="keywordtype">size_t</span> height, <span class="keywordtype">size_t</span> width, <span class="keywordtype">size_t</span> window_h, <span class="keywordtype">size_t</span> window_w, <span class="keywordtype">size_t</span> heads, <span class="keywordtype">size_t</span> channels,</div>
 <div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span>    <span class="keywordtype">size_t</span> unpack)</div>
 <div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span>{</div>
-<div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span>    <span class="keywordflow">if</span> (!height || height &gt; 64 || !width || width &gt; 64 ||</div>
+<div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span>    <span class="keywordflow">if</span> (!height || height &gt; 512 || !width || width &gt; 512 ||</div>
 <div class="line"><a id="l00011" name="l00011"></a><span class="lineno">   11</span>        !window_h || window_h &gt; 64 || !window_w || window_w &gt; 64 ||</div>
 <div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span>        !heads || heads &gt; 32 || !channels || channels &gt; 1024 || heads * channels &gt; 4096 ||</div>
 <div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span>        unpack &gt; 1)</div>
@@ -145,44 +145,45 @@ $(function(){initNavTree('spatial__window__layout__checked_8c_source.html','',''
 <div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nx = (width + window_w - 1) / window_w;</div>
 <div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> raster = height * width * heads * channels;</div>
 <div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed = ny * nx * heads * window_h * window_w * channels;</div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordflow">if</span> (input_elements != (unpack ? packed : raster) || output_elements != (unpack ? raster : packed))</div>
-<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span> </div>
-<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> in_bytes = input_elements * <span class="keyword">sizeof</span>(*input);</div>
-<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> out_bytes = output_elements * <span class="keyword">sizeof</span>(*output);</div>
-<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span>    <span class="keyword">const</span> uintptr_t in = (uintptr_t)input, out = (uintptr_t)output;</div>
-<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span>    <span class="keywordflow">if</span> (!input || !output || in % <span class="keyword">sizeof</span>(*input) || out % <span class="keyword">sizeof</span>(*output) ||</div>
-<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span>        in &gt; UINTPTR_MAX - in_bytes || out &gt; UINTPTR_MAX - out_bytes ||</div>
-<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span>        (in &lt; out + out_bytes &amp;&amp; out &lt; in + in_bytes))</div>
-<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span> </div>
-<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_bytes = channels * <span class="keyword">sizeof</span>(*input);</div>
-<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> wy = 0; wy &lt; ny; ++wy) {</div>
-<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> wx = 0; wx &lt; nx; ++wx) {</div>
-<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
-<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> plane = ((wy * nx + wx) * heads + h) * window_h * window_w;</div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> y = 0; y &lt; window_h; ++y) {</div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> iy = wy * window_h + y;</div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> x = 0; x &lt; window_w; ++x) {</div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> ix = wx * window_w + x;</div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> p = (plane + y * window_w + x) * channels;</div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>                        <span class="keywordflow">if</span> (iy &gt;= height || ix &gt;= width) {</div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>                            <span class="keywordflow">if</span> (!unpack)</div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>                                memset(output + p, 0, row_bytes);</div>
-<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>                            <span class="keywordflow">continue</span>;</div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span>                        }</div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> r = ((iy * width + ix) * heads + h) * channels;</div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>                        <span class="keywordflow">if</span> (unpack)</div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>                            memcpy(output + r, input + p, row_bytes);</div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>                        <span class="keywordflow">else</span></div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>                            memcpy(output + p, input + r, row_bytes);</div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>                    }</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>                }</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>            }</div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span>        }</div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    }</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>}</div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordflow">if</span> (packed &gt; (1u &lt;&lt; 26) ||</div>
+<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>        input_elements != (unpack ? packed : raster) || output_elements != (unpack ? raster : packed))</div>
+<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span> </div>
+<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> in_bytes = input_elements * <span class="keyword">sizeof</span>(*input);</div>
+<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> out_bytes = output_elements * <span class="keyword">sizeof</span>(*output);</div>
+<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span>    <span class="keyword">const</span> uintptr_t in = (uintptr_t)input, out = (uintptr_t)output;</div>
+<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span>    <span class="keywordflow">if</span> (!input || !output || in % <span class="keyword">sizeof</span>(*input) || out % <span class="keyword">sizeof</span>(*output) ||</div>
+<div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span>        in &gt; UINTPTR_MAX - in_bytes || out &gt; UINTPTR_MAX - out_bytes ||</div>
+<div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span>        (in &lt; out + out_bytes &amp;&amp; out &lt; in + in_bytes))</div>
+<div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span> </div>
+<div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_bytes = channels * <span class="keyword">sizeof</span>(*input);</div>
+<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> wy = 0; wy &lt; ny; ++wy) {</div>
+<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> wx = 0; wx &lt; nx; ++wx) {</div>
+<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
+<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> plane = ((wy * nx + wx) * heads + h) * window_h * window_w;</div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> y = 0; y &lt; window_h; ++y) {</div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> iy = wy * window_h + y;</div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> x = 0; x &lt; window_w; ++x) {</div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> ix = wx * window_w + x;</div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> p = (plane + y * window_w + x) * channels;</div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>                        <span class="keywordflow">if</span> (iy &gt;= height || ix &gt;= width) {</div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>                            <span class="keywordflow">if</span> (!unpack)</div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>                                memset(output + p, 0, row_bytes);</div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span>                            <span class="keywordflow">continue</span>;</div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>                        }</div>
+<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> r = ((iy * width + ix) * heads + h) * channels;</div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>                        <span class="keywordflow">if</span> (unpack)</div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>                            memcpy(output + r, input + p, row_bytes);</div>
+<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>                        <span class="keywordflow">else</span></div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>                            memcpy(output + p, input + r, row_bytes);</div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>                    }</div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>                }</div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span>            }</div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>        }</div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    }</div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>}</div>
 </div>
 <div class="ttc" id="aspatial__window__layout__checked_8c_html_a7d4ba1b7494dff7befd3bb6dbc32b80f"><div class="ttname"><a href="spatial__window__layout__checked_8c.html#a7d4ba1b7494dff7befd3bb6dbc32b80f">ck_spatial_window_layout_bf16_checked</a></div><div class="ttdeci">int ck_spatial_window_layout_bf16_checked(const uint16_t *input, uint16_t *output, size_t input_elements, size_t output_elements, size_t height, size_t width, size_t window_h, size_t window_w, size_t heads, size_t channels, size_t unpack)</div><div class="ttdef"><b>Definition</b> <a href="#l00005">spatial_window_layout_checked.c:5</a></div></div>
 </div><!-- fragment --></div><!-- contents -->

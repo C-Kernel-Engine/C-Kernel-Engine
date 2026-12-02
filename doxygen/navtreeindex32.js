@@ -1,5 +1,9 @@
 var NAVTREEINDEX32 =
 {
+"v6_86_2test__generated_2int8__q4k__test_8c.html#ac17c5fd8760c9814358301a5f6d472c4":[2,0,1,8,1,3,38],
+"v6_86_2test__generated_2int8__q4k__test_8c.html#ac317190e986bc4f4671deeecdef0de7e":[2,0,1,8,1,3,33],
+"v6_86_2test__generated_2int8__q4k__test_8c.html#ac51fd793592539c0e5cd3c88ef0662aa":[2,0,1,8,1,3,46],
+"v6_86_2test__generated_2int8__q4k__test_8c.html#ac6f6f068e3bb01662aff8b5f9a681513":[2,0,1,8,1,3,25],
 "v6_86_2test__generated_2int8__q4k__test_8c.html#acba22172dabb4da8b3d848444f2fd364":[2,0,1,8,1,3,45],
 "v6_86_2test__generated_2int8__q4k__test_8c.html#acd9a163e1be831fad8879f3fa896482b":[2,0,1,8,1,3,20],
 "v6_86_2test__generated_2int8__q4k__test_8c.html#acfb20c426ec8f5dc5da0789edc75bfaa":[2,0,1,8,1,3,9],
@@ -232,6 +236,7 @@ var NAVTREEINDEX32 =
 "video__conv__bf16__checked_8c.html":[2,0,1,1,194],
 "video__conv__bf16__checked_8c.html#a176311595e6ebf7013a7a6d61bf94b23":[2,0,1,1,194,9],
 "video__conv__bf16__checked_8c.html#a18b2600a1f8bc8543dd62f01f0ce32f0":[2,0,1,1,194,6],
+"video__conv__bf16__checked_8c.html#a219b5787c2107148a65889c64bbc7655":[2,0,1,1,194,13],
 "video__conv__bf16__checked_8c.html#a29d40b8c32a182ddaa51f8428457dd65":[2,0,1,1,194,2],
 "video__conv__bf16__checked_8c.html#a4edaaf73d93b0c0a1cc8ec4b497b9657":[2,0,1,1,194,1],
 "video__conv__bf16__checked_8c.html#a66d8b67f86e82b1b696b68dcf4124f9d":[2,0,1,1,194,12],
@@ -244,10 +249,5 @@ var NAVTREEINDEX32 =
 "video__conv__bf16__checked_8c.html#ac47c2b52a709d6db2941cc6362aa8be9":[2,0,1,1,194,4],
 "video__conv__bf16__checked_8c.html#af311e64dbc818b2c91892b45b67811e0":[2,0,1,1,194,10],
 "video__conv__bf16__checked_8c_source.html":[2,0,1,1,194],
-"vision__kernels_8c.html":[2,0,1,1,195],
-"vision__kernels_8c.html#a013a2d1a5679f2c8151fa7a4d87cc9ae":[2,0,1,1,195,2],
-"vision__kernels_8c.html#a067086b49d83ed153bd16f6f5816e197":[2,0,1,1,195,12],
-"vision__kernels_8c.html#a0ace950feda90616652810a699ac6dac":[2,0,1,1,195,21],
-"vision__kernels_8c.html#a113c28d5678076d63a195cbd9133192b":[2,0,1,1,195,22],
-"vision__kernels_8c.html#a1194f9a80360eff26f4ce83c3e74411a":[2,0,1,1,195,19]
+"vision__kernels_8c.html":[2,0,1,1,195]
 };

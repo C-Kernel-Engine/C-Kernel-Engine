@@ -12,5 +12,6 @@ var video__conv__bf16__checked_8c =
     [ "extent_product", "video__conv__bf16__checked_8c.html#a176311595e6ebf7013a7a6d61bf94b23", null ],
     [ "overlap", "video__conv__bf16__checked_8c.html#af311e64dbc818b2c91892b45b67811e0", null ],
     [ "region_valid", "video__conv__bf16__checked_8c.html#a78df73c6b24df1165dea5b09d8cfa403", null ],
-    [ "video_conv_planes", "video__conv__bf16__checked_8c.html#a66d8b67f86e82b1b696b68dcf4124f9d", null ]
+    [ "video_conv_planes", "video__conv__bf16__checked_8c.html#a66d8b67f86e82b1b696b68dcf4124f9d", null ],
+    [ "video_conv_run", "video__conv__bf16__checked_8c.html#a219b5787c2107148a65889c64bbc7655", null ]
 ];
