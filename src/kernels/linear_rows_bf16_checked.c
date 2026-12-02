@@ -15,6 +15,11 @@
 #include "bf16_utils.h"
 #include "checked_parallel.h"
 
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#define CK_ORDERED_AVX2 __attribute__((target("avx2,fma")))
+#endif
+
 static int region_valid(const uint16_t *ptr, size_t elements)
 {
     return ptr && (uintptr_t)ptr % _Alignof(uint16_t) == 0 &&
@@ -33,8 +38,82 @@ struct ordered_projection {
     const uint16_t *input, *weight, *bias;
     uint16_t *stage;
     size_t rows, input_width, output_width;
+    int avx2;
     atomic_int failed;
 };
+
+#ifdef CK_ORDERED_AVX2
+static CK_ORDERED_AVX2 __m256d ordered_bf16x4(__m128i x)
+{
+    return _mm256_cvtps_pd(_mm_castsi128_ps(_mm_slli_epi32(_mm_cvtepu16_epi32(x),16)));
+}
+
+static CK_ORDERED_AVX2 int ordered_weights_finite(const uint16_t *w, size_t n)
+{
+    const __m256i exp = _mm256_set1_epi16(0x7f80);
+    size_t i = 0;
+    for (; n-i >= 16; i += 16) {
+        const __m256i value = _mm256_loadu_si256((const __m256i *)(w+i));
+        if (_mm256_movemask_epi8(_mm256_cmpeq_epi16(_mm256_and_si256(value,exp),exp)))
+            return 0;
+    }
+    for (; i < n; ++i)
+        if ((w[i] & 0x7f80u) == 0x7f80u)
+            return 0;
+    return 1;
+}
+
+static CK_ORDERED_AVX2 int project_four_avx2(const struct ordered_projection *p, size_t start)
+{
+    const size_t k_count = p->input_width;
+    const uint16_t *w = p->weight + start*k_count;
+    if (!ordered_weights_finite(w,4*k_count))
+        return 0;
+    for (size_t row = 0; row < p->rows; row += 2) {
+        const int second = row+1 < p->rows;
+        const uint16_t *x = p->input+row*k_count, *y = x+(second ? k_count : 0);
+        __m256d a = _mm256_setzero_pd(), b = a;
+        size_t k = 0;
+        // Transpose four adjacent K values so each FP64 lane owns one output.
+        for (; k_count-k >= 4; k += 4) {
+            const __m128i w0 = _mm_loadl_epi64((const __m128i *)(w+k));
+            const __m128i w1 = _mm_loadl_epi64((const __m128i *)(w+k+k_count));
+            const __m128i w2 = _mm_loadl_epi64((const __m128i *)(w+k+2*k_count));
+            const __m128i w3 = _mm_loadl_epi64((const __m128i *)(w+k+3*k_count));
+            const __m128i ab = _mm_unpacklo_epi16(w0,w1), cd = _mm_unpacklo_epi16(w2,w3);
+            const __m128i lo = _mm_unpacklo_epi32(ab,cd), hi = _mm_unpackhi_epi32(ab,cd);
+            const __m256d lanes[] = {ordered_bf16x4(lo),ordered_bf16x4(_mm_srli_si128(lo,8)),
+                                     ordered_bf16x4(hi),ordered_bf16x4(_mm_srli_si128(hi,8))};
+            // BF16 products are exactly representable in FP64, including subnormals.
+            for (size_t i = 0; i < 4; ++i) {
+                a = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(x[k+i])),lanes[i],a);
+                if (second)
+                    b = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(y[k+i])),lanes[i],b);
+            }
+        }
+        for (; k < k_count; ++k) {
+            const __m256d lanes = _mm256_set_pd(bf16_to_float(w[3*k_count+k]),bf16_to_float(w[2*k_count+k]),
+                                                bf16_to_float(w[k_count+k]),bf16_to_float(w[k]));
+            a = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(x[k])),lanes,a);
+            if (second)
+                b = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(y[k])),lanes,b);
+        }
+        double sums[2][4];
+        _mm256_storeu_pd(sums[0],a);
+        if (second)
+            _mm256_storeu_pd(sums[1],b);
+        for (int r = 0; r <= second; ++r)
+            for (size_t j = 0; j < 4; ++j) {
+                const double value = sums[r][j] + (p->bias ? bf16_to_float(p->bias[start+j]) : 0.0);
+                const uint16_t out = float_to_bf16((float)value);
+                if ((out & 0x7f80u) == 0x7f80u)
+                    return 0;
+                p->stage[(row+(size_t)r)*p->output_width+start+j] = out;
+            }
+    }
+    return 1;
+}
+#endif
 
 static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
 {
@@ -44,6 +123,15 @@ static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
         const size_t start = tile * 4;
         const size_t lanes = n - start >= 4 ? 4 : n - start;
         const uint16_t *w = p->weight + start * k_count;
+#ifdef CK_ORDERED_AVX2
+        if (p->avx2 && lanes == 4) {
+            if (!project_four_avx2(p,start)) {
+                atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+                return;
+            }
+            continue;
+        }
+#endif
         for (size_t i = 0; i < lanes * k_count; ++i)
             if ((w[i] & 0x7f80u) == 0x7f80u) {
                 atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
@@ -111,7 +199,11 @@ static int linear_rows_bf16_checked(
     }
     for (size_t i = 0; i < in_count; ++i)
         if (!isfinite(bf16_to_float(input[i]))) return -1;
-    struct ordered_projection work = {input, weight, bias, staged, rows, input_width, output_width, 0};
+    int avx2 = 0;
+#ifdef CK_ORDERED_AVX2
+    avx2 = input_width >= 8 && __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+#endif
+    struct ordered_projection work = {input, weight, bias, staged, rows, input_width, output_width, avx2, 0};
     const size_t tiles = (output_width - 1) / 4 + 1;
     if (w_count >= (1u << 19))
         ck_checked_parallel_for(tiles, 4, project_ordered_tiles, &work);
