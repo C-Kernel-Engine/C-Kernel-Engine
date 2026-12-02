@@ -176,14 +176,22 @@ def build_padded_projection(folder, h, w, wh, ww, weight, bias):
 
 class RelativePositionTermsTest(unittest.TestCase):
     def test_generated_bf16_projection_full_tile_and_tail_preserve_order(self):
+        self.check_generated_bf16_projection_order(15)
+
+    def test_generated_bf16_projection_single_row_pair_and_tail_preserve_order(self):
+        self.check_generated_bf16_projection_order(1)
+
+    def check_generated_bf16_projection_order(self, rows):
         x = np.array([[2.0**55, 1, -(2.0**55), 1/256, 3, 1, -2, 4, 1/8],
                       [-(2.0**55), 1, 2.0**55, 1/256, -3, 2, -1, 3, -1/8],
                       [1, 2, 3, 4, 5, 6, 7, 8, 9]],dtype=np.float32)
-        w = np.array([[1,1,1,i+1,0.5,i/16,-0.25,0.125,i/8] for i in range(7)],dtype=np.float32)
-        b = np.arange(7,dtype=np.float32)/8
-        values = np.empty((len(x),7),dtype=np.float32)
-        for i, row in enumerate(x):
-            for j, coeff in enumerate(w):
+        # Exercise the eight-row tile and 4/2/1-row cleanup with distinct inputs.
+        x = np.concatenate([x + i for i in range(5)])[:rows]
+        w = np.array([[1,1,1,i+1,0.5,i/16,-0.25,0.125,i/8] for i in range(11)],dtype=np.float32)
+        b = np.arange(len(w),dtype=np.float32)/8
+        values = np.empty((len(x),len(w)),dtype=np.float32)
+        for i, row in enumerate(as_float(bf16(x))):
+            for j, coeff in enumerate(as_float(bf16(w))):
                 acc = 0.0
                 for a, c in zip(row,coeff):
                     acc += float(a)*float(c)
