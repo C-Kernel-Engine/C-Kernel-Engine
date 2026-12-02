@@ -50,7 +50,7 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
         buffers["vision.initial"] = {"shape": [vision[1], vision[2]]}
         vision_ops = vision_flow["block_types"]["schedule"]["body"]["ops"]
     dtypes = config["activation_buffer_dtypes"] = {name: "fp32" for name in buffers}
-    for name in shared:
+    for name in sorted(shared):
         buffers[name] = velocity_buffers[name]
         dtypes[name] = velocity_dtypes[name]
     if unconditional is not None:
