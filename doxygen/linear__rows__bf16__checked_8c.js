@@ -15,6 +15,7 @@ var linear__rows__bf16__checked_8c =
     [ "overlap", "linear__rows__bf16__checked_8c.html#af311e64dbc818b2c91892b45b67811e0", null ],
     [ "project_ordered_tiles", "linear__rows__bf16__checked_8c.html#ae63aeb9881b04da328c7371d97e3fd2a", null ],
     [ "region_valid", "linear__rows__bf16__checked_8c.html#a78df73c6b24df1165dea5b09d8cfa403", null ],
+    [ "stage_ordered_row", "linear__rows__bf16__checked_8c.html#a6c5c4a3337394cc1c8b27f04539fb0c2", null ],
     [ "bf16_gemm", "linear__rows__bf16__checked_8c.html#a998dc9290802be451d0cad2eddf09455", null ],
     [ "bf16_gemm_once", "linear__rows__bf16__checked_8c.html#ab8fe5f0317cc6db60f957d5bf2f0096a", null ],
     [ "dgemm", "linear__rows__bf16__checked_8c.html#a81865677423286fcc5181786b4fe522a", null ],
