@@ -176,11 +176,19 @@ def build_padded_projection(folder, h, w, wh, ww, weight, bias):
 
 class RelativePositionTermsTest(unittest.TestCase):
     def test_generated_bf16_projection_full_tile_and_tail_preserve_order(self):
-        x = np.array([[2.0**50, 1, -(2.0**50), 1/256, 3],
-                      [-(2.0**50), 1, 2.0**50, 1/256, -3]],dtype=np.float32)
-        w = np.array([[1,1,1,i+1,0.5] for i in range(7)],dtype=np.float32)
+        # Five input channels use the scalar path even on AVX2 machines.
+        for input_width in (5, 9):
+            with self.subTest(input_width=input_width):
+                self.check_generated_projection_order(input_width)
+
+    def check_generated_projection_order(self, input_width):
+        x = np.array([[2.0**55, 1, -(2.0**55), 1/256, 3, 1, -2, 4, 1/8],
+                      [-(2.0**55), 1, 2.0**55, 1/256, -3, 2, -1, 3, -1/8],
+                      [1, 2, 3, 4, 5, 6, 7, 8, 9]],dtype=np.float32)
+        w = np.array([[1,1,1,i+1,0.5,i/16,-0.25,0.125,i/8] for i in range(7)],dtype=np.float32)
+        x, w = x[:, :input_width], w[:, :input_width]
         b = np.arange(7,dtype=np.float32)/8
-        values = np.empty((2,7),dtype=np.float32)
+        values = np.empty((len(x),7),dtype=np.float32)
         for i, row in enumerate(x):
             for j, coeff in enumerate(w):
                 acc = 0.0
@@ -188,7 +196,7 @@ class RelativePositionTermsTest(unittest.TestCase):
                     acc += float(a)*float(c)
                 values[i,j] = acc+float(b[j])
         with TemporaryDirectory() as temp:
-            fn, arena, view, _ = build_padded_projection(Path(temp),1,2,1,2,bf16(w),bf16(b))
+            fn, arena, view, _ = build_padded_projection(Path(temp),1,len(x),1,len(x),bf16(w),bf16(b))
             view("hidden",np.uint16)[:] = bf16(x)
             self.assertEqual(fn(arena,len(arena)),0)
             expected = bf16(values)
