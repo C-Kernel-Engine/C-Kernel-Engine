@@ -212,33 +212,59 @@ def test_publisher_token_blocks_against_separate_branch_oracle(tmp_path):
     assert not np.allclose(a["output"][row], reference(row - len(questions[1].tokens) + 1, total, False)[-1])
 
 
-def test_generated_bf16_rounds_scores_and_probabilities_against_eager_pytorch(tmp_path):
+@pytest.mark.parametrize("head_dim", [7, 19, 128])
+def test_generated_bf16_rounds_scores_and_probabilities_against_eager_pytorch(tmp_path, head_dim):
     torch = pytest.importorskip("torch")
     folder = tmp_path / "bf16"
     folder.mkdir()
     arena, arrays, invoke = put_request(
-        build_runtime(folder, 5, 8, head_dim=7, bf16=True), bf16=True,
+        build_runtime(folder, 5, 12, head_dim=head_dim, bf16=True), bf16=True,
     )
     generator = torch.Generator().manual_seed(37)
     inputs = {}
     for name in ("query", "key", "value"):
         inputs[name] = torch.randn(arrays[name].shape, generator=generator).bfloat16()
         arrays[name][:] = inputs[name].view(torch.uint16).numpy()
-    arrays["ranges"][:] = [[0, 3, 3, 3], [0, 3, 3, 5], [0, 3, 3, 5], [0, 3, 5, 8], [0, 3, 5, 8]]
-    q = inputs["query"].reshape(5, 4, 7).transpose(0, 1)
-    k = inputs["key"].reshape(8, 2, 7).transpose(0, 1).repeat_interleave(2, dim=0)
-    v = inputs["value"].reshape(8, 2, 7).transpose(0, 1).repeat_interleave(2, dim=0)
-    mask = torch.zeros((5, 8), dtype=torch.bool)
-    mask[0, :3] = True
-    mask[1:3, :5] = True
-    mask[3:, :3] = True
-    mask[3:, 5:] = True
+    arrays["ranges"][:] = [[0, 4, 4, 4], [0, 4, 4, 6], [0, 4, 4, 6], [0, 4, 7, 12], [0, 4, 7, 12]]
+    q = inputs["query"].reshape(5, 4, head_dim).transpose(0, 1)
+    k = inputs["key"].reshape(12, 2, head_dim).transpose(0, 1).repeat_interleave(2, dim=0)
+    v = inputs["value"].reshape(12, 2, head_dim).transpose(0, 1).repeat_interleave(2, dim=0)
+    mask = torch.zeros((5, 12), dtype=torch.bool)
+    mask[0, :4] = True
+    mask[1:3, :6] = True
+    mask[3:, :4] = True
+    mask[3:, 7:] = True
     scores = (q @ k.transpose(-1, -2) * 0.5).masked_fill(~mask, -torch.inf)
     probs = torch.softmax(scores, dim=-1, dtype=torch.float32).bfloat16()
-    expected = (probs @ v).transpose(0, 1).reshape(5, 28)
+    expected = (probs @ v).transpose(0, 1).reshape(5, 4 * head_dim)
     assert invoke(arena, len(arena)) == 0
     np.testing.assert_array_equal(arrays["output"], expected.view(torch.uint16).numpy())
     before = arrays["output"].copy()
     arrays["key"][0, 0] = 0x7F80
     assert invoke(arena, len(arena)) != 0
     np.testing.assert_array_equal(arrays["output"], before)
+    arrays["key"][:] = inputs["key"].view(torch.uint16).numpy()
+    arrays["value"][-1, -1] = 0x7f81
+    assert invoke(arena, len(arena)) != 0
+    np.testing.assert_array_equal(arrays["output"], before)
+
+
+def test_generated_bf16_scores_and_values_keep_ascending_accumulation(tmp_path):
+    arena, a, invoke = put_request(build_runtime(
+        tmp_path, 1, 4, heads=1, kv_heads=1, head_dim=19, scale=1.0, bf16=True,
+    ), bf16=True)
+
+    def bits(values):
+        return (np.asarray(values,dtype=np.float32).view(np.uint32) >> 16).astype(np.uint16)
+
+    for role in ("query", "key", "value"):
+        a[role].fill(0)
+    a["query"][0,:3] = bits([2**55,1,-2**55])
+    a["key"][0,:3] = bits([1,1,1])  # Ordered dot is zero; a reassociation could make it one.
+    a["value"][:,0] = bits([2**55,4,-2**55,0])  # Ordered weighted sum is also zero.
+    a["value"][0,18] = bits(4)  # Uniform softmax leaves one in the scalar channel tail.
+    a["ranges"][:] = [0,4,4,4]
+    assert invoke(arena,len(arena)) == 0
+    expected = np.zeros_like(a["output"])
+    expected[0,18] = bits(1)
+    np.testing.assert_array_equal(a["output"],expected)

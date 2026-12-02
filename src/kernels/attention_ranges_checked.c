@@ -5,6 +5,76 @@
 
 #include "bf16_utils.h"
 
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#define CK_ATTENTION_BF16_AVX2 __attribute__((target("avx2,fma")))
+
+static inline CK_ATTENTION_BF16_AVX2 __m256d value_bf16x4(__m128i bits)
+{
+    return _mm256_cvtps_pd(_mm_castsi128_ps(_mm_slli_epi32(_mm_cvtepu16_epi32(bits), 16)));
+}
+
+/* One lane per key preserves ascending channel order inside each dot product. */
+static CK_ATTENTION_BF16_AVX2 void attention_scores4_bf16_avx2(
+    const uint16_t *query, const uint16_t *key, size_t stride, size_t channels, double out[4])
+{
+    const uint16_t *k1 = key+stride, *k2 = k1+stride, *k3 = k2+stride;
+    __m256d sum = _mm256_setzero_pd();
+    size_t d = 0;
+    for (; channels-d >= 4; d += 4) {
+        const __m128i k0d = _mm_loadl_epi64((const __m128i *)(key+d));
+        const __m128i k1d = _mm_loadl_epi64((const __m128i *)(k1+d));
+        const __m128i k2d = _mm_loadl_epi64((const __m128i *)(k2+d));
+        const __m128i k3d = _mm_loadl_epi64((const __m128i *)(k3+d));
+        const __m128i ab = _mm_unpacklo_epi16(k0d,k1d), cd = _mm_unpacklo_epi16(k2d,k3d);
+        const __m128i lo = _mm_unpacklo_epi32(ab,cd), hi = _mm_unpackhi_epi32(ab,cd);
+        sum = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(query[d])),value_bf16x4(lo),sum);
+        sum = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(query[d+1])),value_bf16x4(_mm_srli_si128(lo,8)),sum);
+        sum = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(query[d+2])),value_bf16x4(hi),sum);
+        sum = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(query[d+3])),value_bf16x4(_mm_srli_si128(hi,8)),sum);
+    }
+    for (; d < channels; ++d) {
+        const __m256d v = _mm256_set_pd(bf16_to_float(k3[d]),bf16_to_float(k2[d]),
+                                       bf16_to_float(k1[d]),bf16_to_float(key[d]));
+        sum = _mm256_fmadd_pd(_mm256_set1_pd(bf16_to_float(query[d])),v,sum);
+    }
+    _mm256_storeu_pd(out,sum);
+}
+
+/* Lanes own output channels, not tokens. Each sum retains the original key order. */
+static CK_ATTENTION_BF16_AVX2 int attention_values_bf16_avx2(
+    const uint16_t *value, size_t stride, const int32_t *ranges, const float *scores,
+    size_t channels, float *out)
+{
+    for (size_t d = 0; d < channels; d += 16) {
+        __m256d a = _mm256_setzero_pd(), b = a, c = a, e = a;
+        for (size_t span = 0; span < 4; span += 2) {
+            for (size_t j = (size_t)ranges[span]; j < (size_t)ranges[span+1]; ++j) {
+                const __m256i v = _mm256_loadu_si256((const __m256i *)(value+j*stride+d));
+                const __m128i lo = _mm256_castsi256_si128(v), hi = _mm256_extracti128_si256(v,1);
+                const __m256d p = _mm256_set1_pd(scores[j]);
+                // Finite BF16 products are exact in FP64, so fusion does not change rounding.
+                a = _mm256_fmadd_pd(p,value_bf16x4(lo),a);
+                b = _mm256_fmadd_pd(p,value_bf16x4(_mm_srli_si128(lo,8)),b);
+                c = _mm256_fmadd_pd(p,value_bf16x4(hi),c);
+                e = _mm256_fmadd_pd(p,value_bf16x4(_mm_srli_si128(hi,8)),e);
+            }
+        }
+        double sums[16];
+        _mm256_storeu_pd(sums,a);
+        _mm256_storeu_pd(sums+4,b);
+        _mm256_storeu_pd(sums+8,c);
+        _mm256_storeu_pd(sums+12,e);
+        for (size_t i = 0; i < 16; ++i) {
+            const float v = bf16_to_float(float_to_bf16((float)sums[i]));
+            if (!isfinite(v)) return 0;
+            out[d+i] = v;
+        }
+    }
+    return 1;
+}
+#endif
+
 static int region_valid(const void *ptr, size_t count, size_t width)
 {
     return ptr && (uintptr_t)ptr % width == 0 && count <= SIZE_MAX / width &&
@@ -126,6 +196,10 @@ static int attention_ranges_checked(
 
     float *scores = scratch;
     float *staged = scratch + memory_tokens;
+#ifdef CK_ATTENTION_BF16_AVX2
+    const int vector_bf16 = round_intermediates && head_dim >= 16 &&
+        __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+#endif
     for (size_t t = 0; t < query_tokens; ++t) {
         const int32_t *r = ranges + 4 * t;
         for (size_t h = 0; h < heads; ++h) {
@@ -133,7 +207,12 @@ static int attention_ranges_checked(
             const size_t head_offset = (h / (heads / kv_heads)) * head_dim;
             float largest = -INFINITY;
             for (size_t span = 0; span < 4; span += 2) {
-                for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
+                const size_t end = (size_t)r[span+1];
+#ifdef CK_ATTENTION_BF16_AVX2
+                size_t group_end = 0;
+                double grouped[4];
+#endif
+                for (size_t j = (size_t)r[span]; j < end; ++j) {
                     double s;
                     if (relative) {
                         const size_t offset = h * head_dim;
@@ -147,7 +226,18 @@ static int attention_ranges_checked(
                             q_row, relative->position_bias + offset, r_row, head_dim) * scale;
                         s = content + position;
                     } else {
-                        double dot = attention_dot(query, key, query_head, j * kw + head_offset, head_dim, bf16);
+                        double dot;
+#ifdef CK_ATTENTION_BF16_AVX2
+                        if (vector_bf16 && j >= group_end && end-j >= 4) {
+                            attention_scores4_bf16_avx2((const uint16_t *)query+query_head,
+                                (const uint16_t *)key+j*kw+head_offset,kw,head_dim,grouped);
+                            group_end = j+4;
+                        }
+                        if (j < group_end)
+                            dot = grouped[j-(group_end-4)];
+                        else
+#endif
+                            dot = attention_dot(query,key,query_head,j*kw+head_offset,head_dim,bf16);
                         if (round_intermediates) dot = bf16_to_float(float_to_bf16((float)dot));
                         s = dot * scale;
                     }
@@ -171,7 +261,15 @@ static int attention_ranges_checked(
                     }
                 }
             }
-            for (size_t d = 0; d < head_dim; ++d) {
+            size_t d = 0;
+#ifdef CK_ATTENTION_BF16_AVX2
+            if (vector_bf16) {
+                d = head_dim / 16 * 16;
+                if (!attention_values_bf16_avx2((const uint16_t *)value+head_offset, kw, r, scores,
+                                                d, staged+query_head)) return -1;
+            }
+#endif
+            for (; d < head_dim; ++d) {
                 double sum = 0.0;
                 for (size_t span = 0; span < 4; span += 2) {
                     for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
