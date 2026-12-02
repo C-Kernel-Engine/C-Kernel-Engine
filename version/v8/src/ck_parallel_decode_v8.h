@@ -128,6 +128,18 @@ int ck_rwkv7_channelmix_decode_parallel(
     float *scratch, size_t scratch_elems);
 
 /**
+ * BF16-weight variant: Wk/Wv hold BF16 bit patterns. Row splitting is
+ * bitwise-identical to ck_rwkv7_channelmix_decode_bf16, and the serial fallback
+ * keeps the same error/alias contract.
+ */
+int ck_rwkv7_channelmix_decode_bf16_parallel(
+    const float *x, const float *shift_in, const float *mu,
+    const uint16_t *Wk, const uint16_t *Wv,
+    float *shift_out, float *out,
+    int dim, int hidden_dim,
+    float *scratch, size_t scratch_elems);
+
+/**
  * Reports whether a channelmix binding may use the row-parallel dispatcher.
  * True exactly for the bindings the serial provider accepts (including the
  * in-place carries shift_out == shift_in, shift_out == x, out == x).
@@ -137,6 +149,36 @@ int ck_rwkv7_channelmix_parallel_binding_ok(
     const float *Wk, const float *Wv,
     float *shift_out, float *out,
     float *scratch, int dim, int hidden_dim);
+
+int ck_rwkv7_channelmix_bf16_parallel_binding_ok(
+    const float *x, const float *shift_in, const float *mu,
+    const uint16_t *Wk, const uint16_t *Wv,
+    float *shift_out, float *out,
+    float *scratch, int dim, int hidden_dim);
+
+/**
+ * Parallel RWKV-7 LoRA gate chains (T=1). Same contract as
+ * ck_rwkv7_lora_gates, splitting the rank and dim stages of the w/a/g chains
+ * by row with the serial provider's own primitives, so output is bitwise
+ * identical.
+ */
+int ck_rwkv7_lora_gates_parallel(
+    const float *xw, const float *xa, const float *xg,
+    const float *w1, const float *w2, const float *w0,
+    const float *a1, const float *a2, const float *a0,
+    const float *g1, const float *g2,
+    int dim, int rank_w, int rank_a, int rank_g,
+    float *w_log, float *a_out, float *g_out);
+
+/**
+ * Parallel RWKV-7 value-gate chain (T=1). Same contract as
+ * ck_rwkv7_vgate_vmix; the layer-0 copy path stays on the serial provider.
+ */
+int ck_rwkv7_vgate_vmix_parallel(
+    const float *v_in, const float *v_first, const float *xv,
+    const float *v1, const float *v2, const float *v0,
+    int dim, int rank_v,
+    float *v_out, float *v_first_out, float *v_gate);
 
 /* ============================================================================
  * Macro overrides for generated code
@@ -159,6 +201,12 @@ int ck_rwkv7_channelmix_parallel_binding_ok(
     gemv_fused_q5_0_bias_parallel_dispatch(y, W, x, bias, M, K)
 #define ck_rwkv7_channelmix_decode(...) \
     ck_rwkv7_channelmix_decode_parallel(__VA_ARGS__)
+#define ck_rwkv7_channelmix_decode_bf16(...) \
+    ck_rwkv7_channelmix_decode_bf16_parallel(__VA_ARGS__)
+#define ck_rwkv7_lora_gates(...) \
+    ck_rwkv7_lora_gates_parallel(__VA_ARGS__)
+#define ck_rwkv7_vgate_vmix(...) \
+    ck_rwkv7_vgate_vmix_parallel(__VA_ARGS__)
 
 #endif /* CK_PARALLEL_DECODE */
 

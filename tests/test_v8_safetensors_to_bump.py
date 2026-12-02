@@ -3396,7 +3396,10 @@ def test_rwkv7_circuit_declares_ln0_header_and_provider_contracts() -> None:
         "rwkv7_wkv_decode",
         "rwkv7_channelmix_decode",
     ):
-        assert requirements[op].startswith("rwkv7_")
+        accepted = requirements[op]
+        if isinstance(accepted, str):
+            accepted = [accepted]
+        assert accepted and all(item.startswith("rwkv7_") for item in accepted), op
 
 
 def test_optional_provider_output_ports_are_null_bound_when_circuit_omits_them() -> None:
@@ -3749,14 +3752,24 @@ def test_rwkv7_real_conversion_preserves_nonzero_weights(tmp_path):
     assert manifest["tokenizer_contract"]["tokenizer_type"] == "rwkv_world_trie"
     entries = {entry["name"]: entry for entry in manifest["entries"]}
     data = (output / "weights.bump").read_bytes()
-    for name in ("rwkv7.blocks.0.att.w1", "rwkv7.blocks.1.att.w2",
-                 "rwkv7.blocks.0.ffn.key.weight", "rwkv7.blocks.1.att.r_k"):
+    for name, dtype, np_dtype in (
+        ("rwkv7.blocks.0.att.w1", "fp32", "<f4"),
+        ("rwkv7.blocks.1.att.w2", "fp32", "<f4"),
+        ("rwkv7.blocks.0.ffn.key.weight", "bf16", "<u2"),
+        ("rwkv7.blocks.1.att.r_k", "fp32", "<f4"),
+    ):
         entry = entries[name]
-        assert entry["dtype"] == "fp32"
+        assert entry["dtype"] == dtype
         assert entry["shape"] == list(tensors[name].shape)
-        actual = np.frombuffer(data, dtype="<f4", count=tensors[name].numel(),
-                               offset=entry["file_offset"])
-        np.testing.assert_array_equal(actual, tensors[name].float().numpy().ravel())
+        if dtype == "bf16":
+            expected = tensors[name].view(torch.uint16).numpy().ravel()
+            actual = np.frombuffer(data, dtype="<u2", count=tensors[name].numel(),
+                                   offset=entry["file_offset"])
+            np.testing.assert_array_equal(actual, expected)
+        else:
+            actual = np.frombuffer(data, dtype="<f4", count=tensors[name].numel(),
+                                   offset=entry["file_offset"])
+            np.testing.assert_array_equal(actual, tensors[name].float().numpy().ravel())
 
 
 @pytest.mark.parametrize("missing", [

@@ -604,6 +604,38 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
             continue
         for name, dtype in weights.items():
             dtypes.setdefault(str(name), set()).add(normalized_dtype(dtype))
+    # Manifests whose per-layer tensors are not named ``layer.{L}.*`` (RWKV-7
+    # keeps ``rwkv7.blocks.{L}.*``) carry no ``layer.{L}`` quant summary, so the
+    # loops above never see them. Resolve canonical slot dtypes from the same
+    # ``WEIGHT_PATTERNS`` the weight binder uses, so contract selectors keyed on
+    # stored dtype (for example BF16- vs FP32-weight channelmix) observe the real
+    # storage. Existing summaries keep ownership of every other architecture.
+    if not dtypes:
+        entry_dtype: Dict[str, str] = {}
+        for entry in manifest.get("entries", []):
+            entry_name = str(entry.get("name", ""))
+            entry_text = normalized_dtype(entry.get("dtype"))
+            if entry_name and entry_text:
+                entry_dtype[entry_name] = entry_text
+        for canonical, candidates in WEIGHT_PATTERNS.items():
+            for candidate in candidates:
+                if "{L}" not in candidate:
+                    continue
+                prefix, _, suffix = candidate.partition("{L}")
+                matched = False
+                for entry_name, entry_text in entry_dtype.items():
+                    if not (entry_name.startswith(prefix) and entry_name.endswith(suffix)):
+                        continue
+                    middle = (
+                        entry_name[len(prefix): len(entry_name) - len(suffix)]
+                        if suffix else entry_name[len(prefix):]
+                    )
+                    if not middle.isdigit():
+                        continue
+                    dtypes.setdefault(canonical, set()).add(entry_text)
+                    matched = True
+                if matched:
+                    break
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
         key: next(iter(values)) for key, values in dtypes.items()
@@ -753,11 +785,25 @@ def _validate_selected_provider_contract(
             "but the circuit omits its required provider numerical contract."
         )
     if required is not None:
+        # A circuit entry may declare one accepted contract id or an explicit
+        # list of alternatives when storage dtype selects between certified
+        # providers (for example FP32- vs BF16-weight channelmix). The value is
+        # a closed allow-list, never a wildcard.
+        if isinstance(required, str):
+            allowed = [required] if required else []
+        elif isinstance(required, list):
+            allowed = list(required)
+        else:
+            allowed = []
         actual = declared.get("id") if isinstance(declared, dict) else None
-        if not isinstance(required, str) or not required or actual != required:
+        if (
+            not allowed
+            or not all(isinstance(item, str) and item for item in allowed)
+            or actual not in allowed
+        ):
             raise RuntimeError(
                 f"HARD PROVIDER NUMERICAL FAULT: {op} selected {kernel_id} "
-                f"with contract {actual!r}, requires {required!r}."
+                f"with contract {actual!r}, requires {allowed!r}."
             )
         arranged["resolved_provider_numerical_contract"] = copy.deepcopy(declared)
 
