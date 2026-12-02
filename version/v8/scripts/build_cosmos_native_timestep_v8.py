@@ -31,14 +31,24 @@ def timestep_artifact(timesteps, frequencies, learned_weights):
     }
 
 
-def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, unconditional_prefix_rows=None, **geometry):
+def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, unconditional_prefix_rows=None, guidance_interval=None, **geometry):
     if type(frequencies) is not int or not 1 <= frequencies <= 2048:
         raise ValueError("invalid number of timestep frequencies")
     if not math.isfinite(timestep_scale) or timestep_scale <= 0:
         raise ValueError("invalid timestep scale")
     sigmas, timesteps = fixed_schedule(steps, shift)
+    guidance_steps = None
+    if guidance_interval is not None:
+        if unconditional_prefix_rows is None or len(guidance_interval) != 2 or any(
+                type(n) is not int for n in guidance_interval):
+            raise ValueError("guidance interval requires an unconditional prefix and two integer bounds")
+        lower, upper = guidance_interval
+        guidance_steps = tuple(i for i, t in enumerate(timesteps) if lower <= t <= upper)
+        if not guidance_steps:
+            raise ValueError("guidance interval does not contain a scheduled timestep")
     graph, config, schema = action_loop(layers, rows, sigmas, vision=vision,
-                                        unconditional_prefix_rows=unconditional_prefix_rows, **geometry)
+                                        unconditional_prefix_rows=unconditional_prefix_rows,
+                                        guidance_steps=guidance_steps, **geometry)
     width = config["embed_dim"]
     schema["time_embedder.frequencies"] = ([frequencies], "F32")
     for layer, inp in ((1, 2 * frequencies), (2, width)):
@@ -106,7 +116,8 @@ def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale
         if vision is not None:
             targets.append(("conditioned_vision", "noisy_vision", vision[1]))
             del buffers[scope + "vision_timestep"], dtypes[scope + "vision_timestep"]
-        namespaces = ("", "unconditional.") if unconditional_prefix_rows is not None else ("",)
+        guided = unconditional_prefix_rows is not None and (guidance_steps is None or step in guidance_steps)
+        namespaces = ("", "unconditional.") if guided else ("",)
         for namespace in namespaces:
             target_scope = scope + namespace
             if namespace:
