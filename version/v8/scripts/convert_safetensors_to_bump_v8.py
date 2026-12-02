@@ -29,6 +29,7 @@ REPO_ROOT = SCRIPT_DIR.parents[2]
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from strict_json_v8 import load_unique_json
 from convert_gguf_to_bump_v8 import (  # type: ignore
     BUMP_META_FOOTER_MAGIC,
     BUMP_VERSION_V5,
@@ -136,15 +137,10 @@ def _load_safetensors_headers(model_dir: Path) -> dict[str, HeaderTensor]:
     index = model_dir / "model.safetensors.index.json"
     weight_map = None
     if index.exists():
-        def unique_keys(pairs):
-            result = {}
-            for key, value in pairs:
-                if key in result:
-                    raise SystemExit(f"{index}: duplicate JSON key {key!r}")
-                result[key] = value
-            return result
-
-        data = json.loads(index.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+        try:
+            data = load_unique_json(index)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
         weight_map = data.get("weight_map") if isinstance(data, dict) else None
         if not isinstance(weight_map, dict) or not weight_map or not all(
             isinstance(shard, str) and shard for shard in weight_map.values()
@@ -343,7 +339,7 @@ def _rwkv7_hard_context_limit(arch: str) -> int | None:
     if not path.exists():
         return None
     try:
-        circuit = json.loads(path.read_text(encoding="utf-8"))
+        circuit = load_unique_json(path)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise SystemExit(f"RWKV-7 circuit is unreadable ({path}): {exc}") from None
     contract = circuit.get("contract")

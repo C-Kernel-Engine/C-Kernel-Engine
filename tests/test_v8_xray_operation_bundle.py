@@ -1,5 +1,6 @@
 """Operation replay packets reject stale or semantically inconsistent evidence."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -54,6 +55,19 @@ class OperationBundleTests(unittest.TestCase):
         path.write_bytes(changed)
         with self.assertRaisesRegex(BundleError, "tensor bytes changed"):
             load_bundle(bundle)
+
+    def test_nonfinite_bf16_with_matching_digest_fails_replay(self):
+        bundle = self.bundle()
+        manifest = json.loads(bundle.read_bytes())
+        payload = bundle.parent / "input.bin"
+        for bits in (0x7f80, 0xff80, 0x7fc1):
+            with self.subTest(bits=bits):
+                raw = np.array([bits, 0], dtype="<u2").tobytes()
+                payload.write_bytes(raw)
+                manifest["tensors"]["input"]["sha256"] = hashlib.sha256(raw).hexdigest()
+                bundle.write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(BundleError, "input contains nonfinite BF16"):
+                    load_bundle(bundle)
 
     def test_packed_storage_preserves_opaque_bytes(self):
         packed = np.arange(2 * 34, dtype=np.uint8).reshape(2, 34)

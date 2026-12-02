@@ -32,24 +32,21 @@ c = _load_converter()
 
 def parse_gguf(path: Path):
     handle = path.open("rb")
-    reader = c.GGUFReader(handle)
-    if reader._read_exact(4) != b"GGUF":
-        raise c.GGUFError(f"{path}: invalid GGUF magic")
-    version = reader.u32()
-    if version < 2:
-        raise c.GGUFError(f"{path}: GGUF v{version} is unsupported")
-    tensor_count, metadata_count = reader.u64(), reader.u64()
-    metadata = {}
-    for _ in range(metadata_count):
-        key = reader.key_str()
-        metadata[key] = c._gguf_read_value(reader, reader.u32())
-    tensors = {}
-    for _ in range(tensor_count):
-        name = reader.key_str()
-        dimensions = tuple(int(reader.u64()) for _ in range(reader.u32()))
-        ggml_type, offset = reader.u32(), reader.u64()
-        tensors[name] = c.TensorInfo(name=name, dims=dimensions, ggml_type=ggml_type, offset=offset)
-    data_start = c.align_up(reader.tell(), int(metadata.get("general.alignment", 32)))
+    try:
+        reader = c.GGUFReader(handle)
+        if reader._read_exact(4) != b"GGUF":
+            raise c.GGUFError(f"{path}: invalid GGUF magic")
+        version = reader.u32()
+        if version < 2:
+            raise c.GGUFError(f"{path}: GGUF v{version} is unsupported")
+        tensor_count, metadata_count = reader.u64(), reader.u64()
+        metadata, tensors, data_start = c.read_gguf_directory(reader, metadata_count, tensor_count, None)
+        if metadata.get("split.count", 1) != 1:
+            raise c.GGUFError("split GGUF requires a complete merged source before conversion")
+        c.validate_gguf_payload(tensors, data_start, metadata.get("general.alignment", 32), reader.file_size())
+    except BaseException:
+        handle.close()
+        raise
     return handle, metadata, tensors, data_start
 
 
@@ -434,9 +431,7 @@ def main() -> int:
             })
             cursor += len(payload)
         circuit_name = _component_circuit_name(args.artifact_scope)
-        circuit = json.loads(
-            (ROOT / "version/v8/circuits" / circuit_name).read_text(encoding="utf-8")
-        )
+        circuit = c.load_unique_json(ROOT / "version/v8/circuits" / circuit_name)
         if args.artifact_scope == "audio_decoder":
             circuit.setdefault("contract", {}).setdefault("artifact", {}).update({
                 "source_architecture": "cohere-transcribe",
