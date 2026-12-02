@@ -15,11 +15,14 @@ def runtime(tmp_path_factory):
     return build_runtime(tmp_path_factory.mktemp("attention_ranges"), 4, 8)
 
 
-def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3, scale=0.5, bf16=False, relative_rows=None):
+def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3, scale=0.5, bf16=False, relative_rows=None, math_attention=False):
     q_width, kv_width = heads * head_dim, kv_heads * head_dim
     q_elements, kv_elements = queries * q_width, memory * kv_width
     scratch = q_elements + memory
     provider = "attention_ranges_checked_bf16" if bf16 else "attention_ranges_checked_f32"
+    if math_attention:
+        assert bf16
+        provider = "attention_ranges_checked_bf16_math"
     buffers = {
         "query": {"shape": [queries, q_width]},
         "key": {"shape": [memory, kv_width]},
@@ -213,12 +216,13 @@ def test_publisher_token_blocks_against_separate_branch_oracle(tmp_path):
 
 
 @pytest.mark.parametrize("head_dim", [7, 19, 128])
-def test_generated_bf16_rounds_scores_and_probabilities_against_eager_pytorch(tmp_path, head_dim):
+@pytest.mark.parametrize("math_attention", [False, True])
+def test_generated_bf16_attention_against_pytorch(tmp_path, head_dim, math_attention):
     torch = pytest.importorskip("torch")
     folder = tmp_path / "bf16"
     folder.mkdir()
     arena, arrays, invoke = put_request(
-        build_runtime(folder, 5, 12, head_dim=head_dim, bf16=True), bf16=True,
+        build_runtime(folder, 5, 12, head_dim=head_dim, bf16=True, math_attention=math_attention), bf16=True,
     )
     generator = torch.Generator().manual_seed(37)
     inputs = {}
@@ -234,9 +238,15 @@ def test_generated_bf16_rounds_scores_and_probabilities_against_eager_pytorch(tm
     mask[1:3, :6] = True
     mask[3:, :4] = True
     mask[3:, 7:] = True
-    scores = (q @ k.transpose(-1, -2) * 0.5).masked_fill(~mask, -torch.inf)
-    probs = torch.softmax(scores, dim=-1, dtype=torch.float32).bfloat16()
-    expected = (probs @ v).transpose(0, 1).reshape(5, 4 * head_dim)
+    if math_attention:
+        scores = (q.double() @ k.double().transpose(-1, -2) * 0.5).float().masked_fill(~mask, -torch.inf).double()
+        exps = (scores - scores.amax(dim=-1, keepdim=True)).exp().float().double()
+        weighted = ((exps @ v.double()) / exps.sum(dim=-1, keepdim=True)).float().bfloat16()
+    else:
+        scores = (q @ k.transpose(-1, -2) * 0.5).masked_fill(~mask, -torch.inf)
+        probs = torch.softmax(scores, dim=-1, dtype=torch.float32).bfloat16()
+        weighted = probs @ v
+    expected = weighted.transpose(0, 1).reshape(5, 4 * head_dim)
     assert invoke(arena, len(arena)) == 0
     np.testing.assert_array_equal(arrays["output"], expected.view(torch.uint16).numpy())
     before = arrays["output"].copy()
@@ -249,9 +259,10 @@ def test_generated_bf16_rounds_scores_and_probabilities_against_eager_pytorch(tm
     np.testing.assert_array_equal(arrays["output"], before)
 
 
-def test_generated_bf16_scores_and_values_keep_ascending_accumulation(tmp_path):
+@pytest.mark.parametrize("math_attention", [False, True])
+def test_generated_bf16_scores_and_values_keep_ascending_accumulation(tmp_path, math_attention):
     arena, a, invoke = put_request(build_runtime(
-        tmp_path, 1, 4, heads=1, kv_heads=1, head_dim=19, scale=1.0, bf16=True,
+        tmp_path, 1, 4, heads=1, kv_heads=1, head_dim=19, scale=1.0, bf16=True, math_attention=math_attention,
     ), bf16=True)
 
     def bits(values):
