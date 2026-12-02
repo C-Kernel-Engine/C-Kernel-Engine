@@ -4,23 +4,31 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import pytest
 
 from tests.test_v8_granite_docling_encoder import build as build_block, weight_shapes
+from tests.test_v8_granite_docling_embeddings import ingress_payload, prepared_receipt_tile
 from tests.test_v8_unlimited_ocr_clip import bits,fp32
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-from version.v8.scripts.granite_docling_encoder_v8 import granite_docling_vision_stack_circuit
+from version.v8.scripts.granite_docling_encoder_v8 import (
+    granite_docling_image_encoder_circuit, granite_docling_vision_stack_circuit,
+)
 
 
 VISION = "model.vision_model."
 TAPS = (3,7,10)
 
 
-def build(folder, geometry, weights):
+def build(folder, geometry, weights, tile_patch=None):
     rows,width,heads,inner = geometry
-    graph,dtypes = granite_docling_vision_stack_circuit(*geometry)
+    if tile_patch is None:
+        graph,dtypes = granite_docling_vision_stack_circuit(*geometry)
+    else:
+        graph,dtypes = granite_docling_image_encoder_circuit(*tile_patch,width,heads,inner)
+        assert graph["activation_buffers"]["positioned"]["shape"] == [rows,width]
     arrays = {name: fp32(v) if "layer_norm" in name or "post_layernorm" in name else v
               for name,v in weights.items()}
     return compile_checked_weight_graph(
@@ -67,7 +75,8 @@ def encoder_payload(root):
     return tensors
 
 
-def test_released_vision_stack_retains_deepstack_taps(tmp_path):
+@pytest.mark.parametrize("image", [False,True], ids=["seeded-features","receipt-tile"])
+def test_released_vision_stack_retains_deepstack_taps(tmp_path,image):
     root = os.environ.get("CK_GRANITE_DOCLING_ENCODER_ASSETS")
     if not root:
         pytest.skip("optional full Granite Docling vision weights not configured")
@@ -76,6 +85,13 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path):
     from torch.nn.attention import SDPBackend,sdpa_kernel
 
     weights = encoder_payload(Path(root))
+    pixels = prepared_receipt_tile(torch) if image else None
+    if image:
+        bias,weight,position = ingress_payload(root)
+        weights.update({VISION+"embeddings.patch_embedding.bias": bias,
+                        VISION+"embeddings.patch_embedding.weight": weight,
+                        VISION+"embeddings.position_embedding.weight": position})
+    fn,arena,view,_ = build(tmp_path,(1024,768,12,3072),weights,(512,16) if image else None)
     params = {name: torch.from_numpy(v).view(torch.bfloat16) for name,v in weights.items()}
 
     def norm(src, name):
@@ -84,24 +100,46 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path):
     def project(src, name):
         return F.linear(src,params[name+".weight"],params[name+".bias"])
 
-    src = (torch.randn(1024,768,generator=torch.Generator().manual_seed(1388))*0.25).bfloat16()
-    reference, hidden = {}, src
+    def reference_block(hidden, layer):
+        stem = f"{VISION}encoder.layers.{layer}."
+        normal = norm(hidden,stem+"layer_norm1")
+        q,k,v = (project(normal,stem+f"self_attn.{p}_proj") for p in ("q","k","v"))
+        heads = [a.reshape(1024,12,64).transpose(0,1)[None] for a in (q,k,v)]
+        ctx = F.scaled_dot_product_attention(*heads)[0].transpose(0,1).reshape(1024,768)
+        projected = project(ctx,stem+"self_attn.out_proj")
+        post = hidden + projected
+        ffn = norm(post,stem+"layer_norm2")
+        up = project(ffn,stem+"mlp.fc1")
+        activated = F.gelu(up,approximate="tanh")
+        down = project(activated,stem+"mlp.fc2")
+        return {"attention_norm": normal,"query": q,"key": k,"value": v,"context": ctx,
+                "attention_out": projected,"post_attention": post,"ffn_norm": ffn,
+                "up": up,"activated": activated,"down": down,"output": post+down}
+
+    src = None if image else (torch.randn(1024,768,generator=torch.Generator().manual_seed(1388))*0.25).bfloat16()
+    reference = {}
+    start = perf_counter()
     with torch.inference_mode(), sdpa_kernel(SDPBackend.FLASH_ATTENTION):
+        if image:
+            stem = VISION+"embeddings."
+            conv = F.conv2d(pixels.permute(2,0,1).contiguous()[None],
+                            params[stem+"patch_embedding.weight"].reshape(768,3,16,16),
+                            params[stem+"patch_embedding.bias"],stride=16)
+            src = conv.flatten(2).transpose(1,2)[0] + params[stem+"position_embedding.weight"]
+        hidden = src
         for layer in range(12):
-            stem = f"{VISION}encoder.layers.{layer}."
-            n = norm(hidden,stem+"layer_norm1")
-            q,k,v = (project(n,stem+f"self_attn.{p}_proj").reshape(1024,12,64).transpose(0,1)
-                     for p in ("q","k","v"))
-            ctx = F.scaled_dot_product_attention(q[None],k[None],v[None])[0].transpose(0,1).reshape(1024,768)
-            post = hidden + project(ctx,stem+"self_attn.out_proj")
-            up = project(norm(post,stem+"layer_norm2"),stem+"mlp.fc1")
-            hidden = post + project(F.gelu(up,approximate="tanh"),stem+"mlp.fc2")
+            hidden = reference_block(hidden,layer)["output"]
             reference["output" if layer == 0 else f"layer_{layer}__output"] = hidden
         reference["final"] = norm(hidden,VISION+"post_layernorm")
+    elapsed_torch = perf_counter()-start
 
-    fn,arena,view,_ = build(tmp_path,(1024,768,12,3072),weights)
-    view("hidden",np.uint16)[:] = src.view(torch.uint16).numpy()
+    if image:
+        view("pixels",np.uint16)[:] = pixels.reshape(-1,3).view(torch.uint16).numpy()
+    else:
+        view("hidden",np.uint16)[:] = src.view(torch.uint16).numpy()
+    start = perf_counter()
     assert fn(arena,len(arena)) == 0
+    print(f"generated vision {perf_counter()-start:.3f}s; PyTorch CPU {elapsed_torch:.3f}s",flush=True)
     def statistics(observed, expected):
         delta = fp32(observed).astype(np.float64)-expected.float().numpy()
         maximum, rmse = np.abs(delta).max(),np.sqrt(np.mean(delta**2))
@@ -128,4 +166,14 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path):
         assert native(local_arena,len(local_arena)) == 0
         peak,rms = statistics(local_view("output",np.uint16),reference[names[first]])
         print(f"first failing layer {first}, exact reference input: max_abs={peak:.9g}, rmse={rms:.9g}")
+        with torch.inference_mode(), sdpa_kernel(SDPBackend.FLASH_ATTENTION):
+            boundaries = reference_block(expected_input,first)
+        for name,value in boundaries.items():
+            native = fp32(local_view(name,np.uint16))
+            expected = value.float().numpy()
+            delta = np.abs(native.astype(np.float64)-expected)
+            where = np.unravel_index(int(delta.argmax()),delta.shape)
+            print(f"layer {first} {name}: max={delta[where]:.9g}, "
+                  f"rmse={np.sqrt(np.mean(delta**2)):.9g}, index={where}, "
+                  f"CKE={native[where]:.9g}, ref={expected[where]:.9g}")
     assert all(peak <= 0.5 and rmse <= 0.03 for _,peak,rmse in errors), errors

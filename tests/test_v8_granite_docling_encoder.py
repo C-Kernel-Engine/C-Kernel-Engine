@@ -24,7 +24,7 @@ def weight_shapes(width, inner):
     return result
 
 
-def build(folder, shape, weights, layer=0):
+def build(folder, shape, weights, layer=0, **policy):
     rows,width,heads,inner = shape
     graph,dtypes = granite_docling_vision_block_circuit(*shape,layer=layer)
     payload = {f"model.vision_model.encoder.layers.{layer}."+name:
@@ -35,6 +35,7 @@ def build(folder, shape, weights, layer=0):
         source_config={"num_layers": 1,"embed_dim": width,"head_dim": width//heads,"intermediate_size": inner,
                        "num_heads": heads,"num_kv_heads": heads,"context_length": rows,"max_seq_len": rows,
                        "activation_buffer_dtypes": dtypes},
+        **policy,
     )
 
 
@@ -54,16 +55,25 @@ def test_generated_block_keeps_both_residuals(tmp_path):
     np.testing.assert_array_equal(view("output",np.uint16), expected)
 
 
-def test_generated_online_attention_rounds_numerator_and_carries_tail(tmp_path):
+def test_generated_online_attention_rounds_numerator_and_carries_tail(tmp_path, monkeypatch):
     rows, width = 513, 4
     weights = {name: np.zeros(shape,np.uint16) for name,shape in weight_shapes(width,8).items()}
     weights["layer_norm1.weight"] = bits(np.ones(width))
     for name in ("q","k","v"):
         weights[f"self_attn.{name}_proj.weight"] = bits(np.eye(width))
     rng = np.random.default_rng(171)
-    fn,arena,view,_ = build(tmp_path,(rows,width,1,8),weights)
+    monkeypatch.setenv("CK_THREADPOOL_CAPACITY","4")
+    fn,arena,view,lib = build(tmp_path,(rows,width,1,8),weights,
+                             extra_exports=("ck_set_num_threads",))
     view("hidden",np.uint16)[:] = bits(rng.normal(size=(rows,width)))
+    lib.ck_set_num_threads(1)
     assert fn(arena,len(arena)) == 0
+    serial_context = view("context_f32",np.float32).copy()
+    serial_output = view("output",np.uint16).copy()
+    lib.ck_set_num_threads(4)
+    assert fn(arena,len(arena)) == 0
+    np.testing.assert_array_equal(view("context_f32",np.float32),serial_context)
+    np.testing.assert_array_equal(view("output",np.uint16),serial_output)
     q,k,v = (fp32(view(name,np.uint16)).astype(np.float64) for name in ("query","key","value"))
     scores = (q @ k.T * 0.5).astype(np.float32)
     first, tail = scores[:,:512], scores[:,512:]

@@ -19,7 +19,7 @@ int attention_full_token_major_f32_checked(
     float *scratch, size_t scratch_bytes,
     size_t tokens, size_t heads, size_t head_dim);
 
-/* 512-key online softmax, BF16 exponentials for V only; scratch holds scores and staged output. */
+/* 512-key online softmax, BF16 exponentials for V only. Scratch stages the output. */
 int attention_full_token_major_online_bf16_exp_checked(
     const float *query, size_t query_elements,
     const float *key, size_t key_elements,

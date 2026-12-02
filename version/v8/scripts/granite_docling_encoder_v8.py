@@ -134,3 +134,28 @@ def granite_docling_vision_stack_circuit(rows=1024, width=768, heads=12, inner=3
             {"N": size}, {"elements": size}),
     ])
     return graph, dtypes
+
+
+def granite_docling_image_encoder_circuit(tile=512, patch=16, width=768, heads=12, inner=3072):
+    """Accept one prepared BF16 HWC tile, retaining pre-connector encoder outputs."""
+    from version.v8.scripts.granite_docling_embeddings_v8 import granite_docling_vision_embeddings_circuit
+
+    ingress = granite_docling_vision_embeddings_circuit(tile, patch, width)
+    rows = ingress["activation_buffers"]["positioned"]["shape"][0]
+    graph, dtypes = granite_docling_vision_stack_circuit(rows, width, heads, inner)
+    graph["name"] = "granite_docling_image_encoder"
+    graph["native_entry"]["function"] = "ck_granite_docling_image_encoder"
+    for key in ("activation_buffers","activation_bindings"):
+        del graph[key]["hidden"]
+        graph[key].update(ingress[key])
+    del dtypes["hidden"]
+    dtypes.update(dict.fromkeys(ingress["activation_buffers"],"bf16"))
+    encoder_ops = graph["block_types"]["block"]["body"]["ops"]
+    for op in encoder_ops:
+        inputs = op["graph_slots"]["inputs"]
+        for port,source in inputs.items():
+            if source == "external:hidden":
+                inputs[port] = "positioned"
+    patch_ops = ingress["block_types"]["tile"]["body"]["ops"]
+    graph["block_types"]["block"]["body"]["ops"] = patch_ops + encoder_ops
+    return graph, dtypes
