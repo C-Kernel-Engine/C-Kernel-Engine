@@ -191,10 +191,10 @@ int ck_sigmoid_mul_bf16_checked(const uint16_t *gate, const uint16_t *up,
 }
 
 static int rope_split_positions_bf16_checked(
-    const uint16_t *input, const int32_t *positions, const float *inv_freq,
+    const uint16_t *input, const void *positions, const float *inv_freq,
     uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim,
     size_t elements, size_t frequencies, size_t axes, size_t position_elements,
-    size_t axis1_pairs, size_t axis2_pairs)
+    size_t axis1_pairs, size_t axis2_pairs, int fp32_positions)
 {
     if (!tokens || !heads || !dim || dim % 2 || tokens > SIZE_MAX / heads ||
         tokens * heads > SIZE_MAX / dim || tokens > SIZE_MAX / axes ||
@@ -210,7 +210,7 @@ static int rope_split_positions_bf16_checked(
         !valid_span(inv_freq, half, 4))
         return -2;
     const size_t bytes = count * 2;
-    const size_t position_bytes = position_elements * sizeof(*positions);
+    const size_t position_bytes = position_elements * 4;
     if (overlaps(stage, bytes, out, bytes) || overlaps(stage, bytes, input, bytes) ||
         overlaps(stage, bytes, positions, position_bytes) || overlaps(stage, bytes, inv_freq, half * 4) ||
         overlaps(out, bytes, input, bytes) || overlaps(out, bytes, positions, position_bytes) ||
@@ -220,10 +220,14 @@ static int rope_split_positions_bf16_checked(
         if (!isfinite(inv_freq[d]) || inv_freq[d] < 0.0f)
             return -3;
     for (size_t t = 0; t < tokens; ++t) {
-        const int32_t *position = positions + t * axes;
-        for (size_t axis = 0; axis < axes; ++axis)
-            if (position[axis] < 0)
+        float position[3];
+        for (size_t axis = 0; axis < axes; ++axis) {
+            const size_t index = t * axes + axis;
+            position[axis] = fp32_positions ? ((const float *)positions)[index]
+                                           : (float)((const int32_t *)positions)[index];
+            if (!isfinite(position[axis]) || position[axis] < 0.0f)
                 return -2;
+        }
         for (size_t d = 0; d < half; ++d) {
             size_t axis = 0;
             if (axes == 3) {
@@ -232,7 +236,7 @@ static int rope_split_positions_bf16_checked(
                 else if (d % 3 == 2 && d / 3 < axis2_pairs)
                     axis = 2;
             }
-            const float angle = (float)position[axis] * inv_freq[d];
+            const float angle = position[axis] * inv_freq[d];
             if (!isfinite(angle))
                 return -3;
             const float cosine = bf16_to_float(float_to_bf16(cosf(angle)));
@@ -263,7 +267,7 @@ int ck_rope_split_positions_bf16_checked(
     size_t elements, size_t frequencies)
 {
     return rope_split_positions_bf16_checked(input, positions, inv_freq, out, stage,
-        tokens, heads, dim, elements, frequencies, 1, tokens, 0, 0);
+        tokens, heads, dim, elements, frequencies, 1, tokens, 0, 0, 0);
 }
 
 int ck_rope_split_interleaved_3d_bf16_checked(
@@ -273,7 +277,17 @@ int ck_rope_split_interleaved_3d_bf16_checked(
     size_t axis1_pairs, size_t axis2_pairs)
 {
     return rope_split_positions_bf16_checked(input, positions, inv_freq, out, stage,
-        tokens, heads, dim, elements, frequencies, 3, position_elements, axis1_pairs, axis2_pairs);
+        tokens, heads, dim, elements, frequencies, 3, position_elements, axis1_pairs, axis2_pairs, 0);
+}
+
+int ck_rope_split_interleaved_3d_fp32_pos_bf16_checked(
+    const uint16_t *input, const float *positions, const float *inv_freq,
+    uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim,
+    size_t elements, size_t frequencies, size_t position_elements,
+    size_t axis1_pairs, size_t axis2_pairs)
+{
+    return rope_split_positions_bf16_checked(input, positions, inv_freq, out, stage,
+        tokens, heads, dim, elements, frequencies, 3, position_elements, axis1_pairs, axis2_pairs, 1);
 }
 
 int ck_rope_interleaved_partial_bf16_checked(const uint16_t *input, const int32_t *positions,

@@ -18,7 +18,9 @@ PUBLISHED = {
 
 
 def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216,
-                  prefix_rows=0, axis_pairs=None):
+                  prefix_rows=0, axis_pairs=None, position_dtype="i32"):
+    if position_dtype not in ("i32", "fp32") or (position_dtype == "fp32" and axis_pairs is None):
+        raise ValueError("FP32 positions require three-axis rotary")
     graph, config, weights = grouped_block(rows, width=width, heads=heads, kv_heads=kv_heads,
                                             dim=dim, inner=inner, prefix_rows=prefix_rows)
     graph["name"] = "cosmos_dense_generator_block"
@@ -29,6 +31,7 @@ def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216
                 or not 0 <= axis_pairs[1] <= dim // 6):
             raise ValueError("invalid spatial rotary pair counts")
         graph["activation_buffers"]["positions"] = {"shape": [rows, 3]}
+        config["activation_buffer_dtypes"]["positions"] = position_dtype
     ops = graph["block_types"]["block"]["body"]["ops"]
     weights.pop("gate_proj.weight")
     for section in ("activation_buffers", "activation_bindings"):
@@ -65,7 +68,8 @@ def build_circuit(rows, *, width=2048, heads=16, kv_heads=8, dim=128, inner=9216
             })
             op["graph_slots"]["inputs"]["input"] = target
             if axis_pairs is not None:
-                provider = "rope_split_interleaved_3d_bf16_checked"
+                provider = ("rope_split_interleaved_3d_fp32_pos_bf16_checked" if position_dtype == "fp32"
+                            else "rope_split_interleaved_3d_bf16_checked")
                 op.update(op=provider, kernel=provider)
                 op["params"]["call_constants"].update(
                     position_elements=rows * 3, axis1_pairs=axis_pairs[0], axis2_pairs=axis_pairs[1])
