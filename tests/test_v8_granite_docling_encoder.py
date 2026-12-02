@@ -24,10 +24,10 @@ def weight_shapes(width, inner):
     return result
 
 
-def build(folder, shape, weights):
+def build(folder, shape, weights, layer=0):
     rows,width,heads,inner = shape
-    graph,dtypes = granite_docling_vision_block_circuit(*shape)
-    payload = {"model.vision_model.encoder.layers.0."+name:
+    graph,dtypes = granite_docling_vision_block_circuit(*shape,layer=layer)
+    payload = {f"model.vision_model.encoder.layers.{layer}."+name:
                fp32(x) if name.startswith("layer_norm") else x for name,x in weights.items()}
     return compile_checked_weight_graph(
         folder, graph, payload,
