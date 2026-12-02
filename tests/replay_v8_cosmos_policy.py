@@ -264,7 +264,7 @@ def main():
     )
     weights, time_weights, raw, inv, learned = load_weights(args.checkpoint, schema, times)
     run, arena, view, _ = compile_checked_weight_graph(
-        args.output, graph, raw, schema, source_config=config, openmp=True,
+        args.output, graph, raw, schema, source_config=config,
     )
     bind(view, *inputs)
     identity = json.loads((args.output / "build-identity.json").read_text())
