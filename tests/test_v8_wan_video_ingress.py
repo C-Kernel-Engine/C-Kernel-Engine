@@ -94,14 +94,14 @@ def test_release_wan_encoder_ingress(tmp_path, wan_vae_oracle):
     print(dict(bf16_pytorch_max_abs=run_case(tmp_path, torch, 5, 16, 24, 160, parameters)), flush=True)
 
 
-def run_residual_case(folder, torch, parameters, channels):
+def run_residual_case(folder, torch, parameters, channels, width=16):
     import time
     from torch.nn import functional as F
 
     def bits(tensor):
         return tensor.contiguous().view(torch.uint16).numpy()
 
-    graph, config, schema = build_circuit(5, 8, 16, out_channels=channels, residual_blocks=2, spatial_downsample=True)
+    graph, config, schema = build_circuit(5, 8, width, out_channels=channels, residual_blocks=2, spatial_downsample=True)
     run, arena, view, _ = compile_checked_weight_graph(folder, graph,
         {name: bits(val) for name, val in parameters.items()}, schema, source_config=config)
 
@@ -116,13 +116,14 @@ def run_residual_case(folder, torch, parameters, channels):
         return F.conv3d(F.pad(x[None], (1, 1, 1, 1, 2, 0)), weights, bias)[0].float().bfloat16()
 
     generator = torch.Generator().manual_seed(802)
-    video = (torch.rand(3, 5, 8, 16, generator=generator) * 2 - 1).bfloat16()
+    video = (torch.rand(3, 5, 8, width, generator=generator) * 2 - 1).bfloat16()
     video = video.contiguous()
     view("video", np.uint16)[:] = bits(video)
     start = time.perf_counter()
     assert run(arena, len(arena)) == 0
     native_elapsed = time.perf_counter() - start
-    packed = video.reshape(3, 5, 4, 2, 8, 2).permute(0, 5, 3, 1, 2, 4).reshape(12, 5, 4, 8)
+    packed = video.reshape(3, 5, 4, 2, width // 2, 2).permute(0, 5, 3, 1, 2, 4)
+    packed = packed.reshape(12, 5, 4, width // 2)
     ref = convolution(packed, "encoder.conv_in")
     torch.testing.assert_close(native("stem"), ref, atol=0.001, rtol=0.008)
     ref_stem = ref
@@ -168,7 +169,8 @@ def run_residual_case(folder, torch, parameters, channels):
     assert not torch.equal(native("spatial"), wrong)
 
     def block_mean(x):
-        return x.reshape(channels, 5, 2, 2, 4, 2).permute(0, 3, 5, 1, 2, 4).reshape(channels, 4, 5, 2, 4).mean(dim=1)
+        cells = x.reshape(channels, 5, 2, 2, width // 4, 2)
+        return cells.permute(0, 3, 5, 1, 2, 4).reshape(channels, 4, 5, 2, width // 4).mean(dim=1)
 
     np.testing.assert_array_equal(bits(native("averaged")), bits(block_mean(native("stem"))))
     np.testing.assert_array_equal(bits(native("output")), bits(native("spatial") + native("averaged")))
@@ -177,7 +179,7 @@ def run_residual_case(folder, torch, parameters, channels):
     original = output.copy()
     error = float((native("output").float() - ref.float()).abs().max())
     torch.testing.assert_close(native("output"), ref, atol=0.015, rtol=0.02)
-    view("video", np.uint16)[:, -1] = bits(torch.full((3, 8, 16), -0.75).bfloat16())
+    view("video", np.uint16)[:, -1] = bits(torch.full((3, 8, width), -0.75).bfloat16())
     assert run(arena, len(arena)) == 0
     np.testing.assert_array_equal(output[:, :-1], original[:, :-1])
     assert np.any(output[:, -1] != original[:, -1])
@@ -191,13 +193,17 @@ def run_residual_case(folder, torch, parameters, channels):
     return dict(residual_max_abs=stage_error, downsample_max_abs=error, generated_run_seconds=native_elapsed)
 
 
-def test_generated_video_residuals(tmp_path):
+@pytest.mark.parametrize("channels,width", [(7, 16), (64, 136)])
+def test_generated_video_residuals(tmp_path, monkeypatch, channels, width):
+    monkeypatch.setenv("CK_NUM_THREADS", "2")
+    monkeypatch.setenv("CK_THREADPOOL_CAPACITY", "2")
     torch = pytest.importorskip("torch")
     rng = torch.Generator().manual_seed(851)
-    _, _, schema = build_circuit(5, 8, 16, out_channels=7, residual_blocks=2, spatial_downsample=True)
-    parameters = {name: (torch.randn(shape, generator=rng) * 0.08 + ("gamma" in name)).bfloat16()
+    _, _, schema = build_circuit(5, 8, width, out_channels=channels, residual_blocks=2, spatial_downsample=True)
+    scale = 0.08 if channels == 7 else 0.02
+    parameters = {name: (torch.randn(shape, generator=rng) * scale + ("gamma" in name)).bfloat16()
                   for name, (shape, _) in schema.items()}
-    run_residual_case(tmp_path, torch, parameters, 7)
+    run_residual_case(tmp_path, torch, parameters, channels, width)
 
 
 def test_release_wan_encoder_residuals(tmp_path, wan_vae_oracle):

@@ -68,61 +68,95 @@ struct video_conv_job {
     const uint16_t *input, *weight, *bias;
     uint16_t *staged;
     size_t channels, frames, height, width, kernel_t, kernel_h, kernel_w;
+    size_t out_height, out_width, stride, pad_h, pad_w;
     atomic_int failed;
 };
 
+/*
+ * Tile independent output positions, keeping each FP64 accumulation in
+ * channel, time, row, column order. Fixed-stride interior lanes let the
+ * compiler vectorize the BF16 expansion without gather instructions.
+ */
+#if defined(__x86_64__) && defined(__GNUC__) && defined(__ELF__)
+__attribute__((target_clones("avx512f", "avx2", "default")))
+#endif
 static void video_conv_planes(size_t begin, size_t end, void *opaque)
 {
     struct video_conv_job *job = opaque;
-    const uint16_t *input = job->input, *weight = job->weight, *bias = job->bias;
-    uint16_t *staged = job->staged;
     const size_t channels = job->channels, frames = job->frames;
     const size_t height = job->height, width = job->width;
     const size_t kernel_t = job->kernel_t, kernel_h = job->kernel_h, kernel_w = job->kernel_w;
+    const size_t out_height = job->out_height, out_width = job->out_width;
+    const size_t stride = job->stride, pad_h = job->pad_h, pad_w = job->pad_w;
     enum { TILE = 16 };
     for (size_t oc = begin; oc < end; ++oc) {
-        const uint16_t *filter = weight + oc * channels * kernel_t * kernel_h * kernel_w;
-        const double offset = bf16_to_float(bias[oc]);
+        const uint16_t *filter = job->weight + oc * channels * kernel_t * kernel_h * kernel_w;
+        const double offset = bf16_to_float(job->bias[oc]);
         for (size_t t = 0; t < frames; ++t) {
             const size_t first_tap_t = kernel_t - 1 > t ? kernel_t - 1 - t : 0;
-            for (size_t h = 0; h < height; ++h) {
-                const size_t pad_h = kernel_h / 2;
-                const size_t first_tap_h = pad_h > h ? pad_h - h : 0;
-                const size_t limit_h = height - h + pad_h;
+            for (size_t h = 0; h < out_height; ++h) {
+                const size_t y = h * stride;
+                const size_t first_tap_h = pad_h > y ? pad_h - y : 0;
+                const size_t limit_h = height + pad_h > y ? height + pad_h - y : 0;
                 const size_t end_tap_h = limit_h < kernel_h ? limit_h : kernel_h;
-                for (size_t w = 0; w < width; w += TILE) {
-                    const size_t count = width - w < TILE ? width - w : TILE;
-                    const size_t pad_w = kernel_w / 2;
+                for (size_t w = 0; w < out_width; w += TILE) {
+                    const size_t count = out_width - w < TILE ? out_width - w : TILE;
+                    const size_t x = w * stride;
+                    const int interior = count == TILE && x >= pad_w &&
+                        x - pad_w + (TILE - 1) * stride + kernel_w <= width;
                     double sums[TILE] = {0.0};
                     for (size_t ic = 0; ic < channels; ++ic)
                         for (size_t kt = first_tap_t; kt < kernel_t; ++kt)
                             for (size_t kh = first_tap_h; kh < end_tap_h; ++kh) {
                                 const size_t row_index = ((ic * frames + (t + kt + 1 - kernel_t)) * height +
-                                                          h + kh - pad_h) * width;
-                                const uint16_t *row = input + row_index;
+                                                          y + kh - pad_h) * width;
+                                const uint16_t *row = job->input + row_index;
                                 const uint16_t *taps = filter + ((ic * kernel_t + kt) * kernel_h + kh) * kernel_w;
                                 for (size_t kw = 0; kw < kernel_w; ++kw) {
                                     const double wt = bf16_to_float(taps[kw]);
-                                    const size_t start = pad_w > w + kw ? pad_w - (w + kw) : 0;
-                                    const size_t end = width + pad_w > w + kw ? width + pad_w - (w + kw) : 0;
-                                    const size_t stop = end < count ? end : count;
-                                    for (size_t lane = start; lane < stop; ++lane)
-                                        sums[lane] += wt * (double)bf16_to_float(row[w + kw + lane - pad_w]);
+                                    if (interior && stride == 1) {
+                                        const uint16_t *pixels = row + (x + kw - pad_w);
+                                        for (size_t lane = 0; lane < TILE; ++lane)
+                                            sums[lane] += wt * (double)bf16_to_float(pixels[lane]);
+                                    } else if (interior && stride == 2) {
+                                        const uint16_t *pixels = row + (x + kw - pad_w);
+                                        for (size_t lane = 0; lane < TILE; ++lane)
+                                            sums[lane] += wt * (double)bf16_to_float(pixels[lane * 2]);
+                                    } else {
+                                        for (size_t lane = 0; lane < count; ++lane) {
+                                            const size_t pos = x + kw + lane * stride;
+                                            if (pos >= pad_w && pos - pad_w < width)
+                                                sums[lane] += wt * (double)bf16_to_float(row[pos - pad_w]);
+                                        }
+                                    }
                                 }
                             }
-                    const size_t position = ((oc * frames + t) * height + h) * width + w;
+                    const size_t position = ((oc * frames + t) * out_height + h) * out_width + w;
                     for (size_t lane = 0; lane < count; ++lane) {
                         const uint16_t value = float_to_bf16((float)(sums[lane] + offset));
                         if (!isfinite(bf16_to_float(value))) {
                             atomic_store_explicit(&job->failed, 1, memory_order_relaxed);
                             return;
                         }
-                        staged[position + lane] = value;
+                        job->staged[position + lane] = value;
                     }
                 }
             }
         }
     }
+}
+
+static int video_conv_run(struct video_conv_job *job, uint16_t *output,
+                          size_t output_count, size_t weight_count, size_t out_channels)
+{
+    if (output_count >= 1024 && weight_count >= 32768)
+        ck_checked_parallel_for(out_channels, 1, video_conv_planes, job);
+    else
+        video_conv_planes(0, out_channels, job);
+    if (atomic_load_explicit(&job->failed, memory_order_relaxed))
+        return -3;
+    memcpy(output, job->staged, output_count * sizeof(*output));
+    return 0;
 }
 
 /* CTHW causal convolution with zero past and same spatial extent. */
@@ -157,15 +191,8 @@ int ck_video_causal_conv3d_bf16_checked(
             return -3;
 
     struct video_conv_job job = {input, weight, bias, staged, channels, frames, height, width,
-                                 kernel_t, kernel_h, kernel_w, 0};
-    if (output_count >= 1024 && weight_count >= 32768)
-        ck_checked_parallel_for(out_channels, 1, video_conv_planes, &job);
-    else
-        video_conv_planes(0, out_channels, &job);
-    if (atomic_load_explicit(&job.failed, memory_order_relaxed))
-        return -3;
-    memcpy(output, staged, output_count * sizeof(*output));
-    return 0;
+                                 kernel_t, kernel_h, kernel_w, height, width, 1, kernel_h / 2, kernel_w / 2, 0};
+    return video_conv_run(&job, output, output_count, weight_count, out_channels);
 }
 
 /* Channel-first L2 normalization with separate BF16 stores around scaling. */
@@ -245,27 +272,9 @@ int ck_video_spatial_conv2d_bf16_checked(
         if (!all_finite(p[i], count[i]))
             return -3;
 
-    size_t out = 0;
-    for (size_t oc = 0; oc < out_channels; ++oc)
-        for (size_t t = 0; t < frames; ++t)
-            for (size_t h = 0; h < out_height; ++h)
-                for (size_t w = 0; w < out_width; ++w) {
-                    double sum = 0.0;
-                    for (size_t ic = 0; ic < channels; ++ic)
-                        for (size_t kh = 0; kh < kernel_h && h * stride + kh < height; ++kh)
-                            for (size_t kw = 0; kw < kernel_w && w * stride + kw < width; ++kw) {
-                                const size_t xi = ((ic * frames + t) * height + h * stride + kh) * width +
-                                                  w * stride + kw;
-                                const size_t wi = ((oc * channels + ic) * kernel_h + kh) * kernel_w + kw;
-                                sum += (double)bf16_to_float(input[xi]) * bf16_to_float(weight[wi]);
-                            }
-                    const uint16_t value = float_to_bf16((float)(sum + bf16_to_float(bias[oc])));
-                    if (!isfinite(bf16_to_float(value)))
-                        return -3;
-                    staged[out++] = value;
-                }
-    memcpy(output, staged, output_count * sizeof(*output));
-    return 0;
+    struct video_conv_job job = {input, weight, bias, staged, channels, frames, height, width,
+                                 1, kernel_h, kernel_w, out_height, out_width, stride, 0, 0, 0};
+    return video_conv_run(&job, output, output_count, weight_count, out_channels);
 }
 
 /* Average contiguous groups of channels and block offsets after packing CTHW. */
