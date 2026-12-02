@@ -12,7 +12,9 @@ from tests.test_v8_unlimited_ocr_clip import bits, fp32
 from tests.test_v8_unlimited_ocr_dense_prefill import build as build_dense, checked, oracle_block, prefill_ranges
 from tests.test_v8_unlimited_ocr_routed_prefill import build as build_routed, oracle_moe, set_inputs
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-from version.v8.scripts.unlimited_ocr_decoder_v8 import prefill_logits_dtypes, unlimited_ocr_prefill_logits_circuit
+from version.v8.scripts.unlimited_ocr_decoder_v8 import (
+    prefill_logits_dtypes, unlimited_ocr_cached_logits_circuit, unlimited_ocr_prefill_logits_circuit,
+)
 
 
 def build(folder,graph,weights,rows,width,heads,inner):
@@ -24,6 +26,26 @@ def build(folder,graph,weights,rows,width,heads,inner):
                        "context_length": rows,"max_seq_len": rows,
                        "activation_buffer_dtypes": prefill_logits_dtypes(graph)},
     )
+
+
+def cached_inputs(view, state, token, cosine, sine):
+    keys, values = state
+    view("hidden",np.uint16)[:] = token
+    view("cosine",np.uint16)[:] = cosine
+    view("sine",np.uint16)[:] = sine
+    extent = len(keys[0])+1
+    view("ranges",np.int32)[:] = [[0,extent,extent,extent]]
+    for i,(key,value) in enumerate(zip(keys,values)):
+        scope = f"layer_{i}__" if i else ""
+        view(scope+"past_key",np.uint16)[:] = key
+        view(scope+"past_value",np.uint16)[:] = value
+
+
+def read_cache(view, layers, origin=0):
+    def collect(name):
+        return [view(name if i == 0 else f"layer_{i}__"+name,np.uint16)[origin:].copy()
+                for i in range(layers)]
+    return collect("positioned_k"),collect("v")
 
 
 def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
@@ -49,7 +71,8 @@ def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
     layers_weights = [layer_weights(i) for i in range(layers)]
     weights = {f"layers.{i}."+name: v for i,lw in enumerate(layers_weights) for name,v in lw.items()}
     weights.update({"norm.weight": bits([1,0.5,0.25,2]), "lm_head.weight": matrix((vocab,width))})
-    graph = unlimited_ocr_prefill_logits_circuit(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab)
+    geometry = width,heads,dense_inner,inner,experts,top_k,layers,vocab
+    graph = unlimited_ocr_prefill_logits_circuit(rows,*geometry,retain_kv=True)
     assert graph["activation_bindings"]["layer_1__routes"] == graph["activation_bindings"]["layer_2__routes"]
     hidden = matrix((rows,width))
     cos,sin = bits(np.ones((rows,width//2))),bits(np.zeros((rows,width//2)))
@@ -74,6 +97,29 @@ def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
                             * fp32(weights["norm.weight"])))
     expected = fp32(bits(normalized.astype(np.float64) @ fp32(weights["lm_head.weight"]).T.astype(np.float64)))
     np.testing.assert_array_equal(view("logits",np.float32),expected)
+    full_cache = read_cache(view,layers)
+    prefill_dir,cached_dir = tmp_path/"prefix",tmp_path/"cached"
+    prefill_dir.mkdir()
+    cached_dir.mkdir()
+    graph = unlimited_ocr_prefill_logits_circuit(rows-1,*geometry,retain_kv=True)
+    fn,arena,view,_ = build(prefill_dir,graph,weights,rows-1,width,heads,dense_inner)
+    set_inputs(view,hidden[:-1],cos[:-1],sin[:-1])
+    assert fn(arena,len(arena)) == 0
+    cache = read_cache(view,layers)
+    for old,item in zip(cache[0]+cache[1],full_cache[0]+full_cache[1]):
+        np.testing.assert_array_equal(old,item[:-1])
+    assert not np.array_equal(cache[0][0],cache[0][-1])
+    graph = unlimited_ocr_cached_logits_circuit(rows-1,*geometry)
+    fn,arena,view,_ = build(cached_dir,graph,weights,1,width,heads,dense_inner)
+    cached_inputs(view,cache,hidden[-1:],cos[-1:],sin[-1:])
+    assert fn(arena,len(arena)) == 0
+    np.testing.assert_array_equal(view("logits",np.float32),expected)
+    decoded = read_cache(view,layers)
+    for new,item in zip(decoded[0]+decoded[1],full_cache[0]+full_cache[1]):
+        np.testing.assert_array_equal(new,item[-1:])
+    cached_inputs(view,(cache[1],cache[0]),hidden[-1:],cos[-1:],sin[-1:])
+    assert fn(arena,len(arena)) == 0
+    assert not np.array_equal(view("logits",np.float32),expected)
 
 
 def load_decoder(root):
@@ -142,7 +188,8 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
     layers = [layer(i) for i in range(12)]
     weights = {f"layers.{i}."+name: value for i,lw in enumerate(layers) for name,value in lw.items()}
     weights.update({"norm.weight": tensor("model.norm.weight"),"lm_head.weight": tensor("lm_head.weight")})
-    graph = unlimited_ocr_prefill_logits_circuit(rows)
+    check_cache = steps == 2
+    graph = unlimited_ocr_prefill_logits_circuit(rows,retain_kv=check_cache)
     print(f"compiling prefill: {rows} rows, text IDs {text_ids}",flush=True)
     fn,arena,view,_ = build(tmp_path,graph,weights,rows,1280,10,6848)
     positions = torch.arange(rows,dtype=torch.float32)
@@ -166,6 +213,8 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
 
     start = perf_counter()
     output = native_logits(rows_in[0])
+    if check_cache:
+        past = read_cache(view,12,origin=1)
     print(f"generated 12-layer prefill {perf_counter()-start:.3f}s",flush=True)
     norms = torch.from_numpy(weights["norm.weight"].copy()).view(torch.bfloat16)
     head = torch.from_numpy(weights["lm_head.weight"].copy()).view(torch.bfloat16)
@@ -207,3 +256,18 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
             tokens = generate(sequence,first,execute)
             reason = "eos" if tokens[-1] == 1 else "budget"
             print(f"{label} generated IDs {tokens}, stop={reason}, text={tokenizer.decode(tokens)!r}",flush=True)
+
+    if check_cache:
+        if native_id == 1:
+            raise AssertionError("receipt fixture ended before cached continuation")
+        recomputed = view("logits",np.float32).copy()
+        del fn,arena,view
+        folder = tmp_path/"cached"
+        folder.mkdir()
+        graph = unlimited_ocr_cached_logits_circuit(rows-1)
+        fn,arena,view,_ = build(folder,graph,weights,1,1280,10,6848)
+        cached_inputs(view,past,embedding[native_id:native_id+1],cos[-1:],sin[-1:])
+        begin = perf_counter()
+        assert fn(arena,len(arena)) == 0
+        print(f"generated cached token {perf_counter()-begin:.3f}s",flush=True)
+        np.testing.assert_array_equal(view("logits",np.float32),recomputed)
