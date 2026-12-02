@@ -43,6 +43,27 @@ def linear(name: str, source: str, output: str, input_width: int,
                        "linear_output_channels": output_width}}}
 
 
+
+def slice_bf16(name, source, total, offset, elements):
+    provider = "slice_bf16_checked"
+    return {"id": name, "op": provider, "kernel": provider, "returns_status": True,
+            "graph_slots": {"inputs": {"input": source}, "outputs": {"out": name}},
+            "params": {"S": total, "N": elements, "call_constants": {
+                "input_elements": total, "offset": offset, "elements": elements,
+            }}}
+
+
+def concat_bf16(name, left, right, left_elements, right_elements):
+    provider = "concat_features_bf16_checked"
+    total = left_elements + right_elements
+    return {"id": name, "op": provider, "kernel": provider, "returns_status": True,
+            "graph_slots": {"inputs": {"left": left, "right": right}, "outputs": {"out": name}},
+            "params": {"R": 1, "A": left_elements, "B": right_elements, "C": total, "call_constants": {
+                "rows": 1, "left_width": left_elements, "right_width": right_elements, "out_width": total,
+                "left_elements": left_elements, "right_elements": right_elements, "out_elements": total,
+            }}}
+
+
 def bind_runtime_scalars(op: dict, **bindings: str) -> None:
     op["consumes_runtime_lengths"] = sorted(set(bindings.values()))
     op["runtime_scalar_bindings"] = bindings
