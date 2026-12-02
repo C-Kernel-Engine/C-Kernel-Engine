@@ -13,7 +13,8 @@ from tests.test_v8_unlimited_ocr_dense_prefill import build as build_dense, chec
 from tests.test_v8_unlimited_ocr_routed_prefill import build as build_routed, oracle_moe, set_inputs
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.unlimited_ocr_decoder_v8 import (
-    prefill_logits_dtypes, unlimited_ocr_cached_logits_circuit, unlimited_ocr_prefill_logits_circuit,
+    prefill_logits_dtypes, ring_tail_layout, unlimited_ocr_cached_logits_circuit,
+    unlimited_ocr_prefill_logits_circuit, unlimited_ocr_ring_logits_circuit,
 )
 
 
@@ -46,6 +47,19 @@ def read_cache(view, layers, origin=0):
         return [view(name if i == 0 else f"layer_{i}__"+name,np.uint16)[origin:].copy()
                 for i in range(layers)]
     return collect("positioned_k"),collect("v")
+
+
+def ring_inputs(view, state, token, cosine, sine, prompt_rows, window, step):
+    cached_inputs(view,state,token,cosine,sine)
+    indices,visible,slot = ring_tail_layout(prompt_rows,window,step)
+    view("cache_indices",np.int32)[:] = indices
+    capacity = prompt_rows+window
+    view("ranges",np.int32)[:] = [[0,visible,capacity,capacity]]
+    return slot
+
+
+def pad_cache(state, window):
+    return tuple([np.pad(x,((0,window),(0,0))) for x in plane] for plane in state)
 
 
 def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
@@ -121,6 +135,32 @@ def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
     assert fn(arena,len(arena)) == 0
     assert not np.array_equal(view("logits",np.float32),expected)
 
+    prompt,window = rows-1,2
+    ring_dir = tmp_path/"ring"
+    ring_dir.mkdir()
+    graph = unlimited_ocr_ring_logits_circuit(prompt,window,width=width,heads=heads,
+        dense_inner=dense_inner,inner=inner,experts=experts,top_k=top_k,layers=layers,vocab=vocab)
+    fn,arena,view,_ = build(ring_dir,graph,weights,1,width,heads,dense_inner)
+    state = pad_cache(cache,window)
+    assert [ring_tail_layout(prompt,window,i)[2] for i in range(5)] == [2,3,2,3,2]
+    for step in range(5):
+        token = hidden[-1:] if step == 0 else matrix((1,width))
+        slot = ring_inputs(view,state,token,cos[-1:],sin[-1:],prompt,window,step)
+        assert fn(arena,len(arena)) == 0
+        if step == 0:
+            np.testing.assert_array_equal(view("logits",np.float32),expected)
+        for label,current,planes,initial in zip(("key","value"),read_cache(view,layers),state,cache):
+            for i, (fresh,plane,original) in enumerate(zip(current,planes,initial)):
+                plane[slot] = fresh[0]
+                buffer = ("moe_" if i else "")+"attention_"+label+"_ordered"
+                if i in (0,layers-1):
+                    np.testing.assert_array_equal(view(buffer,np.uint16),plane)
+                np.testing.assert_array_equal(plane[:prompt],original)
+    prior = view("logits",np.float32).copy()
+    view("cache_indices",np.int32)[-1] = prompt+window+1
+    assert fn(arena,len(arena)) != 0
+    np.testing.assert_array_equal(view("logits",np.float32),prior)
+
 
 def load_decoder(root):
     header = checked(root/"unlimited-ocr-sam-full"/"header.json",
@@ -182,14 +222,17 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
         rows_in = [np.concatenate((embedding[:1],data[name],embedding[text_ids]))
                    for name in ("cke","pytorch")]
     steps = int(os.getenv("CK_UNLIMITED_OCR_GREEDY_STEPS","1"))
+    ring_steps = int(os.getenv("CK_UNLIMITED_OCR_RING_STEPS","0"))
     if not 1 <= steps <= 12:
         raise ValueError("bounded greedy comparison supports 1 to 12 steps")
+    if not 0 <= ring_steps <= 160 or (ring_steps and steps != 1):
+        raise ValueError("ring comparison is a separate lane with at most 160 tokens")
     rows = len(rows_in[0])+steps-1
     layers = [layer(i) for i in range(12)]
     weights = {f"layers.{i}."+name: value for i,lw in enumerate(layers) for name,value in lw.items()}
     weights.update({"norm.weight": tensor("model.norm.weight"),"lm_head.weight": tensor("lm_head.weight")})
     check_cache = steps == 2
-    graph = unlimited_ocr_prefill_logits_circuit(rows,retain_kv=check_cache)
+    graph = unlimited_ocr_prefill_logits_circuit(rows,retain_kv=check_cache or bool(ring_steps))
     print(f"compiling prefill: {rows} rows, text IDs {text_ids}",flush=True)
     fn,arena,view,_ = build(tmp_path,graph,weights,rows,1280,10,6848)
     positions = torch.arange(rows,dtype=torch.float32)
@@ -215,22 +258,30 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
     output = native_logits(rows_in[0])
     if check_cache:
         past = read_cache(view,12,origin=1)
+    elif ring_steps:
+        past = pad_cache(read_cache(view,12),128)
     print(f"generated 12-layer prefill {perf_counter()-start:.3f}s",flush=True)
     norms = torch.from_numpy(weights["norm.weight"].copy()).view(torch.bfloat16)
     head = torch.from_numpy(weights["lm_head.weight"].copy()).view(torch.bfloat16)
     native_id = int(np.argmax(output))
-    def oracle_logits(input_bits):
+    def oracle_logits(input_bits, *, token_positions=None, state=None, ring=None):
         x = torch.from_numpy(input_bits).view(torch.bfloat16)
+        token_positions = positions[:len(input_bits)] if token_positions is None else token_positions
         with torch.inference_mode():
             for i,lw in enumerate(layers):
-                x,*_ = oracle_block(torch,x,lw,positions[:len(input_bits)],
-                                    ffn=(lambda x: oracle_moe(torch,x,lw)[0]) if i else None)
+                x,*_ = oracle_block(torch,x,lw,token_positions,
+                                    ffn=(lambda x: oracle_moe(torch,x,lw)[0]) if i else None,
+                                    cache=state[i] if state is not None else None,ring=ring)
             y = x[-1:].float()
             y = (y*torch.rsqrt(y.square().mean(-1,keepdim=True)+1e-6)).bfloat16()*norms
             return torch.nn.functional.linear(y,head).float().numpy()
 
+    torch_cache = [[] for _ in layers] if ring_steps else None
     for label,input_bits in zip(("shared","independent"),rows_in):
-        logits = oracle_logits(input_bits)
+        begin = perf_counter()
+        logits = oracle_logits(input_bits,state=torch_cache if label == "independent" else None)
+        if label == "independent" and ring_steps:
+            print(f"PyTorch independent 12-layer prefill {perf_counter()-begin:.3f}s",flush=True)
         delta = output.astype(np.float64)-logits
         reference = int(np.argmax(logits))
         margin = np.diff(np.partition(logits.ravel(),-2)[-2:])[0]
@@ -271,3 +322,41 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
         assert fn(arena,len(arena)) == 0
         print(f"generated cached token {perf_counter()-begin:.3f}s",flush=True)
         np.testing.assert_array_equal(view("logits",np.float32),recomputed)
+
+    if ring_steps:
+        del fn,arena,view
+        folder = tmp_path/"ring"
+        folder.mkdir()
+        graph = unlimited_ocr_ring_logits_circuit(rows)
+        fn,arena,view,_ = build(folder,graph,weights,1,1280,10,6848)
+        decode_positions = torch.arange(rows,rows+ring_steps,dtype=torch.float32)
+        phase = decode_positions[:,None]*torch.pow(10000.0,-torch.arange(0,128,2,dtype=torch.float32)/128)[None,:]
+        dc,ds = (x.bfloat16().view(torch.uint16).numpy() for x in (phase.cos(),phase.sin()))
+
+        def native_step(token,step):
+            slot = ring_inputs(view,past,token,dc[step:step+1],ds[step:step+1],rows,128,step)
+            assert fn(arena,len(arena)) == 0
+            for current,planes in zip(read_cache(view,12),past):
+                for fresh,plane in zip(current,planes):
+                    plane[slot] = fresh[0]
+            return view("logits",np.float32).copy()
+
+        def oracle_step(token,step):
+            return oracle_logits(token,token_positions=decode_positions[step:step+1],
+                                 state=torch_cache,ring=(rows,128,step))
+
+        results = []
+        for label,first,execute in (("CKE",output,native_step),("PyTorch",logits,oracle_step)):
+            begin = perf_counter()
+            tokens = [int(np.argmax(first))]
+            while len(tokens) < ring_steps and tokens[-1] != 1:
+                token = embedding[tokens[-1]:tokens[-1]+1].copy()
+                tokens.append(int(np.argmax(execute(token,len(tokens)-1))))
+            seconds = perf_counter()-begin
+            stop = "eos" if tokens[-1] == 1 else "budget"
+            print(f"{label} ring: {seconds:.3f}s for {len(tokens)-1} continuations, "
+                  f"stop={stop}, IDs={tokens}, text={tokenizer.decode(tokens)!r}",flush=True)
+            results.append(tokens)
+        divergence = next((i for i,(a,b) in enumerate(zip(*results)) if a != b),
+                          min(map(len,results)) if len(results[0]) != len(results[1]) else None)
+        print(f"first free-running token divergence (zero-based): {divergence}",flush=True)

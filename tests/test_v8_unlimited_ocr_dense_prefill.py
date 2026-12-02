@@ -79,7 +79,7 @@ def released_weights(root):
     return result
 
 
-def oracle_block(torch, hidden, weights, positions, *, ffn=None):
+def oracle_block(torch, hidden, weights, positions, *, ffn=None, cache=None, ring=None):
     # Source: publisher DeepseekV2DecoderLayer and SlidingWindowLlamaAttention.
     def bf(value):
         return torch.from_numpy(value).view(torch.bfloat16)
@@ -101,9 +101,24 @@ def oracle_block(torch, hidden, weights, positions, *, ffn=None):
     x = norm(hidden,"input_layernorm")
     q,k,v = (project(x,"self_attn."+role+"_proj").reshape(-1,10,128).transpose(0,1)
              for role in ("q","k","v"))
-    scores = (rotate(q) @ rotate(k).transpose(-2,-1))/128**0.5
-    causal = torch.ones(scores.shape[-2:],dtype=torch.bool).tril()
-    probs = torch.softmax(scores.masked_fill(~causal,-torch.inf),dim=-1,dtype=torch.float32).bfloat16()
+    q,k = rotate(q),rotate(k)
+    if cache is not None:
+        if cache:
+            prompt,window,step = ring
+            old_k,old_v = cache
+            if step < window:
+                k,v = torch.cat((old_k,k),dim=1),torch.cat((old_v,v),dim=1)
+            else:
+                slot = prompt + (step % window)
+                old_k[:,slot:slot+1] = k
+                old_v[:,slot:slot+1] = v
+                k,v = old_k,old_v
+        cache[:] = [k,v]
+    scores = (q @ k.transpose(-2,-1))/128**0.5
+    if q.shape[1] != 1:
+        causal = torch.ones(scores.shape[-2:],dtype=torch.bool).tril()
+        scores = scores.masked_fill(~causal,-torch.inf)
+    probs = torch.softmax(scores,dim=-1,dtype=torch.float32).bfloat16()
     context = (probs @ v).transpose(0,1).reshape(-1,1280)
     residual = hidden+project(context,"self_attn.o_proj")
     x = norm(residual,"post_attention_layernorm")
