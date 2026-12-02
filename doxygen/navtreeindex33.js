@@ -1,5 +1,8 @@
 var NAVTREEINDEX33 =
 {
+"vision__kernels_8c.html#a3ffa58aab7da5c6e77096ad19385329a":[2,0,1,1,195,9],
+"vision__kernels_8c.html#a4a280c920122a804828475fb09571052":[2,0,1,1,195,15],
+"vision__kernels_8c.html#a582a57a33df53c96cb5fa07a62d135bc":[2,0,1,1,195,16],
 "vision__kernels_8c.html#a6414bc6af9c28e7baf31b434073e794f":[2,0,1,1,195,5],
 "vision__kernels_8c.html#a6933897ffa7aa6a48b03e6bd01087ae0":[2,0,1,1,195,20],
 "vision__kernels_8c.html#a86aec042bcceb0bd8955f0daf0d986c4":[2,0,1,1,195,7],

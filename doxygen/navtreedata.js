@@ -73,18 +73,18 @@ var NAVTREEINDEX =
 "logit__kernels_8c.html#af663e5281c62cbfa52c770bad37dc7f4",
 "prefill__fused__gemm_8c.html#a153e9de294cb072631d85f152c121785",
 "rmsnorm__qkv_8c.html#a4db47e25b31ee405e47bd65bbfb04d64",
-"show__config_8c.html#ae2a6ad58442a4e6de7cdfa4aeea1ec02",
-"structCKKokoroShapeV8.html#a3dd5f3215bcf6411a5a191d29bf574f3",
-"structCKLayerOffsets.html#a4394bd2a46480cc9ad149128ba576354",
-"structCKSessionConfigV8.html#a3d268d1c0eab19b12b50b88bd225c8e5",
-"structPCIeDevice.html",
-"structck__diffusion__block__request.html#a781fea21b3e3709c2154444564ea4d1e",
-"tokenizer_8c.html#a7fdb1ba96f3c7f89cc513a699b9d736d",
-"true__bpe_8h.html#ac33d61fabbeba23ba208eec1f7a14cb2",
-"v6_85_2test__generated_2int8__q4k__test_8c.html#a51778090a9920f0a739041e9dc0ca9fc",
-"v6_86_2generated_2ck-kernel-inference_8h.html#a6137369801b4f80d3257c398a9601be9",
-"v6_86_2test__generated_2int8__q4k__test_8c.html#ae83bb643d8c0d7ee497b9760e56e6578",
-"vision__kernels_8c.html#a6414bc6af9c28e7baf31b434073e794f"
+"show__config_8c.html#acfbc006ea433ad708fdee3e82996e721",
+"structCKKokoroShapeLimitsV8.html#af0eeae53e41136625a7fc67a21a7acf7",
+"structCKLayerOffsets.html#a207b51ce0a5d8afb92fbb3f810ca4574",
+"structCKSectionConfig.html#aeb21ad93633c6b7fba562f4882706e22",
+"structNetworkTopology.html#a7a5a3efd266abd1e16b70d230996ff2a",
+"structck__diffusion__block__request.html#a08162c9bbad9109e66470a2afcd1bb8f",
+"tokenizer_8c.html#a67319d1870a3020397c7c458d577f8ec",
+"true__bpe_8h.html#aad53eaecf0a0944b0b9c62652972a758",
+"v6_85_2test__generated_2int8__q4k__test_8c.html#a3ccffdacf50ebbd982fff268651a2c0e",
+"v6_86_2generated_2ck-kernel-inference_8h.html#a5c2177d7c16a2388e636db83b2e1e216",
+"v6_86_2test__generated_2int8__q4k__test_8c.html#ad6b9507a08b19cc75f96fad91006c0ed",
+"vision__kernels_8c.html#a3ffa58aab7da5c6e77096ad19385329a"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';
