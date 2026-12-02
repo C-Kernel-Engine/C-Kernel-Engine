@@ -1177,5 +1177,75 @@ to a directory containing these inclusive byte ranges from
 <p>The test verifies the SHA-256 hashes before loading them. No model
 inference or OCR text was generated for this bridge-only comparison.</p>
 
+<section id="unlimited-ocr-receipt-cpu">
+<h2>Unlimited-OCR receipt CPU performance</h2>
+<p>On December 2, 2026, the pinned Baidu Unlimited-OCR BF16 revision
+<code>8249d20b2822a7d8a4c22c8d8c9069b5ac36bda3</code> ran a public synthetic
+receipt on eight physical P-cores of an Intel i7-14700T. Both backends
+used the same affinity, without SMT siblings or E-cores. The reference
+is the explicit PyTorch CPU replay in the test, not a hosted service.</p>
+<h3>Decoder acceptance</h3>
+<p>The prompt has 279 rows, including 273 visual rows. Each backend receives
+the prefix from its own image pipeline. Timing includes prefill and cached
+greedy generation to EOS, excluding vision, compilation and weight loading.</p>
+<div class="vision-status-table-wrap">
+<table class="vision-status-table">
+<thead><tr><th>Build</th><th>CKE prefill / decode (s)</th><th>PyTorch prefill / decode (s)</th><th>Total ratio</th></tr></thead>
+<tbody>
+<tr><td>Control <code>44ca44b91</code></td><td>4.704 / 7.513</td><td>2.403 / 3.619</td><td>2.029x</td></tr>
+<tr><td>Combined 1</td><td>2.501 / 5.827</td><td>2.361 / 3.580</td><td>1.402x</td></tr>
+<tr><td>Combined 2</td><td>2.486 / 5.991</td><td>2.364 / 3.487</td><td>1.449x</td></tr>
+<tr><td>Combined 3</td><td>2.492 / 5.808</td><td>2.371 / 3.489</td><td>1.416x</td></tr>
+</tbody>
+</table>
+</div>
+<p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1379">combined build</a>
+fuses single-row BF16 load validation, reuses bounded weight panels across
+multiple rows, and vectorizes range attention without changing accumulation
+order. All three runs preserved the 138 control CKE token IDs, including EOS,
+and recovered all eight annotated receipt fields. CKE and PyTorch differ on
+two layout-coordinate tokens; this is not bitwise cross-runtime parity.</p>
+<p>A separate cycle profile attributed 79.7% of sampled prefill cycles to the
+bounded projection panel and 83.0% of sampled decode cycles to the paired
+single-row projection. Worker code and range attention accounted for 7.6%
+and 3.4% of sampled decode cycles. These are not elapsed-time shares.</p>
+
+<h3>Fresh image diagnostic</h3>
+<p>Each runtime independently regenerated its prefix from the public receipt,
+matching its retained prefix byte-for-byte. Both decoders consumed the fresh
+outputs, reached EOS and passed all eight fields. The independent prefixes
+differed across runtimes by 0.0546875 maximum absolute error and 0.00250341 RMSE.</p>
+<div class="vision-status-table-wrap">
+<table class="vision-status-table">
+<thead><tr><th>Stage</th><th>CKE (s)</th><th>PyTorch (s)</th></tr></thead>
+<tbody>
+<tr><td>SAM</td><td>20.799</td><td>31.989</td></tr>
+<tr><td>CLIP</td><td>4.967</td><td>1.021</td></tr>
+<tr><td>Bridge</td><td>0.013</td><td>0.009</td></tr>
+<tr><td>Decoder prefill</td><td>2.510</td><td>2.365</td></tr>
+<tr><td>Cached generation to EOS</td><td>5.866</td><td>3.482</td></tr>
+<tr><td>Sum of measured stages</td><td>34.155</td><td>38.866</td></tr>
+</tbody>
+</table>
+</div>
+<p>This is one image and a sum of separately timed stages, not a warm
+request-latency measurement. It excludes image decoding and resize, compilation,
+weight loading and transitions between stages. Multipage, live HTTP and harness
+execution were not tested. The remaining gates are tracked in
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/1319">#1319</a>.</p>
+
+<h3>Reproduce the decoder</h3>
+<p>Set the fixture directory to the pinned checkpoint slices, tokenizer and
+independent-prefix archive. The test verifies their hashes. Adapt the affinity
+list to one logical CPU per physical P-core on the test host. The full-budget
+test requires the control CKE IDs, EOS from both backends and the annotated
+merchant, date and label-to-price pairs. The timing target is not imposed on
+portable CI.</p>
+<pre><code>CK_UNLIMITED_OCR_FULL_DECODER_FIXTURES=/path/to/fixtures CK_UNLIMITED_OCR_RING_STEPS=160 \
+  CK_NUM_THREADS=8 CK_THREADPOOL_CAPACITY=8 OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 \
+  OPENBLAS_NUM_THREADS=1 taskset -c 0,2,4,6,8,10,12,14 \
+  python -m pytest -qs tests/test_v8_unlimited_ocr_prefill_logits.py::test_pinned_receipt_full_prefill_logits</code></pre>
+</section>
+
 <h2>Next acceptance gate</h2>
 <p class="vision-status-next">For Gemma4, freeze the already compared visual prefix and forced tokens. Replay the first differing decoder operation on identical operands, distinguishing the first observed attention-output mismatch from a proven local cause. After a justified fix, rerun shared-prefix logits, independent-prefix logits, and scored image answers separately. Keep <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/851">the tracking issue</a> open until one exact artifact completes the image-to-answer and live-serving gates.</p>
