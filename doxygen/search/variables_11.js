@@ -21,7 +21,7 @@ var searchData=
   ['seed_18',['seed',['../structck__diffusion__seeded__request.html#a566762f17e873f0377ebb90caadaa152',1,'ck_diffusion_seeded_request::seed'],['../structck__guided__flow__request.html#adfad9a036c06d4219a203ebaa44f08e3',1,'ck_guided_flow_request::seed']]],
   ['self_5fcondition_19',['self_condition',['../structck__diffusion__step__bindings.html#aed05355f02ad5a4b0cad4ea212efb6be',1,'ck_diffusion_step_bindings']]],
   ['sequence_5fhandle_20',['sequence_handle',['../structCKModelBatchDecodeRowV8.html#ac7300e4f968b26b20eca6fea82159036',1,'CKModelBatchDecodeRowV8']]],
-  ['sgemm_21',['sgemm',['../structCKMathBackend.html#a7e59ba4baa9c776241287338a219d9c4',1,'CKMathBackend::sgemm'],['../deltanet__chunked__bf16_8c.html#a59b67675e048b6e93272bb4328efbf66',1,'sgemm:&#160;deltanet_chunked_bf16.c']]],
+  ['sgemm_21',['sgemm',['../structCKMathBackend.html#a7e59ba4baa9c776241287338a219d9c4',1,'CKMathBackend::sgemm'],['../deltanet__chunked__bf16_8c.html#a59b67675e048b6e93272bb4328efbf66',1,'sgemm:&#160;deltanet_chunked_bf16.c'],['../linear__rows__sgemm__checked_8c.html#a59b67675e048b6e93272bb4328efbf66',1,'sgemm:&#160;linear_rows_sgemm_checked.c']]],
   ['shape_22',['shape',['../structCKIRV2Buffer.html#a22f159608ef2fbcdfdd84704ae3f5da4',1,'CKIRV2Buffer::shape'],['../structCKBufferSpec.html#ae34b00c892e6e3ffd7928a0a31924b59',1,'CKBufferSpec::shape']]],
   ['shared_5fby_5fcores_23',['shared_by_cores',['../structCacheInfo.html#aefdbeadd9d601084c823c530a35e4e5c',1,'CacheInfo']]],
   ['shared_5fscratch_24',['shared_scratch',['../structCKModel.html#a23c5fb291d06cc7cbe7aa8bc2a07b06b',1,'CKModel']]],

@@ -1,5 +1,6 @@
 var NAVTREEINDEX17 =
 {
+"gemm__kernels__q8__0__q8__0__contract_8c.html#a4f11509e1e7b5d11992dd9328cff17f1":[2,0,1,1,103,32],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#a595718e96f38197e8074a12c2acff678":[2,0,1,1,103,18],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#a6296f3866d58b42e143aaf21e2509c8f":[2,0,1,1,103,11],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#a649f14915e2a415290e0f0f053c15f8e":[2,0,1,1,103,22],
@@ -157,10 +158,11 @@ var NAVTREEINDEX17 =
 "globals_eval_g.html":[2,1,5,4],
 "globals_eval_h.html":[2,1,5,5],
 "globals_eval_m.html":[2,1,5,6],
-"globals_eval_q.html":[2,1,5,7],
-"globals_eval_r.html":[2,1,5,8],
-"globals_eval_s.html":[2,1,5,9],
-"globals_eval_t.html":[2,1,5,10],
+"globals_eval_p.html":[2,1,5,7],
+"globals_eval_q.html":[2,1,5,8],
+"globals_eval_r.html":[2,1,5,9],
+"globals_eval_s.html":[2,1,5,10],
+"globals_eval_t.html":[2,1,5,11],
 "globals_f.html":[2,1,0,6],
 "globals_func.html":[2,1,1],
 "globals_func.html":[2,1,1,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX17 =
 "grouped__cross__entropy_8c.html":[2,0,1,1,111],
 "grouped__cross__entropy_8c.html#a48163d090223ebf153ff61d31820c2e8":[2,0,1,1,111,0],
 "grouped__cross__entropy_8c.html#a74328015a807674412b593aec9f33d8f":[2,0,1,1,111,1],
-"grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7":[2,0,1,1,111,2],
-"grouped__cross__entropy_8c_source.html":[2,0,1,1,111],
-"grouped__weighted__rows_8c.html":[2,0,1,1,112]
+"grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7":[2,0,1,1,111,2]
 };

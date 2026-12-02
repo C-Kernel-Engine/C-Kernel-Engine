@@ -129,6 +129,7 @@ $(function(){initNavTree('layernorm__rows__checked_8c.html','',''); });
 <div class="textblock"><code>#include &quot;<a class="el" href="ckernel__normalization__checked_8h_source.html">ckernel_normalization_checked.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="checked__float__buffer_8h_source.html">checked_float_buffer.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="checked__parallel_8h_source.html">checked_parallel.h</a>&quot;</code><br />
 <code>#include &lt;limits.h&gt;</code><br />
 <code>#include &lt;string.h&gt;</code><br />
 </div>
@@ -136,10 +137,105 @@ $(function(){initNavTree('layernorm__rows__checked_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a84ba6af6c0ed2c16a3324b5dcba5b090" id="r_a84ba6af6c0ed2c16a3324b5dcba5b090"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84ba6af6c0ed2c16a3324b5dcba5b090">ck_layernorm_rows_pool_f32</a> (const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels, float epsilon)</td></tr>
 <tr class="memitem:a23b2efa3c66802b08faf84629277c722" id="r_a23b2efa3c66802b08faf84629277c722"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a23b2efa3c66802b08faf84629277c722">layernorm_rows_checked_f32</a> (const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels, float epsilon)</td></tr>
 <tr class="memitem:ada75ccba3f692924bba36d5aca4f73b9" id="r_ada75ccba3f692924bba36d5aca4f73b9"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ada75ccba3f692924bba36d5aca4f73b9">layernorm_rows_checked_workspace</a> (size_t rows, size_t channels, size_t *elements)</td></tr>
+<tr class="memitem:ac8a9bdd794b55b9b300d159eeed6e7fc" id="r_ac8a9bdd794b55b9b300d159eeed6e7fc"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac8a9bdd794b55b9b300d159eeed6e7fc">norm_impl</a> (const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels, float epsilon, int pool)</td></tr>
+<tr class="memitem:a84d9f29b87b245f927ee3ed5f6082113" id="r_a84d9f29b87b245f927ee3ed5f6082113"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84d9f29b87b245f927ee3ed5f6082113">normalize_range</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a84ba6af6c0ed2c16a3324b5dcba5b090" name="a84ba6af6c0ed2c16a3324b5dcba5b090"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84ba6af6c0ed2c16a3324b5dcba5b090">&#9670;&#160;</a></span>ck_layernorm_rows_pool_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_layernorm_rows_pool_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>gamma</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>gamma_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>beta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>beta_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scratch</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>scratch_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00072">72</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   76</span>{ <span class="keywordflow">return</span> <a class="code hl_function" href="#ac8a9bdd794b55b9b300d159eeed6e7fc">norm_impl</a>(input,input_elements,input_stride,gamma,gamma_elements,beta,beta_elements,output,output_elements,output_stride,scratch,scratch_elements,rows,channels,epsilon,1); }</div>
+<div class="ttc" id="alayernorm__rows__checked_8c_html_ac8a9bdd794b55b9b300d159eeed6e7fc"><div class="ttname"><a href="#ac8a9bdd794b55b9b300d159eeed6e7fc">norm_impl</a></div><div class="ttdeci">static int norm_impl(const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels, float epsilon, int pool)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__rows__checked_8c_source.html#l00031">layernorm_rows_checked.c:31</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="layernorm__rows__checked_8c_source.html#l00031">norm_impl()</a>.</p>
+
+</div>
+</div>
 <a id="a23b2efa3c66802b08faf84629277c722" name="a23b2efa3c66802b08faf84629277c722"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a23b2efa3c66802b08faf84629277c722">&#9670;&#160;</a></span>layernorm_rows_checked_f32()</h2>
 
@@ -224,47 +320,10 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00016">16</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   19</span>                                                                                          {</div>
-<div class="line"><span class="lineno">   20</span>    <span class="keywordtype">size_t</span> ni, no, ns;</div>
-<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#ada75ccba3f692924bba36d5aca4f73b9">layernorm_rows_checked_workspace</a>(rows, channels, &amp;ns) ||</div>
-<div class="line"><span class="lineno">   22</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, channels, input_stride, &amp;ni) ||</div>
-<div class="line"><span class="lineno">   23</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, channels, output_stride, &amp;no) ||</div>
-<div class="line"><span class="lineno">   24</span>        input_elements &lt; ni || output_elements &lt; no || gamma_elements &lt; channels ||</div>
-<div class="line"><span class="lineno">   25</span>        beta_elements &lt; channels || scratch_elements &lt; ns) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   26</span>    <span class="keywordflow">if</span> (!isfinite(epsilon) || epsilon &lt;= 0 || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, ni) ||</div>
-<div class="line"><span class="lineno">   27</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, no) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(gamma, channels) ||</div>
-<div class="line"><span class="lineno">   28</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(beta, channels) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scratch, ns)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   29</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, input, ni) ||</div>
-<div class="line"><span class="lineno">   30</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, gamma, channels) ||</div>
-<div class="line"><span class="lineno">   31</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, beta, channels) ||</div>
-<div class="line"><span class="lineno">   32</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, scratch, ns) ||</div>
-<div class="line"><span class="lineno">   33</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(scratch, ns, input, ni) ||</div>
-<div class="line"><span class="lineno">   34</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(scratch, ns, gamma, channels) ||</div>
-<div class="line"><span class="lineno">   35</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(scratch, ns, beta, channels)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(gamma, channels) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(beta, channels)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   37</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
-<div class="line"><span class="lineno">   38</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input + r * input_stride, channels)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   39</span>    <span class="keywordtype">float</span> *means = scratch + rows * channels;</div>
-<div class="line"><span class="lineno">   40</span>    <span class="keywordtype">float</span> *rstd = means + rows;</div>
-<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
-<div class="line"><span class="lineno">   42</span>        <a class="code hl_function" href="ckernel__normalization__checked_8h.html#aa8be856b00a74c14fa4eae04a63fd77b">ck_layernorm_row_fixed_chunk4_f32</a>(input + r * input_stride, gamma, beta,</div>
-<div class="line"><span class="lineno">   43</span>            scratch + r * channels, means + r, rstd + r, (<span class="keywordtype">int</span>)channels, epsilon);</div>
-<div class="line"><span class="lineno">   44</span>        <span class="keywordflow">if</span> (!isfinite(means[r]) || !isfinite(rstd[r]) ||</div>
-<div class="line"><span class="lineno">   45</span>            !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(scratch + r * channels, channels)) <span class="keywordflow">return</span> -4;</div>
-<div class="line"><span class="lineno">   46</span>    }</div>
-<div class="line"><span class="lineno">   47</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
-<div class="line"><span class="lineno">   48</span>        memcpy(output + r * output_stride, scratch + r * channels, channels * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">   49</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   50</span>}</div>
-<div class="ttc" id="achecked__float__buffer_8h_html_a1b266161b71bde9ca8d45c2fb5ac889a"><div class="ttname"><a href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a></div><div class="ttdeci">static int ck_checked_finite(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00019">checked_float_buffer.h:19</a></div></div>
-<div class="ttc" id="achecked__float__buffer_8h_html_a80fa111d42598d70e6c6728193a1f8dc"><div class="ttname"><a href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a></div><div class="ttdeci">static int ck_checked_span(size_t rows, size_t width, size_t stride, size_t *span)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00006">checked_float_buffer.h:6</a></div></div>
-<div class="ttc" id="achecked__float__buffer_8h_html_ada07e31487d86edb37408386003ac841"><div class="ttname"><a href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a></div><div class="ttdeci">static int ck_checked_region(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00011">checked_float_buffer.h:11</a></div></div>
-<div class="ttc" id="achecked__float__buffer_8h_html_af87b7012571dc9a40b8e31c52e773abe"><div class="ttname"><a href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a></div><div class="ttdeci">static int ck_checked_overlap(const float *a, size_t na, const float *b, size_t nb)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00015">checked_float_buffer.h:15</a></div></div>
-<div class="ttc" id="ackernel__normalization__checked_8h_html_aa8be856b00a74c14fa4eae04a63fd77b"><div class="ttname"><a href="ckernel__normalization__checked_8h.html#aa8be856b00a74c14fa4eae04a63fd77b">ck_layernorm_row_fixed_chunk4_f32</a></div><div class="ttdeci">void ck_layernorm_row_fixed_chunk4_f32(const float *input, const float *gamma, const float *beta, float *output, float *mean, float *rstd, int channels, float epsilon)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00801">layernorm_kernels.c:801</a></div></div>
-<div class="ttc" id="alayernorm__rows__checked_8c_html_ada75ccba3f692924bba36d5aca4f73b9"><div class="ttname"><a href="#ada75ccba3f692924bba36d5aca4f73b9">layernorm_rows_checked_workspace</a></div><div class="ttdeci">int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__rows__checked_8c_source.html#l00007">layernorm_rows_checked.c:7</a></div></div>
+<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00066">66</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   70</span>{ <span class="keywordflow">return</span> <a class="code hl_function" href="#ac8a9bdd794b55b9b300d159eeed6e7fc">norm_impl</a>(input,input_elements,input_stride,gamma,gamma_elements,beta,beta_elements,output,output_elements,output_stride,scratch,scratch_elements,rows,channels,epsilon,0); }</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00801">ck_layernorm_row_fixed_chunk4_f32()</a>, and <a class="el" href="layernorm__rows__checked_8c_source.html#l00007">layernorm_rows_checked_workspace()</a>.</p>
+<p class="reference">References <a class="el" href="layernorm__rows__checked_8c_source.html#l00031">norm_impl()</a>.</p>
 
 </div>
 </div>
@@ -292,17 +351,208 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00007">7</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">    7</span>                                                                                     {</div>
-<div class="line"><span class="lineno">    8</span>    <span class="comment">/* Keep the legacy provider&#39;s signed loop indices below addition overflow. */</span></div>
-<div class="line"><span class="lineno">    9</span>    <span class="keywordflow">if</span> (!elements || !rows || !channels || channels &gt; (<span class="keywordtype">size_t</span>)INT_MAX - 8 ||</div>
-<div class="line"><span class="lineno">   10</span>        channels &gt; SIZE_MAX - 2 || rows &gt; SIZE_MAX / (channels + 2) ||</div>
-<div class="line"><span class="lineno">   11</span>        rows * (channels + 2) &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>)) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   12</span>    *elements = rows * (channels + 2);</div>
-<div class="line"><span class="lineno">   13</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   14</span>}</div>
+<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00008">8</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">    8</span>                                                                                     {</div>
+<div class="line"><span class="lineno">    9</span>    <span class="comment">/* Keep the legacy provider&#39;s signed loop indices below addition overflow. */</span></div>
+<div class="line"><span class="lineno">   10</span>    <span class="keywordflow">if</span> (!elements || !rows || !channels || channels &gt; (<span class="keywordtype">size_t</span>)INT_MAX - 8 ||</div>
+<div class="line"><span class="lineno">   11</span>        channels &gt; SIZE_MAX - 2 || rows &gt; SIZE_MAX / (channels + 2) ||</div>
+<div class="line"><span class="lineno">   12</span>        rows * (channels + 2) &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>)) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">   13</span>    *elements = rows * (channels + 2);</div>
+<div class="line"><span class="lineno">   14</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   15</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="layernorm__rows__checked_8c_source.html#l00016">layernorm_rows_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="layernorm__rows__checked_8c_source.html#l00031">norm_impl()</a>.</p>
+
+</div>
+</div>
+<a id="ac8a9bdd794b55b9b300d159eeed6e7fc" name="ac8a9bdd794b55b9b300d159eeed6e7fc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac8a9bdd794b55b9b300d159eeed6e7fc">&#9670;&#160;</a></span>norm_impl()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int norm_impl </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>gamma</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>gamma_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>beta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>beta_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scratch</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>scratch_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>epsilon</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>pool</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00031">31</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   34</span>                                                                                                    {</div>
+<div class="line"><span class="lineno">   35</span>    <span class="keywordtype">size_t</span> ni, no, ns;</div>
+<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#ada75ccba3f692924bba36d5aca4f73b9">layernorm_rows_checked_workspace</a>(rows, channels, &amp;ns) ||</div>
+<div class="line"><span class="lineno">   37</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, channels, input_stride, &amp;ni) ||</div>
+<div class="line"><span class="lineno">   38</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, channels, output_stride, &amp;no) ||</div>
+<div class="line"><span class="lineno">   39</span>        input_elements &lt; ni || output_elements &lt; no || gamma_elements &lt; channels ||</div>
+<div class="line"><span class="lineno">   40</span>        beta_elements &lt; channels || scratch_elements &lt; ns) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">if</span> (!isfinite(epsilon) || epsilon &lt;= 0 || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, ni) ||</div>
+<div class="line"><span class="lineno">   42</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, no) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(gamma, channels) ||</div>
+<div class="line"><span class="lineno">   43</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(beta, channels) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(scratch, ns)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   44</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, input, ni) ||</div>
+<div class="line"><span class="lineno">   45</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, gamma, channels) ||</div>
+<div class="line"><span class="lineno">   46</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, beta, channels) ||</div>
+<div class="line"><span class="lineno">   47</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(output, no, scratch, ns) ||</div>
+<div class="line"><span class="lineno">   48</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(scratch, ns, input, ni) ||</div>
+<div class="line"><span class="lineno">   49</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(scratch, ns, gamma, channels) ||</div>
+<div class="line"><span class="lineno">   50</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(scratch, ns, beta, channels)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   51</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(gamma, channels) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(beta, channels)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">   52</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">   53</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(input + r * input_stride, channels)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">   54</span>    <span class="keywordtype">float</span> *means = scratch + rows * channels;</div>
+<div class="line"><span class="lineno">   55</span>    <span class="keywordtype">float</span> *rstd = means + rows;</div>
+<div class="line"><span class="lineno">   56</span>    <span class="keyword">struct </span>norm_rows work = {input,gamma,beta,scratch,means,rstd,input_stride,channels,epsilon};</div>
+<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">if</span> (pool) <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(rows,8,<a class="code hl_function" href="#a84d9f29b87b245f927ee3ed5f6082113">normalize_range</a>,&amp;work);</div>
+<div class="line"><span class="lineno">   58</span>    <span class="keywordflow">else</span> <a class="code hl_function" href="#a84d9f29b87b245f927ee3ed5f6082113">normalize_range</a>(0,rows,&amp;work);</div>
+<div class="line"><span class="lineno">   59</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(means,rows) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(rstd,rows) ||</div>
+<div class="line"><span class="lineno">   60</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(scratch,rows*channels)) <span class="keywordflow">return</span> -4;</div>
+<div class="line"><span class="lineno">   61</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">   62</span>        memcpy(output + r * output_stride, scratch + r * channels, channels * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">   63</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   64</span>}</div>
+<div class="ttc" id="achecked__float__buffer_8h_html_a80fa111d42598d70e6c6728193a1f8dc"><div class="ttname"><a href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a></div><div class="ttdeci">static int ck_checked_span(size_t rows, size_t width, size_t stride, size_t *span)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00006">checked_float_buffer.h:6</a></div></div>
+<div class="ttc" id="achecked__float__buffer_8h_html_a9df750ac6d8d61d19b2cddf78504172b"><div class="ttname"><a href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a></div><div class="ttdeci">static int ck_checked_finite_bulk(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00023">checked_float_buffer.h:23</a></div></div>
+<div class="ttc" id="achecked__float__buffer_8h_html_ada07e31487d86edb37408386003ac841"><div class="ttname"><a href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a></div><div class="ttdeci">static int ck_checked_region(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00011">checked_float_buffer.h:11</a></div></div>
+<div class="ttc" id="achecked__float__buffer_8h_html_af87b7012571dc9a40b8e31c52e773abe"><div class="ttname"><a href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a></div><div class="ttdeci">static int ck_checked_overlap(const float *a, size_t na, const float *b, size_t nb)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00015">checked_float_buffer.h:15</a></div></div>
+<div class="ttc" id="achecked__parallel_8h_html_a7081faaa75564b9eb08d0e433cd84f9b"><div class="ttname"><a href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a></div><div class="ttdeci">static void ck_checked_parallel_for(size_t count, int grain, ck_checked_range_fn fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="checked__parallel_8h_source.html#l00024">checked_parallel.h:24</a></div></div>
+<div class="ttc" id="alayernorm__rows__checked_8c_html_a84d9f29b87b245f927ee3ed5f6082113"><div class="ttname"><a href="#a84d9f29b87b245f927ee3ed5f6082113">normalize_range</a></div><div class="ttdeci">static void normalize_range(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__rows__checked_8c_source.html#l00023">layernorm_rows_checked.c:23</a></div></div>
+<div class="ttc" id="alayernorm__rows__checked_8c_html_ada75ccba3f692924bba36d5aca4f73b9"><div class="ttname"><a href="#ada75ccba3f692924bba36d5aca4f73b9">layernorm_rows_checked_workspace</a></div><div class="ttdeci">int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__rows__checked_8c_source.html#l00008">layernorm_rows_checked.c:8</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00023">ck_checked_finite_bulk()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="layernorm__rows__checked_8c_source.html#l00008">layernorm_rows_checked_workspace()</a>, and <a class="el" href="layernorm__rows__checked_8c_source.html#l00023">normalize_range()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="layernorm__rows__checked_8c_source.html#l00072">ck_layernorm_rows_pool_f32()</a>, and <a class="el" href="layernorm__rows__checked_8c_source.html#l00066">layernorm_rows_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="a84d9f29b87b245f927ee3ed5f6082113" name="a84d9f29b87b245f927ee3ed5f6082113"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84d9f29b87b245f927ee3ed5f6082113">&#9670;&#160;</a></span>normalize_range()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void normalize_range </td>
+          <td>(</td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>begin</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>end</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>opaque</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="layernorm__rows__checked_8c_source.html#l00023">23</a> of file <a class="el" href="layernorm__rows__checked_8c_source.html">layernorm_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   24</span>{</div>
+<div class="line"><span class="lineno">   25</span>    <span class="keyword">const</span> <span class="keyword">struct </span>norm_rows *a=opaque;</div>
+<div class="line"><span class="lineno">   26</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r=begin; r&lt;<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++r)</div>
+<div class="line"><span class="lineno">   27</span>        <a class="code hl_function" href="ckernel__normalization__checked_8h.html#aa8be856b00a74c14fa4eae04a63fd77b">ck_layernorm_row_fixed_chunk4_f32</a>(a-&gt;input+r*a-&gt;stride,a-&gt;gamma,a-&gt;beta,</div>
+<div class="line"><span class="lineno">   28</span>            a-&gt;scratch+r*a-&gt;channels,a-&gt;means+r,a-&gt;rstd+r,(<span class="keywordtype">int</span>)a-&gt;channels,a-&gt;epsilon);</div>
+<div class="line"><span class="lineno">   29</span>}</div>
+<div class="ttc" id="ackernel__normalization__checked_8h_html_aa8be856b00a74c14fa4eae04a63fd77b"><div class="ttname"><a href="ckernel__normalization__checked_8h.html#aa8be856b00a74c14fa4eae04a63fd77b">ck_layernorm_row_fixed_chunk4_f32</a></div><div class="ttdeci">void ck_layernorm_row_fixed_chunk4_f32(const float *input, const float *gamma, const float *beta, float *output, float *mean, float *rstd, int channels, float epsilon)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00801">layernorm_kernels.c:801</a></div></div>
+<div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="layernorm__kernels_8c_source.html#l00801">ck_layernorm_row_fixed_chunk4_f32()</a>, and <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="layernorm__rows__checked_8c_source.html#l00031">norm_impl()</a>.</p>
 
 </div>
 </div>

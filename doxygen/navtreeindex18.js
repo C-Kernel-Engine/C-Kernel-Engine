@@ -1,5 +1,7 @@
 var NAVTREEINDEX18 =
 {
+"grouped__cross__entropy_8c_source.html":[2,0,1,1,111],
+"grouped__weighted__rows_8c.html":[2,0,1,1,112],
 "grouped__weighted__rows_8c.html#a43a2bce256149887d9ed75bace12e37b":[2,0,1,1,112,2],
 "grouped__weighted__rows_8c.html#a663979e0a1a16cab1d8740fef930c64f":[2,0,1,1,112,3],
 "grouped__weighted__rows_8c.html#ab7af94539e0c32290ebe2af99ea46563":[2,0,1,1,112,0],
@@ -190,8 +192,11 @@ var NAVTREEINDEX18 =
 "layernorm__kernels__bf16_8c.html#af62acc8f81d07c3913e0036ce21e6b76":[2,0,1,1,128,1],
 "layernorm__kernels__bf16_8c_source.html":[2,0,1,1,128],
 "layernorm__rows__checked_8c.html":[2,0,1,1,129],
-"layernorm__rows__checked_8c.html#a23b2efa3c66802b08faf84629277c722":[2,0,1,1,129,0],
-"layernorm__rows__checked_8c.html#ada75ccba3f692924bba36d5aca4f73b9":[2,0,1,1,129,1],
+"layernorm__rows__checked_8c.html#a23b2efa3c66802b08faf84629277c722":[2,0,1,1,129,1],
+"layernorm__rows__checked_8c.html#a84ba6af6c0ed2c16a3324b5dcba5b090":[2,0,1,1,129,0],
+"layernorm__rows__checked_8c.html#a84d9f29b87b245f927ee3ed5f6082113":[2,0,1,1,129,4],
+"layernorm__rows__checked_8c.html#ac8a9bdd794b55b9b300d159eeed6e7fc":[2,0,1,1,129,3],
+"layernorm__rows__checked_8c.html#ada75ccba3f692924bba36d5aca4f73b9":[2,0,1,1,129,2],
 "layernorm__rows__checked_8c_source.html":[2,0,1,1,129],
 "layout__kernels_8c.html":[2,0,1,1,130],
 "layout__kernels_8c.html#a5c2ef02aaab290a0933ffe1ae0564db0":[2,0,1,1,130,1],
@@ -244,10 +249,5 @@ var NAVTREEINDEX18 =
 "linear__rows__packed__k__checked_8c.html#ac211b5aa66ea13639fb9bde141b3d629":[2,0,1,1,135,4],
 "linear__rows__packed__k__checked_8c.html#ac329a05f0889a1eddc051a3b648ca185":[2,0,1,1,135,6],
 "linear__rows__packed__k__checked_8c.html#ada01f968db01009e912399bd91e5ef60":[2,0,1,1,135,10],
-"linear__rows__packed__k__checked_8c_source.html":[2,0,1,1,135],
-"linear__rows__q8__0__checked_8c.html":[2,0,1,1,136],
-"linear__rows__q8__0__checked_8c.html#a23eb00b70c9e717660f4f73649237e21":[2,0,1,1,136,1],
-"linear__rows__q8__0__checked_8c.html#a428a8e351179aad14f0e53ff195d00c1":[2,0,1,1,136,0],
-"linear__rows__q8__0__checked_8c.html#ae1e838076191c7ffe59b23b378418ef1":[2,0,1,1,136,2],
-"linear__rows__q8__0__checked_8c_source.html":[2,0,1,1,136]
+"linear__rows__packed__k__checked_8c_source.html":[2,0,1,1,135]
 };
