@@ -1545,6 +1545,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_inkling2_text_loop",),
         timeout_sec=300,
     ),
+    "tabpfn_v1_classification": TestSuite(
+        "TabPFN v1 generated classification", "inference",
+        ROOT / "tests" / "test_v8_tabpfn_v1.py", pytest=True,
+    ),
     "inkling_decision_core_gate": TestSuite(
         "Inkling Decision Generated Confidence and Joint Schema Scores", "inference",
         ROOT / "tests" / "test_v8_inkling_decision_core_gate.py", pytest=True,

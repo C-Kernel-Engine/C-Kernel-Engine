@@ -1547,6 +1547,62 @@ python3 version/v8/scripts/xray_layer_output_sweep_v8.py \
   Generated regression coverage also checks KV, all convolution histories,
   and append after using the single-row export.</p>
 
+
+  <h3 id="tabpfn-v1">TabPFN v1 numeric table classification</h3>
+  <p>The v8 circuit compiles the original PriorLabs epoch-42 classifier with 12 transformer layers.
+  Choose the number of labeled and query rows at build time. One loaded bundle accepts different
+  finite numeric tables of that shape, with 1–100 features and 2–10 integer classes indexed from zero.
+  The tested preset uses one ensemble member, training-only normalization, no power transform
+  and no feature or class rotation. Query rows attend only to labeled rows.</p>
+  <pre class="mb-code"><code>git clone --depth 1 -b tabpfn_v1 https://github.com/PriorLabs/TabPFN upstream-tabpfn
+export CK_TABPFN_V1_CHECKPOINT="$PWD/upstream-tabpfn/tabpfn/models_diff/prior_diff_real_checkpoint_n_0_epoch_42.cpkt"
+python version/v8/tabular/tabpfn_v1.py "$CK_TABPFN_V1_CHECKPOINT" bundle --train 12 --queries 3
+bundle/classify bundle/weights.arena table.txt</code></pre>
+  <p>The first two integers in the whitespace-separated table are the feature count and class count.
+  Each training row starts with its class index followed by the feature values. Query rows contain
+  only feature values. The native executable emits one probability row per query in class-index order.
+  Supply several file paths to reuse loaded weights, or supply <code>--logits</code> before the arena
+  path for all ten raw scores. The build writes the circuit, lowered calls, layout and generated C.</p>
+  <p>The default build uses CKE's checked FP64-accumulating projection. For a separate optimized bundle,
+  pass <code>--sgemm</code> and set <code>CK_BLAS_LIBRARY</code> to an LP64 CPU library exporting
+  <code>cblas_sgemm</code> at inference. The fast provider uses FP32 BLAS accumulation.
+  For FP32 attention and vector erf GELU as well, build with <code>--fast-fp32</code>.
+  This option requires the same LP64 library to export <code>vsErf</code> (tested with Intel oneMKL).
+  The packaged executable runs without Python. On an i7-14700T pinned to one P-core, at
+  64 labeled rows and 16 queries, median warm prepared-input latency was 47.9 ms, versus
+  114.8 ms with <code>--sgemm</code>, 52.5 ms with publisher PyTorch, and 43.8 ms with ONNX Runtime.
+  Across 12 Iris and 12 digits tables, all 228 native FP32 decisions matched the publisher.
+  The tested ONNX dynamic INT8 export changed 202 decisions. These measurements exclude table
+  preparation and weight loading. Reproduce the released-weight gate with
+  <code>python -m pytest -q tests/test_v8_tabpfn_v1.py</code> and the checkpoint environment above.
+  Set <code>CK_TABPFN_V1_ORACLE</code> to the publisher checkout at
+  <code>bef0cf257f3c4c519a2f8e301e0b81a26ae73aff</code> for independent reference replay.
+  Coverage comprises two small datasets from scikit-learn (Iris and Wisconsin Diagnostic Breast Cancer).
+  Generalization accuracy, larger table throughput, regression, newer checkpoints and the default
+  publisher ensemble each require additional evidence.</p>
+
+  <h4>Four-core prediction on labeled tables</h4>
+  <p>Build with <code>--packed-fp32 --target-isa avx2_fma</code> on P3 or
+  <code>--packed-fp32 --target-isa avx512_vnni</code> on the tested Zen 5 Ryzen.
+  The build stores 74 dense projections in output panels, each containing two input-major
+  groups of 16 FP32 weights per input channel. Predictions reuse the stored weights directly.
+  The CKE pool partitions the output columns and the independent rows of attention, GELU
+  and normalization. Set <code>CK_NUM_THREADS=4</code>, <code>MKL_THREADING_LAYER=SEQUENTIAL</code>
+  and point <code>CK_BLAS_LIBRARY</code> at LP64 oneMKL for the remaining math.</p>
+  <p>On four physical cores, 64 labeled rows plus 16 queries took a median 16.55 ms
+  on P3 and 6.35 ms on Ryzen. Earlier CKE FP32 took 21.33 and 19.04 ms in the same
+  comparisons. PyTorch took 18.79 and 16.31 ms, and ONNX Runtime took 13.02 and 6.47 ms.
+  These warm prepared-input timings exclude loading and text parsing. For 12 labeled rows
+  plus three queries, packed CKE p95 was 4.95 ms on P3 and 2.39 ms on Ryzen.</p>
+  <p>To repeat the raw-table test, build one bundle per row split with the flag above.
+  The replay writes each input table and a JSON record containing the prediction, independent
+  reference decision, held-out label and numerical errors. Four seeds for each split cover Iris,
+  Wine, Breast Cancer, Digits, generated clusters and XOR. Both hosts reproduced all 456
+  publisher decisions; 411 matched the labels.</p>
+  <pre class="mb-code"><code>python benchmarks/bench_tabpfn_tables.py --oracle upstream-tabpfn \
+    --checkpoint "$CK_TABPFN_V1_CHECKPOINT" --bundle12 bundle-12 --bundle64 bundle-64 \
+    --output tabpfn-table-results</code></pre>
+
   <h2 id="lowering">9. Run lowering and inspect the generated C</h2>
   <p>The verified entry point is the wrapper <code>version/v8/scripts/cks-v8-run</code> (it selects a Python, checks requirements, and drives <code>ck_run_v8.py</code>). The full pipeline, exactly as run for this page <span class="tag tag-executed">executed</span>:</p>
   <pre class="mb-code"><code>version/v8/scripts/cks-v8-run run \

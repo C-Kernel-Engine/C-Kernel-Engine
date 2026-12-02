@@ -12,73 +12,8 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from version.v8.scripts.checked_circuit_authoring_v8 import linear
+from version.v8.scripts.checked_circuit_authoring_v8 import Graph, linear
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-
-
-class Graph:
-    def __init__(self, name, rows, width, heads, inner):
-        self.rows = rows
-        self.weights = {}
-        self.buffers = {"input": {"shape": [rows, width]}}
-        self.ops = []
-        self.circuit = {
-            "version": 3, "name": name, "family": "bounded_graph", "checked_native_entry": True,
-            "contract": {"runtime_invariants": {
-                "inference_only": True, "tokens": rows, "width": width, "heads": heads, "inner": inner,
-                "mult": 1,
-            }},
-            "activation_buffers": self.buffers,
-            "sequence": ["block"],
-            "block_types": {"block": {
-                "sequence": ["header", "body", "footer"], "header": [], "footer": [],
-                "body": {"type": "dense", "ops": self.ops},
-            }},
-            "native_entry": {"function": "ck_" + name, "params": [
-                {"c_type": "uint8_t *", "name": "arena"}, {"c_type": "size_t", "name": "arena_bytes"}],
-                "arena": {"pointer": "arena", "bytes": "arena_bytes"}},
-        }
-
-    def op(self, name, operation, kernel, sources, width, scalars, *, refs=None, **params):
-        self.buffers[name] = {"shape": [self.rows, width]}
-        node = {"id": name, "op": operation, "kernel": kernel, "returns_status": True,
-                "graph_slots": {"inputs": sources, "outputs": {"output": name}},
-                "params": {**params, "call_constants": scalars}}
-        if refs:
-            node["weight_refs"] = refs
-        self.ops.append(node)
-
-    def weight(self, name, *shape):
-        self.weights[name] = (list(shape), "F32")
-        return name
-
-    def project(self, name, source, k, n, key):
-        self.weight(key + ".weight", n, k)
-        self.weight(key + ".bias", n)
-        self.buffers[name] = {"shape": [self.rows, n]}
-        self.ops.append(linear(name, source, name, k, n, self.rows, key))
-
-    def norm(self, name, source, width, key, *, epsilon=1e-5):
-        count, scratch = self.rows * width, self.rows * (width + 2)
-        self.op(name, "layernorm_rows_param_checked", "layernorm_rows_checked_param_epsilon_f32",
-                {"input": source}, width, {
-                    "norm_input_elements": count, "norm_input_stride": width,
-                    "norm_gamma_elements": width, "norm_beta_elements": width,
-                    "norm_output_elements": count, "norm_output_stride": width,
-                    "norm_scratch_elements": scratch, "norm_rows": self.rows, "norm_channels": width,
-                }, refs={"gamma": self.weight(key + ".weight", width),
-                         "beta": self.weight(key + ".bias", width)},
-                M=self.rows, C=width, Q=scratch, epsilon=epsilon)
-
-    def add(self, name, left, right, width):
-        count = self.rows * width
-        self.op(name, "add_rows_checked", "add_rows_checked_f32", {"left": left, "right": right},
-                width, {"left_elements": count, "right_elements": count, "output_elements": count,
-                        "elements": count}, N=count)
-
-    def finish(self):
-        self.circuit["activation_bindings"] = {key: key for key in self.buffers}
-        return self
 
 
 def clip_block(rows=577, width=1024, heads=16, inner=4096):

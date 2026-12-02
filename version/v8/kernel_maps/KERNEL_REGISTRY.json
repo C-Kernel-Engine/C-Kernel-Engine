@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 678,
+      "total": 685,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -26,7 +26,7 @@
         "assistant_layer_scale": 1,
         "attention": 40,
         "attention_causal_bounded": 1,
-        "attention_cross_token_major_checked": 2,
+        "attention_cross_token_major_checked": 4,
         "attention_decode_append_checked": 1,
         "attention_full_token_major_checked": 2,
         "attention_last_query_prob_trace": 1,
@@ -145,7 +145,7 @@
         "gather_rows_bf16_checked": 2,
         "geglu": 7,
         "geglu_tanh_bf16_checked": 1,
-        "gelu": 10,
+        "gelu": 12,
         "gelu_erf_backward_checked": 2,
         "gemm": 26,
         "gemm_backward": 1,
@@ -190,7 +190,7 @@
         "kv_cache_store_batch_f32": 1,
         "kv_lora_decompress": 2,
         "last_valid_row_checked": 1,
-        "layernorm": 8,
+        "layernorm": 9,
         "layernorm_rows_step_bf16_checked": 1,
         "layout_convert": 2,
         "layout_transform": 3,
@@ -198,7 +198,7 @@
         "linear_rows_backward_train_f32": 1,
         "linear_rows_bf16_checked": 5,
         "linear_rows_bias_bf16_checked": 2,
-        "linear_rows_checked": 1,
+        "linear_rows_checked": 3,
         "linear_rows_checked_no_bias": 1,
         "linear_rows_q4_k_checked": 1,
         "linear_rows_q4_k_q8_k_checked": 1,
@@ -4437,6 +4437,508 @@
       },
       "name": "attention_cross_backward_checked_f32",
       "_source_file": "attention_cross_backward_checked_f32.json"
+    },
+    {
+      "id": "attention_cross_sgemm_checked_f32",
+      "op": "attention_cross_token_major_checked",
+      "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.external_lp64.v1",
+      "variant": "attention_cross_sgemm_checked_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "fp32",
+          "shape": [
+            "Q",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "fp32",
+          "shape": [
+            "S",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "fp32",
+          "shape": [
+            "S",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "Q",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "X"
+          ],
+          "size_bytes": "4 * X",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "Q",
+        "S",
+        "H",
+        "D",
+        "X"
+      ],
+      "constraints": {
+        "notes": "Batch one; distinct query and memory valid lengths; full unmasked attention. Caller-owned nonaliasing inputs, output and scratch; all finite, checked capacity and unchanged output on rejection."
+      },
+      "impl": {
+        "function": "ck_attention_cross_sgemm_f32",
+        "c_declaration": "int ck_attention_cross_sgemm_f32(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t head_dim);",
+        "sources": [
+          "src/kernels/linear_rows_sgemm_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const float*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const float*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "key_elements",
+            "source": "runtime:key_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const float*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "value_elements",
+            "source": "runtime:value_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "query_tokens",
+            "source": "runtime:query_tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "memory_tokens",
+            "source": "runtime:memory_tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "Q": "query_tokens",
+          "S": "memory_tokens",
+          "H": "heads",
+          "D": "head_dim",
+          "X": "scratch_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": "query_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "key",
+            "elements": "key_elements",
+            "rows": "key_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "value",
+            "elements": "value_elements",
+            "rows": "value_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "output_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scratch",
+            "elements": "scratch_elements",
+            "rows": 1,
+            "width": "scratch_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tabpfn_v1.py"
+        ]
+      },
+      "notes": "LP64 FP32 CBLAS QK and PV with FP32 softmax operands, double sum. Scratch holds Q*S scores and Q*H*D staged output.",
+      "name": "attention_cross_sgemm_checked_f32",
+      "_source_file": "attention_cross_sgemm_checked_f32.json"
+    },
+    {
+      "id": "attention_cross_sgemm_pool_checked_f32",
+      "op": "attention_cross_token_major_checked",
+      "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.external_lp64.v1.pool",
+      "variant": "attention_cross_sgemm_pool_checked_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "fp32",
+          "shape": [
+            "Q",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "fp32",
+          "shape": [
+            "S",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "fp32",
+          "shape": [
+            "S",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "Q",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "X"
+          ],
+          "size_bytes": "4 * X",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "Q",
+        "S",
+        "H",
+        "D",
+        "X"
+      ],
+      "constraints": {
+        "notes": "Batch one; distinct query and memory valid lengths; full unmasked attention. Caller-owned nonaliasing inputs, output and scratch; all finite, checked capacity and unchanged output on rejection."
+      },
+      "impl": {
+        "function": "ck_attention_cross_sgemm_pool_f32",
+        "c_declaration": "int ck_attention_cross_sgemm_pool_f32(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t head_dim);",
+        "sources": [
+          "src/kernels/linear_rows_sgemm_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const float*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const float*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "key_elements",
+            "source": "runtime:key_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const float*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "value_elements",
+            "source": "runtime:value_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "query_tokens",
+            "source": "runtime:query_tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "memory_tokens",
+            "source": "runtime:memory_tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "Q": "query_tokens",
+          "S": "memory_tokens",
+          "H": "heads",
+          "D": "head_dim",
+          "X": "scratch_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": "query_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "key",
+            "elements": "key_elements",
+            "rows": "key_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "value",
+            "elements": "value_elements",
+            "rows": "value_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "output_elements",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scratch",
+            "elements": "scratch_elements",
+            "rows": 1,
+            "width": "scratch_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tabpfn_v1.py"
+        ]
+      },
+      "notes": "LP64 FP32 CBLAS QK and PV with FP32 softmax operands, double sum. Scratch holds Q*S scores and Q*H*D staged output. Independent row ranges share the CKE worker pool; use sequential external math.",
+      "name": "attention_cross_sgemm_pool_checked_f32",
+      "_source_file": "attention_cross_sgemm_pool_checked_f32.json"
     },
     {
       "id": "attention_cross_token_major_checked_f32",
@@ -57644,6 +58146,386 @@
       "_source_file": "gelu_rows_tanh_checked_f32.json"
     },
     {
+      "id": "gelu_rows_vector_erf_checked_f32",
+      "op": "gelu",
+      "operation_interface": "activation.gelu.erf.rows.checked.fp32.external_lp64.v1",
+      "variant": "gelu_rows_vector_erf_checked_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "Q"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "lifetime": "kernel_call",
+          "alignment": 4,
+          "desc": "Caller-owned staged output; Q must cover rows*channels.",
+          "size_bytes": "4 * Q",
+          "size_resolution": "required"
+        }
+      ],
+      "dims": [
+        "input_elements",
+        "input_stride",
+        "output_elements",
+        "output_stride",
+        "scratch_elements",
+        "rows",
+        "channels"
+      ],
+      "constraints": {
+        "notes": "Positive rows/channels, checked physical spans and capacities; no aliasing of output/scratch with accessed read buffers. Input row padding is ignored; output padding unchanged. All valid inputs/results finite. Rejection leaves output unchanged. No internal allocation."
+      },
+      "impl": {
+        "function": "ck_gelu_rows_vector_erf_f32",
+        "c_declaration": "int ck_gelu_rows_vector_erf_f32(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_sgemm_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "gelu_rows",
+          "C": "gelu_channels",
+          "Q": "gelu_scratch_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "gelu_input_elements",
+            "stride": "gelu_input_stride",
+            "physical_row_stride": true,
+            "rows": "gelu_rows",
+            "width": "gelu_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "gelu_output_elements",
+            "stride": "gelu_output_stride",
+            "physical_row_stride": true,
+            "rows": "gelu_rows",
+            "width": "gelu_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scratch",
+            "elements": "gelu_scratch_elements",
+            "rows": "gelu_scratch_elements",
+            "width": 1,
+            "element_bytes": 4
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:gelu_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_stride",
+            "source": "runtime:gelu_input_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:gelu_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_stride",
+            "source": "runtime:gelu_output_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:gelu_scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:gelu_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:gelu_channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tabpfn_v1.py"
+        ]
+      },
+      "notes": "LP64 vsErf evaluates the erf GELU formula in FP32. CK_BLAS_LIBRARY must export the vector erf entry. Staged output, no change on failure.",
+      "name": "gelu_rows_vector_erf_checked_f32",
+      "_source_file": "gelu_rows_vector_erf_checked_f32.json"
+    },
+    {
+      "id": "gelu_rows_vector_erf_pool_checked_f32",
+      "op": "gelu",
+      "operation_interface": "activation.gelu.erf.rows.checked.fp32.external_lp64.v1.pool",
+      "variant": "gelu_rows_vector_erf_pool_checked_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "Q"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "lifetime": "kernel_call",
+          "alignment": 4,
+          "desc": "Caller-owned staged output; Q must cover rows*channels.",
+          "size_bytes": "4 * Q",
+          "size_resolution": "required"
+        }
+      ],
+      "dims": [
+        "input_elements",
+        "input_stride",
+        "output_elements",
+        "output_stride",
+        "scratch_elements",
+        "rows",
+        "channels"
+      ],
+      "constraints": {
+        "notes": "Positive rows/channels, checked physical spans and capacities; no aliasing of output/scratch with accessed read buffers. Input row padding is ignored; output padding unchanged. All valid inputs/results finite. Rejection leaves output unchanged. No internal allocation."
+      },
+      "impl": {
+        "function": "ck_gelu_rows_vector_erf_pool_f32",
+        "c_declaration": "int ck_gelu_rows_vector_erf_pool_f32(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_sgemm_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "gelu_rows",
+          "C": "gelu_channels",
+          "Q": "gelu_scratch_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "gelu_input_elements",
+            "stride": "gelu_input_stride",
+            "physical_row_stride": true,
+            "rows": "gelu_rows",
+            "width": "gelu_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "gelu_output_elements",
+            "stride": "gelu_output_stride",
+            "physical_row_stride": true,
+            "rows": "gelu_rows",
+            "width": "gelu_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scratch",
+            "elements": "gelu_scratch_elements",
+            "rows": "gelu_scratch_elements",
+            "width": 1,
+            "element_bytes": 4
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:gelu_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_stride",
+            "source": "runtime:gelu_input_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:gelu_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_stride",
+            "source": "runtime:gelu_output_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:gelu_scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:gelu_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:gelu_channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tabpfn_v1.py"
+        ]
+      },
+      "notes": "LP64 vsErf evaluates the erf GELU formula in FP32. CK_BLAS_LIBRARY must export the vector erf entry. Staged output, no change on failure. Independent row ranges share the CKE worker pool; use sequential external math.",
+      "name": "gelu_rows_vector_erf_pool_checked_f32",
+      "_source_file": "gelu_rows_vector_erf_pool_checked_f32.json"
+    },
+    {
       "id": "gemm_backward_f32",
       "op": "gemm_backward",
       "variant": "fp32_reference",
@@ -80097,6 +80979,274 @@
       "_source_file": "layernorm_rows_checked_param_epsilon_f32.json"
     },
     {
+      "id": "layernorm_rows_pool_checked_param_epsilon_f32",
+      "op": "layernorm",
+      "operation_interface": "normalization.layernorm.rows.checked.fp32.v1.pool",
+      "variant": "layernorm_rows_pool_checked_param_epsilon_f32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "Q"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "lifetime": "kernel_call",
+          "alignment": 4,
+          "desc": "Caller-owned staged output and row statistics. Q must cover rows*(channels+2).",
+          "size_bytes": "4 * Q",
+          "size_resolution": "required"
+        }
+      ],
+      "dims": [
+        "input_elements",
+        "input_stride",
+        "gamma_elements",
+        "beta_elements",
+        "output_elements",
+        "output_stride",
+        "scratch_elements",
+        "rows",
+        "channels"
+      ],
+      "constraints": {
+        "notes": "Positive rows/channels, checked physical spans and capacities; no aliasing of output/scratch with accessed read buffers. Input row padding is ignored; output padding unchanged. All valid inputs/results finite. Rejection leaves output unchanged. No internal allocation."
+      },
+      "impl": {
+        "function": "ck_layernorm_rows_pool_f32",
+        "c_declaration": "int ck_layernorm_rows_pool_f32(const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels, float epsilon);",
+        "sources": [
+          "src/kernels/layernorm_rows_checked.c",
+          "src/kernels/layernorm_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "norm_rows",
+          "C": "norm_channels",
+          "Q": "norm_scratch_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "norm_input_elements",
+            "stride": "norm_input_stride",
+            "physical_row_stride": true,
+            "rows": "norm_rows",
+            "width": "norm_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "norm_output_elements",
+            "stride": "norm_output_stride",
+            "physical_row_stride": true,
+            "rows": "norm_rows",
+            "width": "norm_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "gamma",
+            "elements": "norm_gamma_elements",
+            "rows": "norm_channels",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "beta",
+            "elements": "norm_beta_elements",
+            "rows": "norm_channels",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scratch",
+            "elements": "norm_scratch_elements",
+            "rows": "norm_scratch_elements",
+            "width": 1,
+            "element_bytes": 4
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:norm_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_stride",
+            "source": "runtime:norm_input_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "gamma",
+            "source": "weight:gamma",
+            "cast": "const float*",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "gamma_elements",
+            "source": "runtime:norm_gamma_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "beta",
+            "source": "weight:beta",
+            "cast": "const float*",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "beta_elements",
+            "source": "runtime:norm_beta_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:norm_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_stride",
+            "source": "runtime:norm_output_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:norm_scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:norm_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:norm_channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "epsilon",
+            "source": "param:epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_normalization_checked_oracle.py",
+          "tests/test_v8_normalization_checked_generated.py",
+          "tests/test_v8_kokoro_generated_albert_layer.py",
+          "tests/test_v8_kokoro_generated_encoder.py",
+          "tests/test_v8_kokoro_generated_text_encoder.py",
+          "tests/test_v8_kokoro_runtime_text_expansion.py"
+        ],
+        "oracle": "Pinned independent Kokoro/PyTorch 2.8 first-layer operation captures; live PyTorch at small widths and SIMD tails; bounds, padding, rejection and repeated calls"
+      },
+      "notes": "The checked FP32 row uses the same four-value FP32 pairwise variance chunks and ascending FP64 merge on every compiler target. Independent native-versus-PyTorch contract uses the existing FP32 LayerNorm family 1e-5 absolute bound; this is not the AdaLN reproducibility bound. Backward support is explicitly uncertified. Complete native model remains NOT_TESTED. This map variant binds epsilon per call from the circuit. Independent row ranges share the CKE worker pool; use sequential external math.",
+      "name": "layernorm_rows_pool_checked_param_epsilon_f32",
+      "_source_file": "layernorm_rows_pool_checked_param_epsilon_f32.json"
+    },
+    {
       "id": "layernorm_rows_step_bf16_checked",
       "op": "layernorm_rows_step_bf16_checked",
       "operation_interface": "vision.layernorm.rows.step_bf16.checked.v1",
@@ -84042,6 +85192,246 @@
       "_source_file": "linear_rows_checked_no_bias_f32.json"
     },
     {
+      "id": "linear_rows_panel32_checked_f32",
+      "op": "linear_rows_checked",
+      "operation_interface": "linear.panel32.input_major.checked.fp32.v1",
+      "variant": "panel32_fma_with_bias",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "N/32",
+            2,
+            "K",
+            16
+          ],
+          "layout": "output_panel32_two_input_major_half_panels",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "stage",
+          "dtype": "fp32",
+          "shape": [
+            "M*N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "constraints": {
+        "notes": "N must be a positive multiple of 32. All writable spans are disjoint from inputs."
+      },
+      "impl": {
+        "function": "ck_linear_rows_panel32_checked",
+        "c_declaration": "int ck_linear_rows_panel32_checked(const float *input, size_t input_elements, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, float *stage, size_t stage_elements, size_t rows, size_t input_channels, size_t output_channels);",
+        "sources": [
+          "src/kernels/linear_rows_panel32_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "linear_rows",
+          "K": "linear_input_channels",
+          "N": "linear_output_channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "linear_input_elements",
+            "rows": "linear_rows",
+            "width": "linear_input_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "linear_weight_elements",
+            "rows": "linear_output_channels",
+            "width": "linear_input_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "bias",
+            "elements": "linear_bias_elements",
+            "rows": "linear_output_channels",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "linear_output_elements",
+            "rows": "linear_rows",
+            "width": "linear_output_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "stage",
+            "elements": "stage_elements",
+            "rows": "linear_rows",
+            "width": "linear_output_channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:linear_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const float*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:linear_weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:linear_bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:linear_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "stage",
+            "source": "scratch:stage",
+            "cast": "float*"
+          },
+          {
+            "name": "stage_elements",
+            "source": "runtime:stage_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:linear_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_channels",
+            "source": "runtime:linear_input_channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_channels",
+            "source": "runtime:linear_output_channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tabpfn_v1.py"
+        ]
+      },
+      "notes": "Weights are packed before execution. FP32 FMA in ascending input-channel order, then FP32 bias. All rows must succeed before output publication.",
+      "name": "linear_rows_panel32_checked_f32",
+      "_source_file": "linear_rows_panel32_checked_f32.json"
+    },
+    {
       "id": "linear_rows_q4_k_checked_f32",
       "op": "linear_rows_q4_k_checked",
       "operation_interface": "linear.row_major.checked.q4_k_fp32_ordered.v1",
@@ -85231,6 +86621,244 @@
       "notes": "FP32 input storage, nearest-even Q8_0 activations with FP16 scales, eight FP32 FMA lanes and a fixed horizontal reduction. Planner-owned packed and staged output rows allow independent row execution and atomic output publication. The minimum one-row packing scratch remains supported by direct callers.",
       "name": "linear_rows_q8_0_checked_q8_activation",
       "_source_file": "linear_rows_q8_0_checked_q8_activation.json"
+    },
+    {
+      "id": "linear_rows_sgemm_checked_f32",
+      "op": "linear_rows_checked",
+      "operation_interface": "linear.contiguous.lp64_sgemm.checked.fp32.v1",
+      "variant": "external_sgemm_with_bias",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "stage",
+          "dtype": "fp32",
+          "shape": [
+            "M*N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "constraints": {
+        "notes": "Disjoint contiguous operands. LP64 CBLAS from CK_BLAS_LIBRARY. Nonfinite results reject before output publication."
+      },
+      "impl": {
+        "function": "ck_linear_rows_sgemm_checked",
+        "c_declaration": "int ck_linear_rows_sgemm_checked(const float *input, size_t input_elements, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, float *stage, size_t stage_elements, size_t rows, size_t input_channels, size_t output_channels);",
+        "sources": [
+          "src/kernels/linear_rows_sgemm_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "linear_rows",
+          "K": "linear_input_channels",
+          "N": "linear_output_channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "linear_input_elements",
+            "rows": "linear_rows",
+            "width": "linear_input_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "linear_weight_elements",
+            "rows": "linear_output_channels",
+            "width": "linear_input_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "bias",
+            "elements": "linear_bias_elements",
+            "rows": "linear_output_channels",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "linear_output_elements",
+            "rows": "linear_rows",
+            "width": "linear_output_channels",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "stage",
+            "elements": "stage_elements",
+            "rows": "linear_rows",
+            "width": "linear_output_channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:linear_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const float*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:linear_weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:linear_bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:linear_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "stage",
+            "source": "scratch:stage",
+            "cast": "float*"
+          },
+          {
+            "name": "stage_elements",
+            "source": "runtime:stage_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:linear_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_channels",
+            "source": "runtime:linear_input_channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_channels",
+            "source": "runtime:linear_output_channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tabpfn_v1.py"
+        ]
+      },
+      "notes": "Explicit inference-only FP32 BLAS arithmetic. The configured library supplies LP64 cblas_sgemm and controls reduction order. Missing backend returns -4.",
+      "name": "linear_rows_sgemm_checked_f32",
+      "_source_file": "linear_rows_sgemm_checked_f32.json"
     },
     {
       "id": "log_position_scale_rows_checked_f32",
