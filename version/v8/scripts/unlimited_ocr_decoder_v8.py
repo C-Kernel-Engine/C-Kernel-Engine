@@ -1,4 +1,4 @@
-"""Bounded Unlimited-OCR prefill blocks; no decode cache."""
+"""Bounded Unlimited-OCR prefill and single-token cached decoder circuits."""
 
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
@@ -16,7 +16,7 @@ def unlimited_ocr_routed_prefill_circuit(rows, width=1280, heads=10, inner=896,
     return _prefill_block(rows,width,heads,inner,(experts,top_k,shared))
 
 
-def _prefill_block(rows, width, heads, inner, routing=None):
+def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0):
     if (any(type(n) is not int or n < 1 for n in (rows, width, heads, inner))
             or rows > 512 or width > 1280 or heads > 32 or inner > 6848
             or width % heads or (width // heads) % 2):
@@ -59,13 +59,27 @@ def _prefill_block(rows, width, heads, inner, routing=None):
     normalized = norm("input_layernorm",hidden)
     q,k,v = (project(role,normalized,width,width,"self_attn."+role+"_proj") for role in ("q","k","v"))
     q,k = rotate("positioned_q",q),rotate("positioned_k",k)
-    scratch = rows + elements
+    memory = past_rows + rows
+    if past_rows:
+        def append(kind, current):
+            past, target = "past_"+kind, "attention_"+kind
+            old, total = past_rows*width,memory*width
+            shapes[past],shapes[target] = [past_rows,width],[memory,width]
+            op = "concat_features_bf16_checked"
+            ops.append(_op(op,target,{"left": "external:"+past,"right": current},{"out": target},
+                           {"R": 1,"A": old,"B": elements,"C": total},
+                           {"rows": 1,"left_width": old,"right_width": elements,"out_width": total,
+                            "left_elements": old,"right_elements": elements,"out_elements": total}))
+            return target
+
+        k,v = append("key",k),append("value",v)
+    scratch = memory + elements
     context = emit("attention_ranges_checked","context",
                    {"query": q,"key": k,"value": v,"ranges": "external:ranges"},
-                   {"Q": rows,"S": rows,"H": heads,"G": heads,"D": dim,"X": scratch,"scale": dim**-0.5},
-                   {"query_elements": elements,"key_elements": elements,"value_elements": elements,
+                   {"Q": rows,"S": memory,"H": heads,"G": heads,"D": dim,"X": scratch,"scale": dim**-0.5},
+                   {"query_elements": elements,"key_elements": memory*width,"value_elements": memory*width,
                     "output_elements": elements,"scratch_elements": scratch,"range_elements": rows*4,
-                    "query_tokens": rows,"memory_tokens": rows,"heads": heads,"kv_heads": heads,"head_dim": dim},
+                    "query_tokens": rows,"memory_tokens": memory,"heads": heads,"kv_heads": heads,"head_dim": dim},
                    out="output",kernel="attention_ranges_checked_bf16")
     projected = project("attn_projected",context,width,width,"self_attn.o_proj")
     residual = add("post_attention",hidden,projected)
@@ -124,15 +138,34 @@ def _prefill_block(rows, width, heads, inner, routing=None):
 
 
 def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner=6848,
+                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280,
+                                        *, retain_kv=False):
+    """Generate last-position prefill logits and optionally retain each layer's K/V."""
+    return _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
+                           retain_kv=retain_kv,past_rows=0)
+
+
+def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_inner=6848,
                                         inner=896, experts=64, top_k=6, layers=12, vocab=129280):
-    """Generate fixed-length, last-position prefill logits. No KV continuation."""
+    """Consume explicit fixed-length BF16 K/V for one warmup token; no ring mutation."""
+    if type(past_rows) is not int or not 1 <= past_rows < 512:
+        raise ValueError("unsupported past K/V extent")
+    return _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
+                           retain_kv=True,past_rows=past_rows)
+
+
+def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,*,retain_kv,past_rows):
     if (type(layers) is not int or not 2 <= layers <= 12
             or type(vocab) is not int or not 1 <= vocab <= 129280):
         raise ValueError("unsupported prefill readout geometry")
-    graph = unlimited_ocr_dense_prefill_circuit(rows,width,heads,dense_inner)
-    routed = unlimited_ocr_routed_prefill_circuit(rows,width,heads,inner,experts,top_k)
-    graph.update(name="unlimited_ocr_prefill_logits")
-    graph["native_entry"]["function"] = "ck_unlimited_ocr_prefill_logits"
+    if (any(type(n) is not int or n < 1 for n in (experts,top_k))
+            or experts > 64 or top_k > experts):
+        raise ValueError("unsupported routed prefill geometry")
+    graph = _prefill_block(rows,width,heads,dense_inner,past_rows=past_rows)
+    routed = _prefill_block(rows,width,heads,inner,(experts,top_k,2),past_rows=past_rows)
+    kind = "cached" if past_rows else "prefill"
+    graph.update(name=f"unlimited_ocr_{kind}_logits")
+    graph["native_entry"]["function"] = "ck_"+graph["name"]
     shapes,bindings = graph["activation_buffers"],graph["activation_bindings"]
     ops = graph["block_types"]["block"]["body"]["ops"]
     for op in ops:
@@ -141,17 +174,21 @@ def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner
 
     previous = "output"
     external = {"cosine","sine","ranges"}
+    kv = {"positioned_k","v"} if retain_kv else set()
+    past = {"past_key","past_value"} if past_rows else set()
     for layer in range(1,layers):
         scope = f"layer_{layer}__"
         for name,shape in routed["activation_buffers"].items():
             if name not in external | {"hidden"}:
-                storage = "moe_"+name
+                storage = scope+name if name in kv | past else "moe_"+name
                 shapes.setdefault(storage,shape)
                 bindings[scope+name] = storage
 
         def source(name):
             if name == "external:hidden":
                 return previous
+            if name.removeprefix("external:") in past and name.startswith("external:"):
+                return "external:"+scope+name.removeprefix("external:")
             return name if name.startswith("external:") else scope+name
 
         for op in routed["block_types"]["block"]["body"]["ops"]:
