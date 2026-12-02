@@ -6,7 +6,7 @@ import numpy as np
 
 from version.v8.scripts.build_cosmos_action_loop_v8 import build_circuit as action_loop
 from version.v8.scripts.build_flow_unipc_v8 import fixed_schedule
-from version.v8.scripts.checked_circuit_authoring_v8 import linear
+from version.v8.scripts.checked_circuit_authoring_v8 import concat_bf16, linear, slice_bf16
 
 
 PUBLISHED_TIMESTEP_WEIGHTS = {
@@ -31,7 +31,7 @@ def timestep_artifact(timesteps, frequencies, learned_weights):
     }
 
 
-def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, unconditional_prefix_rows=None, guidance_interval=None, **geometry):
+def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale=0.001, vision=None, unconditional_prefix_rows=None, guidance_interval=None, conditioned_action_rows=0, **geometry):
     if type(frequencies) is not int or not 1 <= frequencies <= 2048:
         raise ValueError("invalid number of timestep frequencies")
     if not math.isfinite(timestep_scale) or timestep_scale <= 0:
@@ -48,7 +48,8 @@ def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale
             raise ValueError("guidance interval does not contain a scheduled timestep")
     graph, config, schema = action_loop(layers, rows, sigmas, vision=vision,
                                         unconditional_prefix_rows=unconditional_prefix_rows,
-                                        guidance_steps=guidance_steps, **geometry)
+                                        guidance_steps=guidance_steps, conditioned_action_rows=conditioned_action_rows,
+                                        **geometry)
     width = config["embed_dim"]
     schema["time_embedder.frequencies"] = ([frequencies], "F32")
     for layer, inp in ((1, 2 * frequencies), (2, width)):
@@ -126,8 +127,28 @@ def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale
                     del buffers[target_scope + "vision_timestep"], dtypes[target_scope + "vision_timestep"]
             for name, source, target_rows in targets:
                 add = next(op for op in ops[index:] if op["id"] == target_scope + name)
+                input_name = target_scope + source
+                output_name = target_scope + name
+                if conditioned_action_rows and name == "conditioned_actions":
+                    state = target_scope + "state_embedding"
+                    tail = target_scope + "noisy_embedding"
+                    result = target_scope + "noisy_timed_embedding"
+                    target_rows -= conditioned_action_rows
+                    state_elements, tail_elements = conditioned_action_rows * width, target_rows * width
+                    for buffer, count in ((state, conditioned_action_rows), (tail, target_rows), (result, target_rows)):
+                        buffers[buffer] = {"shape": [count, width]}
+                        dtypes[buffer] = "bf16"
+                    at = ops.index(add)
+                    ops[at:at] = [
+                        slice_bf16(state, input_name, state_elements + tail_elements, 0, state_elements),
+                        slice_bf16(tail, input_name, state_elements + tail_elements, state_elements, tail_elements),
+                    ]
+                    ops.insert(at + 3, concat_bf16(output_name, state, result, state_elements, tail_elements))
+                    input_name = tail
+                    add["id"] = result
+                    add["graph_slots"]["outputs"] = {"out": result}
                 add.update(op="broadcast_add_rows_bf16_checked", kernel="broadcast_add_rows_bf16_checked")
-                add["graph_slots"]["inputs"] = {"input": target_scope + source, "bias": narrowed}
+                add["graph_slots"]["inputs"] = {"input": input_name, "bias": narrowed}
                 add["params"] = {"N": target_rows * width, "D": width, "call_constants": {
                     "elements": target_rows * width, "bias_elements": width,
                 }}

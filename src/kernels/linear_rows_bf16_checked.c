@@ -36,6 +36,7 @@ static int overlap(const uint16_t *a, size_t a_count,
 
 struct ordered_projection {
     const uint16_t *input, *weight, *bias;
+    const double *wide_row;
     uint16_t *stage;
     size_t rows, input_width, output_width;
     int avx2;
@@ -168,7 +169,8 @@ static CK_ORDERED_AVX2 int project_four_avx2(const struct ordered_projection *p,
     return row == p->rows || project_avx2_rows(p,start,row,1);
 }
 
-static CK_ORDERED_AVX2 int project_avx2_single_pair(const struct ordered_projection *p, size_t start)
+static inline CK_ORDERED_AVX2 __attribute__((always_inline))
+int project_avx2_single_pair(const struct ordered_projection *p, size_t start, int widened)
 {
     const size_t k_count = p->input_width;
     const uint16_t *w = p->weight + start*k_count, *z = w+4*k_count;
@@ -179,7 +181,7 @@ static CK_ORDERED_AVX2 int project_avx2_single_pair(const struct ordered_project
         if (!ordered_cols(w+k,k_count,lo,1) || !ordered_cols(z+k,k_count,hi,1))
             return 0;
         for (size_t i = 0; i < 4; ++i) {
-            const __m256d x = _mm256_set1_pd(bf16_to_float(p->input[k+i]));
+            const __m256d x = _mm256_set1_pd(widened ? p->wide_row[k+i] : bf16_to_float(p->input[k+i]));
             a = _mm256_fmadd_pd(x,lo[i],a);
             b = _mm256_fmadd_pd(x,hi[i],b);
         }
@@ -188,7 +190,7 @@ static CK_ORDERED_AVX2 int project_avx2_single_pair(const struct ordered_project
         for (size_t j = 0; j < 8; ++j)
             if ((w[j*k_count+k] & 0x7f80u) == 0x7f80u)
                 return 0;
-        const __m256d x = _mm256_set1_pd(bf16_to_float(p->input[k]));
+        const __m256d x = _mm256_set1_pd(widened ? p->wide_row[k] : bf16_to_float(p->input[k]));
         const __m256d lo = _mm256_set_pd(bf16_to_float(w[3*k_count+k]),bf16_to_float(w[2*k_count+k]),
                                          bf16_to_float(w[k_count+k]),bf16_to_float(w[k]));
         const __m256d hi = _mm256_set_pd(bf16_to_float(z[3*k_count+k]),bf16_to_float(z[2*k_count+k]),
@@ -336,17 +338,31 @@ static void project_avx2_panels(size_t begin, size_t end, void *opaque)
     }
 }
 
-static void project_avx2_single_pairs(size_t begin, size_t end, void *opaque)
+static CK_ORDERED_AVX2 void project_avx2_single_pairs(size_t begin, size_t end, void *opaque)
 {
     struct ordered_projection *p = opaque;
     for (size_t tile = begin; tile < end; ++tile) {
         if (p->output_width-tile*8 < 8) {
             project_ordered_tiles(tile*2,(p->output_width-1)/4+1,p);
-        } else if (!project_avx2_single_pair(p,tile*8)) {
+        } else if (!(p->wide_row ? project_avx2_single_pair(p,tile*8,1)
+                                 : project_avx2_single_pair(p,tile*8,0))) {
             atomic_store_explicit(&p->failed,1,memory_order_relaxed);
             return;
         }
     }
+}
+
+enum { ORDERED_WIDE_ROW_MAX = 2048 };
+
+/* Share the exact BF16-to-FP64 expansion across all synchronous output jobs. */
+static CK_ORDERED_AVX2 void project_avx2_widened_row(struct ordered_projection *p, size_t tiles, int grain)
+{
+    double wide_row[ORDERED_WIDE_ROW_MAX];
+    for (size_t k = 0; k < p->input_width; ++k)
+        wide_row[k] = bf16_to_float(p->input[k]);
+    p->wide_row = wide_row;
+    ck_checked_parallel_for(tiles, grain, project_avx2_single_pairs, p);
+    p->wide_row = NULL;
 }
 #endif
 
@@ -388,7 +404,7 @@ static int linear_rows_bf16_checked(
 #ifdef CK_ORDERED_AVX2
     avx2 = input_width >= 8 && __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
 #endif
-    struct ordered_projection work = {input, weight, bias, staged, rows, input_width, output_width, avx2, 0};
+    struct ordered_projection work = {input, weight, bias, NULL, staged, rows, input_width, output_width, avx2, 0};
     size_t tiles = (output_width - 1) / 4 + 1;
     ck_checked_range_fn project = project_ordered_tiles;
     int grain = 4;
@@ -402,6 +418,10 @@ static int linear_rows_bf16_checked(
         project = project_avx2_panels;
         grain = 1;
     }
+    if (project == project_avx2_single_pairs && w_count >= (1u << 19) &&
+        input_width <= ORDERED_WIDE_ROW_MAX)
+        project_avx2_widened_row(&work, tiles, grain);
+    else
 #endif
     if (w_count >= (1u << 19))
         ck_checked_parallel_for(tiles, grain, project, &work);

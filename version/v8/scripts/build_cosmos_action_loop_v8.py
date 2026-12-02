@@ -2,11 +2,16 @@
 
 from copy import deepcopy
 
+from version.v8.scripts.checked_circuit_authoring_v8 import concat_bf16, slice_bf16
 from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as velocity_circuit
 from version.v8.scripts.build_flow_unipc_v8 import build_circuit as flow_circuit
 
 
-def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, unconditional_prefix_rows=None, raw_action_width=None, guidance_steps=None, **geometry):
+def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, unconditional_prefix_rows=None, raw_action_width=None, guidance_steps=None, conditioned_action_rows=0, **geometry):
+    if (type(rows) is not int or type(conditioned_action_rows) is not int
+            or not 0 <= conditioned_action_rows < rows):
+        raise ValueError("conditioned action rows must leave a nonempty noisy suffix")
+    noisy_rows = rows - conditioned_action_rows
     if raw_action_width is not None and (
             type(raw_action_width) is not int or not 1 <= raw_action_width <= action_width):
         raise ValueError("raw action width exceeds the declared model width")
@@ -24,7 +29,7 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             raise ValueError("guidance passes must share one parameter schema")
     body = graph["block_types"]["block"]["body"]
     velocity_ops, body["ops"] = body["ops"], []
-    count = rows * action_width
+    count = noisy_rows * action_width
     flow = flow_circuit(count, sigmas)
     schedule_ops = flow["block_types"]["schedule"]["body"]["ops"]
     vision_flow = flow_circuit(vision[1] * vision[2], sigmas) if vision is not None else None
@@ -56,9 +61,9 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
     if unconditional is not None:
         buffers["guidance_scale"] = {"shape": [1]}
         dtypes["guidance_scale"] = "fp32"
-    buffers["initial"] = {"shape": [rows, action_width]}
+    buffers["initial"] = {"shape": [noisy_rows, action_width]}
 
-    def action_prefix(source, output, input_width, output_width):
+    def action_prefix(source, output, input_width, output_width, rows=noisy_rows):
         buffers[output] = {"shape": [rows, output_width]}
         dtypes[output] = "fp32"
         provider = "row_prefix_f32_checked"
@@ -73,7 +78,7 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
         }
 
     if narrow_actions:
-        buffers["initial"] = {"shape": [rows, raw_action_width]}
+        buffers["initial"] = {"shape": [noisy_rows, raw_action_width]}
         body["ops"].append(action_prefix("external:initial", "initial_padded", raw_action_width, action_width))
 
     def cast(name, source, output, kernel, elements):
@@ -82,6 +87,19 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             "graph_slots": {"inputs": {"input": source}, "outputs": {"output": output}},
             "params": {"N": elements, "call_constants": {"count": elements}},
         }
+
+    state_count = conditioned_action_rows * action_width
+    if conditioned_action_rows:
+        width = raw_action_width if narrow_actions else action_width
+        buffers["action_state"] = {"shape": [conditioned_action_rows, width]}
+        dtypes["action_state"] = "fp32"
+        source = "external:action_state"
+        if narrow_actions:
+            body["ops"].append(action_prefix(source, "state_padded", width, action_width, conditioned_action_rows))
+            source = "state_padded"
+        buffers["state_bf16"] = {"shape": [conditioned_action_rows, action_width]}
+        dtypes["state_bf16"] = "bf16"
+        body["ops"].append(cast("state_cast", source, "state_bf16", "cast_f32_bf16_checked", state_count))
 
     def vision_ref(ref):
         if ref.startswith("external:"):
@@ -137,7 +155,12 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
                 if ref == "external:initial":
                     inputs[port] = "initial_padded"
         latent = solver["graph_slots"]["inputs"]["latent"]
-        body["ops"].append(cast(scope + "action_cast", latent, scope + "actions", "cast_f32_bf16_checked", count))
+        actions = scope + ("noisy_actions" if conditioned_action_rows else "actions")
+        body["ops"].append(cast(scope + "action_cast", latent, actions, "cast_f32_bf16_checked", count))
+        if conditioned_action_rows:
+            buffers[actions] = {"shape": [noisy_rows, action_width]}
+            dtypes[actions] = "bf16"
+            body["ops"].append(concat_bf16(scope + "actions", "state_bf16", actions, state_count, count))
         endogenous = {"actions"}
         if vision_flow is not None:
             vision_solver = vision_ops[step]
@@ -161,7 +184,16 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             widened = scope + "unmasked_velocity"
             buffers[widened] = {"shape": [rows, action_width]}
             dtypes[widened] = "fp32"
-        body["ops"].extend(solver_velocity(scope, "velocity", widened, count, guided))
+        port = "velocity"
+        if conditioned_action_rows:
+            port = "noisy_velocity"
+            for namespace in (("", "unconditional.") if guided else ("",)):
+                base = scope + namespace
+                name = base + port
+                buffers[name] = {"shape": [noisy_rows, action_width]}
+                dtypes[name] = "bf16"
+                body["ops"].append(slice_bf16(name, base + "velocity", state_count + count, state_count, count))
+        body["ops"].extend(solver_velocity(scope, port, widened, count, guided))
         if narrow_actions:
             body["ops"].append(action_prefix(widened, velocity, action_width, action_width))
         solver["graph_slots"]["inputs"]["velocity"] = velocity

@@ -73,7 +73,7 @@ def load_weights(release, schema, times):
     return weights, time_weights, raw, inv, learned
 
 
-def request(frame, frame_hash, action_rows):
+def request(frame, frame_hash, action_rows, state):
     verify(frame, frame_hash)
     camera = np.load(frame, allow_pickle=False)
     if camera.shape != (3, 32, 32) or camera.dtype != np.uint8:
@@ -83,12 +83,12 @@ def request(frame, frame_hash, action_rows):
     action = torch.randn(action_rows, 64, generator=seed) * 0.15
     vision = torch.randn(2, 192, generator=seed) * 0.15
     action[:, 8:] = 0
-    domains = torch.full((action_rows,), 8, dtype=torch.int32)
-    return pixels, action, vision, domains
+    domains = torch.full((len(state) + action_rows,), 8, dtype=torch.int32)
+    return pixels, action, vision, domains, state
 
 
-def bind(view, pixels, action, vision, domains):
-    size = len(action) + 3
+def bind(view, pixels, action, vision, domains, state):
+    size = len(domains) + 3
     for namespace, tokens in (("", PREFIX), ("unconditional.", NEGATIVE)):
         count = len(tokens)
         view(namespace + "positions", np.int32)[:] = fixture_positions(torch, count, size, True).numpy()
@@ -99,20 +99,24 @@ def bind(view, pixels, action, vision, domains):
             view(namespace + "und.ranges", np.int32)[row] = [0, row + 1, row + 1, row + 1]
     view("camera.video", np.uint16)[:] = pixels.contiguous().view(torch.uint16).numpy()
     view("initial")[:] = action[:, :8].numpy()
+    if len(state):
+        view("action_state")[:] = state.numpy()
     view("vision.initial")[:] = vision.numpy()
     view("domains", np.int32)[:] = domains.numpy()
     view("guidance_scale")[:] = 3.0
 
 
 def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, geometry, inputs):
-    pixels, action, vision, domains = inputs
+    pixels, action, vision, domains, state = inputs
+    held = len(state)
 
     def linear(name, rows):
         return F.linear(rows, weights[name + ".weight"], weights[name + ".bias"])
 
     def indexed(name, rows):
-        weight = weights[name + ".weight"][domains]
-        return torch.bmm(rows.unsqueeze(1), weight).squeeze(1) + weights[name + ".bias"][domains]
+        domain = domains[-len(rows):]
+        weight = weights[name + ".weight"][domain]
+        return torch.bmm(rows.unsqueeze(1), weight).squeeze(1) + weights[name + ".bias"][domain]
 
     camera = encoder.encode(pixels[None]).latent_dist.mode()[0]
     camera = ((camera - weights["camera.latents_mean"][:, None, None, None]) *
@@ -146,8 +150,10 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
             if layer == 1:
                 features = F.silu(features)
         time_row = features.bfloat16()
-        embedding = torch.cat((clean, linear("proj_in", vision.bfloat16()) + time_row,
-                               indexed("ingress", action.bfloat16()) + weights["modality_bias"] + time_row))
+        all_actions = torch.cat((F.pad(state, (0, 56)), action))
+        projected = indexed("ingress", all_actions.bfloat16()) + weights["modality_bias"]
+        action_embedding = torch.cat((projected[:held], projected[held:] + time_row))
+        embedding = torch.cat((clean, linear("proj_in", vision.bfloat16()) + time_row, action_embedding))
         guidance = INTERVAL[0] <= timestep <= INTERVAL[1]
         branches = []
         for positions, cache in caches if guidance else caches[:1]:
@@ -240,6 +246,7 @@ def main():
     parser.add_argument("--frame-sha256", default=FRAME_HASH, help="defaults to the recorded DROID fixture")
     parser.add_argument("--output", type=Path, required=True, help="new directory for generated C and report")
     parser.add_argument("--action-rows", type=int, choices=(4, 32), default=32)
+    parser.add_argument("--action-state", type=Path, help="prepared normalized FP32 [1, 8] state row")
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--xray", action="store_true", help="emit standalone projection and attention packets")
@@ -254,16 +261,25 @@ def main():
     os.environ["CK_NUM_THREADS"] = str(args.threads)
     torch.set_num_threads(args.threads)
     rows = args.action_rows
-    inputs = request(args.frame, args.frame_sha256, rows)
+    state = np.empty((0, 8), dtype=np.float32)
+    state_sha256 = None
+    if args.action_state is not None:
+        state = np.load(args.action_state, allow_pickle=False)
+        if state.shape != (1, 8) or state.dtype != np.float32 or not np.isfinite(state).all():
+            parser.error("action state must be a finite normalized FP32 [1, 8] array")
+        state_sha256 = hashlib.sha256(args.action_state.read_bytes()).hexdigest()
+    inputs = request(args.frame, args.frame_sha256, rows, torch.from_numpy(state))
     scheduler = args.reference / "cosmos_framework/model/generator/diffusion/samplers/fm_solvers_unipc.py"
     verify(scheduler, SCHEDULER_HASH)
     new_scheduler = runpy.run_path(str(scheduler))["FlowUniPCMultistepScheduler"]
     args.output.mkdir(parents=True)
     geometry = dict(width=2048, heads=16, kv_heads=8, dim=128, inner=9216, axis_pairs=(20, 20))
     graph, config, schema, times = build_policy_loop(
-        DEPTH, rows, 2, STEPS, 5.0, observation_rows=len(PREFIX), vocabulary=131072, height=32, width=32,
+        DEPTH, rows + len(state), 2, STEPS, 5.0, observation_rows=len(PREFIX), vocabulary=131072, height=32, width=32,
         unconditional_prefix_rows=len(NEGATIVE), native_unconditional=True, guidance_interval=INTERVAL,
-        raw_action_width=8, heads=16, kv_heads=8, dim=128, inner=9216, axis_pairs=(20, 20),
+        raw_action_width=8, conditioned_action_rows=len(state), **{
+            key: value for key, value in geometry.items() if key != "width"
+        },
     )
     weights, time_weights, raw, inv, learned = load_weights(args.checkpoint, schema, times)
     outputs = ["action_output"] + [
@@ -289,7 +305,7 @@ def main():
     native()
     _, native_seconds = measure(native, args.repeats)
     encoder = AutoencoderKLWan.from_pretrained(args.checkpoint / "vae", torch_dtype=torch.bfloat16).eval()
-    oracle_geometry = dict(geometry, rows=rows + 3, prefix_rows=len(PREFIX))
+    oracle_geometry = dict(geometry, rows=rows + len(state) + 3, prefix_rows=len(PREFIX))
 
     @torch.inference_mode()
     def oracle():
@@ -309,7 +325,8 @@ def main():
         build_identity=identity["build_identity_sha256"], torch_version=torch.__version__,
         threads=args.threads, architecture=platform.machine(), frame_sha256=args.frame_sha256,
         torch_mkldnn=torch.backends.mkldnn.enabled, noise_seed=721,
-        scheduler_sha256=SCHEDULER_HASH, action_rows=rows, depth=DEPTH, timesteps=list(times),
+        scheduler_sha256=SCHEDULER_HASH, action_rows=rows, conditioned_action_rows=len(state), action_state_sha256=state_sha256,
+        depth=DEPTH, timesteps=list(times),
         guidance=3, guidance_interval=INTERVAL, atol=ATOL, rtol=RTOL,
         native_seconds=native_seconds, oracle_seconds=oracle_seconds, native_median=median(native_seconds),
         oracle_median=median(oracle_seconds), comparisons=comparison,

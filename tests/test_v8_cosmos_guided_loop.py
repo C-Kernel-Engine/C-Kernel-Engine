@@ -116,14 +116,15 @@ def test_generated_joint_guidance(tmp_path, released, interval):
         np.testing.assert_array_equal(view(name), expected)
 
 
-def test_generated_negative_text_drives_guided_policy(tmp_path):
+@pytest.mark.parametrize("held", [0, 1, 2])
+def test_generated_negative_text_drives_guided_policy(tmp_path, held):
     from version.v8.scripts.build_cosmos_und_prefix_v8 import build_circuit as policy
 
     torch = pytest.importorskip("torch")
     graph, config, schema, times = policy(
         2, 3, 4, 2, 1.0, width=18, heads=4, kv_heads=2, dim=6, inner=19, axis_pairs=(1, 1),
         action_width=7, raw_action_width=3, banks=3, vision=(1, 2, 8), frequencies=8, vocabulary=13,
-        unconditional_prefix_rows=2, native_unconditional=True,
+        unconditional_prefix_rows=2, native_unconditional=True, conditioned_action_rows=held,
     )
     rng = torch.Generator().manual_seed(930)
 
@@ -148,19 +149,32 @@ def test_generated_negative_text_drives_guided_policy(tmp_path):
     view("guidance_scale")[:] = 3.0
     view("domains", np.int32)[:] = [1, 2, 1, 2]
     view("clean_vision", np.uint16)[:] = bits(torch, value((1, 18)).bfloat16())
-    view("initial")[:] = value((4, 3)).numpy()
+    view("initial")[:] = value((4 - held, 3)).numpy()
+    if held:
+        state = value((held, 3))
+        view("action_state")[:] = state.numpy()
+        padded_state = torch.nn.functional.pad(state, (0, 4)).bfloat16()
     view("vision.initial")[:] = value((2, 8)).numpy()
     assert run(arena, len(arena)) == 0
     for step in range(2):
         scope = f"denoise_{step}."
-        conditional = bf16_view(torch, view, scope + "velocity").reshape(4, 7)
-        unconditional = bf16_view(torch, view, scope + "unconditional.velocity").reshape(4, 7)
+        if held:
+            torch.testing.assert_close(bf16_view(torch, view, scope + "actions")[:held], padded_state, atol=0, rtol=0)
+            for branch in ("", "unconditional."):
+                field = scope + branch
+                base = bf16_view(torch, view, field + "action_embedding")
+                result = bf16_view(torch, view, field + "conditioned_actions")
+                timestep = bf16_view(torch, view, scope + "timestep_embedding")
+                torch.testing.assert_close(result[:held], base[:held], atol=0, rtol=0)
+                torch.testing.assert_close(result[held:], base[held:] + timestep, atol=0, rtol=0)
+        conditional = bf16_view(torch, view, scope + "velocity").reshape(4, 7)[held:]
+        unconditional = bf16_view(torch, view, scope + "unconditional.velocity").reshape(4, 7)[held:]
         guided = (unconditional + 3.0 * (conditional - unconditional)).float().numpy()
-        masked = view(f"step_{step}_velocity").reshape(4, 7)
+        masked = view(f"step_{step}_velocity").reshape(4 - held, 7)
         np.testing.assert_array_equal(masked[:, :3], guided[:, :3])
         np.testing.assert_array_equal(masked[:, 3:], 0)
-        np.testing.assert_array_equal(view(f"step_{step}_next_latent").reshape(4, 7)[:, 3:], 0)
-    np.testing.assert_array_equal(view("action_output"), view("step_1_next_latent").reshape(4, 7)[:, :3])
+        np.testing.assert_array_equal(view(f"step_{step}_next_latent").reshape(4 - held, 7)[:, 3:], 0)
+    np.testing.assert_array_equal(view("action_output"), view("step_1_next_latent").reshape(4 - held, 7)[:, :3])
     cond = view("denoise_0.velocity", np.uint16).copy()
     uncond = view("denoise_0.unconditional.velocity", np.uint16).copy()
     saved = {name: view(name).copy() for name in ("step_1_next_latent", "vision.step_1_next_latent")}
@@ -173,3 +187,14 @@ def test_generated_negative_text_drives_guided_policy(tmp_path):
     assert run(arena, len(arena)) == 0
     for name, baseline in saved.items():
         np.testing.assert_array_equal(view(name), baseline)
+    if held:
+        view("action_state")[:] = -state.numpy()
+        assert run(arena, len(arena)) == 0
+        assert np.any(view("step_1_next_latent") != saved["step_1_next_latent"])
+        view("action_state")[:] = state.numpy()
+        assert run(arena, len(arena)) == 0
+        np.testing.assert_array_equal(view("step_1_next_latent"), saved["step_1_next_latent"])
+        view("action_state")[0, 0] = np.nan
+        assert run(arena, len(arena)) != 0
+        for name, baseline in saved.items():
+            np.testing.assert_array_equal(view(name), baseline)

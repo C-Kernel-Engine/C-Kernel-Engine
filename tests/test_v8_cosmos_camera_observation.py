@@ -71,11 +71,14 @@ def test_released_cosmos_camera_observation(tmp_path):
     release = os.environ.get("CK_COSMOS_DROID_RELEASE")
     if not release:
         pytest.skip("pinned Cosmos DROID VAE and transformer shards are required")
-    import torch
+    torch = pytest.importorskip("torch")
+    graph, config, schema = build_circuit(1, 32, 32)
+    weights = released_camera_weights(Path(release), torch, schema)
+    print(case(tmp_path, torch, weights, graph, config, schema, 1, 32), flush=True)
+
+
+def released_camera_weights(root, torch, schema):
     from safetensors import safe_open
-    root = Path(release)
-    frames, side = 1, 32
-    graph, config, schema = build_circuit(frames, side, side)
     vae = root / "vae" / "diffusion_pytorch_model.safetensors"
     with vae.open("rb") as file:
         assert hashlib.file_digest(file, "sha256").hexdigest() == (
@@ -96,4 +99,59 @@ def test_released_cosmos_camera_observation(tmp_path):
         with safe_open(directory / shards[name], framework="pt", device="cpu") as file:
             weights[name] = file.get_tensor(name)
             assert hashlib.sha256(weights[name].contiguous().view(torch.uint16).numpy()).hexdigest() == digest
-    print(case(tmp_path, torch, weights, graph, config, schema, frames, side), flush=True)
+    return weights
+
+
+def test_released_cosmos_camera_canvas(tmp_path):
+    """Compare the recorded 544×736 canvas through the released VAE on CPU."""
+    from time import perf_counter
+
+    release = os.environ.get("CK_COSMOS_DROID_RELEASE")
+    frame = os.environ.get("CK_COSMOS_DROID_CANVAS")
+    if not release or not frame:
+        pytest.skip("set the released Cosmos checkout and pinned 544×736 camera canvas")
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("diffusers")
+    from diffusers.models.autoencoders.autoencoder_kl_wan import AutoencoderKLWan
+    from torch.nn import functional as F
+
+    frame = Path(frame)
+    assert hashlib.sha256(frame.read_bytes()).hexdigest() == (
+        "928a21ed92a0b01d98ca93d668b609ff296443ba6b6d57a76f1af3f0c8aecf7e")
+    camera = np.load(frame, allow_pickle=False)
+    assert camera.dtype == np.uint8 and camera.shape == (3, 544, 736)
+    pixels = (torch.from_numpy(camera)[:, None].float() / 127.5 - 1).bfloat16()
+    graph, config, schema = build_circuit(1, 544, 736)
+    root = Path(release)
+    weights = released_camera_weights(root, torch, schema)
+    payload = {name: tensor.contiguous().view(torch.uint16).numpy() for name, tensor in weights.items()}
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path, graph, payload, schema, source_config=config,
+        preserve_activations=["camera_moments", "camera_patches", "vision_prefix"],
+    )
+    view("video", np.uint16)[:] = pixels.view(torch.uint16).numpy()
+    start = perf_counter()
+    assert run(arena, len(arena)) == 0
+    native_time = perf_counter() - start
+
+    encoder = AutoencoderKLWan.from_pretrained(root / "vae", torch_dtype=torch.bfloat16).eval()
+    with torch.inference_mode():
+        start = perf_counter()
+        reference = encoder.encode(pixels[None]).latent_dist.mode()[0]
+        mean = weights["camera.latents_mean"][:, None, None, None]
+        inv_std = weights["camera.latents_inv_std"][:, None, None, None]
+        normalized = (reference - mean) * inv_std
+        c, t, h, w = normalized.shape
+        packed = normalized.reshape(c, t, h // 2, 2, w // 2, 2).permute(1, 2, 4, 3, 5, 0).reshape(-1, 4 * c)
+        projected = F.linear(packed, weights["proj_in.weight"], weights["proj_in.bias"])
+        oracle_time = perf_counter() - start
+    native_mean = torch.from_numpy(view("camera_moments", np.uint16)[:48].copy()).view(torch.bfloat16)
+    native_prefix = torch.from_numpy(view("vision_prefix", np.uint16).copy()).view(torch.bfloat16)
+    assert native_prefix.shape == (391, 2048)
+    print({
+        "native_seconds": native_time, "pytorch_seconds": oracle_time, "arena_bytes": len(arena),
+        "mean_max_abs": (native_mean.float() - reference.float()).abs().max().item(),
+        "prefix_max_abs": (native_prefix.float() - projected.float()).abs().max().item(),
+    }, flush=True)
+    torch.testing.assert_close(native_mean, reference, atol=0.02, rtol=0.02)
+    torch.testing.assert_close(native_prefix, projected, atol=0.03, rtol=0.025)
