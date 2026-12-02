@@ -112,22 +112,15 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
     def solver_velocity(scope, port, target, elements):
         if unconditional is None:
             return [cast(scope + port + "_cast", scope + port, target, "cast_bf16_f32_checked", elements)]
-        inputs = {"scale": "external:guidance_scale"}
-        ops = []
-        for label, namespace in (("conditional", ""), ("unconditional", "unconditional.")):
-            source = scope + namespace + port
-            widened = source + "_f32"
-            buffers[widened] = {"shape": [elements]}
-            dtypes[widened] = "fp32"
-            ops.append(cast(widened, source, widened, "cast_bf16_f32_checked", elements))
-            inputs[label] = widened
-        provider = "diffusion_guidance_f32_checked"
-        ops.append({
+        provider = "diffusion_guidance_bf16_f32_checked"
+        return [{
             "id": target, "op": provider, "kernel": provider, "returns_status": True,
-            "graph_slots": {"inputs": inputs, "outputs": {"output": target}},
+            "graph_slots": {"inputs": {
+                "conditional": scope + port, "unconditional": scope + "unconditional." + port,
+                "scale": "external:guidance_scale",
+            }, "outputs": {"output": target}},
             "params": {"N": elements, "call_constants": {"elements": elements, "scale_elements": 1}},
-        })
-        return ops
+        }]
 
     for step, solver in enumerate(schedule_ops):
         scope = f"denoise_{step}."

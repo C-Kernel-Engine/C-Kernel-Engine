@@ -5588,6 +5588,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "diffusion_vp_ddim_step_checked": "diffusion_vp_ddim_step_checked",
     "diffusion_vp_condition_inputs_checked": "diffusion_vp_condition_inputs_checked",
     "diffusion_embedding_posterior_checked": "diffusion_embedding_posterior_checked",
+    "diffusion_guidance_bf16_f32_checked": "diffusion_guidance_bf16_f32_checked",
     "diffusion_guidance_f32_checked": "diffusion_guidance_f32_checked",
     "diffusion_guidance_checked": "diffusion_guidance_checked",
     "narrow_f32_bf16_checked": "narrow_f32_bf16_checked",

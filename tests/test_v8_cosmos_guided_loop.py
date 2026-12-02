@@ -15,6 +15,10 @@ from version.v8.scripts.build_cosmos_native_timestep_v8 import (
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
+def bf16_view(torch, view, name):
+    return torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
+
+
 @pytest.mark.parametrize("released", [False, True])
 def test_generated_joint_guidance(tmp_path, released):
     reference = os.environ.get("CK_COSMOS_REFERENCE")
@@ -81,10 +85,10 @@ def test_generated_joint_guidance(tmp_path, released):
     for step in range(4):
         scope = f"denoise_{step}."
         for ns, field in (("", "velocity"), ("vision.", "vision_velocity")):
-            cond = view(scope + field + "_f32")
-            uncond = view(scope + "unconditional." + field + "_f32")
-            assert np.any(cond != uncond)
-            expected = uncond + np.float32(3) * (cond - uncond)
+            cond = bf16_view(torch, view, scope + field)
+            uncond = bf16_view(torch, view, scope + "unconditional." + field)
+            assert torch.any(cond != uncond)
+            expected = (uncond + 3.0 * (cond - uncond)).float().numpy().ravel()
             np.testing.assert_array_equal(view(f"{ns}step_{step}_velocity"), expected)
             if released:
                 proposed = torch.from_numpy(expected.copy()).reshape_as(states[ns])
@@ -100,7 +104,7 @@ def test_generated_joint_guidance(tmp_path, released):
         np.testing.assert_array_equal(view(name), expected)
     view("guidance_scale")[:] = 1.0
     assert run(arena, len(arena)) == 0
-    np.testing.assert_array_equal(view("step_3_velocity"), view("denoise_3.velocity_f32"))
+    np.testing.assert_array_equal(view("step_3_velocity"), bf16_view(torch, view, "denoise_3.velocity").float().numpy().ravel())
     assert any(np.any(view(name) != expected) for name, expected in finals.items())
     view("guidance_scale")[:] = 3.0
     assert run(arena, len(arena)) == 0
@@ -145,21 +149,21 @@ def test_generated_negative_text_drives_guided_policy(tmp_path):
     assert run(arena, len(arena)) == 0
     for step in range(2):
         scope = f"denoise_{step}."
-        conditional = view(scope + "velocity_f32").reshape(4, 7)
-        unconditional = view(scope + "unconditional.velocity_f32").reshape(4, 7)
-        guided = unconditional + np.float32(3) * (conditional - unconditional)
+        conditional = bf16_view(torch, view, scope + "velocity").reshape(4, 7)
+        unconditional = bf16_view(torch, view, scope + "unconditional.velocity").reshape(4, 7)
+        guided = (unconditional + 3.0 * (conditional - unconditional)).float().numpy()
         masked = view(f"step_{step}_velocity").reshape(4, 7)
         np.testing.assert_array_equal(masked[:, :3], guided[:, :3])
         np.testing.assert_array_equal(masked[:, 3:], 0)
         np.testing.assert_array_equal(view(f"step_{step}_next_latent").reshape(4, 7)[:, 3:], 0)
     np.testing.assert_array_equal(view("action_output"), view("step_1_next_latent").reshape(4, 7)[:, :3])
-    cond = view("denoise_0.velocity_f32").copy()
-    uncond = view("denoise_0.unconditional.velocity_f32").copy()
+    cond = view("denoise_0.velocity", np.uint16).copy()
+    uncond = view("denoise_0.unconditional.velocity", np.uint16).copy()
     saved = {name: view(name).copy() for name in ("step_1_next_latent", "vision.step_1_next_latent")}
     view("unconditional.und.token_ids", np.int32)[:] = [7, 9]
     assert run(arena, len(arena)) == 0
-    np.testing.assert_array_equal(view("denoise_0.velocity_f32"), cond)
-    assert np.any(view("denoise_0.unconditional.velocity_f32") != uncond)
+    np.testing.assert_array_equal(view("denoise_0.velocity", np.uint16), cond)
+    assert np.any(view("denoise_0.unconditional.velocity", np.uint16) != uncond)
     assert all(np.any(view(name) != baseline) for name, baseline in saved.items())
     view("unconditional.und.token_ids", np.int32)[:] = [2, 3]
     assert run(arena, len(arena)) == 0
