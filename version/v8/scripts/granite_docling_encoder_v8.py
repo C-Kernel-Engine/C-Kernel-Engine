@@ -87,3 +87,50 @@ def granite_docling_vision_block_circuit(rows=1024, width=768, heads=12, inner=3
         "block_types": {"block": {"sequence": ["header", "body", "footer"], "header": [],
                                   "body": {"type": "dense", "ops": ops}, "footer": []}},
     }, dtypes
+
+
+def granite_docling_vision_stack_circuit(rows=1024, width=768, heads=12, inner=3072):
+    """Connect the twelve blocks, preserving their BF16 residual outputs."""
+    graph, dtypes = granite_docling_vision_block_circuit(rows, width, heads, inner)
+    graph["name"] = "granite_docling_vision_stack"
+    graph["native_entry"]["function"] = "ck_granite_docling_vision_stack"
+    shapes, bindings = graph["activation_buffers"], graph["activation_bindings"]
+    body = graph["block_types"]["block"]["body"]
+    ops = body["ops"]
+    previous = "output"
+    for layer in range(1,12):
+        block, _ = granite_docling_vision_block_circuit(rows,width,heads,inner,layer)
+        scope = f"layer_{layer}__"
+        for name in block["activation_buffers"]:
+            if name == "hidden":
+                continue
+            storage = scope+name if name == "output" else name
+            if storage != name:
+                shapes[storage], dtypes[storage] = shapes[name], dtypes[name]
+            bindings[scope+name] = storage
+        for op in block["block_types"]["block"]["body"]["ops"]:
+            slots = op["graph_slots"]
+            ops.append({**op, "id": scope+op["id"], "graph_slots": {
+                "inputs": {port: previous if src == "external:hidden" else scope+src
+                           for port,src in slots["inputs"].items()},
+                "outputs": {port: scope+dst for port,dst in slots["outputs"].items()},
+            }})
+        previous = scope+"output"
+
+    size = rows * width
+    for name, dtype in (("final_input_f32","fp32"),("final_norm_f32","fp32"),("final","bf16")):
+        shapes[name], bindings[name], dtypes[name] = {"shape": [rows,width]}, name, dtype
+    stem = "model.vision_model.post_layernorm"
+    ops.extend([
+        _op("widen_bf16_checked", "final_input_f32", {"input": previous}, {"out": "final_input_f32"},
+            {"N": size}, {"elements": size}),
+        _op("layernorm_rows_param_checked", "final_norm_f32", {"input": "final_input_f32"},
+            {"output": "final_norm_f32"}, {"M": rows,"C": width,"Q": rows*(width+2),"epsilon": 1e-6},
+            {"norm_input_elements": size,"norm_input_stride": width,"norm_gamma_elements": width,
+             "norm_beta_elements": width,"norm_output_elements": size,"norm_output_stride": width,
+             "norm_scratch_elements": rows*(width+2),"norm_rows": rows,"norm_channels": width},
+            kernel="layernorm_rows_checked_param_epsilon_f32",gamma=stem+".weight",beta=stem+".bias"),
+        _op("narrow_f32_bf16_checked", "final", {"input": "final_norm_f32"}, {"out": "final"},
+            {"N": size}, {"elements": size}),
+    ])
+    return graph, dtypes
