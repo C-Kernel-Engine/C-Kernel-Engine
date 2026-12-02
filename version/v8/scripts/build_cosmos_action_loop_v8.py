@@ -6,7 +6,7 @@ from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as 
 from version.v8.scripts.build_flow_unipc_v8 import build_circuit as flow_circuit
 
 
-def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, unconditional_prefix_rows=None, raw_action_width=None, **geometry):
+def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=None, unconditional_prefix_rows=None, raw_action_width=None, guidance_steps=None, **geometry):
     if raw_action_width is not None and (
             type(raw_action_width) is not int or not 1 <= raw_action_width <= action_width):
         raise ValueError("raw action width exceeds the declared model width")
@@ -30,6 +30,12 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
     vision_flow = flow_circuit(vision[1] * vision[2], sigmas) if vision is not None else None
     if len(schedule_ops) > 8:
         raise ValueError("prepared action replay supports at most eight native updates")
+
+    if guidance_steps is not None and (
+            unconditional is None or not guidance_steps
+            or any(type(step) is not int or not 0 <= step < len(schedule_ops) for step in guidance_steps)):
+        raise ValueError("guidance steps require an unconditional prefix and valid sampler step IDs")
+    guided_steps = frozenset(range(len(schedule_ops)) if guidance_steps is None else guidance_steps)
 
     velocity_buffers = graph["activation_buffers"]
     velocity_dtypes = config["activation_buffer_dtypes"]
@@ -109,8 +115,8 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             slots["outputs"] = {port: local(ref) for port, ref in slots["outputs"].items()}
             body["ops"].append(op)
 
-    def solver_velocity(scope, port, target, elements):
-        if unconditional is None:
+    def solver_velocity(scope, port, target, elements, guided):
+        if not guided:
             return [cast(scope + port + "_cast", scope + port, target, "cast_bf16_f32_checked", elements)]
         provider = "diffusion_guidance_bf16_f32_checked"
         return [{
@@ -144,7 +150,8 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
                 scope + "noisy_vision_patches", "cast_f32_bf16_checked", vision_count))
             endogenous.add("noisy_vision_patches")
         bind_pass(scope, "", velocity_ops, velocity_buffers, velocity_dtypes, endogenous)
-        if unconditional is not None:
+        guided = unconditional is not None and step in guided_steps
+        if guided:
             bind_pass(scope, "unconditional.", unconditional["block_types"]["block"]["body"]["ops"],
                       unconditional["activation_buffers"], uncond_config["activation_buffer_dtypes"], endogenous)
 
@@ -154,13 +161,13 @@ def build_circuit(layers, rows, sigmas, *, action_width=64, banks=32, vision=Non
             widened = scope + "unmasked_velocity"
             buffers[widened] = {"shape": [rows, action_width]}
             dtypes[widened] = "fp32"
-        body["ops"].extend(solver_velocity(scope, "velocity", widened, count))
+        body["ops"].extend(solver_velocity(scope, "velocity", widened, count, guided))
         if narrow_actions:
             body["ops"].append(action_prefix(widened, velocity, action_width, action_width))
         solver["graph_slots"]["inputs"]["velocity"] = velocity
         if vision_flow is not None:
             vision_velocity = f"vision.step_{step}_velocity"
-            body["ops"].extend(solver_velocity(scope, "vision_velocity", vision_velocity, vision_count))
+            body["ops"].extend(solver_velocity(scope, "vision_velocity", vision_velocity, vision_count, guided))
             vision_solver["graph_slots"]["inputs"]["velocity"] = vision_velocity
         body["ops"].append(solver)
         if vision_flow is not None:

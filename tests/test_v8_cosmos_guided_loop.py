@@ -19,8 +19,8 @@ def bf16_view(torch, view, name):
     return torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
 
 
-@pytest.mark.parametrize("released", [False, True])
-def test_generated_joint_guidance(tmp_path, released):
+@pytest.mark.parametrize(("released", "interval"), [(False, None), (False, (960, 1001)), (True, (960, 1001))])
+def test_generated_joint_guidance(tmp_path, released, interval):
     reference = os.environ.get("CK_COSMOS_REFERENCE")
     directory = os.environ.get("CK_COSMOS_GENERATOR_WEIGHT_DIR")
     if released and (not directory or not reference):
@@ -35,7 +35,7 @@ def test_generated_joint_guidance(tmp_path, released):
     graph, cfg, schema, times = build_circuit(
         layer, rows, 4, 5.0, width=width, heads=heads, kv_heads=kv, dim=dim, inner=inner,
         banks=banks, action_width=action_width, prefix_rows=context, axis_pairs=axes,
-        unconditional_prefix_rows=negative, vision=(1, noisy_rows, patch), frequencies=freq,
+        unconditional_prefix_rows=negative, vision=(1, noisy_rows, patch), frequencies=freq, guidance_interval=interval,
     )
     gen = torch.Generator().manual_seed(145)
 
@@ -86,9 +86,13 @@ def test_generated_joint_guidance(tmp_path, released):
         scope = f"denoise_{step}."
         for ns, field in (("", "velocity"), ("vision.", "vision_velocity")):
             cond = bf16_view(torch, view, scope + field)
-            uncond = bf16_view(torch, view, scope + "unconditional." + field)
-            assert torch.any(cond != uncond)
-            expected = (uncond + 3.0 * (cond - uncond)).float().numpy().ravel()
+            if interval is None or interval[0] <= times[step] <= interval[1]:
+                uncond = bf16_view(torch, view, scope + "unconditional." + field)
+                assert torch.any(cond != uncond)
+                expected = (uncond + 3.0 * (cond - uncond)).float().numpy().ravel()
+            else:
+                assert scope + "unconditional." + field not in graph["activation_buffers"]
+                expected = cond.float().numpy().ravel()
             np.testing.assert_array_equal(view(f"{ns}step_{step}_velocity"), expected)
             if released:
                 proposed = torch.from_numpy(expected.copy()).reshape_as(states[ns])
