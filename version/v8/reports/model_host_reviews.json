@@ -314,6 +314,22 @@
       "stage": "Generated C embeds prepared padded action rows and a scalar timestep using the checked FP32 projection, sinusoidal, broadcast and SiLU providers.",
       "next": "Connect the released mixed self and cross attention action expert to the native vision and text prefix.",
       "source_sha256": "b7c1896ca8acc7c31ab7a18ce9f8ec22a334dc71f2b88d517cc7da0e905bd3cd"
+    },
+    {
+      "path": "version/v8/scripts/build_smolvla_action_readout_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "Generated C projects prepared normalized expert rows to action velocity and applies one FP32 Euler update.",
+      "next": "Connect the action expert and carry native feedback through the full ten-step policy.",
+      "source_sha256": "0cf1dd9949740eaf10c659c9cd97f6e99f6cc4df96eb6d82e685480ed0a904c1"
+    },
+    {
+      "path": "version/v8/scripts/build_smolvla_cross_attention_v8.py",
+      "symbol": "build_circuit",
+      "kind": "Native delegation",
+      "stage": "Generated C projects the prepared VLM prefix K/V cache and runs grouped expert cross-attention on prepared query rows.",
+      "next": "Generate prefix cache, expert query and RoPE, connect the residual and MLP, then certify the full mixed expert stack.",
+      "source_sha256": "38a69b23b99fd0e9c69b404132da4429d6e2a1925578b599931e0608aa1f32a6"
     }
   ]
 }
