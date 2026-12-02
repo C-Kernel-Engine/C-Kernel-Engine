@@ -16,7 +16,7 @@ def unlimited_ocr_routed_prefill_circuit(rows, width=1280, heads=10, inner=896,
     return _prefill_block(rows,width,heads,inner,(experts,top_k,shared))
 
 
-def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0):
+def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0, ring=False):
     if (any(type(n) is not int or n < 1 for n in (rows, width, heads, inner))
             or rows > 512 or width > 1280 or heads > 32 or inner > 6848
             or width % heads or (width // heads) % 2):
@@ -70,9 +70,20 @@ def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0):
                            {"R": 1,"A": old,"B": elements,"C": total},
                            {"rows": 1,"left_width": old,"right_width": elements,"out_width": total,
                             "left_elements": old,"right_elements": elements,"out_elements": total}))
-            return target
+            if not ring:
+                return target
+            ordered = target+"_ordered"
+            shapes["cache_indices"],shapes[ordered] = [past_rows],[past_rows,width]
+            op = "gather_rows_bf16_checked"
+            ops.append(_op(op,ordered,{"input": target,"indices": "external:cache_indices"},{"output": ordered},
+                           {"R": memory,"S": past_rows,"D": width},
+                           {"input_rows": memory,"output_rows": past_rows,"width": width,
+                            "input_elements": total,"index_elements": past_rows,"output_elements": old}))
+            return ordered
 
         k,v = append("key",k),append("value",v)
+        if ring:
+            memory = past_rows
     scratch = memory + elements
     context = emit("attention_ranges_checked","context",
                    {"query": q,"key": k,"value": v,"ranges": "external:ranges"},
@@ -154,16 +165,38 @@ def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_i
                            retain_kv=True,past_rows=past_rows)
 
 
-def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,*,retain_kv,past_rows):
+def unlimited_ocr_ring_logits_circuit(prompt_rows, window=128, **geometry):
+    """Build one-token continuation with fixed prompt and generated-tail storage."""
+    ring_tail_layout(prompt_rows,window,0)
+    fields = {"width": 1280,"heads": 10,"dense_inner": 6848,"inner": 896,
+              "experts": 64,"top_k": 6,"layers": 12,"vocab": 129280}
+    if geometry.keys() - fields.keys():
+        raise ValueError("unknown ring decoder geometry")
+    return _decoder_logits(1,**(fields | geometry),retain_kv=True,past_rows=prompt_rows+window,ring=True)
+
+
+def ring_tail_layout(prompt_rows, window, generated):
+    """Return physical gather indices, visible rows, and the next tail slot."""
+    if (any(type(n) is not int for n in (prompt_rows,window,generated))
+            or prompt_rows < 1 or window < 1 or prompt_rows+window >= 512 or generated < 0):
+        raise ValueError("unsupported ring cache geometry")
+    capacity = prompt_rows+window
+    slot = prompt_rows + generated % window
+    indices = list(range(capacity))
+    indices[slot] = capacity
+    return indices,prompt_rows+min(generated+1,window),slot
+
+
+def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,*,retain_kv,past_rows,ring=False):
     if (type(layers) is not int or not 2 <= layers <= 12
             or type(vocab) is not int or not 1 <= vocab <= 129280):
         raise ValueError("unsupported prefill readout geometry")
     if (any(type(n) is not int or n < 1 for n in (experts,top_k))
             or experts > 64 or top_k > experts):
         raise ValueError("unsupported routed prefill geometry")
-    graph = _prefill_block(rows,width,heads,dense_inner,past_rows=past_rows)
-    routed = _prefill_block(rows,width,heads,inner,(experts,top_k,2),past_rows=past_rows)
-    kind = "cached" if past_rows else "prefill"
+    graph = _prefill_block(rows,width,heads,dense_inner,past_rows=past_rows,ring=ring)
+    routed = _prefill_block(rows,width,heads,inner,(experts,top_k,2),past_rows=past_rows,ring=ring)
+    kind = "ring" if ring else "cached" if past_rows else "prefill"
     graph.update(name=f"unlimited_ocr_{kind}_logits")
     graph["native_entry"]["function"] = "ck_"+graph["name"]
     shapes,bindings = graph["activation_buffers"],graph["activation_bindings"]
@@ -174,6 +207,8 @@ def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,voca
 
     previous = "output"
     external = {"cosine","sine","ranges"}
+    if ring:
+        external.add("cache_indices")
     kv = {"positioned_k","v"} if retain_kv else set()
     past = {"past_key","past_value"} if past_rows else set()
     for layer in range(1,layers):
@@ -222,4 +257,6 @@ def prefill_logits_dtypes(graph):
     dtypes = dict.fromkeys(graph["activation_buffers"],"bf16")
     dtypes.update(ranges="i32",moe_ids="i32",moe_scores="fp32",moe_router_logits="fp32",
                   moe_router_input="fp32",logits="fp32")
+    if "cache_indices" in dtypes:
+        dtypes["cache_indices"] = "i32"
     return dtypes
