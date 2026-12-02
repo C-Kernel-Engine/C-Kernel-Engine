@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 674,
+      "total": 676,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -112,6 +112,7 @@
         "diffusion_embedding_posterior_checked": 1,
         "diffusion_flow_unipc_step_f32": 1,
         "diffusion_guidance_checked": 1,
+        "diffusion_guidance_f32_checked": 1,
         "diffusion_vp_condition_inputs_checked": 1,
         "diffusion_vp_ddim_step_checked": 1,
         "diffusion_vp_ddpm_step_checked": 2,
@@ -327,6 +328,7 @@
         "split_qkv_packed_head_major": 1,
         "ssm_conv1d": 4,
         "ssm_conv1d_backward": 1,
+        "standardize_vector_f32_checked": 1,
         "swiglu": 5,
         "swiglu_bf16_checked": 1,
         "tanh_strided_checked": 1,
@@ -45684,6 +45686,179 @@
       "notes": "Unguided plus scale times the conditional difference in FP32, widened to FP64 for the transition.",
       "name": "diffusion_guidance_checked",
       "_source_file": "diffusion_guidance_checked.json"
+    },
+    {
+      "id": "diffusion_guidance_f32_checked",
+      "op": "diffusion_guidance_f32_checked",
+      "operation_interface": "diffusion.guidance.f32.checked.v1",
+      "variant": "checked_serial",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "conditional",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "unconditional",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_diffusion_guidance_f32_checked",
+        "c_declaration": "int ck_diffusion_guidance_f32_checked(const float *conditional, const float *unconditional, const float *scale, float *output, size_t elements, size_t scale_elements);",
+        "sources": [
+          "src/kernels/diffusion_inference_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "conditional",
+            "source": "activation:conditional",
+            "cast": "const float*",
+            "ports": [
+              "input:conditional"
+            ]
+          },
+          {
+            "name": "unconditional",
+            "source": "activation:unconditional",
+            "cast": "const float*",
+            "ports": [
+              "input:unconditional"
+            ]
+          },
+          {
+            "name": "scale",
+            "source": "activation:scale",
+            "cast": "const float*",
+            "ports": [
+              "input:scale"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale_elements",
+            "source": "runtime:scale_elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "conditional",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "unconditional",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "scale",
+            "elements": "scale_elements",
+            "rows": 1,
+            "width": "scale_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cosmos_guided_loop.py"
+        ]
+      },
+      "notes": "Compute unconditional + scale * (conditional - unconditional) with separately rounded FP32 operations. Scale one copies the conditional result. Validate all input and output values before publishing.",
+      "name": "diffusion_guidance_f32_checked",
+      "_source_file": "diffusion_guidance_f32_checked.json"
     },
     {
       "id": "diffusion_vp_condition_inputs_checked",
@@ -138252,6 +138427,176 @@
       "notes": "PyTorch BF16 storage boundary after the recurrent causal depthwise convolution.",
       "name": "ssm_conv1d_forward_pytorch_bf16_storage",
       "_source_file": "ssm_conv1d_forward_pytorch_bf16_storage.json"
+    },
+    {
+      "id": "standardize_vector_f32_checked",
+      "op": "standardize_vector_f32_checked",
+      "operation_interface": "tensor.standardize_vector_f32_checked.v1",
+      "variant": "separately_rounded_fp32_subtract_divide",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "mean",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "output",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_standardize_vector_f32_checked",
+        "sources": [
+          "src/kernels/standardize_vector_f32_checked.c"
+        ],
+        "c_declaration": "int ck_standardize_vector_f32_checked(const float *input, const float *mean, const float *scale, float *out, size_t elements);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "mean",
+            "source": "weight:mean",
+            "cast": "const float*",
+            "ports": [
+              "weight:mean"
+            ]
+          },
+          {
+            "name": "scale",
+            "source": "weight:scale",
+            "cast": "const float*",
+            "ports": [
+              "weight:scale"
+            ]
+          },
+          {
+            "name": "out",
+            "source": "output:out",
+            "cast": "float*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "mean",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "scale",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "out",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_microduck_velstand.py"
+        ]
+      },
+      "notes": "Subtract the supplied mean, round to FP32, then divide by the supplied positive scale. Disjoint output is published only after all values validate.",
+      "name": "standardize_vector_f32_checked",
+      "_source_file": "standardize_vector_f32_checked.json"
     },
     {
       "id": "swiglu_backward_exact",

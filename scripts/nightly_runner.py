@@ -960,6 +960,14 @@ TEST_SUITES = {
         "Generated Cosmos Joint Vision and Action Velocity", "inference",
         ROOT / "tests" / "test_v8_cosmos_joint_velocity.py", pytest=True,
     ),
+    "microduck_velstand": TestSuite(
+        "Generated Microduck Velstand Policy", "inference",
+        ROOT / "tests" / "test_v8_microduck_velstand.py", pytest=True,
+    ),
+    "cosmos_guided_loop": TestSuite(
+        "Generated Cosmos Guided Vision and Action Loop", "inference",
+        ROOT / "tests" / "test_v8_cosmos_guided_loop.py", pytest=True,
+    ),
     "cosmos_joint_loop": TestSuite(
         "Generated Cosmos Joint UniPC and Timestep", "inference",
         ROOT / "tests" / "test_v8_cosmos_joint_loop.py", pytest=True,

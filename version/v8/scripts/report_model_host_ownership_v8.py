@@ -13,6 +13,7 @@ PAGE = ROOT / "docs/site/_pages/v8-model-execution-ownership.html"
 SOURCE = "https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/"
 # Group component circuits for presentation; never infer execution from a family label.
 GROUPS = {
+    "microduck": "Microduck",
     "reki": "Kyutai REKI",
     "sigma": "Nemotron Sigma",
     "drama3": "Drama 3",
