@@ -1,0 +1,209 @@
+"""Execute the generated decoder stack through its last-position logits."""
+
+import json
+import os
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import pytest
+
+from tests.test_v8_unlimited_ocr_clip import bits, fp32
+from tests.test_v8_unlimited_ocr_dense_prefill import build as build_dense, checked, oracle_block, prefill_ranges
+from tests.test_v8_unlimited_ocr_routed_prefill import build as build_routed, oracle_moe, set_inputs
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+from version.v8.scripts.unlimited_ocr_decoder_v8 import prefill_logits_dtypes, unlimited_ocr_prefill_logits_circuit
+
+
+def build(folder,graph,weights,rows,width,heads,inner):
+    return compile_checked_weight_graph(
+        folder,graph,weights,{name: (list(v.shape),"F32" if v.dtype == np.float32 else "BF16")
+                             for name,v in weights.items()},
+        source_config={"num_layers": 1,"embed_dim": width,"head_dim": width//heads,
+                       "intermediate_size": inner,"num_heads": heads,"num_kv_heads": heads,
+                       "context_length": rows,"max_seq_len": rows,
+                       "activation_buffer_dtypes": prefill_logits_dtypes(graph)},
+    )
+
+
+def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
+    rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab = 3,4,1,6,2,4,2,3,7
+    rng = np.random.default_rng(1364)
+
+    def matrix(shape):
+        return bits(rng.normal(0,0.35,shape))
+
+    def layer_weights(i):
+        result = {name+".weight": bits(np.ones(width)) for name in ("input_layernorm","post_attention_layernorm")}
+        result.update({"self_attn."+r+"_proj.weight": matrix((width,width)) for r in ("q","k","v","o")})
+        if i:
+            result.update({"mlp.gate.weight": rng.normal(0,0.25,(experts,width)).astype(np.float32),
+                           "mlp.experts.gate_up": matrix((experts,2*inner,width)),
+                           "mlp.experts.down": matrix((experts,width,inner))})
+        mid = 2*inner if i else dense_inner
+        stem = "mlp.shared_experts." if i else "mlp."
+        for role,shape in (("gate",(mid,width)),("up",(mid,width)),("down",(width,mid))):
+            result[stem+role+"_proj.weight"] = matrix(shape)
+        return result
+
+    layers_weights = [layer_weights(i) for i in range(layers)]
+    weights = {f"layers.{i}."+name: v for i,lw in enumerate(layers_weights) for name,v in lw.items()}
+    weights.update({"norm.weight": bits([1,0.5,0.25,2]), "lm_head.weight": matrix((vocab,width))})
+    graph = unlimited_ocr_prefill_logits_circuit(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab)
+    assert graph["activation_bindings"]["layer_1__routes"] == graph["activation_bindings"]["layer_2__routes"]
+    hidden = matrix((rows,width))
+    cos,sin = bits(np.ones((rows,width//2))),bits(np.zeros((rows,width//2)))
+    previous = hidden
+    for i,lw in enumerate(layers_weights):
+        folder = tmp_path/str(i)
+        folder.mkdir()
+        if i:
+            fn,arena,view,_ = build_routed(folder,rows,width,heads,inner,experts,top_k,lw)
+        else:
+            fn,arena,view,_ = build_dense(folder,rows,width,heads,dense_inner,lw)
+        set_inputs(view,previous,cos,sin)
+        assert fn(arena,len(arena)) == 0
+        previous = view("output",np.uint16).copy()
+
+    fn,arena,view,_ = build(tmp_path,graph,weights,rows,width,heads,dense_inner)
+    set_inputs(view,hidden,cos,sin)
+    assert fn(arena,len(arena)) == 0
+    np.testing.assert_array_equal(view("last_hidden",np.uint16),previous[-1:])
+    last = fp32(previous[-1:])
+    normalized = fp32(bits(fp32(bits(last / np.sqrt((last*last).mean(-1,keepdims=True)+1e-6)))
+                            * fp32(weights["norm.weight"])))
+    expected = fp32(bits(normalized.astype(np.float64) @ fp32(weights["lm_head.weight"]).T.astype(np.float64)))
+    np.testing.assert_array_equal(view("logits",np.float32),expected)
+
+
+def load_decoder(root):
+    header = checked(root/"unlimited-ocr-sam-full"/"header.json",
+                     "734fc1d13a67e9db0da68614c8f8c58d8bdde098404cdda6face2c50129c21a5")
+    entries = json.loads(header.read_bytes())
+    file = checked(root/"unlimited-ocr-decoder-full.bf16",
+                   "4ed99d40d38489b3dd782675d29fae36db36e1d2c2ff226e72a159a0395ccd1e")
+    if file.stat().st_size != 5874716160:
+        raise ValueError("unexpected decoder byte range length")
+    raw = np.memmap(file,dtype="<u2",mode="r")
+
+    def tensor(name):
+        entry = entries[name]
+        start,end = entry["data_offsets"]
+        if entry["dtype"] != "BF16" or not 0 <= start < end <= raw.nbytes or (start | end) & 1:
+            raise ValueError(f"invalid pinned decoder tensor: {name}")
+        return np.asarray(raw[start//2:end//2],dtype=np.uint16).reshape(entry["shape"])
+
+    def layer(index):
+        prefix = f"model.layers.{index}."
+        tensors = {name.removeprefix(prefix): tensor(name) for name in entries
+                   if name.startswith(prefix) and not name.startswith(prefix+"mlp.experts.")}
+        if index:
+            tensors["mlp.gate.weight"] = fp32(tensors["mlp.gate.weight"])
+            shape = tensors["mlp.shared_experts.gate_proj.weight"].shape
+            width = shape[1]
+            inner = shape[0]//2
+            gate_up = np.empty((64,2*inner,width),dtype=np.uint16)
+            down = np.empty((64,width,inner),dtype=np.uint16)
+            for expert in range(64):
+                base = prefix+f"mlp.experts.{expert}."
+                gate_up[expert,:inner] = tensor(base+"gate_proj.weight")
+                gate_up[expert,inner:] = tensor(base+"up_proj.weight")
+                down[expert] = tensor(base+"down_proj.weight")
+            tensors.update({"mlp.experts.gate_up": gate_up, "mlp.experts.down": down})
+        return tensors
+
+    return tensor,layer
+
+
+def test_pinned_receipt_full_prefill_logits(tmp_path):
+    directory = os.getenv("CK_UNLIMITED_OCR_FULL_DECODER_FIXTURES")
+    if not directory:
+        pytest.skip("optional full decoder and receipt prefix not configured")
+    import torch
+    from tokenizers import Tokenizer
+
+    root = Path(directory)
+    tensor,layer = load_decoder(root)
+    tokenizer_file = checked(root/"unlimited-ocr-tokenizer-8249d20.json",
+                             "a02f8fd5228c90256bb4f6554c34a579d48f909e5beb232dc4afad870b55a8b4")
+    tokenizer = Tokenizer.from_file(str(tokenizer_file))
+    prompt = "\nFree OCR. "
+    text_ids = tokenizer.encode(prompt,add_special_tokens=False).ids
+    embedding = tensor("model.embed_tokens.weight")
+    archive = checked(root/"unlimited-ocr-projection-perf"/"receipt-independent-visual-prefix.npz",
+                      "31a3b7a413859b8ecbe9a7891b48badc33776da3cb651d3d1ff0ef3251f3f9c6")
+    with np.load(archive,allow_pickle=False) as data:
+        rows_in = [np.concatenate((embedding[:1],data[name],embedding[text_ids]))
+                   for name in ("cke","pytorch")]
+    steps = int(os.getenv("CK_UNLIMITED_OCR_GREEDY_STEPS","1"))
+    if not 1 <= steps <= 12:
+        raise ValueError("bounded greedy comparison supports 1 to 12 steps")
+    rows = len(rows_in[0])+steps-1
+    layers = [layer(i) for i in range(12)]
+    weights = {f"layers.{i}."+name: value for i,lw in enumerate(layers) for name,value in lw.items()}
+    weights.update({"norm.weight": tensor("model.norm.weight"),"lm_head.weight": tensor("lm_head.weight")})
+    graph = unlimited_ocr_prefill_logits_circuit(rows)
+    print(f"compiling prefill: {rows} rows, text IDs {text_ids}",flush=True)
+    fn,arena,view,_ = build(tmp_path,graph,weights,rows,1280,10,6848)
+    positions = torch.arange(rows,dtype=torch.float32)
+    phase = positions[:,None]*torch.pow(10000.0,-torch.arange(0,128,2,dtype=torch.float32)/128)[None,:]
+    cos,sin = (x.bfloat16().view(torch.uint16).numpy() for x in (phase.cos(),phase.sin()))
+
+    def native_logits(sequence):
+        # Remaining capacity precedes the real sequence and is invisible to it.
+        origin = rows-len(sequence)
+        for name in ("hidden","cosine","sine"):
+            view(name,np.uint16).fill(0)
+        view("hidden",np.uint16)[origin:] = sequence
+        view("cosine",np.uint16)[origin:] = cos[:len(sequence)]
+        view("sine",np.uint16)[origin:] = sin[:len(sequence)]
+        ranges = prefill_ranges(rows)
+        ranges[:origin,0] = np.arange(origin,dtype=np.int32)
+        ranges[origin:,0] = origin
+        view("ranges",np.int32)[:] = ranges
+        assert fn(arena,len(arena)) == 0
+        return view("logits",np.float32).copy()
+
+    start = perf_counter()
+    output = native_logits(rows_in[0])
+    print(f"generated 12-layer prefill {perf_counter()-start:.3f}s",flush=True)
+    norms = torch.from_numpy(weights["norm.weight"].copy()).view(torch.bfloat16)
+    head = torch.from_numpy(weights["lm_head.weight"].copy()).view(torch.bfloat16)
+    native_id = int(np.argmax(output))
+    def oracle_logits(input_bits):
+        x = torch.from_numpy(input_bits).view(torch.bfloat16)
+        with torch.inference_mode():
+            for i,lw in enumerate(layers):
+                x,*_ = oracle_block(torch,x,lw,positions[:len(input_bits)],
+                                    ffn=(lambda x: oracle_moe(torch,x,lw)[0]) if i else None)
+            y = x[-1:].float()
+            y = (y*torch.rsqrt(y.square().mean(-1,keepdim=True)+1e-6)).bfloat16()*norms
+            return torch.nn.functional.linear(y,head).float().numpy()
+
+    for label,input_bits in zip(("shared","independent"),rows_in):
+        logits = oracle_logits(input_bits)
+        delta = output.astype(np.float64)-logits
+        reference = int(np.argmax(logits))
+        margin = np.diff(np.partition(logits.ravel(),-2)[-2:])[0]
+        print(f"{label} prefix: max_abs={np.abs(delta).max():.9g} rmse={np.sqrt(np.mean(delta**2)):.9g} "
+              f"CKE={native_id} {tokenizer.decode([native_id])!r}, oracle={reference} {tokenizer.decode([reference])!r}, "
+              f"oracle top-two margin={margin:.9g}",flush=True)
+        assert np.isfinite(delta).all()
+
+    if steps > 1:
+        def generate(sequence, first, evaluate):
+            tokens = []
+            for step in range(steps):
+                logits = first if step == 0 else evaluate(sequence)
+                token = int(np.argmax(logits))
+                tokens.append(token)
+                if token == 1:
+                    break
+                sequence = np.concatenate((sequence,embedding[token:token+1]))
+            return tokens
+
+        for label,sequence,first,execute in (("CKE",rows_in[0],output,native_logits),
+                                             ("PyTorch",rows_in[1],logits,oracle_logits)):
+            tokens = generate(sequence,first,execute)
+            reason = "eos" if tokens[-1] == 1 else "budget"
+            print(f"{label} generated IDs {tokens}, stop={reason}, text={tokenizer.decode(tokens)!r}",flush=True)

@@ -1,9 +1,22 @@
-"""Bounded Unlimited-OCR dense prefill block; no decode cache or MoE."""
+"""Bounded Unlimited-OCR prefill blocks; no decode cache."""
 
+from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
 
 
 def unlimited_ocr_dense_prefill_circuit(rows, width=1280, heads=10, inner=6848):
+    return _prefill_block(rows,width,heads,inner)
+
+
+def unlimited_ocr_routed_prefill_circuit(rows, width=1280, heads=10, inner=896,
+                                        experts=64, top_k=6, shared=2):
+    if (any(type(n) is not int or n < 1 for n in (experts,top_k,shared))
+            or experts > 64 or top_k > experts or shared > 2):
+        raise ValueError("unsupported routed prefill geometry")
+    return _prefill_block(rows,width,heads,inner,(experts,top_k,shared))
+
+
+def _prefill_block(rows, width, heads, inner, routing=None):
     if (any(type(n) is not int or n < 1 for n in (rows, width, heads, inner))
             or rows > 512 or width > 1280 or heads > 32 or inner > 6848
             or width % heads or (width // heads) % 2):
@@ -57,18 +70,50 @@ def unlimited_ocr_dense_prefill_circuit(rows, width=1280, heads=10, inner=6848):
     projected = project("attn_projected",context,width,width,"self_attn.o_proj")
     residual = add("post_attention",hidden,projected)
     normalized = norm("post_attention_layernorm",residual)
-    gate = project("gate",normalized,width,inner,"mlp.gate_proj")
-    up = project("up",normalized,width,inner,"mlp.up_proj")
-    gated = emit("swiglu_bf16_checked","gated",{"gate": gate,"up": up},
-                 {"N": rows*inner},{"elements": rows*inner},cols=inner)
-    down = project("down",gated,inner,width,"mlp.down_proj")
+    def mlp(stem, size):
+        gate = project("gate",normalized,width,size,stem+".gate_proj")
+        up = project("up",normalized,width,size,stem+".up_proj")
+        gated = emit("swiglu_bf16_checked","gated",{"gate": gate,"up": up},
+                     {"N": rows*size},{"elements": rows*size},cols=size)
+        return project("down",gated,size,width,stem+".down_proj")
+
+    name = "unlimited_ocr_dense_prefill"
+    if routing:
+        name = "unlimited_ocr_routed_prefill"
+        experts, top_k, shared = routing
+        logits_in = emit("widen_bf16_checked","router_input",{"input": normalized},
+                         {"N": elements},{"elements": elements})
+        shapes.update(router_logits=[rows,experts], ids=[rows,top_k], scores=[rows,top_k],
+                      routed=[rows,width], routes=[rows,top_k,width])
+        logits = linear("router_logits",logits_in,"router_logits",width,experts,rows,"mlp.gate")
+        logits.update(op="linear_rows_checked_no_bias",kernel="linear_rows_checked_no_bias_f32")
+        del logits["weight_refs"]["bias"]
+        del logits["params"]["call_constants"]["linear_bias_elements"]
+        ops.append(logits)
+        kind = "full_softmax_topk_unrenormalized_f32_checked"
+        ops.append(_op(kind,"route",{"logits": "router_logits"},{"ids": "ids","scores": "scores"},
+                       {"R": rows,"E": experts,"K": top_k},
+                       {"rows": rows,"experts": experts,"top_k": top_k,
+                        "logits_elements": rows*experts,"route_elements": rows*top_k}))
+        kind = "routed_swiglu_fp32_route_sum_bf16_checked"
+        ops.append(_op(kind,"routed_experts",{"input": normalized,"ids": "ids","scores": "scores"},
+                       {"out": "routed","routes": "routes"},
+                       {"R": rows,"E": experts,"K": top_k,"H": width,"I": inner},
+                       {"rows": rows,"experts": experts,"top_k": top_k,"width": width,"inner": inner,
+                        "hidden_elements": elements,"selected_elements": rows*top_k,
+                        "route_elements": rows*top_k*width,"gate_elements": experts*2*inner*width,
+                        "down_elements": experts*width*inner},
+                       gate_up="mlp.experts.gate_up",down="mlp.experts.down"))
+        down = add("ffn","routed",mlp("mlp.shared_experts",inner*shared))
+    else:
+        down = mlp("mlp",inner)
     add("output",residual,down)
     return {
-        "version": 3, "name": "unlimited_ocr_dense_prefill", "family": "bounded_graph",
+        "version": 3, "name": name, "family": "bounded_graph",
         "checked_native_entry": True, "contract": {"runtime_invariants": {"inference_only": True}},
         "activation_buffers": {name: {"shape": shape} for name,shape in shapes.items()},
         "activation_bindings": {name: name for name in shapes},
-        "native_entry": {"function": "ck_unlimited_ocr_dense_prefill",
+        "native_entry": {"function": "ck_"+name,
                          "params": [{"c_type": "uint8_t *","name": "arena"},
                                     {"c_type": "size_t","name": "arena_bytes"}],
                          "arena": {"pointer": "arena","bytes": "arena_bytes"}},
@@ -76,3 +121,68 @@ def unlimited_ocr_dense_prefill_circuit(rows, width=1280, heads=10, inner=6848):
         "block_types": {"block": {"sequence": ["header","body","footer"], "header": [],
                                   "body": {"type": "dense","ops": ops},"footer": []}},
     }
+
+
+def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner=6848,
+                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280):
+    """Generate fixed-length, last-position prefill logits. No KV continuation."""
+    if (type(layers) is not int or not 2 <= layers <= 12
+            or type(vocab) is not int or not 1 <= vocab <= 129280):
+        raise ValueError("unsupported prefill readout geometry")
+    graph = unlimited_ocr_dense_prefill_circuit(rows,width,heads,dense_inner)
+    routed = unlimited_ocr_routed_prefill_circuit(rows,width,heads,inner,experts,top_k)
+    graph.update(name="unlimited_ocr_prefill_logits")
+    graph["native_entry"]["function"] = "ck_unlimited_ocr_prefill_logits"
+    shapes,bindings = graph["activation_buffers"],graph["activation_bindings"]
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    for op in ops:
+        if "weight_refs" in op:
+            op["weight_refs"] = {port: "layers.0."+name for port,name in op["weight_refs"].items()}
+
+    previous = "output"
+    external = {"cosine","sine","ranges"}
+    for layer in range(1,layers):
+        scope = f"layer_{layer}__"
+        for name,shape in routed["activation_buffers"].items():
+            if name not in external | {"hidden"}:
+                storage = "moe_"+name
+                shapes.setdefault(storage,shape)
+                bindings[scope+name] = storage
+
+        def source(name):
+            if name == "external:hidden":
+                return previous
+            return name if name.startswith("external:") else scope+name
+
+        for op in routed["block_types"]["block"]["body"]["ops"]:
+            slots = op["graph_slots"]
+            wiring = {"inputs": {port: source(name) for port,name in slots["inputs"].items()},
+                      "outputs": {port: scope+name for port,name in slots["outputs"].items()}}
+            node = {**op,"id": scope+op["id"],"graph_slots": wiring}
+            if "weight_refs" in op:
+                node["weight_refs"] = {port: f"layers.{layer}."+name for port,name in op["weight_refs"].items()}
+            ops.append(node)
+        previous = scope+"output"
+
+    for name,n in (("last_hidden",width),("final_norm",width),("vocab_bf16",vocab),("logits",vocab)):
+        shapes[name] = {"shape": [1,n]}
+        bindings[name] = name
+    ops.extend((
+        _op("slice_bf16_checked","last_hidden",{"input": previous},{"out": "last_hidden"},
+            {"S": rows*width,"N": width},{"input_elements": rows*width,"offset": (rows-1)*width,"elements": width}),
+        _op("rmsnorm_rows_bf16_checked","final_norm",{"input": "last_hidden"},{"output": "final_norm"},
+            {"M": 1,"K": width,"epsilon": 1e-6},
+            {"input_elements": width,"gamma_elements": width,"output_elements": width,
+             "work_elements": 2*width,"rows": 1,"width": width},gamma="norm.weight"),
+        _projection("final_norm","vocab_bf16",1,width,vocab,"lm_head",bias=False),
+        _op("widen_bf16_checked","logits",{"input": "vocab_bf16"},{"out": "logits"},
+            {"N": vocab},{"elements": vocab}),
+    ))
+    return graph
+
+
+def prefill_logits_dtypes(graph):
+    dtypes = dict.fromkeys(graph["activation_buffers"],"bf16")
+    dtypes.update(ranges="i32",moe_ids="i32",moe_scores="fp32",moe_router_logits="fp32",
+                  moe_router_input="fp32",logits="fp32")
+    return dtypes
