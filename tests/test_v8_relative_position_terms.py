@@ -197,6 +197,16 @@ class RelativePositionTermsTest(unittest.TestCase):
             self.assertNotEqual(fn(arena,len(arena)),0)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
 
+            # Finite inputs overflow only in the second row of the paired tile.
+            hidden = view("hidden", np.uint16)
+            hidden[:] = bf16(x)
+            hidden[1, 3] = 0x7f7f
+            self.assertNotEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+            hidden[:] = bf16(x)
+            self.assertEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+
     def test_generated_parallel_projection_and_weight_rejection(self):
         self.check_generated_parallel_projection(3)
 
