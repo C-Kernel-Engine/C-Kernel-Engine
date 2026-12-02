@@ -79,6 +79,7 @@ RESET = '\033[0m'
 
 # Import memory planner
 from memory_planner_v8 import plan_memory, MemoryPlanner
+from strict_json_v8 import load_unique_json
 from validate_circuit_interfaces_v8 import (
     CircuitInterfaceError,
     resolve_template_graph_slots,
@@ -1285,8 +1286,7 @@ def _load_builtin_template_doc(
     path = V8_ROOT / "circuits" / f"{name}.json"
     if not path.exists():
         return None
-    with open(path, "r", encoding="utf-8") as f:
-        doc = json.load(f)
+    doc = load_unique_json(path)
     _raise_on_forbidden_template_metadata(doc, source=str(path))
     parent_name = str(doc.get("extends", "") or "").strip().lower()
     if parent_name:
@@ -8207,8 +8207,7 @@ def load_kernel_registry() -> Dict:
 
 def load_manifest(manifest_path: Path) -> Dict:
     """Load weights manifest with template and quant summary."""
-    with open(manifest_path, 'r') as f:
-        return json.load(f)
+    return load_unique_json(manifest_path)
 
 
 def _merge_external_config(manifest: Dict, manifest_path: Path) -> None:

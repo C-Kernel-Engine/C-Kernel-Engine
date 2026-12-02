@@ -110,6 +110,9 @@ if str(ROOT_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_SCRIPTS_DIR))
 
 from chat_contract import build_chat_contract
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from strict_json_v8 import load_unique_json
 
 
 # ============================================================================
@@ -682,8 +685,7 @@ def load_template_for_arch(
             f"Missing template for arch '{arch}'. Expected: {template_path}. "
             "Add a template or use --bump-version=4."
         )
-    with open(template_path, "r", encoding="utf-8") as f:
-        template_data = json.load(f)
+    template_data = load_unique_json(Path(template_path))
     _validate_template_runtime_metadata(template_data, source=template_path)
     return template_data
 
@@ -2577,6 +2579,70 @@ def ggml_tensor_bytes(info: TensorInfo) -> int:
     return ggml_row_bytes(info.ggml_type, ne0) * n_rows
 
 
+def read_gguf_directory(r, n_kv, n_tensors, wanted_meta):
+    if max(n_kv, n_tensors) > 1_000_000:
+        raise GGUFError(f"GGUF header counts look corrupt (n_tensors={n_tensors}, n_kv={n_kv})")
+    meta = {}
+    seen_keys = set()
+    for _ in range(n_kv):
+        key = r.key_str()
+        if key in seen_keys:
+            raise GGUFError(f"duplicate GGUF metadata key: {key}")
+        seen_keys.add(key)
+        kind = r.u32()
+        if wanted_meta is None or key in wanted_meta:
+            meta[key] = _gguf_read_value(r, kind)
+        else:
+            _gguf_skip_value(r, kind)
+    tensors = {}
+    for _ in range(n_tensors):
+        name = r.key_str()
+        if name in tensors:
+            raise GGUFError(f"duplicate tensor name: {name}")
+        rank = r.u32()
+        if rank > 4:
+            raise GGUFError(f"{name}: invalid GGUF tensor rank {rank}")
+        dims = tuple(r.u64() for _ in range(rank))
+        if not all(dims):
+            raise GGUFError(f"{name}: zero tensor extent {dims}")
+        tensors[name] = TensorInfo(name, dims, r.u32(), r.u64())
+    alignment = meta.get("general.alignment", 32)
+    if type(alignment) is not int or alignment <= 0 or alignment & (alignment - 1):
+        raise GGUFError(f"invalid GGUF alignment: {alignment!r}")
+    return meta, tensors, align_up(r.tell(), alignment)
+
+
+def validate_gguf_payload(tensors, data_start, alignment, file_size, *, require_known_sizes=False):
+    """Validate physical source spans before conversion opens destination files."""
+    scalar_bytes = {24: 1, 25: 2, 26: 4, 27: 8, 28: 8}  # GGML I8/I16/I32/I64/F64
+    ordered = sorted(tensors.values(), key=lambda t: t.offset)
+    for index, tensor in enumerate(ordered):
+        if tensor.offset % alignment:
+            raise GGUFError(f"{tensor.name}: misaligned GGUF payload offset {tensor.offset}")
+        following = ordered[index+1] if index+1 < len(ordered) else None
+        if following and following.offset == tensor.offset:
+            raise GGUFError(f"{tensor.name} and {following.name}: duplicate GGUF payload offset {tensor.offset}")
+        # Unknown storage types may be present outside the selected model scope.
+        # Their start is checkable even when their full extent is not.
+        size = 1
+        if tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type == GGML_TYPE_IQ4_NL:
+            try:
+                size = ggml_tensor_bytes(tensor)
+            except GGUFError as exc:
+                raise GGUFError(f"{tensor.name}: {exc}") from exc
+        elif tensor.ggml_type in scalar_bytes:
+            size = scalar_bytes[tensor.ggml_type]
+            for extent in tensor.dims:
+                size *= extent
+        elif require_known_sizes:
+            raise GGUFError(f"{tensor.name}: cannot certify payload size for GGML type {tensor.ggml_type}")
+        end = tensor.offset + size
+        if following and end > following.offset:
+            raise GGUFError(f"{tensor.name}: payload overlaps {following.name}")
+        if file_size is not None and data_start + end > file_size:
+            raise GGUFError(f"{tensor.name}: truncated GGUF payload (requires at least {data_start + end} bytes, found {file_size})")
+
+
 def build_qwen4_exp_gguf_plan(
     tensors: Dict[str, TensorInfo],
     meta: Dict[str, object],
@@ -3214,24 +3280,8 @@ def verify_bump_parity(
             n_tensors = gr.u32()
             n_kv = gr.u32()
 
-        # Skip metadata
-        for _ in range(n_kv):
-            key = gr.key_str()
-            vtype = gr.u32()
-            _gguf_skip_value(gr, vtype)
-
-        # Parse tensor info
-        tensors: Dict[str, TensorInfo] = {}
-        for _ in range(n_tensors):
-            name = gr.key_str()
-            n_dims = gr.u32()
-            dims = tuple(int(gr.u64()) for _ in range(n_dims))
-            ggml_type = gr.u32()
-            offset = gr.u64()
-            tensors[name] = TensorInfo(name=name, dims=dims, ggml_type=int(ggml_type), offset=int(offset))
-
-        alignment = 32  # default
-        data_start = align_up(gr.tell(), alignment)
+        meta, tensors, data_start = read_gguf_directory(gr, n_kv, n_tensors, {"general.alignment"})
+        validate_gguf_payload(tensors, data_start, meta.get("general.alignment", 32), gr.file_size())
 
         # Read bump header
         bf.seek(0)
@@ -3469,6 +3519,7 @@ def main() -> None:
     ap.add_argument("--config-out", help="Optional config.json output path (HF-style minimal config)")
     ap.add_argument("--context", type=int, help="Override context length (max_position_embeddings)")
     ap.add_argument("--inspect", action="store_true", help="Print GGUF metadata/tensor dtypes and exit (no conversion)")
+    ap.add_argument("--check-payload", action="store_true", help="check physical GGUF tensor spans even during header inspection")
     ap.add_argument("--inspect-layers", action="store_true", help="Show per-layer quant types for ALL layers (use with --inspect)")
     ap.add_argument("--list", action="store_true", help="Print every tensor name/type/shape and exit (no conversion)")
     ap.add_argument("--plan-only", action="store_true", help="Validate the complete conversion plan without writing weights")
@@ -3489,6 +3540,7 @@ def main() -> None:
     wanted_meta = {
         "general.architecture",
         "general.alignment",
+        "split.count",
         "general.name",
         "general.finetune",
         # CLIP/Qwen3-VL/Gemma4 vision projector keys
@@ -3798,34 +3850,13 @@ def main() -> None:
                 f"{args.gguf}: file too small for GGUF header "
                 f"(size={file_size}, header={r.tell()})"
             )
-        if n_tensors > 1_000_000 or n_kv > 1_000_000:
-            raise GGUFError(
-                f"{args.gguf}: GGUF header counts look corrupt "
-                f"(n_tensors={n_tensors}, n_kv={n_kv})"
-            )
-
-        meta: Dict[str, object] = {}
-        for _ in range(n_kv):
-            key = r.key_str()
-            vtype = r.u32()
-            if key in wanted_meta:
-                meta[key] = _gguf_read_value(r, vtype)
-            else:
-                _gguf_skip_value(r, vtype)
-
-        tensors: Dict[str, TensorInfo] = {}
-        for _ in range(n_tensors):
-            name = r.key_str()
-            n_dims = r.u32()
-            dims = tuple(int(r.u64()) for _ in range(n_dims))
-            ggml_type = r.u32()
-            offset = r.u64()
-            if name in tensors:
-                raise GGUFError(f"duplicate tensor name: {name}")
-            tensors[name] = TensorInfo(name=name, dims=dims, ggml_type=int(ggml_type), offset=int(offset))
-
-        alignment = int(meta.get("general.alignment", 32))
-        data_start = align_up(r.tell(), alignment)
+        meta, tensors, data_start = read_gguf_directory(r, n_kv, n_tensors, wanted_meta)
+        alignment = meta.get("general.alignment", 32)
+        plan_without_payload = args.plan_only and meta.get("general.architecture") == "qwen4exp"
+        if args.check_payload or not (args.inspect or args.list or plan_without_payload):
+            validate_gguf_payload(tensors, data_start, alignment, file_size, require_known_sizes=args.check_payload)
+        if not (args.inspect or args.list) and meta.get("split.count", 1) != 1:
+            raise GGUFError("split GGUF requires a complete merged source before conversion")
         # Some writers already align; seeking forward is safe either way.
         r.seek(data_start)
 
@@ -3849,6 +3880,8 @@ def main() -> None:
                 template_data = load_template_for_arch(template_probe_arch)
                 template_flags = template_data.get("flags", {})
                 uses_rope = template_flags.get("rope") in ["rope", "mrope", "imrope", "yarn", "llama", True, None]
+            except ValueError:
+                raise
             except Exception as e:
                 print(f"[template] Warning: Could not load template for {template_probe_arch}: {e}")
 

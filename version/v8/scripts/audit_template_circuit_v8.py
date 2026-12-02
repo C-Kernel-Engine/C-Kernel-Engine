@@ -18,6 +18,7 @@ from typing import Any
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
+from strict_json_v8 import load_unique_json
 from validate_circuit_interfaces_v8 import (
     CircuitInterfaceError,
     resolve_template_graph_slots,
@@ -25,7 +26,7 @@ from validate_circuit_interfaces_v8 import (
 
 
 def _load_json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return load_unique_json(path)
 
 
 def _ops(doc: dict[str, Any]) -> list[dict[str, Any]]:
