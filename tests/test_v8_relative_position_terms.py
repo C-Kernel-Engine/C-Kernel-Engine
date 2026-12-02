@@ -184,6 +184,24 @@ class RelativePositionTermsTest(unittest.TestCase):
     def test_generated_bf16_projection_single_row_pair_and_tail_preserve_order(self):
         self.check_generated_bf16_projection_order(1)
 
+    def test_generated_bf16_projection_widens_large_single_row_without_reordering(self):
+        k, n = 513, 1025
+        x = np.ones((1,k),np.float32)
+        x[0,:3] = [2.0**55,1,-(2.0**55)]
+        weights = np.zeros((n,k),np.float32)
+        weights[:,:3] = 1
+        weights[:,-1] = np.arange(n) % 11
+        bias = (np.arange(n) % 7 / 8).astype(np.float32)
+        expected = bf16((weights[:,-1] + bias)[None,:])
+        with TemporaryDirectory() as temp:
+            fn,arena,view,_ = build_padded_projection(Path(temp),1,1,1,1,bf16(weights),bf16(bias))
+            view("hidden",np.uint16)[:] = bf16(x)
+            self.assertEqual(fn(arena,len(arena)),0)
+            np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+            view("hidden",np.uint16)[0,-1] = 0x7f80
+            self.assertNotEqual(fn(arena,len(arena)),0)
+            np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+
     def test_generated_bf16_projection_panel_preserves_order_across_all_tails(self):
         rows, k, n = 65, 131, 259
         rng = np.random.default_rng(1375)
