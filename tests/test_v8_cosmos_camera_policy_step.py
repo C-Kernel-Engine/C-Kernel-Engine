@@ -1,6 +1,9 @@
 """Check the compiler-owned camera-to-GEN edge in a single call."""
 
+import json
+
 import numpy as np
+import pytest
 
 from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as build_velocity
 from version.v8.scripts.build_cosmos_camera_observation_v8 import build_circuit as build_camera
@@ -101,23 +104,41 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
     weights.update(timestep_artifact(times, 8, {
         name: rng.normal(0, 0.1, schema[name][0]).astype(np.float32) for name in PUBLISHED_TIMESTEP_WEIGHTS
     }))
-    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, weights, schema, source_config=config)
+    ends = ("step_3_next_latent", "vision.step_3_next_latent")
+    velocities = [f"{stem}step_{step}_velocity" for stem in ("", "vision.") for step in (0, 3)]
     pixels = bf16(rng.normal(0, 0.2, (3, 1, 16, 16)))
     text_ids = [1, 3, 6]
-    for name, value in (
-        ("domains", np.arange(5) % 3),
-        ("positions", np.arange(27).reshape(9, 3)),
-        ("ranges", [0, 12, 12, 12]),
-        ("und.positions", np.arange(9).reshape(3, 3)),
-        ("und.ranges", [0, 3, 3, 3]),
-        ("und.token_ids", text_ids),
-    ):
-        view(name, np.int32)[:] = value
-    view("camera.video", np.uint16)[:] = pixels
-    for name in ("initial", "vision.initial"):
-        buf = view(name, np.float32)
-        buf[:] = rng.normal(0, 0.15, buf.shape)
-    ends = ("step_3_next_latent", "vision.step_3_next_latent")
+    integers = {
+        "domains": np.arange(5) % 3, "positions": np.arange(27).reshape(9, 3),
+        "ranges": [0, 12, 12, 12], "und.positions": np.arange(9).reshape(3, 3),
+        "und.ranges": [0, 3, 3, 3], "und.token_ids": text_ids,
+    }
+    initial = {
+        name: rng.normal(0, 0.15, graph["activation_buffers"][name]["shape"])
+        for name in ("initial", "vision.initial")
+    }
+    retained = [*ends, *velocities]
+    baseline = {}
+    for label, keep in (("normal", None), ("compact", retained)):
+        folder = tmp_path / label
+        folder.mkdir()
+        run, arena, view, _ = compile_checked_weight_graph(
+            folder, graph, weights, schema, source_config=config, preserve_activations=keep,
+        )
+        if keep is not None:
+            layout = json.loads((folder / "layout.json").read_text())
+            reuse = layout["memory"]["activation_reuse"]
+            assert len(arena) < reuse["original_arena_bytes"]
+            with pytest.raises(ValueError, match="ephemeral"):
+                view(reuse["ephemeral"][0])
+        for name, value in integers.items():
+            view(name, np.int32)[:] = value
+        view("camera.video", np.uint16)[:] = pixels
+        for name, value in initial.items():
+            view(name)[:] = value
+        assert run(arena, len(arena)) == 0
+        for name in retained:
+            np.testing.assert_array_equal(view(name), baseline.setdefault(name, view(name).copy()))
     assert run(arena, len(arena)) == 0
     before = {name: view(name).copy() for name in ends}
     for stem in ("", "vision."):
@@ -138,7 +159,6 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
     assert run(arena, len(arena)) == -3
     for result in ends:
         np.testing.assert_array_equal(view(result), before[result])
-
 
 
 def test_policy_buffer_authoring_is_hash_seed_independent():

@@ -23,16 +23,26 @@ from checked_bundle_evidence_v8 import (
 
 def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill", *,
                          runtime_sources=(), openmp=False, fp_contract="off",
-                         provider_warnings="error", c_standard="c11", target_isa="portable"):
+                         provider_warnings="error", c_standard="c11", target_isa="portable",
+                         preserve_activations=None):
     """Compile resolved providers, with explicit native-shell support and policy.
 
     Neural sources come exclusively from resolved maps. Extra sources are limited
     to src/runtime, for native host shells, and are separately recorded. Generated
     code always passes strict C11 checks, even when legacy providers report warnings.
+    Passing preserve_activations opts into reuse and names intermediates that
+    callers still need to inspect. Reused intermediates must be initialized
+    by their producer over the extent their consumers read.
     """
     root = Path(root)
     if type(openmp) is not bool or fp_contract not in ("off", "fast") or provider_warnings not in ("error", "report") or c_standard not in ("c11", "gnu11"):
         raise ValueError("invalid native build policy")
+    if preserve_activations is not None and (
+            not isinstance(preserve_activations, (tuple, list))
+            or any(not isinstance(name, str) or not name for name in preserve_activations)):
+        raise ValueError("preserve_activations must be a list or tuple of buffer names")
+    if preserve_activations is not None and (extra_exports or runtime_sources):
+        raise ValueError("activation reuse cannot expose a second arena entry")
     target_flags = checked_target_flags(target_isa)
     support = set()
     for name in runtime_sources:
@@ -57,6 +67,12 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
             lower1, source, registry, mode=mode, context_len=source['config']['context_length'])
         lower2 = build_ir_v8.generate_ir_lower_2(lower1, layout, source, registry, mode=mode)
         call_ir = build_ir_v8.generate_ir_lower_3(lower2, mode=mode)
+        if preserve_activations is not None and not call_ir.get("errors"):
+            from version.v8.scripts.checked_activation_reuse_v8 import compact_activations
+
+            compact_activations(layout, call_ir, source["template"], preserve_activations)
+            lower2 = build_ir_v8.generate_ir_lower_2(lower1, layout, source, registry, mode=mode)
+            call_ir = build_ir_v8.generate_ir_lower_3(lower2, mode=mode)
     if call_ir.get('errors'):
         raise ValueError("checked graph lowering failed: " + str(call_ir['errors']))
     (root / 'layout.json').write_text(json.dumps(layout))
@@ -248,5 +264,12 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
         w=np.ascontiguousarray(weights[item['name']]);start=item['abs_offset']
         ctypes.memmove(ctypes.addressof(arena)+start,w.ctypes.data,w.nbytes)
     buffers={b['name']:b for b in layout['memory']['activations']['buffers']}
-    def view(name,dtype=np.float32):return np.ndarray(tuple(graph['activation_buffers'][name]['shape']),dtype,buffer=arena,offset=buffers[name]['abs_offset'])
+    ephemeral = set(layout["memory"].get("activation_reuse", {}).get("ephemeral", ()))
+
+    def view(name, dtype=np.float32):
+        if name in ephemeral:
+            raise ValueError(f"{name}: activation is ephemeral in this build")
+        return np.ndarray(tuple(graph["activation_buffers"][name]["shape"]), dtype,
+                          buffer=arena, offset=buffers[name]["abs_offset"])
+
     return fn,arena,view,loaded

@@ -245,7 +245,10 @@ def main():
     parser.add_argument("--xray", action="store_true", help="emit standalone projection and attention packets")
     parser.add_argument("--standalone", action="store_true",
                         help="also run the shared C-only probe; needs two arena-sized temporary files")
+    parser.add_argument("--compact", action="store_true", help="reuse intermediate activation storage")
     args = parser.parse_args()
+    if args.compact and args.xray:
+        parser.error("X-Ray requires a build that retains intermediate activations")
     if args.threads < 1 or args.repeats < 1:
         parser.error("thread and repetition counts must be positive")
     os.environ["CK_NUM_THREADS"] = str(args.threads)
@@ -263,8 +266,13 @@ def main():
         raw_action_width=8, heads=16, kv_heads=8, dim=128, inner=9216, axis_pairs=(20, 20),
     )
     weights, time_weights, raw, inv, learned = load_weights(args.checkpoint, schema, times)
+    outputs = ["action_output"] + [
+        f"{prefix}step_{index}_next_latent"
+        for index in range(len(times)) for prefix in ("", "vision.")
+    ]
     run, arena, view, _ = compile_checked_weight_graph(
         args.output, graph, raw, schema, source_config=config,
+        preserve_activations=outputs if args.compact else None,
     )
     bind(view, *inputs)
     identity = json.loads((args.output / "build-identity.json").read_text())
@@ -297,6 +305,7 @@ def main():
                 raise ValueError(f"{name}: standalone C result differs")
     summary = dict(
         execution="PASS", parity="PASS" if parity else "FAIL", fixture="reduced_camera_policy",
+        arena_bytes=len(arena), compact=args.compact,
         build_identity=identity["build_identity_sha256"], torch_version=torch.__version__,
         threads=args.threads, architecture=platform.machine(), frame_sha256=args.frame_sha256,
         torch_mkldnn=torch.backends.mkldnn.enabled, noise_seed=721,
