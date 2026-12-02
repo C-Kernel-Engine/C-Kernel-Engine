@@ -176,18 +176,22 @@ def build_padded_projection(folder, h, w, wh, ww, weight, bias):
 
 class RelativePositionTermsTest(unittest.TestCase):
     def test_generated_bf16_projection_full_tile_and_tail_preserve_order(self):
-        self.check_generated_bf16_projection_order(15)
+        # Five input channels use the scalar path even on AVX2 machines.
+        for input_width in (5, 9):
+            with self.subTest(input_width=input_width):
+                self.check_generated_bf16_projection_order(15, input_width)
 
     def test_generated_bf16_projection_single_row_pair_and_tail_preserve_order(self):
         self.check_generated_bf16_projection_order(1)
 
-    def check_generated_bf16_projection_order(self, rows):
+    def check_generated_bf16_projection_order(self, rows, input_width=9):
         x = np.array([[2.0**55, 1, -(2.0**55), 1/256, 3, 1, -2, 4, 1/8],
                       [-(2.0**55), 1, 2.0**55, 1/256, -3, 2, -1, 3, -1/8],
                       [1, 2, 3, 4, 5, 6, 7, 8, 9]],dtype=np.float32)
         # Exercise the eight-row tile and 4/2/1-row cleanup with distinct inputs.
         x = np.concatenate([x + i for i in range(5)])[:rows]
         w = np.array([[1,1,1,i+1,0.5,i/16,-0.25,0.125,i/8] for i in range(11)],dtype=np.float32)
+        x, w = x[:, :input_width], w[:, :input_width]
         b = np.arange(len(w),dtype=np.float32)/8
         values = np.empty((len(x),len(w)),dtype=np.float32)
         for i, row in enumerate(as_float(bf16(x))):
@@ -205,6 +209,16 @@ class RelativePositionTermsTest(unittest.TestCase):
             view("hidden",np.uint16)[-1,-1] = 0x7f80
             self.assertNotEqual(fn(arena,len(arena)),0)
             np.testing.assert_array_equal(view("qkv",np.uint16),expected)
+
+            # Trigger overflow in the second row when the tile has multiple rows.
+            hidden = view("hidden", np.uint16)
+            hidden[:] = bf16(x)
+            hidden[min(1, rows - 1), 3] = 0x7f7f
+            self.assertNotEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
+            hidden[:] = bf16(x)
+            self.assertEqual(fn(arena, len(arena)), 0)
+            np.testing.assert_array_equal(view("qkv", np.uint16), expected)
 
     def test_generated_parallel_projection_and_weight_rejection(self):
         self.check_generated_parallel_projection(3)

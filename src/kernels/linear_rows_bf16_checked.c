@@ -42,6 +42,22 @@ struct ordered_projection {
     atomic_int failed;
 };
 
+static int stage_ordered_row(struct ordered_projection *p, size_t row, size_t start,
+                             size_t lanes, const double *sums)
+{
+    for (size_t j = 0; j < lanes; ++j) {
+        double sum = sums[j];
+        if (p->bias) sum += bf16_to_float(p->bias[start + j]);
+        const uint16_t value = float_to_bf16((float)sum);
+        if ((value & 0x7f80u) == 0x7f80u) {
+            atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+            return -1;
+        }
+        p->stage[row * p->output_width + start + j] = value;
+    }
+    return 0;
+}
+
 #ifdef CK_ORDERED_AVX2
 static CK_ORDERED_AVX2 __m256d ordered_bf16x4(__m128i x)
 {
@@ -197,7 +213,27 @@ static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
                 atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
                 return;
             }
-        for (size_t row = 0; row < p->rows; ++row) {
+        size_t row = 0;
+        if (lanes == 4) {
+            for (; row + 1 < p->rows; row += 2) {
+                const uint16_t *first = p->input + row * k_count;
+                const uint16_t *second = first + k_count;
+                double first_sums[4] = {0}, second_sums[4] = {0};
+                // Reuse decoded weights across two rows while preserving ascending K order.
+                for (size_t k = 0; k < k_count; ++k) {
+                    const double a = bf16_to_float(first[k]);
+                    const double b = bf16_to_float(second[k]);
+                    for (size_t j = 0; j < 4; ++j) {
+                        const double weight = bf16_to_float(w[j * k_count + k]);
+                        first_sums[j] += a * weight;
+                        second_sums[j] += b * weight;
+                    }
+                }
+                if (stage_ordered_row(p, row, start, 4, first_sums) ||
+                    stage_ordered_row(p, row + 1, start, 4, second_sums)) return;
+            }
+        }
+        for (; row < p->rows; ++row) {
             const uint16_t *x = p->input + row * k_count;
             double sums[4] = {0};
             if (lanes == 4) {
@@ -212,15 +248,7 @@ static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
                     for (size_t k = 0; k < k_count; ++k)
                         sums[j] += (double)bf16_to_float(x[k]) * bf16_to_float(w[j * k_count + k]);
             }
-            for (size_t j = 0; j < lanes; ++j) {
-                if (p->bias) sums[j] += bf16_to_float(p->bias[start + j]);
-                const uint16_t value = float_to_bf16((float)sums[j]);
-                if ((value & 0x7f80u) == 0x7f80u) {
-                    atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
-                    return;
-                }
-                p->stage[row * n + start + j] = value;
-            }
+            if (stage_ordered_row(p, row, start, lanes, sums)) return;
         }
     }
 }
