@@ -138,3 +138,26 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
     assert run(arena, len(arena)) == -3
     for result in ends:
         np.testing.assert_array_equal(view(result), before[result])
+
+
+
+def test_policy_buffer_authoring_is_hash_seed_independent():
+    import os
+    import subprocess
+    import sys
+
+    source = """
+import json
+from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_policy_loop
+print(json.dumps(build_policy_loop(
+    2, 5, 3, 4, 5.0, observation_rows=3, vocabulary=20, height=16, width=16,
+    model_width=18, base_channels=7, latent_channels=3, heads=4, kv_heads=2,
+    dim=6, inner=19, axis_pairs=(1, 1), action_width=7, banks=3, frequencies=8,
+    unconditional_prefix_rows=2, native_unconditional=True, guidance_interval=(960, 1001),
+)))
+"""
+    circuits = [
+        subprocess.check_output([sys.executable, "-c", source], env=dict(os.environ, PYTHONHASHSEED=seed))
+        for seed in ("1", "7", "19")
+    ]
+    assert circuits[0] == circuits[1] == circuits[2]
