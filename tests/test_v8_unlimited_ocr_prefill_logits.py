@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 from time import perf_counter
 
 import numpy as np
@@ -60,6 +61,32 @@ def ring_inputs(view, state, token, cosine, sine, prompt_rows, window, step):
 
 def pad_cache(state, window):
     return tuple([np.pad(x,((0,window),(0,0))) for x in plane] for plane in state)
+
+
+def assert_receipt_fields(answer, expected):
+    merchant = re.search(r"^title \[[^\n\]]*\]\s*([^\n]+)$", answer, re.MULTILINE)
+    date = re.search(r"^text \[[^\n\]]*\]\s*DATE (\d{4}-\d{2}-\d{2})$", answer, re.MULTILINE)
+    assert merchant and merchant[1].strip() == expected["merchant"]
+    assert date and date[1] == expected["date"]
+    table = re.search(r"<table>([^<]*)</table>", answer)
+    assert table, "receipt output did not contain a completed table"
+    pairs = re.findall(r"([A-Z][A-Z ]*)\s*(\d+\.\d{2})(?!\d)", table[1])
+    amounts = {**expected["items"], **{key.upper(): expected[key] for key in ("subtotal","tax","total")}}
+    assert len(pairs) == len(amounts) and dict(pairs) == amounts
+
+
+def test_receipt_field_gate_rejects_amount_on_wrong_row():
+    answer = (
+        "title [1, 2, 3, 4]NORTH MARKET\ntext [1, 5, 3, 6]DATE 2026-11-28\n"
+        "<table>OAT MILK4.25SUBTOTAL4.25TAX0.64TOTAL4.89</table>"
+    )
+    expected = {
+        "merchant": "NORTH MARKET", "date": "2026-11-28",
+        "items": {"OAT MILK": "4.25"}, "subtotal": "4.25", "tax": "0.64", "total": "4.89",
+    }
+    assert_receipt_fields(answer,expected)
+    with pytest.raises(AssertionError):
+        assert_receipt_fields(answer.replace("TAX0.64TOTAL4.89","TAX4.89TOTAL0.64"),expected)
 
 
 def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
@@ -345,7 +372,7 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
             return oracle_logits(token,token_positions=decode_positions[step:step+1],
                                  state=torch_cache,ring=(rows,128,step))
 
-        results = []
+        results, answers = [], []
         for label,first,execute in (("CKE",output,native_step),("PyTorch",logits,oracle_step)):
             begin = perf_counter()
             tokens = [int(np.argmax(first))]
@@ -354,9 +381,21 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
                 tokens.append(int(np.argmax(execute(token,len(tokens)-1))))
             seconds = perf_counter()-begin
             stop = "eos" if tokens[-1] == 1 else "budget"
+            answer = tokenizer.decode(tokens)
             print(f"{label} ring: {seconds:.3f}s for {len(tokens)-1} continuations, "
-                  f"stop={stop}, IDs={tokens}, text={tokenizer.decode(tokens)!r}",flush=True)
+                  f"stop={stop}, IDs={tokens}, text={answer!r}",flush=True)
             results.append(tokens)
+            answers.append(answer)
         divergence = next((i for i,(a,b) in enumerate(zip(*results)) if a != b),
                           min(map(len,results)) if len(results[0]) != len(results[1]) else None)
         print(f"first free-running token divergence (zero-based): {divergence}",flush=True)
+        if ring_steps == 160:
+            fixtures = Path(__file__).parent / "fixtures"
+            # CKE control from 44ca44b91, with the checked weights, tokenizer and prefixes above.
+            baseline = json.loads((fixtures/"v8/unlimited_ocr_receipt_cke_tokens.json").read_text())
+            np.testing.assert_array_equal(results[0],baseline,err_msg="pinned CKE receipt trajectory changed")
+            assert all(tokens[-1] == 1 for tokens in results), "receipt reached the budget without EOS"
+            cases = json.loads((fixtures/"nano_vl_ocr/cases.json").read_text())
+            expected = next(case["expected"] for case in cases if case["name"] == "receipt")
+            for answer in answers:
+                assert_receipt_fields(answer,expected)
