@@ -1,0 +1,89 @@
+"""Generate one Granite Docling V2 vision transformer block."""
+
+from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
+
+
+def granite_docling_vision_block_circuit(rows=1024, width=768, heads=12, inner=3072, layer=0):
+    for value, cap in zip((rows, width, heads, inner), (1024, 768, 12, 3072)):
+        if type(value) is not int or not 0 < value <= cap:
+            raise ValueError("unsupported vision block geometry")
+    if width % heads or type(layer) is not int or not 0 <= layer < 12:
+        raise ValueError("unsupported head geometry or vision layer")
+    ops, shapes, dtypes = [], {}, {}
+    dim, size = width // heads, rows * width
+    stem = f"model.vision_model.encoder.layers.{layer}."
+
+    def buf(name, channels=width, dtype="bf16"):
+        shapes[name] = {"shape": [rows, channels]}
+        dtypes[name] = dtype
+        return name
+
+    def cast(src, dst, channels, wide):
+        kind = "widen_bf16_checked" if wide else "narrow_f32_bf16_checked"
+        ops.append(_op(kind, dst, {"input": src}, {"out": dst}, {"N": rows*channels},
+                       {"elements": rows*channels}))
+
+    def norm(src, dst, weight_stem):
+        raw = buf(dst+"_input", dtype="fp32")
+        wide = buf(dst+"_f32", dtype="fp32")
+        cast(src, raw, width, True)
+        ops.append(_op("layernorm_rows_param_checked", wide, {"input": raw}, {"output": wide},
+                       {"M": rows, "C": width, "Q": rows*(width+2), "epsilon": 1e-6},
+                       {"norm_input_elements": size, "norm_input_stride": width, "norm_gamma_elements": width,
+                        "norm_beta_elements": width, "norm_output_elements": size, "norm_output_stride": width,
+                        "norm_scratch_elements": rows*(width+2), "norm_rows": rows, "norm_channels": width},
+                       kernel="layernorm_rows_checked_param_epsilon_f32",
+                       gamma=stem+weight_stem+".weight", beta=stem+weight_stem+".bias"))
+        cast(wide, dst, width, False)
+
+    def add(a, b, dst):
+        ops.append(_op("add_bf16_checked", dst, {"left": a, "right": b}, {"out": dst},
+                       {"N": size}, {"elements": size}))
+
+    buf("hidden")
+    norm("external:hidden", buf("attention_norm"), "layer_norm1")
+    qkv = {}
+    for port, short in (("query", "q"), ("key", "k"), ("value", "v")):
+        ops.append(_projection("attention_norm", buf(port), rows, width, width, f"{stem}self_attn.{short}_proj"))
+        qkv[port] = buf(port+"_f32", dtype="fp32")
+        cast(port, qkv[port], width, True)
+    wide = buf("context_f32", dtype="fp32")
+    ops.append(_op("attention_full_token_major_checked", wide, qkv, {"output": wide},
+                   {"T": rows, "H": heads, "D": dim},
+                   {"attention_query_elements": size, "attention_key_elements": size,
+                    "attention_value_elements": size, "attention_output_elements": size,
+                    "attention_tokens": rows, "attention_heads": heads, "attention_head_dim": dim},
+                   kernel="attention_full_token_major_online_bf16_exp_checked"))
+    cast(wide, buf("context"), width, False)
+    ops.append(_projection("context", buf("attention_out"), rows, width, width, f"{stem}self_attn.out_proj"))
+    add("external:hidden", "attention_out", buf("post_attention"))
+    norm("post_attention", buf("ffn_norm"), "layer_norm2")
+    ops.append(_projection("ffn_norm", buf("up", inner), rows, width, inner, stem+"mlp.fc1"))
+    cast("up", buf("up_f32", inner, "fp32"), inner, True)
+    wide = buf("activated_f32", inner, "fp32")
+    count = rows * inner
+    ops.append(_op("gelu", wide, {"input": "up_f32"}, {"output": wide},
+                   {"M": rows, "C": inner, "Q": count},
+                   {"gelu_input_elements": count, "gelu_input_stride": inner,
+                    "gelu_output_elements": count, "gelu_output_stride": inner,
+                    "gelu_scratch_elements": count, "gelu_rows": rows, "gelu_channels": inner},
+                   kernel="gelu_rows_tanh_checked_f32"))
+    cast(wide, buf("activated", inner), inner, False)
+    ops.append(_projection("activated", buf("down"), rows, inner, width, stem+"mlp.fc2"))
+    add("post_attention", "down", buf("output"))
+
+    return {
+        "version": 3, "name": "granite_docling_vision_block", "family": "bounded_graph",
+        "checked_native_entry": True,
+        "contract": {"runtime_invariants": {"inference_only": True}},
+        "activation_buffers": shapes, "activation_bindings": {name: name for name in shapes},
+        "native_entry": {
+            "function": "ck_granite_docling_vision_block",
+            "params": [{"c_type": "uint8_t *", "name": "arena"},
+                       {"c_type": "size_t", "name": "arena_bytes"}],
+            "arena": {"pointer": "arena", "bytes": "arena_bytes"},
+        },
+        "sequence": ["block"],
+        "block_types": {"block": {"sequence": ["header", "body", "footer"], "header": [],
+                                  "body": {"type": "dense", "ops": ops}, "footer": []}},
+    }, dtypes
