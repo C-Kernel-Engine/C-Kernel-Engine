@@ -376,6 +376,7 @@ var searchData=
   ['group_5flimited_5ftopk_5frouter_5ff32_5fimpl_373',['group_limited_topk_router_f32_impl',['../topk__kernels_8c.html#afa77249829b65634e0e0a03ee5b4d3c3',1,'topk_kernels.c']]],
   ['group_5flimited_5ftopk_5frouter_5fsigmoid_5ff32_374',['group_limited_topk_router_sigmoid_f32',['../ckernel__engine_8h.html#a5d8341d6bceeb7209f19bf99f1720b77',1,'group_limited_topk_router_sigmoid_f32(const float *logits, const float *correction_bias, int *indices, float *weights, int rows, int n_experts, int top_k, int n_group, int topk_group, int norm_topk_prob, float routed_scaling_factor):&#160;topk_kernels.c'],['../topk__kernels_8c.html#a5d8341d6bceeb7209f19bf99f1720b77',1,'group_limited_topk_router_sigmoid_f32(const float *logits, const float *correction_bias, int *indices, float *weights, int rows, int n_experts, int top_k, int n_group, int topk_group, int norm_topk_prob, float routed_scaling_factor):&#160;topk_kernels.c']]],
   ['grouped_5fcross_5fentropy_5ff32_375',['grouped_cross_entropy_f32',['../grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7',1,'grouped_cross_entropy.c']]],
-  ['guidance_5ff32_5fvalue_376',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
-  ['guidance_5fvalue_377',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
+  ['guidance_5fbf16_5fvalue_376',['guidance_bf16_value',['../diffusion__inference__checked_8c.html#ab71f5579d01736f3a899d7714949c873',1,'diffusion_inference_checked.c']]],
+  ['guidance_5ff32_5fvalue_377',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
+  ['guidance_5fvalue_378',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
 ];

@@ -490,6 +490,7 @@ var searchData=
   ['grouped_5fcross_5fentropy_5ff32_487',['grouped_cross_entropy_f32',['../grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7',1,'grouped_cross_entropy.c']]],
   ['grouped_5fweighted_5frows_2ec_488',['grouped_weighted_rows.c',['../grouped__weighted__rows_8c.html',1,'']]],
   ['guidance_489',['guidance',['../structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21',1,'ck_diffusion_session::guidance'],['../structck__diffusion__block__request.html#ac5714bb55b53ded117ad43559f87c692',1,'ck_diffusion_block_request::guidance'],['../structck__diffusion__seeded__request.html#a68365db53e34cbb620f6616b423de967',1,'ck_diffusion_seeded_request::guidance']]],
-  ['guidance_5ff32_5fvalue_490',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
-  ['guidance_5fvalue_491',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
+  ['guidance_5fbf16_5fvalue_490',['guidance_bf16_value',['../diffusion__inference__checked_8c.html#ab71f5579d01736f3a899d7714949c873',1,'diffusion_inference_checked.c']]],
+  ['guidance_5ff32_5fvalue_491',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
+  ['guidance_5fvalue_492',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
 ];
