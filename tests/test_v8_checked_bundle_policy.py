@@ -21,6 +21,9 @@ class CheckedBundlePolicy(unittest.TestCase):
             {"runtime_sources": ["src/runtime/../../tests/missing.c"]},
             {"runtime_sources": ["src/runtime/missing.c"]},
             {"extra_exports": ["entry; *"]},
+            {"preserve_activations": "output"},
+            {"preserve_activations": [8]},
+            {"preserve_activations": [], "extra_exports": ["extra_entry"]},
         ]
         with tempfile.TemporaryDirectory() as temp:
             for kwargs in invalid:
