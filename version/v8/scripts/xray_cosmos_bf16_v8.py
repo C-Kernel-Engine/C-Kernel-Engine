@@ -78,7 +78,8 @@ def metrics(actual, expected):
             "max_abs": float(error.max())}
 
 
-def trace(torch, view, weights, geometry, *, depth, runtime, directory):
+def trace(torch, view, weights, geometry, *, depth, runtime, directory,
+          generator_input="denoise_0.conditioned_actions"):
     """Trace step zero of GEN and the UND prefix path on the captured arena."""
     from torch.nn import functional as F
     from torch.nn.attention import SDPBackend, sdpa_kernel
@@ -113,7 +114,7 @@ def trace(torch, view, weights, geometry, *, depth, runtime, directory):
             if layer:
                 incoming = path + f"layer_{layer - 1}.output"
             else:
-                incoming = "und.input" if path == "und." else "denoise_0.conditioned_actions"
+                incoming = "und.input" if path == "und." else generator_input
             normalized = tensor(scope + "normalized")
             add_cmp(scope + "normalized", normalized, norm(tensor(incoming), weights[parameter + "input_layernorm.weight"]))
             for port in ("q", "k", "v"):
