@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 677,
+      "total": 678,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -28,7 +28,7 @@
         "attention_causal_bounded": 1,
         "attention_cross_token_major_checked": 2,
         "attention_decode_append_checked": 1,
-        "attention_full_token_major_checked": 1,
+        "attention_full_token_major_checked": 2,
         "attention_last_query_prob_trace": 1,
         "attention_projection": 1,
         "attention_ranges_checked": 3,
@@ -17593,6 +17593,282 @@
       "notes": "Inference-only full attention for token-major FP32 inputs. The pinned standalone Kokoro encoder fixture forces PyTorch eager attention; the pinned full KModel defaults to SDPA and has a separate numerical reference. At 36 tokens their final encoder features differ by 1.49e-5 maximum on the pinned PyTorch 2.8 CPU capture. This provider does not claim SDPA reduction-order parity; an alternative must have its own provider and numerical contract. No causal mask, key padding, dropout, output projection, or residual/LayerNorm. Kokoro's fixed 36-token fixture has no padding; other mask semantics require a separate contract.",
       "name": "attention_full_token_major_f32_checked",
       "_source_file": "attention_full_token_major_f32_checked.json"
+    },
+    {
+      "id": "attention_full_token_major_online_bf16_exp_checked",
+      "op": "attention_full_token_major_checked",
+      "operation_interface": "attention.full_unmasked.token_major.online512_bf16_exp.checked.v1",
+      "variant": "online_512_bf16_exp_fp32_output",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "attention_full_token_major_online_bf16_exp_checked",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "T+T*H*D"
+          ],
+          "size_bytes": "4 * (T + T * H * D)",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "query_elements",
+        "key_elements",
+        "value_elements",
+        "output_elements",
+        "scratch_bytes",
+        "tokens",
+        "heads",
+        "head_dim"
+      ],
+      "constraints": {
+        "notes": "Full bidirectional unmasked attention. The FP32 ports represent widened BF16 operands. Nonoverlapping output and caller scratch reject before execution. Scratch stages the entire output."
+      },
+      "impl": {
+        "function": "attention_full_token_major_online_bf16_exp_checked",
+        "c_declaration": "int attention_full_token_major_online_bf16_exp_checked(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_bytes, size_t tokens, size_t heads, size_t head_dim);",
+        "sources": [
+          "src/kernels/attention_full_token_major.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "attention_tokens",
+          "H": "attention_heads",
+          "D": "attention_head_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "attention_query_elements",
+            "rows": "attention_tokens",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "key",
+            "elements": "attention_key_elements",
+            "rows": "attention_tokens",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "value",
+            "elements": "attention_value_elements",
+            "rows": "attention_tokens",
+            "width": 1,
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "attention_output_elements",
+            "rows": "attention_tokens",
+            "width": 1,
+            "element_bytes": 4
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "attention_full_token_major_online_bf16_exp_checked",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "attention_full_token_major_online_bf16_exp_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const float*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:attention_query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const float*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "key_elements",
+            "source": "runtime:attention_key_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const float*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "value_elements",
+            "source": "runtime:attention_value_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:attention_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scores",
+            "cast": "float*"
+          },
+          {
+            "name": "scratch_bytes",
+            "source": "scratch_size:scores"
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:attention_tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:attention_heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:attention_head_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_granite_docling_encoder.py"
+        ],
+        "oracle": "Pinned CPU FlashAttention comparison and independent online max/carry replay for rounded unnormalized exponentials."
+      },
+      "notes": "512-key online blocks, FP32 scores, BF16-rounded exponentials in the numerator and unrounded sum in the denominator. Kept separate from full-precision attention. No masking or dropout.",
+      "name": "attention_full_token_major_online_bf16_exp_checked",
+      "_source_file": "attention_full_token_major_online_bf16_exp_checked.json"
     },
     {
       "id": "attention_last_query_prob_trace_f32",
