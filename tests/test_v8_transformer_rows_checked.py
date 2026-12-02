@@ -70,9 +70,41 @@ class TransformerRowsCheckedTest(unittest.TestCase):
         cls.silu_mul.argtypes = [F, Z, F, Z, F, Z, Z]
         cls.silu_mul.restype = ctypes.c_int
 
+        cls.softcapped_swiglu = lib.softcapped_swiglu_rows_checked_f32
+        cls.softcapped_swiglu.argtypes = [F, Z, F, Z, F, Z, Z, ctypes.c_float, ctypes.c_float]
+        cls.softcapped_swiglu.restype = ctypes.c_int
+
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_softcapped_swiglu_finite_bound_and_atomic_overflow(self):
+        largest = np.finfo(np.float32).max
+        gate = np.array([1.25, -2.25, -0.0, largest], dtype=np.float32)
+        up = np.array([-0.125, 4.0, 1.0, largest], dtype=np.float32)
+        output = np.full_like(gate, -777.0)
+
+        def run(gate_cap, up_cap):
+            return self.softcapped_swiglu(pointer(gate), gate.size, pointer(up), up.size,
+                                          pointer(output), output.size, output.size, gate_cap, up_cap)
+
+        exp_negative = np.exp(-np.abs(gate.astype(np.float64)))
+        sigmoid = np.where(gate < 0, exp_negative, 1) / (1 + exp_negative)
+        expected = (3 * np.tanh(gate.astype(np.float64) / 3) * sigmoid
+                    * (5 * np.tanh(up.astype(np.float64) / 5)))
+        self.assertEqual(run(3.0, 5.0), 0)
+        np.testing.assert_allclose(output, expected, rtol=2e-7, atol=1e-7)
+        self.assertTrue(np.signbit(output[2]))
+
+        baseline = output.copy()
+        up[-1] = np.nan
+        self.assertEqual(run(3.0, 5.0), -3)
+        np.testing.assert_array_equal(output.view("u4"), baseline.view("u4"))
+        up[-1] = largest
+        self.assertEqual(run(largest, largest), -3)
+        np.testing.assert_array_equal(output.view("u4"), baseline.view("u4"))
+        self.assertEqual(run(3.0, 5.0), 0)
+        np.testing.assert_array_equal(output.view("u4"), baseline.view("u4"))
 
     def test_rope_rejects_overflow_before_touching_either_buffer(self):
         q = np.linspace(-0.2, 0.2, 2 * 2 * 128, dtype=np.float32)
