@@ -83,11 +83,16 @@ def run_case(folder, torch, geometry, weights):
     prefix_key = (torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16()
     prefix_value = (torch.randn((prefix, kv_heads, dim), generator=rng) * 0.2).bfloat16()
     positions = fixture_positions(torch, prefix, rows, "axis_pairs" in geometry)
+    position_type = np.int32
+    if geometry.get("position_dtype") == "fp32":
+        positions = positions.float()
+        positions[:, 0] += torch.linspace(0.25, 0.75, rows)
+        position_type = np.float32
     weights["inv_freq"] = 1 / 100000000.0 ** (torch.arange(0, dim, 2).float() / dim)
     raw = {name: value.numpy() if name == "inv_freq" else bits(torch, value) for name, value in weights.items()}
     run, arena, view, _ = compile_checked_weight_graph(folder, graph, raw, schema, source_config=config)
     view("input", np.uint16)[:] = bits(torch, x)
-    view("positions", np.int32)[:] = positions.numpy()
+    view("positions", position_type)[:] = positions.numpy()
     view("prefix_key", np.uint16)[:] = bits(torch, prefix_key.reshape(prefix, -1))
     view("prefix_value", np.uint16)[:] = bits(torch, prefix_value.reshape(prefix, -1))
     memory = prefix + rows
@@ -127,30 +132,37 @@ def run_case(folder, torch, geometry, weights):
     np.testing.assert_array_equal(view("prefix_key", np.uint16), bits(torch, prefix_key.reshape(prefix, -1)))
     np.testing.assert_array_equal(view("prefix_value", np.uint16), bits(torch, prefix_value.reshape(prefix, -1)))
     if positions.ndim == 2:
-        bound_positions = view("positions", np.int32)
+        bound_positions = view("positions", position_type)
         axis1 = np.arange(dim // 2) % 3 == 1
         axis1[geometry["axis_pairs"][0] * 3:] = False
         lanes = np.tile(axis1, 2)
         query = view("q_rotary", np.uint16).reshape(rows, heads, dim)
         original_query = query.copy()
+        if position_type == np.float32:
+            bound_positions[:] = positions.trunc().numpy()
+            assert run(arena, len(arena)) == 0
+            assert np.any(query != original_query)
+            bound_positions[:] = positions.numpy()
         bound_positions[:, 1] += 53
         assert run(arena, len(arena)) == 0
         assert np.any(query[..., lanes] != original_query[..., lanes])
         np.testing.assert_array_equal(query[..., ~lanes], original_query[..., ~lanes])
         after_axis_change = result.copy()
-        bound_positions[-1, 2] = -1
-        assert run(arena, len(arena)) != 0
-        np.testing.assert_array_equal(result, after_axis_change)
+        invalid = (-1, np.nan, np.inf) if position_type == np.float32 else (-1,)
+        for position in invalid:
+            bound_positions[-1, 2] = position
+            assert run(arena, len(arena)) != 0
+            np.testing.assert_array_equal(result, after_axis_change)
         bound_positions[:] = positions.numpy()
         assert run(arena, len(arena)) == 0
         np.testing.assert_array_equal(result, baseline)
     return metrics, native_time, torch_time
 
 
-@pytest.mark.parametrize("axis_pairs", [None, (1, 1)])
-def test_generated_generator_block(tmp_path, axis_pairs):
+@pytest.mark.parametrize(("axis_pairs", "dtype"), [(None, "i32"), ((1, 1), "i32"), ((1, 1), "fp32")])
+def test_generated_generator_block(tmp_path, axis_pairs, dtype):
     torch = pytest.importorskip("torch")
-    geometry = dict(rows=4, width=15, heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3)
+    geometry = dict(rows=4, width=15, heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3, position_dtype=dtype)
     if axis_pairs:
         geometry["axis_pairs"] = axis_pairs
     _, _, schema = build_circuit(**geometry)
@@ -161,8 +173,8 @@ def test_generated_generator_block(tmp_path, axis_pairs):
     assert metrics["normalized"] == (0.0, 0.0)
 
 
-@pytest.mark.parametrize("axis_pairs", [None, (20, 20)])
-def test_released_cosmos_generator_block(tmp_path, axis_pairs):
+@pytest.mark.parametrize(("axis_pairs", "position_dtype"), [(None, "i32"), ((20, 20), "i32"), ((20, 20), "fp32")])
+def test_released_cosmos_generator_block(tmp_path, axis_pairs, position_dtype):
     archive = os.environ.get("CK_COSMOS_LAYER_ZERO")
     if not archive:
         pytest.skip("pinned Cosmos layer-zero tensor archive is required")
@@ -179,7 +191,8 @@ def test_released_cosmos_generator_block(tmp_path, axis_pairs):
         "ecd0003b2eb4191a79cee07e8be563ecfebeed109193729c4d89eca9dbb9d73f",
         "086877bd7a82e4aafe8cb6807054fd14bf3c99cff4b9d9137afc014c6ac8976b",
     ), strict=True))
-    geometry = dict(rows=4, width=2048, heads=16, kv_heads=8, dim=128, inner=9216, prefix_rows=3)
+    geometry = dict(rows=4, width=2048, heads=16, kv_heads=8, dim=128, inner=9216,
+                    prefix_rows=3, position_dtype=position_dtype)
     if axis_pairs:
         geometry["axis_pairs"] = axis_pairs
     weights = {}
