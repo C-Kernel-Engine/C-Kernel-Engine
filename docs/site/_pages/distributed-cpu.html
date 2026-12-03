@@ -23,13 +23,10 @@
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     </div>
     <div style="min-width: 0;">
-        <strong>Status: research design</strong><br>
-        Zip fusion is <strong>not implemented in the production runtime</strong>. All performance figures on
-        this page are <strong>idealized arithmetic, not measurements</strong>, and experimental validation is
-        <strong>pending</strong>. This HTML page is the canonical public design and visual reference; the
-        engineering note <code>DISTRIBUTED_CPU_ZIP_FUSION.md</code> (in <code>docs/notes/</code>)
-        is subordinate to it. Nothing here is a supported feature, a measured speedup, or a committed
-        hardware-compatibility claim.
+        <strong>Status: research prototypes and measured two-node replays</strong><br>
+        CKE has experimental two-node Qwen3.5 replays and a separate read-only node discovery adapter.
+        Serving still runs each model instance on one host. The sizing figures in the design sections below
+        are analytical estimates.
     </div>
 </div>
 
@@ -51,6 +48,44 @@
         </ul>
     </div>
 </div>
+
+<h2>What CKE can run today</h2>
+
+<p>
+    A CKE worker pool schedules threads within one host. Kernel tile jobs can write disjoint output ranges
+    and keep each output's reduction local. The usual dispatch returns after all its workers finish, so the
+    generated graph still has joins at provider boundaries even when a downstream tile could theoretically
+    start sooner.
+</p>
+<p>
+    The ZeroMQ control adapter reports explicitly registered nodes and worker status. A front end can use
+    those observations to route independent requests to separately loaded replicas. Splitting a single
+    request requires a separate execution plan with declared ranks, tensor shards, and collective operations.
+</p>
+<p>
+    An opt-in research harness splits the heads and intermediate dimensions of one real Qwen3.5-35B MoE
+    block. Each rank runs native attention and expert computation, then exchanges FP32 hidden-state
+    partials after the attention output projection and after the MLP. The coordinator also sends the
+    chosen expert IDs and weights so both ranks execute the same routes. Two 4,096-row runs over 1 GbE
+    took 7.19&ndash;7.20 seconds, about 1.14&ndash;1.23 times as fast as P3 alone in those trials.
+    One Ryzen ran the monolithic block in 2.10 seconds in the retained comparison. Mixed-ISA arithmetic
+    did not match bit-for-bit.
+    <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/382">Block benchmark and numerical evidence</a>.
+</p>
+<p>
+    A separate opt-in full-model experiment offloads independent expert token rows and keeps complete
+    expert weights on both nodes. That experiment measured 57.97 to 54.02 seconds at 4,096 tokens on
+    Ryzen plus P3 over 1 GbE.
+    <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/377">Token-row offload evidence</a>.
+</p>
+<p>
+    A generated two-rank experiment should record which tensors are replicated, which rank owns each shard,
+    and which partial outputs become ready for a collective. Gate/up projections and SwiGLU can stay local
+    when they own the same intermediate channels. A down projection over those shards needs a sum across
+    ranks before the dependent residual update. Head-local attention keeps KV with the head owner. If the
+    context is also sharded, attention needs a merge of softmax statistics across the context shards. Each
+    join needs a declared reduction order and precision contract because reassociation can change FP32 results.
+</p>
 
 <h2>The Parallelism Taxonomy: Where Each Method Syncs</h2>
 
