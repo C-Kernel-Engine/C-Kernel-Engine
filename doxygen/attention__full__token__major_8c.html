@@ -130,18 +130,13 @@ $(function(){initNavTree('attention__full__token__major_8c.html','',''); });
 <code>#include &lt;float.h&gt;</code><br />
 <code>#include &lt;math.h&gt;</code><br />
 <code>#include &lt;stdint.h&gt;</code><br />
-<code>#include &lt;string.h&gt;</code><br />
-<code>#include &quot;<a class="el" href="bf16__utils_8h_source.html">bf16_utils.h</a>&quot;</code><br />
 </div>
 <p><a href="attention__full__token__major_8c_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a7766d95d151d632c2ecb0d91deae8a80" id="r_a7766d95d151d632c2ecb0d91deae8a80"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7766d95d151d632c2ecb0d91deae8a80">attention_full_token_major_f32_checked</a> (const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_bytes, size_t tokens, size_t heads, size_t head_dim)</td></tr>
-<tr class="memitem:a75eb15aa5fe0f56ad327c524ff400d03" id="r_a75eb15aa5fe0f56ad327c524ff400d03"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a75eb15aa5fe0f56ad327c524ff400d03">attention_full_token_major_online_bf16_exp_checked</a> (const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_bytes, size_t tokens, size_t heads, size_t head_dim)</td></tr>
 <tr class="memitem:a0dc7d6130a8a8a3b4c6dea583138c301" id="r_a0dc7d6130a8a8a3b4c6dea583138c301"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0dc7d6130a8a8a3b4c6dea583138c301">checked_geometry</a> (size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements)</td></tr>
-<tr class="memitem:a2bbd33e8e906966f88c259532b118801" id="r_a2bbd33e8e906966f88c259532b118801"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2bbd33e8e906966f88c259532b118801">float_overlap</a> (const float *a, size_t ac, const float *b, size_t bc)</td></tr>
-<tr class="memitem:afdbbd3378b08dd060be0062b0eb36095" id="r_afdbbd3378b08dd060be0062b0eb36095"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afdbbd3378b08dd060be0062b0eb36095">float_region</a> (const float *ptr, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
 <tr class="memitem:ac9faaa7d5d1ef4322caa06df37ea00c4" id="r_ac9faaa7d5d1ef4322caa06df37ea00c4"><td class="memItemLeft" align="right" valign="top">static double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac9faaa7d5d1ef4322caa06df37ea00c4">score</a> (const float *query, const float *key, size_t head_dim, double scale)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -219,219 +214,69 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00033">33</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   40</span>{</div>
-<div class="line"><span class="lineno">   41</span>    <span class="keywordtype">size_t</span> width, elements;</div>
-<div class="line"><span class="lineno">   42</span>    <span class="keywordflow">if</span> (!query || !key || !value || !output || !scratch ||</div>
-<div class="line"><span class="lineno">   43</span>        !<a class="code hl_function" href="#a0dc7d6130a8a8a3b4c6dea583138c301">checked_geometry</a>(tokens, heads, head_dim, &amp;width, &amp;elements) ||</div>
-<div class="line"><span class="lineno">   44</span>        query_elements &lt; elements || key_elements &lt; elements ||</div>
-<div class="line"><span class="lineno">   45</span>        value_elements &lt; elements || output_elements &lt; elements ||</div>
-<div class="line"><span class="lineno">   46</span>        tokens &gt; scratch_bytes / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))</div>
-<div class="line"><span class="lineno">   47</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   48</span> </div>
-<div class="line"><span class="lineno">   49</span>    <span class="comment">/* A rejected input never publishes a partially updated output. */</span></div>
-<div class="line"><span class="lineno">   50</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">   51</span>        <span class="keywordflow">if</span> (!isfinite(query[i]) || !isfinite(key[i]) || !isfinite(value[i]))</div>
-<div class="line"><span class="lineno">   52</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   53</span> </div>
-<div class="line"><span class="lineno">   54</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> scale = 1.0 / sqrt((<span class="keywordtype">double</span>)head_dim);</div>
-<div class="line"><span class="lineno">   55</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t)</div>
-<div class="line"><span class="lineno">   56</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h)</div>
-<div class="line"><span class="lineno">   57</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
-<div class="line"><span class="lineno">   58</span>                <span class="keyword">const</span> <span class="keywordtype">double</span> s = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>(query + t * width + h * head_dim,</div>
-<div class="line"><span class="lineno">   59</span>                                       key + k * width + h * head_dim,</div>
-<div class="line"><span class="lineno">   60</span>                                       head_dim, scale);</div>
-<div class="line"><span class="lineno">   61</span>                <span class="keywordflow">if</span> (!isfinite(s) || fabs(s) &gt; FLT_MAX)</div>
-<div class="line"><span class="lineno">   62</span>                    <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   63</span>            }</div>
-<div class="line"><span class="lineno">   64</span> </div>
-<div class="line"><span class="lineno">   65</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">   66</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
-<div class="line"><span class="lineno">   67</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *q = query + t * width + h * head_dim;</div>
-<div class="line"><span class="lineno">   68</span>            <span class="keywordtype">double</span> maximum = -INFINITY;</div>
-<div class="line"><span class="lineno">   69</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
-<div class="line"><span class="lineno">   70</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *kv = key + k * width + h * head_dim;</div>
-<div class="line"><span class="lineno">   71</span>                <span class="keyword">const</span> <span class="keywordtype">double</span> s = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>(q, kv, head_dim, scale);</div>
-<div class="line"><span class="lineno">   72</span>                scratch[k] = (float)s;</div>
-<div class="line"><span class="lineno">   73</span>                <span class="comment">/* Softmax consumes rounded FP32 scores. Its maximum must be</span></div>
-<div class="line"><span class="lineno">   74</span><span class="comment">                 * drawn from those same values: using the unrounded dot can</span></div>
-<div class="line"><span class="lineno">   75</span><span class="comment">                 * make even a one-token softmax overflow or underflow. At least</span></div>
-<div class="line"><span class="lineno">   76</span><span class="comment">                 * one exponent is then exactly exp(0), and all are in [0, 1]. */</span></div>
-<div class="line"><span class="lineno">   77</span>                <span class="keywordflow">if</span> ((<span class="keywordtype">double</span>)scratch[k] &gt; maximum) maximum = scratch[k];</div>
-<div class="line"><span class="lineno">   78</span>            }</div>
-<div class="line"><span class="lineno">   79</span>            <span class="keywordtype">double</span> denominator = 0.0;</div>
-<div class="line"><span class="lineno">   80</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
-<div class="line"><span class="lineno">   81</span>                scratch[k] = (float)exp((<span class="keywordtype">double</span>)scratch[k] - maximum);</div>
-<div class="line"><span class="lineno">   82</span>                denominator += scratch[k];</div>
-<div class="line"><span class="lineno">   83</span>            }</div>
-<div class="line"><span class="lineno">   84</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; head_dim; ++d) {</div>
-<div class="line"><span class="lineno">   85</span>                <span class="keywordtype">double</span> weighted = 0.0;</div>
-<div class="line"><span class="lineno">   86</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
-<div class="line"><span class="lineno">   87</span>                    <span class="keyword">volatile</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)scratch[k] *</div>
-<div class="line"><span class="lineno">   88</span>                        (<span class="keywordtype">double</span>)value[k * width + h * head_dim + d];</div>
-<div class="line"><span class="lineno">   89</span>                    weighted += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
-<div class="line"><span class="lineno">   90</span>                }</div>
-<div class="line"><span class="lineno">   91</span>                output[t * width + h * head_dim + d] = (float)(weighted / denominator);</div>
-<div class="line"><span class="lineno">   92</span>            }</div>
-<div class="line"><span class="lineno">   93</span>        }</div>
-<div class="line"><span class="lineno">   94</span>    }</div>
-<div class="line"><span class="lineno">   95</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   96</span>}</div>
-<div class="ttc" id="aattention__full__token__major_8c_html_a0dc7d6130a8a8a3b4c6dea583138c301"><div class="ttname"><a href="#a0dc7d6130a8a8a3b4c6dea583138c301">checked_geometry</a></div><div class="ttdeci">static int checked_geometry(size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements)</div><div class="ttdef"><b>Definition</b> <a href="attention__full__token__major_8c_source.html#l00010">attention_full_token_major.c:10</a></div></div>
+<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00030">30</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   37</span>{</div>
+<div class="line"><span class="lineno">   38</span>    <span class="keywordtype">size_t</span> width, elements;</div>
+<div class="line"><span class="lineno">   39</span>    <span class="keywordflow">if</span> (!query || !key || !value || !output || !scratch ||</div>
+<div class="line"><span class="lineno">   40</span>        !<a class="code hl_function" href="#a0dc7d6130a8a8a3b4c6dea583138c301">checked_geometry</a>(tokens, heads, head_dim, &amp;width, &amp;elements) ||</div>
+<div class="line"><span class="lineno">   41</span>        query_elements &lt; elements || key_elements &lt; elements ||</div>
+<div class="line"><span class="lineno">   42</span>        value_elements &lt; elements || output_elements &lt; elements ||</div>
+<div class="line"><span class="lineno">   43</span>        tokens &gt; scratch_bytes / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))</div>
+<div class="line"><span class="lineno">   44</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   45</span> </div>
+<div class="line"><span class="lineno">   46</span>    <span class="comment">/* A rejected input never publishes a partially updated output. */</span></div>
+<div class="line"><span class="lineno">   47</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">   48</span>        <span class="keywordflow">if</span> (!isfinite(query[i]) || !isfinite(key[i]) || !isfinite(value[i]))</div>
+<div class="line"><span class="lineno">   49</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   50</span> </div>
+<div class="line"><span class="lineno">   51</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> scale = 1.0 / sqrt((<span class="keywordtype">double</span>)head_dim);</div>
+<div class="line"><span class="lineno">   52</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t)</div>
+<div class="line"><span class="lineno">   53</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h)</div>
+<div class="line"><span class="lineno">   54</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
+<div class="line"><span class="lineno">   55</span>                <span class="keyword">const</span> <span class="keywordtype">double</span> s = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>(query + t * width + h * head_dim,</div>
+<div class="line"><span class="lineno">   56</span>                                       key + k * width + h * head_dim,</div>
+<div class="line"><span class="lineno">   57</span>                                       head_dim, scale);</div>
+<div class="line"><span class="lineno">   58</span>                <span class="keywordflow">if</span> (!isfinite(s) || fabs(s) &gt; FLT_MAX)</div>
+<div class="line"><span class="lineno">   59</span>                    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   60</span>            }</div>
+<div class="line"><span class="lineno">   61</span> </div>
+<div class="line"><span class="lineno">   62</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">   63</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
+<div class="line"><span class="lineno">   64</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *q = query + t * width + h * head_dim;</div>
+<div class="line"><span class="lineno">   65</span>            <span class="keywordtype">double</span> maximum = -INFINITY;</div>
+<div class="line"><span class="lineno">   66</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
+<div class="line"><span class="lineno">   67</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *kv = key + k * width + h * head_dim;</div>
+<div class="line"><span class="lineno">   68</span>                <span class="keyword">const</span> <span class="keywordtype">double</span> s = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>(q, kv, head_dim, scale);</div>
+<div class="line"><span class="lineno">   69</span>                scratch[k] = (float)s;</div>
+<div class="line"><span class="lineno">   70</span>                <span class="comment">/* Softmax consumes rounded FP32 scores. Its maximum must be</span></div>
+<div class="line"><span class="lineno">   71</span><span class="comment">                 * drawn from those same values: using the unrounded dot can</span></div>
+<div class="line"><span class="lineno">   72</span><span class="comment">                 * make even a one-token softmax overflow or underflow. At least</span></div>
+<div class="line"><span class="lineno">   73</span><span class="comment">                 * one exponent is then exactly exp(0), and all are in [0, 1]. */</span></div>
+<div class="line"><span class="lineno">   74</span>                <span class="keywordflow">if</span> ((<span class="keywordtype">double</span>)scratch[k] &gt; maximum) maximum = scratch[k];</div>
+<div class="line"><span class="lineno">   75</span>            }</div>
+<div class="line"><span class="lineno">   76</span>            <span class="keywordtype">double</span> denominator = 0.0;</div>
+<div class="line"><span class="lineno">   77</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
+<div class="line"><span class="lineno">   78</span>                scratch[k] = (float)exp((<span class="keywordtype">double</span>)scratch[k] - maximum);</div>
+<div class="line"><span class="lineno">   79</span>                denominator += scratch[k];</div>
+<div class="line"><span class="lineno">   80</span>            }</div>
+<div class="line"><span class="lineno">   81</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; head_dim; ++d) {</div>
+<div class="line"><span class="lineno">   82</span>                <span class="keywordtype">double</span> weighted = 0.0;</div>
+<div class="line"><span class="lineno">   83</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; tokens; ++k) {</div>
+<div class="line"><span class="lineno">   84</span>                    <span class="keyword">volatile</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)scratch[k] *</div>
+<div class="line"><span class="lineno">   85</span>                        (<span class="keywordtype">double</span>)value[k * width + h * head_dim + d];</div>
+<div class="line"><span class="lineno">   86</span>                    weighted += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
+<div class="line"><span class="lineno">   87</span>                }</div>
+<div class="line"><span class="lineno">   88</span>                output[t * width + h * head_dim + d] = (float)(weighted / denominator);</div>
+<div class="line"><span class="lineno">   89</span>            }</div>
+<div class="line"><span class="lineno">   90</span>        }</div>
+<div class="line"><span class="lineno">   91</span>    }</div>
+<div class="line"><span class="lineno">   92</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   93</span>}</div>
+<div class="ttc" id="aattention__full__token__major_8c_html_a0dc7d6130a8a8a3b4c6dea583138c301"><div class="ttname"><a href="#a0dc7d6130a8a8a3b4c6dea583138c301">checked_geometry</a></div><div class="ttdeci">static int checked_geometry(size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements)</div><div class="ttdef"><b>Definition</b> <a href="attention__full__token__major_8c_source.html#l00007">attention_full_token_major.c:7</a></div></div>
 <div class="ttc" id="aaudio__spectral__head_8c_html_a6cbb018b1e755f86de9d2dd05d164a53"><div class="ttname"><a href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a></div><div class="ttdeci">static int product(size_t a, size_t b, size_t *out)</div><div class="ttdef"><b>Definition</b> <a href="audio__spectral__head_8c_source.html#l00006">audio_spectral_head.c:6</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a86dbad16ac00b8aa3c450398e4f8b741"><div class="ttname"><a href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a></div><div class="ttdeci">int32_t float * score</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00329">tokenizer.h:329</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__full__token__major_8c_source.html#l00010">checked_geometry()</a>, <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>, and <a class="el" href="tokenizer_8h_source.html#l00329">score</a>.</p>
-
-</div>
-</div>
-<a id="a75eb15aa5fe0f56ad327c524ff400d03" name="a75eb15aa5fe0f56ad327c524ff400d03"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a75eb15aa5fe0f56ad327c524ff400d03">&#9670;&#160;</a></span>attention_full_token_major_online_bf16_exp_checked()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">int attention_full_token_major_online_bf16_exp_checked </td>
-          <td>(</td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>query</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>query_elements</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>key_elements</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>value</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>value_elements</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scratch</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>scratch_bytes</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>heads</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>head_dim</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00110">110</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  114</span>{</div>
-<div class="line"><span class="lineno">  115</span>    <span class="keywordtype">size_t</span> width, elements;</div>
-<div class="line"><span class="lineno">  116</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a0dc7d6130a8a8a3b4c6dea583138c301">checked_geometry</a>(tokens, heads, head_dim, &amp;width, &amp;elements) ||</div>
-<div class="line"><span class="lineno">  117</span>        tokens &gt; SIZE_MAX-elements || elements+tokens &gt; scratch_bytes/<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) ||</div>
-<div class="line"><span class="lineno">  118</span>        query_elements &lt; elements || key_elements &lt; elements ||</div>
-<div class="line"><span class="lineno">  119</span>        value_elements &lt; elements || output_elements &lt; elements ||</div>
-<div class="line"><span class="lineno">  120</span>        !<a class="code hl_function" href="#afdbbd3378b08dd060be0062b0eb36095">float_region</a>(output,elements) || !<a class="code hl_function" href="#afdbbd3378b08dd060be0062b0eb36095">float_region</a>(scratch,elements+tokens) ||</div>
-<div class="line"><span class="lineno">  121</span>        <a class="code hl_function" href="#a2bbd33e8e906966f88c259532b118801">float_overlap</a>(output,elements,scratch,elements+tokens))</div>
-<div class="line"><span class="lineno">  122</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  123</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *inputs[] = {query,key,value};</div>
-<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; 3; ++j) {</div>
-<div class="line"><span class="lineno">  125</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#afdbbd3378b08dd060be0062b0eb36095">float_region</a>(inputs[j],elements) || <a class="code hl_function" href="#a2bbd33e8e906966f88c259532b118801">float_overlap</a>(output,elements,inputs[j],elements) ||</div>
-<div class="line"><span class="lineno">  126</span>            <a class="code hl_function" href="#a2bbd33e8e906966f88c259532b118801">float_overlap</a>(scratch,elements+tokens,inputs[j],elements))</div>
-<div class="line"><span class="lineno">  127</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  128</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  129</span>            <span class="keywordflow">if</span> (!isfinite(inputs[j][i])) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  130</span>    }</div>
-<div class="line"><span class="lineno">  131</span>    <span class="keywordtype">float</span> *stage = scratch+tokens;</div>
-<div class="line"><span class="lineno">  132</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> scale = 1.0/sqrt((<span class="keywordtype">double</span>)head_dim);</div>
-<div class="line"><span class="lineno">  133</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t)</div>
-<div class="line"><span class="lineno">  134</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
-<div class="line"><span class="lineno">  135</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> offset = h*head_dim;</div>
-<div class="line"><span class="lineno">  136</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *q = query+t*width+offset;</div>
-<div class="line"><span class="lineno">  137</span>            <span class="keywordtype">float</span> *dst = stage+t*width+offset;</div>
-<div class="line"><span class="lineno">  138</span>            memset(dst,0,head_dim*<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  139</span>            <span class="keywordtype">float</span> maximum = -INFINITY, denominator = 0.0f;</div>
-<div class="line"><span class="lineno">  140</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0; <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; tokens;) {</div>
-<div class="line"><span class="lineno">  141</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> block = tokens-<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; 512 ? tokens-<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> : 512;</div>
-<div class="line"><span class="lineno">  142</span>                <span class="keywordtype">float</span> next_max = maximum;</div>
-<div class="line"><span class="lineno">  143</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; block; ++k) {</div>
-<div class="line"><span class="lineno">  144</span>                    <span class="keyword">const</span> <span class="keywordtype">double</span> s = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>(q,key+(<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>+k)*width+offset,head_dim,scale);</div>
-<div class="line"><span class="lineno">  145</span>                    <span class="keywordflow">if</span> (!isfinite(s) || fabs(s) &gt; FLT_MAX) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  146</span>                    scratch[k] = (float)s;</div>
-<div class="line"><span class="lineno">  147</span>                    <span class="keywordflow">if</span> (scratch[k] &gt; next_max) next_max = scratch[k];</div>
-<div class="line"><span class="lineno">  148</span>                }</div>
-<div class="line"><span class="lineno">  149</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> carry = expf(maximum-next_max);</div>
-<div class="line"><span class="lineno">  150</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno">  151</span>                <span class="comment">// Only the weighted-value numerator consumes rounded exponentials.</span></div>
-<div class="line"><span class="lineno">  152</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; block; ++k) {</div>
-<div class="line"><span class="lineno">  153</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> e = expf(scratch[k]-next_max);</div>
-<div class="line"><span class="lineno">  154</span>                    sum += e;</div>
-<div class="line"><span class="lineno">  155</span>                    scratch[k] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(e));</div>
-<div class="line"><span class="lineno">  156</span>                }</div>
-<div class="line"><span class="lineno">  157</span>                <span class="keyword">volatile</span> <span class="keyword">const</span> <span class="keywordtype">float</span> old_sum = denominator*carry;</div>
-<div class="line"><span class="lineno">  158</span>                denominator = old_sum + sum;</div>
-<div class="line"><span class="lineno">  159</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; head_dim; ++d) {</div>
-<div class="line"><span class="lineno">  160</span>                    <span class="keywordtype">double</span> weighted = 0;</div>
-<div class="line"><span class="lineno">  161</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; block; ++k) {</div>
-<div class="line"><span class="lineno">  162</span>                        <span class="keyword">volatile</span> <span class="keyword">const</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)scratch[k]*value[(<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>+k)*width+offset+d];</div>
-<div class="line"><span class="lineno">  163</span>                        weighted += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
-<div class="line"><span class="lineno">  164</span>                    }</div>
-<div class="line"><span class="lineno">  165</span>                    <span class="keyword">volatile</span> <span class="keyword">const</span> <span class="keywordtype">float</span> old_weighted = dst[d]*carry;</div>
-<div class="line"><span class="lineno">  166</span>                    dst[d] = old_weighted + (float)weighted;</div>
-<div class="line"><span class="lineno">  167</span>                }</div>
-<div class="line"><span class="lineno">  168</span>                maximum = next_max;</div>
-<div class="line"><span class="lineno">  169</span>                <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> += block;</div>
-<div class="line"><span class="lineno">  170</span>            }</div>
-<div class="line"><span class="lineno">  171</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; head_dim; ++d) {</div>
-<div class="line"><span class="lineno">  172</span>                dst[d] /= denominator;</div>
-<div class="line"><span class="lineno">  173</span>                <span class="keywordflow">if</span> (!isfinite(dst[d])) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  174</span>            }</div>
-<div class="line"><span class="lineno">  175</span>        }</div>
-<div class="line"><span class="lineno">  176</span>    memcpy(output,stage,elements*<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  177</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  178</span>}</div>
-<div class="ttc" id="aattention__full__token__major_8c_html_a2bbd33e8e906966f88c259532b118801"><div class="ttname"><a href="#a2bbd33e8e906966f88c259532b118801">float_overlap</a></div><div class="ttdeci">static int float_overlap(const float *a, size_t ac, const float *b, size_t bc)</div><div class="ttdef"><b>Definition</b> <a href="attention__full__token__major_8c_source.html#l00104">attention_full_token_major.c:104</a></div></div>
-<div class="ttc" id="aattention__full__token__major_8c_html_afdbbd3378b08dd060be0062b0eb36095"><div class="ttname"><a href="#afdbbd3378b08dd060be0062b0eb36095">float_region</a></div><div class="ttdeci">static int float_region(const float *ptr, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="attention__full__token__major_8c_source.html#l00098">attention_full_token_major.c:98</a></div></div>
-<div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
-<div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
-<div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
-</div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="attention__full__token__major_8c_source.html#l00010">checked_geometry()</a>, <a class="el" href="attention__full__token__major_8c_source.html#l00104">float_overlap()</a>, <a class="el" href="attention__full__token__major_8c_source.html#l00098">float_region()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>, <a class="el" href="tokenizer_8h_source.html#l00329">score</a>, and <a class="el" href="utf8_8c_source.html#l00214">start</a>.</p>
+<p class="reference">References <a class="el" href="attention__full__token__major_8c_source.html#l00007">checked_geometry()</a>, <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>, and <a class="el" href="tokenizer_8h_source.html#l00329">score</a>.</p>
 
 </div>
 </div>
@@ -477,105 +322,18 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00010">10</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   12</span>{</div>
-<div class="line"><span class="lineno">   13</span>    <span class="keywordflow">if</span> (!tokens || !heads || !head_dim || heads &gt; SIZE_MAX / head_dim)</div>
+<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00007">7</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
+<div class="line"><span class="lineno">   10</span>    <span class="keywordflow">if</span> (!tokens || !heads || !head_dim || heads &gt; SIZE_MAX / head_dim)</div>
+<div class="line"><span class="lineno">   11</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   12</span>    *width = heads * head_dim;</div>
+<div class="line"><span class="lineno">   13</span>    <span class="keywordflow">if</span> (tokens &gt; SIZE_MAX / *width)</div>
 <div class="line"><span class="lineno">   14</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   15</span>    *width = heads * head_dim;</div>
-<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">if</span> (tokens &gt; SIZE_MAX / *width)</div>
-<div class="line"><span class="lineno">   17</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   18</span>    *elements = tokens * *width;</div>
-<div class="line"><span class="lineno">   19</span>    <span class="keywordflow">return</span> 1;</div>
-<div class="line"><span class="lineno">   20</span>}</div>
+<div class="line"><span class="lineno">   15</span>    *elements = tokens * *width;</div>
+<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">return</span> 1;</div>
+<div class="line"><span class="lineno">   17</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="attention__full__token__major_8c_source.html#l00033">attention_full_token_major_f32_checked()</a>, and <a class="el" href="attention__full__token__major_8c_source.html#l00110">attention_full_token_major_online_bf16_exp_checked()</a>.</p>
-
-</div>
-</div>
-<a id="a2bbd33e8e906966f88c259532b118801" name="a2bbd33e8e906966f88c259532b118801"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2bbd33e8e906966f88c259532b118801">&#9670;&#160;</a></span>float_overlap()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">int float_overlap </td>
-          <td>(</td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>ac</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>b</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>bc</em></span>&#160;)</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00104">104</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  105</span>{</div>
-<div class="line"><span class="lineno">  106</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b + bc*<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) &amp;&amp;</div>
-<div class="line"><span class="lineno">  107</span>           (uintptr_t)b &lt; (uintptr_t)a + ac*<span class="keyword">sizeof</span>(float);</div>
-<div class="line"><span class="lineno">  108</span>}</div>
-</div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="attention__full__token__major_8c_source.html#l00110">attention_full_token_major_online_bf16_exp_checked()</a>.</p>
-
-</div>
-</div>
-<a id="afdbbd3378b08dd060be0062b0eb36095" name="afdbbd3378b08dd060be0062b0eb36095"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#afdbbd3378b08dd060be0062b0eb36095">&#9670;&#160;</a></span>float_region()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">int float_region </td>
-          <td>(</td>
-          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>ptr</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>count</em></span>&#160;)</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00098">98</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   99</span>{</div>
-<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % _Alignof(<span class="keywordtype">float</span>) == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">  101</span>           <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= (UINTPTR_MAX-(uintptr_t)ptr)/<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>);</div>
-<div class="line"><span class="lineno">  102</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
-</div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
-
-<p class="reference">Referenced by <a class="el" href="attention__full__token__major_8c_source.html#l00110">attention_full_token_major_online_bf16_exp_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="attention__full__token__major_8c_source.html#l00030">attention_full_token_major_f32_checked()</a>.</p>
 
 </div>
 </div>
@@ -616,15 +374,15 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00022">22</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   24</span>{</div>
-<div class="line"><span class="lineno">   25</span>    <span class="keywordtype">double</span> sum = 0.0;</div>
-<div class="line"><span class="lineno">   26</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; head_dim; ++d) {</div>
-<div class="line"><span class="lineno">   27</span>        <span class="keyword">volatile</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)query[d] * (<span class="keywordtype">double</span>)key[d];</div>
-<div class="line"><span class="lineno">   28</span>        sum += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
-<div class="line"><span class="lineno">   29</span>    }</div>
-<div class="line"><span class="lineno">   30</span>    <span class="keywordflow">return</span> sum * scale;</div>
-<div class="line"><span class="lineno">   31</span>}</div>
+<p class="definition">Definition at line <a class="el" href="attention__full__token__major_8c_source.html#l00019">19</a> of file <a class="el" href="attention__full__token__major_8c_source.html">attention_full_token_major.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   21</span>{</div>
+<div class="line"><span class="lineno">   22</span>    <span class="keywordtype">double</span> sum = 0.0;</div>
+<div class="line"><span class="lineno">   23</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; head_dim; ++d) {</div>
+<div class="line"><span class="lineno">   24</span>        <span class="keyword">volatile</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)query[d] * (<span class="keywordtype">double</span>)key[d];</div>
+<div class="line"><span class="lineno">   25</span>        sum += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
+<div class="line"><span class="lineno">   26</span>    }</div>
+<div class="line"><span class="lineno">   27</span>    <span class="keywordflow">return</span> sum * scale;</div>
+<div class="line"><span class="lineno">   28</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
 

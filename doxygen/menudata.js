@@ -177,6 +177,7 @@ var menudata={children:[
 {text:"g",url:"globals_eval_g.html#index_g"},
 {text:"h",url:"globals_eval_h.html#index_h"},
 {text:"m",url:"globals_eval_m.html#index_m"},
+{text:"o",url:"globals_eval_o.html#index_o"},
 {text:"p",url:"globals_eval_p.html#index_p"},
 {text:"q",url:"globals_eval_q.html#index_q"},
 {text:"r",url:"globals_eval_r.html#index_r"},

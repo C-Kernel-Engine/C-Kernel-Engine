@@ -1,5 +1,11 @@
 var NAVTREEINDEX26 =
 {
+"structMemoryInfo.html#acc92d92ac02ffaf28749375c652956e2":[1,0,95,3],
+"structMemoryInfo.html#af06394a062088cdac896d705b504ae9b":[1,0,95,12],
+"structMemoryInfo.html#af134427563f2d7794d5cb40fe77aac7f":[1,0,95,2],
+"structMemorySlot.html":[1,0,96],
+"structMemorySlot.html#a2356cb4cf76513cf5ef48c8c2732b5aa":[1,0,96,7],
+"structMemorySlot.html#a2ea9f80423c6a3be54933babf9d1db0f":[1,0,96,5],
 "structMemorySlot.html#a5c71e7350e86f396ab2912410be1a162":[1,0,96,4],
 "structMemorySlot.html#a6173783f7bdc94d89af5a150e3fdc7b3":[1,0,96,1],
 "structMemorySlot.html#a8db087de44e502b76946628000b9ce14":[1,0,96,2],
@@ -243,11 +249,5 @@ var NAVTREEINDEX26 =
 "structck__checked__frame__loop.html#aecea8c07839a2f7dd62bce5c34d9be26":[1,0,18,14],
 "structck__checked__frame__loop.html#afe08be69a1447ffbe435483379bd046c":[1,0,18,5],
 "structck__checked__frame__loop.html#aff01fda011742676e931d0455a1524b4":[1,0,18,9],
-"structck__checked__frame__loop__control.html":[1,0,19],
-"structck__checked__frame__loop__control.html#a43eb73e6f213229b3ddc9d0121c6b22b":[1,0,19,0],
-"structck__checked__frame__loop__control.html#a49cf9cbb125563e6bc9ef052ff079d38":[1,0,19,2],
-"structck__checked__frame__loop__control.html#a709f96887974a273255fa49df2c34794":[1,0,19,1],
-"structck__checked__latent__loop.html":[1,0,20],
-"structck__checked__latent__loop.html#a1a43f60f57b2c6f27348b4e495421b0e":[1,0,20,2],
-"structck__checked__latent__loop.html#a1ade91c345fe1a6494fe6710fb6fa3d4":[1,0,20,10]
+"structck__checked__frame__loop__control.html":[1,0,19]
 };

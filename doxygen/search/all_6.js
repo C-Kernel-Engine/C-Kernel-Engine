@@ -48,7 +48,7 @@ var searchData=
   ['checked_5ffloat_5fextent_45',['checked_float_extent',['../audio__adaptive__layer__norm_8c.html#af97a474229947062d9ac2438a20d1efc',1,'audio_adaptive_layer_norm.c']]],
   ['checked_5fframe_5fcodec_2ec_46',['checked_frame_codec.c',['../checked__frame__codec_8c.html',1,'']]],
   ['checked_5fframe_5floop_2ec_47',['checked_frame_loop.c',['../checked__frame__loop_8c.html',1,'']]],
-  ['checked_5fgeometry_48',['checked_geometry',['../attention__full__token__major_8c.html#a0dc7d6130a8a8a3b4c6dea583138c301',1,'attention_full_token_major.c']]],
+  ['checked_5fgeometry_48',['checked_geometry',['../attention__full__token__major_8c.html#a0dc7d6130a8a8a3b4c6dea583138c301',1,'checked_geometry(size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements):&#160;attention_full_token_major.c'],['../attention__full__token__major__online_8c.html#a0dc7d6130a8a8a3b4c6dea583138c301',1,'checked_geometry(size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements):&#160;attention_full_token_major_online.c']]],
   ['checked_5fguided_5fflow_2ec_49',['checked_guided_flow.c',['../checked__guided__flow_8c.html',1,'']]],
   ['checked_5fi32_5fregion_50',['checked_i32_region',['../indexed__sum__rows__checked_8c.html#a21deb892987b456f26be098f4902090e',1,'indexed_sum_rows_checked.c']]],
   ['checked_5flatent_5floop_2ec_51',['checked_latent_loop.c',['../checked__latent__loop_8c.html',1,'']]],

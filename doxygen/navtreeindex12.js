@@ -1,5 +1,10 @@
 var NAVTREEINDEX12 =
 {
+"ckernel__model__load_8c.html#a408dbae8dc539ddfe04ee35f35c9257d":[2,0,1,24,0],
+"ckernel__model__load_8c.html#a691b1787a9c074fee7219cad5b2f22a4":[2,0,1,24,1],
+"ckernel__model__load_8c_source.html":[2,0,1,24],
+"ckernel__model__load__v4_8c.html":[2,0,1,5,0],
+"ckernel__model__load__v4_8c.html#a216e94b7cc4499f2199a523bb2621022":[2,0,1,5,0,2],
 "ckernel__model__load__v4_8c.html#a44cc26d37aa57ab8f15f876824ae2f09":[2,0,1,5,0,3],
 "ckernel__model__load__v4_8c.html#a55469391e7680b876a48cdc0d3d24632":[2,0,1,5,0,4],
 "ckernel__model__load__v4_8c.html#a67e84fc401bf37b246b7e4a1501ccdf6":[2,0,1,5,0,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX12 =
 "ckernel__strided__unary__checked_8h.html#a780f45bf490ab2bf8793dcf71e7c904a":[2,0,0,68,0],
 "ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496":[2,0,0,68,6],
 "ckernel__strided__unary__checked_8h.html#ace8266af93c1b83cc605aee00ae5817b":[2,0,0,68,5],
-"ckernel__strided__unary__checked_8h.html#ae28d9910c29b32636702362ac82bc947":[2,0,0,68,4],
-"ckernel__strided__unary__checked_8h_source.html":[2,0,0,68],
-"ckernel__token__span__mean_8h.html":[2,0,0,69],
-"ckernel__token__span__mean_8h.html#a0d8db3aa007438b6e2edf14b8a3511be":[2,0,0,69,0],
-"ckernel__token__span__mean_8h_source.html":[2,0,0,69],
-"ckernel__transformer__rows__checked_8h.html":[2,0,0,70]
+"ckernel__strided__unary__checked_8h.html#ae28d9910c29b32636702362ac82bc947":[2,0,0,68,4]
 };

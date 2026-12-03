@@ -18,7 +18,7 @@ var searchData=
   ['checked_5fadd_5fsize_15',['checked_add_size',['../audio__kernels_8c.html#a994cfbe8329cc528e79aa55a844963f8',1,'audio_kernels.c']]],
   ['checked_5fcast_5fspans_16',['checked_cast_spans',['../cast__bf16__checked_8c.html#a68c60198749e0b0e918c71f856954967',1,'cast_bf16_checked.c']]],
   ['checked_5ffloat_5fextent_17',['checked_float_extent',['../audio__adaptive__layer__norm_8c.html#af97a474229947062d9ac2438a20d1efc',1,'audio_adaptive_layer_norm.c']]],
-  ['checked_5fgeometry_18',['checked_geometry',['../attention__full__token__major_8c.html#a0dc7d6130a8a8a3b4c6dea583138c301',1,'attention_full_token_major.c']]],
+  ['checked_5fgeometry_18',['checked_geometry',['../attention__full__token__major_8c.html#a0dc7d6130a8a8a3b4c6dea583138c301',1,'checked_geometry(size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements):&#160;attention_full_token_major.c'],['../attention__full__token__major__online_8c.html#a0dc7d6130a8a8a3b4c6dea583138c301',1,'checked_geometry(size_t tokens, size_t heads, size_t head_dim, size_t *width, size_t *elements):&#160;attention_full_token_major_online.c']]],
   ['checked_5fi32_5fregion_19',['checked_i32_region',['../indexed__sum__rows__checked_8c.html#a21deb892987b456f26be098f4902090e',1,'indexed_sum_rows_checked.c']]],
   ['checked_5fmul_20',['checked_mul',['../kokoro__shape__bounds_8c.html#adbbc04010193d2f3eafd68457c75a0dc',1,'kokoro_shape_bounds.c']]],
   ['checked_5fmul_5fsize_21',['checked_mul_size',['../audio__kernels_8c.html#ad899f5b1a0b235a700a22a316e284f2a',1,'audio_kernels.c']]],
