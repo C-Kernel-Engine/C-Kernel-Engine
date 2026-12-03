@@ -9232,6 +9232,7 @@ def _resolve_logical_buffer_name(
     slot: Any,
     activation_buffers: Dict[str, Dict[str, Any]],
     buffer_name_map: Dict[str, str],
+    explicit_bindings: Optional[Dict[str, str]] = None,
 ) -> str:
     """
     Preserve template-declared logical slots when they map to concrete lowered
@@ -9244,6 +9245,10 @@ def _resolve_logical_buffer_name(
     alias names.
     """
     if isinstance(slot, str) and slot:
+        if explicit_bindings:
+            bound = explicit_bindings.get(slot, explicit_bindings.get(slot.removeprefix("external:")))
+            if bound is not None:
+                return bound
         if slot == "kv_cache":
             return "kv_cache"
         if slot.startswith("external:"):
@@ -15673,8 +15678,19 @@ def generate_ir_lower_2(
     # the planner answers unknown semantic slots with the legacy A_LAYER_INPUT
     # fallback and every intermediate edge aliases the layer input.
     slot_bindings = dict(activation_bindings)
+    checked_bindings = activation_bindings if template_doc.get("checked_native_entry") else {}
     for declared_name in activation_buffers:
-        slot_bindings[declared_name] = declared_name
+        if declared_name not in checked_bindings:
+            slot_bindings[declared_name] = declared_name
+    for slot, target in checked_bindings.items():
+        logical = activation_buffers.get(slot.removeprefix("external:"))
+        storage = activation_buffers[target]
+        if logical and (logical["dtype"] != storage["dtype"] or logical["size"] > storage["size"]):
+            raise RuntimeError(f"HARD CIRCUIT BINDING FAULT: {slot!r} requires "
+                               f"{logical['size']} bytes of {logical['dtype']}; target {target!r} "
+                               f"has {storage['size']} bytes of {storage['dtype']}")
+        if not slot.startswith("external:"):
+            slot_bindings.setdefault("external:" + slot, target)
     buffer_assignments = plan_memory(ir_lower_1_ops, slot_bindings=slot_bindings)
     print(f"  ✓ Memory planner assigned buffers for {len(buffer_assignments)} ops")
 
@@ -16062,6 +16078,7 @@ def generate_ir_lower_2(
                     exact_slot,
                     activation_buffers,
                     buffer_name_map,
+                    checked_bindings,
                 )
                 if not needs_q8_input and buf_name == "main_stream_q8":
                     buf_name = "embedded_input"
@@ -16095,6 +16112,7 @@ def generate_ir_lower_2(
                         declared_slot or output_info.get("slot"),
                         activation_buffers,
                         buffer_name_map,
+                        checked_bindings,
                     )
                     q_buf = activation_buffers.get(buf_name)
                     lowered_op["outputs"][output_name] = {
@@ -16126,6 +16144,7 @@ def generate_ir_lower_2(
                         declared_slot or output_info.get("slot"),
                         activation_buffers,
                         buffer_name_map,
+                        checked_bindings,
                     )
                     buf = activation_buffers.get(buf_name)
                     lowered_op["outputs"][output_name] = {
@@ -16536,6 +16555,7 @@ def generate_ir_lower_2(
                             declared_slot or input_info.get("slot"),
                             activation_buffers,
                             buffer_name_map,
+                            checked_bindings,
                         )
                         buf = activation_buffers.get(buf_name)
                     else:
@@ -16704,6 +16724,7 @@ def generate_ir_lower_2(
                         logical_slot,
                         activation_buffers,
                         buffer_name_map,
+                        checked_bindings,
                     )
                     buf = activation_buffers.get(buf_name)
                 else:
@@ -16813,6 +16834,7 @@ def generate_ir_lower_2(
                         declared_slot or output_info.get("slot"),
                         activation_buffers,
                         buffer_name_map,
+                        checked_bindings,
                     )
                 else:
                     # Fallback to legacy logic for unplanned ops

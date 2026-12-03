@@ -10,6 +10,10 @@ head=$(git rev-parse --verify "${2:-HEAD}^{commit}")
 root=$(git rev-parse --show-toplevel)
 python_bin=$(command -v "${PYTHON:-python3}")
 python_bin=$(cd "$(dirname "$python_bin")" && pwd)/$(basename "$python_bin")
+cke_baseline_inventory=""
+if [[ -n "${CK_BASE_CONSUMER_DIR:-}" ]]; then
+    cke_baseline_inventory=$(cd "$CK_BASE_CONSUMER_DIR" && pwd)
+fi
 scratch=$(mktemp -d)
 tree="$scratch/merge"
 cleanup() {
@@ -24,3 +28,7 @@ git -C "$tree" -c core.hooksPath=/dev/null -c rerere.enabled=false -c user.name=
     -c user.email=preflight@localhost merge --no-ff --no-commit "$head"
 echo "Checking provider integration for base $base and head $head"
 make -C "$tree" -k PYTHON="$python_bin" v8-provider-integration
+if [[ -n "${cke_baseline_inventory:-}" ]]; then
+    (cd "$tree" && "$python_bin" version/v8/scripts/lowered_consumers_v8.py \
+        "$cke_baseline_inventory" --revision "$base" --test-merge --representatives)
+fi
