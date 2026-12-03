@@ -21,16 +21,6 @@ jobs:
           python-version: '3.11'
       - name: Install contract test dependencies
         run: python -m pip install numpy pytest safetensors 'jsonschema>=4.18'
-      - name: Verify generated registry, dispatch policy and training ledger
-        run: make PYTHON=python v8-kernel-registry-freshness v8-training-capability-ledger-check
-      - name: Verify model execution ownership
-        run: python version/v8/scripts/report_model_host_ownership_v8.py --check
-      - name: Check ABI inventory and compiler provider selection
-        run: python -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
-      - name: Check checkpoint shard ownership and tied weight reuse
-        run: python -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
-      - name: Check GGUF source spans, circuit declarations and X-Ray bundle integrity
-        run: python -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
       - name: Check generated camera and OCR stitching with nonzero operands
         run: make PYTHON=python v8-provider-edge-replay
       - name: Resolve changed providers to generated consumer tests
@@ -46,3 +36,13 @@ jobs:
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
+      - name: Verify generated registry, dispatch policy and training ledger
+        run: make PYTHON=python v8-kernel-registry-freshness v8-training-capability-ledger-check
+      - name: Verify model execution ownership
+        run: python version/v8/scripts/report_model_host_ownership_v8.py --check
+      - name: Check ABI inventory and compiler provider selection
+        run: python -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
+      - name: Check checkpoint shard ownership and tied weight reuse
+        run: python -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
+      - name: Check GGUF source spans, circuit declarations and X-Ray bundle integrity
+        run: python -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
