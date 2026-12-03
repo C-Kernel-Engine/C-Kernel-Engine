@@ -5545,6 +5545,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "relative_position_terms_bf16_checked": "relative_position_terms_bf16_checked",
     "attention_spatial_terms_bf16_checked": "attention_spatial_terms_bf16_checked",
     "spatial_window_layout_bf16_checked": "spatial_window_layout_bf16_checked",
+    "spatial_window_layout_f32_checked": "spatial_window_layout_f32_checked",
     "linear_rows_bias_bf16_checked": "linear_rows_bias_bf16_checked",
     "window_qkv_split_bf16_checked": "window_qkv_split_bf16_checked",
     "image_patchify_rgb8_bf16_checked": "image_patchify_rgb8_bf16_checked",
