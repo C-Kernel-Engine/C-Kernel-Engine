@@ -7040,6 +7040,23 @@ test-v8-kernel-allocations:
 	@$(PYTHON) version/v8/scripts/audit_kernel_allocations_v8.py --json > $(V8_KERNEL_ALLOCATION_AUDIT_REPORT)
 	@$(PYTHON) version/v8/scripts/audit_kernel_allocations_v8.py --check
 
+.PHONY: v8-provider-integration v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
+v8-provider-integration: v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
+
+v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check
+
+v8-provider-ownership:
+	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
+
+v8-provider-selection:
+	$(PYTHON) -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
+
+v8-provider-shards:
+	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
+
+v8-provider-circuits:
+	$(PYTHON) -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
+
 .PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry
 v8-regenerate-provider-inventories: v8-regenerate-kernel-registry
 	@$(PYTHON) version/v8/scripts/build_training_capability_ledger_v8.py
