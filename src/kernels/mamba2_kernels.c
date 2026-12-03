@@ -1,4 +1,5 @@
 #include "ckernel_engine.h"
+#include "checked_parallel.h"
 
 #include <math.h>
 #include <string.h>
@@ -370,6 +371,57 @@ void mamba2_selective_scan_f32(const float *state_init,
     ck_mamba_debug_finite("scan.y[0]", y, (size_t)num_heads * (size_t)head_dim);
 }
 
+struct mamba2_rmsnorm_gate_work {
+    const float *x;
+    const float *gate;
+    const float *weight;
+    float *out;
+    int inner_dim;
+    int group_size;
+    float eps;
+    int store_gated;
+};
+
+static void mamba2_rmsnorm_gate_rows(size_t begin, size_t end, void *arg) {
+    const struct mamba2_rmsnorm_gate_work *work = arg;
+    const int inner_dim = work->inner_dim;
+    const int group_size = work->group_size;
+    const float eps = work->eps;
+    for (size_t row = begin; row < end; ++row) {
+        const float *x_row = work->x + row * (size_t)inner_dim;
+        const float *gate_row = work->gate + row * (size_t)inner_dim;
+        float *out_row = work->out + row * (size_t)inner_dim;
+
+        for (int start = 0; start < inner_dim;) {
+            const int remaining = inner_dim - start;
+            const int count = group_size < remaining ? group_size : remaining;
+            const int end = start + count;
+            float ms = 0.0f;
+            for (int col = start; col < end; ++col) {
+                const float gated = x_row[col] * mamba2_silu_f32(gate_row[col]);
+                ms += gated * gated;
+                if (work->store_gated) out_row[col] = gated;
+            }
+            const float inv_rms = 1.0f / sqrtf(ms / (float)count + eps);
+            for (int col = start; col < end; ++col) {
+                const float gated = work->store_gated
+                    ? out_row[col]
+                    : x_row[col] * mamba2_silu_f32(gate_row[col]);
+                out_row[col] = gated * inv_rms * work->weight[col];
+            }
+            start = end;
+        }
+    }
+}
+
+static int mamba2_buffers_disjoint(const float *a, size_t a_bytes,
+                                  const float *b, size_t b_bytes) {
+    const uintptr_t a_start = (uintptr_t)a;
+    const uintptr_t b_start = (uintptr_t)b;
+    return a_start < b_start ? b_start - a_start >= a_bytes
+                             : a_start - b_start >= b_bytes;
+}
+
 void mamba2_rmsnorm_gate_f32(const float *x,
                              const float *gate,
                              const float *weight,
@@ -378,35 +430,31 @@ void mamba2_rmsnorm_gate_f32(const float *x,
                              int inner_dim,
                              int group_size,
                              float eps) {
-    if (!x || !gate || !weight || !out || rows <= 0 || inner_dim <= 0 || group_size <= 0) {
+    if (!x || !gate || !weight || !out || rows <= 0 || inner_dim <= 0 || group_size <= 0 ||
+        (size_t)rows > SIZE_MAX / sizeof(float) / (size_t)inner_dim) {
         return;
     }
 
     ck_mamba_debug_finite("rmsgate.x[0]", x, (size_t)inner_dim);
     ck_mamba_debug_finite("rmsgate.gate[0]", gate, (size_t)inner_dim);
     ck_mamba_debug_finite("rmsgate.weight", weight, (size_t)inner_dim);
-    for (int row = 0; row < rows; ++row) {
-        const float *x_row = x + (size_t)row * (size_t)inner_dim;
-        const float *gate_row = gate + (size_t)row * (size_t)inner_dim;
-        float *out_row = out + (size_t)row * (size_t)inner_dim;
+    const size_t row_bytes = (size_t)inner_dim * sizeof(float);
+    const size_t bytes = (size_t)rows * row_bytes;
+    const int weight_disjoint = mamba2_buffers_disjoint(out, bytes, weight, row_bytes);
+    const int x_disjoint = mamba2_buffers_disjoint(out, bytes, x, bytes);
+    const int gate_disjoint = mamba2_buffers_disjoint(out, bytes, gate, bytes);
+    struct mamba2_rmsnorm_gate_work work = {
+        x, gate, weight, out, inner_dim, group_size, eps,
+        weight_disjoint && x_disjoint && gate_disjoint
+    };
 
-        for (int start = 0; start < inner_dim; start += group_size) {
-            int end = start + group_size;
-            if (end > inner_dim) {
-                end = inner_dim;
-            }
-            const int count = end - start;
-            float ms = 0.0f;
-            for (int col = start; col < end; ++col) {
-                const float gated = x_row[col] * mamba2_silu_f32(gate_row[col]);
-                ms += gated * gated;
-            }
-            const float inv_rms = 1.0f / sqrtf(ms / (float)count + eps);
-            for (int col = start; col < end; ++col) {
-                const float gated = x_row[col] * mamba2_silu_f32(gate_row[col]);
-                out_row[col] = gated * inv_rms * weight[col];
-            }
-        }
+    /* Keep row order for overlapping views. Disjoint rows keep the same
+     * per-group reduction and can reuse gated values in the output buffer. */
+    if (weight_disjoint && (x_disjoint || out == x) && (gate_disjoint || out == gate)
+        && (size_t)rows * (size_t)inner_dim >= 32768) {
+        ck_checked_parallel_for((size_t)rows, 4, mamba2_rmsnorm_gate_rows, &work);
+    } else {
+        mamba2_rmsnorm_gate_rows(0, (size_t)rows, &work);
     }
     ck_mamba_debug_finite("rmsgate.out[0]", out, (size_t)inner_dim);
 }
