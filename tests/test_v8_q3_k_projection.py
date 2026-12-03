@@ -67,11 +67,10 @@ def packed_blocks(rng, count):
 
 
 @pytest.fixture
-def ggml_dequant():
-    directory = os.environ.get("CK_INTELLECT3_ROUTER_SLICES")
+def ggml_decode():
     library = os.environ.get("CK_Q3_K_GGML_BASE")
-    if not directory or not library:
-        pytest.skip("pinned packed expert slices and llama.cpp GGML base library are required")
+    if not library:
+        pytest.skip("pinned llama.cpp GGML base library is required")
     ggml = ctypes.CDLL(library)
 
     class InitParams(ctypes.Structure):
@@ -85,22 +84,47 @@ def ggml_dequant():
     ctx = ggml.ggml_init(InitParams(1024, None, True))
     assert ctx
 
-    def read(role, shape):
-        filename, digest = FILES[role]
-        contents = (Path(directory) / filename).read_bytes()
-        assert hashlib.sha256(contents).hexdigest() == digest
-        packed = np.frombuffer(contents, dtype=np.uint8)
+    def read(packed, shape, dtype):
         dense = np.empty(shape, dtype=np.float32)
-        decode = ggml.dequantize_row_q5_1 if role == "down" else ggml.dequantize_row_q3_K
+        decode = getattr(ggml, f"dequantize_row_{dtype}")
         decode.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int64]
         decode.restype = None
         decode(packed.ctypes.data, dense.ctypes.data, dense.size)
-        return packed, dense
+        return dense
 
     try:
         yield read
     finally:
         ggml.ggml_free(ctx)
+
+
+@pytest.fixture
+def ggml_dequant(request):
+    directory = os.environ.get("CK_INTELLECT3_ROUTER_SLICES")
+    if not directory:
+        pytest.skip("pinned packed expert slices are required")
+    decode = request.getfixturevalue("ggml_decode")
+
+    def read(role, shape):
+        filename, digest = FILES[role]
+        contents = (Path(directory) / filename).read_bytes()
+        assert hashlib.sha256(contents).hexdigest() == digest
+        packed = np.frombuffer(contents, dtype=np.uint8)
+        return packed, decode(packed, shape, "q5_1" if role == "down" else "q3_K")
+
+    return read
+
+
+def q5_1_blocks(rng, count):
+    codes = rng.integers(0, 32, (count, 32), dtype=np.uint8)
+    d = np.full(count, 0.03125, dtype="<f2")
+    m = np.full(count, -0.375, dtype="<f2")
+    raw = np.empty((count, 24), dtype=np.uint8)
+    raw[:, :2] = d.view(np.uint8).reshape(count, 2)
+    raw[:, 2:4] = m.view(np.uint8).reshape(count, 2)
+    raw[:, 4:8] = np.packbits(codes >> 4, axis=1, bitorder="little")
+    raw[:, 8:] = (codes[:, :16] & 15) | ((codes[:, 16:] & 15) << 4)
+    return raw.ravel(), (d[:, None] * codes + m[:, None]).astype(np.float32)
 
 
 @pytest.mark.parametrize("released", [False, True], ids=["synthetic", "checkpoint"])
@@ -151,17 +175,8 @@ def test_generated_mixed_packed_expert(tmp_path, released, request):
             packed[name], values = packed_blocks(rng, shape[0] * (shape[1] // 256))
             dense[name] = values.reshape(shape)
         else:
-            count = shape[0] * (shape[1] // 32)
-            codes = rng.integers(0, 32, (count, 32), dtype=np.uint8)
-            d = np.full(count, 0.03125, dtype="<f2")
-            m = np.full(count, -0.375, dtype="<f2")
-            raw = np.empty((count, 24), dtype=np.uint8)
-            raw[:, :2] = d.view(np.uint8).reshape(count, 2)
-            raw[:, 2:4] = m.view(np.uint8).reshape(count, 2)
-            raw[:, 4:8] = np.packbits(codes >> 4, axis=1, bitorder="little")
-            raw[:, 8:] = (codes[:, :16] & 15) | ((codes[:, 16:] & 15) << 4)
-            packed[name] = raw.ravel()
-            dense[name] = (d[:, None] * codes + m[:, None]).astype(np.float32).reshape(shape)
+            packed[name], values = q5_1_blocks(rng, shape[0] * (shape[1] // 32))
+            dense[name] = values.reshape(shape)
 
     for key in ("gate", "up", "activation"):
         graph["activation_buffers"][key] = {"shape": [rows, inner]}
