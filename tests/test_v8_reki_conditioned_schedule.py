@@ -34,23 +34,31 @@ def checkpoint_weights(torch, checkpoint, schema):
         return weights, source.get_tensor(EXPERT + ".registers")
 
 
-@pytest.mark.parametrize("released", [False, True])
-def test_generated_reki_conditioning(tmp_path, released, request):
+@pytest.mark.parametrize("case", ["synthetic", "captured", "recorded"])
+def test_generated_reki_conditioning(tmp_path, case, request):
     torch = pytest.importorskip("torch")
     from torch.nn import functional as F
 
+    released = case != "synthetic"
     capture = None
+    recorded_inputs = {}
     if released:
         checkpoint, _ = request.getfixturevalue("released_checkpoint")
-        capture_path = os.environ.get("CK_REKI_VLM_CAPTURE")
+        environment, digest = {
+            "captured": ("CK_REKI_VLM_CAPTURE", "07a7864051ed21f73b637238b0ba2e9a8afc201b76a48e3ce377e285c8aa8d07"),
+            "recorded": ("CK_REKI_LIBERO_RECORDING", "43754e3947b043cb91ac11047d9174d7d5a6c9277d9ed5866b9e44ed1259d2a7"),
+        }[case]
+        capture_path = os.environ.get(environment)
         if not capture_path:
-            pytest.skip("set CK_REKI_VLM_CAPTURE to the recorded CPU VLM feature packet")
+            pytest.skip(f"set {environment} to the pinned CPU VLM feature packet")
         with Path(capture_path).open("rb") as source:
-            assert hashlib.file_digest(source, "sha256").hexdigest() == (
-                "07a7864051ed21f73b637238b0ba2e9a8afc201b76a48e3ce377e285c8aa8d07"
-            )
+            assert hashlib.file_digest(source, "sha256").hexdigest() == digest
         with np.load(capture_path, allow_pickle=False) as packet:
             capture = torch.from_numpy(packet["hidden"][0]).view(torch.bfloat16)
+            if case == "recorded":
+                recorded_inputs = {f"{tag}_{key}": torch.from_numpy(packet[f"{tag}_{key}"])
+                                   for tag in ("self", "cross", "source") for key in ("cos", "sin")}
+                recorded_inputs["conditioning.state"] = torch.from_numpy(packet["state"][None])
         steps, actions, registers, width, layers = 10, 10, 32, 768, 10
         source_rows, source_width, heads, inner, rotary = *capture.shape, 12, 3072, 64
         act_width, valid_width = 32, 7
@@ -104,6 +112,9 @@ def test_generated_reki_conditioning(tmp_path, released, request):
             value = capture
         if name == "registers":
             value = register_weights
+        if name in recorded_inputs:
+            value = recorded_inputs[name]
+            assert list(value.shape) == shape
         if config["activation_buffer_dtypes"][name] == "bf16":
             value = value.bfloat16()
             view(name, np.uint16)[:] = bits(value, torch)
@@ -113,6 +124,8 @@ def test_generated_reki_conditioning(tmp_path, released, request):
 
     for tag in ("self", "cross", "source"):
         name = tag + "_cos"
+        if name in recorded_inputs:
+            continue
         angles = torch.randn(inputs[name].shape, generator=rng)
         for key, value in (("cos", angles.cos()), ("sin", angles.sin())):
             name = f"{tag}_{key}"
@@ -198,7 +211,7 @@ def test_generated_reki_conditioning(tmp_path, released, request):
         ]
 
     errors = check_actions(trajectory)
-    print({"released": released, "max_abs_per_step": errors, "native_median_seconds": median(native_times),
+    print({"case": case, "max_abs_per_step": errors, "native_median_seconds": median(native_times),
            "cached_oracle_median_seconds": median(oracle_times)})
     tolerance = 0.01 if released else 2e-5
     assert max(errors) <= tolerance
