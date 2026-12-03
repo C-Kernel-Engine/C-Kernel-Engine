@@ -277,6 +277,7 @@
         "rope_split_interleaved_3d_bf16_checked": 1,
         "rope_split_interleaved_3d_fp32_pos_bf16_checked": 1,
         "rope_split_positions_bf16_checked": 1,
+        "rope_split_rows_checked": 1,
         "rope_split_tables_bf16_checked": 1,
         "routed_geglu_bf16_checked": 2,
         "routed_softcapped_experts_checked": 18,
@@ -18800,7 +18801,9 @@
         "function": "ck_attention_ranges_checked_bf16",
         "c_declaration": "int ck_attention_ranges_checked_bf16(const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements, const uint16_t *value, size_t value_elements, const int32_t *ranges, size_t range_elements, uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -19139,7 +19142,9 @@
         "function": "ck_attention_ranges_checked_bf16_math",
         "c_declaration": "int ck_attention_ranges_checked_bf16_math(const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements, const uint16_t *value, size_t value_elements, const int32_t *ranges, size_t range_elements, uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -19159,12 +19164,14 @@
           "implementation": {
             "isa_dispatch": "runtime",
             "threading": {
-              "runtime": "serial",
+              "runtime": "ck_threadpool",
               "work_partition": [
-                "serial"
+                "serial",
+                "independent_rows"
               ],
               "dispatch": [
-                "inline"
+                "inline",
+                "ck_threadpool_parallel_for_n"
               ],
               "reduction_order_effect": "none"
             }
@@ -19353,7 +19360,7 @@
         ],
         "oracle": "PyTorch BF16 scaled_dot_product_attention with forced math backend and explicit allowed key ranges."
       },
-      "notes": "BF16 operands with FP64 ordered dot products, softmax denominator and value sums. Scaled logits and exponentials use FP32 storage; only the final output is rounded to BF16.",
+      "notes": "BF16 operands with FP64 ordered dot products, softmax denominator and value sums. Scratch holds staged output and at least one score row. When supplied, up to 16 disjoint score rows can run in parallel. Scaled logits and exponentials use FP32 storage; only the final output is rounded to BF16.",
       "name": "attention_ranges_checked_bf16_math",
       "_source_file": "attention_ranges_checked_bf16_math.json"
     },
@@ -19478,7 +19485,9 @@
         "function": "ck_attention_ranges_checked_f32",
         "c_declaration": "int ck_attention_ranges_checked_f32(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, const int32_t *ranges, size_t range_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -19855,7 +19864,9 @@
         "function": "ck_attention_relative_ranges_checked_f32",
         "c_declaration": "int ck_attention_relative_ranges_checked_f32(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, const int32_t *ranges, size_t range_elements, const float *relative_key, size_t relative_elements, size_t relative_rows, const float *content_bias, const float *position_bias, size_t bias_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -121745,6 +121756,205 @@
       "notes": "Explicit logical positions. Split across the full head; zero inverse frequencies disable selected pairs. Cosine, sine and each product round to BF16 before the final add.",
       "name": "rope_split_positions_bf16_checked",
       "_source_file": "rope_split_positions_bf16_checked.json"
+    },
+    {
+      "id": "rope_split_rows_f32_checked",
+      "op": "rope_split_rows_checked",
+      "operation_interface": "rope.split_half.explicit_tables.checked.fp32.v1",
+      "variant": "scalar_split_half_fp32_no_fma",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cosine",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D/2"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "sine",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D/2"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "H*D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "T",
+        "H",
+        "D"
+      ],
+      "impl": {
+        "function": "rope_split_rows_f32_checked",
+        "c_declaration": "int rope_split_rows_f32_checked(const float *input, size_t input_elements, const float *cosine, const float *sine, size_t table_elements, float *output, size_t output_elements, size_t tokens, size_t heads, size_t head_dim);",
+        "sources": [
+          "src/kernels/rope_pairwise_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:rotation_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "cosine",
+            "source": "activation:cosine",
+            "cast": "const float*",
+            "ports": [
+              "input:cosine"
+            ]
+          },
+          {
+            "name": "sine",
+            "source": "activation:sine",
+            "cast": "const float*",
+            "ports": [
+              "input:sine"
+            ]
+          },
+          {
+            "name": "table_elements",
+            "source": "runtime:rotation_table_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:rotation_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:rotation_tokens",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:rotation_heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:rotation_head_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "rotation_tokens",
+          "H": "rotation_heads",
+          "D": "rotation_head_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "rotation_input_elements",
+            "rows": 1,
+            "width": "rotation_input_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "cosine",
+            "elements": "rotation_table_elements",
+            "rows": 1,
+            "width": "rotation_table_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "sine",
+            "elements": "rotation_table_elements",
+            "rows": 1,
+            "width": "rotation_table_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "rotation_output_elements",
+            "rows": 1,
+            "width": "rotation_output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_smolvla_action_expert.py"
+        ],
+        "oracle": "Independent split-half rotation with supplied FP32 tables."
+      },
+      "notes": "Checked nonaliasing split-half rotation with explicit FP32 position tables.",
+      "name": "rope_split_rows_f32_checked",
+      "_source_file": "rope_split_rows_f32_checked.json"
     },
     {
       "id": "rope_split_tables_bf16_checked",

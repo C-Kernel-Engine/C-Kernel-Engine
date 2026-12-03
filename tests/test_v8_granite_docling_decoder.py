@@ -19,7 +19,16 @@ PREFIX = "model.text_model.layers.0."
 def build(folder, geometry, weights, past=0):
     rows, width, heads, kv_heads, inner = geometry
     graph = granite_docling_text_block_circuit(*geometry, past_rows=past)
+    return compile_text(folder, geometry, weights, graph, past)
+
+
+def compile_text(folder, geometry, weights, graph, past):
+    rows, width, heads, kv_heads, inner = geometry
     dtypes = dict.fromkeys(graph["activation_buffers"], "bf16") | {"ranges": "i32"}
+    if "input_token_rows" in dtypes:
+        dtypes["input_token_rows"] = "i32"
+    if "logits" in dtypes:
+        dtypes["logits"] = "fp32"
     folder.mkdir(parents=True, exist_ok=True)
     return compile_checked_weight_graph(
         folder, graph, weights, {name: (list(x.shape), "BF16") for name, x in weights.items()},
