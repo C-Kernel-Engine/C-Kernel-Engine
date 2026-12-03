@@ -80,7 +80,8 @@ def test_camera_conditions_the_native_joint_policy_step(tmp_path):
         np.testing.assert_array_equal(combo(name, np.uint16), expected)
 
 
-def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
+@pytest.mark.parametrize("position_dtype", ["i32", "fp32"])
+def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtype):
     from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_policy_loop
     from version.v8.scripts.build_cosmos_native_timestep_v8 import (
         PUBLISHED_TIMESTEP_WEIGHTS, timestep_artifact,
@@ -89,7 +90,8 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
     geometry = dict(heads=4, kv_heads=2, dim=6, inner=19, axis_pairs=(1, 1), action_width=7, banks=3, frequencies=8)
     graph, config, schema, times = build_policy_loop(
         2, 5, 3, 4, 5.0, observation_rows=3, vocabulary=20,
-        height=16, width=16, model_width=18, base_channels=7, latent_channels=3, **geometry,
+        height=16, width=16, model_width=18, base_channels=7, latent_channels=3,
+        position_dtype=position_dtype, **geometry,
     )
     rng = np.random.default_rng(771)
 
@@ -113,6 +115,10 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
         "ranges": [0, 12, 12, 12], "und.positions": np.arange(9).reshape(3, 3),
         "und.ranges": [0, 3, 3, 3], "und.token_ids": text_ids,
     }
+    position_type = np.float32 if position_dtype == "fp32" else np.int32
+    positions = integers.pop("positions").astype(position_type)
+    if position_type == np.float32:
+        positions[:, 0] += np.float32(0.5)
     initial = {
         name: rng.normal(0, 0.15, graph["activation_buffers"][name]["shape"])
         for name in ("initial", "vision.initial")
@@ -133,6 +139,7 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
                 view(reuse["ephemeral"][0])
         for name, value in integers.items():
             view(name, np.int32)[:] = value
+        view("positions", position_type)[:] = positions
         view("camera.video", np.uint16)[:] = pixels
         for name, value in initial.items():
             view(name)[:] = value
@@ -152,6 +159,15 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path):
         for result in ends:
             assert np.any(view(result) != before[result])
         view(name, dtype)[:] = original
+        assert run(arena, len(arena)) == 0
+        for result in ends:
+            np.testing.assert_array_equal(view(result), before[result])
+    if position_type == np.float32:
+        view("positions", position_type)[:] = positions.astype(np.int32)
+        assert run(arena, len(arena)) == 0
+        for result in ends:
+            assert np.any(view(result) != before[result])
+        view("positions", position_type)[:] = positions
         assert run(arena, len(arena)) == 0
         for result in ends:
             np.testing.assert_array_equal(view(result), before[result])

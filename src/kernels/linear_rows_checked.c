@@ -121,6 +121,42 @@ static void compute_independent_lanes(const float *input, size_t input_stride,
     }
 }
 
+/* The maximum absolute FP32 operand widens to the same FP64 value as
+ * the scalar scan. Padding remains outside each row's validation. */
+__attribute__((target("avx2"), noinline))
+static int validate_inputs(const float *input, size_t rows, size_t stride, size_t width,
+                           double *max_input)
+{
+    const __m256 sign = _mm256_set1_ps(-0.0f);
+    const __m256 limit = _mm256_set1_ps(FLT_MAX);
+    __m256 maximum = _mm256_setzero_ps();
+    float tail_max = 0.0f;
+    for (size_t r = 0; r < rows; ++r) {
+        const float *row = input + r * stride;
+        size_t k = 0;
+        for (; width - k >= 8; k += 8) {
+            const __m256 absolute = _mm256_andnot_ps(sign, _mm256_loadu_ps(row + k));
+            if (_mm256_movemask_ps(_mm256_cmp_ps(absolute, limit, _CMP_LE_OQ)) != 255)
+                return -1;
+            maximum = _mm256_max_ps(maximum, absolute);
+        }
+        for (; k < width; ++k) {
+            const float absolute = fabsf(row[k]);
+            if (!isfinite(absolute))
+                return -1;
+            if (absolute > tail_max)
+                tail_max = absolute;
+        }
+    }
+    float lanes[8];
+    _mm256_storeu_ps(lanes, maximum);
+    for (size_t i = 0; i < 8; ++i)
+        if (lanes[i] > tail_max)
+            tail_max = lanes[i];
+    *max_input = tail_max;
+    return 0;
+}
+
 /* Validate four independent weight rows with the original per-row L1 order.
  * No output is published here; a late nonfinite value still rejects atomically. */
 __attribute__((target("avx2"), noinline))
@@ -187,14 +223,83 @@ static int validate_weight_rows(const float *weight, size_t stride,
     return 0;
 }
 
+/* A narrow K panel fits in private stack storage. Each vector holds eight
+ * consecutive output channels, so four activation rows share each weight
+ * load and can write contiguous results. The bias and every K term stay
+ * in their original FP64 order. */
+#if defined(__x86_64__) && defined(__ELF__)
+enum { narrow_projection_max_width = 32 };
+
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+__attribute__((target("avx512f"), noinline))
+static void compute_narrow_k_panel(const float *input, size_t input_stride,
+                                   const float *weight, size_t weight_stride,
+                                   const float *bias, float *output, size_t output_stride,
+                                   size_t rows, size_t width, size_t channels)
+{
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#pragma clang fp exceptions(strict)
+#endif
+    size_t o = 0;
+    for (; channels - o >= 8; o += 8) {
+        double panel[narrow_projection_max_width][8];
+        for (size_t lane = 0; lane < 8; ++lane)
+            for (size_t k = 0; k < width; ++k)
+                panel[k][lane] = weight[(o + lane) * weight_stride + k];
+        const __m512d initial = bias ? _mm512_cvtps_pd(_mm256_loadu_ps(bias + o))
+                                    : _mm512_setzero_pd();
+        size_t r = 0;
+        for (; rows - r >= 4; r += 4) {
+            const float *x0 = input + r * input_stride;
+            const float *x1 = x0 + input_stride;
+            const float *x2 = x1 + input_stride;
+            const float *x3 = x2 + input_stride;
+            __m512d sum0 = initial, sum1 = initial, sum2 = initial, sum3 = initial;
+            for (size_t k = 0; k < width; ++k) {
+                const __m512d w = _mm512_loadu_pd(panel[k]);
+                sum0 = _mm512_add_pd(sum0, _mm512_mul_pd(w, _mm512_set1_pd(x0[k])));
+                sum1 = _mm512_add_pd(sum1, _mm512_mul_pd(w, _mm512_set1_pd(x1[k])));
+                sum2 = _mm512_add_pd(sum2, _mm512_mul_pd(w, _mm512_set1_pd(x2[k])));
+                sum3 = _mm512_add_pd(sum3, _mm512_mul_pd(w, _mm512_set1_pd(x3[k])));
+            }
+            float *y = output + r * output_stride + o;
+            _mm256_storeu_ps(y, _mm512_cvtpd_ps(sum0));
+            _mm256_storeu_ps(y + output_stride, _mm512_cvtpd_ps(sum1));
+            _mm256_storeu_ps(y + 2 * output_stride, _mm512_cvtpd_ps(sum2));
+            _mm256_storeu_ps(y + 3 * output_stride, _mm512_cvtpd_ps(sum3));
+        }
+        for (; r < rows; ++r) {
+            __m512d sum = initial;
+            for (size_t k = 0; k < width; ++k) {
+                const __m512d w = _mm512_loadu_pd(panel[k]);
+                const __m512d x = _mm512_set1_pd(input[r * input_stride + k]);
+                sum = _mm512_add_pd(sum, _mm512_mul_pd(w, x));
+            }
+            _mm256_storeu_ps(output + r * output_stride + o, _mm512_cvtpd_ps(sum));
+        }
+    }
+    if (o < channels)
+        compute_independent_lanes(input, input_stride, weight + o * weight_stride, weight_stride,
+                                  bias ? bias + o : NULL, output + o, output_stride,
+                                  rows, width, channels - o);
+}
+#endif
+
 #if defined(__ELF__)
 enum { projection_tile_channels = 32 };
+
+typedef void (*projection_compute_fn)(const float *, size_t, const float *, size_t,
+                                      const float *, float *, size_t, size_t, size_t, size_t);
 
 struct projection_tiles {
     const float *input, *weight, *bias;
     float *output;
     size_t input_stride, weight_stride, output_stride, rows, width, channels;
-    size_t row_tile, channel_tiles;
+    size_t row_tile, channel_tile, channel_tiles;
+    projection_compute_fn compute;
 };
 
 static void compute_projection_tiles(size_t begin, size_t end, void *opaque)
@@ -202,11 +307,11 @@ static void compute_projection_tiles(size_t begin, size_t end, void *opaque)
     const struct projection_tiles *p = opaque;
     for (size_t tile = begin; tile < end; ++tile) {
         const size_t row = tile / p->channel_tiles * p->row_tile;
-        const size_t first = tile % p->channel_tiles * projection_tile_channels;
+        const size_t first = tile % p->channel_tiles * p->channel_tile;
         const size_t channels_left = p->channels - first, rows_left = p->rows - row;
-        const size_t channels = channels_left < projection_tile_channels ? channels_left : projection_tile_channels;
+        const size_t channels = channels_left < p->channel_tile ? channels_left : p->channel_tile;
         const size_t rows = rows_left < p->row_tile ? rows_left : p->row_tile;
-        compute_independent_lanes(p->input + row * p->input_stride, p->input_stride,
+        p->compute(p->input + row * p->input_stride, p->input_stride,
             p->weight + first * p->weight_stride, p->weight_stride, p->bias ? p->bias + first : NULL,
             p->output + row * p->output_stride + first, p->output_stride, rows, p->width, channels);
     }
@@ -243,6 +348,13 @@ int linear_rows_checked_f32(
     double max_input = 0.0;
     double max_weight_l1 = 0.0;
     double max_bias = 0.0;
+#if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+    __builtin_cpu_init();
+    if (input_channels >= 16 && __builtin_cpu_supports("avx2")) {
+        if (validate_inputs(input, rows, input_stride, input_channels, &max_input))
+            return -1;
+    } else
+#endif
     for (size_t r = 0; r < rows; ++r)
         for (size_t c = 0; c < input_channels; ++c)
         {
@@ -252,7 +364,6 @@ int linear_rows_checked_f32(
             if (absolute > max_input) max_input = absolute;
         }
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
-    __builtin_cpu_init();
     if (output_channels >= 4 && __builtin_cpu_supports("avx2")) {
         if (validate_weight_rows(weight, weight_stride, bias, input_channels,
                                  output_channels, &max_weight_l1, &max_bias))
@@ -278,7 +389,6 @@ int linear_rows_checked_f32(
     if (input_channels <= (SIZE_MAX / 4) && input_channels <= UINT32_MAX &&
         max_input * max_weight_l1 + max_bias <= (double)FLT_MAX / 4.0) {
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
-        __builtin_cpu_init();
         if ((rows >= 4 || output_channels >= 4) && __builtin_cpu_supports("avx2") &&
             disjoint(output, output_elements, input, input_elements) &&
             disjoint(output, output_elements, weight, weight_elements) &&
@@ -288,12 +398,25 @@ int linear_rows_checked_f32(
             if (rows >= 16 && input_channels >= 16 && (output_channels >= 128 || narrow) &&
                 ck_get_num_threads && ck_threadpool_global && ck_threadpool_in_dispatch &&
                 ck_threadpool_n_threads && ck_threadpool_parallel_for_n) {
+                projection_compute_fn compute = compute_independent_lanes;
+                size_t row_tile = narrow ? 4 : rows;
+                size_t channel_tile = projection_tile_channels;
+#if defined(__x86_64__)
+                if (input_channels <= narrow_projection_max_width && __builtin_cpu_supports("avx512f")) {
+                    compute = compute_narrow_k_panel;
+                    row_tile = 256;
+                    if (rows >= 512 && output_channels >= 512) {
+                        row_tile = 128;
+                        channel_tile = 128;
+                    }
+                }
+#endif
                 struct projection_tiles work = {
                     .input = input, .weight = weight, .bias = bias, .output = output,
                     .input_stride = input_stride, .weight_stride = weight_stride,
                     .output_stride = output_stride, .rows = rows, .width = input_channels,
-                    .channels = output_channels, .row_tile = narrow ? 4 : rows,
-                    .channel_tiles = (output_channels - 1) / projection_tile_channels + 1,
+                    .channels = output_channels, .row_tile = row_tile, .channel_tile = channel_tile,
+                    .channel_tiles = (output_channels - 1) / channel_tile + 1, .compute = compute,
                 };
                 const size_t row_tiles = (rows - 1) / work.row_tile + 1;
                 ck_checked_parallel_for(row_tiles * work.channel_tiles, 1, compute_projection_tiles, &work);

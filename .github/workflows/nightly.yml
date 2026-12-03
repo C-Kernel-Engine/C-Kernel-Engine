@@ -471,6 +471,15 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/ck-regression-runs" build/regression-reports
           make regression-fast REGRESSION_ARGS="--run-root ${RUNNER_TEMP}/ck-regression-runs --report-root build/regression-reports" 2>&1 | tee build/regression_fast.log
 
+      - name: Prepare pinned TabPFN classifier for scheduled native replay
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          checkpoint="${RUNNER_TEMP}/tabpfn-v1-epoch42.cpkt"
+          curl --fail --location --retry 3 --output "$checkpoint" \
+            https://raw.githubusercontent.com/PriorLabs/TabPFN/bef0cf257f3c4c519a2f8e301e0b81a26ae73aff/tabpfn/models_diff/prior_diff_real_checkpoint_n_0_epoch_42.cpkt
+          echo "3c9aadaeddbf51462af8c0ee4b3ca3c697890f77e92318abbb0821b75261c392  $checkpoint" | sha256sum --check
+          echo "CK_TABPFN_V1_CHECKPOINT=$checkpoint" >> "$GITHUB_ENV"
+
       - name: Prepare scheduled Qwen3-VL encoder parity
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:

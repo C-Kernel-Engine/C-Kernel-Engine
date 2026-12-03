@@ -1,0 +1,236 @@
+{
+  "id": "linear_rows_sgemm_checked_f32",
+  "op": "linear_rows_checked",
+  "operation_interface": "linear.contiguous.lp64_sgemm.checked.fp32.v1",
+  "variant": "external_sgemm_with_bias",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weight",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "stage",
+      "dtype": "fp32",
+      "shape": [
+        "M*N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "M",
+    "K",
+    "N"
+  ],
+  "constraints": {
+    "notes": "Disjoint contiguous operands. LP64 CBLAS from CK_BLAS_LIBRARY. Nonfinite results reject before output publication."
+  },
+  "impl": {
+    "function": "ck_linear_rows_sgemm_checked",
+    "c_declaration": "int ck_linear_rows_sgemm_checked(const float *input, size_t input_elements, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, float *stage, size_t stage_elements, size_t rows, size_t input_channels, size_t output_channels);",
+    "sources": [
+      "src/kernels/linear_rows_sgemm_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "M": "linear_rows",
+      "K": "linear_input_channels",
+      "N": "linear_output_channels"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "linear_input_elements",
+        "rows": "linear_rows",
+        "width": "linear_input_channels",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "weight",
+        "elements": "linear_weight_elements",
+        "rows": "linear_output_channels",
+        "width": "linear_input_channels",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "bias",
+        "elements": "linear_bias_elements",
+        "rows": "linear_output_channels",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "linear_output_elements",
+        "rows": "linear_rows",
+        "width": "linear_output_channels",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "stage",
+        "elements": "stage_elements",
+        "rows": "linear_rows",
+        "width": "linear_output_channels",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:linear_input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "weight",
+        "source": "weight:weight",
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "weight_elements",
+        "source": "runtime:linear_weight_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bias",
+        "source": "weight:bias",
+        "cast": "const float*",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "bias_elements",
+        "source": "runtime:linear_bias_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:linear_output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "stage",
+        "source": "scratch:stage",
+        "cast": "float*"
+      },
+      {
+        "name": "stage_elements",
+        "source": "runtime:stage_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:linear_rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "input_channels",
+        "source": "runtime:linear_input_channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_channels",
+        "source": "runtime:linear_output_channels",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_tabpfn_v1.py"
+    ]
+  },
+  "notes": "Explicit inference-only FP32 BLAS arithmetic. The configured library supplies LP64 cblas_sgemm and controls reduction order. Missing backend returns -4."
+}

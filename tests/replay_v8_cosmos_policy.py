@@ -106,7 +106,7 @@ def bind(view, pixels, action, vision, domains, state):
     view("guidance_scale")[:] = 3.0
 
 
-def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, geometry, inputs):
+def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, geometry, inputs, *, boundary=None, native_gen_inputs=False):
     pixels, action, vision, domains, state = inputs
     held = len(state)
 
@@ -122,6 +122,8 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
     camera = ((camera - weights["camera.latents_mean"][:, None, None, None]) *
               weights["camera.latents_inv_std"][:, None, None, None])
     clean = linear("proj_in", camera.permute(1, 2, 3, 0).reshape(1, 192))
+    if boundary is not None and not native_gen_inputs:
+        boundary.camera = boundary.bf16_metrics("camera.vision_prefix", clean)
     caches = []
     for tokens in (PREFIX, NEGATIVE):
         prefix = len(tokens)
@@ -140,7 +142,10 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
         block = {name: weights[f"layer_{layer}.{name}"] for name in PUBLISHED}
         blocks.append(dict(block, inv_freq=inv))
     results = []
-    for timestep in times:
+    for step, timestep in enumerate(times):
+        if boundary is not None and step:
+            action = boundary.fp32(f"step_{step - 1}_next_latent", action.shape)
+            vision = boundary.fp32(f"vision.step_{step - 1}_next_latent", vision.shape)
         phase = 0.001 * timestep * torch.from_numpy(time_weights["time_embedder.frequencies"])
         features = torch.cat((phase.cos(), phase.sin()))[None]
         for layer in (1, 2):
@@ -156,12 +161,46 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
         embedding = torch.cat((clean, linear("proj_in", vision.bfloat16()) + time_row, action_embedding))
         guidance = INTERVAL[0] <= timestep <= INTERVAL[1]
         branches = []
-        for positions, cache in caches if guidance else caches[:1]:
+        for branch, (positions, cache) in enumerate(caches if guidance else caches[:1]):
+            prefix = "unconditional" if branch else "conditional"
+            scope = f"denoise_{step}." + ("unconditional." if branch else "")
             hidden = embedding
-            for block, (_, key, value, _, _) in zip(blocks, cache, strict=True):
+            if boundary is not None:
+                if native_gen_inputs:
+                    hidden = boundary.bf16(scope + "joint_input", embedding.shape)
+                else:
+                    boundary.record(step, prefix + ".gen_input", scope + "joint_input", embedding)
+            for layer, (block, (_, key, value, _, _)) in enumerate(zip(blocks, cache, strict=True)):
+                if native_gen_inputs:
+                    cache_scope = ("unconditional." if branch else "") + f"und.layer_{layer}."
+                    key = boundary.bf16(cache_scope + "cross_key", key.shape)
+                    value = boundary.bf16(cache_scope + "v", value.shape)
+                output = scope + f"layer_{layer}.output"
                 hidden = reference_block(torch, hidden, key, value, positions, geometry, block)["output"]
-            hidden = reference_norm(torch, hidden, weights["norm_moe_gen.weight"])
-            branches.append((indexed("readout", hidden[-len(action):]), linear("proj_out", hidden[1:3])))
+                if native_gen_inputs:
+                    label = f"{prefix}.layer_{layer}"
+                    boundary.record(step, label + ".output_same_gen_inputs", output, hidden)
+                    if layer:
+                        native_input = boundary.bf16(scope + f"layer_{layer - 1}.output", hidden.shape)
+                        local = reference_block(torch, native_input, key, value, positions, geometry, block)["output"]
+                    else:
+                        local = hidden
+                    boundary.record(step, label + ".output_same_layer_inputs", output, local)
+            rows = reference_norm(torch, hidden, weights["norm_moe_gen.weight"])
+            velocities = (indexed("readout", rows[-len(action):]), linear("proj_out", rows[1:3]))
+            branches.append(velocities)
+            if boundary is not None:
+                action_port = "noisy_velocity" if held else "velocity"
+                suffix = "_same_gen_inputs" if native_gen_inputs else ""
+                boundary.record(step, prefix + ".action_velocity" + suffix, scope + action_port, velocities[0])
+                boundary.record(step, prefix + ".vision_velocity" + suffix, scope + "vision_velocity", velocities[1])
+                if not native_gen_inputs:
+                    native_action = boundary.bf16(scope + "action_normalized", (len(domains), rows.shape[-1]))
+                    native_vision = boundary.bf16(scope + "vision_normalized", rows[1:3].shape)
+                    boundary.record(step, prefix + ".action_readout", scope + action_port,
+                                    indexed("readout", native_action[-len(action):]))
+                    boundary.record(step, prefix + ".vision_readout", scope + "vision_velocity",
+                                    linear("proj_out", native_vision))
         if guidance:
             proposed_action, proposed_vision = (u + 3.0 * (c - u) for c, u in zip(*branches, strict=True))
         else:
@@ -177,6 +216,53 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
     return results
 
 
+def error_metrics(actual, expected):
+    error = np.abs(actual - expected)
+    if not np.isfinite(error).all():
+        raise ValueError("nonfinite Cosmos comparison")
+    return {"max_abs": float(error.max()), "elements": error.size,
+            "different": int(np.count_nonzero(error)),
+            "outside": int(np.count_nonzero(error > ATOL + RTOL * np.abs(expected)))}
+
+
+class BoundaryReplay:
+    def __init__(self, view, steps, new_scheduler):
+        self.view = view
+        self.steps = [{} for _ in steps]
+        self.camera = None
+        self.schedulers = [new_scheduler(), new_scheduler()]
+        for scheduler in self.schedulers:
+            scheduler.set_timesteps(len(steps), device="cpu", shift=5.0)
+            if tuple(int(t) for t in scheduler.timesteps) != tuple(steps):
+                raise ValueError("generated and publisher timestep schedules differ")
+
+    def fp32(self, name, shape):
+        return torch.from_numpy(self.view(name).copy()).reshape(shape)
+
+    def bf16(self, name, shape):
+        return torch.from_numpy(self.view(name, np.uint16).copy()).view(torch.bfloat16).reshape(shape)
+
+    def bf16_metrics(self, name, expected):
+        actual = self.bf16(name, expected.shape)
+        return error_metrics(actual.float().numpy(), expected.float().numpy())
+
+    def record(self, step, label, name, expected):
+        self.steps[step][label] = self.bf16_metrics(name, expected)
+
+    def replay_solver(self, times, inputs):
+        # Feed PyTorch the generated velocities and latents, including history.
+        # This isolates solver arithmetic from both denoiser branches.
+        _, action, vision, _, _ = inputs
+        for prefix, scheduler, initial in zip(("", "vision."), self.schedulers, (action, vision), strict=True):
+            latent = initial
+            for step, timestep in enumerate(times):
+                velocity = self.fp32(f"{prefix}step_{step}_velocity", latent.shape)
+                result = scheduler.step(velocity[None], timestep, latent[None], return_dict=False)[0][0]
+                latent = self.fp32(f"{prefix}step_{step}_next_latent", latent.shape)
+                label = "vision_solver" if prefix else "action_solver"
+                self.steps[step][label] = error_metrics(latent.numpy(), result.numpy())
+
+
 def compare(view, reference):
     result = []
     for step, (action, vision) in enumerate(reference):
@@ -186,11 +272,7 @@ def compare(view, reference):
         row = {}
         for name, actual, expected in (("action", padded[:, :8], action),
                                        ("vision", view(f"vision.step_{step}_next_latent").reshape(vision.shape), vision)):
-            error = np.abs(actual - expected)
-            if not np.isfinite(error).all():
-                raise ValueError(f"nonfinite {name} comparison at step {step}")
-            row[name] = {"max_abs": float(error.max()), "elements": error.size,
-                         "outside": int(np.count_nonzero(error > ATOL + RTOL * np.abs(expected)))}
+            row[name] = error_metrics(actual, expected)
         result.append(row)
     np.testing.assert_array_equal(view("action_output").reshape(action.shape), padded[:, :8])
     return result
@@ -308,8 +390,9 @@ def main():
     oracle_geometry = dict(geometry, rows=rows + len(state) + 3, prefix_rows=len(PREFIX))
 
     @torch.inference_mode()
-    def oracle():
-        return predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, oracle_geometry, inputs)
+    def oracle(boundary=None, *, native_gen_inputs=False):
+        return predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, oracle_geometry, inputs,
+                       boundary=boundary, native_gen_inputs=native_gen_inputs)
 
     oracle()
     reference, oracle_seconds = measure(oracle, args.repeats)
@@ -337,6 +420,13 @@ def main():
     if args.xray:
         trace(torch, view, weights, geometry, depth=DEPTH, runtime=args.output / "generated.so",
               directory=args.output / "xray", generator_input="denoise_0.joint_input")
+        boundary = BoundaryReplay(view, times, new_scheduler)
+        oracle(boundary)
+        oracle(boundary, native_gen_inputs=True)
+        boundary.replay_solver(times, inputs)
+        report = {"build_identity": summary["build_identity"], "camera_prefix": boundary.camera,
+                  "steps": boundary.steps}
+        (args.output / "xray/boundaries.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     return 0 if parity else 1
 
 
