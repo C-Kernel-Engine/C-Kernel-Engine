@@ -39,6 +39,18 @@ class BundleError(ValueError):
     pass
 
 
+def verify_edge(name, produced, consumed):
+    """Verify an exact edge in logical row order and return the consumed byte digest."""
+    source, target = np.asarray(produced), np.asarray(consumed)
+    if source.dtype.hasobject or source.dtype != target.dtype or source.shape != target.shape:
+        raise BundleError(f"stitching mismatch at {name}: storage or shape differs")
+    source = np.ascontiguousarray(source)
+    target = np.ascontiguousarray(target)
+    if not np.array_equal(source.view(np.uint8), target.view(np.uint8)):
+        raise BundleError(f"stitching mismatch at {name}: operand bytes differ")
+    return hashlib.sha256(target.tobytes()).hexdigest()
+
+
 def replay_verdict(local_difference, connected_difference, differing_operands):
     """Classify bitwise results after both runtimes reproduce their own captures."""
     if local_difference:

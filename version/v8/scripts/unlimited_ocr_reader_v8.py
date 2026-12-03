@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from tokenizers import Tokenizer
 
+from version.v8.scripts.xray_operation_bundle_v8 import verify_edge
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.sam_attention_circuit_v8 import (
     prepare_sam_base_rgb, sam_activation_dtypes, sam_image_encoder_circuit,
@@ -152,9 +153,7 @@ class Reader:
                                                 self.embedding[self.prompt_ids]))
         edge_hashes = {}
         def record_edge(name, produced, consumed):
-            if produced.shape != consumed.shape or not np.array_equal(produced, consumed):
-                raise ValueError(f"OCR stitching mismatch at {name}")
-            edge_hashes[name] = hashlib.sha256(consumed.tobytes()).hexdigest()
+            edge_hashes[name] = verify_edge(name, produced, consumed)
 
         if audit_edges:
             prefix = self.bridge.bf16("prefix")
@@ -175,9 +174,11 @@ class Reader:
                 history = step.bf16(scope + target)
                 history[:rows] = pre.bf16(scope + source)
                 history[rows:] = 0
-                if audit_edges:
-                    record_edge(scope + target, pre.bf16(scope + source), history[:rows])
                 cache.append((history, step.bf16(scope + source)))
+            if audit_edges:
+                # Look up the consumer by its semantic role independently of the copy loop.
+                record_edge(scope + "past_key", pre.bf16(scope + "positioned_k"), step.bf16(scope + "past_key")[:rows])
+                record_edge(scope + "past_value", pre.bf16(scope + "v"), step.bf16(scope + "past_value")[:rows])
         ids = [pre.next_token()]
         while len(ids) < budget and ids[-1] != 1:
             n = len(ids) - 1
@@ -191,9 +192,12 @@ class Reader:
             for history, fresh in cache:
                 history[slot] = fresh[0]
             if audit_edges and n == 0:
-                for i, (history, fresh) in enumerate(cache):
-                    record_edge(f"decode_0.{i // 2}.{'key' if i % 2 == 0 else 'value'}",
-                                fresh[0], history[rows])
+                for layer in range(12):
+                    scope = f"layer_{layer}__" if layer else ""
+                    record_edge(f"decode_0.{layer}.key", step.bf16(scope + "positioned_k")[0],
+                                step.bf16(scope + "past_key")[rows])
+                    record_edge(f"decode_0.{layer}.value", step.bf16(scope + "v")[0],
+                                step.bf16(scope + "past_value")[rows])
             ids.append(step.next_token())
         text = self.tokenizer.decode(ids)
         finished = perf_counter()

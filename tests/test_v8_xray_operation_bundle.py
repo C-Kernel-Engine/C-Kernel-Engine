@@ -15,6 +15,17 @@ from version.v8.scripts.replay_audio_stft_bundle_v8 import validate_stft_bundle,
 
 
 class TestReplayVerdict(unittest.TestCase):
+    def test_equal_shape_wrong_role_and_signed_zero_fail_exact_edges(self):
+        from version.v8.scripts.xray_operation_bundle_v8 import verify_edge
+
+        key = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+        self.assertEqual(verify_edge("kv.key", key, key.copy()), hashlib.sha256(key.tobytes()).hexdigest())
+        for other in (key[::-1], key.reshape(-1), key.astype(np.float32)):
+            with self.assertRaisesRegex(BundleError, "kv.key"):
+                verify_edge("kv.key", key, other)
+        with self.assertRaisesRegex(BundleError, "signed_zero"):
+            verify_edge("signed_zero", np.array([0.0]), np.array([-0.0]))
+
     def test_local_and_connected_differences_are_independent(self):
         from version.v8.scripts.xray_operation_bundle_v8 import replay_verdict
 

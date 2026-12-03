@@ -8,6 +8,7 @@ import pytest
 from version.v8.scripts.build_cosmos_action_velocity_v8 import build_circuit as build_velocity
 from version.v8.scripts.build_cosmos_camera_observation_v8 import build_circuit as build_camera
 from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_circuit
+from version.v8.scripts.xray_operation_bundle_v8 import BundleError, verify_edge
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
@@ -62,6 +63,7 @@ def test_camera_conditions_the_native_joint_policy_step(tmp_path):
         combo("camera.video", np.uint16)[:] = camera_view("video", np.uint16)[:] = pixels
         assert run_combo() == run_camera() == 0
         joint_view("clean_vision", np.uint16)[:] = camera_view("vision_prefix", np.uint16)
+        verify_edge("camera-to-policy", joint_view("clean_vision", np.uint16), combo("camera.vision_prefix", np.uint16))
         assert run_joint() == 0
         if previous is not None:
             assert any(np.any(combo(name, np.uint16) != previous[name])
@@ -80,6 +82,8 @@ def test_camera_conditions_the_native_joint_policy_step(tmp_path):
     assert run_camera() == 0
     joint_view("clean_vision", np.uint16)[:] = camera_view("vision_prefix", np.uint16)
     assert run_joint() == 0
+    with pytest.raises(BundleError, match="camera-to-policy"):
+        verify_edge("camera-to-policy", joint_view("clean_vision", np.uint16), combo("camera.vision_prefix", np.uint16))
     assert any(np.any(joint_view(name, np.uint16) != value) for name, value in previous.items())
     camera_view("video", np.uint16)[:] = pixels
     assert run_camera() == 0

@@ -51,14 +51,18 @@ def main():
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--changed-since", metavar="BASE",
                         help="select changed files from the proposed merge relative to its base parent")
+    parser.add_argument("--staged", action="store_true", help="read the disposable local merge index")
     args = parser.parse_args()
+    if args.staged and not args.changed_since:
+        parser.error("--staged requires --changed-since BASE")
     if not args.paths and not args.changed_since:
         parser.error("provide a source or map path, or --changed-since BASE")
     paths = {str(p.resolve(strict=True).relative_to(ROOT)) for p in args.paths}
     if args.changed_since:
         base = subprocess.check_output(["git", "rev-parse", "--verify", args.changed_since + "^{commit}"],
                                        cwd=ROOT, text=True).strip()
-        changed = subprocess.check_output(["git", "diff", "--name-only", "-z", base, "HEAD"], cwd=ROOT)
+        target = ["--cached", base] if args.staged else [base, "HEAD"]
+        changed = subprocess.check_output(["git", "diff", "--name-only", "-z", *target, "--"], cwd=ROOT)
         paths.update(p.decode() for p in changed.split(b"\0") if p)
     hits = selected(paths)
     if not hits and args.changed_since:
