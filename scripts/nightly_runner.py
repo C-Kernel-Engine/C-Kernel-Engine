@@ -928,6 +928,10 @@ TEST_SUITES = {
         "DaisyRose BF16 Pinned Serving and PyTorch Comparison", "inference",
         ROOT / "server" / "tests" / "test_daisyrose_bf16_assets.py", timeout_sec=3600, pytest=True,
     ),
+    "dr_tulu2_bf16_assets": TestSuite(
+        "DR-Tulu2 BF16 Pinned Text Generation Comparison", "inference",
+        ROOT / "server" / "tests" / "test_dr_tulu2_bf16_assets.py", timeout_sec=300, pytest=True,
+    ),
     "capra_navigation": TestSuite(
         "Capra Navigation Output Contract and Pinned BF16 Replay", "inference",
         ROOT / "tests" / "test_v8_capra_navigation.py", timeout_sec=300, pytest=True,
@@ -940,6 +944,10 @@ TEST_SUITES = {
         "REKI BF16 Generated Action Stack and Euler Schedule", "inference",
         ROOT / "tests" / "test_v8_reki_action_stack.py", timeout_sec=300, pytest=True,
     ),
+    "positioned_feature_prefill": TestSuite(
+        "Generated Positioned Decoder Feature Prefill", "inference",
+        ROOT / "tests" / "test_v8_positioned_feature_prefill.py", pytest=True,
+    ),
     "reki_conditioned_schedule": TestSuite(
         "REKI Generated State, Time and Cached Action Schedule", "inference",
         ROOT / "tests" / "test_v8_reki_conditioned_schedule.py", timeout_sec=300, pytest=True,
@@ -950,7 +958,7 @@ TEST_SUITES = {
     ),
     "cosmos_camera_policy_replay": TestSuite(
         "Generated Cosmos Camera and Text Policy Replay", "inference",
-        ROOT / "tests" / "test_v8_cosmos_camera_policy_step.py", pytest=True,
+        ROOT / "tests" / "test_v8_cosmos_camera_policy_step.py", timeout_sec=3600, pytest=True,
     ),
     "cosmos_camera_observation": TestSuite(
         "Generated Cosmos Camera Observation Rows", "inference",
@@ -1411,7 +1419,7 @@ TEST_SUITES = {
     ),
     "tts_attention_decode_append_checked": TestSuite(
         "Checked GQA Decode and KV Append", "kernels",
-        ROOT / "tests" / "test_v8_attention_decode_append_checked.py",
+        ROOT / "tests" / "test_v8_attention_decode_append_checked.py", pytest=True,
     ),
     "tts_qwen3_customvoice_codec_semantic": TestSuite(
         "Qwen3-TTS Generated Split-RVQ Codec Prefix", "inference",

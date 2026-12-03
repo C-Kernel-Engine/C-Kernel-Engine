@@ -180,6 +180,8 @@ jobs:
     needs: [arm-portability, reverse-native]
     if: always() && !cancelled()
     name: Required nightly verdict
+    env:
+      CK_LOWERED_CONSUMER_DIR: ${{ github.workspace }}/build/lowered-consumers
     runs-on: ubuntu-latest
 
     steps:
@@ -1253,6 +1255,7 @@ jobs:
             build/*.log
             build/*.json
             build/v8_serve_e2e_last_failure/**
+            build/lowered-consumers/**/*.json
             build/vision_encoder_accuracy/**
             build/oracle-environments/**
             build/llama_xray_callback/**
