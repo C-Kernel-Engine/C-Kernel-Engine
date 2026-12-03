@@ -75,12 +75,12 @@
   ],
   "scratch": [
     {
-      "name": "scores",
+      "name": "staged",
       "dtype": "fp32",
       "shape": [
-        "T+T*H*D"
+        "T*H*D"
       ],
-      "size_bytes": "4 * (T + T * H * D)",
+      "size_bytes": "4 * T * H * D",
       "size_resolution": "required",
       "lifetime": "kernel_call",
       "alignment": 64,
@@ -107,7 +107,9 @@
     "function": "attention_full_token_major_online_bf16_exp_checked",
     "c_declaration": "int attention_full_token_major_online_bf16_exp_checked(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_bytes, size_t tokens, size_t heads, size_t head_dim);",
     "sources": [
-      "src/kernels/attention_full_token_major.c"
+      "src/kernels/attention_full_token_major_online.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "modes": {
@@ -164,12 +166,13 @@
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
-          "runtime": "serial",
+          "runtime": "ck_threadpool",
           "work_partition": [
-            "serial"
+            "independent_rows"
           ],
           "dispatch": [
-            "inline"
+            "inline",
+          "ck_threadpool_parallel_for_n"
           ],
           "reduction_order_effect": "none"
         }
@@ -179,7 +182,7 @@
         "merge_order": "none",
         "deterministic": true,
         "thread_count_changes_arithmetic_order": false,
-        "split_strategy": "serial"
+        "split_strategy": "independent_outputs"
       }
     }
   ],
@@ -240,12 +243,12 @@
       },
       {
         "name": "scratch",
-        "source": "scratch:scores",
+        "source": "scratch:staged",
         "cast": "float*"
       },
       {
         "name": "scratch_bytes",
-        "source": "scratch_size:scores"
+        "source": "scratch_size:staged"
       },
       {
         "name": "tokens",
@@ -270,5 +273,5 @@
     ],
     "oracle": "Pinned CPU FlashAttention comparison and independent online max/carry replay for rounded unnormalized exponentials."
   },
-  "notes": "512-key online blocks, FP32 scores, BF16-rounded exponentials in the numerator and unrounded sum in the denominator. Kept separate from full-precision attention. No masking or dropout."
+  "notes": "512-key online blocks, FP32 scores, BF16-rounded exponentials in the numerator and unrounded sum in the denominator. Kept separate from full-precision attention. No masking or dropout. Independent query/head rows dispatch through the native pool with a bounded 512-float worker-local score buffer."
 }

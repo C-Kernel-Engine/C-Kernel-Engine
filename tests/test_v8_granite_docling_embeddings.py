@@ -49,17 +49,17 @@ def test_generated_patch_embedding_preserves_chw_patch_and_raster_order(tmp_path
     np.testing.assert_array_equal(view("positioned",np.uint16),expected)
 
 
-def test_released_patch_embeddings_on_single_receipt_tile(tmp_path):
-    root = os.environ.get("CK_GRANITE_DOCLING_CONNECTOR_ASSETS")
-    if not root:
-        pytest.skip("optional pinned Docling vision ingress weights not configured")
-    torch = pytest.importorskip("torch")
-    from PIL import Image
-
+def ingress_payload(root):
     raw = (Path(root) / "vision-ingress.bf16").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == "07e8e6a9dfff1a7e77d2cea8b7f01f96865307b6ba72179e92b6f885ec33bd49"
     bias, weight, position = np.split(np.frombuffer(raw,dtype="<u2").astype(np.uint16),[768,768+768*768])
     weight,position = weight.reshape(768,768),position.reshape(1024,768)
+    return bias,weight,position
+
+
+def prepared_receipt_tile(torch):
+    from PIL import Image
+
     image = Path(__file__).parent / "fixtures" / "nano_vl_ocr" / "receipt.png"
     assert hashlib.sha256(image.read_bytes()).hexdigest() == (
         "2cf2ae8302dc14d80a0641a4c0121c0020745636fa1f323b9ca6b9f52cfd70fb"
@@ -69,7 +69,16 @@ def test_released_patch_embeddings_on_single_receipt_tile(tmp_path):
         pixels = np.asarray(source.convert("RGB").resize((512,512),Image.Resampling.BICUBIC))
     mean = np.array([0.48145466,0.4578275,0.40821073],np.float32)
     std = np.array([0.26862954,0.26130258,0.27577711],np.float32)
-    src = torch.from_numpy((pixels.astype(np.float32)*np.float32(1/255)-mean)/std).bfloat16()
+    return torch.from_numpy((pixels.astype(np.float32)*np.float32(1/255)-mean)/std).bfloat16()
+
+
+def test_released_patch_embeddings_on_single_receipt_tile(tmp_path):
+    root = os.environ.get("CK_GRANITE_DOCLING_CONNECTOR_ASSETS")
+    if not root:
+        pytest.skip("optional pinned Docling vision ingress weights not configured")
+    torch = pytest.importorskip("torch")
+    bias,weight,position = ingress_payload(root)
+    src = prepared_receipt_tile(torch)
     param = lambda array: torch.from_numpy(array).view(torch.bfloat16)
     chw = src.permute(2,0,1).contiguous()[None]
     projected = torch.nn.functional.conv2d(chw,param(weight).reshape(768,3,16,16),param(bias),

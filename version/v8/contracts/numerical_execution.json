@@ -1317,7 +1317,7 @@
       "compute": {"input": "fp32", "weight": "none", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "ascending_512_key_tiles_fp64_dot_fp32_scores_online_max_then_bf16_exponentials_in_weighted_sum_and_fp32_exponentials_in_denominator_then_fp32_carry_merge_and_divide"},
       "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "softmax_probability_store", "reduction_update", "output_store"]},
       "reduction": {"kind": "sum", "order": "left_to_right", "partial_accumulator": "fp64", "merge_order": "none"},
-      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "threading": {"work_partition": "independent_rows", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Full unmasked attention with online 512-key tiles and BF16 narrowing of unnormalized exponentials only in the value numerator, compared with the PyTorch 2.6 CPU flash path. Does not claim an identical reduction backend."
     },
