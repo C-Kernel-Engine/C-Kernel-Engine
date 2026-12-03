@@ -1655,6 +1655,17 @@ make test-native-session-v8</pre>
     <p style="margin-bottom: 0;" class="mini-note">Nightly row: <code>v8 Serve Localhost E2E</code> (10 min total limit, including reserved cleanup time). The target first runs model-free validator regressions, then the real localhost path. Failure artifacts are uploaded from <code>build/v8_serve_e2e_last_failure/</code>.</p>
 </div>
 
+<h2 id="dr-tulu2-bf16-replay">DR-Tulu2-4B BF16 text and tool replay</h2>
+<p>The pinned <a href="https://huggingface.co/allenai/DR-Tulu2-4B/tree/bde87918a2252548660c1ed7cdb46bc87fc341d9">Ai2 checkpoint</a> uses the existing generated Qwen3.5 circuit. The Ryzen BF16 lane uses pinned oneDNN 3.7.1 OpenMP plus the selected MKL and SLEEF symbols. Set <code>CK_ONEDNN_LIBRARY</code>, <code>CK_ONEDNN_INCLUDE</code>, <code>CK_MKL_LIBRARY</code> and <code>CK_SLEEF_LIBRARY</code> for that environment.</p>
+<pre><code>export CK_ENABLE_OPENMP=1 CK_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
+python version/v8/scripts/ck_run_v8.py run "$CK_DR_TULU2_CHECKPOINT" \
+    --run "$CK_DR_TULU2_RUNTIME" --context-len 512 --prefill-chunk-len 512 \
+    --logits-layout last --generate-only --resolve-serving
+python -m pytest -q -s server/tests/test_dr_tulu2_bf16_assets.py
+version/v8/scripts/cks-v8-run serve "$CK_DR_TULU2_RUNTIME" \
+    --no-build --host 127.0.0.1 --model-name dr-tulu2-4b --temperature 0</code></pre>
+<p>The comparison checks token IDs, prefill, teacher-forced continuation, and repeated requests against CPU PyTorch. The HTTP trial used a local search fixture for one generated call and response. The publisher serving profile consumes the Qwen turn marker. Ai2's generation config retains its original EOS ID. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/dr-tulu2-bf16-20261203.json">Measured replay</a></p>
+
 <div class="card" id="converted-jinja-serving">
     <h3 style="margin-top: 0;">Converted Jinja Serving Contract</h3>
     <p>
