@@ -2,12 +2,15 @@
 """Run generated Capra-v3 BF16 navigation, with optional CPU Transformers comparison."""
 
 import argparse
+from collections import OrderedDict
 from array import array
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import re
+import sys
 from time import perf_counter
 
 import numpy as np
@@ -15,6 +18,7 @@ import numpy as np
 
 MAX_PREFILL_ERROR = 0.25
 MIN_PREFILL_COSINE = 0.999
+HISTORY_LIMIT = 8
 
 ASK = (
     "Where should you go next to stay on track? Output the next waypoint's pixel coordinates "
@@ -42,7 +46,7 @@ def parse_navigation(text, *, coord_norm, width=720, height=640):
 def history_indices(observations):
     if observations <= 0:
         return []
-    return np.unique(np.linspace(0, observations - 1, 8, dtype=int)).tolist()
+    return np.unique(np.linspace(0, observations - 1, HISTORY_LIMIT, dtype=int)).tolist()
 
 
 def navigation_prompt(processor, image, goal, history=()):
@@ -67,13 +71,9 @@ def navigation_prompt(processor, image, goal, history=()):
                                          tokenize=False, add_generation_prompt=True)
 
 
-def measure_reference(checkpoint, inputs, prompt_tokens):
+def measure_reference(model, inputs, prompt_tokens):
     import torch
-    from transformers import Qwen3VLForConditionalGeneration
 
-    model = Qwen3VLForConditionalGeneration.from_pretrained(
-        checkpoint, dtype=torch.bfloat16, attn_implementation="sdpa", local_files_only=True,
-    ).eval()
     started = perf_counter()
     with torch.inference_mode():
         result = model.generate(**inputs, max_new_tokens=32, do_sample=False,
@@ -90,69 +90,121 @@ def measure_reference(checkpoint, inputs, prompt_tokens):
     )
 
 
-def replay(args):
-    import torch
+class ReplaySession:
+    """Own one policy configuration and its bounded history features."""
+
+    def __init__(self, args, resident=None):
+        import torch
+        from transformers import AutoProcessor
+
+        import run_multimodal_bridge_v8 as bridge
+
+        if args.threads < 1:
+            raise ValueError("thread count must be positive")
+        for name in ("CK_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+            os.environ[name] = str(args.threads)
+        torch.set_num_threads(args.threads)
+        self.processor = AutoProcessor.from_pretrained(args.checkpoint, local_files_only=True)
+        self.config = json.loads((args.checkpoint / "config.json").read_text())
+        config = json.loads((args.checkpoint / "generation_config.json").read_text())
+        eos = config["eos_token_id"]
+        self.eos = [eos] if isinstance(eos, int) else sorted(set(eos))
+        self.decoder = bridge._load_prebuilt_decoder_runtime(args.decoder)
+        self.current_encoder = self.load_encoder(args.encoder)
+        self.history_encoder = self.load_encoder(args.history_encoder) if args.history_encoder else None
+        self.history_cache = OrderedDict()
+        self.resident = resident
+        self.reference = None
+        if not args.native_only:
+            from transformers import Qwen3VLForConditionalGeneration
+
+            self.reference = Qwen3VLForConditionalGeneration.from_pretrained(
+                args.checkpoint, dtype=torch.bfloat16, attn_implementation="sdpa", local_files_only=True,
+            ).eval()
+
+    def load_encoder(self, path):
+        import run_multimodal_bridge_v8 as bridge
+
+        runtime = bridge._load_prebuilt_encoder_runtime(path)
+        # All generated components resolve symbols from the same checked engine.
+        runtime["engine_so"] = self.decoder["engine_so"]
+        return runtime, json.loads(runtime["layout_path"].read_text())["config"]
+
+    def vision_features(self, path, pixels, grid, *, is_history, digest):
+        import run_multimodal_bridge_v8 as bridge
+        from compare_qwen3vl_bf16_vision_hidden_v8 import _qwen3vl_processor_pixels_to_planar
+
+        key = (digest, grid)
+        if is_history and key in self.history_cache:
+            self.history_cache.move_to_end(key)
+            return self.history_cache[key], True
+        runtime, vision = self.history_encoder if is_history else self.current_encoder
+        planar = _qwen3vl_processor_pixels_to_planar(
+            pixels, grid, patch_size=vision["patch_size"],
+            temporal_patch_size=vision["temporal_patch_size"], merge_size=vision["spatial_merge_size"],
+            height=vision["image_height"], width=vision["image_width"], as_buffer=True,
+        )
+        features = bridge._run_encoder(runtime, "processor-planar", image_path=path,
+                                       planar_override=planar, resident=self.resident)
+        if is_history:
+            self.history_cache[key] = features
+            if len(self.history_cache) > HISTORY_LIMIT:
+                self.history_cache.popitem(last=False)
+        return features, False
+
+
+def replay(args, session=None):
     from PIL import Image
-    from transformers import AutoProcessor
 
     import run_multimodal_bridge_v8 as bridge
-    from compare_qwen3vl_bf16_vision_hidden_v8 import _qwen3vl_processor_pixels_to_planar
 
-    if args.threads < 1:
-        raise ValueError("thread count must be positive")
-    for name in ("CK_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-        os.environ[name] = str(args.threads)
-    torch.set_num_threads(args.threads)
+    session = session if session is not None else ReplaySession(args)
     history = [args.history[index] for index in history_indices(len(args.history))]
-    if history and not args.history_encoder:
+    if history and not session.history_encoder:
         raise ValueError("provide --history-encoder when using camera history")
 
-    def load_frame(path, size):
-        with Image.open(path) as source:
-            return source.convert("RGB").resize((size, size), Image.Resampling.BILINEAR)
-
-    images = [load_frame(path, 256) for path in history] + [load_frame(args.frame, 512)]
-    processor = AutoProcessor.from_pretrained(args.checkpoint, local_files_only=True)
-    config = json.loads((args.checkpoint / "config.json").read_text())
-    generation_config = json.loads((args.checkpoint / "generation_config.json").read_text())
+    paths = history + [args.frame]
+    images = []
+    hashes = []
+    for index, path in enumerate(paths):
+        data = path.read_bytes()
+        hashes.append(hashlib.sha256(data).hexdigest())
+        size = 256 if index < len(history) else 512
+        with Image.open(BytesIO(data)) as source:
+            images.append(source.convert("RGB").resize((size, size), Image.Resampling.BILINEAR))
+    processor = session.processor
     text = navigation_prompt(processor, images[-1], args.goal, images[:-1])
     inputs = processor(text=[text], images=images, return_tensors="pt")
     ids = inputs["input_ids"][0].tolist()
-    image_indices = np.flatnonzero(np.asarray(ids) == config["image_token_id"])
+    image_indices = np.flatnonzero(np.asarray(ids) == session.config["image_token_id"])
     grids = [tuple(row) for row in inputs["image_grid_thw"].tolist()]
     image_runs = np.split(image_indices, np.flatnonzero(np.diff(image_indices) != 1) + 1)
     if len(image_runs) != len(grids) or any(not len(run) for run in image_runs):
         raise ValueError("expected a contiguous token span per image")
-    eos_config = generation_config["eos_token_id"]
-    eos = [eos_config] if isinstance(eos_config, int) else sorted(set(eos_config))
-    coord_norm = config["coord_norm"]
-    reference = None if args.native_only else measure_reference(args.checkpoint, inputs, len(ids))
+    eos = session.eos
+    coord_norm = session.config["coord_norm"]
+    decoder = session.decoder
+    if len(ids) + 32 > decoder["context_length"]:
+        raise ValueError("prompt plus generation budget exceeds decoder context")
+    reference = (
+        measure_reference(session.reference, inputs, len(ids)) if session.reference is not None else None
+    )
 
-    encoder = bridge._load_prebuilt_encoder_runtime(args.encoder)
-    history_encoder = bridge._load_prebuilt_encoder_runtime(args.history_encoder) if history else None
-    decoder = bridge._load_prebuilt_decoder_runtime(args.decoder, required_context=len(ids) + 32)
-    paths = history + [args.frame]
     pixels = inputs["pixel_values"].numpy()
     offset = 0
     prefix = array("f")
     spans = []
     native_encoder_seconds = 0.0
-    for index, (path, grid, run) in enumerate(zip(paths, grids, image_runs, strict=True)):
-        runtime = history_encoder if index < len(history) else encoder
-        # The bridge checks that adjacent libraries agree byte for byte with
-        # the common engine that supplies their loaded symbols.
-        runtime["engine_so"] = decoder["engine_so"]
-        vision = json.loads(runtime["layout_path"].read_text())["config"]
+    history_cache_hits = 0
+    for index, (path, digest, grid, run) in enumerate(zip(paths, hashes, grids, image_runs, strict=True)):
         pixel_count = grid[0] * grid[1] * grid[2]
-        planar = _qwen3vl_processor_pixels_to_planar(
-            pixels[offset:offset + pixel_count], grid, patch_size=vision["patch_size"],
-            temporal_patch_size=vision["temporal_patch_size"], merge_size=vision["spatial_merge_size"],
-            height=vision["image_height"], width=vision["image_width"],
+        started = perf_counter()
+        native_vision, reused = session.vision_features(
+            path, pixels[offset:offset + pixel_count], grid, is_history=index < len(history), digest=digest,
         )
         offset += pixel_count
-        started = perf_counter()
-        native_vision = bridge._run_encoder(runtime, "processor-planar", image_path=path, planar_override=planar)
         native_encoder_seconds += perf_counter() - started
+        history_cache_hits += reused
         if native_vision["prefix_tokens"] != len(run):
             raise ValueError("vision output disagrees with the publisher's image span")
         prefix.extend(native_vision["embeddings"])
@@ -175,7 +227,7 @@ def replay(args):
             prefix_decode_policy=native_vision["prefix_decode_policy"],
             bridge_runtime="decode-staged", bridge_generation_mode="incremental-decode",
             stop_token_ids=eos, max_tokens=32, generation_trace_top_k=5 if forced is not None else 0,
-            forced_generation_token_ids=forced, **options,
+            forced_generation_token_ids=forced, resident=session.resident, **options,
         )
 
     def output(tokens, stop_token):
@@ -186,9 +238,10 @@ def replay(args):
     native = native_decode(prefix)
     actual = output(native["generated_token_ids"], native["generation_stop_token_id"])
     report = {
-        "frame": str(args.frame.name), "frame_sha256": hashlib.sha256(args.frame.read_bytes()).hexdigest(),
+        "frame": str(args.frame.name), "frame_sha256": hashes[-1],
         "goal": args.goal, "prompt_tokens": len(ids), "image_grid": grids[-1],
-        "history": [{"frame": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for path in history],
+        "history": [{"frame": path.name, "sha256": digest} for path, digest in zip(history, hashes)],
+        "history_cache_hits": history_cache_hits,
         "visual_spans": spans,
         "cke": actual,
         "native_encoder_seconds": native_encoder_seconds,
@@ -227,21 +280,52 @@ def replay(args):
     return report
 
 
+def passed(args, report):
+    valid = report["cke"]["stop_token"] is not None and report["cke"]["action"]["kind"] != "invalid"
+    return valid and (args.native_only or (report["exact_generation"] and report["prefill_pass"]))
+
+
+def replay_worker(args):
+    from run_multimodal_bridge_v8 import _ResidentBridgeModels
+
+    # Keep native diagnostics on stderr and reserve the original stdout pipe
+    # for one acknowledgement byte per request.
+    with os.fdopen(os.dup(sys.stdout.fileno()), "wb") as replies, _ResidentBridgeModels() as resident:
+        os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+        session = ReplaySession(args, resident)
+        for line in sys.stdin:
+            job = json.loads(line)
+            request = argparse.Namespace(**vars(args))
+            request.frame = Path(job["frame"])
+            request.history = [Path(path) for path in job["history"]]
+            report = replay(request, session)
+            Path(job["output"]).write_text(json.dumps(report, indent=2) + "\n")
+            replies.write(b"1" if passed(request, report) else b"0")
+            replies.flush()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    for name in ("checkpoint", "encoder", "decoder", "frame", "output"):
+    for name in ("checkpoint", "encoder", "decoder"):
         ap.add_argument("--" + name, required=True, type=Path)
+    ap.add_argument("--frame", type=Path)
+    ap.add_argument("--output", type=Path)
     ap.add_argument("--goal", required=True)
     ap.add_argument("--history", type=Path, nargs="*", default=[], help="camera observations in chronological order")
     ap.add_argument("--history-encoder", type=Path)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--native-only", action="store_true", help="skip loading and running oracle model weights")
+    ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
+    if args.worker:
+        replay_worker(args)
+        return 0
+    if args.frame is None or args.output is None:
+        ap.error("--frame and --output are required for a single replay")
     report = replay(args)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
-    valid = report["cke"]["stop_token"] is not None and report["cke"]["action"]["kind"] != "invalid"
-    return 0 if valid and (args.native_only or (report["exact_generation"] and report["prefill_pass"])) else 1
+    return 0 if passed(args, report) else 1
 
 
 if __name__ == "__main__":

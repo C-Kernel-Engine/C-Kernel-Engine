@@ -2355,8 +2355,10 @@ def _engine_compiler_argv(stamp_path: Path | None = None) -> list[str]:
     raise RuntimeError(f"CK engine build stamp does not declare CC: {stamp}")
 
 
-def _engine_compiler_descriptor(stamp_path: Path | None = None) -> dict[str, Any]:
-    argv = _engine_compiler_argv(stamp_path)
+def _engine_compiler_descriptor(
+    stamp_path: Path | None = None, *, argv: list[str] | None = None,
+) -> dict[str, Any]:
+    argv = _engine_compiler_argv(stamp_path) if argv is None else argv
     probe = subprocess.run(
         [*argv, "--version"], text=True, capture_output=True, check=False
     )
@@ -2368,13 +2370,16 @@ def _engine_compiler_descriptor(stamp_path: Path | None = None) -> dict[str, Any
     return {"command": argv, "version": version}
 
 
-def _compile_generated_model(c_path: Path, so_path: Path, *, profile: bool = False) -> Path:
+def _compile_generated_model(
+    c_path: Path, so_path: Path, *, profile: bool = False, runtime_dependencies: Path | None = None,
+) -> Path:
     stamp_path = so_path.with_suffix(so_path.suffix + ".build.json")
-    engine_path = (BUILD_DIR / "libckernel_engine.so").resolve()
+    dependency_dir = runtime_dependencies if runtime_dependencies is not None else BUILD_DIR
+    engine_path = (dependency_dir / "libckernel_engine.so").resolve()
     if not engine_path.is_file():
         raise FileNotFoundError(f"CK engine library is missing: {engine_path}")
     engine_hash = hashlib.sha256(engine_path.read_bytes()).hexdigest()
-    tokenizer_path = (BUILD_DIR / "libckernel_tokenizer.so").resolve()
+    tokenizer_path = (dependency_dir / "libckernel_tokenizer.so").resolve()
     if not tokenizer_path.is_file():
         raise FileNotFoundError(f"CK tokenizer library is missing: {tokenizer_path}")
     tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
@@ -2389,8 +2394,14 @@ def _compile_generated_model(c_path: Path, so_path: Path, *, profile: bool = Fal
 
     source_hash = hashlib.sha256(c_path.read_bytes()).hexdigest()
     source_size = int(c_path.stat().st_size)
-    compiler_argv = _engine_compiler_argv()
-    compiler = _engine_compiler_descriptor()
+    if runtime_dependencies is None:
+        compiler_argv = _engine_compiler_argv()
+        openmp = "-fopenmp"
+    else:
+        inputs = _json_read(dependency_dir / ".ck_runtime_bundle.json")["inputs"]
+        compiler_argv = [inputs["compiler"]["path"]]
+        openmp = inputs["openmp_flag"]
+    compiler = _engine_compiler_descriptor(argv=compiler_argv)
     build_fingerprint = {
         "version": 4,
         "source_path": str(c_path.resolve()),
@@ -2398,6 +2409,7 @@ def _compile_generated_model(c_path: Path, so_path: Path, *, profile: bool = Fal
         "source_size": source_size,
         "profile": bool(profile),
         "compiler": compiler,
+        "openmp_flag": openmp,
         "runtime_dependency": {
             "name": "libckernel_engine.so",
             "sha256": engine_hash,
@@ -2417,7 +2429,7 @@ def _compile_generated_model(c_path: Path, so_path: Path, *, profile: bool = Fal
         "-shared",
         "-fPIC",
         "-O3",
-        "-fopenmp",
+        openmp,
         *( ["-DCK_PROFILE=1"] if profile else [] ),
         "-Iinclude",
         "-Iversion/v8/src",
@@ -2425,7 +2437,7 @@ def _compile_generated_model(c_path: Path, so_path: Path, *, profile: bool = Fal
         "version/v8/src/ckernel_model_load_v8.c",
         "version/v8/src/ck_parallel_decode_v8.c",
         "version/v8/src/ck_parallel_prefill_v8.c",
-        "-Lbuild",
+        "-Lbuild" if runtime_dependencies is None else f"-L{dependency_dir.resolve()}",
         "-lckernel_engine",
         "-lckernel_tokenizer",
         "-Wl,-rpath,$ORIGIN",
@@ -3497,6 +3509,54 @@ def _load_decoder_lib(model_so: Path, *, engine_so: Path | None = None) -> ctype
     return lib
 
 
+class _ResidentBridgeModels:
+    """Keep checked generated libraries initialized for one synchronous caller."""
+
+    def __init__(self):
+        self.libraries = {}
+        self.initialized = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        for lib in reversed(self.initialized):
+            lib.ck_model_free()
+        self.initialized.clear()
+        self.libraries.clear()
+
+    def load(self, loader, model_so, engine_so):
+        key = (model_so, engine_so)
+        if key not in self.libraries:
+            self.libraries[key] = loader(model_so, engine_so=engine_so)
+        return self.libraries[key]
+
+    def initialize(self, lib, runtime):
+        identity = (runtime["weights_bump"], runtime["manifest_map"])
+        if lib not in self.initialized:
+            rc = _initialize_bridge_model(lib, runtime)
+            if rc == 0:
+                self.initialized[lib] = identity
+            return rc, False
+        if self.initialized[lib] != identity:
+            raise RuntimeError("cannot replace weights in a resident bridge model")
+        return 0, True
+
+
+def _load_bridge_model(loader, model_so, runtime, resident):
+    engine = Path(runtime["engine_so"]) if runtime.get("engine_so") else None
+    if resident is not None:
+        return resident.load(loader, model_so, engine)
+    return loader(model_so, engine_so=engine) if engine else loader(model_so)
+
+
+def _initialize_bridge_model(lib, runtime):
+    return lib.ck_model_init_with_manifest(
+        str(runtime["weights_bump"]).encode(),
+        str(runtime["manifest_map"]).encode(),
+    )
+
+
 def _run_encoder(
     runtime: dict[str, Any],
     image_mode: str,
@@ -3504,6 +3564,7 @@ def _run_encoder(
     profile_csv_path: Path | None = None,
     planar_override: Sequence[float] | None = None,
     gemm_schedule: str = "auto",
+    resident: _ResidentBridgeModels | None = None,
 ) -> dict[str, Any]:
     encoder_t0 = time.perf_counter()
     layout = _load_layout(Path(runtime["layout_path"]))
@@ -3530,19 +3591,18 @@ def _run_encoder(
         os.environ.pop("CK_PROFILE_JSON", None)
     lib_load_t0 = time.perf_counter()
     model_library_sha256 = _sha256_path(Path(runtime["so_path"]))
-    runtime_engine = runtime.get("engine_so")
-    if runtime_engine:
-        lib = _load_encoder_lib(Path(runtime["so_path"]), engine_so=Path(runtime_engine))
-    else:
-        lib = _load_encoder_lib(Path(runtime["so_path"]))
+    lib = _load_bridge_model(_load_encoder_lib, Path(runtime["so_path"]), runtime, resident)
     _configure_gemm_schedule(lib, gemm_schedule)
     lib_load_ms = (time.perf_counter() - lib_load_t0) * 1000.0
     _log_progress("encoder: init start")
     init_t0 = time.perf_counter()
-    rc = lib.ck_model_init_with_manifest(
-        str(runtime["weights_bump"]).encode(),
-        str(runtime["manifest_map"]).encode(),
-    )
+    rc, reused = (resident.initialize(lib, runtime) if resident is not None
+                  else (_initialize_bridge_model(lib, runtime), False))
+    if reused:
+        reset = lib.ck_model_kv_cache_reset
+        reset.argtypes = []
+        reset.restype = None
+        reset()
     if rc != 0:
         raise RuntimeError(f"encoder init failed with rc={rc}")
     init_ms = (time.perf_counter() - init_t0) * 1000.0
@@ -3569,7 +3629,8 @@ def _run_encoder(
 
         image_prepare_t0 = time.perf_counter()
         if planar_override is not None:
-            planar = [float(value) for value in planar_override]
+            planar = (planar_override if isinstance(planar_override, array) and planar_override.typecode == "f"
+                      else [float(value) for value in planar_override])
             interleaved = []
             image_report = {
                 "image_source": "processor-planar",
@@ -3611,7 +3672,10 @@ def _run_encoder(
         image_arr = (ctypes.c_float * image_len).from_address(
             base_ptr + _activation_runtime_offset(layout, image_buf)
         )
-        image_arr[:] = planar
+        if isinstance(planar, array):
+            ctypes.memmove(image_arr, planar.buffer_info()[0], image_len * ctypes.sizeof(ctypes.c_float))
+        else:
+            image_arr[:] = planar
         image_copy_ms = (time.perf_counter() - image_copy_t0) * 1000.0
         _log_progress(
             f"encoder: decode start image={image_width}x{image_height} prefix_activation={bridge.get('fallback_buffer_name')}"
@@ -3652,8 +3716,8 @@ def _run_encoder(
             prefix_grid_x,
             prefix_grid_y,
         )
-        output_arr = (ctypes.c_float * output_len).from_address(output_ptr)
-        embeddings = array("f", output_arr)
+        embeddings = array("f")
+        embeddings.frombytes(ctypes.string_at(output_ptr, output_nbytes))
         output_copy_ms = (time.perf_counter() - output_copy_t0) * 1000.0
         memory_evidence["after_output_copy"] = _memory_snapshot()
         # The copied prefix is the encoder's only cross-stage payload.  Drop
@@ -3661,7 +3725,6 @@ def _run_encoder(
         # release evidence and before decoder preparation can begin.
         planar = None
         image_arr = None
-        output_arr = None
         report = {
             "embed_dim": embed_dim,
             "prefix_tokens": prefix_tokens,
@@ -3689,6 +3752,7 @@ def _run_encoder(
             "timings": {
                 "lib_load_ms": lib_load_ms,
                 "init_ms": init_ms,
+                "model_reused": reused,
                 "image_prepare_ms": image_prepare_ms,
                 "image_copy_ms": image_copy_ms,
                 "decode_ms": decode_ms,
@@ -3701,11 +3765,12 @@ def _run_encoder(
         return report
     finally:
         release_t0 = time.perf_counter()
-        lib.ck_model_free()
-        _release_python_heap()
-        memory_evidence["after_free"] = _memory_snapshot()
-        if report is not None:
-            report["timings"]["release_ms"] = (time.perf_counter() - release_t0) * 1000.0
+        if resident is None:
+            lib.ck_model_free()
+            _release_python_heap()
+            memory_evidence["after_free"] = _memory_snapshot()
+            if report is not None:
+                report["timings"]["release_ms"] = (time.perf_counter() - release_t0) * 1000.0
         if profile_csv_path is not None:
             if old_profile_csv_env is None:
                 os.environ.pop("CK_PROFILE_CSV", None)
@@ -3786,6 +3851,7 @@ def _run_decoder(
     forced_generation_token_ids: list[int] | None = None,
     generation_trace_top_k: int = 0,
     visual_spans: list[tuple[int, int, int]] | None = None,
+    resident: _ResidentBridgeModels | None = None,
 ) -> dict[str, Any]:
     # Mixed image/text prefill normally uses the prefill-capable staged decoder:
     # decode IR plus prefill-sized activations.  That gives one model instance
@@ -3799,11 +3865,7 @@ def _run_decoder(
         model_so = Path(runtime["so_path"])
     else:
         model_so = Path(runtime.get("prefill_so_path") or runtime["so_path"])
-    runtime_engine = runtime.get("engine_so")
-    if runtime_engine:
-        lib = _load_decoder_lib(model_so, engine_so=Path(runtime_engine))
-    else:
-        lib = _load_decoder_lib(model_so)
+    lib = _load_bridge_model(_load_decoder_lib, model_so, runtime, resident)
     if runtime.get("runtime_dir") is not None:
         context_query = getattr(lib, "ck_model_get_context_window", None)
         if context_query is None:
@@ -3835,10 +3897,8 @@ def _run_decoder(
             f"size_bytes={weight_storage['size_bytes']} path={weight_storage['resolved_path']}"
         )
     report: dict[str, Any] | None = None
-    rc = lib.ck_model_init_with_manifest(
-        str(runtime["weights_bump"]).encode(),
-        str(runtime["manifest_map"]).encode(),
-    )
+    rc, reused = (resident.initialize(lib, runtime) if resident is not None
+                  else (_initialize_bridge_model(lib, runtime), False))
     if rc != 0:
         raise RuntimeError(f"decoder init failed with rc={rc}")
     try:
@@ -4120,6 +4180,7 @@ def _run_decoder(
             "memory": memory_evidence,
             "weight_storage": weight_storage,
             "timings": {
+                "model_reused": reused,
                 "decoder_forward_mixed_ms": float(forward_elapsed * 1000.0),
                 "decoder_generation_ms": float(generation_elapsed * 1000.0),
                 "decoder_generated_tokens": int(len(generated_token_ids)),
@@ -4148,9 +4209,10 @@ def _run_decoder(
                 os.environ["CK_BRIDGE_VISUAL_TOKENS"] = old_bridge_visual_tokens_env
         if hasattr(lib, "ck_set_strict_parity"):
             lib.ck_set_strict_parity(0)
-        lib.ck_model_free()
-        _release_python_heap()
-        memory_evidence["after_free"] = _memory_snapshot()
+        if resident is None:
+            lib.ck_model_free()
+            _release_python_heap()
+            memory_evidence["after_free"] = _memory_snapshot()
 
 
 def _topk(values: array, k: int) -> list[tuple[int, float]]:

@@ -2,10 +2,13 @@
 """Replay the Capra policy against live RGB-D observations in Habitat-Sim."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import math
 from pathlib import Path
+import resource
+import select
 import subprocess
 from time import perf_counter
 
@@ -113,20 +116,64 @@ def execute(habitat, sim, agent, action, obs):
     return steps, [float(value) for value in target]
 
 
-def invoke_policy(args, current, history, output):
+def policy_command(args):
     script = Path(__file__).with_name("certify_capra_navigation_v8.py")
-    command = [str(args.policy_python), str(script), "--frame", str(current),
-               "--goal", args.goal, "--output", str(output), "--threads", str(args.threads)]
+    command = [str(args.policy_python), str(script), "--goal", args.goal, "--threads", str(args.threads)]
     for field in ("checkpoint", "encoder", "history_encoder", "decoder"):
         command.extend(("--" + field.replace("_", "-"), str(getattr(args, field))))
     if args.native_only:
         command.append("--native-only")
-    command.extend(["--history", *map(str, history)])
+    return command
+
+
+def invoke_policy(args, current, history, output):
+    command = policy_command(args)
+    command.extend(["--frame", str(current), "--output", str(output), "--history", *map(str, history)])
     with output.with_suffix(".log").open("w") as log:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=240)
     if not output.is_file():
         raise RuntimeError(f"policy failed to produce {output}; see {output.with_suffix('.log')}")
     return result.returncode == 0, json.loads(output.read_text())
+
+
+@contextmanager
+def policy_runner(args):
+    if args.cold_policy:
+        yield lambda current, history, output: invoke_policy(args, current, history, output)
+        return
+
+    log_path = args.output / "policy-worker.log"
+    with log_path.open("wb") as log:
+        process = subprocess.Popen([*policy_command(args), "--worker"], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=log)
+
+        def invoke(current, history, output):
+            request = {"frame": str(current), "history": list(map(str, history)), "output": str(output)}
+            try:
+                process.stdin.write((json.dumps(request) + "\n").encode())
+                process.stdin.flush()
+            except BrokenPipeError as exc:
+                raise RuntimeError(f"policy worker exited; see {log_path}") from exc
+            if not select.select([process.stdout], [], [], 240)[0]:
+                raise TimeoutError(f"policy worker did not respond; see {log_path}")
+            reply = process.stdout.read(1)
+            if reply not in {b"0", b"1"} or not output.is_file():
+                raise RuntimeError(f"policy worker did not produce {output}; see {log_path}")
+            return reply == b"1", json.loads(output.read_text())
+
+        try:
+            yield invoke
+        finally:
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            process.stdout.close()
 
 
 def pose(agent):
@@ -159,6 +206,7 @@ def rollout(args):
     from habitat_sim.utils.common import quat_from_angle_axis
     from PIL import Image
 
+    started_rollout = perf_counter()
     args.output.mkdir()
     sim = habitat.Simulator(simulator_config(habitat, args.scene, args.seed, args.gpu_device))
     try:
@@ -182,43 +230,45 @@ def rollout(args):
         reason = "query_budget"
         changed_between_queries = False
         previous_rgb = None
-        for index in range(args.queries):
-            current = args.output / f"rgb-{index:02d}.png"
-            Image.fromarray(obs["color"][..., :3]).save(current)
-            rgb_hash = sha256_file(current)
-            rendered_from_action = previous_rgb is not None and bool(episode[-1].get("actions"))
-            changed_between_queries |= rendered_from_action and rgb_hash != previous_rgb
-            previous_rgb = rgb_hash
-            started = perf_counter()
-            ok, report = invoke_policy(args, current, history, args.output / f"policy-{index:02d}.json")
-            policy_seconds = perf_counter() - started
-            if report["frame_sha256"] != rgb_hash:
-                raise ValueError("policy did not evaluate the rendered observation")
-            record = {"rgb_sha256": rgb_hash, "pose_before": pose(agent),
-                      "prediction": report["cke"], "history_frames": len(report["history"]),
-                      "policy_wall_seconds": policy_seconds}
-            if not args.native_only:
-                record.update(exact_generation=report["exact_generation"],
-                              prefill_pass=report["prefill_pass"],
-                              prefill_logit_max_abs=report["prefill_logit_max_abs"])
-            episode.append(record)
-            if not ok:
-                reason = "policy_failed" if args.native_only else "policy_parity_failed"
-                break
-            action = report["cke"]["action"]
-            if action["kind"] == "stop":
-                reason = "policy_stop"
-                break
-            try:
-                steps, target = execute(habitat, sim, agent, action, obs)
-                if steps:
-                    obs = sim.get_sensor_observations()
-            except (ValueError, habitat.errors.GreedyFollowerError) as err:
-                reason = "controller_rejected"
-                record["controller_error"] = str(err)
-                break
-            record.update(actions=steps, snapped_target=target, pose_after=pose(agent))
-            history.append(current)
+        with policy_runner(args) as invoke:
+            for index in range(args.queries):
+                current = args.output / f"rgb-{index:02d}.png"
+                Image.fromarray(obs["color"][..., :3]).save(current)
+                rgb_hash = sha256_file(current)
+                rendered_from_action = previous_rgb is not None and bool(episode[-1].get("actions"))
+                changed_between_queries |= rendered_from_action and rgb_hash != previous_rgb
+                previous_rgb = rgb_hash
+                started = perf_counter()
+                ok, report = invoke(current, history, args.output / f"policy-{index:02d}.json")
+                policy_seconds = perf_counter() - started
+                if report["frame_sha256"] != rgb_hash:
+                    raise ValueError("policy did not evaluate the rendered observation")
+                record = {"rgb_sha256": rgb_hash, "pose_before": pose(agent),
+                          "prediction": report["cke"], "history_frames": len(report["history"]),
+                          "history_cache_hits": report["history_cache_hits"],
+                          "policy_wall_seconds": policy_seconds}
+                if not args.native_only:
+                    record.update(exact_generation=report["exact_generation"],
+                                  prefill_pass=report["prefill_pass"],
+                                  prefill_logit_max_abs=report["prefill_logit_max_abs"])
+                episode.append(record)
+                if not ok:
+                    reason = "policy_failed" if args.native_only else "policy_parity_failed"
+                    break
+                action = report["cke"]["action"]
+                if action["kind"] == "stop":
+                    reason = "policy_stop"
+                    break
+                try:
+                    steps, target = execute(habitat, sim, agent, action, obs)
+                    if steps:
+                        obs = sim.get_sensor_observations()
+                except (ValueError, habitat.errors.GreedyFollowerError) as err:
+                    reason = "controller_rejected"
+                    record["controller_error"] = str(err)
+                    break
+                record.update(actions=steps, snapped_target=target, pose_after=pose(agent))
+                history.append(current)
         passed = changed_between_queries and reason in {"query_budget", "policy_stop"}
         distance_after = (
             None if target_position is None else
@@ -228,6 +278,7 @@ def rollout(args):
         return {
             "kind": "closed_loop_simulator_smoke",
             "pytorch_comparison": "NOT_RUN" if args.native_only else "PER_QUERY",
+            "policy_process": "per_query" if args.cold_policy else "persistent",
             "scene": args.scene.name, "scene_sha256": sha256_file(args.scene),
             "navmesh_sha256": sha256_file(navmesh) if navmesh.is_file() else None,
             "habitat_version": habitat.__version__, "seed": args.seed, "goal": args.goal,
@@ -235,6 +286,8 @@ def rollout(args):
             "goal_geodesic_meters_before": distance_before, "goal_geodesic_meters_after": distance_after,
             "start_position": args.position, "start_yaw_left_degrees": args.yaw,
             "queries": episode, "rgb_changed_between_queries": changed_between_queries,
+            "rollout_wall_seconds": perf_counter() - started_rollout,
+            "policy_peak_rss_kib": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
             "end_reason": reason, "status": "PASS" if passed else "FAIL",
         }
     finally:
@@ -251,6 +304,7 @@ def main():
     parser.add_argument("--goal-position", nargs=3, type=float, help="optional navmesh point for measuring goal distance")
     parser.add_argument("--queries", type=int, default=3)
     parser.add_argument("--native-only", action="store_true", help="step the simulator with generated CKE inference alone")
+    parser.add_argument("--cold-policy", action="store_true", help="start a fresh policy process per query for comparison")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--gpu-device", type=int, default=-1, help="Habitat CUDA device, or -1 for default EGL device")
     parser.add_argument("--threads", type=int, default=4)

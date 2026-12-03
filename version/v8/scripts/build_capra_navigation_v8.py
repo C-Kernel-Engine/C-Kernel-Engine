@@ -21,7 +21,7 @@ def run(name, *args):
     subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=SCRIPTS.parents[2], check=True)
 
 
-def build_vision(stage, frame, vision, size):
+def build_vision(stage, frame, vision, size, *, decoder):
     vision.mkdir(exist_ok=True)
     manifest_path = vision / "weights_manifest.json"
     config_path = vision / "config.json"
@@ -49,7 +49,7 @@ def build_vision(stage, frame, vision, size):
         "--manifest-map-output", vision / "weights_manifest.map")
     generated = vision / "encoder_v8.c"
     run("codegen_v8.py", "--ir", vision / "call.json", "--layout", vision / "layout.json", "--output", generated)
-    _compile_generated_model(generated, vision / "libencoder_v8.so")
+    _compile_generated_model(generated, vision / "libencoder_v8.so", runtime_dependencies=decoder)
 
 
 def build(checkpoint, frame, output, *, with_history=False):
@@ -81,9 +81,9 @@ def build(checkpoint, frame, output, *, with_history=False):
     run("ck_run_v8.py", "run", stage, "--run", decoder, "--context-len", context,
         "--prefill-chunk-len", context, "--generate-only")
 
-    build_vision(stage, frame, output / "vision", 512)
+    build_vision(stage, frame, output / "vision", 512, decoder=decoder)
     if with_history:
-        build_vision(stage, frame, output / "history-vision", 256)
+        build_vision(stage, frame, output / "history-vision", 256, decoder=decoder)
 
 
 def main():
