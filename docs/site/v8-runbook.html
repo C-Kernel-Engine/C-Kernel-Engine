@@ -1711,11 +1711,42 @@ python version/v8/scripts/certify_capra_navigation_v8.py \
         grid and DeepStack rows for each image. Set <code>CK_CAPRA_HISTORY_ENCODER</code>
         along with the other nightly asset variables to run the pinned history case.
     </p>
+    <h3 id="capra-habitat-rollout">Capra closed-loop Habitat replay</h3>
+    <p>
+        Run the simulator harness in a Habitat-Sim 0.3.3 environment. Use the
+        <a href="https://huggingface.co/datasets/ai-habitat/habitat_test_scenes/tree/910c783fb954da8497ea5f811b843a76590ddddc">pinned Habitat test scenes</a>
+        and place the castle GLB and matching navmesh beside each other. The
+        simulator reads depth for waypoint projection. Capra receives the RGB
+        image and ordered history through its generated bundles.
+    </p>
+    <div class="cmd-block">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>"$HABITAT_PYTHON" version/v8/scripts/certify_capra_habitat_v8.py \
+  --policy-python "$CAPRA_POLICY_PYTHON" \
+  --checkpoint "$CAPRA_BUNDLE/checkpoint" --encoder "$CAPRA_BUNDLE/vision" \
+  --history-encoder "$CAPRA_BUNDLE/history-vision" --decoder "$CAPRA_BUNDLE/decoder" \
+  --scene "$HABITAT_SCENE" --output capra-habitat-run \
+  --seed 11 --position 3.5506551266 0.2099186182 14.9697761536 \
+  --goal "the middle window straight ahead in the ballroom" \
+  --goal-position -1.3748614788 0.0099186003 3.9108686447 --queries 6</pre>
+    </div>
+    <p>
+        The rollout records each model prediction, applied actions, resulting pose,
+        and the next RGB hash. Use <code>--native-only</code> to run with the generated
+        bundle and checkpoint processor files without loading reference weights.
+        The goal position is used only to measure geodesic
+        progress. The smoke gate verifies exact policy output on observed frames
+        and an action-dependent RGB change. The release's R2R benchmark requires
+        its own episode set and Matterport3D scenes.
+    </p>
     <p class="v8-note">
-        The replay covers BF16 waypoint predictions on recorded frames with and
-        without history. Stop and turn strings have parser coverage. Closed-loop
-        evaluation requires Habitat depth, navmesh and scenes so each waypoint
-        can determine the next observation.
+        For a CPU-only Habitat renderer, use a working Mesa EGL environment and
+        pass <code>--gpu-device -1</code>. The Ryzen run used llvmpipe with PyPI's
+        llvmlite 0.43.0 wheel to keep Numba's LLVM separate from Mesa's LLVM.
+        PRoot bound an empty directory over <code>/dev/dri</code> for the simulator
+        process on that host, which selected Mesa software rendering.
+        Set <code>CK_CAPRA_HABITAT_PYTHON</code> and <code>CK_CAPRA_HABITAT_SCENE</code>
+        alongside the Capra bundle variables to exercise the two-query test.
     </p>
 </div>
 
