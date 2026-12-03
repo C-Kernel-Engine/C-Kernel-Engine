@@ -928,6 +928,10 @@ TEST_SUITES = {
         "DaisyRose BF16 Pinned Serving and PyTorch Comparison", "inference",
         ROOT / "server" / "tests" / "test_daisyrose_bf16_assets.py", timeout_sec=3600, pytest=True,
     ),
+    "capra_navigation": TestSuite(
+        "Capra Navigation Output Contract and Pinned BF16 Replay", "inference",
+        ROOT / "tests" / "test_v8_capra_navigation.py", timeout_sec=300, pytest=True,
+    ),
     "reki_adaptive_norm": TestSuite(
         "REKI BF16 Generated Adaptive RMSNorm", "inference",
         ROOT / "tests" / "test_v8_reki_adaptive_norm.py", pytest=True,
