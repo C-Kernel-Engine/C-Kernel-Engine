@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from tokenizers import Tokenizer
 
+from version.v8.scripts.xray_operation_bundle_v8 import verify_edge
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.sam_attention_circuit_v8 import (
     prepare_sam_base_rgb, sam_activation_dtypes, sam_image_encoder_circuit,
@@ -124,7 +125,7 @@ class Reader:
         graph = unlimited_ocr_ring_logits_circuit(self.rows)
         self.step = Stage(work/"step", graph, weights, 1280, 10, 6848, 1, prefill_logits_dtypes(graph))
 
-    def read(self, image_path, budget, border):
+    def read(self, image_path, budget, border, *, audit_edges=False):
         start = perf_counter()
         with Image.open(image_path) as image:
             doc = image.convert("RGB")
@@ -150,6 +151,13 @@ class Reader:
         pre = self.prefill
         pre.bf16("hidden")[:] = np.concatenate((self.embedding[:1], self.bridge.bf16("prefix"),
                                                 self.embedding[self.prompt_ids]))
+        edge_hashes = {}
+        def record_edge(name, produced, consumed):
+            edge_hashes[name] = verify_edge(name, produced, consumed)
+
+        if audit_edges:
+            prefix = self.bridge.bf16("prefix")
+            record_edge("bridge_to_prefill", prefix, pre.bf16("hidden")[1:1 + len(prefix)])
         pre.bf16("cosine")[:] = cos[:rows]
         pre.bf16("sine")[:] = sin[:rows]
         ranges = pre.view("ranges", np.int32)
@@ -167,6 +175,10 @@ class Reader:
                 history[:rows] = pre.bf16(scope + source)
                 history[rows:] = 0
                 cache.append((history, step.bf16(scope + source)))
+            if audit_edges:
+                # Look up the consumer by its semantic role independently of the copy loop.
+                record_edge(scope + "past_key", pre.bf16(scope + "positioned_k"), step.bf16(scope + "past_key")[:rows])
+                record_edge(scope + "past_value", pre.bf16(scope + "v"), step.bf16(scope + "past_value")[:rows])
         ids = [pre.next_token()]
         while len(ids) < budget and ids[-1] != 1:
             n = len(ids) - 1
@@ -179,18 +191,27 @@ class Reader:
             step.run()
             for history, fresh in cache:
                 history[slot] = fresh[0]
+            if audit_edges and n == 0:
+                for layer in range(12):
+                    scope = f"layer_{layer}__" if layer else ""
+                    record_edge(f"decode_0.{layer}.key", step.bf16(scope + "positioned_k")[0],
+                                step.bf16(scope + "past_key")[rows])
+                    record_edge(f"decode_0.{layer}.value", step.bf16(scope + "v")[0],
+                                step.bf16(scope + "past_value")[rows])
             ids.append(step.next_token())
         text = self.tokenizer.decode(ids)
         finished = perf_counter()
         seconds = dict(image=prepared-start, sam=encoded-prepared, clip=clipped-encoded,
                        bridge=bridged-clipped, prefill=prefilled-bridged, decode=finished-prefilled,
                        total=finished-start)
-        return {"image": str(image_path), "text": text, "seconds": seconds, "token_count": len(ids),
+        return {**({"edge_hashes": edge_hashes} if audit_edges else {}), "image": str(image_path), "text": text, "seconds": seconds, "token_count": len(ids),
                 "token_ids": ids, "stop": "eos" if ids[-1] == 1 else "budget"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audit-edges", action="store_true",
+                        help="verify the image prefix and first K/V transfers and report their hashes")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=160)
     parser.add_argument("--vertical-border", type=int, choices=(0, 128), default=0)
@@ -205,7 +226,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.work_dir) as tmp:
         reader = Reader(args.checkpoint, Path(tmp))
         for image in args.images:
-            print(json.dumps(reader.read(image, args.max_tokens, args.vertical_border), ensure_ascii=False), flush=True)
+            print(json.dumps(reader.read(image, args.max_tokens, args.vertical_border, audit_edges=args.audit_edges), ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":

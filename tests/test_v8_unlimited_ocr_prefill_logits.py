@@ -401,11 +401,14 @@ def test_reader_reuses_loaded_stages_across_documents(tmp_path):
     for name, image in (("receipt", receipt), ("cheque", cheque)):
         checked(image, cases[name]["image_sha256"])
     command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
-               "--checkpoint", checkpoint, "--work-dir", str(tmp_path), "--vertical-border", "128",
+               "--audit-edges", "--checkpoint", checkpoint, "--work-dir", str(tmp_path), "--vertical-border", "128",
                str(receipt), str(cheque), str(receipt)]
     output = subprocess.check_output(command, text=True, cwd=fixtures.parents[1])
     first, other, again = [json.loads(line) for line in output.splitlines()]
     expected = json.loads((fixtures/"v8/unlimited_ocr_receipt_cke_tokens.json").read_text())
+    assert first["edge_hashes"] == again["edge_hashes"]
+    assert first["edge_hashes"]["bridge_to_prefill"] != other["edge_hashes"]["bridge_to_prefill"]
+    assert len(first["edge_hashes"]) == 1 + 2 * 12 * 2
     for result in (first, again):
         assert result["stop"] == "eos"
         assert result["token_count"] == len(expected)

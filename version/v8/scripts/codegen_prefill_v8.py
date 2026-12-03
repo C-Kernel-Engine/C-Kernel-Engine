@@ -3025,7 +3025,12 @@ def emit_prefill_from_embedded_function(
     )
     if helper_block:
         lines.append(helper_block)
-    elif has_mixed_prefill_segments:
+    feature_output = _positioned_prefill_feature_output(ops, config)
+    if feature_output is not None:
+        lines.append("static const int32_t *g_positioned_prefill_positions = NULL;")
+        lines.append("static float *g_positioned_prefill_features = NULL;")
+        lines.append("static int g_positioned_prefill_completed = 0;")
+    if not helper_block and has_mixed_prefill_segments:
         lines.append("""
 static int g_multimodal_prefill_segment_lengths[3] = {0, 0, 0};
 static int g_multimodal_prefill_num_segments = 0;
@@ -3299,6 +3304,17 @@ static void ck_prefill_from_embedded_range(CKModel *model, int num_tokens, int p
                 dump=dump,
                 segment_plan_available=has_mixed_prefill_segments,
             )
+            if feature_output is not None and op.get("positioned_feature_prefill"):
+                positioned_code = emit_prefill_op(
+                    op["positioned_feature_prefill"], seq_idx, config, profile=profile, dump=dump,
+                )
+                op_code = (
+                    "    if (g_positioned_prefill_positions) {\n"
+                    + positioned_code
+                    + "\n    } else {\n"
+                    + op_code
+                    + "\n    }"
+                )
             if has_decoder_multimodal_bridge and op_type == "rope_qk":
                 resolved_rope_function = str(op.get("function", "") or "").strip()
                 op_code = op_code.replace(
@@ -3348,6 +3364,15 @@ static void ck_prefill_from_embedded_range(CKModel *model, int num_tokens, int p
                         + "\n    }"
                     )
         lines.append(op_code)
+        if feature_output is not None and seq_idx == feature_output[0]:
+            lines.extend([
+                "    if (g_positioned_prefill_features) {",
+                f"        memcpy(g_positioned_prefill_features, {feature_output[1]},",
+                "               (size_t)num_tokens * EMBED_DIM * sizeof(float));",
+                "        g_positioned_prefill_completed = 1;",
+                "        return;",
+                "    }",
+            ])
         lines.append(f"    if (stop_seq == {seq_idx}) return;")
         deepstack_layer = bridge_layer_outputs.get(seq_idx)
         if deepstack_layer is not None and deepstack_layer < num_deepstack_layers:
@@ -3371,6 +3396,66 @@ static void ck_prefill_from_embedded_range(CKModel *model, int num_tokens, int p
     lines.append("    ck_prefill_from_embedded_range(model, num_tokens, 0);")
     lines.append("}")
     return "\n".join(lines)
+
+
+def _positioned_prefill_feature_output(ops: List[Dict], config: Dict):
+    if "positioned_feature_prefill" not in config:
+        return None
+    if _has_multimodal_bridge_contract(config) or int(config.get("num_deepstack_layers", 0) or 0):
+        raise ValueError("positioned feature prefill requires already composed input rows")
+    rope = [op for op in ops if op.get("op") in {"rope_qk", "rope_q", "rope_k"}]
+    if not rope or any(not op.get("positioned_feature_prefill") for op in rope):
+        raise ValueError("positioned feature prefill requires resolved positioned RoPE calls")
+    candidates = [
+        (index, op)
+        for index, op in enumerate(ops)
+        if op.get("section") == "footer" and op.get("op") == "final_rmsnorm"
+    ]
+    if len(candidates) != 1:
+        raise ValueError("positioned feature prefill requires one final normalization")
+    index, norm = candidates[0]
+    if any(op.get("prefill_row_selection") for op in ops[: index + 1]):
+        raise ValueError("positioned feature prefill requires all normalized rows")
+    by_name = {arg["name"]: arg for arg in norm["args"]}
+    output = by_name.get("output", {})
+    if (
+        not output.get("source", "").startswith("output:")
+        or output.get("buffer_ref") != "embedded_input"
+        or output.get("expr") != "(float*)(model->bump + A_EMBEDDED_INPUT)"
+        or str(config.get("embed_dim")) != by_name.get("d_model", {}).get("expr")
+        or str(config.get("embed_dim")) != by_name.get("aligned_embed_dim", {}).get("expr")
+    ):
+        raise ValueError("positioned feature prefill requires contiguous FP32 final rows")
+    return index, output["expr"]
+
+
+def _emit_positioned_prefill_feature_api() -> str:
+    return """
+/* Inputs are already embedded in the arena. Positions are section-major
+ * [4, tokens] and borrowed only during this call. Output is token-major. */
+CK_EXPORT int ck_model_prefill_positioned_features(
+        int tokens, const int32_t *positions, size_t position_elements,
+        float *features, size_t feature_elements) {
+    if (!g_model || !positions || !features || tokens <= 0 || tokens > MAX_SEQ_LEN) return -1;
+    if (position_elements != (size_t)4 * tokens ||
+        feature_elements != (size_t)tokens * EMBED_DIM) return -2;
+    for (size_t i = 0; i < position_elements; ++i) {
+        if (positions[i] < 0 || positions[i] >= MAX_SEQ_LEN) return -3;
+    }
+    ck_model_kv_cache_reset();
+    g_positioned_prefill_positions = positions;
+    g_positioned_prefill_features = features;
+    g_positioned_prefill_completed = 0;
+    ck_prefill_from_embedded(g_model, tokens);
+    g_positioned_prefill_features = NULL;
+    g_positioned_prefill_positions = NULL;
+#ifdef CK_HAS_PREFILL
+    ck_parallel_prefill_release_transient_caches();
+#endif
+    ck_model_kv_cache_reset();
+    return g_positioned_prefill_completed ? 0 : -5;
+}
+"""
 
 
 def emit_multimodal_bridge_api(ops: List[Dict], config: Dict | None = None) -> str:
@@ -3684,6 +3769,11 @@ CK_EXPORT int ck_model_forward_visual_spans(const int32_t *tokens,
 }}
 """
 
+    feature_api = (
+        _emit_positioned_prefill_feature_api()
+        if _positioned_prefill_feature_output(ops, config) is not None
+        else ""
+    )
     return f"""
 /* ============================================================================
  * MULTIMODAL BRIDGE HELPERS
@@ -3900,6 +3990,7 @@ CK_EXPORT int ck_model_forward_mixed(const float *prefix_embeddings,
                                      float *output) {{
     return ck_model_forward_mixed_ex(prefix_embeddings, prefix_tokens, ({aligned_embed_dim_expr}), tokens, token_count, output);
 }}
+{feature_api}
 """
 
 
