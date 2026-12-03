@@ -1,5 +1,7 @@
 var NAVTREEINDEX2 =
 {
+"audio__kernels_8c.html#a28feb5877fbe5882ab5b46f59f849518":[2,0,1,1,32,17],
+"audio__kernels_8c.html#a2c0c1096e51b4f9fc1ffa64dbbd081c2":[2,0,1,1,32,51],
 "audio__kernels_8c.html#a36584a0e3906919cb7a61e8580a41650":[2,0,1,1,32,6],
 "audio__kernels_8c.html#a38c4b1c6b2219556b9852dcd44708c1a":[2,0,1,1,32,38],
 "audio__kernels_8c.html#a3c0c758ac557839bfc06d1037d15b91e":[2,0,1,1,32,54],
@@ -247,7 +249,5 @@ var NAVTREEINDEX2 =
 "bf16__checked__tensor__ops_8c.html#a50d07388de1efb6f3bf9dd198704d0a5":[2,0,1,1,46,13],
 "bf16__checked__tensor__ops_8c.html#a537502b21a242b5c90c6236c82c189b2":[2,0,1,1,46,9],
 "bf16__checked__tensor__ops_8c.html#a6a69e9e5001ad18c0465eb883bbe0cc3":[2,0,1,1,46,12],
-"bf16__checked__tensor__ops_8c.html#a6c0e2eda17021da1e6654b90439277f6":[2,0,1,1,46,27],
-"bf16__checked__tensor__ops_8c.html#a769aeb442e3b75a0ae52660878d37572":[2,0,1,1,46,26],
-"bf16__checked__tensor__ops_8c.html#a7af77524a7a016325e2075b8e64a58af":[2,0,1,1,46,19]
+"bf16__checked__tensor__ops_8c.html#a6c0e2eda17021da1e6654b90439277f6":[2,0,1,1,46,27]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX13 =
 {
+"ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496":[2,0,0,68,6],
+"ckernel__strided__unary__checked_8h.html#ace8266af93c1b83cc605aee00ae5817b":[2,0,0,68,5],
 "ckernel__strided__unary__checked_8h.html#ae28d9910c29b32636702362ac82bc947":[2,0,0,68,4],
 "ckernel__strided__unary__checked_8h_source.html":[2,0,0,68],
 "ckernel__token__span__mean_8h.html":[2,0,0,69],
@@ -247,7 +249,5 @@ var NAVTREEINDEX13 =
 "diffusion__flow__unipc_8c.html#ae5c5940cd21d761a3d9d2bb229549b82":[2,0,1,1,60,1],
 "diffusion__flow__unipc_8c_source.html":[2,0,1,1,60],
 "diffusion__inference__checked_8c.html":[2,0,1,1,61],
-"diffusion__inference__checked_8c.html#a124e42efc84598873cba548cf409c972":[2,0,1,1,61,0],
-"diffusion__inference__checked_8c.html#a21747048ab4bc6abfcf80493e7aa3591":[2,0,1,1,61,3],
-"diffusion__inference__checked_8c.html#a29c9f9f0a27f93876f56960140124945":[2,0,1,1,61,9]
+"diffusion__inference__checked_8c.html#a124e42efc84598873cba548cf409c972":[2,0,1,1,61,0]
 };

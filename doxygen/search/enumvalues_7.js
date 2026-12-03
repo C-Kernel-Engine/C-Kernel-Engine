@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['online_5fblock_5fkeys_0',['ONLINE_BLOCK_KEYS',['../attention__full__token__major__online_8c.html#ae4885ffce013ff574be55ba71ae7d5fda30ee6e52710fb983448449dab238841d',1,'attention_full_token_major_online.c']]]
+  ['matrix_0',['MATRIX',['../deltanet__chunked__bf16_8c.html#a8bab789864f9a04069b0e6dc0be0c5aca1d20a1221a789adf82ff0e890a403210',1,'deltanet_chunked_bf16.c']]]
 ];

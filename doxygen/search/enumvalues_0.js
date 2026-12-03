@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['bf16_5fqk_5fbeta_5finverse_0',['BF16_QK_BETA_INVERSE',['../deltanet__chunked__bf16_8c.html#a80eb70ce5804f154c3dd1e6b560f0c8ea31a1e01ff711e34138f615e496cdb087',1,'deltanet_chunked_bf16.c']]]
+  ['attention_5fmax_5fjobs_0',['ATTENTION_MAX_JOBS',['../attention__ranges__checked_8c.html#a456b1c4ea6c65652ee0cd83072aad6f0a76a0eba179ee7dd4ec25485e3c03e8f4',1,'attention_ranges_checked.c']]]
 ];

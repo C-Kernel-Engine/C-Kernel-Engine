@@ -170,7 +170,8 @@ var menudata={children:[
 {text:"q",url:"globals_enum.html#index_q"},
 {text:"r",url:"globals_enum.html#index_r"}]},
 {text:"Enumerator",url:"globals_eval.html",children:[
-{text:"b",url:"globals_eval.html#index_b"},
+{text:"a",url:"globals_eval.html#index_a"},
+{text:"b",url:"globals_eval_b.html#index_b"},
 {text:"c",url:"globals_eval_c.html#index_c"},
 {text:"e",url:"globals_eval_e.html#index_e"},
 {text:"f",url:"globals_eval_f.html#index_f"},
