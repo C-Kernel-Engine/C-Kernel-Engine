@@ -88,6 +88,8 @@ var NAVTREEINDEX22 =
 "spatial__neck__bf16__checked_8c_source.html":[2,0,1,1,187],
 "spatial__window__layout__checked_8c.html":[2,0,1,1,188],
 "spatial__window__layout__checked_8c.html#a7d4ba1b7494dff7befd3bb6dbc32b80f":[2,0,1,1,188,0],
+"spatial__window__layout__checked_8c.html#ae312ccdbbae3d0606fd388b0d3639038":[2,0,1,1,188,1],
+"spatial__window__layout__checked_8c.html#afb34e9f1d810b98ab26eefdbef681fce":[2,0,1,1,188,2],
 "spatial__window__layout__checked_8c_source.html":[2,0,1,1,188],
 "src_2data__structures_2tries_2trie_8h.html":[2,0,1,0,0,1],
 "src_2data__structures_2tries_2trie_8h.html#a142d7df0376883bfddd8c48f008ecdcf":[2,0,1,0,0,1,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX22 =
 "structCKIRV2Buffer.html#a3b28242247696e6624bb2b9773c1e1a1":[1,0,47,4],
 "structCKIRV2Buffer.html#a3c077f1f0bdfd4b832a17aea56c823d1":[1,0,47,5],
 "structCKIRV2Buffer.html#a50f6cc398851b0c231520444e855113b":[1,0,47,1],
-"structCKIRV2Buffer.html#a65ba8945f7e4e11abf1cc3aad4eccb60":[1,0,47,6],
-"structCKIRV2Buffer.html#a92f6356a2149550923b521d604bc9486":[1,0,47,0],
-"structCKIRV2Buffer.html#acb1dc8a19c8fad476e89ab40bd6d31bf":[1,0,47,2]
+"structCKIRV2Buffer.html#a65ba8945f7e4e11abf1cc3aad4eccb60":[1,0,47,6]
 };
