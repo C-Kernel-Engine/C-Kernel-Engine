@@ -604,38 +604,21 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
             continue
         for name, dtype in weights.items():
             dtypes.setdefault(str(name), set()).add(normalized_dtype(dtype))
-    # Manifests whose per-layer tensors are not named ``layer.{L}.*`` (RWKV-7
-    # keeps ``rwkv7.blocks.{L}.*``) carry no ``layer.{L}`` quant summary, so the
-    # loops above never see them. Resolve canonical slot dtypes from the same
-    # ``WEIGHT_PATTERNS`` the weight binder uses, so contract selectors keyed on
-    # stored dtype (for example BF16- vs FP32-weight channelmix) observe the real
-    # storage. Existing summaries keep ownership of every other architecture.
-    if not dtypes:
-        entry_dtype: Dict[str, str] = {}
-        for entry in manifest.get("entries", []):
-            entry_name = str(entry.get("name", ""))
-            entry_text = normalized_dtype(entry.get("dtype"))
-            if entry_name and entry_text:
-                entry_dtype[entry_name] = entry_text
-        for canonical, candidates in WEIGHT_PATTERNS.items():
-            for candidate in candidates:
-                if "{L}" not in candidate:
-                    continue
-                prefix, _, suffix = candidate.partition("{L}")
-                matched = False
-                for entry_name, entry_text in entry_dtype.items():
-                    if not (entry_name.startswith(prefix) and entry_name.endswith(suffix)):
-                        continue
-                    middle = (
-                        entry_name[len(prefix): len(entry_name) - len(suffix)]
-                        if suffix else entry_name[len(prefix):]
-                    )
-                    if not middle.isdigit():
-                        continue
-                    dtypes.setdefault(canonical, set()).add(entry_text)
-                    matched = True
-                if matched:
-                    break
+    # Resolve physical aliases for the canonical slots used by storage selectors.
+    # Read every layer even when a partial quant summary is also present.
+    circuit = manifest.get("template") or {}
+    slots = {
+        key.split(".", 1)[1]
+        for request in (circuit.get("required_numerical_contracts") or {}).values()
+        for predicates in (request.get("selector") or {}).values()
+        for key in predicates if key.startswith("layer_weight_dtypes.")
+    }
+    for slot in slots:
+        for pattern in WEIGHT_PATTERNS.get(slot, ()):
+            match = re.compile(re.escape(pattern).replace(r"\{L\}", r"[0-9]+")).fullmatch
+            for entry in manifest.get("entries", []):
+                if match(str(entry.get("name", ""))):
+                    dtypes.setdefault(slot, set()).add(normalized_dtype(entry.get("dtype")))
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
         key: next(iter(values)) for key, values in dtypes.items()
@@ -726,6 +709,16 @@ def _resolve_manifest_execution_contracts(
                 f"{circuit_name or '<embedded>'} {operation}.{mode}: {exc}"
             ) from exc
         plans.append(plan)
+    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    for op, alternatives in requirements.items():
+        if isinstance(alternatives, list):
+            matches = [plan for plan in plans if op in plan["template_ops"]]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"HARD PROVIDER NUMERICAL FAULT: {op}.{mode} requires exactly one "
+                    f"storage-selected contract, matched {len(matches)}; "
+                    f"resolved weight dtypes={config.get('layer_weight_dtypes', {})}"
+                )
     return plans
 
 

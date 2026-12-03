@@ -348,47 +348,24 @@ def _load_build_ir():
 def test_manifest_contract_config_derives_rwkv7_slot_dtypes() -> None:
     build_ir = _load_build_ir()
 
-    def manifest(dtype: str, layers: int = 2) -> dict:
-        entries = []
-        for layer in range(layers):
-            entries.append({"name": f"rwkv7.blocks.{layer}.ffn.key.weight", "dtype": dtype})
-            entries.append({"name": f"rwkv7.blocks.{layer}.ffn.value.weight", "dtype": dtype})
-        return {"config": {}, "quant_summary": {}, "entries": entries}
+    circuit = json.loads((ROOT / "version/v8/circuits/rwkv7.json").read_text())
 
-    dtypes = build_ir._manifest_contract_config(manifest("bf16"))["layer_weight_dtypes"]
-    assert dtypes["ffn_Wk"] == "bf16"
-    assert dtypes["ffn_Wv"] == "bf16"
-    config = {"layer_weight_dtypes": dtypes}
-    op = "decoder.rwkv7_channelmix"
-    assert not build_ir._contract_selector_matches(
-        {"config_not_equals": {"layer_weight_dtypes.ffn_Wk": "bf16"}}, config, op
-    )
-    assert build_ir._contract_selector_matches(
-        {"config_equals": {
-            "layer_weight_dtypes.ffn_Wk": "bf16",
-            "layer_weight_dtypes.ffn_Wv": "bf16",
-        }}, config, op
-    )
+    def manifest(key, value):
+        return {"template": circuit, "entries": [
+            {"name": f"rwkv7.blocks.{layer}.ffn.{name}.weight", "dtype": dtype}
+            for layer in range(2) for name, dtype in (("key", key), ("value", value))
+        ]}
 
-    fp32 = build_ir._manifest_contract_config(manifest("fp32"))["layer_weight_dtypes"]
-    assert fp32["ffn_Wk"] == "fp32"
-    fp32_config = {"layer_weight_dtypes": fp32}
-    assert build_ir._contract_selector_matches(
-        {"config_not_equals": {"layer_weight_dtypes.ffn_Wk": "bf16"}}, fp32_config, op
-    )
-    assert not build_ir._contract_selector_matches(
-        {"config_equals": {
-            "layer_weight_dtypes.ffn_Wk": "bf16",
-            "layer_weight_dtypes.ffn_Wv": "bf16",
-        }}, fp32_config, op
-    )
-
-    # Mixed storage cannot select either global provider; the key is withheld
-    # so selection fails closed instead of silently mixing providers.
-    mixed = manifest("bf16")
-    mixed["entries"][0]["dtype"] = "fp32"
-    mixed_dtypes = build_ir._manifest_contract_config(mixed)["layer_weight_dtypes"]
-    assert "ffn_Wk" not in mixed_dtypes
+    for storage in ("fp32", "bf16"):
+        plans = build_ir._resolve_manifest_execution_contracts(manifest(storage, storage), "decode")
+        chosen = [p["contract"]["id"] for p in plans if "rwkv7_channelmix_decode" in p["template_ops"]]
+        assert chosen == ["rwkv7_channelmix_decode_" + storage]
+    mixed_layers = manifest("bf16", "bf16")
+    mixed_layers["entries"][0]["dtype"] = "fp32"
+    mixed_layers["quant_summary"] = {"layer.0": {"unrelated": "fp32"}}
+    for invalid in (mixed_layers, manifest("fp32", "bf16"), manifest("bf16", "fp32")):
+        with pytest.raises(RuntimeError, match="rwkv7_channelmix_decode.decode requires exactly one"):
+            build_ir._resolve_manifest_execution_contracts(invalid, "decode")
 
 
 def test_bf16_provider_wiring_is_explicit_and_keeps_fp32() -> None:
@@ -399,8 +376,10 @@ def test_bf16_provider_wiring_is_explicit_and_keeps_fp32() -> None:
         ref["target"]: ref
         for ref in model_map["architectures"]["rwkv7"]["tensor_refs"]
     }
-    assert refs["rwkv7.blocks.{L}.ffn.key.weight"]["dtype"] == "bf16"
-    assert refs["rwkv7.blocks.{L}.ffn.value.weight"]["dtype"] == "bf16"
+    for port in ("key", "value"):
+        spec = refs[f"rwkv7.blocks.{{L}}.ffn.{port}.weight"]
+        assert spec["dtype"] == "fp32"
+        assert spec["preserve_source_dtypes"] == ["BF16"]
 
     bf16_map = json.loads(
         (ROOT / "version" / "v8" / "kernel_maps"
@@ -429,9 +408,9 @@ def test_bf16_provider_wiring_is_explicit_and_keeps_fp32() -> None:
     entries = circuit["required_numerical_contracts"]
     fp32_entry = entries["decoder.rwkv7_channelmix"]
     bf16_entry = entries["decoder.rwkv7_channelmix_bf16"]
-    assert fp32_entry["selector"]["config_not_equals"][
-        "layer_weight_dtypes.ffn_Wk"
-    ] == "bf16"
+    assert fp32_entry["selector"]["config_equals"] == {
+        "layer_weight_dtypes.ffn_Wk": "fp32", "layer_weight_dtypes.ffn_Wv": "fp32",
+    }
     assert bf16_entry["selector"]["config_equals"] == {
         "layer_weight_dtypes.ffn_Wk": "bf16",
         "layer_weight_dtypes.ffn_Wv": "bf16",

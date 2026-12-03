@@ -491,8 +491,9 @@
       "template_ops": ["rwkv7_channelmix_decode"],
       "operation_interface": "rwkv7.channelmix_decode.token_major.fp32.v1",
       "selector": {
-        "config_not_equals": {
-          "layer_weight_dtypes.ffn_Wk": "bf16"
+        "config_equals": {
+          "layer_weight_dtypes.ffn_Wk": "fp32",
+          "layer_weight_dtypes.ffn_Wv": "fp32"
         }
       },
       "phases": {
