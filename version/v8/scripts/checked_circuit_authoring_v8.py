@@ -223,14 +223,25 @@ class Graph:
 
 def select_contiguous_sgemm(op):
     """Select LP64 SGEMM only for a checked, tightly packed FP32 projection."""
+    _select_contiguous_f32_linear(op, "linear_rows_sgemm_checked_f32")
+
+
+def select_contiguous_panel32(op):
+    """Select the ordered FP32 panel provider for complete output tiles."""
+    if op["params"]["N"] % 32:
+        raise ValueError("panel32 requires complete output tiles")
+    _select_contiguous_f32_linear(op, "linear_rows_panel32_checked_f32")
+
+
+def _select_contiguous_f32_linear(op, provider):
     params = op["params"]
     constants = params["call_constants"]
     if op["kernel"] != "linear_rows_checked_f32" or any(
         constants[f"linear_{role}_stride"] != params[dimension]
         for role, dimension in (("input", "K"), ("weight", "K"), ("output", "N"))
     ):
-        raise ValueError("SGEMM requires contiguous FP32 rows")
-    op["kernel"] = "linear_rows_sgemm_checked_f32"
+        raise ValueError("projection provider requires contiguous FP32 rows")
+    op["kernel"] = provider
     for role in ("input", "weight", "output"):
         del constants[f"linear_{role}_stride"]
     constants["stage_elements"] = constants["linear_output_elements"]

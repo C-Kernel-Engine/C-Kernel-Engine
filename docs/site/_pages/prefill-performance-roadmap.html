@@ -146,6 +146,22 @@
   for output_tile:
     compute multiple tokens x multiple output rows together</code></pre>
 
+  <h2>Nemotron-H Gated RMSNorm</h2>
+  <p>
+    The generated Nemotron Nano 9B v2 prefill calls gated RMSNorm after the Mamba scan. In a Ryzen trace
+    at 1,024 tokens, this stage alone spent 2.24 seconds across 27 calls. Each row is independent,
+    so the existing CKE worker pool can distribute row ranges without changing the sum of squares in
+    any group. With disjoint buffers, the kernel stores the gated values briefly in the output buffer
+    and reuses them during normalization. It requires no added workspace.
+  </p>
+  <p>
+    With the same Q5 projection build in both lanes, three alternating Ryzen trials reduced median
+    generated prefill from 13.15 to 11.14 seconds. The 1K prefill and 32 forced decode steps matched the
+    CKE baseline on full logits and live KV, convolution, and SSM state. The 128-token timings varied
+    in both directions. P3 also matched the baseline exactly, with mixed 1K full-model timings.
+    This change targets the Mamba stage selected by Nemotron-H.
+  </p>
+
   <h2>Exact Split-Min M-Reuse Result</h2>
   <p>
     The promoted Qwen3-VL path does not use the older interleaved minimum-correction kernel. It keeps two FP32 accumulators per output, traverses K blocks in ascending order, performs one final value-minus-minimum subtraction, and applies bias afterward. Only independent output scheduling changes. Complete four-row groups follow the repacked GEMM contract; residual rows continue through the distinct repacked GEMV contract.
@@ -264,6 +280,22 @@ make profile-v8-prefill-perf-stat</code></pre>
     <code>d865e043cf826603b1a21267d01b695e435346fe5b69c4dfd306796d1ce1e5b6</code>; the candidate engine SHA-256 was
     <code>fe4c1af0514d5120038d6393363f7fa7c78c6ec2abca5196790ff4db67653cd4</code>. Ryzen, long-context, Instella
     full-model, and matched llama.cpp end-to-end measurements remain open.
+  </p>
+
+  <h2>Exact Q5_0 Projection Tiles</h2>
+  <p>
+    The existing two- and four-token Q5_0 prefill tiles unpack weight blocks in
+    256-bit registers. Their dot products retain four integer products per FP32
+    lane, the original block accumulation order, and the existing bias and tail
+    behavior. Builds with VNNI use its byte dot instruction. AVX2 builds use
+    pairwise multiply-adds for the same integer reduction.
+  </p>
+  <p>
+    On the pinned Ryzen Nemotron Nano 9B v2 Q4_K_M bundle, the three 1,024-token
+    pairs reduced median generated-C prefill from 18.54 s to 15.26 s. A separate
+    trace timed 64 raw Q5 projections at 11.10 s before the change and 6.79 s
+    after it. These are resident, same-runtime comparisons with full logits and
+    declared sequence state held byte-identical.
   </p>
 
   <h2>Cache-Sized Raw Q5_0 Prefill Tiles</h2>

@@ -936,6 +936,10 @@ TEST_SUITES = {
         "REKI BF16 Generated Action Stack and Euler Schedule", "inference",
         ROOT / "tests" / "test_v8_reki_action_stack.py", timeout_sec=300, pytest=True,
     ),
+    "reki_conditioned_schedule": TestSuite(
+        "REKI Generated State, Time and Cached Action Schedule", "inference",
+        ROOT / "tests" / "test_v8_reki_conditioned_schedule.py", timeout_sec=300, pytest=True,
+    ),
     "reki_register_attention": TestSuite(
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
@@ -963,6 +967,10 @@ TEST_SUITES = {
     "smolvla_action_ingress": TestSuite(
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
+    ),
+    "lingbot_routed_mlp": TestSuite(
+        "Generated LingBot VLA FP32 Routed and Shared Expert", "inference",
+        ROOT / "tests" / "test_v8_lingbot_routed_mlp.py", pytest=True,
     ),
     "smolvla_action_expert": TestSuite(
         "Generated SmolVLA Multi-Step Action Expert", "inference",

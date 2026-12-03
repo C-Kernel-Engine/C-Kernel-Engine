@@ -25,6 +25,8 @@ def build(folder, geometry, weights, past=0):
 def compile_text(folder, geometry, weights, graph, past):
     rows, width, heads, kv_heads, inner = geometry
     dtypes = dict.fromkeys(graph["activation_buffers"], "bf16") | {"ranges": "i32"}
+    if "input_token_rows" in dtypes:
+        dtypes["input_token_rows"] = "i32"
     if "logits" in dtypes:
         dtypes["logits"] = "fp32"
     folder.mkdir(parents=True, exist_ok=True)

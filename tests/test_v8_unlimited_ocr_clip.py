@@ -9,6 +9,7 @@ from time import perf_counter
 import numpy as np
 import pytest
 
+from version.v8.scripts.unlimited_ocr_weights_v8 import clip_weights
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.unlimited_ocr_clip_v8 import clip_activation_dtypes, unlimited_ocr_clip_circuit
 
@@ -20,24 +21,6 @@ def bits(value):
 
 def fp32(value):
     return (np.asarray(value, dtype=np.uint32) << 16).view(np.float32)
-
-
-def clip_weights(tensor, layers):
-    weights = {"class_embedding": tensor("embeddings.class_embedding"),
-               "position_embedding": tensor("embeddings.position_embedding.weight").reshape(-1)}
-    for ext in ("weight", "bias"):
-        weights["pre_layrnorm."+ext] = fp32(tensor("pre_layrnorm."+ext))
-    for layer in range(layers):
-        dst, src = f"layers.{layer}.", f"transformer.layers.{layer}."
-        for ext in ("weight", "bias"):
-            for norm in ("layer_norm1", "layer_norm2"):
-                weights[dst+norm+"."+ext] = fp32(tensor(src+norm+"."+ext))
-            packed = tensor(src+"self_attn.qkv_proj."+ext)
-            for port, array in zip(("query", "key", "value"), np.split(packed, 3, axis=0)):
-                weights[dst+"self_attn."+port+"."+ext] = array
-            for proj in ("self_attn.out_proj", "mlp.fc1", "mlp.fc2"):
-                weights[dst+proj+"."+ext] = tensor(src+proj+"."+ext)
-    return weights
 
 
 def compile_clip(folder, graph, weights, width, heads, inner, rows):

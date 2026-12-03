@@ -78,6 +78,24 @@ def checkpoint_weights(root,route):
     return result
 
 
+def _with_native_position(weights, route):
+    weights = dict(weights)
+    n = 8 if route == "coarse" else 16
+    axis = np.arange(n, dtype=np.float64)
+    frequencies = 1 / 10000 ** (np.arange(256, dtype=np.float64) / 256)
+    yy, xx = np.meshgrid(axis, axis, indexing="ij")
+    x, y = xx.reshape(-1, 1) * frequencies, yy.reshape(-1, 1) * frequencies
+    weights[BASE + route + ".fixed_position"] = bits(np.concatenate((np.sin(x), np.cos(x), np.sin(y), np.cos(y)), axis=-1))
+    for name, value in list(weights.items()):
+        if any(part in name for part in (".ln_in.", ".ln_mid.", ".ln_out.", ".layer_norm.")):
+            weights[name] = fp32(value)
+    return weights
+
+
+def connector_native_weights(root, route):
+    return _with_native_position(checkpoint_weights(Path(root), route), route)
+
+
 def connector_reference(torch, root, route):
     import torch.nn.functional as F
 
@@ -97,18 +115,14 @@ def connector_reference(torch, root, route):
         return F.linear(x,params[BASE+name+".weight"],params.get(BASE+name+".bias"))
 
     # The checkpoint's nonpersistent position buffer is baked once, not a runtime model operation.
-    axis = np.arange(n,dtype=np.float64)
-    frequencies = 1 / 10000 ** (np.arange(256,dtype=np.float64)/256)
-    yy, xx = np.meshgrid(axis,axis,indexing="ij")
-    x, y = xx.reshape(-1,1)*frequencies, yy.reshape(-1,1)*frequencies
+    native_weights = _with_native_position(weights, route)
     fixed_name = BASE+route+".fixed_position"
-    weights[fixed_name] = bits(np.concatenate((np.sin(x),np.cos(x),np.sin(y),np.cos(y)),axis=-1))
     axis = torch.arange(n,dtype=torch.float64)
     yy,xx = torch.meshgrid(axis,axis,indexing="ij")
     omega = 1 / 10000 ** (torch.arange(256,dtype=torch.float64)/256)
     sx,sy = xx.flatten().outer(omega),yy.flatten().outer(omega)
     oracle_pos = torch.cat((sx.sin(),sx.cos(),sy.sin(),sy.cos()),dim=1).float().bfloat16()
-    np.testing.assert_array_equal(weights[fixed_name],oracle_pos.view(torch.uint16).numpy())
+    np.testing.assert_array_equal(native_weights[fixed_name],oracle_pos.view(torch.uint16).numpy())
 
     def evaluate(inputs):
         expected = {}
@@ -120,10 +134,7 @@ def connector_reference(torch, root, route):
                                               stem+"linear_2")
         return expected
 
-    for name,v in list(weights.items()):
-        if any(part in name for part in (".ln_in.",".ln_mid.",".ln_out.",".layer_norm.")):
-            weights[name] = fp32(v)
-    return weights,evaluate
+    return native_weights,evaluate
 
 
 @pytest.mark.parametrize("route",["coarse","fine"])
