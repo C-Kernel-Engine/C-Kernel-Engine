@@ -123,6 +123,7 @@ class MixedInklingBlockTests(unittest.TestCase):
             ("attn_q", "attn_k", "attn_rel", "attn_sink_proj", "attn_gate", "attn_output", "ffn_gate_up_exps")
         }
         tensor_types["blk.0.attn_v.weight"] = GGML_TYPE_Q6_K
+        tensor_types["blk.0.attn_k.weight"] = GGML_TYPE_Q8_0
         hidden = rng.normal(0, .2, (3, 256)).astype("f4")
         for down, mode in product((GGML_TYPE_Q5_0, GGML_TYPE_Q8_0), ("ordered", "packed_hidden", "packed_down", "grouped", "grouped_pair", "pair_jobs")):
             packed = mode != "ordered"
@@ -142,6 +143,7 @@ class MixedInklingBlockTests(unittest.TestCase):
                     self.assertEqual(specs["blk.0.expert_bank.gate"][1], "Q4_K")
                     self.assertEqual(specs["blk.0.expert_bank.down"][1], down_dtype)
                     self.assertEqual(specs["blk.0.attn_v.weight"][1], "Q6_K")
+                    self.assertEqual(specs["blk.0.attn_k.weight"][1], "Q8_0")
                     if label == "split":
                         weights = {name: (rng.normal(0, .1, shape).astype("f4") if dtype == "F32"
                                           else packed_weights(rng, shape, dtype))
@@ -156,6 +158,7 @@ class MixedInklingBlockTests(unittest.TestCase):
                     q6_provider = ("linear_rows_q6_k_q8_k_checked_f32" if packed_down
                                    else "linear_rows_q6_k_checked_f32")
                     self.assertIn(q6_provider, providers)
+                    self.assertIn("linear_rows_q8_0_checked_q8_activation", providers)
                     if packed:
                         self.assertIn("linear_rows_q4_k_q8_k_checked_f32", providers)
                     suffix = "_q8_k_hidden" if packed else ""
