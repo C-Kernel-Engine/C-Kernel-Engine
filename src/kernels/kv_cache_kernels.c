@@ -94,7 +94,7 @@ void kv_cache_write_head_major(const float *__restrict k_token,
     if (num_kv_heads <= 0 || token_index < 0 || cache_capacity <= 0) {
         return;
     }
-    if (token_index >= cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (token_index >= cache_capacity || head_dim <= 0 || head_dim > aligned_head_dim) {
         return;
     }
 

@@ -181,5 +181,107 @@ class CheckedDecodeAttentionTest(unittest.TestCase):
         self.assertTrue(np.isfinite(out).all())
 
 
+def test_generated_projection_cache_and_attention(tmp_path):
+    """Exercise each bias mask through emitted C with separate query and KV heads."""
+    from itertools import product
+    from version.v8.scripts.checked_circuit_authoring_v8 import Graph, runtime_extent
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+    heads, kv, dim, capacity = 4, 2, 3, 4
+    width = heads * dim
+    rng = np.random.default_rng(727)
+    for index, mask in enumerate(product((False, True), repeat=3)):
+        graph = Graph("attention_geometry", 1, width, heads, width)
+        graph.circuit["contract"]["runtime_invariants"]["kv_heads"] = kv
+        for port, rows, biased in zip("qkv", (heads, kv, kv), mask):
+            graph.project(port, "external:input", width, rows * dim, port)
+            if not biased:
+                node = graph.ops[-1]
+                node["op"] = "linear_rows_checked_no_bias"
+                node["kernel"] = "linear_rows_checked_no_bias_f32"
+                del node["params"]["call_constants"]["linear_bias_elements"]
+                del graph.weights[node["weight_refs"].pop("bias")]
+        for name, shape in {"cache_k": [kv, capacity, dim], "cache_v": [kv, capacity, dim],
+                            "work_scores": [heads, capacity], "staged": [heads, dim],
+                            "out": [heads, dim]}.items():
+            graph.buffers[name] = {"shape": shape}
+        graph.buffers["position_in"] = {"shape": [1]}
+        graph.buffers["position_out"] = {"shape": [1]}
+        graph.circuit["runtime_constants"] = {"value_elements": 1, "phoneme_count": 1,
+                                              "max_duration": capacity - 1, "expanded_capacity": capacity - 1}
+        graph.ops.append(runtime_extent("position_check", "runtime_extent_sum", "position_in",
+                                        "decode_position", "position_out", capacity=capacity - 1))
+        graph.circuit["runtime_lengths"] = {"decode_position": {"producer": "position_check", "result": "valid_extent",
+                                                        "capacity": capacity - 1, "allow_zero": True}}
+        graph.ops.append({
+            "id": "append", "op": "attention_decode_append_checked",
+            "kernel": "attention_decode_append_checked_f32", "returns_status": True,
+            "consumes_runtime_lengths": ["decode_position"], "runtime_scalar_bindings": {"position": "decode_position"},
+            "graph_slots": {"inputs": {"q": "q", "k_new": "k", "v_new": "v",
+                                       "cache_k": "external:cache_k", "cache_v": "external:cache_v"},
+                            "outputs": {"work_scores": "work_scores", "staged": "staged", "out": "out",
+                                        "cache_k": "external:cache_k", "cache_v": "external:cache_v"}},
+            "params": {"H": heads, "KV": kv, "S": capacity, "D": dim, "call_constants": {
+                "q_elements": width, "k_new_elements": kv*dim, "v_new_elements": kv*dim,
+                "k_cache_elements": kv*capacity*dim, "v_cache_elements": kv*capacity*dim,
+                "score_elements": heads*capacity, "staged_output_elements": width, "output_elements": width,
+                "heads": heads, "kv_heads": kv, "cache_capacity": capacity, "head_dim": dim}},
+        })
+        folder = tmp_path / str(index)
+        folder.mkdir()
+        weights = {name: rng.normal(size=shape).astype(np.float32) for name, (shape, _) in graph.weights.items()}
+        run, arena, view, _ = compile_checked_weight_graph(folder, graph.finish().circuit, weights, graph.weights)
+        # The generated entry is stateless outside its caller-owned arena. Reuse a
+        # physical slot for a replacement while the other has a longer history.
+        backing = (ctypes.c_uint8 * (len(arena) + 63))()
+        second = type(arena).from_buffer(backing, (-ctypes.addressof(backing)) & 63)
+        second[:] = arena[:]
+        slots = [arena, second]
+        history = [[], []]
+
+        def slot_view(slot, name, dtype=np.float32):
+            original = view(name, dtype)
+            offset = original.ctypes.data - ctypes.addressof(arena)
+            return np.ndarray(original.shape, dtype, buffer=slots[slot], offset=offset)
+
+        for slot, position in ((0, 0), (0, 1), (1, 0), (1, 1), (0, 2), (1, 0), (0, 3)):
+            if position == 0 and history[slot]:
+                before = {p: slot_view(slot, "cache_" + p).copy() for p in "kv"}
+                slot_view(slot, "position_in", np.int32)[:] = capacity
+                assert run(slots[slot], len(arena)) != 0
+                for port in "kv":
+                    np.testing.assert_array_equal(slot_view(slot, "cache_" + port), before[port])
+            if position == 0:
+                history[slot].clear()
+            parked = bytes(slots[1-slot])
+            x = rng.normal(size=width).astype(np.float32)
+            slot_view(slot, "input")[:] = x
+            slot_view(slot, "position_in", np.int32)[:] = position
+            expected = {}
+            for port, rows in zip("qkv", (heads, kv, kv)):
+                y = weights[port + ".weight"].astype(np.float64) @ x + weights.get(port + ".bias", 0)
+                expected[port] = y.astype(np.float32).reshape(rows, dim)
+            history[slot].append(expected)
+            caches = {}
+            for port in "kv":
+                cache = slot_view(slot, "cache_" + port).copy()
+                cache[:, position] = expected[port]
+                caches[port] = cache
+            assert run(slots[slot], len(arena)) == 0
+            assert bytes(slots[1-slot]) == parked
+            for port in "qkv":
+                np.testing.assert_array_equal(slot_view(slot, port).reshape(expected[port].shape), expected[port])
+            for port in "kv":
+                np.testing.assert_array_equal(slot_view(slot, "cache_" + port), caches[port])
+            for head in range(heads):
+                group = head // (heads // kv)
+                keys = np.stack([step["k"][group] for step in history[slot]]).astype(np.float64)
+                values = np.stack([step["v"][group] for step in history[slot]])
+                scores = keys @ expected["q"][head] / np.sqrt(dim)
+                probs = np.exp(scores - scores.max())
+                output = (probs / probs.sum()) @ values
+                np.testing.assert_allclose(slot_view(slot, "out")[head], output, atol=3e-6, rtol=2e-6)
+
+
 if __name__ == "__main__":
     unittest.main()

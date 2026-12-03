@@ -105,6 +105,24 @@ def test_interface_failure_writes_structured_partial_build_artifact(tmp_path: Pa
     assert "CircuitInterfaceError" in diagnostic["traceback"]
 
 
+def test_projection_axes_fail_with_tensor_and_layer_before_emission(tmp_path: Path) -> None:
+    manifest = json.loads(FIXTURE.read_text())
+    tensor = next(e for e in manifest["entries"] if e["name"] == "layer.14.attn_k")
+    tensor["shape"].reverse()
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(manifest))
+    result = subprocess.run(_builder_command(path, tmp_path), cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 2, result.stderr
+    diagnostic = json.loads((tmp_path / "build_diagnostic.json").read_text())
+    Draft202012Validator(json.loads(DIAGNOSTIC_SCHEMA.read_text())).validate(diagnostic)
+    fault = diagnostic["failure"]
+    assert fault["code"] == "CKE-V8-ATTENTION-GEOMETRY"
+    assert fault["location"] == {"layer": 14, "operation": "k_proj", "tensor": tensor["name"], "port": "wk"}
+    assert fault["expected"]["shape"] == [1024, 4480]
+    assert fault["observed"]["shape"] == [4480, 1024]
+    assert not (tmp_path / "lowered_prefill_call.json").exists()
+
+
 def test_successful_rebuild_removes_stale_failure_artifact(tmp_path: Path) -> None:
     diagnostic = tmp_path / "build_diagnostic.json"
     diagnostic.write_text('{"status":"failed"}\n', encoding="utf-8")

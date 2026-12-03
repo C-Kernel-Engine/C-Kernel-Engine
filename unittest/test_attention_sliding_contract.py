@@ -183,44 +183,32 @@ def main() -> int:
     causal_ok = causal_diff <= TOL
     _print_result("prefill_no_window", causal_diff, TOL, causal_ok)
 
+    # Replacing every invisible row must leave the visible output bit-identical.
+    # Exercise MQA, GQA, MHA and both sides of the sliding-window boundary.
     cache_capacity = 16
-    kv_tokens = 12
-    q_decode = (np.random.randn(num_heads, aligned_head_dim) * 0.1).astype(np.float32)
-    k_cache = (np.random.randn(num_kv_heads, cache_capacity, aligned_head_dim) * 0.1).astype(
-        np.float32
-    )
-    v_cache = (np.random.randn(num_kv_heads, cache_capacity, aligned_head_dim) * 0.1).astype(
-        np.float32
-    )
-    out_decode = np.zeros((num_heads, aligned_head_dim), dtype=np.float32)
-
-    lib.attention_forward_decode_head_major_gqa_flash_sliding(
-        _ptr(q_decode),
-        _ptr(k_cache),
-        _ptr(v_cache),
-        _ptr(out_decode),
-        ctypes.c_int(num_heads),
-        ctypes.c_int(num_kv_heads),
-        ctypes.c_int(kv_tokens),
-        ctypes.c_int(cache_capacity),
-        ctypes.c_int(head_dim),
-        ctypes.c_int(aligned_head_dim),
-        ctypes.c_int(sliding_window),
-    )
-
-    ref_decode = _ref_decode(
-        q_decode,
-        k_cache,
-        v_cache,
-        num_heads,
-        num_kv_heads,
-        kv_tokens,
-        head_dim,
-        sliding_window,
-    )
-    decode_diff = float(np.max(np.abs(out_decode[:, :head_dim] - ref_decode)))
-    decode_ok = decode_diff <= TOL
-    _print_result("decode_sliding", decode_diff, TOL, decode_ok)
+    q_decode = q[:, 0, :].copy()
+    decode_ok = True
+    for heads in (1, 2, num_heads):
+        caches = np.random.randn(2, heads, cache_capacity, head_dim).astype(np.float32)
+        for window in (0, sliding_window):
+            for valid in (sliding_window - 1, sliding_window, sliding_window + 1, cache_capacity):
+                reference = _ref_decode(q_decode, *caches, num_heads, heads, valid, head_dim, window)
+                changed = caches.copy()
+                start = max(0, valid - window) if window else 0
+                changed[:, :, :start] = 113
+                changed[:, :, valid:] = -127
+                results = []
+                for k_cache, v_cache in (caches, changed):
+                    result = np.full_like(q_decode, np.nan)
+                    lib.attention_forward_decode_head_major_gqa_flash_sliding(
+                        _ptr(q_decode), _ptr(k_cache), _ptr(v_cache), _ptr(result),
+                        num_heads, heads, valid, cache_capacity, head_dim, aligned_head_dim, window)
+                    results.append(result)
+                diff = float(np.max(np.abs(results[0] - reference)))
+                passed = diff <= TOL and np.array_equal(*results)
+                decode_ok &= passed
+                if not passed:
+                    _print_result(f"decode kv_heads={heads} window={window} valid={valid}", diff, TOL, passed)
 
     all_ok = prefill_ok and causal_ok and decode_ok
     if all_ok:
