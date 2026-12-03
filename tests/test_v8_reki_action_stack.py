@@ -11,7 +11,8 @@ from version.v8.scripts.build_reki_action_stack_v8 import build_circuit, fill_ra
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
-def torch_stack(torch, hidden, source, inputs, weights, *, rows, registers, prior, heads, dim, rotary, layers):
+def torch_stack(torch, hidden, source, inputs, weights, *, rows, registers, prior, heads, dim, rotary, layers,
+                cross_cache=None):
     from torch.nn import functional as F
     from torch.nn.attention import SDPBackend, sdpa_kernel
 
@@ -51,11 +52,17 @@ def torch_stack(torch, hidden, source, inputs, weights, *, rows, registers, prio
                 return normalize(x.reshape(-1, dim), weights[tag + "." + role + "_norm.weight"]).reshape(x.shape)
 
             q = rotate(head_norm("q", linear("q", h)), pe)
-            k = head_norm("k", linear("k", src))
-            v = linear("v", src)
-            checkpoints[tag + ".k_norm"] = k
+            cached = cross_cache.get(tag) if data is not None and cross_cache is not None else None
+            if cached is None:
+                key = head_norm("k", linear("k", src))
+                v = linear("v", src)
+                k = rotate(key, source_pe)
+                if data is not None and cross_cache is not None:
+                    cross_cache[tag] = key, k, v
+            else:
+                key, k, v = cached
+            checkpoints[tag + ".k_norm"] = key
             checkpoints[tag + ".v_proj"] = v
-            k = rotate(k, source_pe)
             if data is None and prior:
                 k = torch.cat((rotate(inputs[tag + ".prior_k"], "prior"), k))
                 v = torch.cat((inputs[tag + ".prior_v"], v))
