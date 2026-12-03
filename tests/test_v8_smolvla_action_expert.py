@@ -10,7 +10,9 @@ import pytest
 
 from tests.test_v8_smolvla_action_ingress import load_released_weights
 from version.v8.scripts.build_smolvla_action_expert_v8 import EXPERT, build_circuit
-from version.v8.scripts.build_smolvla_visual_policy_v8 import MODEL, build_circuit as build_visual
+from version.v8.scripts.build_smolvla_visual_policy_v8 import (
+    ACTION_AFFINE, MODEL, build_circuit as build_visual, pack_action_unnormalizer,
+)
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
@@ -104,12 +106,22 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
             recorded = {key: packet[key] for key in packet.files}
         mask = recorded["mask"]
         memory, visible = len(mask), int(mask.sum())
-    graph, config, schema = (build_visual() if visual else
+    action_stats = None
+    if visual and os.environ.get("CK_SMOLVLA_ACTION_STATS"):
+        from safetensors.numpy import load_file
+
+        path = Path(os.environ["CK_SMOLVLA_ACTION_STATS"])
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == (
+            "490ab239d96e263687c0b2e386a0afbc235a2eceb9857c36ed32f2f162a3e7c8"
+        )
+        stats = load_file(path)
+        action_stats = tuple(stats[f"so100.buffer.action.{key}"] for key in ("mean", "std"))
+    graph, config, schema = (build_visual(action_channels=6 if action_stats is not None else None) if visual else
                              build_circuit(memory, prefix_width=960 if connected else None, **geometry))
     rng = torch.Generator().manual_seed(271)
     if released:
         weights = {name: w.float() for name, w in load_released_weights(
-            os.environ["CK_SMOLVLA_BASE_WEIGHTS"], schema.keys() - {"time.frequencies"}).items()}
+            os.environ["CK_SMOLVLA_BASE_WEIGHTS"], schema.keys() - {"time.frequencies", ACTION_AFFINE + ".weight", ACTION_AFFINE + ".bias"}).items()}
     else:
         weights = {name: torch.randn(shape, generator=rng) * 0.12 for name, (shape, _) in schema.items()}
         for name, value in weights.items():
@@ -118,6 +130,8 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
     if visual:
         patch = MODEL + ".vision_model.embeddings.patch_embedding.weight"
         weights[patch] = weights[patch].permute(0, 2, 3, 1).reshape(768, -1)
+    if action_stats is not None:
+        weights.update({name: torch.from_numpy(array) for name, array in pack_action_unnormalizer(*action_stats).items()})
     periods = 0.004 * (4.0 / 0.004) ** torch.linspace(0.0, 1.0, geometry["width"] // 2)
     weights["time.frequencies"] = 2 * torch.pi / periods
     rows, dim, kv_heads, steps = (geometry[k] for k in ("rows", "dim", "kv_heads", "steps"))
@@ -133,6 +147,8 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
     dt = -1 / steps
     output = f"step_{steps - 1}.next_action"
     retain = [output]
+    if action_stats is not None:
+        retain.append("action_output")
     if visual:
         retain.append("prefix_embedding")
     if connected:
@@ -204,6 +220,13 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
            "torch_seconds": oracle_time if recorded is None else None,
            "max_abs": float(np.abs(result - expected).max())})
     np.testing.assert_allclose(result, expected, atol=3e-4, rtol=3e-4)
+    if action_stats is not None:
+        mean, std = (torch.from_numpy(row) for row in action_stats)
+        oracle = (torch.from_numpy(expected[:, :6]) * std + mean).numpy()
+        actual = view("action_output")
+        assert actual.shape == (50, 6)
+        print({"denormalized_max_abs": float(np.abs(actual - oracle).max())})
+        np.testing.assert_allclose(actual, oracle, atol=1e-4, rtol=1e-6)
     if visual:
         # Check image features in the connector's units before the prefix gain.
         gain = 960 ** 0.5
@@ -224,3 +247,12 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
                 np.testing.assert_allclose(actual[mask], expected_cache[mask], atol=2e-4, rtol=2e-4)
             else:
                 np.testing.assert_array_equal(actual, expected_cache)
+
+
+def test_pack_action_unnormalizer():
+    weights = pack_action_unnormalizer([1, -4], [3, 0.5], model_width=3)
+    np.testing.assert_array_equal(weights[ACTION_AFFINE + ".weight"], [[3, 0, 0], [0, 0.5, 0]])
+    np.testing.assert_array_equal(weights[ACTION_AFFINE + ".bias"], [1, -4])
+    for mean, std in (([0], [0, 1]), ([0], [-1]), ([float("nan")], [1])):
+        with pytest.raises(ValueError):
+            pack_action_unnormalizer(mean, std)
