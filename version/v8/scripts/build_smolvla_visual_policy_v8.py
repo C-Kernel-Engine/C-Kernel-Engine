@@ -4,9 +4,24 @@ from version.v8.scripts.build_smolvla_action_expert_v8 import BACKBONE, build_ci
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
 
 MODEL = "model.vlm_with_expert.vlm.model"
+ACTION_AFFINE = "policy.action_unnormalizer"
 
 
-def build_circuit(cameras=2, language_rows=48):
+def pack_action_unnormalizer(mean, std, model_width=32):
+    """Pack the publisher's inverse mean/std transform for checked linear rows."""
+    import numpy as np
+
+    mean, std = np.asarray(mean, dtype=np.float32), np.asarray(std, dtype=np.float32)
+    if mean.ndim != 1 or mean.shape != std.shape or not 1 <= mean.size <= model_width:
+        raise ValueError("invalid action statistics shape")
+    if not np.isfinite(mean).all() or not np.isfinite(std).all() or np.any(std < 0):
+        raise ValueError("invalid action mean or standard deviation")
+    matrix = np.zeros((mean.size, model_width), dtype=np.float32)
+    np.fill_diagonal(matrix, std)
+    return {ACTION_AFFINE + ".weight": matrix, ACTION_AFFINE + ".bias": mean.copy()}
+
+
+def build_circuit(cameras=2, language_rows=48, *, action_channels=None):
     if type(cameras) is not int or not 1 <= cameras <= 3 or type(language_rows) is not int or not 1 <= language_rows <= 48:
         raise ValueError("invalid SmolVLA camera or language count")
     memory = cameras * 64 + language_rows + 1
@@ -149,6 +164,18 @@ def build_circuit(cameras=2, language_rows=48):
             if name == "external:prefix_embedding":
                 inputs[port] = "prefix_embedding"
     body["ops"][:0] = ops
+    if action_channels is not None:
+        normalized = body["ops"][-1]["graph_slots"]["outputs"]["output"]
+        action_rows, model_width = shapes[normalized]["shape"]
+        if type(action_channels) is not int or not 1 <= action_channels <= model_width:
+            raise ValueError("invalid action output channel count")
+        buffer("action_output", [action_rows, action_channels])
+        weights[ACTION_AFFINE + ".weight"] = ([action_channels, model_width], "F32")
+        weights[ACTION_AFFINE + ".bias"] = ([action_channels], "F32")
+        body["ops"].append(
+            linear("action_output", normalized, "action_output", model_width, action_channels, action_rows,
+                   ACTION_AFFINE)
+        )
     graph["activation_bindings"] = {name: name for name in shapes}
     graph["name"] = "smolvla_visual_policy"
     graph["native_entry"]["function"] = "ck_smolvla_visual_policy"
