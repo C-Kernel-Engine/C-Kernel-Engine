@@ -331,6 +331,14 @@ make profile-v8-prefill-perf-stat</code></pre>
     This is the default lane because VTune/Advisor deep collection can load kernel drivers that destabilized the local Linux profiling host.
   </p>
 
+  <p>
+    The family lab checks each model's context capacity against its prompt and decode reserve.
+    When a model cannot fit a requested case, the JSON and HTML reports record the unavailable
+    row and the sweep continues with eligible models. A 32,768-token bundle has room for
+    a shorter prompt followed by generation. A full 32,768-token prefill requires extra capacity
+    for the continuation.
+  </p>
+
   <h2>Promotion Rule</h2>
   <ol>
     <li>Keep every new layout behind a shape gate and an escape hatch.</li>
