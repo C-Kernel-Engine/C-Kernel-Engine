@@ -1,10 +1,25 @@
 """Declare the Microduck observation standardization and ELU MLP."""
 
-from version.v8.scripts.checked_circuit_authoring_v8 import linear
+from version.v8.scripts.checked_circuit_authoring_v8 import linear, select_contiguous_panel32
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
-def build_circuit(widths=(61, 512, 256, 128, 14)):
+def prepare_weights(tensors, schema):
+    """Pack immutable projection matrices for the providers selected by this circuit."""
+    import numpy as np
+
+    result = dict(tensors)
+    for name, (shape, _) in schema.items():
+        if len(shape) == 4:
+            panels, halves, inputs, lanes = shape
+            matrix = np.asarray(tensors[name])
+            if matrix.shape != (panels * halves * lanes, inputs) or matrix.dtype != np.float32:
+                raise ValueError(f"{name}: expected the logical FP32 projection matrix")
+            result[name] = matrix.reshape(panels, halves, lanes, inputs).transpose(0, 1, 3, 2).copy()
+    return result
+
+
+def build_circuit(widths=(61, 512, 256, 128, 14), *, panel32=False):
     if len(widths) != 5 or any(type(width) is not int or not 1 <= width <= 4096 for width in widths):
         raise ValueError("expected five positive Microduck widths")
     columns = widths[0]
@@ -27,7 +42,11 @@ def build_circuit(widths=(61, 512, 256, 128, 14)):
         weights[weight_prefix + ".weight"] = ([n_out, n_in], "F32")
         weights[weight_prefix + ".bias"] = ([n_out], "F32")
         shapes[output] = [1, n_out]
-        ops.append(linear(output, source, output, n_in, n_out, 1, weight_prefix))
+        projection = linear(output, source, output, n_in, n_out, 1, weight_prefix)
+        if panel32 and n_out % 32 == 0:
+            select_contiguous_panel32(projection)
+            weights[weight_prefix + ".weight"] = ([n_out // 32, 2, n_in, 16], "F32")
+        ops.append(projection)
         if layer != 3:
             source = f"elu_{layer}"
             shapes[source] = [1, n_out]

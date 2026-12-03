@@ -166,3 +166,42 @@ def test_released_native_sentence(sentence_replay):
 def test_released_full_waveform_pointwise_bound(sentence_replay):
     pcm, _, expected = sentence_replay
     np.testing.assert_allclose(pcm, expected, atol=4e-4, rtol=3e-5)
+
+
+def test_native_speak_reuses_one_export(tmp_path):
+    import subprocess
+    import wave
+    from version.v8.tts.build_phonon31m_native import build
+
+    target = os.environ.get("CK_PHONON31M_CHECKPOINT")
+    if not target:
+        pytest.skip("set CK_PHONON31M_CHECKPOINT to test standalone Phonon")
+    checkpoint = Path(target)
+    bundle = tmp_path / "bundle"
+    build(checkpoint, bundle, frames=48, tokens=24)
+    a, b = "Hello from CKE.", "Pull request eleven eighty-five is ready for review."
+    env = {"PATH": "/missing", "CK_NUM_THREADS": "4", "LC_ALL": "C"}
+    def run(*args, check=True):
+        return subprocess.run([bundle / "speak", *args], cwd=tmp_path, env=env, check=check,
+                              capture_output=True, text=True)
+
+    def pcm(name):
+        with wave.open(str(tmp_path/name)) as wav:
+            assert (wav.getframerate(), wav.getsampwidth(), wav.getnchannels()) == (24000, 2, 1)
+            return wav.readframes(wav.getnframes())
+
+    run(a, "a.wav", b, "b.wav", a, "again.wav")
+    assert pcm("a.wav") == pcm("again.wav")
+    assert len(pcm("b.wav")) == 44 * 1920 * 2
+    expected, _, report = synthesize(checkpoint, tmp_path/"control", a, cached=True, require_eos=True)
+    assert report["frames"] == 26
+    want = np.rint(np.clip(expected, -1, 1) * 32767)
+    np.testing.assert_allclose(np.frombuffer(pcm("a.wav"), "<i2"), want, atol=1, rtol=0)
+    lines = tmp_path/"sentences.txt"
+    lines.write_text(f"{a}\n\n{b}\n")
+    run("--lines", lines, "document.wav")
+    assert pcm("document.wav") == pcm("a.wav") + pcm("b.wav")
+    assert run(a, "a.wav", check=False).returncode
+    lines.write_text(a + "\n" + "many tokens " * 32)
+    assert run("--lines", lines, "partial.wav", check=False).returncode
+    assert not (tmp_path/"partial.wav").exists()

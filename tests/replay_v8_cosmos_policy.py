@@ -1,4 +1,4 @@
-"""Replay the pinned reduced-geometry Cosmos DROID request against CPU PyTorch.
+"""Replay pinned Cosmos DROID diagnostics against CPU PyTorch.
 
 Use python -m tests.replay_v8_cosmos_policy from the repository root.
 The Python process binds the prepared input buffers and runs the oracle.
@@ -39,6 +39,10 @@ PREFIX = (1, 61083, 2015, 1278, 10991, 4950, 1046, 11, 20)
 NEGATIVE = (1, 11, 20)
 INTERVAL = (960, 1001)
 FRAME_HASH = "8f208f57cf6a4a66f8c5c3b6e440c129d324feed2f0445f1cbf37bf02abea1a2"
+THREE_VIEW_HASH = "b0a06df0dfd07525114e80cbbb3dc2e7b2dc4b459ef22ef3194f3cab46c787ea"
+THREE_VIEW_STATE_HASH = "2550779f9395d6c303b57ba92ba89118411ac9c7ee84c5d5b803fc27d2cabe72"
+MROPE_HASH = "77d5cb6de9319114b8a520829d9352a93bd84f1066a5b468b81c288467a2a501"
+THREE_VIEW_HEIGHT, THREE_VIEW_WIDTH = 544, 736
 SCHEDULER_HASH = "03aef1959f273b704ca4954f69b2a34df0fdd412f6acc8ab91625eeed78cf4fe"
 ATOL, RTOL = 0.015, 0.025
 
@@ -73,25 +77,51 @@ def load_weights(release, schema, times):
     return weights, time_weights, raw, inv, learned
 
 
-def request(frame, frame_hash, action_rows, state):
+def request(frame, frame_hash, action_rows, state, *, three_view=False):
     verify(frame, frame_hash)
     camera = np.load(frame, allow_pickle=False)
-    if camera.shape != (3, 32, 32) or camera.dtype != np.uint8:
-        raise ValueError("expected a uint8 32×32 RGB frame in CHW layout")
+    height, width = (THREE_VIEW_HEIGHT, THREE_VIEW_WIDTH) if three_view else (32, 32)
+    if camera.shape != (3, height, width) or camera.dtype != np.uint8:
+        raise ValueError(f"expected a uint8 {height}×{width} RGB frame in CHW layout")
     pixels = (torch.from_numpy(camera)[:, None].float() / 127.5 - 1).bfloat16()
-    seed = torch.Generator().manual_seed(721)
-    action = torch.randn(action_rows, 64, generator=seed) * 0.15
-    vision = torch.randn(2, 192, generator=seed) * 0.15
-    action[:, 8:] = 0
+    if three_view:
+        rng = np.random.default_rng(721)
+        action = F.pad(torch.from_numpy(rng.standard_normal((action_rows, 8), dtype=np.float32) * 0.15), (0, 56))
+        vision_rows = height // 32 * (width // 32) * 8
+        vision = torch.from_numpy(rng.standard_normal((vision_rows, 192), dtype=np.float32) * 0.15)
+    else:
+        seed = torch.Generator().manual_seed(721)
+        action = torch.randn(action_rows, 64, generator=seed) * 0.15
+        vision = torch.randn(2, 192, generator=seed) * 0.15
+        action[:, 8:] = 0
     domains = torch.full((len(state) + action_rows,), 8, dtype=torch.int32)
     return pixels, action, vision, domains, state
 
 
-def bind(view, pixels, action, vision, domains, state):
-    size = len(domains) + 3
-    for namespace, tokens in (("", PREFIX), ("unconditional.", NEGATIVE)):
+def full_camera_positions(reference, action_rows):
+    # A 33-frame rollout compresses into nine temporal VAE positions.
+    path = reference / "cosmos_framework/data/generator/sequence_packing/mrope.py"
+    verify(path, MROPE_HASH)
+    build = runpy.run_path(str(path))["get_3d_mrope_ids_vae_tokens"]
+    positions = []
+    for tokens in (PREFIX, NEGATIVE):
         count = len(tokens)
-        view(namespace + "positions", np.int32)[:] = fixture_positions(torch, count, size, True).numpy()
+        video, _ = build(9, THREE_VIEW_HEIGHT // 32, THREE_VIEW_WIDTH // 32, count, fps=15.0, base_fps=24.0)
+        action, _ = build(action_rows, 1, 1, count, fps=15.0, base_fps=24.0,
+                          temporal_compression_factor=1, base_temporal_compression_factor=4)
+        positions.append(torch.cat((video, action), dim=1).T.contiguous())
+    return positions
+
+
+def bind(view, pixels, action, vision, domains, state, *, positions=None):
+    if positions is None:
+        size = len(domains) + 3
+        positions = [fixture_positions(torch, len(tokens), size, True) for tokens in (PREFIX, NEGATIVE)]
+    for namespace, tokens, position in zip(("", "unconditional."), (PREFIX, NEGATIVE), positions, strict=True):
+        count = len(tokens)
+        size = len(position)
+        position_dtype = np.float32 if position.is_floating_point() else np.int32
+        view(namespace + "positions", position_dtype)[:] = position.numpy()
         view(namespace + "ranges", np.int32)[:] = [0, count + size, count + size, count + size]
         view(namespace + "und.positions", np.int32)[:] = np.arange(count)[:, None]
         view(namespace + "und.token_ids", np.int32)[:] = tokens
@@ -106,7 +136,8 @@ def bind(view, pixels, action, vision, domains, state):
     view("guidance_scale")[:] = 3.0
 
 
-def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, geometry, inputs, *, boundary=None, native_gen_inputs=False):
+def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, geometry, inputs, *,
+            positions=None, boundary=None, native_gen_inputs=False):
     pixels, action, vision, domains, state = inputs
     held = len(state)
 
@@ -121,16 +152,22 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
     camera = encoder.encode(pixels[None]).latent_dist.mode()[0]
     camera = ((camera - weights["camera.latents_mean"][:, None, None, None]) *
               weights["camera.latents_inv_std"][:, None, None, None])
-    clean = linear("proj_in", camera.permute(1, 2, 3, 0).reshape(1, 192))
+    channels, frames, height, width = camera.shape
+    clean_rows = frames * (height // 2) * (width // 2)
+    patches = camera.reshape(channels, frames, height // 2, 2, width // 2, 2)
+    clean = linear("proj_in", patches.permute(1, 2, 4, 3, 5, 0).reshape(clean_rows, 192))
+    vision_span = slice(clean_rows, clean_rows + len(vision))
     if boundary is not None and not native_gen_inputs:
         boundary.camera = boundary.bf16_metrics("camera.vision_prefix", clean)
     caches = []
-    for tokens in (PREFIX, NEGATIVE):
+    if positions is None:
+        positions = [fixture_positions(torch, len(tokens), geometry["rows"], True) for tokens in (PREFIX, NEGATIVE)]
+    for tokens, position in zip((PREFIX, NEGATIVE), positions, strict=True):
         prefix = len(tokens)
-        positions = torch.arange(prefix, dtype=torch.int32)[:, None].repeat(1, 3)
+        text_positions = torch.arange(prefix, dtype=torch.int32)[:, None].repeat(1, 3)
         hidden = weights["und.embed_tokens.weight"][list(tokens)]
-        cache = list(reference_prefix(torch, hidden, positions, geometry, DEPTH, weights, inv))
-        caches.append((fixture_positions(torch, prefix, geometry["rows"], True), cache))
+        cache = list(reference_prefix(torch, hidden, text_positions, geometry, DEPTH, weights, inv))
+        caches.append((position, cache))
 
     schedulers = [new_scheduler(), new_scheduler()]
     for scheduler in schedulers:
@@ -187,7 +224,7 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
                         local = hidden
                     boundary.record(step, label + ".output_same_layer_inputs", output, local)
             rows = reference_norm(torch, hidden, weights["norm_moe_gen.weight"])
-            velocities = (indexed("readout", rows[-len(action):]), linear("proj_out", rows[1:3]))
+            velocities = (indexed("readout", rows[-len(action):]), linear("proj_out", rows[vision_span]))
             branches.append(velocities)
             if boundary is not None:
                 action_port = "noisy_velocity" if held else "velocity"
@@ -196,7 +233,7 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
                 boundary.record(step, prefix + ".vision_velocity" + suffix, scope + "vision_velocity", velocities[1])
                 if not native_gen_inputs:
                     native_action = boundary.bf16(scope + "action_normalized", (len(domains), rows.shape[-1]))
-                    native_vision = boundary.bf16(scope + "vision_normalized", rows[1:3].shape)
+                    native_vision = boundary.bf16(scope + "vision_normalized", rows[vision_span].shape)
                     boundary.record(step, prefix + ".action_readout", scope + action_port,
                                     indexed("readout", native_action[-len(action):]))
                     boundary.record(step, prefix + ".vision_readout", scope + "vision_velocity",
@@ -324,13 +361,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--reference", type=Path, required=True, help="NVIDIA cosmos-framework checkout")
-    parser.add_argument("--frame", type=Path, required=True, help="32×32 CHW RGB NumPy frame")
-    parser.add_argument("--frame-sha256", default=FRAME_HASH, help="defaults to the recorded DROID fixture")
+    parser.add_argument("--frame", type=Path, required=True, help="CHW RGB NumPy frame")
+    parser.add_argument("--three-view", action="store_true",
+                        help="replay the pinned 544×736 three-camera canvas with prepared text IDs and noise")
+    parser.add_argument("--frame-sha256", help="override the reduced fixture hash")
     parser.add_argument("--output", type=Path, required=True, help="new directory for generated C and report")
     parser.add_argument("--action-rows", type=int, choices=(4, 32), default=32)
     parser.add_argument("--action-state", type=Path, help="prepared normalized FP32 [1, 8] state row")
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--warmups", type=int, default=1,
+                        help="untimed executions per runtime; use zero for a first-call diagnostic")
     parser.add_argument("--xray", action="store_true", help="emit standalone projection and attention packets")
     parser.add_argument("--standalone", action="store_true",
                         help="also run the shared C-only probe; needs two arena-sized temporary files")
@@ -338,8 +379,13 @@ def main():
     args = parser.parse_args()
     if args.compact and args.xray:
         parser.error("X-Ray requires a build that retains intermediate activations")
-    if args.threads < 1 or args.repeats < 1:
-        parser.error("thread and repetition counts must be positive")
+    if args.threads < 1 or args.repeats < 1 or args.warmups < 0:
+        parser.error("threads and repeats must be positive and warmups nonnegative")
+    if args.three_view and (not args.compact or args.action_rows != 32 or args.action_state is None):
+        parser.error("--three-view requires --compact, 32 action rows and the pinned state")
+    if args.three_view and args.frame_sha256 and args.frame_sha256 != THREE_VIEW_HASH:
+        parser.error("--three-view requires the pinned three-camera fixture")
+    frame_hash = args.frame_sha256 or (THREE_VIEW_HASH if args.three_view else FRAME_HASH)
     os.environ["CK_NUM_THREADS"] = str(args.threads)
     torch.set_num_threads(args.threads)
     rows = args.action_rows
@@ -350,18 +396,24 @@ def main():
         if state.shape != (1, 8) or state.dtype != np.float32 or not np.isfinite(state).all():
             parser.error("action state must be a finite normalized FP32 [1, 8] array")
         state_sha256 = hashlib.sha256(args.action_state.read_bytes()).hexdigest()
-    inputs = request(args.frame, args.frame_sha256, rows, torch.from_numpy(state))
+    if args.three_view and state_sha256 != THREE_VIEW_STATE_HASH:
+        parser.error("--three-view requires the pinned state row")
+    inputs = request(args.frame, frame_hash, rows, torch.from_numpy(state), three_view=args.three_view)
+    positions = full_camera_positions(args.reference, len(inputs[3])) if args.three_view else None
+    height, width = (THREE_VIEW_HEIGHT, THREE_VIEW_WIDTH) if args.three_view else (32, 32)
+    noisy_rows = len(inputs[2])
     scheduler = args.reference / "cosmos_framework/model/generator/diffusion/samplers/fm_solvers_unipc.py"
     verify(scheduler, SCHEDULER_HASH)
     new_scheduler = runpy.run_path(str(scheduler))["FlowUniPCMultistepScheduler"]
     args.output.mkdir(parents=True)
     geometry = dict(width=2048, heads=16, kv_heads=8, dim=128, inner=9216, axis_pairs=(20, 20))
+    graph_geometry = {key: value for key, value in geometry.items() if key != "width"}
+    if args.three_view:
+        graph_geometry["position_dtype"] = "fp32"
     graph, config, schema, times = build_policy_loop(
-        DEPTH, rows + len(state), 2, STEPS, 5.0, observation_rows=len(PREFIX), vocabulary=131072, height=32, width=32,
-        unconditional_prefix_rows=len(NEGATIVE), native_unconditional=True, guidance_interval=INTERVAL,
-        raw_action_width=8, conditioned_action_rows=len(state), **{
-            key: value for key, value in geometry.items() if key != "width"
-        },
+        DEPTH, rows + len(state), noisy_rows, STEPS, 5.0, observation_rows=len(PREFIX), vocabulary=131072,
+        height=height, width=width, unconditional_prefix_rows=len(NEGATIVE), native_unconditional=True,
+        guidance_interval=INTERVAL, raw_action_width=8, conditioned_action_rows=len(state), **graph_geometry,
     )
     weights, time_weights, raw, inv, learned = load_weights(args.checkpoint, schema, times)
     outputs = ["action_output"] + [
@@ -372,7 +424,7 @@ def main():
         args.output, graph, raw, schema, source_config=config,
         preserve_activations=outputs if args.compact else None,
     )
-    bind(view, *inputs)
+    bind(view, *inputs, positions=positions)
     identity = json.loads((args.output / "build-identity.json").read_text())
     standalone = None
     if args.standalone:
@@ -384,17 +436,20 @@ def main():
         if status:
             raise RuntimeError(f"generated entry failed with status {status}")
 
-    native()
+    for _ in range(args.warmups):
+        native()
     _, native_seconds = measure(native, args.repeats)
     encoder = AutoencoderKLWan.from_pretrained(args.checkpoint / "vae", torch_dtype=torch.bfloat16).eval()
-    oracle_geometry = dict(geometry, rows=rows + len(state) + 3, prefix_rows=len(PREFIX))
+    clean_rows = height // 32 * (width // 32)
+    oracle_geometry = dict(geometry, rows=rows + len(state) + clean_rows + noisy_rows, prefix_rows=len(PREFIX))
 
     @torch.inference_mode()
     def oracle(boundary=None, *, native_gen_inputs=False):
         return predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, oracle_geometry, inputs,
-                       boundary=boundary, native_gen_inputs=native_gen_inputs)
+                       positions=positions, boundary=boundary, native_gen_inputs=native_gen_inputs)
 
-    oracle()
+    for _ in range(args.warmups):
+        oracle()
     reference, oracle_seconds = measure(oracle, args.repeats)
     comparison = compare(view, reference)
     parity = all(not value["outside"] for step in comparison for value in step.values())
@@ -402,16 +457,17 @@ def main():
         for name, digest in standalone.items():
             if hashlib.sha256(view(name).tobytes()).hexdigest() != digest:
                 raise ValueError(f"{name}: standalone C result differs")
+    fixture = "three_camera_prepared_policy" if args.three_view else "reduced_camera_policy"
     summary = dict(
-        execution="PASS", parity="PASS" if parity else "FAIL", fixture="reduced_camera_policy",
+        execution="PASS", parity="PASS" if parity else "FAIL", fixture=fixture, camera_shape=[height, width],
         arena_bytes=len(arena), compact=args.compact,
         build_identity=identity["build_identity_sha256"], torch_version=torch.__version__,
-        threads=args.threads, architecture=platform.machine(), frame_sha256=args.frame_sha256,
+        threads=args.threads, architecture=platform.machine(), frame_sha256=frame_hash,
         torch_mkldnn=torch.backends.mkldnn.enabled, noise_seed=721,
         scheduler_sha256=SCHEDULER_HASH, action_rows=rows, conditioned_action_rows=len(state), action_state_sha256=state_sha256,
         depth=DEPTH, timesteps=list(times),
         guidance=3, guidance_interval=INTERVAL, atol=ATOL, rtol=RTOL,
-        native_seconds=native_seconds, oracle_seconds=oracle_seconds, native_median=median(native_seconds),
+        warmups=args.warmups, native_seconds=native_seconds, oracle_seconds=oracle_seconds, native_median=median(native_seconds),
         oracle_median=median(oracle_seconds), comparisons=comparison,
         standalone="PASS" if standalone is not None else "NOT_TESTED", standalone_output_sha256=standalone,
     )

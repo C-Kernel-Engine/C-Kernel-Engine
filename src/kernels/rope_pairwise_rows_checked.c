@@ -10,7 +10,7 @@ static float rounded(float value, int bf16) {
 static int rotate_rows(const float *input, size_t input_elements,
     const float *cosine, const float *sine, size_t table_elements,
     float *output, size_t output_elements, size_t tokens, size_t heads,
-    size_t head_dim, int bf16)
+    size_t head_dim, int bf16, int split_half)
 {
     size_t ni, nt;
     if (!head_dim || (head_dim & 1) || !heads || heads > SIZE_MAX / head_dim ||
@@ -27,17 +27,18 @@ static int rotate_rows(const float *input, size_t input_elements,
     for (int pass = 0; pass < 2; ++pass)
         for (size_t t = 0; t < tokens; ++t)
             for (size_t h = 0; h < heads; ++h)
-                for (size_t d = 0; d < head_dim; d += 2) {
-                    size_t at = (t * heads + h) * head_dim + d;
-                    size_t phase = t * (head_dim / 2) + d / 2;
-                    float a = input[at], b = input[at + 1];
+                for (size_t d = 0; d < head_dim / 2; ++d) {
+                    size_t at = (t * heads + h) * head_dim + (split_half ? d : 2 * d);
+                    size_t other = at + (split_half ? head_dim / 2 : 1);
+                    size_t phase = t * (head_dim / 2) + d;
+                    float a = input[at], b = input[other];
                     float c = cosine[phase], s = sine[phase];
                     if (bf16 && (rounded(a, 1) != a || rounded(b, 1) != b ||
                         rounded(c, 1) != c || rounded(s, 1) != s)) return -3;
                     float left = rounded(rounded(a * c, bf16) - rounded(b * s, bf16), bf16);
                     float right = rounded(rounded(b * c, bf16) + rounded(a * s, bf16), bf16);
                     if (!isfinite(left) || !isfinite(right)) return -3;
-                    if (pass) { output[at] = left; output[at + 1] = right; }
+                    if (pass) { output[at] = left; output[other] = right; }
                 }
     return 0;
 }
@@ -47,7 +48,7 @@ int rope_pairwise_rows_f32_checked(const float *input, size_t input_elements,
     float *output, size_t output_elements, size_t tokens, size_t heads, size_t head_dim)
 {
     return rotate_rows(input, input_elements, cosine, sine, table_elements,
-        output, output_elements, tokens, heads, head_dim, 0);
+        output, output_elements, tokens, heads, head_dim, 0, 0);
 }
 
 int rope_pairwise_rows_bf16_storage_checked(const float *input, size_t input_elements,
@@ -55,5 +56,13 @@ int rope_pairwise_rows_bf16_storage_checked(const float *input, size_t input_ele
     float *output, size_t output_elements, size_t tokens, size_t heads, size_t head_dim)
 {
     return rotate_rows(input, input_elements, cosine, sine, table_elements,
-        output, output_elements, tokens, heads, head_dim, 1);
+        output, output_elements, tokens, heads, head_dim, 1, 0);
+}
+
+int rope_split_rows_f32_checked(const float *input, size_t input_elements,
+    const float *cosine, const float *sine, size_t table_elements,
+    float *output, size_t output_elements, size_t tokens, size_t heads, size_t head_dim)
+{
+    return rotate_rows(input, input_elements, cosine, sine, table_elements,
+        output, output_elements, tokens, heads, head_dim, 0, 1);
 }

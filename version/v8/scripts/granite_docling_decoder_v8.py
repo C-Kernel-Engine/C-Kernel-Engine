@@ -1,5 +1,6 @@
 """Checked Granite Docling V2 500M text-layer circuit."""
 
+from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_weight_lookup
 from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
 
 
@@ -109,6 +110,7 @@ def granite_docling_text_block_circuit(
 def granite_docling_text_logits_circuit(
     rows, width=1024, heads=16, kv_heads=4, inner=2048, *,
     layers=28, vocab=133800, past_rows=0, visual_start=0, visual_rows=0,
+    token_input=False,
 ):
     """Generate last-position logits from unscaled embeddings and optional packed taps."""
     graph = granite_docling_text_block_circuit(rows, width, heads, kv_heads, inner, past_rows=past_rows)
@@ -152,7 +154,6 @@ def granite_docling_text_logits_circuit(
         return name
 
     def inject(layer, source):
-        # The caller declares one contiguous image span; text rows are copied unchanged.
         tag = f"inject_{layer}__"
         tap = "external:" + slot(f"deepstack_{layer}", visual_rows)
         image = slice_rows(tag + "image", source, visual_start, visual_rows)
@@ -160,6 +161,10 @@ def granite_docling_text_logits_circuit(
         combined = slot(tag + "added", visual_rows)
         ops.append(_op("add_bf16_checked", combined, {"left": image, "right": tap}, {"out": combined},
                        {"N": total}, {"elements": total}))
+        return splice(tag, source, combined)
+
+    def splice(tag, source, combined):
+        # Single contiguous image span; text rows pass through unchanged.
         if visual_start:
             before = slice_rows(tag + "before", source, 0, visual_start)
             combined = concat(tag + "leading", before, combined, visual_start, visual_rows)
@@ -169,7 +174,18 @@ def granite_docling_text_logits_circuit(
             combined = concat(tag + "joined", combined, after, end, rows - end)
         return combined
 
-    previous = scale("scaled_embeddings", "external:hidden", rows, 12)
+    embeddings = "external:hidden"
+    if token_input:
+        del shapes["hidden"], bindings["hidden"]
+        shapes["input_token_rows"] = {"shape": [rows]}
+        bindings["input_token_rows"] = "input_token_rows"
+        embeddings = slot("token_embeddings", rows)
+        ops.append(bf16_weight_lookup(embeddings, "external:input_token_rows", embeddings, vocab, rows, width,
+                                      "model.text_model.embed_tokens.weight"))
+        if visual_rows:
+            image = "external:" + slot("image_prefix", visual_rows)
+            embeddings = splice("prefix__", embeddings, image)
+    previous = scale("scaled_embeddings", embeddings, rows, 12)
     external = {"cosine", "sine", "ranges"}
     per_layer = {"positioned_k", "v", "past_key", "past_value"}
     for layer in range(layers):

@@ -618,6 +618,7 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
                      root / 'build-identity.json')
         source = ROOT / 'version/v8/tts/native_kokoro_wav_host.c'
         shutil.copy2(source, root / 'host.c')
+        shutil.copy2(source.with_name('native_wav_pcm16.h'), root)
         shutil.copy2(ROOT / 'src/kernels/audio_noise_counter.c',
                      root / 'audio_noise_counter.c')
         shutil.copy2(ROOT / 'src/kernels/checked_float_buffer.h',

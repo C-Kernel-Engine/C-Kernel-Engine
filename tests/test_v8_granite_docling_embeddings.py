@@ -57,7 +57,7 @@ def ingress_payload(root):
     return bias,weight,position
 
 
-def prepared_receipt_tile(torch):
+def receipt_tile_pixels():
     from PIL import Image
 
     image = Path(__file__).parent / "fixtures" / "nano_vl_ocr" / "receipt.png"
@@ -69,7 +69,11 @@ def prepared_receipt_tile(torch):
         pixels = np.asarray(source.convert("RGB").resize((512,512),Image.Resampling.BICUBIC))
     mean = np.array([0.48145466,0.4578275,0.40821073],np.float32)
     std = np.array([0.26862954,0.26130258,0.27577711],np.float32)
-    return torch.from_numpy((pixels.astype(np.float32)*np.float32(1/255)-mean)/std).bfloat16()
+    return (pixels.astype(np.float32)*np.float32(1/255)-mean)/std
+
+
+def prepared_receipt_tile(torch):
+    return torch.from_numpy(receipt_tile_pixels()).bfloat16()
 
 
 def test_released_patch_embeddings_on_single_receipt_tile(tmp_path):

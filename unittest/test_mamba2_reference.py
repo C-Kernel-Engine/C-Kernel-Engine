@@ -322,6 +322,55 @@ class TestMamba2Reference(unittest.TestCase):
         np.testing.assert_allclose(out, _np(ref), atol=1e-6, rtol=0.0)
 
 
+    def test_rmsnorm_gate_parallel_and_in_place_match_single_rows(self) -> None:
+        rows, inner_dim, group_size = 19, 2049, 512
+        rng = np.random.default_rng(19)
+        x = rng.normal(size=(rows, inner_dim)).astype(np.float32)
+        gate = rng.normal(size=x.shape).astype(np.float32)
+        weight = rng.uniform(0.5, 1.5, size=inner_dim).astype(np.float32)
+        ref = np.empty_like(x)
+        out = np.empty_like(x)
+        eps = ctypes.c_float(1e-5)
+
+        def run(x_buf, gate_buf, out_buf, nrows):
+            LIB.mamba2_rmsnorm_gate_f32(
+                _fptr(x_buf), _fptr(gate_buf), _fptr(weight), _fptr(out_buf),
+                nrows, inner_dim, group_size, eps,
+            )
+
+        LIB.ck_get_num_threads.restype = ctypes.c_int
+        LIB.ck_set_num_threads.argtypes = [ctypes.c_int]
+        LIB.ck_set_num_threads.restype = None
+        saved_threads = LIB.ck_get_num_threads()
+        try:
+            LIB.ck_set_num_threads(4)
+            for row in range(rows):
+                # In-place calls take the original two-pass arithmetic.
+                ref[row] = x[row]
+                run(ref[row], gate[row], ref[row], 1)
+            run(x, gate, out, rows)
+            np.testing.assert_array_equal(out.view(np.uint32), ref.view(np.uint32))
+            x_in_place = x.copy()
+            gate_in_place = gate.copy()
+            run(x_in_place, gate, x_in_place, rows)
+            run(x, gate_in_place, gate_in_place, rows)
+            for result in (x_in_place, gate_in_place):
+                np.testing.assert_array_equal(result.view(np.uint32), ref.view(np.uint32))
+
+            # A one-element shift crosses row boundaries, so row order matters.
+            shifted = np.empty(x.size + 1, dtype=np.float32)
+            shifted[:-1] = x.ravel()
+            shifted[-1] = 0
+            serial = shifted.copy()
+            for row in range(rows):
+                offset = row * inner_dim
+                run(serial[offset:], gate[row], serial[offset + 1:], 1)
+            run(shifted, gate, shifted[1:], rows)
+            np.testing.assert_array_equal(shifted.view(np.uint32), serial.view(np.uint32))
+        finally:
+            LIB.ck_set_num_threads(saved_threads)
+
+
 def _time_us(fn, iterations: int) -> float:
     start = time.perf_counter()
     for _ in range(iterations):

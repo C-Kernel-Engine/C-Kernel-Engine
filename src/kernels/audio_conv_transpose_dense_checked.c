@@ -8,6 +8,57 @@
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
 #include <immintrin.h>
 #define CK_DECONV_AVX2 1
+/* For two overlapping stride groups, each phase has at most two source
+ * frames per input channel. Compute independent frames in SIMD lanes,
+ * retaining the original order (older frame first) for each sample. */
+__attribute__((target("avx2,fma"), noinline))
+static void dense_deconv_two_groups(const float *input, size_t pitch,
+    const float *weight, const float *bias, float *scratch, size_t inputs,
+    size_t outputs, size_t frames, size_t stride) {
+    const size_t taps = 2 * stride;
+    for (size_t oc = 0; oc < outputs; ++oc) {
+        float *out = scratch + oc * frames * stride;
+        for (size_t phase = 0; phase < stride; ++phase) {
+            float first = bias[oc];
+            for (size_t ic = 0; ic < inputs; ++ic)
+                first = fmaf(input[ic * pitch], weight[(ic * outputs + oc) * taps + phase], first);
+            out[phase] = first;
+            size_t t = 1;
+            for (; frames - t >= 32; t += 32) {
+                __m256 acc[4];
+                for (unsigned j = 0; j < 4; ++j) acc[j] = _mm256_set1_ps(bias[oc]);
+                for (size_t ic = 0; ic < inputs; ++ic) {
+                    const float *w = weight + (ic * outputs + oc) * taps + phase;
+                    const float *row = input + ic * pitch + t;
+                    const __m256 older = _mm256_set1_ps(w[stride]);
+                    const __m256 newer = _mm256_set1_ps(w[0]);
+                    for (unsigned j = 0; j < 4; ++j) {
+                        const float *x = row + 8 * j;
+                        acc[j] = _mm256_fmadd_ps(_mm256_loadu_ps(x - 1), older, acc[j]);
+                        acc[j] = _mm256_fmadd_ps(_mm256_loadu_ps(x), newer, acc[j]);
+                    }
+                }
+                for (unsigned j = 0; j < 4; ++j) {
+                    float lane[8];
+                    _mm256_storeu_ps(lane, acc[j]);
+                    for (unsigned k = 0; k < 8; ++k)
+                        out[(t + 8 * j + k) * stride + phase] = lane[k];
+                }
+            }
+            for (; t < frames; ++t) {
+                float sum = bias[oc];
+                for (size_t ic = 0; ic < inputs; ++ic) {
+                    const float *w = weight + (ic * outputs + oc) * taps + phase;
+                    const float *x = input + ic * pitch + t;
+                    sum = fmaf(x[-1], w[stride], sum);
+                    sum = fmaf(x[0], w[0], sum);
+                }
+                out[t * stride + phase] = sum;
+            }
+        }
+    }
+}
+
 /* Channels are independent. Within each channel retain input-channel then
  * input-frame order; SIMD tap lanes update distinct output positions. */
 __attribute__((target("avx2,fma"), noinline))
@@ -126,9 +177,15 @@ static int dense_deconv_checked(
 #if CK_DECONV_AVX2
     __builtin_cpu_init();
     if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) {
-        dense_deconv_compute_avx2(input, input_stride, weight, scratch,
-            input_channels, output_channels, input_frames, kernel_size,
-            stride, padding, output_frames);
+        if (padding == 0 && output_padding == 0 && right_crop == stride &&
+            stride <= 8 && kernel_size == 2 * stride && input_frames >= 64) {
+            dense_deconv_two_groups(input, input_stride, weight, bias, scratch,
+                input_channels, output_channels, input_frames, stride);
+        } else {
+            dense_deconv_compute_avx2(input, input_stride, weight, scratch,
+                input_channels, output_channels, input_frames, kernel_size,
+                stride, padding, output_frames);
+        }
     } else
 #endif
     {

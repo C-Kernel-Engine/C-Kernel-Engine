@@ -201,6 +201,7 @@ def build_runtime(bump_dir: Path, output: Path, tokens: int,
     _run(compile_command, log=output / "compile.log")
     library_sha256 = sha256_file(library)
     for source, name in ((HOST, "host.c"),
+            (HOST.with_name("native_wav_pcm16.h"), "native_wav_pcm16.h"),
             (ROOT / "src/kernels/audio_noise_counter.c", "audio_noise_counter.c"),
             (ROOT / "src/kernels/checked_float_buffer.h", "checked_float_buffer.h"),
             (ROOT / "include/ckernel_counter_gaussian.h", "ckernel_counter_gaussian.h"),
