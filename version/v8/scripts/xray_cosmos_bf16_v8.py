@@ -203,6 +203,12 @@ def trace(torch, view, weights, geometry, *, depth, runtime, directory,
     exp = (logits - logits.amax(dim=-1, keepdim=True)).exp().float().double()
     ordered = ((exp @ packed_v) / exp.sum(dim=-1, keepdim=True)).transpose(0, 1)
     exact_attention = metrics(native, ordered.reshape(native.shape).float().bfloat16())
+    # Replay the math-SDPA operand scaling and FP32 reductions on the same Q/K/V.
+    split = dim ** -0.25
+    q_scaled = q.transpose(0, 1).float() * split
+    k_scaled = packed_k.transpose(-2, -1).float() * split
+    fp32_context = ((q_scaled @ k_scaled).softmax(dim=-1) @ packed_v.float()).transpose(0, 1)
+    split_scaled_attention = metrics(oracle, fp32_context.reshape(oracle.shape).bfloat16())
     packet = write_bundle(
         directory / "attention", operation="attention_ranges_checked", provider=ATTENTION_PROVIDER,
         contract=ATTENTION_CONTRACT, runtime=runtime, context={"checkpoint": name, "depth": depth},
@@ -217,6 +223,7 @@ def trace(torch, view, weights, geometry, *, depth, runtime, directory,
     )
     report["first_attention_replay"] = {
         "checkpoint": name, "same_declared_arithmetic": exact_attention,
+        "oracle_split_scaled_fp32": split_scaled_attention,
         **replay_attention(packet, directory / "regenerated_attention"),
     }
     (directory / "trace.json").write_text(json.dumps(report, indent=2) + "\n")
