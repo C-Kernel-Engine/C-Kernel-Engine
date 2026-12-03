@@ -9179,3 +9179,16 @@ bench-threadpool: $(TEST_THREADPOOL)
 	./$(TEST_THREADPOOL) --bench
 
 .PHONY: test-threadpool bench-threadpool
+
+.PHONY: v8-provider-edge-replay
+v8-provider-integration: v8-provider-edge-replay v8-provider-merge-consumers
+.PHONY: v8-provider-merge-consumers
+v8-provider-merge-consumers:
+	@if git rev-parse -q --verify MERGE_HEAD >/dev/null; then \
+		$(PYTHON) scripts/check_provider_consumers.py --changed-since HEAD --staged; \
+	fi
+
+v8-provider-edge-replay:
+	$(PYTHON) -m pytest -q \
+		tests/test_v8_cosmos_camera_policy_step.py::test_camera_conditions_the_native_joint_policy_step \
+		tests/test_v8_unlimited_ocr_bridge.py::test_generated_bridge_rejects_old_features_and_frames_rows

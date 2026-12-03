@@ -24,6 +24,7 @@ else:
 
 
 _DTYPES = {
+    "i32": np.dtype("<i4"),
     "fp64": np.dtype("<f8"),
     "fp32": np.dtype("<f4"),
     "fp16": np.dtype("<f2"),
@@ -36,6 +37,29 @@ _ROLE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}\Z")
 
 class BundleError(ValueError):
     pass
+
+
+def verify_edge(name, produced, consumed):
+    """Verify an exact edge in logical row order and return the consumed byte digest."""
+    source, target = np.asarray(produced), np.asarray(consumed)
+    if source.dtype.hasobject or source.dtype != target.dtype or source.shape != target.shape:
+        raise BundleError(f"stitching mismatch at {name}: storage or shape differs")
+    source = np.ascontiguousarray(source)
+    target = np.ascontiguousarray(target)
+    if not np.array_equal(source.view(np.uint8), target.view(np.uint8)):
+        raise BundleError(f"stitching mismatch at {name}: operand bytes differ")
+    return hashlib.sha256(target.tobytes()).hexdigest()
+
+
+def replay_verdict(local_difference, connected_difference, differing_operands):
+    """Classify bitwise results after both runtimes reproduce their own captures."""
+    if local_difference:
+        return "local_arithmetic_differs"
+    if not connected_difference:
+        return "outputs_match"
+    if differing_operands:
+        return "difference_already_present_at_input"
+    return "insufficient_capture"
 
 
 def sha256(path: Path) -> str:
