@@ -4416,6 +4416,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) -m py_compile version/v8/scripts/resolve_numerical_execution_contracts_v8.py
 	@$(PYTHON) -m py_compile version/v8/scripts/xray_numerical_parity_v8.py version/v8/scripts/xray_execution_state_v8.py version/v8/scripts/xray_decoder_pytorch_v8.py version/v8/scripts/xray_ck_persistent_replay_v8.py version/v8/scripts/build_xray_checkpoint_manifest_v8.py
 	@$(PYTHON) tests/test_v8_attention_contracts.py
+	@$(PYTHON) unittest/test_kv_cache_append_bounds.py
 	@$(PYTHON) tests/test_v8_numerical_execution_contracts.py
 	@$(PYTHON) unittest/bf16/test_layernorm_storage_contract_bf16.py
 	@$(PYTHON) unittest/bf16/test_rmsnorm_pytorch_storage_bf16.py
@@ -7055,6 +7056,8 @@ v8-provider-shards:
 	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
 
 v8-provider-circuits:
+	$(PYTHON) tests/test_v8_attention_contracts.py
+	$(PYTHON) -m pytest -q tests/test_v8_attention_decode_append_checked.py
 	$(PYTHON) -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
 
 .PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry

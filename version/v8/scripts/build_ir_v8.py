@@ -1744,6 +1744,8 @@ def _hydrate_manifest_template(manifest: Dict[str, Any]) -> Dict[str, Any]:
     decode_attention = attention_phases.get("decode") if isinstance(attention_phases.get("decode"), dict) else {}
     decode_requires = decode_attention.get("requires") if isinstance(decode_attention.get("requires"), dict) else {}
     resolved_kv_dtype = str(decode_requires.get("tensor.kv.dtype", "") or "").strip().lower()
+    if hydrated_config.get("decode_kv_cache_dtype"):
+        _resolve_kv_cache_dtype(hydrated_config)
     if resolved_kv_dtype:
         if resolved_kv_dtype not in {"bf16", "fp16", "fp32"}:
             raise RuntimeError(
@@ -5007,6 +5009,20 @@ def _materialize_compact_kv_layout(config: Dict[str, Any]) -> None:
     config["layer_k_head_dim"] = layer_k_dims[:]
     config["layer_v_head_dim"] = layer_v_dims[:]
 
+    sources = config.get("layer_kv_source")
+    if not isinstance(sources, list):
+        sources = list(range(num_layers))
+    if len(sources) != num_layers:
+        raise RuntimeError(
+            "HARD MEMORY PLAN FAULT: layer_kv_source length does not match num_layers"
+        )
+
+    producing = {
+        "produce",
+        "attention_kv_cache",
+        "kv_cache",
+        "q_equals_k_equals_v",
+    }
     explicit_k = config.get("layer_k_cache_offset")
     explicit_v = config.get("layer_v_cache_offset")
     explicit_stride = int(config.get("kv_cache_token_stride_total", 0) or 0)
@@ -5022,6 +5038,7 @@ def _materialize_compact_kv_layout(config: Dict[str, Any]) -> None:
                 "HARD MEMORY PLAN FAULT: explicit compact KV layout requires complete "
                 "per-layer K/V offsets and a positive token stride"
             )
+        intervals = []
         for layer, (raw_k, raw_v) in enumerate(zip(explicit_k, explicit_v)):
             k_offset = int(raw_k)
             v_offset = int(raw_v)
@@ -5030,8 +5047,22 @@ def _materialize_compact_kv_layout(config: Dict[str, Any]) -> None:
                     "HARD MEMORY PLAN FAULT: K/V cache ownership must be paired; "
                     f"layer={layer} k_offset={k_offset} v_offset={v_offset}"
                 )
-            if k_offset < 0:
+            policy = str(policies[layer] or "none").strip().lower()
+            if policy in {"none", "disabled"} and k_offset < 0:
                 continue
+            if policy not in producing | {"reuse"} or k_offset < 0:
+                raise RuntimeError(
+                    f"HARD MEMORY PLAN FAULT: layer={layer} policy={policy} "
+                    f"is incompatible with K/V offsets {k_offset}/{v_offset}"
+                )
+            if policy == "reuse":
+                source = int(sources[layer])
+                if not 0 <= source < layer or explicit_k[source] < 0:
+                    raise RuntimeError(f"HARD MEMORY PLAN FAULT: invalid KV source={source} at layer={layer}")
+                # Older manifests reserve a separate region even for a reader.
+                # Only the exact declared source pair can share physical storage.
+                if (k_offset, v_offset) == (explicit_k[source], explicit_v[source]):
+                    continue
             k_dim = int(layer_k_dims[layer] or default_dim)
             v_dim = int(layer_v_dims[layer] or default_dim)
             if (
@@ -5042,25 +5073,27 @@ def _materialize_compact_kv_layout(config: Dict[str, Any]) -> None:
                     "HARD MEMORY PLAN FAULT: compact KV interval exceeds token stride; "
                     f"layer={layer} stride={explicit_stride}"
                 )
+            for kind, offset, width in (("K", k_offset, k_dim), ("V", v_offset, v_dim)):
+                if width <= 0:
+                    raise RuntimeError(f"HARD MEMORY PLAN FAULT: layer={layer} invalid {kind} width={width}")
+                intervals.append((offset, offset + layer_kv_heads[layer] * width, layer, kind))
+        intervals.sort()
+        for left, right in zip(intervals, intervals[1:]):
+            if right[0] < left[1]:
+                raise BuildDiagnosticError(
+                    f"HARD MEMORY PLAN FAULT: compact KV overlap: layer={left[2]} {left[3]} "
+                    f"[{left[0]}, {left[1]}) and layer={right[2]} {right[3]} [{right[0]}, {right[1]})",
+                    code="CKE-V8-KV-OVERLAP", stage="memory_planning",
+                    summary="Independent KV storage intervals overlap",
+                    location={"layer": right[2], "stream": right[3]},
+                    expected={"disjoint_from": list(left)}, observed={"interval": list(right)},
+                    remediation="Correct the producer offsets or declare the source layer for cache reuse.",
+                )
         return
-
-    sources = config.get("layer_kv_source")
-    if not isinstance(sources, list):
-        sources = list(range(num_layers))
-    if len(sources) != num_layers:
-        raise RuntimeError(
-            "HARD MEMORY PLAN FAULT: layer_kv_source length does not match num_layers"
-        )
 
     k_offsets = [-1] * num_layers
     v_offsets = [-1] * num_layers
     stride = 0
-    producing = {
-        "produce",
-        "attention_kv_cache",
-        "kv_cache",
-        "q_equals_k_equals_v",
-    }
     for layer, raw_policy in enumerate(policies):
         policy = str(raw_policy or "none").strip().lower()
         if policy in {"none", "disabled"}:
@@ -7534,19 +7567,13 @@ def _template_uses_kv_cache(template: Dict[str, Any], config: Optional[Dict[str,
 
 def _resolve_decode_kv_cache_dtype(template: Dict[str, Any], config: Optional[Dict[str, Any]] = None) -> str:
     cfg = config if isinstance(config, dict) else {}
-    explicit = str(cfg.get("decode_kv_cache_dtype", "") or "").strip().lower()
-    if explicit in {"bf16", "bfloat16"}:
-        return "bf16"
-    if explicit in {"fp16", "f16"}:
-        return "fp16"
+    selected = _resolve_kv_cache_dtype(cfg)
+    if selected != "fp32":
+        return selected
     contract = template.get("contract") if isinstance(template.get("contract"), dict) else {}
     attention_contract = contract.get("attention_contract") if isinstance(contract.get("attention_contract"), dict) else {}
     declared = str(attention_contract.get("decode_kv_cache_dtype", "") or "").strip().lower()
-    if declared in {"bf16", "bfloat16"}:
-        return "bf16"
-    if declared in {"fp16", "f16"}:
-        return "fp16"
-    return "fp32"
+    return _resolve_kv_cache_dtype({"decode_kv_cache_dtype": declared or selected})
 
 
 def _template_uses_persistent_cross_kv_cache(template: Dict[str, Any]) -> bool:
@@ -7949,9 +7976,9 @@ def apply_layer_attention_dims(op_name: str, params: Dict, layer: int, config: D
         config,
         "layer_num_heads",
         layer,
-        int(config.get("num_heads", config.get("num_attention_heads", 1)) or 1),
+        int(config.get("num_heads", config.get("num_attention_heads", 1)) or 0),
     )
-    default_kv_heads = int(config.get("num_kv_heads", config.get("num_key_value_heads", num_heads)) or num_heads)
+    default_kv_heads = int(config.get("num_kv_heads", config.get("num_key_value_heads", num_heads)) or 0)
     num_kv_heads = _config_layer_int(config, "layer_num_kv_heads", layer, default_kv_heads)
     has_declared_kv_source = isinstance(config.get("layer_kv_source"), list)
     kv_source_layer = _config_layer_int(config, "layer_kv_source", layer, layer)
@@ -8036,6 +8063,11 @@ def apply_layer_attention_dims(op_name: str, params: Dict, layer: int, config: D
     if op_name in attention_dimension_ops:
         params["num_heads"] = num_heads
         params["num_kv_heads"] = num_kv_heads
+
+    if op_name == "qkv_packed_proj":
+        params["_output_dim"] = q_dim + k_dim + v_dim
+        params["_input_dim"] = embed_dim
+        return
 
     if op_name == "q_gate_proj":
         params["_output_dim"] = int(
@@ -8145,6 +8177,17 @@ def apply_layer_attention_dims(op_name: str, params: Dict, layer: int, config: D
             "attn_shared_kv",
             "attn_sliding_shared_kv",
         ):
+            kv_heads = params["num_kv_heads"]
+            if num_heads <= 0 or kv_heads <= 0 or num_heads % kv_heads:
+                raise ValueError(
+                    f"HARD ATTENTION GEOMETRY FAULT: layer={layer} op={op_name} "
+                    f"query_heads={num_heads} must form equal groups over kv_heads={kv_heads}"
+                )
+            if q_dim != num_heads * q_head_dim:
+                raise ValueError(
+                    f"HARD ATTENTION GEOMETRY FAULT: layer={layer} op={op_name} "
+                    f"query_width={q_dim} expected={num_heads} heads * {q_head_dim} channels"
+                )
             # Always overwrite the model-wide default. A zero in the
             # per-layer schedule denotes global attention and must clear a
             # stale sliding-window value inherited from an earlier IR pass.
@@ -12400,7 +12443,51 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         for op in arranged_kernels:
             op["runtime_extent_contract"] = copy.deepcopy(normalized)
 
+    _validate_attention_projection_shapes(arranged_kernels, manifest)
     return arranged_kernels
+
+
+_ATTENTION_PROJECTION_PORTS = {
+    "q_proj": ("wq", "bq"),
+    "k_proj": ("wk", "bk"),
+    "v_proj": ("wv", "bv"),
+    "qkv_packed_proj": ("attn_qkv", "bqkv"),
+}
+
+
+def _attention_projection_shape(op: Dict, config: Dict) -> Tuple[int, int]:
+    layer = int(op.get("layer", -1))
+    width, _ = compute_matmul_dims(op["op"], config)
+    params = {}
+    apply_layer_attention_dims(op["op"], params, layer, config)
+    return params.get("_output_dim", width), int(config["embed_dim"])
+
+
+def _validate_attention_projection_shapes(ops: List[Dict], manifest: Dict) -> None:
+    """Compare bound logical tensor axes against the circuit before physical lowering."""
+    config = manifest.get("config", {})
+    if not config.get("head_dim") or not config.get("embed_dim"):
+        return
+    shapes = {entry["name"]: entry.get("shape") for entry in manifest.get("entries", []) if "name" in entry}
+    for op in ops:
+        ports = _ATTENTION_PROJECTION_PORTS.get(op["op"])
+        if not ports:
+            continue
+        rows, cols = _attention_projection_shape(op, config)
+        for port, expected in zip(ports, ([rows, cols], [rows])):
+            ref = op.get("weights", {}).get(port)
+            name = ref.get("name") if isinstance(ref, dict) else ref
+            shape = shapes.get(name)
+            if shape and shape != expected:
+                raise BuildDiagnosticError(
+                    f"HARD ATTENTION GEOMETRY FAULT: layer={op.get('layer')} op={op['op']} "
+                    f"tensor={name} shape={shape} expected={expected} from circuit head geometry",
+                    code="CKE-V8-ATTENTION-GEOMETRY", stage="weight_binding",
+                    summary="Projection tensor axes disagree with the layer geometry",
+                    location={"layer": op.get("layer"), "operation": op["op"], "tensor": name, "port": port},
+                    expected={"shape": expected}, observed={"shape": shape},
+                    remediation="Check the source tensor mapping, logical axis order and per-layer head geometry.",
+                )
 
 
 def _check_ir1_completeness(manifest: Dict, ir1_ops: List[Dict]) -> None:
@@ -12741,11 +12828,7 @@ def insert_bias_add_ops(
 
     This keeps biases visible in the lowered IR and avoids hiding them in codegen.
     """
-    # Only insert if bias_add kernel exists
-    if not any(k.get("id") == "bias_add" for k in registry.get("kernels", [])):
-        print("  Warning: bias_add kernel not found in registry; skipping bias ops")
-        return ir_ops
-
+    has_bias_add = any(k.get("id") == "bias_add" for k in registry.get("kernels", []))
     kernel_maps_dir = V8_ROOT / "kernel_maps"
     kernel_map_cache: Dict[str, Dict] = {}
     entry_by_name: Dict[str, Dict[str, Any]] = {
@@ -12895,12 +12978,19 @@ def insert_bias_add_ops(
         if kernel_supports_bias(op.get("kernel", "")) and not decode_needs_explicit_bias:
             continue
 
+        if not has_bias_add:
+            raise RuntimeError(
+                f"HARD BIAS CONTRACT FAULT: layer={op.get('layer')} op={op_type} "
+                f"requires bias_add for {bias_weight_name}, missing from kernel registry"
+            )
         # The explicit bias node becomes the sole owner of this weight. Remove
         # it from the projection so providers that can fuse bias receive NULL
         # instead of applying the same tensor before bias_add applies it again.
         op["weights"].pop(bias_key, None)
         op["bias_application"] = "explicit_following_op"
         out_dim, _ = compute_matmul_dims(op_type, config)
+        if op_type in _ATTENTION_PROJECTION_PORTS and config.get("head_dim") and config.get("embed_dim"):
+            out_dim, _ = _attention_projection_shape(op, config)
         bias_op = {
             "kernel": "bias_add",
             "op": "bias_add",
@@ -15548,10 +15638,7 @@ def generate_ir_lower_2(
     context_len = config.get("context_length", config.get("max_seq_len", config.get("context_len", 0)))
     num_kv_heads = config.get("num_kv_heads", 0)
     head_dim = config.get("head_dim", 0)
-    kv_cache_dtype = str(config.get("decode_kv_cache_dtype", "fp32") or "fp32").strip().lower()
-    kv_elem_bytes = _dtype_size_bytes(
-        kv_cache_dtype if kv_cache_dtype in {"bf16", "bfloat16", "fp16", "f16"} else "fp32"
-    )
+    kv_elem_bytes = _dtype_size_bytes(_resolve_kv_cache_dtype(config))
 
     layer_k_cache_offset = config.get("layer_k_cache_offset") if isinstance(config.get("layer_k_cache_offset"), list) else []
     layer_v_cache_offset = config.get("layer_v_cache_offset") if isinstance(config.get("layer_v_cache_offset"), list) else []
