@@ -1,6 +1,7 @@
 """Pinned DR-Tulu2 BF16 logits, native tokenization, and repeated requests."""
 import ctypes as C
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -29,6 +30,20 @@ RESULT = [
 ]
 
 
+def longer_prompt():
+    passages = (
+        "The camera adapter supplies calibrated image tensors. The stage validates the layout and preserves camera order.",
+        "The decoder publishes final hidden rows and verifies dimensions. Each layer uses the provider selected by the circuit.",
+        "The action scheduler uses a bounded sequence of denoising steps and reports elapsed time separately from initialization.",
+        "The recorded replay contains synchronized observations. Reporting compares actions with the reference trajectory.",
+        "Runtime packaging records the weight checksum, the generated code, and the architecture. Requests reset recurrent state.",
+    )
+    lines = [f"Note {i + 1}. {passages[i % len(passages)]}" for i in range(32)]
+    lines.insert(13, "The unique ORCHID release identifier for this run is 731.")
+    return [{"role": "user", "content": "\n".join(lines) +
+             "\nWhat is the ORCHID release identifier? Answer only with the number."}]
+
+
 def test_pinned_dr_tulu2_prefill_decode_and_reset():
     checkpoint = os.getenv("CK_DR_TULU2_CHECKPOINT")
     runtime = os.getenv("CK_DR_TULU2_RUNTIME")
@@ -45,11 +60,15 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
     model = transformers.Qwen3_5ForConditionalGeneration.from_pretrained(
         checkpoint, dtype=torch.bfloat16, attn_implementation="sdpa", local_files_only=True,
     ).eval()
+    cases = [(PLAIN, None, 3), (RESULT, [SEARCH], 12)]
+    prefill = json.loads((runtime / "layout_prefill.json").read_text())["config"]
+    if prefill["prefill_chunk_length"] >= 1024:
+        cases.append((longer_prompt(), None, 4))
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(4)
     try:
         reference = []
-        for messages, tools, limit in ((PLAIN, None, 3), (RESULT, [SEARCH], 12)):
+        for messages, tools, limit in cases:
             prompt = tokenizer.apply_chat_template(
                 messages, tools=tools, tokenize=False, add_generation_prompt=True, enable_thinking=False,
             )
@@ -92,7 +111,7 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
     try:
         assert init(bytes(runtime / "weights.bump"), bytes(runtime / "weights_manifest.map")) == 0
         first = None
-        for case in (0, 1, 0):
+        for case in (*range(len(reference)), 0):
             prompt, ids, expected, greedy = reference[case]
             encoded = np.empty(ids.size, dtype=np.int32)
             row = np.empty(expected.shape[1], dtype=np.float32)
@@ -114,6 +133,8 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
             assert error <= 0.5
             assert np.all(cosines >= 0.9995)
             np.testing.assert_array_equal(np.argmax(actual, axis=1), greedy)
+            if case == 2:
+                assert len(ids) == 823 and greedy == [22, 18, 16, 248046]
             if case == 0:
                 assert greedy == [19, 17, 248046]
                 if first is not None:
