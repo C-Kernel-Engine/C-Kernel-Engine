@@ -154,6 +154,8 @@ def test_parallel_prefill_is_bit_exact_with_multiple_kv_heads() -> None:
             (256, 8, 256),
             (257, 8, 256),
             (520, 8, 0),
+            (777, 32, 129),
+            (513, 8, 37),
         )
         for tokens, dim, sliding_window in cases:
             padded_tokens = 256 if tokens < 256 else math.ceil(tokens / 256) * 256
@@ -163,12 +165,18 @@ def test_parallel_prefill_is_bit_exact_with_multiple_kv_heads() -> None:
             k[1] += np.float32(2.0)
             v[1] -= np.float32(4.0)
 
-            def run(threads: int) -> np.ndarray:
+            if tokens == 513:
+                # Masking a score to zero retains the original treatment of
+                # nonfinite values and floats that overflow on F16 rounding.
+                v[0, -1, 0] = np.inf
+                v[1, -1, 0] = 65536.0
+
+            def run(threads: int, score_lanes: int = lanes) -> np.ndarray:
                 lib.ck_threadpool_global_destroy()
                 lib.ck_set_num_threads(threads)
                 output = np.zeros_like(q)
-                scores = np.empty((lanes, padded_tokens), dtype=np.float32)
-                scaled_scores = np.empty((lanes, padded_tokens), dtype=np.float32)
+                scores = np.empty((score_lanes, padded_tokens), dtype=np.float32)
+                scaled_scores = np.empty((score_lanes, padded_tokens), dtype=np.float32)
                 value_columns = np.empty(
                     (kv_heads, dim, padded_tokens), dtype=np.float32
                 )
@@ -181,7 +189,7 @@ def test_parallel_prefill_is_bit_exact_with_multiple_kv_heads() -> None:
                 )
                 return output
 
-            serial = run(1)
+            serial = run(1, 1)
             threaded = run(8)
             threaded_repeat = run(8)
             assert np.array_equal(serial.view(np.uint32), threaded.view(np.uint32))
@@ -308,9 +316,51 @@ def test_prefill_decode_boundary_uses_prior_kv_with_phase_numerics() -> None:
     lib.ck_set_num_threads(0)
 
 
+def test_decode_masked_prefix_keeps_fp16_accumulator_order() -> None:
+    lib = load_lib("libckernel_engine.so")
+    rng = np.random.default_rng(346)
+    heads, tokens, dim, window = 2, 733, 32, 113
+    q = rng.normal(0.0, 0.5, (heads, 1, dim)).astype(np.float32)
+    k = rng.normal(0.0, 0.5, (1, tokens, dim)).astype(np.float32)
+    v = rng.normal(0.0, 0.5, k.shape).astype(np.float32)
+    score = np.empty(tokens, dtype=np.float32)
+    scaled = np.empty_like(score)
+    columns = np.empty((dim, tokens), dtype=np.float32)
+
+    for symbol in (
+        "attention_forward_decode_head_major_gqa_llama_regular_sliding_workspace",
+        "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace",
+    ):
+        fn = getattr(lib, symbol)
+        fn.argtypes = ([FLOAT_P] * 4 + [ctypes.c_int] * 7
+                       + [FLOAT_P, ctypes.c_size_t] * 3)
+        fn.restype = None
+
+        def invoke(values: np.ndarray) -> np.ndarray:
+            output = np.empty_like(q)
+            fn(
+                _ptr(q), _ptr(k), _ptr(values), _ptr(output),
+                heads, 1, tokens, tokens, dim, dim, window,
+                _ptr(score), score.nbytes, _ptr(columns), columns.nbytes,
+                _ptr(scaled), scaled.nbytes,
+            )
+            return output
+
+        fast = invoke(v)
+        poison = v.copy()
+        poison[0, 0, 0] = 65536.0  # FP16 infinity forces full packing.
+        fallback = invoke(poison)
+        assert np.isnan(fallback[..., 0]).all()
+        np.testing.assert_array_equal(
+            fast[..., 1:].view(np.uint32), fallback[..., 1:].view(np.uint32),
+        )
+        np.testing.assert_array_equal(fast.view(np.uint32), invoke(v).view(np.uint32))
+
+
 if __name__ == "__main__":
     test_prefill_uses_declared_scratch_capacity_with_compact_kv_stride()
     test_global_attention_does_not_inherit_512_token_window()
     test_parallel_prefill_is_bit_exact_with_multiple_kv_heads()
     test_prefill_decode_boundary_uses_prior_kv_with_phase_numerics()
+    test_decode_masked_prefix_keeps_fp16_accumulator_order()
     print("llama regular attention contracts: PASS")
