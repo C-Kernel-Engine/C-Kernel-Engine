@@ -599,6 +599,7 @@ void gemm_nt_q4_k(const float *A,
                   int M, int N, int K);
 
 void dequant_q4_k_row(const void *src, float *dst, size_t n_elements);
+void dequant_q5_k_row(const void *src, float *dst, size_t n_elements);
 
 void gemv_q6_k(float *y,
                const void *W,
