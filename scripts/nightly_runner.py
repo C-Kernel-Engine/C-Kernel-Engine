@@ -964,6 +964,10 @@ TEST_SUITES = {
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
     ),
+    "lingbot_routed_mlp": TestSuite(
+        "Generated LingBot VLA FP32 Routed and Shared Expert", "inference",
+        ROOT / "tests" / "test_v8_lingbot_routed_mlp.py", pytest=True,
+    ),
     "microduck_velstand": TestSuite(
         "Generated Microduck Velstand Policy", "inference",
         ROOT / "tests" / "test_v8_microduck_velstand.py", pytest=True,

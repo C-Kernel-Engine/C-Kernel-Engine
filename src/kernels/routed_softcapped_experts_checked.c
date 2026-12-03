@@ -86,14 +86,16 @@ static int region(const void *p, size_t bytes)
     return p && bytes && (uintptr_t)p <= UINTPTR_MAX - bytes;
 }
 
-#define ROUTED_EXPERT_ARGS \
+#define EXPERT_ARGS \
     const float *hidden, const int32_t *ids, const float *route_weights, \
     const int32_t *expert_slots, const void *gate, const void *up, const void *down, \
     float *expert_output, float *output, float *work, \
     size_t rows, size_t hidden_dim, size_t inner, size_t experts, size_t slots, \
     size_t top_k, size_t matrix_bytes, size_t hidden_elements, size_t id_elements, size_t route_elements, \
     size_t expert_slot_elements, size_t expert_output_elements, size_t output_capacity, \
-    size_t work_elements, float gate_cap, float up_cap
+    size_t work_elements
+
+#define ROUTED_EXPERT_ARGS EXPERT_ARGS, float gate_cap, float up_cap
 
 struct q4_hidden_ops {
     int (*pack)(const float *, unsigned char *, size_t);
@@ -149,7 +151,7 @@ struct routed_projection {
     size_t width, inner, gate_row, down_row, gate_expert_bytes, down_expert_bytes;
     float gate_cap, up_cap, gate_reciprocal, up_reciprocal;
     enum expert_storage storage, down_storage;
-    int quantize, reference;
+    int quantize, reference, uncapped;
     const struct q4_hidden_ops *packed_q4;
 };
 
@@ -175,6 +177,9 @@ static int prepare_expert_activation(const struct routed_projection *p, float *s
             activation[i] = (capped_gate * sigmoid) * capped_up;
             if (!isfinite(activation[i])) return -3;
         }
+    } else if (p->uncapped) {
+        if (silu_mul_rows_checked_f32(gate_values, p->inner, up_values, p->inner,
+                                      activation, p->inner, p->inner)) return -3;
     } else if (softcapped_swiglu_rows_checked_f32(gate_values, p->inner, up_values, p->inner,
                    activation, p->inner, p->inner, p->gate_cap, p->up_cap)) return -3;
     return packed_activation ? ck_pack_q8_activation_rne(activation, packed_activation, p->inner) : 0;
@@ -434,13 +439,13 @@ static void project_expert_pair_jobs(size_t begin, size_t end, void *opaque)
 
 static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_bytes,
                                      enum expert_storage storage, enum expert_storage down_storage,
-                                     int quantize, int reference_moe, const struct q4_hidden_ops *packed_q4)
+                                     int quantize, int reference_moe, const struct q4_hidden_ops *packed_q4, int uncapped)
 {
     /* Bounds keep workspace arithmetic valid on supported size_t widths. */
     if (!rows || rows > CHECKED_ROUTED_EXPERT_MAX_ROWS || !hidden_dim || hidden_dim > 8192 ||
         !inner || inner > 8192 || !experts || experts > 1024 || !slots ||
         slots > experts || !top_k || top_k > experts ||
-        !isfinite(gate_cap) || gate_cap <= 0.0f || !isfinite(up_cap) || up_cap <= 0.0f)
+        (!uncapped && (!isfinite(gate_cap) || gate_cap <= 0.0f || !isfinite(up_cap) || up_cap <= 0.0f)))
         return -1;
     const size_t gate_block = packed_block_elements(storage);
     const size_t down_block = packed_block_elements(down_storage);
@@ -532,7 +537,7 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
         .gate_row = gate_row, .down_row = down_row,
         .gate_expert_bytes = gate_expert_bytes, .down_expert_bytes = down_expert_bytes,
         .gate_cap = gate_cap, .up_cap = up_cap, .gate_reciprocal = gate_reciprocal, .up_reciprocal = up_reciprocal,
-        .storage = storage, .down_storage = down_storage, .quantize = quantize, .reference = reference_moe, .packed_q4 = packed_q4,
+        .storage = storage, .down_storage = down_storage, .quantize = quantize, .reference = reference_moe, .uncapped = uncapped, .packed_q4 = packed_q4,
     };
     struct routed_work task = {
         .projection = &projection, .hidden = hidden, .route_weights = route_weights,
@@ -593,11 +598,19 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
                              expert_output, output, work, rows, hidden_dim, inner, experts, \
                              slots, top_k, matrix_bytes, hidden_elements, id_elements, route_elements, \
                              expert_slot_elements, expert_output_elements, output_capacity, \
-                             work_elements, gate_cap, up_cap, down_bytes, storage, down_storage, quantize, reference_moe, packed_q4)
+                             work_elements, gate_cap, up_cap, down_bytes, storage, down_storage, quantize, reference_moe, packed_q4, 0)
 
 int routed_softcapped_experts_checked_f32(ROUTED_EXPERT_ARGS)
 {
     return ROUTED_EXPERT_FORWARD(EXPERT_F32, EXPERT_F32, matrix_bytes, 0, 0, NULL);
+}
+
+int routed_swiglu_experts_checked_f32(EXPERT_ARGS)
+{
+    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
+        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
+        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
+        output_capacity, work_elements, 0.0f, 0.0f, matrix_bytes, EXPERT_F32, EXPERT_F32, 0, 0, NULL, 1);
 }
 
 int routed_softcapped_experts_checked_q8_0(ROUTED_EXPERT_ARGS)
