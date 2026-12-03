@@ -76,13 +76,15 @@ def build_circuit(rows, *, width=3072, heads=32, kv_heads=8, dim=128, inner=9216
                  kv_width, shape=[memory_rows, kv_width])
         key, value = "combined_key", "combined_value"
 
+    score_rows = 16 if rows >= 64 else 1
+    scratch_elements = rows * q_width + score_rows * memory_rows
     emit("context", "attention_ranges_checked",
          {"query": "q_rotary", "key": key, "value": value, "ranges": "external:ranges"},
          {"Q": rows, "S": memory_rows, "H": heads, "G": kv_heads, "D": dim,
-          "X": rows * q_width + memory_rows, "scale": dim ** -0.5, "call_constants": {
+          "X": scratch_elements, "scale": dim ** -0.5, "call_constants": {
               "query_elements": rows * q_width, "key_elements": memory_rows * kv_width,
               "value_elements": memory_rows * kv_width, "output_elements": rows * q_width,
-              "scratch_elements": rows * q_width + memory_rows, "range_elements": rows * 4,
+              "scratch_elements": scratch_elements, "range_elements": rows * 4,
               "query_tokens": rows, "memory_tokens": memory_rows, "heads": heads,
               "kv_heads": kv_heads, "head_dim": dim,
           }}, q_width, provider="attention_ranges_checked_bf16_math", output="output")
