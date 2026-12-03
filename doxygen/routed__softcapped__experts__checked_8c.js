@@ -1,5 +1,6 @@
 var routed__softcapped__experts__checked_8c =
 [
+    [ "EXPERT_ARGS", "routed__softcapped__experts__checked_8c.html#a59eab840c1cdb74e043b389ed218cf76", null ],
     [ "IQ4_NL_BLOCK_BYTES", "routed__softcapped__experts__checked_8c.html#a275f2d8ed6d608c33fea912e0abab5aa", null ],
     [ "ROUTED_EXPERT_ARGS", "routed__softcapped__experts__checked_8c.html#a0bd719ef28d932a7e818c7c599908d49", null ],
     [ "ROUTED_EXPERT_FORWARD", "routed__softcapped__experts__checked_8c.html#a9424aefff9759501052ea92bb8ee5bf4", null ],
@@ -33,7 +34,7 @@ var routed__softcapped__experts__checked_8c =
     [ "project_routes", "routed__softcapped__experts__checked_8c.html#ad1b9d8835e377d7cc3e1241a76c25aac", null ],
     [ "project_rows", "routed__softcapped__experts__checked_8c.html#aa52ec7035d71f3bd85608915aa1984aa", null ],
     [ "region", "routed__softcapped__experts__checked_8c.html#a0596a7029552c6390c8ec30dbba5d296", null ],
-    [ "routed_softcapped_experts", "routed__softcapped__experts__checked_8c.html#a5a5d2a3a2ff6bf0e0cda4b1c334a5ade", null ],
+    [ "routed_softcapped_experts", "routed__softcapped__experts__checked_8c.html#ab37471725edbc05a381db1b0344e43d4", null ],
     [ "routed_softcapped_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#a37bc165b431bb8b431fc6801ea12543f", null ],
     [ "routed_softcapped_experts_checked_iq4_nl", "routed__softcapped__experts__checked_8c.html#a2b3f18d5770356ecbf1e8cb08691377b", null ],
     [ "routed_softcapped_experts_checked_q4_k_q5_0", "routed__softcapped__experts__checked_8c.html#a5aba59535fd2de2ff99d3d738a0ce522", null ],
@@ -51,6 +52,7 @@ var routed__softcapped__experts__checked_8c =
     [ "routed_softcapped_experts_checked_q8_0", "routed__softcapped__experts__checked_8c.html#a53759bf05388460d018bd68939449516", null ],
     [ "routed_softcapped_experts_checked_q8_0_q8_activation", "routed__softcapped__experts__checked_8c.html#a0a86a84605dd1a7c7214a11d3d32ac58", null ],
     [ "routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ", "routed__softcapped__experts__checked_8c.html#afd7f2a2a53f9f485a1c4d64d0ae26be1", null ],
+    [ "routed_swiglu_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#ab9b9ec0e20413f4b9df89010b733fc07", null ],
     [ "iq4_nl_values", "routed__softcapped__experts__checked_8c.html#a341acfacf16dbf3ebd58b3b00076ca71", null ],
     [ "q4_grouped", "routed__softcapped__experts__checked_8c.html#a6a5e7dbccefdf9510496dd97e41ac5ef", null ],
     [ "q4_grouped_pairs", "routed__softcapped__experts__checked_8c.html#a790796075bcdbe5496fe300109a63e5f", null ],

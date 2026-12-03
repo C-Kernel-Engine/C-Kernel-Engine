@@ -1029,11 +1029,11 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>df5bf320e90ff07774986ede30c39fdd0c56500bf134dcdf979a8eb74a620b7e</code>; provider maps: 688.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>28d0e033481c1ee898b4aa3deacd4bdae0e5ba9366517c95e869b3f199023b90</code>; provider maps: 689.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>405</td><td>361</td><td>29</td><td>44</td><td>5</td><td>366</td></tr>
+<tr><td>fp32-tagged</td><td>406</td><td>362</td><td>29</td><td>44</td><td>5</td><td>367</td></tr>
 <tr><td>bf16-tagged</td><td>167</td><td>162</td><td>2</td><td>5</td><td>0</td><td>147</td></tr>
 <tr><td>quantized</td><td>88</td><td>88</td><td>0</td><td>0</td><td>0</td><td>68</td></tr>
 <tr><td>unspecified</td><td>28</td><td>28</td><td>1</td><td>0</td><td>0</td><td>22</td></tr>
@@ -1361,6 +1361,7 @@
 <tr><td>fp32-tagged</td><td>rope_qk_bounded</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope_split_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>routed_softcapped_experts_checked</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>routed_swiglu_experts_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>row_prefix_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rowwise_bias_add</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>runtime_copy_valid</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1456,7 +1457,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 688 provider maps</summary>
+<details><summary>All 689 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_f32.json">version/v8/kernel_maps/adamw_update_f32.json</a></td><td>adamw_update_f32</td><td>optimizer</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adaptive_rmsnorm_rows_bf16_checked.json">version/v8/kernel_maps/adaptive_rmsnorm_rows_bf16_checked.json</a></td><td>adaptive_rmsnorm_rows_bf16_checked</td><td>adaptive_rmsnorm_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2063,6 +2064,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/routed_softcapped_experts_checked_q8_0.json">version/v8/kernel_maps/routed_softcapped_experts_checked_q8_0.json</a></td><td>routed_softcapped_experts_checked_q8_0</td><td>routed_softcapped_experts_checked</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/routed_softcapped_experts_checked_q8_0_q8_activation.json">version/v8/kernel_maps/routed_softcapped_experts_checked_q8_0_q8_activation.json</a></td><td>routed_softcapped_experts_checked_q8_0_q8_activation</td><td>routed_softcapped_experts_checked</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ.json">version/v8/kernel_maps/routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ.json</a></td><td>routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ</td><td>routed_softcapped_experts_checked</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/routed_swiglu_experts_checked_f32.json">version/v8/kernel_maps/routed_swiglu_experts_checked_f32.json</a></td><td>routed_swiglu_experts_checked_f32</td><td>routed_swiglu_experts_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/routed_swiglu_fp32_route_sum_bf16_checked.json">version/v8/kernel_maps/routed_swiglu_fp32_route_sum_bf16_checked.json</a></td><td>routed_swiglu_fp32_route_sum_bf16_checked</td><td>routed_swiglu_fp32_route_sum_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/row_prefix_f32_checked.json">version/v8/kernel_maps/row_prefix_f32_checked.json</a></td><td>row_prefix_f32_checked</td><td>row_prefix_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rowwise_bias_add.json">version/v8/kernel_maps/rowwise_bias_add.json</a></td><td>rowwise_bias_add</td><td>rowwise_bias_add</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>

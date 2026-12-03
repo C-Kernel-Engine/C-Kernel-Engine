@@ -73,18 +73,18 @@ var NAVTREEINDEX =
 "linear__rows__packed__k__checked_8c.html#a25fa34152dc1dff08fd484a019a77953",
 "optimizer__kernels__bf16_8c.html#a1c1d97635474696da41a9f318ac7600b",
 "rmsnorm__kernels_8c.html#a58ce57ebaaf244cf92fc60aaba808e44",
-"rwkv7__decode_8c.html#a64973642226e4f40eb884878288013ab",
-"structCKIRV2Buffer.html#a92f6356a2149550923b521d604bc9486",
-"structCKLayerGradOffsets.html#a74e5a33425000ab5ca9b5e36edfa96b3",
-"structCKPoolBlock.html#ad15144404362a0676f0c46a5b5a8d0ba",
-"structMemoryInfo.html#a53dbc361ce7012951ceff084c52b17b9",
-"structck__checked__frame__loop.html#a8a36a4c3b048a7b19d1246ac44e677c9",
-"system__topology_8h.html#a621b3bfcacc31268f4aad1bd39ecb3a2",
-"true__bpe_8c.html#aa617ef3b2cc12fc877fc917e2e588d9c",
-"v6_85_2test__generated_2generic__api__test_8c.html#a9514ad79ee79d83f0507dd74895dcf9a",
-"v6_86_2generated_2ck-kernel-inference_8c.html#a16afbb17d8fc5d06bc746711b2c2b15e",
-"v6_86_2test__generated_2generic__api__test_8c_source.html",
-"v6__inference_8c_source.html"
+"rwkv7__decode_8c.html#a1dff0f15378b76335795df47c4e89b1b",
+"structCKIRV2Buffer.html#a50f6cc398851b0c231520444e855113b",
+"structCKLayerGradOffsets.html#a6272144a177f1aa0fd8a3ff88a84c88b",
+"structCKPoolBlock.html#a28b34d622ad98214bd709675b430f459",
+"structMemoryInfo.html#a3f07269515a43e096aa98be0daa48f46",
+"structck__checked__frame__loop.html#a69d98942b2500e044b28d10df5d3e859",
+"system__topology_8h.html#a5a07324805d0e6b5535ccfd66a198a43",
+"true__bpe_8c.html#aa4cd3b9c68870f9874e953080d27b0a7",
+"v6_85_2test__generated_2generic__api__test_8c.html#a91f1fd56517ea08a87dc94391c3400b6",
+"v6_86_2generated_2ck-kernel-inference_8c.html#a0cfd0d104b622b5158f9add5c66330c8",
+"v6_86_2test__generated_2generic__api__test_8c.html#afd072f83e4f14e9c324bb41500746beb",
+"v6__inference_8c.html#af6e8b5c7b35e8bff4c581efd8019c798"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

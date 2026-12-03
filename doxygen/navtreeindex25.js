@@ -1,5 +1,7 @@
 var NAVTREEINDEX25 =
 {
+"structCKPoolBlock.html#a28b34d622ad98214bd709675b430f459":[1,0,75,1],
+"structCKPoolBlock.html#a39f197d57191d7ab700d17ad918d03c5":[1,0,75,2],
 "structCKPoolBlock.html#ad15144404362a0676f0c46a5b5a8d0ba":[1,0,75,3],
 "structCKPoolBlock.html#ae3840902acd7df911c6273760f3c63d5":[1,0,75,0],
 "structCKSection.html":[1,0,76],
@@ -247,7 +249,5 @@ var NAVTREEINDEX25 =
 "structGEMMParams.html#adc0714de30284b4b62ecfac446979251":[1,0,93,4],
 "structMemoryInfo.html":[1,0,95],
 "structMemoryInfo.html#a0ff8aa8993baa2138de40490c4545fff":[1,0,95,10],
-"structMemoryInfo.html#a2409920ad9ccdec3d75c1d81f1a664d2":[1,0,95,11],
-"structMemoryInfo.html#a3f07269515a43e096aa98be0daa48f46":[1,0,95,7],
-"structMemoryInfo.html#a4a595e517746ef202bb268465dd605b4":[1,0,95,5]
+"structMemoryInfo.html#a2409920ad9ccdec3d75c1d81f1a664d2":[1,0,95,11]
 };
