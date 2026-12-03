@@ -377,15 +377,18 @@ def expert_router(tokens=4, width=2304, experts=128, top_k=8, *, layer=6, route_
 
 def bind_scaled_nvfp4_expert_banks(node, gate_up_scales, down_scales, *, gate_storage="IQ2_XS"):
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
+        GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_XXS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
     p = node["params"]
     rows, width, inner, top_k, slots = (p[key] for key in ("R", "H", "I", "K", "S"))
-    row_work = 3 * inner + width // 256 * 73 + (ggml_row_bytes(GGML_TYPE_Q8_0, inner) + 3) // 4
+    gate_type = {"IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS,
+                 "IQ3_XXS": GGML_TYPE_IQ3_XXS, "NVFP4": GGML_TYPE_NVFP4}[gate_storage]
+    hidden_bytes = ggml_row_bytes(GGML_TYPE_Q8_0, width) if gate_storage == "NVFP4" else width // 256 * 292
+    row_work = 3 * inner + (hidden_bytes + ggml_row_bytes(GGML_TYPE_Q8_0, inner) + 3) // 4
     p["W"] = rows * (top_k + 1) * width + (top_k if rows == 1 else rows) * row_work
     p["call_constants"].update(
-        matrix_bytes=slots * inner * ggml_row_bytes({"IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS}[gate_storage], width),
+        matrix_bytes=slots * inner * ggml_row_bytes(gate_type, width),
         down_matrix_bytes=slots * width * ggml_row_bytes(GGML_TYPE_NVFP4, inner),
         work_elements=p["W"], scale_elements=slots,
     )

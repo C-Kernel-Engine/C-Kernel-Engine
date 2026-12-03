@@ -225,7 +225,7 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     )
 
     packed_types = {"Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0, "Q5_K": GGML_TYPE_Q5_K, "Q6_K": GGML_TYPE_Q6_K,
-                    "IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS, "IQ4_NL": GGML_TYPE_IQ4_NL,
+                    "IQ2_S": GGML_TYPE_IQ2_S, "IQ3_XXS": GGML_TYPE_IQ3_XXS, "IQ2_XS": GGML_TYPE_IQ2_XS, "IQ4_NL": GGML_TYPE_IQ4_NL,
                     "NVFP4": GGML_TYPE_NVFP4, "Q8_0": GGML_TYPE_Q8_0}
     if weights.keys() != declarations.keys():
         raise ValueError("weight declarations and payloads disagree")
