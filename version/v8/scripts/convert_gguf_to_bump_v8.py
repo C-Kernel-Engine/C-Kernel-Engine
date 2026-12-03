@@ -2431,6 +2431,18 @@ GGML_TYPE_IQ1_S = 19
 GGML_TYPE_IQ4_NL = 20
 GGML_TYPE_IQ3_S = 21
 GGML_TYPE_IQ2_S = 22
+GGML_TYPE_NVFP4 = 40
+
+# Directory geometry is not a claim that the converter can execute each type.
+_GGUF_LOW_BIT_BLOCKS = {
+    GGML_TYPE_Q3_K: (256, 110),
+    GGML_TYPE_IQ2_XXS: (256, 66),
+    GGML_TYPE_IQ2_XS: (256, 74),
+    GGML_TYPE_IQ2_S: (256, 82),
+    GGML_TYPE_IQ3_XXS: (256, 98),
+    GGML_TYPE_IQ3_S: (256, 110),
+    GGML_TYPE_NVFP4: (64, 36),
+}
 
 VISION_GGUF_WEIGHT_TYPES = (
     GGML_TYPE_Q4_0,
@@ -2470,6 +2482,7 @@ def ggml_type_name(t: int) -> str:
         GGML_TYPE_IQ4_NL: "IQ4_NL",
         GGML_TYPE_IQ3_S: "IQ3_S",
         GGML_TYPE_IQ2_S: "IQ2_S",
+        GGML_TYPE_NVFP4: "NVFP4",
     }.get(t, f"UNKNOWN({t})")
 
 
@@ -2530,6 +2543,11 @@ def ck_dtype_name(dt: int) -> str:
 
 
 def ggml_row_bytes(ggml_type: int, ne0: int) -> int:
+    if ggml_type in _GGUF_LOW_BIT_BLOCKS:
+        block, size = _GGUF_LOW_BIT_BLOCKS[ggml_type]
+        if ne0 <= 0 or ne0 % block:
+            raise GGUFError(f"{ggml_type_name(ggml_type)} requires a positive multiple of {block} (got ne0={ne0})")
+        return ne0 // block * size
     if ggml_type == GGML_TYPE_F32:
         return ne0 * 4
     if ggml_type == GGML_TYPE_F16:
