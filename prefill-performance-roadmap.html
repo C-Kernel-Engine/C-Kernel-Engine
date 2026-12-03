@@ -1294,6 +1294,22 @@ make profile-v8-prefill-perf-stat</code></pre>
     full-model, and matched llama.cpp end-to-end measurements remain open.
   </p>
 
+  <h2>Exact Q5_0 Projection Tiles</h2>
+  <p>
+    The existing two- and four-token Q5_0 prefill tiles unpack weight blocks in
+    256-bit registers. Their dot products retain four integer products per FP32
+    lane, the original block accumulation order, and the existing bias and tail
+    behavior. Builds with VNNI use its byte dot instruction. AVX2 builds use
+    pairwise multiply-adds for the same integer reduction.
+  </p>
+  <p>
+    On the pinned Ryzen Nemotron Nano 9B v2 Q4_K_M bundle, the three 1,024-token
+    pairs reduced median generated-C prefill from 18.54 s to 15.26 s. A separate
+    trace timed 64 raw Q5 projections at 11.10 s before the change and 6.79 s
+    after it. These are resident, same-runtime comparisons with full logits and
+    declared sequence state held byte-identical.
+  </p>
+
   <h2>Measurement Contract</h2>
   <p>
     Use the safe perf lane for routine iteration:
