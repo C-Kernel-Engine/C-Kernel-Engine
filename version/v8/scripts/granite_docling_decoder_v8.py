@@ -110,15 +110,32 @@ def granite_docling_text_block_circuit(
 def granite_docling_text_logits_circuit(
     rows, width=1024, heads=16, kv_heads=4, inner=2048, *,
     layers=28, vocab=133800, past_rows=0, visual_start=0, visual_rows=0,
-    token_input=False,
+    token_input=False, visual_spans=(),
 ):
     """Generate last-position logits from unscaled embeddings and optional packed taps."""
     graph = granite_docling_text_block_circuit(rows, width, heads, kv_heads, inner, past_rows=past_rows)
     if (any(type(n) is not int for n in (layers, vocab, visual_start, visual_rows))
             or not 1 <= layers <= 28 or not 1 <= vocab <= 133800
             or visual_start < 0 or visual_rows < 0 or visual_start + visual_rows > rows
-            or (not visual_rows and visual_start) or (visual_rows and (past_rows or layers < 3))):
+            or (not visual_rows and visual_start)
+            or (visual_spans and (visual_rows or visual_start))):
         raise ValueError("unsupported Docling text stack geometry")
+    spans = tuple(visual_spans)
+    if visual_rows:
+        spans = ((visual_start, visual_rows),)
+    end = 0
+    for span in spans:
+        if not isinstance(span, (list, tuple)) or len(span) != 2:
+            raise ValueError("Docling visual spans must be (start, count) pairs")
+        start, count = span
+        if type(start) is not int or type(count) is not int or start < end or count < 1 or start + count > rows:
+            raise ValueError("Docling visual spans must be nonempty, ordered and disjoint")
+        end = start + count
+    if spans and (past_rows or layers < 3):
+        raise ValueError("Docling visual spans require at least three prefill layers")
+    visual_rows = sum(count for _, count in spans)
+    if len(spans) == 1:
+        visual_start = spans[0][0]
     name = "granite_docling_cached_logits" if past_rows else "granite_docling_prefill_logits"
     graph["name"] = name
     graph["native_entry"]["function"] = "ck_" + name
@@ -139,10 +156,10 @@ def granite_docling_text_logits_circuit(
                        kernel="scale_scalar_f32_bf16_checked"))
         return name
 
-    def slice_rows(name, src, start, count):
+    def slice_rows(name, src, start, count, source_rows=rows):
         ops.append(_op("slice_bf16_checked", name, {"input": src}, {"out": slot(name, count)},
-                       {"S": rows * width, "N": count * width},
-                       {"input_elements": rows * width, "offset": start * width, "elements": count * width}))
+                       {"S": source_rows * width, "N": count * width},
+                       {"input_elements": source_rows * width, "offset": start * width, "elements": count * width}))
         return name
 
     def concat(name, left, right, left_rows, right_rows):
@@ -156,7 +173,12 @@ def granite_docling_text_logits_circuit(
     def inject(layer, source):
         tag = f"inject_{layer}__"
         tap = "external:" + slot(f"deepstack_{layer}", visual_rows)
-        image = slice_rows(tag + "image", source, visual_start, visual_rows)
+        if len(spans) == 1:
+            image = slice_rows(tag + "image", source, visual_start, visual_rows)
+        else:
+            strips = [(slice_rows(f"{tag}image_{i}", source, start, count), count)
+                      for i, (start, count) in enumerate(spans)]
+            image = join_rows(tag + "image_", strips)
         total = visual_rows * width
         combined = slot(tag + "added", visual_rows)
         ops.append(_op("add_bf16_checked", combined, {"left": image, "right": tap}, {"out": combined},
@@ -164,6 +186,19 @@ def granite_docling_text_logits_circuit(
         return splice(tag, source, combined)
 
     def splice(tag, source, combined):
+        if len(spans) > 1:
+            strips = []
+            written = packed_offset = 0
+            for i, (start, count) in enumerate(spans):
+                if start > written:
+                    gap = start - written
+                    strips.append((slice_rows(f"{tag}text_{i}", source, written, gap), gap))
+                tile = slice_rows(f"{tag}tile_{i}", combined, packed_offset, count, visual_rows)
+                strips.append((tile, count))
+                written, packed_offset = start + count, packed_offset + count
+            if written < rows:
+                strips.append((slice_rows(tag + "tail", source, written, rows - written), rows - written))
+            return join_rows(tag + "page_", strips)
         # Single contiguous image span; text rows pass through unchanged.
         if visual_start:
             before = slice_rows(tag + "before", source, 0, visual_start)
@@ -173,6 +208,19 @@ def granite_docling_text_logits_circuit(
             after = slice_rows(tag + "after", source, end, rows - end)
             combined = concat(tag + "joined", combined, after, end, rows - end)
         return combined
+
+    def join_rows(tag, strips):
+        # Pairwise concatenation avoids recopying the full prefix for each tile.
+        level = 0
+        while len(strips) > 1:
+            joined = []
+            for i in range(0, len(strips) - 1, 2):
+                (a, na), (b, nb) = strips[i:i + 2]
+                joined.append((concat(f"{tag}{level}_{i}", a, b, na, nb), na + nb))
+            if len(strips) % 2:
+                joined.append(strips[-1])
+            strips, level = joined, level + 1
+        return strips[0][0]
 
     embeddings = "external:hidden"
     if token_input:
