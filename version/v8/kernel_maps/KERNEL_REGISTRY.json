@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 687,
+      "total": 688,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -324,6 +324,7 @@
         "spatial_im2rows_bf16_checked": 1,
         "spatial_merge": 3,
         "spatial_window_layout_bf16_checked": 1,
+        "spatial_window_layout_f32_checked": 1,
         "speculative_commit_or_reject": 1,
         "speculative_verify_greedy": 1,
         "split_q_gate": 1,
@@ -139688,6 +139689,160 @@
       "notes": "unpack=0 maps [H,W,heads,channels] to [windows_y,windows_x,heads,window_h,window_w,channels], with bottom/right padding set to positive zero. unpack=1 inverts the layout and drops padded positions. BF16 storage bits are preserved. Invalid capacities, geometry or overlap reject before writes.",
       "name": "spatial_window_layout_bf16_checked",
       "_source_file": "spatial_window_layout_bf16_checked.json"
+    },
+    {
+      "id": "spatial_window_layout_f32_checked",
+      "op": "spatial_window_layout_f32_checked",
+      "operation_interface": "vision.spatial_window_layout.fp32.checked.v1",
+      "variant": "exact_raster_to_window_head_major_or_inverse",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "IR",
+            "IC"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OR",
+            "OC"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "IR",
+        "IC",
+        "OR",
+        "OC"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_spatial_window_layout_f32_checked",
+        "sources": [
+          "src/kernels/spatial_window_layout_checked.c"
+        ],
+        "c_declaration": "int ck_spatial_window_layout_f32_checked(const float *input, float *output, size_t input_elements, size_t output_elements, size_t height, size_t width, size_t window_h, size_t window_w, size_t heads, size_t channels, size_t unpack);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "height",
+            "source": "runtime:height",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window_h",
+            "source": "runtime:window_h",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window_w",
+            "source": "runtime:window_w",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "unpack",
+            "source": "runtime:unpack",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_smolvla_action_expert.py"
+        ]
+      },
+      "notes": "unpack=0 maps [H,W,heads,channels] to [windows_y,windows_x,heads,window_h,window_w,channels], with bottom/right padding set to positive zero. unpack=1 inverts the layout and drops padded positions. FP32 storage bits are preserved. Invalid capacities, geometry or overlap reject before writes.",
+      "name": "spatial_window_layout_f32_checked",
+      "_source_file": "spatial_window_layout_f32_checked.json"
     },
     {
       "id": "speculative_commit_one_i32",
