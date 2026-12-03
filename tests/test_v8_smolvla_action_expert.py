@@ -10,6 +10,7 @@ import pytest
 
 from tests.test_v8_smolvla_action_ingress import load_released_weights
 from version.v8.scripts.build_smolvla_action_expert_v8 import EXPERT, build_circuit
+from version.v8.scripts.build_smolvla_visual_policy_v8 import MODEL, build_circuit as build_visual
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
@@ -72,31 +73,39 @@ def reference(torch, weights, geometry, cache, positions, noise, times, dt, visi
     return x
 
 
-@pytest.mark.parametrize("fixture", ["synthetic", "released", "recorded", "connected"])
+@pytest.mark.parametrize("fixture", ["synthetic", "released", "recorded", "connected", "visual"])
 def test_generated_smolvla_action_expert(tmp_path, fixture):
     torch = pytest.importorskip("torch")
     released = fixture != "synthetic"
     if released and not os.environ.get("CK_SMOLVLA_BASE_WEIGHTS"):
         pytest.skip("pinned SmolVLA weights are required")
-    connected = fixture == "connected"
-    capture = os.environ.get("CK_SMOLVLA_EMBEDDING_CAPTURE" if connected else "CK_SMOLVLA_PREFIX_CAPTURE")
-    if fixture in ("recorded", "connected") and not capture:
+    visual = fixture == "visual"
+    connected = visual or fixture == "connected"
+    capture = os.environ.get({
+        "visual": "CK_SMOLVLA_VISUAL_CAPTURE", "connected": "CK_SMOLVLA_EMBEDDING_CAPTURE",
+        "recorded": "CK_SMOLVLA_PREFIX_CAPTURE",
+    }.get(fixture, "CK_SMOLVLA_PREFIX_CAPTURE"))
+    if fixture in ("recorded", "connected", "visual") and not capture:
         pytest.skip("recorded publisher prefix capture is required")
     geometry = dict(rows=50, action_width=32, width=720, heads=15, kv_heads=5,
                     dim=64, inner=2048, depth=16, steps=10) if released else dict(
         rows=5, action_width=4, width=18, heads=4, kv_heads=2, dim=6, inner=27, depth=4, steps=3)
     memory, visible = (24, 21) if released else (8, 6)
     recorded = None
-    if fixture in ("recorded", "connected"):
-        expected_hash = ("c1ba17df220c07a0492eeb9e6248785005730ff6f2b25762274daced181388c9" if connected else
-                         "4c231f17da239983748d5f340ebe87224a0321528f114242077a590f672b9038")
+    if fixture in ("recorded", "connected", "visual"):
+        expected_hash = {
+            "visual": "c1669f1294229cd312a3563f2fd14f7baa96966af7700748dd3133737bcbb0e1",
+            "connected": "c1ba17df220c07a0492eeb9e6248785005730ff6f2b25762274daced181388c9",
+            "recorded": "4c231f17da239983748d5f340ebe87224a0321528f114242077a590f672b9038",
+        }[fixture]
         with Path(capture).open("rb") as source:
             assert hashlib.file_digest(source, "sha256").hexdigest() == expected_hash
         with np.load(capture, allow_pickle=False) as packet:
             recorded = {key: packet[key] for key in packet.files}
         mask = recorded["mask"]
         memory, visible = len(mask), int(mask.sum())
-    graph, config, schema = build_circuit(memory, prefix_width=960 if connected else None, **geometry)
+    graph, config, schema = (build_visual() if visual else
+                             build_circuit(memory, prefix_width=960 if connected else None, **geometry))
     rng = torch.Generator().manual_seed(271)
     if released:
         weights = {name: w.float() for name, w in load_released_weights(
@@ -106,6 +115,9 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
         for name, value in weights.items():
             if name.endswith(("layernorm.weight", ".norm.weight")):
                 value.add_(1)
+    if visual:
+        patch = MODEL + ".vision_model.embeddings.patch_embedding.weight"
+        weights[patch] = weights[patch].permute(0, 2, 3, 1).reshape(768, -1)
     periods = 0.004 * (4.0 / 0.004) ** torch.linspace(0.0, 1.0, geometry["width"] // 2)
     weights["time.frequencies"] = 2 * torch.pi / periods
     rows, dim, kv_heads, steps = (geometry[k] for k in ("rows", "dim", "kv_heads", "steps"))
@@ -121,6 +133,8 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
     dt = -1 / steps
     output = f"step_{steps - 1}.next_action"
     retain = [output]
+    if visual:
+        retain.append("prefix_embedding")
     if connected:
         retain.extend(f"prefix_{layer}.{kind}" for layer in range(geometry["depth"]) for kind in ("key", "value"))
     run, arena, view, _ = compile_checked_weight_graph(
@@ -128,7 +142,15 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
         source_config=config, preserve_activations=retain,
     )
     if connected:
-        view("prefix_embedding")[:] = recorded["embedding"]
+        if visual:
+            for camera in ("camera_0.pixels", "camera_1.pixels"):
+                view(camera)[:] = recorded[camera]
+            view("vision.position_ids", np.int32)[:] = np.arange(1024)
+            view("language_ids", np.int32)[:] = recorded["token_ids"]
+            view("state")[:] = recorded["state"]
+            view("embedding_gain")[:] = 960 ** 0.5
+        else:
+            view("prefix_embedding")[:] = recorded["embedding"]
         # Masked query rows are never read by visible rows. Give them one key
         # so checked attention can execute them without an empty softmax.
         ranges = view("prefix_ranges", np.int32)
@@ -182,6 +204,12 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
            "torch_seconds": oracle_time if recorded is None else None,
            "max_abs": float(np.abs(result - expected).max())})
     np.testing.assert_allclose(result, expected, atol=3e-4, rtol=3e-4)
+    if visual:
+        # Check image features in the connector's units before the prefix gain.
+        gain = 960 ** 0.5
+        actual_prefix, reference_prefix = view("prefix_embedding"), recorded["embedding"]
+        np.testing.assert_allclose(actual_prefix[:128] / gain, reference_prefix[:128] / gain, atol=5e-5, rtol=3e-4)
+        np.testing.assert_allclose(actual_prefix[128:], reference_prefix[128:], atol=1e-4, rtol=3e-4)
     if not released:
         view("cross_ranges", np.int32)[0] = [0, memory + 1, memory + 1, memory + 1]
         assert run(arena, len(arena)) != 0
