@@ -78,18 +78,12 @@ def checkpoint_weights(root,route):
     return result
 
 
-@pytest.mark.parametrize("route,factor",[("coarse",4),("fine",2)])
-def test_released_connector_and_deepstack_mergers(tmp_path,route,factor):
-    root = os.environ.get("CK_GRANITE_DOCLING_FULL_CONNECTOR_ASSETS")
-    if not root:
-        pytest.skip("optional full Granite Docling connector weights not configured")
-    torch = pytest.importorskip("torch")
+def connector_reference(torch, root, route):
     import torch.nn.functional as F
 
-    weights = checkpoint_weights(Path(root),route)
+    factor = 4 if route == "coarse" else 2
+    weights = checkpoint_weights(Path(root), route)
     params = {name: torch.from_numpy(v).view(torch.bfloat16) for name,v in weights.items()}
-    g = torch.Generator().manual_seed(1397)
-    inputs = [(torch.randn(1024,768,generator=g)*0.25).bfloat16() for _ in range(4)]
     n, packed = 32 // factor, 768*factor**2
 
     def pack(x):
@@ -116,17 +110,33 @@ def test_released_connector_and_deepstack_mergers(tmp_path,route,factor):
     oracle_pos = torch.cat((sx.sin(),sx.cos(),sy.sin(),sy.cos()),dim=1).float().bfloat16()
     np.testing.assert_array_equal(weights[fixed_name],oracle_pos.view(torch.uint16).numpy())
 
-    expected = {}
-    with torch.inference_mode():
+    def evaluate(inputs):
+        expected = {}
         projected = proj(pack(norm(inputs[0],"ln_in")),route+".projection") + oracle_pos
         expected["prefix"] = norm(proj(F.gelu(norm(projected,"ln_mid")),"mlp_fc2"),"ln_out")
         for i,src in enumerate(inputs[1:]):
             stem = f"{route}.deepstack_mergers.{i}."
-            expected[f"deepstack_{i}"] = proj(F.gelu(proj(norm(pack(src),stem+"layer_norm"),stem+"linear_1")),
+            expected[f"deepstack_{i}"] = proj(F.gelu(proj(norm(pack(src.contiguous()),stem+"layer_norm"),stem+"linear_1")),
                                               stem+"linear_2")
+        return expected
+
     for name,v in list(weights.items()):
         if any(part in name for part in (".ln_in.",".ln_mid.",".ln_out.",".layer_norm.")):
             weights[name] = fp32(v)
+    return weights,evaluate
+
+
+@pytest.mark.parametrize("route",["coarse","fine"])
+def test_released_connector_and_deepstack_mergers(tmp_path,route):
+    root = os.environ.get("CK_GRANITE_DOCLING_FULL_CONNECTOR_ASSETS")
+    if not root:
+        pytest.skip("optional full Granite Docling connector weights not configured")
+    torch = pytest.importorskip("torch")
+    weights,evaluate = connector_reference(torch,root,route)
+    g = torch.Generator().manual_seed(1397)
+    inputs = [(torch.randn(1024,768,generator=g)*0.25).bfloat16() for _ in range(4)]
+    with torch.inference_mode():
+        expected = evaluate(inputs)
     fn,arena,view,_ = build(tmp_path,route,(32,32,768,1024),weights)
     for name,src in zip(("encoder_final","tap_0","tap_1","tap_2"),inputs):
         view(name,np.uint16)[:] = src.view(torch.uint16).numpy()

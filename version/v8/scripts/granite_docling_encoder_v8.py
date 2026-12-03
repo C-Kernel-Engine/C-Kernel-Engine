@@ -159,3 +159,34 @@ def granite_docling_image_encoder_circuit(tile=512, patch=16, width=768, heads=1
     patch_ops = ingress["block_types"]["tile"]["body"]["ops"]
     graph["block_types"]["block"]["body"]["ops"] = patch_ops + encoder_ops
     return graph, dtypes
+
+
+def granite_docling_image_prefix_circuit(route, tile=512, patch=16, width=768, heads=12,
+                                       inner=3072, text_width=1024):
+    """Bind one prepared tile's encoder outputs to an explicitly resolved connector."""
+    from version.v8.scripts.granite_docling_connector_v8 import granite_docling_connector_circuit
+
+    graph,dtypes = granite_docling_image_encoder_circuit(tile,patch,width,heads,inner)
+    grid = tile // patch
+    connector, connector_dtypes = granite_docling_connector_circuit(route,grid,grid,width,text_width)
+    graph["name"] = f"granite_docling_{route}_image_prefix"
+    graph["native_entry"]["function"] = f"ck_granite_docling_{route}_image_prefix"
+    sources = {"encoder_final": "final", **{f"tap_{i}": f"layer_{layer}__output"
+                                           for i,layer in enumerate((3,7,10))}}
+    scope = "bridge__"
+    for name,shape in connector["activation_buffers"].items():
+        if name in sources:
+            continue
+        key = scope+name
+        graph["activation_buffers"][key] = shape
+        graph["activation_bindings"][key] = key
+        dtypes[key] = connector_dtypes[name]
+    body = graph["block_types"]["block"]["body"]
+    for op in connector["block_types"]["tile"]["body"]["ops"]:
+        slots = op["graph_slots"]
+        body["ops"].append({**op,"id": scope+op["id"],"graph_slots": {
+            "inputs": {port: sources[src.removeprefix("external:")] if src.startswith("external:") else scope+src
+                       for port,src in slots["inputs"].items()},
+            "outputs": {port: scope+dst for port,dst in slots["outputs"].items()},
+        }})
+    return graph,dtypes

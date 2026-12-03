@@ -11,10 +11,11 @@ import pytest
 
 from tests.test_v8_granite_docling_encoder import build as build_block, weight_shapes
 from tests.test_v8_granite_docling_embeddings import ingress_payload, prepared_receipt_tile
+from tests.test_v8_granite_docling_full_connector import build as build_connector, connector_reference
 from tests.test_v8_unlimited_ocr_clip import bits,fp32
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.granite_docling_encoder_v8 import (
-    granite_docling_image_encoder_circuit, granite_docling_vision_stack_circuit,
+    granite_docling_image_encoder_circuit, granite_docling_image_prefix_circuit, granite_docling_vision_stack_circuit,
 )
 
 
@@ -22,14 +23,17 @@ VISION = "model.vision_model."
 TAPS = (3,7,10)
 
 
-def build(folder, geometry, weights, tile_patch=None):
+def build(folder, geometry, weights, tile_patch=None, route=None):
     rows,width,heads,inner = geometry
-    if tile_patch is None:
+    if route is not None:
+        graph,dtypes = granite_docling_image_prefix_circuit(route,*tile_patch,width,heads,inner)
+    elif tile_patch is None:
         graph,dtypes = granite_docling_vision_stack_circuit(*geometry)
     else:
         graph,dtypes = granite_docling_image_encoder_circuit(*tile_patch,width,heads,inner)
         assert graph["activation_buffers"]["positioned"]["shape"] == [rows,width]
-    arrays = {name: fp32(v) if "layer_norm" in name or "post_layernorm" in name else v
+    arrays = {name: fp32(v) if v.dtype == np.uint16 and (
+                  "layer_norm" in name or "post_layernorm" in name) else v
               for name,v in weights.items()}
     return compile_checked_weight_graph(
         folder,graph,arrays,{name: (list(v.shape),"F32" if v.dtype == np.float32 else "BF16")
@@ -75,8 +79,8 @@ def encoder_payload(root):
     return tensors
 
 
-@pytest.mark.parametrize("image", [False,True], ids=["seeded-features","receipt-tile"])
-def test_released_vision_stack_retains_deepstack_taps(tmp_path,image):
+@pytest.mark.parametrize("kind", ["seeded-features","receipt-tile","receipt-coarse"])
+def test_released_vision_stack_retains_deepstack_taps(tmp_path,kind):
     root = os.environ.get("CK_GRANITE_DOCLING_ENCODER_ASSETS")
     if not root:
         pytest.skip("optional full Granite Docling vision weights not configured")
@@ -85,13 +89,18 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path,image):
     from torch.nn.attention import SDPBackend,sdpa_kernel
 
     weights = encoder_payload(Path(root))
+    image = kind != "seeded-features"
+    route = "coarse" if kind == "receipt-coarse" else None
     pixels = prepared_receipt_tile(torch) if image else None
     if image:
         bias,weight,position = ingress_payload(root)
         weights.update({VISION+"embeddings.patch_embedding.bias": bias,
                         VISION+"embeddings.patch_embedding.weight": weight,
                         VISION+"embeddings.position_embedding.weight": position})
-    fn,arena,view,_ = build(tmp_path,(1024,768,12,3072),weights,(512,16) if image else None)
+    if route is not None:
+        connector_weights,connector_oracle = connector_reference(torch,root,route)
+        weights.update(connector_weights)
+    fn,arena,view,_ = build(tmp_path,(1024,768,12,3072),weights,(512,16) if image else None,route)
     params = {name: torch.from_numpy(v).view(torch.bfloat16) for name,v in weights.items()}
 
     def norm(src, name):
@@ -131,6 +140,9 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path,image):
             hidden = reference_block(hidden,layer)["output"]
             reference["output" if layer == 0 else f"layer_{layer}__output"] = hidden
         reference["final"] = norm(hidden,VISION+"post_layernorm")
+        if route is not None:
+            connector_inputs = [reference["final"],*[reference[f"layer_{i}__output"] for i in TAPS]]
+            connected = connector_oracle(connector_inputs)
     elapsed_torch = perf_counter()-start
 
     if image:
@@ -154,6 +166,22 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path,image):
             errors.append((name,maximum,rmse))
         if name != "final" and first is None and (maximum > 0.5 or rmse > 0.03):
             first = index
+    if route is not None:
+        connector_errors = []
+        for name,result in connected.items():
+            peak,rms = statistics(view("bridge__"+name,np.uint16),result)
+            print(f"connected {route} {name}: max_abs={peak:.9g}, rmse={rms:.9g}")
+            connector_errors.append((name,peak,rms))
+        if any(peak > 0.25 or rms > 0.015 for _,peak,rms in connector_errors):
+            folder = tmp_path/"connector-same-input"
+            folder.mkdir()
+            run,buf,ports,_ = build_connector(folder,route,(32,32,768,1024),connector_weights)
+            for name,source in zip(("encoder_final","tap_0","tap_1","tap_2"),connector_inputs):
+                ports(name,np.uint16)[:] = source.view(torch.uint16).numpy()
+            assert run(buf,len(buf)) == 0
+            for name,result in connected.items():
+                peak,rms = statistics(ports(name,np.uint16),result)
+                print(f"connector on exact reference inputs {name}: max_abs={peak:.9g}, rmse={rms:.9g}")
     if first is not None:
         names = list(reference)
         folder = tmp_path/"same-input"
@@ -176,4 +204,9 @@ def test_released_vision_stack_retains_deepstack_taps(tmp_path,image):
             print(f"layer {first} {name}: max={delta[where]:.9g}, "
                   f"rmse={np.sqrt(np.mean(delta**2)):.9g}, index={where}, "
                   f"CKE={native[where]:.9g}, ref={expected[where]:.9g}")
-    assert all(peak <= 0.5 and rmse <= 0.03 for _,peak,rmse in errors), errors
+    failures = [("encoder", name,peak,rmse) for name,peak,rmse in errors
+                if peak > 0.5 or rmse > 0.03 or not np.isfinite(peak)]
+    if route is not None:
+        failures.extend(("connector",name,peak,rmse) for name,peak,rmse in connector_errors
+                        if peak > 0.25 or rmse > 0.015 or not np.isfinite(peak))
+    assert not failures, failures
