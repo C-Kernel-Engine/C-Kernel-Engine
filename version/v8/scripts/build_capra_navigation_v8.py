@@ -33,6 +33,13 @@ def build_vision(stage, frame, vision, size):
         source.convert("RGB").resize((size, size), Image.Resampling.BILINEAR).save(resized)
     manifest = json.loads(manifest_path.read_text())
     config = manifest["config"]
+    # The generated decoder already needs the pinned oneDNN backend. Reuse
+    # those projection providers while keeping the portable vision RoPE and
+    # attention policies selected by the native profile.
+    config.update(
+        vision_patch_projection_reduction_policy="pytorch_onednn_conv3d_exact",
+        vision_projection_reduction_policy="pytorch_onednn_brgemm_exact",
+    )
     _apply_encoder_geometry(manifest, config, _qwen3vl_geometry_overrides(config, resized))
     manifest_path.write_text(json.dumps(manifest))
     config_path.write_text(json.dumps(config))

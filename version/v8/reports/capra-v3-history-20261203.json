@@ -733,5 +733,409 @@
   "closed_loop": {
     "verdict": "NOT_TESTED",
     "required": "Simulator depth, scene assets and navmesh so model actions determine the next rendered observation."
+  },
+  "stage_performance": {
+    "method": "Four threads, one 512x512 frame. CKE encoder timing includes encoder initialization and copying. PyTorch vision uses forward hooks. CKE decoder timings exclude weight initialization.",
+    "native_vision_profile": [
+      {
+        "cke": {
+          "encoder_seconds": 2.1651450572535396,
+          "decoder_prefill_seconds": 2.278866403270513,
+          "decoder_continuation_seconds": 2.5769881987944245,
+          "torch_generate_seconds": 4.4550888212397695
+        },
+        "torch_stages": {
+          "vision_seconds": 0.6500976271927357,
+          "non_vision_prefill_seconds": 1.5460078190080822,
+          "continuation_seconds": 2.2589833750389516,
+          "generate_seconds": 4.4550888212397695
+        },
+        "exact_generation": true
+      },
+      {
+        "cke": {
+          "encoder_seconds": 2.1543623567558825,
+          "decoder_prefill_seconds": 2.259056753013283,
+          "decoder_continuation_seconds": 2.5821572933346033,
+          "torch_generate_seconds": 4.488249391783029
+        },
+        "torch_stages": {
+          "vision_seconds": 0.6623821896500885,
+          "non_vision_prefill_seconds": 1.5569424130953848,
+          "continuation_seconds": 2.2689247890375555,
+          "generate_seconds": 4.488249391783029
+        },
+        "exact_generation": true
+      },
+      {
+        "cke": {
+          "encoder_seconds": 2.1417992026545107,
+          "decoder_prefill_seconds": 2.2608271101489663,
+          "decoder_continuation_seconds": 2.571251562330872,
+          "torch_generate_seconds": 4.495221563149244
+        },
+        "torch_stages": {
+          "vision_seconds": 0.6652537090703845,
+          "non_vision_prefill_seconds": 1.5584835102781653,
+          "continuation_seconds": 2.2714843438006938,
+          "generate_seconds": 4.495221563149244
+        },
+        "exact_generation": true
+      }
+    ],
+    "unchanged_build_threading_trials": [
+      {
+        "mkl_runtime": "GNU",
+        "run": 0,
+        "exact_generation": true,
+        "timings": {
+          "encoder_seconds": 2.086678994819522,
+          "decoder_prefill_seconds": 2.249979599379003,
+          "decoder_continuation_seconds": 2.5766412992961705,
+          "torch_generate_seconds": 4.464388302061707
+        }
+      },
+      {
+        "mkl_runtime": "SEQUENTIAL",
+        "run": 1,
+        "exact_generation": true,
+        "timings": {
+          "encoder_seconds": 2.153536630794406,
+          "decoder_prefill_seconds": 2.7015326796099544,
+          "decoder_continuation_seconds": 2.6094277380034328,
+          "torch_generate_seconds": 4.478540464304388
+        }
+      },
+      {
+        "mkl_runtime": "SEQUENTIAL",
+        "run": 2,
+        "exact_generation": true,
+        "timings": {
+          "encoder_seconds": 2.168350521940738,
+          "decoder_prefill_seconds": 2.6743656168691814,
+          "decoder_continuation_seconds": 2.6273754104040563,
+          "torch_generate_seconds": 4.468545570038259
+        }
+      },
+      {
+        "mkl_runtime": "GNU",
+        "run": 3,
+        "exact_generation": true,
+        "timings": {
+          "encoder_seconds": 2.1613438557833433,
+          "decoder_prefill_seconds": 2.2569390856660903,
+          "decoder_continuation_seconds": 2.567667747847736,
+          "torch_generate_seconds": 4.472670337185264
+        }
+      }
+    ],
+    "onednn_vision_projections": {
+      "patch_projection": "patch_projection_image_bf16_pytorch_onednn_conv3d_storage",
+      "projection": "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage",
+      "method": "Change only the vision projection policies. Use the same generated decoder and the same engine libraries for the replay.",
+      "cases": [
+        {
+          "frame": "00032.png",
+          "history": [],
+          "timings": {
+            "encoder_seconds": 1.9306924128904939,
+            "decoder_prefill_seconds": 2.2680772822350264,
+            "decoder_continuation_seconds": 2.586400322150439,
+            "torch_generate_seconds": 4.471506507135928
+          },
+          "prefill_pass": true,
+          "prefill_max_abs": 0.125,
+          "exact_generation": true,
+          "output": {
+            "text": "499 673 -15",
+            "tokens": [
+              19,
+              24,
+              24,
+              220,
+              21,
+              22,
+              18,
+              481,
+              16,
+              20
+            ],
+            "stop_token": 151645,
+            "action": {
+              "kind": "waypoint",
+              "u": 359,
+              "v": 431,
+              "yaw_left_degrees": -15
+            }
+          }
+        },
+        {
+          "frame": "00092.png",
+          "history": [],
+          "timings": {
+            "encoder_seconds": 1.9561220607720315,
+            "decoder_prefill_seconds": 2.2540122540667653,
+            "decoder_continuation_seconds": 2.5650691501796246,
+            "torch_generate_seconds": 4.479141960386187
+          },
+          "prefill_pass": true,
+          "prefill_max_abs": 0.125,
+          "exact_generation": true,
+          "output": {
+            "text": "593 630 -15",
+            "tokens": [
+              20,
+              24,
+              18,
+              220,
+              21,
+              18,
+              15,
+              481,
+              16,
+              20
+            ],
+            "stop_token": 151645,
+            "action": {
+              "kind": "waypoint",
+              "u": 427,
+              "v": 403,
+              "yaw_left_degrees": -15
+            }
+          }
+        },
+        {
+          "frame": "00137.png",
+          "history": [],
+          "timings": {
+            "encoder_seconds": 1.940327804069966,
+            "decoder_prefill_seconds": 2.266513202339411,
+            "decoder_continuation_seconds": 2.595914484001696,
+            "torch_generate_seconds": 4.474863956682384
+          },
+          "prefill_pass": true,
+          "prefill_max_abs": 0.125,
+          "exact_generation": true,
+          "output": {
+            "text": "593 630 -15",
+            "tokens": [
+              20,
+              24,
+              18,
+              220,
+              21,
+              18,
+              15,
+              481,
+              16,
+              20
+            ],
+            "stop_token": 151645,
+            "action": {
+              "kind": "waypoint",
+              "u": 427,
+              "v": 403,
+              "yaw_left_degrees": -15
+            }
+          }
+        },
+        {
+          "frame": "00092.png",
+          "history": [
+            {
+              "frame": "00032.png",
+              "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+            }
+          ],
+          "timings": {
+            "encoder_seconds": 2.4594166106544435,
+            "decoder_prefill_seconds": 2.8876296980306506,
+            "decoder_continuation_seconds": 2.582156421151012,
+            "torch_generate_seconds": 5.0123786008916795
+          },
+          "prefill_pass": true,
+          "prefill_max_abs": 0.125,
+          "exact_generation": true,
+          "output": {
+            "text": "593 630 -15",
+            "tokens": [
+              20,
+              24,
+              18,
+              220,
+              21,
+              18,
+              15,
+              481,
+              16,
+              20
+            ],
+            "stop_token": 151645,
+            "action": {
+              "kind": "waypoint",
+              "u": 427,
+              "v": 403,
+              "yaw_left_degrees": -15
+            }
+          }
+        },
+        {
+          "frame": "00137.png",
+          "history": [
+            {
+              "frame": "00032.png",
+              "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+            },
+            {
+              "frame": "00092.png",
+              "sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50"
+            }
+          ],
+          "timings": {
+            "encoder_seconds": 3.2454242100939155,
+            "decoder_prefill_seconds": 4.377433889079839,
+            "decoder_continuation_seconds": 2.8272959333844483,
+            "torch_generate_seconds": 5.337901135906577
+          },
+          "prefill_pass": true,
+          "prefill_max_abs": 0.125,
+          "exact_generation": true,
+          "output": {
+            "text": "499 630 0",
+            "tokens": [
+              19,
+              24,
+              24,
+              220,
+              21,
+              18,
+              15,
+              220,
+              15
+            ],
+            "stop_token": 151645,
+            "action": {
+              "kind": "waypoint",
+              "u": 359,
+              "v": 403,
+              "yaw_left_degrees": 0
+            }
+          }
+        },
+        {
+          "frame": "00137.png",
+          "history": [
+            {
+              "frame": "00032.png",
+              "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+            },
+            {
+              "frame": "00047.png",
+              "sha256": "92d5019ffc876ae2880e5f1a0b38ef293b697ffbc21a522d4a55a14aa5020463"
+            },
+            {
+              "frame": "00062.png",
+              "sha256": "cb1967eecbcfde8eb630d3c861b4e996031266d4ba95300983a886bd722589a9"
+            },
+            {
+              "frame": "00077.png",
+              "sha256": "b6ed1be66b0deae5c1912ea03fbebf9247ca1629ae53515959f80299acfb7a32"
+            },
+            {
+              "frame": "00092.png",
+              "sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50"
+            },
+            {
+              "frame": "00107.png",
+              "sha256": "25006389fe29275b0bebac22b5370dedb6e1280b0046e441cf08b583087ee5e5"
+            },
+            {
+              "frame": "00122.png",
+              "sha256": "018442555b5c64005db1f23f068abd2685fea961dc30432bb0d2ecff9faaac97"
+            }
+          ],
+          "timings": {
+            "encoder_seconds": 5.607998884283006,
+            "decoder_prefill_seconds": 6.161933086812496,
+            "decoder_continuation_seconds": 2.633696962147951,
+            "torch_generate_seconds": 7.907930830027908
+          },
+          "prefill_pass": true,
+          "prefill_max_abs": 0.125,
+          "exact_generation": true,
+          "output": {
+            "text": "499 638 0",
+            "tokens": [
+              19,
+              24,
+              24,
+              220,
+              21,
+              18,
+              23,
+              220,
+              15
+            ],
+            "stop_token": 151645,
+            "action": {
+              "kind": "waypoint",
+              "u": 359,
+              "v": 408,
+              "yaw_left_degrees": 0
+            }
+          }
+        }
+      ]
+    },
+    "flash_attention_trial": {
+      "verdict": "UNSUPPORTED",
+      "reason": "The existing exact token-output attention kernel requires AMX-BF16, which this Ryzen host lacks."
+    },
+    "generated_vision_profile": {
+      "frame": "00092.png",
+      "method": "Sum instrumented C wall time across kernel calls on the projection build, with profiling overhead.",
+      "top_operations": [
+        {
+          "kernel": "attention_forward_full_head_major_gqa_sdpa_bf16_storage",
+          "calls": 24,
+          "total_ms": 757.1
+        },
+        {
+          "kernel": "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage",
+          "calls": 104,
+          "total_ms": 731.66
+        },
+        {
+          "kernel": "gelu_pytorch_tanh_bf16_storage",
+          "calls": 24,
+          "total_ms": 355.02
+        },
+        {
+          "kernel": "gelu_erf_bf16_storage",
+          "calls": 4,
+          "total_ms": 80.48
+        },
+        {
+          "kernel": "split_qkv_packed_head_major_forward",
+          "calls": 24,
+          "total_ms": 64.3
+        },
+        {
+          "kernel": "mrope_qk_vision_bf16_storage_parallel_dispatch",
+          "calls": 24,
+          "total_ms": 45.27
+        },
+        {
+          "kernel": "ck_residual_add_token_major_bf16_storage",
+          "calls": 48,
+          "total_ms": 19.43
+        },
+        {
+          "kernel": "layernorm_pytorch_welford_bf16_storage",
+          "calls": 52,
+          "total_ms": 18.99
+        }
+      ]
+    }
   }
 }
