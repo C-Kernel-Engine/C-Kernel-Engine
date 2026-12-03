@@ -20,4 +20,11 @@ static inline int ck_checked_finite(const float *ptr, size_t n) {
     for (size_t i = 0; i < n; ++i) if (!isfinite(ptr[i])) return 0;
     return 1;
 }
+static inline int ck_checked_finite_bulk(const float *ptr, size_t n) {
+    /* An integer reduction lets the compiler vectorize finite checks without
+     * changing floating-point arithmetic or admitting NaNs and infinities. */
+    unsigned invalid = 0;
+    for (size_t i = 0; i < n; ++i) invalid |= !isfinite(ptr[i]);
+    return invalid == 0;
+}
 #endif

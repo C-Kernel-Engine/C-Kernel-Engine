@@ -83,9 +83,17 @@ def capture(data, episodes, tasks, video, output, ffmpeg):
         "observation/joint_position": joints,
         "observation/gripper_position": grip,
     })
+    # The pinned RoboLab joint policy uses raw joints and reverses the
+    # observed gripper convention when building its clean model row.
+    state_path = output / "policy_state.npy"
+    policy_state = np.concatenate((joints, np.float32(1.0) - grip), axis=1)
+    np.save(state_path, policy_state, allow_pickle=False)
     receipt = {
         "dataset": DATASET, "revision": REVISION, "sources": SOURCES,
         **identity, "camera": CAMERA, "prompt": prompt, "observation_sha256": digest(packet),
+        "policy_state_sha256": digest(state_path),
+        "policy_state_contract": "RoboLab joint_pos: raw joints followed by 1 - observed gripper",
+        "policy_state_source": "a3fb34690e157972a9d04244c11b16022c9d6479",
         "decoded_rgb_sha256": hashlib.sha256(pixels).hexdigest(),
         "decoder_version": subprocess.check_output([ffmpeg, "-version"], text=True).splitlines()[0],
     }

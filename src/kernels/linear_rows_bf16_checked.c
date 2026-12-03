@@ -267,12 +267,52 @@ static void project_ordered_tiles(size_t begin, size_t end, void *opaque)
 #ifdef CK_ORDERED_AVX2
 enum { ORDERED_PANEL_N = 16, ORDERED_PANEL_K = 128, ORDERED_PANEL_M = 64 };
 
+/* Vector lanes own distinct outputs. Each output keeps its ascending K chain. */
+static __attribute__((target("avx512f")))
+void project_avx512_panel_rows(const uint16_t *input, size_t k_count, size_t rows, size_t ks,
+                               double packed[][ORDERED_PANEL_N], double sums[][ORDERED_PANEL_N])
+{
+    size_t r = 0;
+    for (; rows - r >= 4; r += 4) {
+        __m512d lo[4], hi[4];
+        for (size_t i = 0; i < 4; ++i) {
+            lo[i] = _mm512_loadu_pd(sums[r + i]);
+            hi[i] = _mm512_loadu_pd(sums[r + i] + 8);
+        }
+        for (size_t k = 0; k < ks; ++k) {
+            const __m512d low_weights = _mm512_loadu_pd(packed[k]);
+            const __m512d high_weights = _mm512_loadu_pd(packed[k] + 8);
+            for (size_t i = 0; i < 4; ++i) {
+                const __m512d x = _mm512_set1_pd(bf16_to_float(input[(r + i) * k_count + k]));
+                lo[i] = _mm512_fmadd_pd(x, low_weights, lo[i]);
+                hi[i] = _mm512_fmadd_pd(x, high_weights, hi[i]);
+            }
+        }
+        for (size_t i = 0; i < 4; ++i) {
+            _mm512_storeu_pd(sums[r + i], lo[i]);
+            _mm512_storeu_pd(sums[r + i] + 8, hi[i]);
+        }
+    }
+    for (; r < rows; ++r) {
+        __m512d lo = _mm512_loadu_pd(sums[r]);
+        __m512d hi = _mm512_loadu_pd(sums[r] + 8);
+        for (size_t k = 0; k < ks; ++k) {
+            const __m512d x = _mm512_set1_pd(bf16_to_float(input[r * k_count + k]));
+            lo = _mm512_fmadd_pd(x, _mm512_loadu_pd(packed[k]), lo);
+            hi = _mm512_fmadd_pd(x, _mm512_loadu_pd(packed[k] + 8), hi);
+        }
+        _mm512_storeu_pd(sums[r], lo);
+        _mm512_storeu_pd(sums[r] + 8, hi);
+    }
+}
+
 static CK_ORDERED_AVX2 int project_avx2_panel(const struct ordered_projection *p, size_t start)
 {
     const size_t k_count = p->input_width;
     const uint16_t *w = p->weight + start*k_count;
     if (!ordered_weights_finite(w, ORDERED_PANEL_N*k_count))
         return 0;
+    const int use_avx512 = __builtin_cpu_supports("avx512f");
     double packed[ORDERED_PANEL_K][ORDERED_PANEL_N];
     double sums[ORDERED_PANEL_M][ORDERED_PANEL_N];
     for (size_t row = 0; row < p->rows; row += ORDERED_PANEL_M) {
@@ -292,6 +332,10 @@ static CK_ORDERED_AVX2 int project_avx2_panel(const struct ordered_projection *p
             for (; k < ks; ++k)
                 for (size_t j = 0; j < ORDERED_PANEL_N; ++j)
                     packed[k][j] = bf16_to_float(w[j*k_count+base+k]);
+            if (use_avx512) {
+                project_avx512_panel_rows(p->input + row * k_count + base, k_count, rows, ks, packed, sums);
+                continue;
+            }
             for (size_t r = 0; r < rows; r += 2) {
                 const int second = r+1 < rows;
                 const uint16_t *x = p->input+(row+r)*k_count+base;

@@ -1,0 +1,266 @@
+{
+  "id": "layernorm_rows_pool_checked_param_epsilon_f32",
+  "op": "layernorm",
+  "operation_interface": "normalization.layernorm.rows.checked.fp32.v1.pool",
+  "variant": "layernorm_rows_pool_checked_param_epsilon_f32",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "C"
+      ],
+      "layout": "row_major_strided",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "C"
+      ],
+      "layout": "feature_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "C"
+      ],
+      "layout": "feature_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "C"
+      ],
+      "layout": "row_major_strided",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "Q"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "lifetime": "kernel_call",
+      "alignment": 4,
+      "desc": "Caller-owned staged output and row statistics. Q must cover rows*(channels+2).",
+      "size_bytes": "4 * Q",
+      "size_resolution": "required"
+    }
+  ],
+  "dims": [
+    "input_elements",
+    "input_stride",
+    "gamma_elements",
+    "beta_elements",
+    "output_elements",
+    "output_stride",
+    "scratch_elements",
+    "rows",
+    "channels"
+  ],
+  "constraints": {
+    "notes": "Positive rows/channels, checked physical spans and capacities; no aliasing of output/scratch with accessed read buffers. Input row padding is ignored; output padding unchanged. All valid inputs/results finite. Rejection leaves output unchanged. No internal allocation."
+  },
+  "impl": {
+    "function": "ck_layernorm_rows_pool_f32",
+    "c_declaration": "int ck_layernorm_rows_pool_f32(const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t rows, size_t channels, float epsilon);",
+    "sources": [
+      "src/kernels/layernorm_rows_checked.c",
+      "src/kernels/layernorm_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "M": "norm_rows",
+      "C": "norm_channels",
+      "Q": "norm_scratch_elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "norm_input_elements",
+        "stride": "norm_input_stride",
+        "physical_row_stride": true,
+        "rows": "norm_rows",
+        "width": "norm_channels",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "norm_output_elements",
+        "stride": "norm_output_stride",
+        "physical_row_stride": true,
+        "rows": "norm_rows",
+        "width": "norm_channels",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "gamma",
+        "elements": "norm_gamma_elements",
+        "rows": "norm_channels",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "beta",
+        "elements": "norm_beta_elements",
+        "rows": "norm_channels",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "scratch",
+        "elements": "norm_scratch_elements",
+        "rows": "norm_scratch_elements",
+        "width": 1,
+        "element_bytes": 4
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:norm_input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "input_stride",
+        "source": "runtime:norm_input_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "gamma",
+        "source": "weight:gamma",
+        "cast": "const float*",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "gamma_elements",
+        "source": "runtime:norm_gamma_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "beta",
+        "source": "weight:beta",
+        "cast": "const float*",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "beta_elements",
+        "source": "runtime:norm_beta_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:norm_output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_stride",
+        "source": "runtime:norm_output_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scratch",
+        "source": "scratch:scratch",
+        "cast": "float*"
+      },
+      {
+        "name": "scratch_elements",
+        "source": "runtime:norm_scratch_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:norm_rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:norm_channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "epsilon",
+        "source": "param:epsilon"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_normalization_checked_oracle.py",
+      "tests/test_v8_normalization_checked_generated.py",
+      "tests/test_v8_kokoro_generated_albert_layer.py",
+      "tests/test_v8_kokoro_generated_encoder.py",
+      "tests/test_v8_kokoro_generated_text_encoder.py",
+      "tests/test_v8_kokoro_runtime_text_expansion.py"
+    ],
+    "oracle": "Pinned independent Kokoro/PyTorch 2.8 first-layer operation captures; live PyTorch at small widths and SIMD tails; bounds, padding, rejection and repeated calls"
+  },
+  "notes": "The checked FP32 row uses the same four-value FP32 pairwise variance chunks and ascending FP64 merge on every compiler target. Independent native-versus-PyTorch contract uses the existing FP32 LayerNorm family 1e-5 absolute bound; this is not the AdaLN reproducibility bound. Backward support is explicitly uncertified. Complete native model remains NOT_TESTED. This map variant binds epsilon per call from the circuit. Independent row ranges share the CKE worker pool; use sequential external math."
+}
