@@ -72,29 +72,31 @@ def reference(torch, weights, geometry, cache, positions, noise, times, dt, visi
     return x
 
 
-@pytest.mark.parametrize("fixture", ["synthetic", "released", "recorded"])
+@pytest.mark.parametrize("fixture", ["synthetic", "released", "recorded", "connected"])
 def test_generated_smolvla_action_expert(tmp_path, fixture):
     torch = pytest.importorskip("torch")
     released = fixture != "synthetic"
     if released and not os.environ.get("CK_SMOLVLA_BASE_WEIGHTS"):
         pytest.skip("pinned SmolVLA weights are required")
-    capture = os.environ.get("CK_SMOLVLA_PREFIX_CAPTURE")
-    if fixture == "recorded" and not capture:
+    connected = fixture == "connected"
+    capture = os.environ.get("CK_SMOLVLA_EMBEDDING_CAPTURE" if connected else "CK_SMOLVLA_PREFIX_CAPTURE")
+    if fixture in ("recorded", "connected") and not capture:
         pytest.skip("recorded publisher prefix capture is required")
     geometry = dict(rows=50, action_width=32, width=720, heads=15, kv_heads=5,
                     dim=64, inner=2048, depth=16, steps=10) if released else dict(
         rows=5, action_width=4, width=18, heads=4, kv_heads=2, dim=6, inner=27, depth=4, steps=3)
     memory, visible = (24, 21) if released else (8, 6)
     recorded = None
-    if fixture == "recorded":
+    if fixture in ("recorded", "connected"):
+        expected_hash = ("c1ba17df220c07a0492eeb9e6248785005730ff6f2b25762274daced181388c9" if connected else
+                         "4c231f17da239983748d5f340ebe87224a0321528f114242077a590f672b9038")
         with Path(capture).open("rb") as source:
-            assert hashlib.file_digest(source, "sha256").hexdigest() == (
-                "4c231f17da239983748d5f340ebe87224a0321528f114242077a590f672b9038")
+            assert hashlib.file_digest(source, "sha256").hexdigest() == expected_hash
         with np.load(capture, allow_pickle=False) as packet:
             recorded = {key: packet[key] for key in packet.files}
         mask = recorded["mask"]
         memory, visible = len(mask), int(mask.sum())
-    graph, config, schema = build_circuit(memory, **geometry)
+    graph, config, schema = build_circuit(memory, prefix_width=960 if connected else None, **geometry)
     rng = torch.Generator().manual_seed(271)
     if released:
         weights = {name: w.float() for name, w in load_released_weights(
@@ -118,15 +120,38 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
     times = [1 - i / steps for i in range(steps)]
     dt = -1 / steps
     output = f"step_{steps - 1}.next_action"
+    retain = [output]
+    if connected:
+        retain.extend(f"prefix_{layer}.{kind}" for layer in range(geometry["depth"]) for kind in ("key", "value"))
     run, arena, view, _ = compile_checked_weight_graph(
         tmp_path, graph, {k: v.contiguous().numpy() for k, v in weights.items()}, schema,
-        source_config=config, preserve_activations=[output],
+        source_config=config, preserve_activations=retain,
     )
-    for layer, (key, value) in enumerate(cache):
-        view(f"prefix_{layer}.key")[:] = key.numpy()
-        view(f"prefix_{layer}.value")[:] = value.numpy()
+    if connected:
+        view("prefix_embedding")[:] = recorded["embedding"]
+        # Masked query rows are never read by visible rows. Give them one key
+        # so checked attention can execute them without an empty softmax.
+        ranges = view("prefix_ranges", np.int32)
+        for row, allowed in enumerate(recorded["attention_mask"]):
+            starts = np.flatnonzero(allowed & ~np.r_[False, allowed[:-1]])
+            ends = np.flatnonzero(allowed & ~np.r_[allowed[1:], False]) + 1
+            if len(starts) == 0:
+                assert not mask[row]
+                ranges[row] = [0, 1, 1, 1]
+            elif len(starts) == 1:
+                ranges[row] = [starts[0], ends[0], ends[0], ends[0]]
+            else:
+                assert len(starts) == len(ends) == 2
+                ranges[row] = [starts[0], ends[0], starts[1], ends[1]]
+    else:
+        for layer, (key, value) in enumerate(cache):
+            view(f"prefix_{layer}.key")[:] = key.numpy()
+            view(f"prefix_{layer}.value")[:] = value.numpy()
     scale = 10_000 ** ((2.0 / dim) * torch.arange(dim // 2, dtype=torch.float32))
-    for name, indices in (("local", positions - positions[0]), ("absolute", positions)):
+    rotary = {"local": positions - positions[0], "absolute": positions}
+    if connected:
+        rotary["prefix"] = torch.from_numpy(recorded["position_ids"])
+    for name, indices in rotary.items():
         phase = indices[:, None] / scale
         view(name + "_cos")[:] = phase.cos().numpy()
         view(name + "_sin")[:] = phase.sin().numpy()
@@ -165,5 +190,9 @@ def test_generated_smolvla_action_expert(tmp_path, fixture):
         assert run(arena, len(arena)) == 0
         np.testing.assert_array_equal(view(output), result)
     for layer, (key, value) in enumerate(cache):
-        np.testing.assert_array_equal(view(f"prefix_{layer}.key"), key.numpy())
-        np.testing.assert_array_equal(view(f"prefix_{layer}.value"), value.numpy())
+        for kind, expected_cache in (("key", key.numpy()), ("value", value.numpy())):
+            actual = view(f"prefix_{layer}.{kind}")
+            if connected:
+                np.testing.assert_allclose(actual[mask], expected_cache[mask], atol=2e-4, rtol=2e-4)
+            else:
+                np.testing.assert_array_equal(actual, expected_cache)
