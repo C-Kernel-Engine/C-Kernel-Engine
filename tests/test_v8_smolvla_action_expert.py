@@ -1,0 +1,169 @@
+"""Compare generated SmolVLA denoising from fixed prefix K/V and noise."""
+
+import hashlib
+import os
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import pytest
+
+from tests.test_v8_smolvla_action_ingress import load_released_weights
+from version.v8.scripts.build_smolvla_action_expert_v8 import EXPERT, build_circuit
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+
+def reference(torch, weights, geometry, cache, positions, noise, times, dt, visible):
+    from torch.nn import functional as F
+
+    heads, kv_heads, dim = (geometry[k] for k in ("heads", "kv_heads", "dim"))
+
+    def project(x, name):
+        return F.linear(x, weights[name + ".weight"], weights.get(name + ".bias"))
+
+    def norm(x, name):
+        return x * torch.rsqrt(x.square().mean(-1, keepdim=True) + 1e-5) * weights[name + ".weight"]
+
+    scale = 10_000 ** ((2.0 / dim) * torch.arange(dim // 2, dtype=torch.float32))
+
+    def rotate(x, indices, nheads):
+        phase = (indices[:, None] / scale)[:, None, :]
+        left, right = x.reshape(-1, nheads, dim).chunk(2, dim=-1)
+        return torch.cat((left * phase.cos() - right * phase.sin(),
+                          right * phase.cos() + left * phase.sin()), dim=-1)
+
+    x = noise
+    for t in times:
+        phase = t * weights["time.frequencies"]
+        action = project(x, "model.action_in_proj")
+        time = torch.cat((phase.sin(), phase.cos())).expand(len(x), -1)
+        h = project(F.silu(project(torch.cat((action, time), dim=-1), "model.action_time_mlp_in")),
+                    "model.action_time_mlp_out")
+        for layer, (key, value) in enumerate(cache):
+            namespace = f"{EXPERT}.layers.{layer}"
+            att = namespace + ".self_attn."
+            y = norm(h, namespace + ".input_layernorm")
+            query = project(y, att + "q_proj")
+            if layer % 2:
+                query = rotate(query, positions - positions[0], heads)
+                key = project(key[:visible], att + "k_proj").reshape(-1, kv_heads, dim)
+                value = project(value[:visible], att + "v_proj").reshape(-1, kv_heads, dim)
+            else:
+                query = rotate(query, positions, heads)
+                k = rotate(project(y, att + "k_proj"), positions, kv_heads)
+                v = project(y, att + "v_proj").reshape(-1, kv_heads, dim)
+                key = torch.cat((key[:visible].reshape(-1, kv_heads, dim), k))
+                value = torch.cat((value[:visible].reshape(-1, kv_heads, dim), v))
+            query = query.transpose(0, 1)
+            key = key.transpose(0, 1).repeat_interleave(heads // kv_heads, dim=0)
+            value = value.transpose(0, 1).repeat_interleave(heads // kv_heads, dim=0)
+            logits = query @ key.transpose(-2, -1) * dim**-0.5
+            if not layer % 2:
+                index = torch.arange(len(x))
+                logits[:, :, visible:] = logits[:, :, visible:].masked_fill(index[None, :] > index[:, None],
+                                                                             -torch.inf)
+            probs = logits.softmax(-1)
+            h = h + project((probs @ value).transpose(0, 1).reshape(len(x), -1), att + "o_proj")
+            y = norm(h, namespace + ".post_attention_layernorm")
+            gate = F.silu(project(y, namespace + ".mlp.gate_proj"))
+            h = h + project(gate * project(y, namespace + ".mlp.up_proj"), namespace + ".mlp.down_proj")
+        velocity = project(norm(h, EXPERT + ".norm"), "model.action_out_proj")
+        x = x + velocity * dt
+    return x
+
+
+@pytest.mark.parametrize("fixture", ["synthetic", "released", "recorded"])
+def test_generated_smolvla_action_expert(tmp_path, fixture):
+    torch = pytest.importorskip("torch")
+    released = fixture != "synthetic"
+    if released and not os.environ.get("CK_SMOLVLA_BASE_WEIGHTS"):
+        pytest.skip("pinned SmolVLA weights are required")
+    capture = os.environ.get("CK_SMOLVLA_PREFIX_CAPTURE")
+    if fixture == "recorded" and not capture:
+        pytest.skip("recorded publisher prefix capture is required")
+    geometry = dict(rows=50, action_width=32, width=720, heads=15, kv_heads=5,
+                    dim=64, inner=2048, depth=16, steps=10) if released else dict(
+        rows=5, action_width=4, width=18, heads=4, kv_heads=2, dim=6, inner=27, depth=4, steps=3)
+    memory, visible = (24, 21) if released else (8, 6)
+    recorded = None
+    if fixture == "recorded":
+        with Path(capture).open("rb") as source:
+            assert hashlib.file_digest(source, "sha256").hexdigest() == (
+                "4c231f17da239983748d5f340ebe87224a0321528f114242077a590f672b9038")
+        with np.load(capture, allow_pickle=False) as packet:
+            recorded = {key: packet[key] for key in packet.files}
+        mask = recorded["mask"]
+        memory, visible = len(mask), int(mask.sum())
+    graph, config, schema = build_circuit(memory, **geometry)
+    rng = torch.Generator().manual_seed(271)
+    if released:
+        weights = {name: w.float() for name, w in load_released_weights(
+            os.environ["CK_SMOLVLA_BASE_WEIGHTS"], schema.keys() - {"time.frequencies"}).items()}
+    else:
+        weights = {name: torch.randn(shape, generator=rng) * 0.12 for name, (shape, _) in schema.items()}
+        for name, value in weights.items():
+            if name.endswith(("layernorm.weight", ".norm.weight")):
+                value.add_(1)
+    periods = 0.004 * (4.0 / 0.004) ** torch.linspace(0.0, 1.0, geometry["width"] // 2)
+    weights["time.frequencies"] = 2 * torch.pi / periods
+    rows, dim, kv_heads, steps = (geometry[k] for k in ("rows", "dim", "kv_heads", "steps"))
+    cache = [(torch.randn(memory, kv_heads * dim, generator=rng) * 0.4,
+              torch.randn(memory, kv_heads * dim, generator=rng) * 0.4) for _ in range(geometry["depth"])]
+    noise = torch.randn(rows, geometry["action_width"], generator=rng)
+    if recorded is not None:
+        cache = [tuple(torch.from_numpy(recorded[f"prefix_{layer}.{kind}"]) for kind in ("key", "value"))
+                 for layer in range(geometry["depth"])]
+        noise = torch.from_numpy(recorded["noise"])
+    positions = torch.arange(rows) + visible
+    times = [1 - i / steps for i in range(steps)]
+    dt = -1 / steps
+    output = f"step_{steps - 1}.next_action"
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path, graph, {k: v.contiguous().numpy() for k, v in weights.items()}, schema,
+        source_config=config, preserve_activations=[output],
+    )
+    for layer, (key, value) in enumerate(cache):
+        view(f"prefix_{layer}.key")[:] = key.numpy()
+        view(f"prefix_{layer}.value")[:] = value.numpy()
+    scale = 10_000 ** ((2.0 / dim) * torch.arange(dim // 2, dtype=torch.float32))
+    for name, indices in (("local", positions - positions[0]), ("absolute", positions)):
+        phase = indices[:, None] / scale
+        view(name + "_cos")[:] = phase.cos().numpy()
+        view(name + "_sin")[:] = phase.sin().numpy()
+    for step, timestep in enumerate(times):
+        view(f"step_{step}.timestep")[:] = timestep
+    view("dt")[:] = dt
+    view("noise")[:] = noise.numpy()
+    cross_ranges = [0, visible, visible, visible]
+    self_ranges = [0, visible, memory, memory + rows]
+    if recorded is not None:
+        starts = np.flatnonzero(mask & ~np.r_[False, mask[:-1]])
+        ends = np.flatnonzero(mask & ~np.r_[mask[1:], False]) + 1
+        assert len(starts) == len(ends) == 2 and ends[-1] == memory
+        cross_ranges = [starts[0], ends[0], starts[1], memory]
+        self_ranges = [starts[0], ends[0], starts[1], memory + rows]
+    view("self_ranges", np.int32)[:] = self_ranges
+    view("self_ranges", np.int32)[:, 3] = memory + 1 + np.arange(rows)
+    view("cross_ranges", np.int32)[:] = cross_ranges
+    start = perf_counter()
+    assert run(arena, len(arena)) == 0
+    native_time = perf_counter() - start
+    result = view(output).copy()
+    start = perf_counter()
+    expected = (reference(torch, weights, geometry, cache, positions, noise, times, dt, visible).numpy()
+                if recorded is None else recorded["expected"])
+    oracle_time = perf_counter() - start
+    print({"fixture": fixture, "native_seconds": native_time,
+           "torch_seconds": oracle_time if recorded is None else None,
+           "max_abs": float(np.abs(result - expected).max())})
+    np.testing.assert_allclose(result, expected, atol=3e-4, rtol=3e-4)
+    if not released:
+        view("cross_ranges", np.int32)[0] = [0, memory + 1, memory + 1, memory + 1]
+        assert run(arena, len(arena)) != 0
+        np.testing.assert_array_equal(view(output), result)
+        view("cross_ranges", np.int32)[0] = [0, visible, visible, visible]
+        assert run(arena, len(arena)) == 0
+        np.testing.assert_array_equal(view(output), result)
+    for layer, (key, value) in enumerate(cache):
+        np.testing.assert_array_equal(view(f"prefix_{layer}.key"), key.numpy())
+        np.testing.assert_array_equal(view(f"prefix_{layer}.value"), value.numpy())
