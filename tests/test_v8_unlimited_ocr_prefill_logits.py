@@ -12,6 +12,7 @@ import pytest
 from tests.test_v8_unlimited_ocr_clip import bits, fp32
 from tests.test_v8_unlimited_ocr_dense_prefill import build as build_dense, checked, oracle_block, prefill_ranges
 from tests.test_v8_unlimited_ocr_routed_prefill import build as build_routed, oracle_moe, set_inputs
+from version.v8.scripts.unlimited_ocr_weights_v8 import decoder_layer
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.unlimited_ocr_decoder_v8 import (
     prefill_logits_dtypes, ring_tail_layout, unlimited_ocr_cached_logits_circuit,
@@ -207,23 +208,7 @@ def load_decoder(root):
         return np.asarray(raw[start//2:end//2],dtype=np.uint16).reshape(entry["shape"])
 
     def layer(index):
-        prefix = f"model.layers.{index}."
-        tensors = {name.removeprefix(prefix): tensor(name) for name in entries
-                   if name.startswith(prefix) and not name.startswith(prefix+"mlp.experts.")}
-        if index:
-            tensors["mlp.gate.weight"] = fp32(tensors["mlp.gate.weight"])
-            shape = tensors["mlp.shared_experts.gate_proj.weight"].shape
-            width = shape[1]
-            inner = shape[0]//2
-            gate_up = np.empty((64,2*inner,width),dtype=np.uint16)
-            down = np.empty((64,width,inner),dtype=np.uint16)
-            for expert in range(64):
-                base = prefix+f"mlp.experts.{expert}."
-                gate_up[expert,:inner] = tensor(base+"gate_proj.weight")
-                gate_up[expert,inner:] = tensor(base+"up_proj.weight")
-                down[expert] = tensor(base+"down_proj.weight")
-            tensors.update({"mlp.experts.gate_up": gate_up, "mlp.experts.down": down})
-        return tensors
+        return decoder_layer(entries, tensor, index)
 
     return tensor,layer
 
@@ -399,3 +384,34 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
             expected = next(case["expected"] for case in cases if case["name"] == "receipt")
             for answer in answers:
                 assert_receipt_fields(answer,expected)
+
+
+def test_reader_reuses_loaded_stages_across_documents(tmp_path):
+    """Run the public command on pixels; golden fields stay outside the reader."""
+    import subprocess
+    import sys
+
+    checkpoint = os.environ.get("CK_UNLIMITED_OCR_READER_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_OCR_READER_CHECKPOINT for full image-to-text replay")
+    fixtures = Path(__file__).parent / "fixtures"
+    images = fixtures / "nano_vl_ocr"
+    receipt, cheque = images / "receipt.png", images / "cheque.png"
+    cases = {case["name"]: case for case in json.loads((images/"cases.json").read_text())}
+    for name, image in (("receipt", receipt), ("cheque", cheque)):
+        checked(image, cases[name]["image_sha256"])
+    command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+               "--checkpoint", checkpoint, "--work-dir", str(tmp_path), "--vertical-border", "128",
+               str(receipt), str(cheque), str(receipt)]
+    output = subprocess.check_output(command, text=True, cwd=fixtures.parents[1])
+    first, other, again = [json.loads(line) for line in output.splitlines()]
+    expected = json.loads((fixtures/"v8/unlimited_ocr_receipt_cke_tokens.json").read_text())
+    for result in (first, again):
+        assert result["stop"] == "eos"
+        assert result["token_count"] == len(expected)
+        assert result["token_ids"] == expected
+        assert_receipt_fields(result["text"], cases["receipt"]["expected"])
+    assert other["stop"] == "eos"
+    for field in ("payee", "number", "amount", "date"):
+        assert cases["cheque"]["expected"][field] in other["text"]
+    assert "NORTH MARKET" not in other["text"]
