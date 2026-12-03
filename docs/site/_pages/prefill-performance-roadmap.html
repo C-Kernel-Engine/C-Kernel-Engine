@@ -266,6 +266,28 @@ make profile-v8-prefill-perf-stat</code></pre>
     full-model, and matched llama.cpp end-to-end measurements remain open.
   </p>
 
+  <h2>Cache-Sized Raw Q5_0 Prefill Tiles</h2>
+  <p>
+    For wide raw Q5_0 projections with long batches, a four-token job used to traverse the entire
+    output dimension. A 32-token by 64-output job revisits a smaller weight panel across eight
+    microkernel groups. Each job owns a disjoint output rectangle and keeps every dot product's
+    reduction order. The small-batch provider and model-owned prepared-weight path retain their
+    existing scheduling.
+  </p>
+  <p>
+    In three matched Ryzen runs of generated Nemotron Nano 9B v2 at 1,024 tokens, median prefill
+    moved from 11.83 to 10.37 seconds with identical projection and gated RMSNorm arithmetic in
+    both lanes. All full logit rows and live state matched through 32 forced decode steps. The
+    numerical comparison also exercised uneven row and column tails.
+  </p>
+  <p>
+    An experimental wider AVX-512 dot kernel lowered that median to 9.86 seconds in the same run
+    but was accompanied by higher decode latency. The scheduling change here uses the existing
+    dot kernel and is opt-in with <code>CK_FORCE_Q5_0_2D_PREFILL=1</code>. In the P3 trial,
+    the isolated projection improved at measured shapes, while the full-model result has not
+    established a repeatable gain.
+  </p>
+
   <h2>Measurement Contract</h2>
   <p>
     Use the safe perf lane for routine iteration:

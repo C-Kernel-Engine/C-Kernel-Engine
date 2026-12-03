@@ -2726,6 +2726,26 @@ static void work_gemm_nt_q5_0_q8_0_m4n2_output_tiles(
     }
 }
 
+static void work_gemm_nt_q5_0_q8_0_m4n2_tiles(
+        int begin, int end, void *args)
+{
+    const gemm_args_t *a = (const gemm_args_t *)args;
+    const int column_tiles = 1 + (a->N - 1) / a->tile_n;
+    const size_t weight_row_bytes =
+        (size_t)(a->K / QK5_0) * sizeof(block_q5_0);
+    for (int job = begin; job < end; ++job) {
+        const int m0 = (job / column_tiles) * a->tile_m;
+        const int n0 = (job % column_tiles) * a->tile_n;
+        gemm_nt_q5_0_q8_0_m4n2_tile(
+            (const char *)a->A + (size_t)m0 * a->A_row_bytes,
+            (const char *)a->B + (size_t)n0 * weight_row_bytes,
+            a->bias ? a->bias + n0 : NULL,
+            a->C + (size_t)m0 * a->N + n0,
+            ck_min_int(a->M - m0, a->tile_m),
+            ck_min_int(a->N - n0, a->tile_n), a->K, a->N);
+    }
+}
+
 static void work_gemm_nt_q8_0_q8_0(int ith, int nth, void *args)
 {
     const gemm_args_t *a = (const gemm_args_t *)args;
@@ -3420,6 +3440,7 @@ void gemm_nt_q5_0_q8_0_parallel_dispatch(
     const void *A, const void *B, const float *bias, float *C,
     int M, int N, int K)
 {
+    if (M <= 0 || N <= 0 || K <= 0) return;
     const block_q8_0 *prepared = ck_find_prepared_q5_0_q8_0(B, N, K);
     if (prepared) {
         gemm_nt_q8_0_q8_0_parallel_dispatch(A, prepared, bias, C, M, N, K);
@@ -3448,11 +3469,25 @@ void gemm_nt_q5_0_q8_0_parallel_dispatch(
             ck_threadpool_parallel_for_n(
                 pool, active, 0, jobs, 1,
                 work_gemm_nt_q5_0_q8_0_m4n2_output_tiles, &args);
-        } else {
-            ck_threadpool_parallel_for_n(
-                pool, active, 0, M, 4,
-                work_gemm_nt_q5_0_q8_0_m4n2_range, &args);
+            return;
         }
+        if (N >= 4096 && K >= 4096 && ck_env_enabled("CK_FORCE_Q5_0_2D_PREFILL")) {
+            /* Reuse a bounded panel of raw weights across token tiles.
+             * Align both axes to complete microkernel groups. */
+            args.tile_m = 32;
+            args.tile_n = 64;
+            const int row_tiles = 1 + (M - 1) / args.tile_m;
+            const int column_tiles = 1 + (N - 1) / args.tile_n;
+            if (row_tiles <= INT_MAX / column_tiles) {
+                ck_threadpool_parallel_for_n(
+                    pool, active, 0, row_tiles * column_tiles, 1,
+                    work_gemm_nt_q5_0_q8_0_m4n2_tiles, &args);
+                return;
+            }
+        }
+        ck_threadpool_parallel_for_n(
+            pool, active, 0, M, 4,
+            work_gemm_nt_q5_0_q8_0_m4n2_range, &args);
         return;
     }
 #endif
