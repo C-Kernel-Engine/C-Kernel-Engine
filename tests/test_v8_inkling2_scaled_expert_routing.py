@@ -3,6 +3,8 @@
 import ctypes as ct
 from ctypes.util import find_library
 import os
+from pathlib import Path
+import subprocess
 
 import numpy as np
 import pytest
@@ -20,6 +22,46 @@ from version.v8.scripts.convert_gguf_to_bump_v8 import (
 )
 from version.v8.scripts.replay_inkling2_routed_moe import TensorInfo
 from version.v8.scripts.replay_inkling2_text_loop_v8 import gguf_copy_spans, weight_entries
+
+
+def test_iq3_vector_dots_are_bit_exact_on_full_range_inputs(tmp_path):
+    from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
+
+    try:
+        avx2 = checked_target_flags("avx2_fma")
+    except ValueError:
+        pytest.skip("AVX2/FMA unavailable")
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / "probe.c"
+    source.write_text(
+        '#include "packed_iq3_s_dot.h"\n'
+        '#include "packed_iq3_xxs_dot.h"\n'
+        'float dot_s(size_t n, const void *w, const void *x) { return ck_dot_iq3_s_q8_k(n, w, x); }\n'
+        'float dot_xxs(size_t n, const void *w, const void *x) { return ck_dot_iq3_xxs_q8_k(n, w, x); }\n'
+    )
+    libs = []
+    for name, flags in (("portable", ()), ("avx2", avx2)):
+        binary = tmp_path / f"{name}.so"
+        subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Werror", "-ffp-contract=off", *flags,
+                        "-I", str(root / "include"), "-I", str(root / "src/kernels"), "-shared", "-fPIC",
+                        str(source), "-o", str(binary)], check=True)
+        libs.append(ct.CDLL(str(binary)))
+    rng = np.random.default_rng(3941)
+    for name, block_bytes in (("dot_xxs", 98), ("dot_s", 110)):
+        calls = [getattr(lib, name) for lib in libs]
+        for call in calls:
+            call.argtypes = [ct.c_size_t, ct.c_void_p, ct.c_void_p]
+            call.restype = ct.c_float
+        for n in (1, 9):
+            for _ in range(64):
+                w = rng.integers(0, 256, (n, block_bytes), dtype=np.uint8)
+                w[:, :2] = rng.uniform(-0.15, 0.15, n).astype("<f2").view("u1").reshape(n, 2)
+                x = rng.integers(0, 256, (n, 292), dtype=np.uint8)
+                x[:, :4] = rng.uniform(0, 0.2, n).astype("<f4").view("u1").reshape(n, 4)
+                x[:, 4:260:3] = 128
+                args = (n, w.ctypes.data, x.ctypes.data)
+                scalar, vector = (np.float32(call(*args)).tobytes() for call in calls)
+                assert scalar == vector
 
 
 def build(tmp_path, rows, width, inner, gate, up, down, gate_gain, down_gain, *,
