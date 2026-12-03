@@ -18800,7 +18800,9 @@
         "function": "ck_attention_ranges_checked_bf16",
         "c_declaration": "int ck_attention_ranges_checked_bf16(const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements, const uint16_t *value, size_t value_elements, const int32_t *ranges, size_t range_elements, uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -19139,7 +19141,9 @@
         "function": "ck_attention_ranges_checked_bf16_math",
         "c_declaration": "int ck_attention_ranges_checked_bf16_math(const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements, const uint16_t *value, size_t value_elements, const int32_t *ranges, size_t range_elements, uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -19159,12 +19163,14 @@
           "implementation": {
             "isa_dispatch": "runtime",
             "threading": {
-              "runtime": "serial",
+              "runtime": "ck_threadpool",
               "work_partition": [
-                "serial"
+                "serial",
+                "independent_rows"
               ],
               "dispatch": [
-                "inline"
+                "inline",
+                "ck_threadpool_parallel_for_n"
               ],
               "reduction_order_effect": "none"
             }
@@ -19353,7 +19359,7 @@
         ],
         "oracle": "PyTorch BF16 scaled_dot_product_attention with forced math backend and explicit allowed key ranges."
       },
-      "notes": "BF16 operands with FP64 ordered dot products, softmax denominator and value sums. Scaled logits and exponentials use FP32 storage; only the final output is rounded to BF16.",
+      "notes": "BF16 operands with FP64 ordered dot products, softmax denominator and value sums. Scratch holds staged output and at least one score row. When supplied, up to 16 disjoint score rows can run in parallel. Scaled logits and exponentials use FP32 storage; only the final output is rounded to BF16.",
       "name": "attention_ranges_checked_bf16_math",
       "_source_file": "attention_ranges_checked_bf16_math.json"
     },
@@ -19478,7 +19484,9 @@
         "function": "ck_attention_ranges_checked_f32",
         "c_declaration": "int ck_attention_ranges_checked_f32(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, const int32_t *ranges, size_t range_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -19855,7 +19863,9 @@
         "function": "ck_attention_relative_ranges_checked_f32",
         "c_declaration": "int ck_attention_relative_ranges_checked_f32(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, const int32_t *ranges, size_t range_elements, const float *relative_key, size_t relative_elements, size_t relative_rows, const float *content_bias, const float *position_bias, size_t bias_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale);",
         "sources": [
-          "src/kernels/attention_ranges_checked.c"
+          "src/kernels/attention_ranges_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {

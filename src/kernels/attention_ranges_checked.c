@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "bf16_utils.h"
+#include "checked_parallel.h"
 
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
 #include <immintrin.h>
@@ -125,6 +126,133 @@ static double biased_attention_dot(const float *q, const float *bias, const floa
     return sum;
 }
 
+enum { ATTENTION_MAX_JOBS = 16 };
+
+struct attention_rows {
+    const void *query, *key, *value;
+    const int32_t *ranges;
+    const relative_attention_f32 *relative;
+    float *staged, *scores;
+    size_t query_tokens, memory_tokens, heads, kv_heads, head_dim, jobs;
+    float scale;
+    int bf16, round_intermediates;
+    int status[ATTENTION_MAX_JOBS];
+};
+
+static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t end, float *scores)
+{
+    const void *query = work->query, *key = work->key, *value = work->value;
+    const relative_attention_f32 *relative = work->relative;
+    const size_t query_tokens = work->query_tokens, heads = work->heads;
+    const size_t kv_heads = work->kv_heads, head_dim = work->head_dim;
+    const size_t qw = heads * head_dim, kw = kv_heads * head_dim;
+    const float scale = work->scale;
+    const int bf16 = work->bf16, round_intermediates = work->round_intermediates;
+    float *staged = work->staged;
+#ifdef CK_ATTENTION_BF16_AVX2
+    const int vector_bf16 = bf16 && head_dim >= 16 &&
+        __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+#endif
+    for (size_t row = begin; row < end; ++row) {
+        const size_t t = row / heads, h = row % heads;
+        const int32_t *r = work->ranges + 4 * t;
+        const size_t query_head = t * qw + h * head_dim;
+        const size_t head_offset = (h / (heads / kv_heads)) * head_dim;
+        float largest = -INFINITY;
+        for (size_t span = 0; span < 4; span += 2) {
+            const size_t end = (size_t)r[span+1];
+#ifdef CK_ATTENTION_BF16_AVX2
+            size_t group_end = 0;
+            double grouped[4];
+#endif
+            for (size_t j = (size_t)r[span]; j < end; ++j) {
+                double s;
+                if (relative) {
+                    const size_t offset = h * head_dim;
+                    const size_t relative_row = query_tokens - 1 - t + j;
+                    const float *q_row = (const float *)query + query_head;
+                    const float *k_row = (const float *)key + j * kw + head_offset;
+                    const float *r_row = relative->key + relative_row * qw + offset;
+                    volatile const float content = (float)biased_attention_dot(
+                        q_row, relative->content_bias + offset, k_row, head_dim) * scale;
+                    volatile const float position = (float)biased_attention_dot(
+                        q_row, relative->position_bias + offset, r_row, head_dim) * scale;
+                    s = content + position;
+                } else {
+                    double dot;
+#ifdef CK_ATTENTION_BF16_AVX2
+                    if (vector_bf16 && j >= group_end && end-j >= 4) {
+                        attention_scores4_bf16_avx2((const uint16_t *)query+query_head,
+                            (const uint16_t *)key+j*kw+head_offset,kw,head_dim,grouped);
+                        group_end = j+4;
+                    }
+                    if (j < group_end)
+                        dot = grouped[j-(group_end-4)];
+                    else
+#endif
+                        dot = attention_dot(query,key,query_head,j*kw+head_offset,head_dim,bf16);
+                    if (round_intermediates) dot = bf16_to_float(float_to_bf16((float)dot));
+                    s = dot * scale;
+                }
+                if (!isfinite(s) || fabs(s) > FLT_MAX) return -1;
+                scores[j] = round_intermediates ? bf16_to_float(float_to_bf16((float)s)) : (float)s;
+                if (!isfinite(scores[j])) return -1;
+                if (scores[j] > largest) largest = scores[j];
+            }
+        }
+        double denom = 0.0;
+        for (size_t span = 0; span < 4; span += 2) {
+            for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
+                scores[j] = (float)exp((double)scores[j] - largest);
+                denom += scores[j];
+            }
+        }
+        if (round_intermediates) {
+            for (size_t span = 0; span < 4; span += 2) {
+                for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
+                    scores[j] = bf16_to_float(float_to_bf16((float)(scores[j] / denom)));
+                }
+            }
+        }
+        size_t d = 0;
+#ifdef CK_ATTENTION_BF16_AVX2
+        if (vector_bf16) {
+            d = head_dim / 16 * 16;
+            if (!attention_values_bf16_avx2((const uint16_t *)value+head_offset, kw, r, scores,
+                                            d, round_intermediates ? 1.0 : denom,
+                                            staged+query_head)) return -1;
+        }
+#endif
+        for (; d < head_dim; ++d) {
+            double sum = 0.0;
+            for (size_t span = 0; span < 4; span += 2) {
+                for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
+                    volatile double product = (double)scores[j] *
+                        read_element(value, j * kw + head_offset + d, bf16);
+                    sum += product;
+                }
+            }
+            float v = (float)(round_intermediates ? sum : sum / denom);
+            if (bf16) v = bf16_to_float(float_to_bf16(v));
+            if (!isfinite(v)) return -1;
+            staged[t * qw + h * head_dim + d] = v;
+        }
+    }
+    return 0;
+}
+
+static void evaluate_jobs(size_t begin, size_t end, void *opaque)
+{
+    struct attention_rows *work = opaque;
+    const size_t rows = work->query_tokens * work->heads;
+    const size_t share = rows / work->jobs, remainder = rows % work->jobs;
+    for (size_t job = begin; job < end; ++job) {
+        const size_t first = job * share + (job < remainder ? job : remainder);
+        work->status[job] = evaluate_rows(work, first, first + share + (job < remainder),
+                                         work->scores + job * work->memory_tokens);
+    }
+}
+
 /* Per-query visibility is two ordered, disjoint half-open key ranges.
  * An empty second range means one interval. Output commits atomically. */
 static int attention_ranges_checked(
@@ -194,98 +322,23 @@ static int attention_ranges_checked(
     for (size_t i = 0; i < k; ++i)
         if (!isfinite(read_element(key, i, bf16)) || !isfinite(read_element(value, i, bf16))) return -1;
 
-    float *scores = scratch;
-    float *staged = scratch + memory_tokens;
-#ifdef CK_ATTENTION_BF16_AVX2
-    const int vector_bf16 = bf16 && head_dim >= 16 &&
-        __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
-#endif
-    for (size_t t = 0; t < query_tokens; ++t) {
-        const int32_t *r = ranges + 4 * t;
-        for (size_t h = 0; h < heads; ++h) {
-            const size_t query_head = t * qw + h * head_dim;
-            const size_t head_offset = (h / (heads / kv_heads)) * head_dim;
-            float largest = -INFINITY;
-            for (size_t span = 0; span < 4; span += 2) {
-                const size_t end = (size_t)r[span+1];
-#ifdef CK_ATTENTION_BF16_AVX2
-                size_t group_end = 0;
-                double grouped[4];
-#endif
-                for (size_t j = (size_t)r[span]; j < end; ++j) {
-                    double s;
-                    if (relative) {
-                        const size_t offset = h * head_dim;
-                        const size_t relative_row = query_tokens - 1 - t + j;
-                        const float *q_row = (const float *)query + query_head;
-                        const float *k_row = (const float *)key + j * kw + head_offset;
-                        const float *r_row = relative->key + relative_row * qw + offset;
-                        volatile const float content = (float)biased_attention_dot(
-                            q_row, relative->content_bias + offset, k_row, head_dim) * scale;
-                        volatile const float position = (float)biased_attention_dot(
-                            q_row, relative->position_bias + offset, r_row, head_dim) * scale;
-                        s = content + position;
-                    } else {
-                        double dot;
-#ifdef CK_ATTENTION_BF16_AVX2
-                        if (vector_bf16 && j >= group_end && end-j >= 4) {
-                            attention_scores4_bf16_avx2((const uint16_t *)query+query_head,
-                                (const uint16_t *)key+j*kw+head_offset,kw,head_dim,grouped);
-                            group_end = j+4;
-                        }
-                        if (j < group_end)
-                            dot = grouped[j-(group_end-4)];
-                        else
-#endif
-                            dot = attention_dot(query,key,query_head,j*kw+head_offset,head_dim,bf16);
-                        if (round_intermediates) dot = bf16_to_float(float_to_bf16((float)dot));
-                        s = dot * scale;
-                    }
-                    if (!isfinite(s) || fabs(s) > FLT_MAX) return -1;
-                    scores[j] = round_intermediates ? bf16_to_float(float_to_bf16((float)s)) : (float)s;
-                    if (!isfinite(scores[j])) return -1;
-                    if (scores[j] > largest) largest = scores[j];
-                }
-            }
-            double denom = 0.0;
-            for (size_t span = 0; span < 4; span += 2) {
-                for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
-                    scores[j] = (float)exp((double)scores[j] - largest);
-                    denom += scores[j];
-                }
-            }
-            if (round_intermediates) {
-                for (size_t span = 0; span < 4; span += 2) {
-                    for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
-                        scores[j] = bf16_to_float(float_to_bf16((float)(scores[j] / denom)));
-                    }
-                }
-            }
-            size_t d = 0;
-#ifdef CK_ATTENTION_BF16_AVX2
-            if (vector_bf16) {
-                d = head_dim / 16 * 16;
-                if (!attention_values_bf16_avx2((const uint16_t *)value+head_offset, kw, r, scores,
-                                                d, round_intermediates ? 1.0 : denom,
-                                                staged+query_head)) return -1;
-            }
-#endif
-            for (; d < head_dim; ++d) {
-                double sum = 0.0;
-                for (size_t span = 0; span < 4; span += 2) {
-                    for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
-                        volatile double product = (double)scores[j] *
-                            read_element(value, j * kw + head_offset + d, bf16);
-                        sum += product;
-                    }
-                }
-                float v = (float)(round_intermediates ? sum : sum / denom);
-                if (bf16) v = bf16_to_float(float_to_bf16(v));
-                if (!isfinite(v)) return -1;
-                staged[t * qw + h * head_dim + d] = v;
-            }
-        }
+    float *staged = scratch;
+    size_t jobs = 1;
+    if (bf16 && !round_intermediates && query_tokens >= 64) {
+        jobs = (scratch_elements - q) / memory_tokens;
+        if (jobs > ATTENTION_MAX_JOBS) jobs = ATTENTION_MAX_JOBS;
     }
+    struct attention_rows work = {
+        .query = query, .key = key, .value = value, .ranges = ranges, .relative = relative,
+        .staged = staged, .scores = scratch + q, .query_tokens = query_tokens,
+        .memory_tokens = memory_tokens, .heads = heads, .kv_heads = kv_heads,
+        .head_dim = head_dim, .jobs = jobs, .scale = scale, .bf16 = bf16,
+        .round_intermediates = round_intermediates,
+    };
+    ck_checked_parallel_for(jobs, 1, evaluate_jobs, &work);
+    for (size_t job = 0; job < jobs; ++job)
+        if (work.status[job]) return work.status[job];
+
     if (bf16) {
         for (size_t i = 0; i < q; ++i) ((uint16_t *)output)[i] = float_to_bf16(staged[i]);
     } else {

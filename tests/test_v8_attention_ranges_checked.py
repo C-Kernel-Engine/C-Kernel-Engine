@@ -15,10 +15,11 @@ def runtime(tmp_path_factory):
     return build_runtime(tmp_path_factory.mktemp("attention_ranges"), 4, 8)
 
 
-def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3, scale=0.5, bf16=False, relative_rows=None, math_attention=False):
+def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
+                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1):
     q_width, kv_width = heads * head_dim, kv_heads * head_dim
     q_elements, kv_elements = queries * q_width, memory * kv_width
-    scratch = q_elements + memory
+    scratch = q_elements + score_rows * memory
     provider = "attention_ranges_checked_bf16" if bf16 else "attention_ranges_checked_f32"
     if math_attention:
         assert bf16
@@ -279,3 +280,34 @@ def test_generated_bf16_scores_and_values_keep_ascending_accumulation(tmp_path, 
     expected = np.zeros_like(a["output"])
     expected[0,18] = bits(1)
     np.testing.assert_array_equal(a["output"],expected)
+
+
+def test_generated_math_attention_parallel_ranges_and_atomic_failure(tmp_path, monkeypatch):
+    monkeypatch.setenv("CK_NUM_THREADS", "4")
+    cases = []
+    rng = np.random.default_rng(205)
+    for score_rows in (1, 16):
+        folder = tmp_path / str(score_rows)
+        folder.mkdir()
+        cases.append(put_request(build_runtime(
+            folder, 65, 23, head_dim=19, bf16=True, math_attention=True, score_rows=score_rows,
+        ), bf16=True))
+    _, serial, _ = cases[0]
+    for name in ("query", "key", "value"):
+        data = rng.standard_normal(serial[name].shape, dtype=np.float32).view(np.uint32)
+        bits = (data >> 16).astype(np.uint16)
+        for _, arrays, _ in cases:
+            arrays[name][:] = bits
+    for arena, arrays, invoke in cases:
+        arrays["ranges"][:] = [0, 9, 11, 23]
+        assert invoke(arena, len(arena)) == 0
+    arena, parallel, invoke = cases[1]
+    baseline = serial["output"].copy()
+    np.testing.assert_array_equal(parallel["output"], baseline)
+    query_row, key_row = parallel["query"][-1].copy(), parallel["key"][-1].copy()
+    parallel["query"][-1, 0] = parallel["key"][-1, 0] = 0x7F7F
+    assert invoke(arena, len(arena)) != 0
+    np.testing.assert_array_equal(parallel["output"], baseline)
+    parallel["query"][-1], parallel["key"][-1] = query_row, key_row
+    assert invoke(arena, len(arena)) == 0
+    np.testing.assert_array_equal(parallel["output"], baseline)
