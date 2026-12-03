@@ -7017,6 +7017,8 @@ test-kernel-maps:
 		tests/test_v8_unlimited_ocr_routed_prefill.py \
 		tests/test_v8_unlimited_ocr_prefill_logits.py \
 		tests/test_v8_granite_docling_decoder.py \
+		tests/test_v8_granite_docling_text_logits.py \
+		tests/test_v8_granite_docling_receipt.py \
 		tests/test_v8_packed_question_layout.py \
 		tests/test_v8_bison_backbone_ingress.py \
 		tests/test_v8_bison_generated_layer.py \

@@ -1971,6 +1971,25 @@ void gemm_nt_q5_0_q8_0(
     }
 }
 
+#if defined(__AVX2__)
+static inline __m256 q5_0_prefill_products_avx2(__m256i weight, __m256i input)
+{
+    /* Keep the established signed-byte transform and four products per FP32 lane.
+     * Q5 magnitudes are at most 16, so the AVX2 pair sum cannot saturate. */
+    const __m256i magnitude = _mm256_abs_epi8(weight);
+    const __m256i signed_input = _mm256_sign_epi8(input, weight);
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
+    const __m256i products = _mm256_dpbusd_epi32(_mm256_setzero_si256(), magnitude, signed_input);
+#elif defined(__AVXVNNI__)
+    const __m256i products = _mm256_dpbusd_avx_epi32(_mm256_setzero_si256(), magnitude, signed_input);
+#else
+    const __m256i pairs = _mm256_maddubs_epi16(magnitude, signed_input);
+    const __m256i products = _mm256_madd_epi16(pairs, _mm256_set1_epi16(1));
+#endif
+    return _mm256_cvtepi32_ps(products);
+}
+#endif
+
 /*
  * Two-token by four-output Q5_0 provider.
  *
@@ -2020,15 +2039,10 @@ void gemm_nt_q5_0_q8_0_m2n4_tile(
             __m256 acc13 = _mm256_setzero_ps();
 
             for (int ib = 0; ib < nb; ++ib) {
-                __m256i qw0 = bytes_from_nibbles_32_avx(w0[ib].qs);
-                __m256i qw1 = bytes_from_nibbles_32_avx(w1[ib].qs);
-                __m256i qw2 = bytes_from_nibbles_32_avx(w2[ib].qs);
-                __m256i qw3 = bytes_from_nibbles_32_avx(w3[ib].qs);
-                const __m256i sign = _mm256_set1_epi8((char)0xF0);
-                qw0 = _mm256_or_si256(qw0, _mm256_andnot_si256(bytes_from_bits_32_avx(w0[ib].qh), sign));
-                qw1 = _mm256_or_si256(qw1, _mm256_andnot_si256(bytes_from_bits_32_avx(w1[ib].qh), sign));
-                qw2 = _mm256_or_si256(qw2, _mm256_andnot_si256(bytes_from_bits_32_avx(w2[ib].qh), sign));
-                qw3 = _mm256_or_si256(qw3, _mm256_andnot_si256(bytes_from_bits_32_avx(w3[ib].qh), sign));
+                const __m256i qw0 = unpack_q5_0_avx2(w0 + ib);
+                const __m256i qw1 = unpack_q5_0_avx2(w1 + ib);
+                const __m256i qw2 = unpack_q5_0_avx2(w2 + ib);
+                const __m256i qw3 = unpack_q5_0_avx2(w3 + ib);
 
                 const __m256i qa0 = _mm256_loadu_si256((const __m256i *)a0[ib].qs);
                 const __m256i qa1 = _mm256_loadu_si256((const __m256i *)a1[ib].qs);
@@ -2038,14 +2052,14 @@ void gemm_nt_q5_0_q8_0_m2n4_tile(
                 const float dw1 = CK_FP16_TO_FP32(w1[ib].d);
                 const float dw2 = CK_FP16_TO_FP32(w2[ib].d);
                 const float dw3 = CK_FP16_TO_FP32(w3[ib].d);
-                const __m256 p00 = mul_sum_i8_pairs_float_avx(qw0, qa0);
-                const __m256 p01 = mul_sum_i8_pairs_float_avx(qw1, qa0);
-                const __m256 p02 = mul_sum_i8_pairs_float_avx(qw2, qa0);
-                const __m256 p03 = mul_sum_i8_pairs_float_avx(qw3, qa0);
-                const __m256 p10 = mul_sum_i8_pairs_float_avx(qw0, qa1);
-                const __m256 p11 = mul_sum_i8_pairs_float_avx(qw1, qa1);
-                const __m256 p12 = mul_sum_i8_pairs_float_avx(qw2, qa1);
-                const __m256 p13 = mul_sum_i8_pairs_float_avx(qw3, qa1);
+                const __m256 p00 = q5_0_prefill_products_avx2(qw0, qa0);
+                const __m256 p01 = q5_0_prefill_products_avx2(qw1, qa0);
+                const __m256 p02 = q5_0_prefill_products_avx2(qw2, qa0);
+                const __m256 p03 = q5_0_prefill_products_avx2(qw3, qa0);
+                const __m256 p10 = q5_0_prefill_products_avx2(qw0, qa1);
+                const __m256 p11 = q5_0_prefill_products_avx2(qw1, qa1);
+                const __m256 p12 = q5_0_prefill_products_avx2(qw2, qa1);
+                const __m256 p13 = q5_0_prefill_products_avx2(qw3, qa1);
 #if defined(__FMA__)
                 acc00 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da0), p00, acc00);
                 acc01 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da0), p01, acc01);
@@ -2162,11 +2176,8 @@ void gemm_nt_q5_0_q8_0_m4n2_tile(
             __m256 acc31 = _mm256_setzero_ps();
 
             for (int ib = 0; ib < nb; ++ib) {
-                __m256i qw0 = bytes_from_nibbles_32_avx(w0[ib].qs);
-                __m256i qw1 = bytes_from_nibbles_32_avx(w1[ib].qs);
-                const __m256i sign = _mm256_set1_epi8((char)0xF0);
-                qw0 = _mm256_or_si256(qw0, _mm256_andnot_si256(bytes_from_bits_32_avx(w0[ib].qh), sign));
-                qw1 = _mm256_or_si256(qw1, _mm256_andnot_si256(bytes_from_bits_32_avx(w1[ib].qh), sign));
+                const __m256i qw0 = unpack_q5_0_avx2(w0 + ib);
+                const __m256i qw1 = unpack_q5_0_avx2(w1 + ib);
 
                 const __m256i qa0 = _mm256_loadu_si256((const __m256i *)a0[ib].qs);
                 const __m256i qa1 = _mm256_loadu_si256((const __m256i *)a1[ib].qs);
@@ -2179,23 +2190,23 @@ void gemm_nt_q5_0_q8_0_m4n2_tile(
                 const float da2 = CK_FP16_TO_FP32(a2[ib].d);
                 const float da3 = CK_FP16_TO_FP32(a3[ib].d);
 #if defined(__FMA__)
-                acc00 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da0), mul_sum_i8_pairs_float_avx(qw0, qa0), acc00);
-                acc01 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da0), mul_sum_i8_pairs_float_avx(qw1, qa0), acc01);
-                acc10 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da1), mul_sum_i8_pairs_float_avx(qw0, qa1), acc10);
-                acc11 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da1), mul_sum_i8_pairs_float_avx(qw1, qa1), acc11);
-                acc20 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da2), mul_sum_i8_pairs_float_avx(qw0, qa2), acc20);
-                acc21 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da2), mul_sum_i8_pairs_float_avx(qw1, qa2), acc21);
-                acc30 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da3), mul_sum_i8_pairs_float_avx(qw0, qa3), acc30);
-                acc31 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da3), mul_sum_i8_pairs_float_avx(qw1, qa3), acc31);
+                acc00 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da0), q5_0_prefill_products_avx2(qw0, qa0), acc00);
+                acc01 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da0), q5_0_prefill_products_avx2(qw1, qa0), acc01);
+                acc10 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da1), q5_0_prefill_products_avx2(qw0, qa1), acc10);
+                acc11 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da1), q5_0_prefill_products_avx2(qw1, qa1), acc11);
+                acc20 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da2), q5_0_prefill_products_avx2(qw0, qa2), acc20);
+                acc21 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da2), q5_0_prefill_products_avx2(qw1, qa2), acc21);
+                acc30 = _mm256_fmadd_ps(_mm256_set1_ps(dw0 * da3), q5_0_prefill_products_avx2(qw0, qa3), acc30);
+                acc31 = _mm256_fmadd_ps(_mm256_set1_ps(dw1 * da3), q5_0_prefill_products_avx2(qw1, qa3), acc31);
 #else
-                acc00 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da0), mul_sum_i8_pairs_float_avx(qw0, qa0)), acc00);
-                acc01 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da0), mul_sum_i8_pairs_float_avx(qw1, qa0)), acc01);
-                acc10 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da1), mul_sum_i8_pairs_float_avx(qw0, qa1)), acc10);
-                acc11 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da1), mul_sum_i8_pairs_float_avx(qw1, qa1)), acc11);
-                acc20 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da2), mul_sum_i8_pairs_float_avx(qw0, qa2)), acc20);
-                acc21 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da2), mul_sum_i8_pairs_float_avx(qw1, qa2)), acc21);
-                acc30 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da3), mul_sum_i8_pairs_float_avx(qw0, qa3)), acc30);
-                acc31 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da3), mul_sum_i8_pairs_float_avx(qw1, qa3)), acc31);
+                acc00 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da0), q5_0_prefill_products_avx2(qw0, qa0)), acc00);
+                acc01 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da0), q5_0_prefill_products_avx2(qw1, qa0)), acc01);
+                acc10 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da1), q5_0_prefill_products_avx2(qw0, qa1)), acc10);
+                acc11 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da1), q5_0_prefill_products_avx2(qw1, qa1)), acc11);
+                acc20 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da2), q5_0_prefill_products_avx2(qw0, qa2)), acc20);
+                acc21 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da2), q5_0_prefill_products_avx2(qw1, qa2)), acc21);
+                acc30 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw0 * da3), q5_0_prefill_products_avx2(qw0, qa3)), acc30);
+                acc31 = _mm256_add_ps(_mm256_mul_ps(_mm256_set1_ps(dw1 * da3), q5_0_prefill_products_avx2(qw1, qa3)), acc31);
 #endif
             }
 

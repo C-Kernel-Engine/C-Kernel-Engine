@@ -1,5 +1,6 @@
 """Checked Granite Docling V2 500M text-layer circuit."""
 
+from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_weight_lookup
 from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
 
 
@@ -104,3 +105,133 @@ def granite_docling_text_block_circuit(
         "block_types": {"block": {"sequence": ["header", "body", "footer"], "header": [],
                                   "body": {"type": "dense", "ops": ops}, "footer": []}},
     }
+
+
+def granite_docling_text_logits_circuit(
+    rows, width=1024, heads=16, kv_heads=4, inner=2048, *,
+    layers=28, vocab=133800, past_rows=0, visual_start=0, visual_rows=0,
+    token_input=False,
+):
+    """Generate last-position logits from unscaled embeddings and optional packed taps."""
+    graph = granite_docling_text_block_circuit(rows, width, heads, kv_heads, inner, past_rows=past_rows)
+    if (any(type(n) is not int for n in (layers, vocab, visual_start, visual_rows))
+            or not 1 <= layers <= 28 or not 1 <= vocab <= 133800
+            or visual_start < 0 or visual_rows < 0 or visual_start + visual_rows > rows
+            or (not visual_rows and visual_start) or (visual_rows and (past_rows or layers < 3))):
+        raise ValueError("unsupported Docling text stack geometry")
+    name = "granite_docling_cached_logits" if past_rows else "granite_docling_prefill_logits"
+    graph["name"] = name
+    graph["native_entry"]["function"] = "ck_" + name
+    shapes, bindings = graph["activation_buffers"], graph["activation_bindings"]
+    body = graph["block_types"]["block"]["body"]
+    first = body["ops"]
+    ops = body["ops"] = []
+
+    def slot(name, count, cols=width):
+        shapes[name] = {"shape": [count, cols]}
+        bindings[name] = name
+        return name
+
+    def scale(name, src, count, factor):
+        elements = count * width
+        ops.append(_op("scale_bf16_checked", name, {"input": src}, {"out": slot(name, count)},
+                       {"N": elements, "scale": factor}, {"elements": elements},
+                       kernel="scale_scalar_f32_bf16_checked"))
+        return name
+
+    def slice_rows(name, src, start, count):
+        ops.append(_op("slice_bf16_checked", name, {"input": src}, {"out": slot(name, count)},
+                       {"S": rows * width, "N": count * width},
+                       {"input_elements": rows * width, "offset": start * width, "elements": count * width}))
+        return name
+
+    def concat(name, left, right, left_rows, right_rows):
+        a, b = left_rows * width, right_rows * width
+        ops.append(_op("concat_features_bf16_checked", name, {"left": left, "right": right},
+                       {"out": slot(name, left_rows + right_rows)}, {"R": 1, "A": a, "B": b, "C": a + b},
+                       {"rows": 1, "left_width": a, "right_width": b, "out_width": a + b,
+                        "left_elements": a, "right_elements": b, "out_elements": a + b}))
+        return name
+
+    def inject(layer, source):
+        tag = f"inject_{layer}__"
+        tap = "external:" + slot(f"deepstack_{layer}", visual_rows)
+        image = slice_rows(tag + "image", source, visual_start, visual_rows)
+        total = visual_rows * width
+        combined = slot(tag + "added", visual_rows)
+        ops.append(_op("add_bf16_checked", combined, {"left": image, "right": tap}, {"out": combined},
+                       {"N": total}, {"elements": total}))
+        return splice(tag, source, combined)
+
+    def splice(tag, source, combined):
+        # Single contiguous image span; text rows pass through unchanged.
+        if visual_start:
+            before = slice_rows(tag + "before", source, 0, visual_start)
+            combined = concat(tag + "leading", before, combined, visual_start, visual_rows)
+        end = visual_start + visual_rows
+        if end < rows:
+            after = slice_rows(tag + "after", source, end, rows - end)
+            combined = concat(tag + "joined", combined, after, end, rows - end)
+        return combined
+
+    embeddings = "external:hidden"
+    if token_input:
+        del shapes["hidden"], bindings["hidden"]
+        shapes["input_token_rows"] = {"shape": [rows]}
+        bindings["input_token_rows"] = "input_token_rows"
+        embeddings = slot("token_embeddings", rows)
+        ops.append(bf16_weight_lookup(embeddings, "external:input_token_rows", embeddings, vocab, rows, width,
+                                      "model.text_model.embed_tokens.weight"))
+        if visual_rows:
+            image = "external:" + slot("image_prefix", visual_rows)
+            embeddings = splice("prefix__", embeddings, image)
+    previous = scale("scaled_embeddings", embeddings, rows, 12)
+    external = {"cosine", "sine", "ranges"}
+    per_layer = {"positioned_k", "v", "past_key", "past_value"}
+    for layer in range(layers):
+        tag = f"layer_{layer}__" if layer else ""
+        if layer:
+            base = granite_docling_text_block_circuit(
+                rows, width, heads, kv_heads, inner, layer=layer, past_rows=past_rows,
+            )
+            layer_ops = base["block_types"]["block"]["body"]["ops"]
+            for key, shape in base["activation_buffers"].items():
+                if key in external | {"hidden"}:
+                    continue
+                storage = tag + key if key in per_layer else key
+                shapes.setdefault(storage, shape)
+                bindings[tag + key] = storage
+        else:
+            layer_ops = first
+
+        def resolve(source):
+            if source == "external:hidden":
+                return previous
+            if source.startswith("external:"):
+                key = source.removeprefix("external:")
+                return source if key in external else "external:" + tag + key
+            return tag + source
+
+        for op in layer_ops:
+            ports = op["graph_slots"]
+            ops.append({**op, "id": tag + op["id"], "graph_slots": {
+                "inputs": {port: resolve(src) for port, src in ports["inputs"].items()},
+                "outputs": {port: tag + dst for port, dst in ports["outputs"].items()},
+            }})
+        previous = tag + "output"
+        if visual_rows and layer < 3:
+            previous = inject(layer, previous)
+    last = slice_rows("last_hidden", previous, rows - 1, 1)
+    ops.append(_op("rmsnorm_rows_bf16_checked", "final_norm", {"input": last},
+                   {"output": slot("final_norm", 1)}, {"M": 1, "K": width, "epsilon": 1e-5},
+                   {"input_elements": width, "gamma_elements": width, "output_elements": width,
+                    "work_elements": 2 * width, "rows": 1, "width": width},
+                   gamma="model.text_model.norm.weight"))
+    ops.append(_projection("final_norm", slot("vocab_unscaled", 1, vocab), 1, width, vocab,
+                           "model.text_model.embed_tokens", bias=False))
+    ops.append(_op("scale_bf16_checked", "vocab_scaled", {"input": "vocab_unscaled"},
+                   {"out": slot("vocab_scaled", 1, vocab)}, {"N": vocab, "scale": 0.25},
+                   {"elements": vocab}, kernel="scale_scalar_f32_bf16_checked"))
+    ops.append(_op("widen_bf16_checked", "logits", {"input": "vocab_scaled"},
+                   {"out": slot("logits", 1, vocab)}, {"N": vocab}, {"elements": vocab}))
+    return graph

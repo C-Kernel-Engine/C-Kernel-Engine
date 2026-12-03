@@ -86,14 +86,16 @@ static int region(const void *p, size_t bytes)
     return p && bytes && (uintptr_t)p <= UINTPTR_MAX - bytes;
 }
 
-#define ROUTED_EXPERT_ARGS \
+#define EXPERT_ARGS \
     const float *hidden, const int32_t *ids, const float *route_weights, \
     const int32_t *expert_slots, const void *gate, const void *up, const void *down, \
     float *expert_output, float *output, float *work, \
     size_t rows, size_t hidden_dim, size_t inner, size_t experts, size_t slots, \
     size_t top_k, size_t matrix_bytes, size_t hidden_elements, size_t id_elements, size_t route_elements, \
     size_t expert_slot_elements, size_t expert_output_elements, size_t output_capacity, \
-    size_t work_elements, float gate_cap, float up_cap
+    size_t work_elements
+
+#define ROUTED_EXPERT_ARGS EXPERT_ARGS, float gate_cap, float up_cap
 
 struct q4_hidden_ops {
     int (*pack)(const float *, unsigned char *, size_t);
@@ -149,7 +151,7 @@ struct routed_projection {
     size_t width, inner, gate_row, down_row, gate_expert_bytes, down_expert_bytes;
     float gate_cap, up_cap, gate_reciprocal, up_reciprocal;
     enum expert_storage storage, down_storage;
-    int quantize, reference;
+    int quantize, reference, uncapped;
     const struct q4_hidden_ops *packed_q4;
 };
 
@@ -175,6 +177,9 @@ static int prepare_expert_activation(const struct routed_projection *p, float *s
             activation[i] = (capped_gate * sigmoid) * capped_up;
             if (!isfinite(activation[i])) return -3;
         }
+    } else if (p->uncapped) {
+        if (silu_mul_rows_checked_f32(gate_values, p->inner, up_values, p->inner,
+                                      activation, p->inner, p->inner)) return -3;
     } else if (softcapped_swiglu_rows_checked_f32(gate_values, p->inner, up_values, p->inner,
                    activation, p->inner, p->inner, p->gate_cap, p->up_cap)) return -3;
     return packed_activation ? ck_pack_q8_activation_rne(activation, packed_activation, p->inner) : 0;
@@ -279,7 +284,7 @@ struct routed_work {
     const float *hidden, *route_weights;
     const int32_t *ids, *slots;
     float *row_work, *staged_experts, *staged_output;
-    const unsigned char *packed_rows;
+    unsigned char *packed_rows;
     const struct expert_pair_job *jobs;
     const ck_threadpool_t *pool;
     size_t packed_row_bytes;
@@ -297,6 +302,39 @@ static int pack_hidden(const struct routed_projection *p, const float *input, un
     if (!packed) return 0;
     if (p->packed_q4) return p->packed_q4->pack(input, packed, p->width);
     return ck_pack_q8_activation_rne(input, packed, p->width);
+}
+
+static void pack_grouped_rows(size_t begin, size_t end, void *data)
+{
+    struct routed_work *work = data;
+    const struct routed_projection *p = work->projection;
+    for (size_t row = begin; row < end; ++row) {
+        if (pack_hidden(p, work->hidden + row * p->width,
+                        work->packed_rows + row * work->packed_row_bytes)) {
+            atomic_store_explicit(&work->failed, 1, memory_order_relaxed);
+            return;
+        }
+    }
+}
+
+static void mix_grouped_rows(size_t begin, size_t end, void *data)
+{
+    struct routed_work *work = data;
+    const size_t width = work->projection->width;
+    for (size_t row = begin; row < end; ++row) {
+        size_t ordered_slots[1024];
+        const size_t first = row * work->top_k;
+        order_slots(work->ids + first, work->experts, work->top_k, ordered_slots);
+        for (size_t index = 0; index < work->top_k; ++index) {
+            const size_t route = first + ordered_slots[index];
+            if (combine_expert(work->staged_experts + route * width,
+                               work->staged_output + row * width, width,
+                               work->route_weights[route], index, 0)) {
+                atomic_store_explicit(&work->failed, 1, memory_order_relaxed);
+                return;
+            }
+        }
+    }
 }
 
 static void project_routes(size_t begin, size_t end, void *data)
@@ -434,13 +472,13 @@ static void project_expert_pair_jobs(size_t begin, size_t end, void *opaque)
 
 static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_bytes,
                                      enum expert_storage storage, enum expert_storage down_storage,
-                                     int quantize, int reference_moe, const struct q4_hidden_ops *packed_q4)
+                                     int quantize, int reference_moe, const struct q4_hidden_ops *packed_q4, int uncapped)
 {
     /* Bounds keep workspace arithmetic valid on supported size_t widths. */
     if (!rows || rows > CHECKED_ROUTED_EXPERT_MAX_ROWS || !hidden_dim || hidden_dim > 8192 ||
         !inner || inner > 8192 || !experts || experts > 1024 || !slots ||
         slots > experts || !top_k || top_k > experts ||
-        !isfinite(gate_cap) || gate_cap <= 0.0f || !isfinite(up_cap) || up_cap <= 0.0f)
+        (!uncapped && (!isfinite(gate_cap) || gate_cap <= 0.0f || !isfinite(up_cap) || up_cap <= 0.0f)))
         return -1;
     const size_t gate_block = packed_block_elements(storage);
     const size_t down_block = packed_block_elements(down_storage);
@@ -532,21 +570,19 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
         .gate_row = gate_row, .down_row = down_row,
         .gate_expert_bytes = gate_expert_bytes, .down_expert_bytes = down_expert_bytes,
         .gate_cap = gate_cap, .up_cap = up_cap, .gate_reciprocal = gate_reciprocal, .up_reciprocal = up_reciprocal,
-        .storage = storage, .down_storage = down_storage, .quantize = quantize, .reference = reference_moe, .packed_q4 = packed_q4,
+        .storage = storage, .down_storage = down_storage, .quantize = quantize, .reference = reference_moe, .uncapped = uncapped, .packed_q4 = packed_q4,
     };
     struct routed_work task = {
         .projection = &projection, .hidden = hidden, .route_weights = route_weights,
         .ids = ids, .slots = expert_slots, .row_work = row_work,
         .staged_experts = staged_experts, .staged_output = staged_output,
-        .packed_rows = (const unsigned char *)packed_rows, .packed_row_bytes = packed_row_bytes,
+        .packed_rows = (unsigned char *)packed_rows, .packed_row_bytes = packed_row_bytes,
         .row_scratch = row_scratch, .scratch_rows = scratch_rows, .rows = rows, .experts = experts, .top_k = top_k,
     };
     atomic_init(&task.failed, 0);
     if (grouped) {
-        unsigned char *packs = (unsigned char *)packed_rows;
-        for (size_t row = 0; row < rows; ++row) {
-            if (pack_hidden(&projection, hidden + row * hidden_dim, packs + row * packed_row_bytes)) return -3;
-        }
+        ck_checked_parallel_for(rows, 8, pack_grouped_rows, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
         if (dispatch_pairs) {
             struct expert_pair_job *jobs = (struct expert_pair_job *)jobs_buffer;
             const size_t count = collect_expert_pair_jobs(&task, jobs);
@@ -557,15 +593,8 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
             ck_checked_parallel_for(experts, 1, project_grouped_experts, &task);
         }
         if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
-        for (size_t row = 0; row < rows; ++row) {
-            size_t ordered_slots[1024];
-            order_slots(ids + row * top_k, experts, top_k, ordered_slots);
-            for (size_t index = 0; index < top_k; ++index) {
-                const size_t route = row * top_k + ordered_slots[index];
-                if (combine_expert(staged_experts + route * hidden_dim, staged_output + row * hidden_dim,
-                                   hidden_dim, route_weights[route], index, 0)) return -3;
-            }
-        }
+        ck_checked_parallel_for(rows, 8, mix_grouped_rows, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
     } else if (route_scratch) {
         unsigned char *packed_hidden = hidden_workspace(&projection, row_work);
         if (pack_hidden(&projection, hidden, packed_hidden)) return -3;
@@ -593,11 +622,19 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
                              expert_output, output, work, rows, hidden_dim, inner, experts, \
                              slots, top_k, matrix_bytes, hidden_elements, id_elements, route_elements, \
                              expert_slot_elements, expert_output_elements, output_capacity, \
-                             work_elements, gate_cap, up_cap, down_bytes, storage, down_storage, quantize, reference_moe, packed_q4)
+                             work_elements, gate_cap, up_cap, down_bytes, storage, down_storage, quantize, reference_moe, packed_q4, 0)
 
 int routed_softcapped_experts_checked_f32(ROUTED_EXPERT_ARGS)
 {
     return ROUTED_EXPERT_FORWARD(EXPERT_F32, EXPERT_F32, matrix_bytes, 0, 0, NULL);
+}
+
+int routed_swiglu_experts_checked_f32(EXPERT_ARGS)
+{
+    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
+        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
+        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
+        output_capacity, work_elements, 0.0f, 0.0f, matrix_bytes, EXPERT_F32, EXPERT_F32, 0, 0, NULL, 1);
 }
 
 int routed_softcapped_experts_checked_q8_0(ROUTED_EXPERT_ARGS)
