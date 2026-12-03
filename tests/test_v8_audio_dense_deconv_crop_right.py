@@ -42,7 +42,8 @@ class AudioDenseDeconvCropRightTest(unittest.TestCase):
 
     def test_oracle_padding_tail_rejection_and_recovery(self):
         rng = np.random.default_rng(20261024)
-        for frames, stride in ((1, 2), (3, 2), (5, 3), (1, 4), (3, 6), (5, 10)):
+        for frames, stride in ((1, 2), (3, 2), (5, 3), (1, 4), (3, 6), (5, 10),
+                               (64, 4), (65, 5), (66, 6), (97, 3)):
             with self.subTest(frames=frames, stride=stride):
                 kernel, crop = 2 * stride, stride
                 valid = frames * stride
@@ -81,6 +82,17 @@ class AudioDenseDeconvCropRightTest(unittest.TestCase):
                         output[:] = -91
                         self.assertNotEqual(fn(*bad), 0, (slot, replacement))
                         np.testing.assert_array_equal(output, -91)
+                    # Keeping one extra output selects the general scatter path.
+                    # Its entire common prefix must preserve the FP32 FMA order.
+                    extra = np.zeros((3, valid + 1), dtype=np.float32)
+                    extra_scratch = np.empty_like(extra)
+                    general = args.copy()
+                    general[7:12] = [self.pointer(extra), extra.size, valid + 1,
+                                     self.pointer(extra_scratch), extra_scratch.size]
+                    general[19:21] = [crop - 1, valid + 1]
+                    self.assertEqual(fn(*general), 0)
+                    np.testing.assert_array_equal(results[-1][:, :valid].view(np.uint32),
+                                                  extra[:, :valid].view(np.uint32))
                     saved_weight = weight[0, 0, 0].copy()
                     weight[0, 0, 0] = np.nan
                     output[:] = -91
