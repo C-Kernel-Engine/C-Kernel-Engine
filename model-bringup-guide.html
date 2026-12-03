@@ -2576,6 +2576,30 @@ python3 version/v8/scripts/xray_layer_output_sweep_v8.py \
   and append after using the single-row export.</p>
 
 
+  <h3 id="unlimited-ocr-reader">Read a document with Unlimited-OCR</h3>
+  <p>From the repository root on Linux, use the v8 Python environment with Pillow, tokenizers
+  and a C compiler. Download the two pinned publisher files once. Set the work directory to a
+  disk with at least 16 GiB free for temporary generated stages and arenas, in addition to the
+  checkpoint. The runner verifies both file hashes before building.</p>
+  <pre class="mb-code"><code>hf download baidu/Unlimited-OCR model.safetensors tokenizer.json &#92;
+    --revision 8249d20b2822a7d8a4c22c8d8c9069b5ac36bda3 --local-dir ./unlimited-ocr-checkpoint
+mkdir -p ./ocr-work
+CK_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_reader_v8 &#92;
+    --checkpoint ./unlimited-ocr-checkpoint --work-dir ./ocr-work document.png</code></pre>
+  <p>The command writes one JSON line per image with raw decoded text (including layout markup),
+  token IDs, token count including EOS when present, and the stop reason. <code>--max-tokens</code>
+  accepts 1–160 (default 160). A <code>budget</code> stop can leave a partial answer.
+  Timings start at image open and exclude the once-per-process model build and load.
+  Supply additional image paths to reuse the five loaded generated C stages. Python handles
+  image preparation, stage handoffs, greedy token selection and detokenization.</p>
+  <p>For the pinned receipt regression, add <code>--vertical-border 128</code> and use
+  <code>tests/fixtures/nano_vl_ocr/receipt.png</code>. The option adds 128 pixels above and below
+  each input before the aspect-preserving resize. Ordinary documents use the default zero border.
+  To run the receipt, cheque, receipt state-reuse test, set
+  <code>CK_UNLIMITED_OCR_READER_CHECKPOINT</code> to the absolute checkpoint directory and run
+  <code>python -m pytest tests/test_v8_unlimited_ocr_prefill_logits.py -k reader_reuses --basetemp ./ocr-work/pytest-reader</code>
+  with a dedicated disposable pytest directory.</p>
+
   <h3 id="tabpfn-v1">TabPFN v1 numeric table classification</h3>
   <p>The v8 circuit compiles the original PriorLabs epoch-42 classifier with 12 transformer layers.
   Choose the number of labeled and query rows at build time. One loaded bundle accepts different
