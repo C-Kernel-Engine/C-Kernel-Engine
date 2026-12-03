@@ -1563,6 +1563,10 @@ TEST_SUITES = {
         "Inkling 2 Mini Mixed BF16 Projection", "inference",
         ROOT / "tests" / "test_v8_inkling2_mixed_bf16.py", pytest=True, timeout_sec=180,
     ),
+    "inkling2_scaled_expert_routing": TestSuite(
+        "Inkling 2 Mini Scaled Packed Expert Routing", "inference",
+        ROOT / "tests" / "test_v8_inkling2_scaled_expert_routing.py", pytest=True, timeout_sec=180,
+    ),
     "inkling_decision_bf16_ingress": TestSuite(
         "Inkling Decision Generated BF16 Token and Attention Ingress", "inference",
         ROOT / "tests" / "test_v8_inkling_decision_bf16_ingress.py", pytest=True, timeout_sec=300,
