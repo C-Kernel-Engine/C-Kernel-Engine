@@ -31,6 +31,14 @@ path remain open.</p>
 nightly runs the synthetic cases and reports the released-weight skip.
 <a href="https://huggingface.co/gradium/phonon-31m-en/tree/8f7a37c94a4c58b04c8287300c53f11d2e208eae">Pinned checkpoint</a> ·
 <a href="https://github.com/gradium-ai/xn-ptts/tree/ece09255bee59e877e42ee50884a38ece8867738">Publisher runtime</a></p>
+<h2>Read an English sentence or document on Linux</h2>
+<p>Export the pinned checkpoint once on the build machine. The resulting directory contains a native tokenizer and host, six generated graph libraries and their arenas. Keep the directory together when moving it to a compatible host. The host runs the frame loop and calls the generated entries.</p>
+<pre><code>python -m version.v8.tts.build_phonon31m_native --checkpoint "$CHECKPOINT" --output ./phonon-bundle --codec-avx2
+CK_NUM_THREADS=4 ./phonon-bundle/speak 'Hello from CKE.' hello.wav
+CK_NUM_THREADS=4 ./phonon-bundle/speak --lines sentences.txt summary.wav</code></pre>
+<p>Choose fresh output names. Supply one short utterance per nonblank line for a document. The English frontend accepts printable ASCII. The default bundle uses the released default voice, a fixed noise seed, and per-utterance capacities of 64 text tokens and 64 audio frames. The document command publishes a single WAV after every utterance reaches EOS. Use the AVX2 option on compatible x86 hosts.</p>
+<p>A P3 trial read 107 words across ten lines and produced 35.92 seconds of audio. A separate CKE Whisper readback checked the words. Human listening, interactive playback and arbitrary document segmentation are separate acceptance steps.</p>
+
 <h2>Generate the released flow step and waveform</h2>
 <p>The Phonon 31M configuration uses one flow step from time zero to one.
 The checked graph declares both time embeddings, six adaptive-normalized
@@ -107,3 +115,10 @@ and 3.48 seconds with AVX2/FMA. Codec compilation took about
 byte-identical to the portable WAV. Generated Nemotron ASR
 recovered the full sentence. The command still assembles the
 whole WAV before playback.</p>
+<p>For right-cropped FP32 transposed convolution with two overlapping stride
+groups, the AVX2/FMA provider can accumulate independent frames in SIMD lanes.
+On four P3 P-cores (0, 2, 4, 6), the same seed-42, 44-frame sentence above
+produced identical FP32 PCM before and after the change. Four loaded codec
+calls took 3.417–3.422 s before and 1.217–1.250 s after. The independent
+four-thread PyTorch codec replay took 0.115–0.127 s warm on the same latents.
+These times exclude graph compilation, tokenization and acoustic generation.</p>
