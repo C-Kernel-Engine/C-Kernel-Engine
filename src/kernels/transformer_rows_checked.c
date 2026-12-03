@@ -236,9 +236,17 @@ int softcapped_swiglu_rows_checked_f32(const float *gate, size_t gate_elements,
         !ck_checked_region(output, elements) ||
         ck_checked_overlap(gate, elements, output, elements) ||
         ck_checked_overlap(up, elements, output, elements)) return -1;
-    for (size_t i = 0; i < elements; ++i) {
-        if (!isfinite(gate[i]) || !isfinite(up[i]) ||
-            !isfinite(softcapped_swiglu(gate[i], up[i], gate_cap, up_cap))) return -3;
+    /* Each tanh has magnitude at most one and the sigmoid stays in
+     * [0, 1]. With headroom below FLT_MAX, finite operands therefore
+     * guarantee a finite result before we publish any output. */
+    if ((double)gate_cap * (double)up_cap <= (double)FLT_MAX / 4.0) {
+        if (!ck_checked_finite(gate, elements) || !ck_checked_finite(up, elements))
+            return -3;
+    } else {
+        for (size_t i = 0; i < elements; ++i) {
+            if (!isfinite(gate[i]) || !isfinite(up[i]) ||
+                !isfinite(softcapped_swiglu(gate[i], up[i], gate_cap, up_cap))) return -3;
+        }
     }
     for (size_t i = 0; i < elements; ++i)
         output[i] = softcapped_swiglu(gate[i], up[i], gate_cap, up_cap);
