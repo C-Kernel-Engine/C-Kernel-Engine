@@ -3,6 +3,7 @@
 import ctypes
 from itertools import product
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -185,6 +186,60 @@ class MixedInklingBlockTests(unittest.TestCase):
                 for kind in ("k_0", "v_0", "attn_post_conv", "ffn_post_conv"):
                     np.testing.assert_array_equal(split("history_" + kind), full("history_" + kind))
 
+
+    def test_grouped_expert_pack_and_mix_are_exact_across_worker_counts(self):
+        if hasattr(os, "sched_getaffinity") and len(os.sched_getaffinity(0)) < 2:
+            self.skipTest("pool comparison requires at least two allowed CPUs")
+        rng = np.random.default_rng(3471)
+        rows, width = 17, 256
+        graph = first_decoder_block(prefill_tokens=rows, width=width, kv_heads=1, query_heads=2,
+                                    dim=128, relative_dim=2, band=3, window=4, inner=32,
+                                    experts=3, top_k=2, slots=3)
+        types = {
+            f"blk.0.{suffix}.weight": GGML_TYPE_Q4_K for suffix in
+            ("attn_q", "attn_k", "attn_rel", "attn_sink_proj", "attn_gate", "attn_output",
+             "ffn_gate_up_exps")
+        }
+        types.update({"blk.0.attn_v.weight": GGML_TYPE_Q6_K,
+                      "blk.0.ffn_down_exps.weight": GGML_TYPE_Q8_0})
+        graph = bind_mixed_decoder_weights(graph, types, q8_k_hidden=True, q8_k_linear=True,
+                                           q8_0_down=True, q8_k_q6_linear=True, group_experts=True,
+                                           pair_expert_rows=True, dispatch_expert_pairs=True)
+        specs = first_block_weights(graph)
+        weights = {name: (rng.normal(0, .1, shape).astype("f4") if dtype == "F32"
+                          else packed_weights(rng, shape, dtype))
+                   for name, (shape, dtype) in specs.items()}
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            _, arena, view, lib = compile_checked_weight_graph(
+                folder, graph, weights, specs, extra_exports=("ck_set_num_threads", "ck_threadpool_global", "ck_threadpool_n_threads"),
+            )
+            calls = json.loads((folder / "call.json").read_text())["operations"]
+            self.assertTrue(any(op["call_abi"]["kernel_id"] ==
+                                "routed_softcapped_experts_checked_q4_k_q8_0_pair_jobs"
+                                for op in calls))
+            view("expert_slots", np.int32)[:] = [1, 2, 0]
+            view("router_bias")[:] = [.06, -.08, .12]
+            view("inkling2_prefill_slot0_hidden")[:] = rng.normal(0, .2, (rows, width))
+            initial = bytes(arena)
+            run = entry(lib, "prefill", 0)
+            names = ("inkling2_prefill_slot0_mixture", "inkling2_prefill_slot0_layer_output",
+                     "cache_k_0", "cache_v_0")
+            lib.ck_set_num_threads(4)
+            lib.ck_threadpool_global.restype = ctypes.c_void_p
+            lib.ck_threadpool_n_threads.argtypes = [ctypes.c_void_p]
+            lib.ck_threadpool_n_threads.restype = ctypes.c_int
+            pool = lib.ck_threadpool_global()
+            self.assertGreaterEqual(lib.ck_threadpool_n_threads(pool), 2)
+            lib.ck_set_num_threads(1)
+            self.assertEqual(run(arena, len(arena)), 0)
+            expected = {name: view(name).copy().view("u4") for name in names}
+            self.assertGreater(np.max(np.abs(view(names[0]))), 0)
+            ctypes.memmove(arena, initial, len(arena))
+            lib.ck_set_num_threads(4)
+            self.assertEqual(run(arena, len(arena)), 0)
+            for name in names:
+                np.testing.assert_array_equal(view(name).view("u4"), expected[name])
 
     def test_mixed_token_loop_embedding_output_and_continuation(self):
         rng = np.random.default_rng(451)

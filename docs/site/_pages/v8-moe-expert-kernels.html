@@ -289,6 +289,21 @@ moe_softmax_topk_router_llama_f32   (topk_kernels.c:269, candidate)
   </div>
 
   <div class="mx-section">
+    <h3 id="checked-grouped-expert-rows">Checked grouped expert packing and mixing</h3>
+    <p>
+      The checked grouped Q4_K expert providers use the persistent CKE pool to pack token activations
+      and mix expert outputs in independent row ranges. Each row retains its original expert-ID
+      accumulation order. These passes use the existing planner-declared buffers and complete before
+      the provider publishes expert or mixture outputs.
+    </p>
+    <p>
+      The compiled Inkling regression exercises a 17-row group with uneven ranges and compares full
+      mixture, layer output, and KV bytes with one and multiple workers. Resident model benchmarks
+      measure this change after warm-up because page residency can dominate the first request.
+    </p>
+  </div>
+
+  <div class="mx-section">
     <h2 id="laguna-mixed-quant">3. Laguna: compact-MoE mixed-quant experts</h2>
     <p style="color: var(--text-secondary);">
       Laguna-XS 2.1 keeps routed and shared experts in mixed compact storage: Q4_K gate/up with either Q4_K or
