@@ -107,3 +107,10 @@ and 3.48 seconds with AVX2/FMA. Codec compilation took about
 byte-identical to the portable WAV. Generated Nemotron ASR
 recovered the full sentence. The command still assembles the
 whole WAV before playback.</p>
+<p>For right-cropped FP32 transposed convolution with two overlapping stride
+groups, the AVX2/FMA provider can accumulate independent frames in SIMD lanes.
+On four P3 P-cores (0, 2, 4, 6), the same seed-42, 44-frame sentence above
+produced identical FP32 PCM before and after the change. Four loaded codec
+calls took 3.417–3.422 s before and 1.217–1.250 s after. The independent
+four-thread PyTorch codec replay took 0.115–0.127 s warm on the same latents.
+These times exclude graph compilation, tokenization and acoustic generation.</p>
