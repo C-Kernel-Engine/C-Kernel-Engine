@@ -215,7 +215,7 @@ def compile_declared_f32_graph(folder,graph,weights, *, source_config=None, **bu
     )
 
 
-def compile_checked_weight_graph(folder, graph, weights, declarations, *, source_config=None, **build_policy):
+def compile_checked_weight_graph(folder, graph, weights, declarations, *, source_config=None, file_backed=False, **build_policy):
     """Compile a checked graph with explicit logical shapes and stored tensor types."""
     import numpy as np
 
@@ -258,8 +258,17 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     source={'config':dict(source_config),'entries':entries,'quant_summary':{},'template':graph}
     path=folder/'circuit.json';path.write_text(json.dumps(graph))
     layout,calls,library,loaded,fn=compile_native_graph(folder,source,path,**build_policy)
-    size=layout['memory']['arena']['total_size'];raw=(ctypes.c_uint8*(size+63))()
-    arena=(ctypes.c_uint8*size).from_buffer(raw,(-ctypes.addressof(raw))&63)
+    size = layout['memory']['arena']['total_size']
+    if file_backed:
+        # A page-aligned, reclaimable arena for large connected graphs.
+        import mmap
+        with tempfile.TemporaryFile(dir=folder) as backing:
+            os.posix_fallocate(backing.fileno(), 0, size)
+            raw = mmap.mmap(backing.fileno(), size)
+        arena = (ctypes.c_uint8 * size).from_buffer(raw)
+    else:
+        raw = (ctypes.c_uint8 * (size + 63))()
+        arena = (ctypes.c_uint8 * size).from_buffer(raw, (-ctypes.addressof(raw)) & 63)
     for item in layout['memory']['weights']['entries']:
         w=np.ascontiguousarray(weights[item['name']]);start=item['abs_offset']
         ctypes.memmove(ctypes.addressof(arena)+start,w.ctypes.data,w.nbytes)
