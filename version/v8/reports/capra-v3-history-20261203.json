@@ -1,0 +1,737 @@
+{
+  "schema_version": 1,
+  "scope": "Open-loop recorded camera history, generated Qwen3-VL BF16 versus CPU PyTorch SDPA",
+  "base_replay": "capra-v3-navigation-20261203.json",
+  "host": "AMD Ryzen 9 9950X3D",
+  "threads": 4,
+  "checkpoint_revision": "472df135f73b8e8d29ac494a1fd7ba4b7bbcb083",
+  "dataset_revision": "3d33a1a299402e8b2042b93d2ca48284a194a95d",
+  "context_tokens": 1024,
+  "cases": [
+    {
+      "frame": "00092.png",
+      "frame_sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50",
+      "goal": "the open path ahead",
+      "prompt_tokens": 429,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "history": [
+        {
+          "frame": "00032.png",
+          "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+        }
+      ],
+      "visual_spans": [
+        [
+          94,
+          8,
+          8
+        ],
+        [
+          166,
+          16,
+          16
+        ]
+      ],
+      "cke": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "native_encoder_seconds": 3.9363005571067333,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 3597.737253177911,
+        "decoder_generation_ms": 3898.8065901212394,
+        "decoder_generated_tokens": 10,
+        "decoder_generation_tok_s": 2.5648874261518664,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      },
+      "reference": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010999242775142193,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.9999533891677856,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 6.7781056319363415
+    },
+    {
+      "frame": "00137.png",
+      "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+      "goal": "the open path ahead",
+      "prompt_tokens": 496,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "history": [
+        {
+          "frame": "00032.png",
+          "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+        },
+        {
+          "frame": "00092.png",
+          "sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50"
+        }
+      ],
+      "visual_spans": [
+        [
+          94,
+          8,
+          8
+        ],
+        [
+          161,
+          8,
+          8
+        ],
+        [
+          233,
+          16,
+          16
+        ]
+      ],
+      "cke": {
+        "text": "499 630 0",
+        "tokens": [
+          19,
+          24,
+          24,
+          220,
+          21,
+          18,
+          15,
+          220,
+          15
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 359,
+          "v": 403,
+          "yaw_left_degrees": 0
+        }
+      },
+      "native_encoder_seconds": 3.5305480025708675,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 3411.1151872202754,
+        "decoder_generation_ms": 2278.87015696615,
+        "decoder_generated_tokens": 9,
+        "decoder_generation_tok_s": 3.9493254903042225,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      },
+      "reference": {
+        "text": "499 630 0",
+        "tokens": [
+          19,
+          24,
+          24,
+          220,
+          21,
+          18,
+          15,
+          220,
+          15
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 359,
+          "v": 403,
+          "yaw_left_degrees": 0
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010720602236688137,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.9999602437019348,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 5.28050586162135
+    },
+    {
+      "frame": "00137.png",
+      "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+      "goal": "the open path ahead",
+      "prompt_tokens": 831,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "history": [
+        {
+          "frame": "00032.png",
+          "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+        },
+        {
+          "frame": "00047.png",
+          "sha256": "92d5019ffc876ae2880e5f1a0b38ef293b697ffbc21a522d4a55a14aa5020463"
+        },
+        {
+          "frame": "00062.png",
+          "sha256": "cb1967eecbcfde8eb630d3c861b4e996031266d4ba95300983a886bd722589a9"
+        },
+        {
+          "frame": "00077.png",
+          "sha256": "b6ed1be66b0deae5c1912ea03fbebf9247ca1629ae53515959f80299acfb7a32"
+        },
+        {
+          "frame": "00092.png",
+          "sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50"
+        },
+        {
+          "frame": "00107.png",
+          "sha256": "25006389fe29275b0bebac22b5370dedb6e1280b0046e441cf08b583087ee5e5"
+        },
+        {
+          "frame": "00122.png",
+          "sha256": "018442555b5c64005db1f23f068abd2685fea961dc30432bb0d2ecff9faaac97"
+        }
+      ],
+      "visual_spans": [
+        [
+          94,
+          8,
+          8
+        ],
+        [
+          161,
+          8,
+          8
+        ],
+        [
+          228,
+          8,
+          8
+        ],
+        [
+          295,
+          8,
+          8
+        ],
+        [
+          362,
+          8,
+          8
+        ],
+        [
+          429,
+          8,
+          8
+        ],
+        [
+          496,
+          8,
+          8
+        ],
+        [
+          568,
+          16,
+          16
+        ]
+      ],
+      "cke": {
+        "text": "499 638 0",
+        "tokens": [
+          19,
+          24,
+          24,
+          220,
+          21,
+          18,
+          23,
+          220,
+          15
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 359,
+          "v": 408,
+          "yaw_left_degrees": 0
+        }
+      },
+      "native_encoder_seconds": 8.769982423167676,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 7176.1663649231195,
+        "decoder_generation_ms": 3565.95062604174,
+        "decoder_generated_tokens": 9,
+        "decoder_generation_tok_s": 2.5238711759703016,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      },
+      "reference": {
+        "text": "499 638 0",
+        "tokens": [
+          19,
+          24,
+          24,
+          220,
+          21,
+          18,
+          23,
+          220,
+          15
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 359,
+          "v": 408,
+          "yaw_left_degrees": 0
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010155921801924706,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.9999763369560242,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 9.380136603023857
+    }
+  ],
+  "validation_limits": {
+    "prefill_max_abs": 0.25,
+    "prefill_min_cosine": 0.999,
+    "require_exact_generated_waypoint_and_eos": true
+  },
+  "single_frame_projection_trial": {
+    "change": "Remove exact oneDNN projection selection and resolve existing native providers",
+    "verdict": "FAIL",
+    "cases": [
+      {
+        "frame": "00032.png",
+        "frame_sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92",
+        "goal": "the open path ahead",
+        "prompt_tokens": 354,
+        "image_grid": [
+          1,
+          32,
+          32
+        ],
+        "history": [],
+        "visual_spans": [
+          [
+            91,
+            16,
+            16
+          ]
+        ],
+        "cke": {
+          "text": "499 683 -15",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            23,
+            18,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 437,
+            "yaw_left_degrees": -15
+          }
+        },
+        "native_encoder_seconds": 2.5952006871812046,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 9705.220367759466,
+          "decoder_generation_ms": 4255.732394289225,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 2.349771807414164,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "499 673 -15",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            22,
+            18,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 431,
+            "yaw_left_degrees": -15
+          }
+        },
+        "exact_generation": false,
+        "prefix_rmse": 0.01165746059268713,
+        "prefill_logit_max_abs": 0.14641380310058594,
+        "prefill_logit_cosine": 0.9998993277549744,
+        "prefill_pass": true,
+        "cpu_reference_seconds": 6.288538538850844,
+        "teacher_forced_top_ids": {
+          "reference": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            22,
+            18,
+            481,
+            16,
+            20,
+            151645
+          ],
+          "native_prefix": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            23,
+            18,
+            481,
+            16,
+            20,
+            151645
+          ],
+          "reference_prefix": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            23,
+            18,
+            481,
+            16,
+            20,
+            151645
+          ]
+        }
+      },
+      {
+        "frame": "00092.png",
+        "frame_sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50",
+        "goal": "the open path ahead",
+        "prompt_tokens": 354,
+        "image_grid": [
+          1,
+          32,
+          32
+        ],
+        "history": [],
+        "visual_spans": [
+          [
+            91,
+            16,
+            16
+          ]
+        ],
+        "cke": {
+          "text": "593 630 -15",
+          "tokens": [
+            20,
+            24,
+            18,
+            220,
+            21,
+            18,
+            15,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 427,
+            "v": 403,
+            "yaw_left_degrees": -15
+          }
+        },
+        "native_encoder_seconds": 2.539692242164165,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 7391.464374959469,
+          "decoder_generation_ms": 4540.57429311797,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 2.2023645808761985,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "593 630 -15",
+          "tokens": [
+            20,
+            24,
+            18,
+            220,
+            21,
+            18,
+            15,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 427,
+            "v": 403,
+            "yaw_left_degrees": -15
+          }
+        },
+        "exact_generation": true,
+        "prefix_rmse": 0.010174550116062164,
+        "prefill_logit_max_abs": 0.10516738891601562,
+        "prefill_logit_cosine": 0.9999409914016724,
+        "prefill_pass": true,
+        "cpu_reference_seconds": 5.750584131106734
+      },
+      {
+        "frame": "00137.png",
+        "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+        "goal": "the open path ahead",
+        "prompt_tokens": 354,
+        "image_grid": [
+          1,
+          32,
+          32
+        ],
+        "history": [],
+        "visual_spans": [
+          [
+            91,
+            16,
+            16
+          ]
+        ],
+        "cke": {
+          "text": "593 630 -15",
+          "tokens": [
+            20,
+            24,
+            18,
+            220,
+            21,
+            18,
+            15,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 427,
+            "v": 403,
+            "yaw_left_degrees": -15
+          }
+        },
+        "native_encoder_seconds": 3.188568119890988,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 8214.821450877935,
+          "decoder_generation_ms": 5605.7518953457475,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 1.7838820173797982,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "593 630 -15",
+          "tokens": [
+            20,
+            24,
+            18,
+            220,
+            21,
+            18,
+            15,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 427,
+            "v": 403,
+            "yaw_left_degrees": -15
+          }
+        },
+        "exact_generation": true,
+        "prefix_rmse": 0.010293235071003437,
+        "prefill_logit_max_abs": 0.10635805130004883,
+        "prefill_logit_cosine": 0.9999270439147949,
+        "prefill_pass": true,
+        "cpu_reference_seconds": 6.23536122078076
+      }
+    ]
+  },
+  "trace_overhead_diagnostic": {
+    "workload": "Identical single-frame native replay repeated on the same generated bundle",
+    "median_generation_ms": {
+      "0": 2620.280359406024,
+      "5": 2714.940497186035
+    },
+    "samples": [
+      {
+        "top_k": 5,
+        "pair": 0,
+        "generation_ms": 2714.940497186035,
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "eos": 151645
+      },
+      {
+        "top_k": 0,
+        "pair": 0,
+        "generation_ms": 4463.686075992882,
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "eos": 151645
+      },
+      {
+        "top_k": 0,
+        "pair": 1,
+        "generation_ms": 2253.4676739014685,
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "eos": 151645
+      },
+      {
+        "top_k": 5,
+        "pair": 1,
+        "generation_ms": 2403.062371071428,
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "eos": 151645
+      },
+      {
+        "top_k": 5,
+        "pair": 2,
+        "generation_ms": 2913.861178327352,
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "eos": 151645
+      },
+      {
+        "top_k": 0,
+        "pair": 2,
+        "generation_ms": 2620.280359406024,
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "eos": 151645
+      }
+    ],
+    "timing_limit": "Shared-host diagnostics with variable load. No sustained speedup claim."
+  },
+  "closed_loop": {
+    "verdict": "NOT_TESTED",
+    "required": "Simulator depth, scene assets and navmesh so model actions determine the next rendered observation."
+  }
+}

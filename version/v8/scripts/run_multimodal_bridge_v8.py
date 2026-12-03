@@ -3486,6 +3486,14 @@ def _load_decoder_lib(model_so: Path, *, engine_so: Path | None = None) -> ctype
     lib.ck_model_free.argtypes = []
     lib.ck_model_free.restype = None
     declare_named_activation_api(lib)
+    if hasattr(lib, "ck_model_forward_visual_spans"):
+        lib.ck_model_forward_visual_spans.argtypes = [
+            ctypes.POINTER(ctypes.c_int32), ctypes.c_int,
+            ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_int,
+            ctypes.POINTER(ctypes.c_int32), ctypes.c_int,
+            ctypes.POINTER(ctypes.c_float),
+        ]
+        lib.ck_model_forward_visual_spans.restype = ctypes.c_int
     return lib
 
 
@@ -3777,6 +3785,7 @@ def _run_decoder(
     profile_csv_path: Path | None = None,
     forced_generation_token_ids: list[int] | None = None,
     generation_trace_top_k: int = 0,
+    visual_spans: list[tuple[int, int, int]] | None = None,
 ) -> dict[str, Any]:
     # Mixed image/text prefill normally uses the prefill-capable staged decoder:
     # decode IR plus prefill-sized activations.  That gives one model instance
@@ -3807,6 +3816,15 @@ def _run_decoder(
                 "prebuilt decoder library context disagrees with packaged layout: "
                 f"loaded={loaded_context} packaged={packaged_context}"
             )
+    if visual_spans is not None:
+        if not visual_spans or tokens_before or prefix_grid or prefix_text_pos:
+            raise ValueError("visual spans use a full token sequence and explicit grids")
+        if any(len(span) != 3 for span in visual_spans):
+            raise ValueError("a visual span requires a token start, width, and height")
+        if generation_mode != "incremental_decode" or prefix_decode_policy != "causal_mixed_prefix":
+            raise ValueError("visual spans require causal mixed prefill followed by incremental decode")
+        if not hasattr(lib, "ck_model_forward_visual_spans"):
+            raise ValueError("the generated decoder lacks unified visual-span prefill")
     _configure_gemm_schedule(lib, gemm_schedule)
     _log_progress("decoder: init start")
     memory_evidence = {"before_init": _memory_snapshot()}
@@ -3882,7 +3900,14 @@ def _run_decoder(
             os.environ.pop("CK_PROFILE_JSON", None)
         forward_t0 = time.perf_counter()
         try:
-            if before_token_ids and hasattr(lib, "ck_model_forward_segments_grid_ex"):
+            if visual_spans is not None:
+                span_values = [value for span in visual_spans for value in span]
+                span_array = (ctypes.c_int32 * len(span_values))(*span_values)
+                rc = lib.ck_model_forward_visual_spans(
+                    after_token_arr, len(after_token_ids), prefix_ptr, prefix_tokens,
+                    resolved_prefix_dim, span_array, len(visual_spans), logits,
+                )
+            elif before_token_ids and hasattr(lib, "ck_model_forward_segments_grid_ex"):
                 grid_x, grid_y = prefix_grid if prefix_grid is not None else (0, 0)
                 default_text_pos = (
                     len(before_token_ids) + max(int(grid_x), int(grid_y))
@@ -3946,9 +3971,12 @@ def _run_decoder(
         teacher_forced_input_ids: list[int] = []
         generation_logit_trace: list[dict[str, Any]] = []
         generation_stop_reason = "disabled"
+        generation_stop_token_id = None
         if max_tokens > 0:
             runtime_context_len = int(runtime.get("context_length", 0) or 0)
-            prefill_tokens_total = int(len(before_token_ids)) + int(prefix_tokens) + int(len(after_token_ids))
+            prefill_tokens_total = len(after_token_ids)
+            if visual_spans is None:
+                prefill_tokens_total += len(before_token_ids) + prefix_tokens
             available_generation_budget = max(0, runtime_context_len - prefill_tokens_total) if runtime_context_len > 0 else int(max_tokens)
             effective_max_tokens = min(int(max_tokens), int(available_generation_budget))
             if effective_max_tokens == 0:
@@ -4003,6 +4031,7 @@ def _run_decoder(
                     )
                 if int(next_token) in stop_ids:
                     generation_stop_reason = "stop_token"
+                    generation_stop_token_id = next_token
                     break
                 generated_token_ids.append(int(next_token))
                 if stream_output:
@@ -4085,6 +4114,7 @@ def _run_decoder(
             "generated_text": generated_text,
             "generated_text_raw": generated_text_raw,
             "generation_stop_reason": generation_stop_reason,
+            "generation_stop_token_id": generation_stop_token_id,
             "streamed_output": bool(stream_output and tokenizer is not None and max_tokens > 0),
             "decoder_profile": profile_summary or {},
             "memory": memory_evidence,

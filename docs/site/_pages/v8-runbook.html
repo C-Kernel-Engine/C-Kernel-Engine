@@ -681,10 +681,20 @@ python version/v8/scripts/certify_capra_navigation_v8.py \
         checkpoint, compiled bundles, and pinned frame. Asset-free nightly runs
         the output parsing tests and skips the pinned replay.
     </p>
+    <p>
+        Build with <code>--with-history</code> for a 1024-token decoder and a
+        second generated encoder at 256 × 256. Pass
+        <code>--history-encoder "$CAPRA_BUNDLE/history-vision"</code> and
+        <code>--history FRAME1 FRAME2</code> in chronological order. The replay
+        samples up to eight earlier observations and retains a separate position
+        grid and DeepStack rows for each image. Set <code>CK_CAPRA_HISTORY_ENCODER</code>
+        along with the other nightly asset variables to run the pinned history case.
+    </p>
     <p class="v8-note">
-        The replay certifies single-frame BF16 waypoint predictions. Stop and turn
-        strings have parser coverage. Frame history, physical control, and
-        closed-loop navigation accuracy require separate acceptance runs.
+        The replay covers BF16 waypoint predictions on recorded frames with and
+        without history. Stop and turn strings have parser coverage. Closed-loop
+        evaluation requires Habitat depth, navmesh and scenes so each waypoint
+        can determine the next observation.
     </p>
 </div>
 

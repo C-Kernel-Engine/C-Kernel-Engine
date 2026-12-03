@@ -2472,8 +2472,38 @@ def _emit_multimodal_prefill_bridge_helpers(config: Dict, text_mrope_function: s
             "        }"
         )
 
+    multi_span_state = ""
+    multi_span_clear = ""
+    multi_span_deepstack = ""
+    if _has_unified_mixed_prefill_contract(config):
+        multi_span_state = """
+/* Each visual span is (first token, grid width, grid height). Visual rows
+ * follow the same order as the spans. They are borrowed for one prefill. */
+static const int32_t *g_multimodal_prefill_spans = NULL;
+static int g_multimodal_prefill_span_count = 0;
+"""
+        multi_span_clear = """
+    g_multimodal_prefill_spans = NULL;
+    g_multimodal_prefill_span_count = 0;
+"""
+        multi_span_deepstack = f"""
+    if (g_multimodal_prefill_span_count > 0) {{
+        const float *src = g_multimodal_prefill_rows + slice_offset;
+        for (int i = 0; i < g_multimodal_prefill_span_count; ++i) {{
+            const int32_t *span = g_multimodal_prefill_spans + (size_t)3 * i;
+            const int count = span[1] * span[2];
+            for (int row = 0; row < count; ++row) {{
+                float *dst_row = dst + (size_t)(span[0] + row) * {embed_dim};
+                {deepstack_call}
+                src += g_multimodal_prefill_row_dim;
+            }}
+        }}
+        return;
+    }}
+"""
+
     return f"""
-static int g_multimodal_prefill_bridge_active = 0;
+{multi_span_state}static int g_multimodal_prefill_bridge_active = 0;
 static int g_multimodal_prefill_text_pos = 0;
 static int g_multimodal_prefill_total_tokens = 0;
 static int g_multimodal_prefill_prefix_start = 0;
@@ -2498,7 +2528,7 @@ static void ck_multimodal_prefill_bridge_clear(void) {{
     g_multimodal_prefill_segment_lengths[1] = 0;
     g_multimodal_prefill_segment_lengths[2] = 0;
     g_multimodal_prefill_num_segments = 0;
-}}
+{multi_span_clear}}}
 
 static void ck_multimodal_prefill_bridge_free(void) {{
     ck_multimodal_prefill_bridge_clear();
@@ -2595,12 +2625,11 @@ static void ck_multimodal_prefill_deepstack_add(CKModel *model, int layer, int n
     if (disable_env && atoi(disable_env) != 0) return;
     if (!model || !g_multimodal_prefill_bridge_active || !g_multimodal_prefill_rows) return;
     if (layer < 0 || layer >= {num_deepstack_layers}) return;
-    if (g_multimodal_prefill_prefix_tokens <= 0) return;
     const size_t slice_offset = (size_t){embed_dim} + (size_t)layer * (size_t){embed_dim};
     const size_t need = slice_offset + (size_t){embed_dim};
     if ((size_t)g_multimodal_prefill_row_dim < need) return;
     float *dst = (float*)(model->bump + A_EMBEDDED_INPUT);
-    for (int tok = 0; tok < g_multimodal_prefill_prefix_tokens; ++tok) {{
+{multi_span_deepstack}    for (int tok = 0; tok < g_multimodal_prefill_prefix_tokens; ++tok) {{
         const float *src = g_multimodal_prefill_rows + (size_t)tok * (size_t)g_multimodal_prefill_row_dim + slice_offset;
         float *dst_row = dst + (size_t)(g_multimodal_prefill_prefix_start + tok) * (size_t){embed_dim};
         {deepstack_call}
@@ -3557,6 +3586,104 @@ def emit_multimodal_bridge_api(ops: List[Dict], config: Dict | None = None) -> s
 {segment_plan_end}
 """
 
+    multi_span_api = ""
+    if has_unified_mixed:
+        position_builder = providers["position_builder"]["resolved_function"]
+        multi_span_api = f"""
+CK_EXPORT int ck_model_forward_visual_spans(const int32_t *tokens,
+                                            int token_count,
+                                            const float *rows,
+                                            int row_count,
+                                            int row_dim,
+                                            const int32_t *spans,
+                                            int span_count,
+                                            float *output) {{
+    if (!g_model || !tokens || !rows || !spans) return -1;
+    if (token_count <= 0 || token_count > ({context_window_expr}) ||
+        span_count <= 0 || span_count > token_count ||
+        row_count <= 0 || row_count > token_count ||
+        row_dim != ({embed_dim_expr}) * (1 + {int(config.get("num_deepstack_layers", 0) or 0)})) return -2;
+
+    int previous_end = 0;
+    int used_rows = 0;
+    for (int i = 0; i < span_count; ++i) {{
+        const int32_t *span = spans + (size_t)3 * i;
+        const int start = span[0], width = span[1], height = span[2];
+        if (start < previous_end || start >= token_count || width <= 0 || height <= 0 ||
+            width > (token_count - start) / height) return -3;
+        const int count = width * height;
+        if (count > row_count - used_rows) return -4;
+        used_rows += count;
+        previous_end = start + count;
+    }}
+    if (used_rows != row_count) return -4;
+
+    ck_multimodal_prefill_bridge_clear();
+    int32_t *positions = malloc((size_t)4 * token_count * sizeof(*positions));
+    int32_t *visual = malloc((size_t)4 * row_count * sizeof(*visual));
+    if (!positions || !visual) {{
+        free(positions);
+        free(visual);
+        return -5;
+    }}
+
+    int rc = 0;
+    int cursor = 0, text_pos = 0;
+    used_rows = 0;
+    for (int i = 0; i <= span_count; ++i) {{
+        const int32_t *span = i < span_count ? spans + (size_t)3 * i : NULL;
+        const int start = span ? span[0] : token_count;
+        if (start > cursor) {{
+            rc = ck_embed_tokens_at(g_model, tokens + cursor, start - cursor, cursor);
+            if (rc < 0) break;
+            for (; cursor < start; ++cursor, ++text_pos) {{
+                for (int axis = 0; axis < 3; ++axis)
+                    positions[(size_t)axis * token_count + cursor] = text_pos;
+                positions[(size_t)3 * token_count + cursor] = 0;
+            }}
+        }}
+        if (!span) break;
+        const int width = span[1], height = span[2], count = width * height;
+        rc = {position_builder}(visual, count, 0, text_pos, count, width, height,
+                                text_pos + (width > height ? width : height));
+        if (rc < 0) break;
+        text_pos = rc;
+        for (int axis = 0; axis < 4; ++axis)
+            memcpy(positions + (size_t)axis * token_count + cursor,
+                   visual + (size_t)axis * count, (size_t)count * sizeof(*visual));
+        rc = ck_write_embeddings_at_ex(g_model, rows + (size_t)used_rows * row_dim,
+                                       count, row_dim, cursor);
+        if (rc < 0) break;
+        used_rows += count;
+        cursor += count;
+    }}
+    free(visual);
+    if (rc < 0) {{
+        free(positions);
+        return rc;
+    }}
+
+    memset(g_model->kv_cache, 0, KV_CACHE_SIZE);
+    g_model->pos = 0;
+    g_model->bridge_has_explicit_positions = 0;
+    g_multimodal_prefill_positions = positions;
+    g_multimodal_prefill_rows = rows;
+    g_multimodal_prefill_row_dim = row_dim;
+    g_multimodal_prefill_total_tokens = token_count;
+    g_multimodal_prefill_text_pos = text_pos;
+    g_multimodal_prefill_spans = spans;
+    g_multimodal_prefill_span_count = span_count;
+    g_multimodal_prefill_bridge_active = 1;
+    ck_prefill_from_embedded(g_model, token_count);
+    ck_multimodal_prefill_bridge_clear();
+#ifdef CK_HAS_PREFILL
+    ck_parallel_prefill_release_transient_caches();
+#endif
+    if (output) memcpy(output, g_model->logits, VOCAB_SIZE * sizeof(float));
+    return 0;
+}}
+"""
+
     return f"""
 /* ============================================================================
  * MULTIMODAL BRIDGE HELPERS
@@ -3702,7 +3829,7 @@ CK_EXPORT int ck_model_forward_segments_grid_ex(const int32_t *tokens_before,
     return 0;
 }}
 
-CK_EXPORT int ck_model_forward_mixed_grid_ex(const float *prefix_embeddings,
+{multi_span_api}CK_EXPORT int ck_model_forward_mixed_grid_ex(const float *prefix_embeddings,
                                              int prefix_tokens,
                                              int prefix_embed_dim,
                                              int prefix_grid_x,

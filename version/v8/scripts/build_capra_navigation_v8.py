@@ -21,7 +21,31 @@ def run(name, *args):
     subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=SCRIPTS.parents[2], check=True)
 
 
-def build(checkpoint, frame, output):
+def build_vision(stage, frame, vision, size):
+    vision.mkdir(exist_ok=True)
+    manifest_path = vision / "weights_manifest.json"
+    config_path = vision / "config.json"
+    run("convert_safetensors_to_bump_v8.py", "--checkpoint", stage, "--arch", "qwen3_vl_vision",
+        "--vision-numerics", "native", "--output", vision / "weights.bump",
+        "--config-out", config_path, "--manifest-out", manifest_path)
+    resized = vision / "geometry.png"
+    with Image.open(frame) as source:
+        source.convert("RGB").resize((size, size), Image.Resampling.BILINEAR).save(resized)
+    manifest = json.loads(manifest_path.read_text())
+    config = manifest["config"]
+    _apply_encoder_geometry(manifest, config, _qwen3vl_geometry_overrides(config, resized))
+    manifest_path.write_text(json.dumps(manifest))
+    config_path.write_text(json.dumps(config))
+    run("build_ir_v8.py", "--manifest", manifest_path, "--mode", "prefill",
+        "--output", vision / "ir1.json", "--layout-output", vision / "layout.json",
+        "--lowered-output", vision / "lowered.json", "--call-output", vision / "call.json",
+        "--manifest-map-output", vision / "weights_manifest.map")
+    generated = vision / "encoder_v8.c"
+    run("codegen_v8.py", "--ir", vision / "call.json", "--layout", vision / "layout.json", "--output", generated)
+    _compile_generated_model(generated, vision / "libencoder_v8.so")
+
+
+def build(checkpoint, frame, output, *, with_history=False):
     from transformers import AutoTokenizer
 
     checkpoint = checkpoint.resolve(strict=True)
@@ -46,41 +70,24 @@ def build(checkpoint, frame, output):
         tokenizer.backend_tokenizer.save(str(pending))
         pending.replace(tokenizer_file)
     decoder = output / "decoder"
-    run("ck_run_v8.py", "run", stage, "--run", decoder, "--context-len", 512,
-        "--prefill-chunk-len", 512, "--generate-only")
+    context = 1024 if with_history else 512
+    run("ck_run_v8.py", "run", stage, "--run", decoder, "--context-len", context,
+        "--prefill-chunk-len", context, "--generate-only")
 
-    vision = output / "vision"
-    vision.mkdir(exist_ok=True)
-    manifest_path = vision / "weights_manifest.json"
-    config_path = vision / "config.json"
-    run("convert_safetensors_to_bump_v8.py", "--checkpoint", stage, "--arch", "qwen3_vl_vision",
-        "--vision-numerics", "native", "--output", vision / "weights.bump",
-        "--config-out", config_path, "--manifest-out", manifest_path)
-    resized = output / "current.png"
-    with Image.open(frame) as source:
-        source.convert("RGB").resize((512, 512), Image.Resampling.BILINEAR).save(resized)
-    manifest = json.loads(manifest_path.read_text())
-    config = manifest["config"]
-    _apply_encoder_geometry(manifest, config, _qwen3vl_geometry_overrides(config, resized))
-    manifest_path.write_text(json.dumps(manifest))
-    config_path.write_text(json.dumps(config))
-    run("build_ir_v8.py", "--manifest", manifest_path, "--mode", "prefill",
-        "--output", vision / "ir1.json", "--layout-output", vision / "layout.json",
-        "--lowered-output", vision / "lowered.json", "--call-output", vision / "call.json",
-        "--manifest-map-output", vision / "weights_manifest.map")
-    generated = vision / "encoder_v8.c"
-    run("codegen_v8.py", "--ir", vision / "call.json", "--layout", vision / "layout.json", "--output", generated)
-    _compile_generated_model(generated, vision / "libencoder_v8.so")
+    build_vision(stage, frame, output / "vision", 512)
+    if with_history:
+        build_vision(stage, frame, output / "history-vision", 256)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "frame", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--with-history", action="store_true")
     args = parser.parse_args()
     if args.checkpoint.resolve().is_relative_to(args.output.resolve() / "checkpoint"):
         parser.error("use the original checkpoint directory for --checkpoint")
-    build(args.checkpoint, args.frame, args.output.resolve())
+    build(args.checkpoint, args.frame, args.output.resolve(), with_history=args.with_history)
 
 
 if __name__ == "__main__":
