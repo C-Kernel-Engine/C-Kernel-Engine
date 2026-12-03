@@ -928,6 +928,10 @@ TEST_SUITES = {
         "DaisyRose BF16 Pinned Serving and PyTorch Comparison", "inference",
         ROOT / "server" / "tests" / "test_daisyrose_bf16_assets.py", timeout_sec=3600, pytest=True,
     ),
+    "dr_tulu2_bf16_assets": TestSuite(
+        "DR-Tulu2 BF16 Pinned Text Generation Comparison", "inference",
+        ROOT / "server" / "tests" / "test_dr_tulu2_bf16_assets.py", timeout_sec=300, pytest=True,
+    ),
     "reki_adaptive_norm": TestSuite(
         "REKI BF16 Generated Adaptive RMSNorm", "inference",
         ROOT / "tests" / "test_v8_reki_adaptive_norm.py", pytest=True,
