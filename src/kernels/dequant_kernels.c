@@ -379,6 +379,28 @@ void dequant_q4_k_row(const void *src, float *dst, size_t n_elements)
     }
 }
 
+void dequant_q5_k_row(const void *src, float *dst, size_t n_elements)
+{
+    const unsigned char *packed = src;
+    const size_t block_bytes = ck_dtype_block_bytes(CK_DT_Q5_K);
+    for (size_t block = 0; block < n_elements / QK_K; ++block, packed += block_bytes, dst += QK_K) {
+        const float d = ck_fp16_to_fp32_soft((uint16_t)(packed[0] | ((uint16_t)packed[1] << 8)));
+        const float dmin = ck_fp16_to_fp32_soft((uint16_t)(packed[2] | ((uint16_t)packed[3] << 8)));
+        const unsigned char *high = packed + 16, *low = packed + 48;
+        uint8_t scales[8], mins[8];
+        unpack_q4_k_scales(packed + 4, scales, mins);
+        for (unsigned s = 0; s < 8; ++s) {
+            const float scale = d * scales[s], min = dmin * mins[s];
+            for (size_t j = 0; j < 32; ++j) {
+                const unsigned q = ((low[(s / 2) * 32 + j] >> (4 * (s % 2))) & 15)
+                                 | (((high[j] >> s) & 1) << 4);
+                volatile float value = scale * (float)q;
+                dst[s * 32 + j] = value - min;
+            }
+        }
+    }
+}
+
 /* ============================================================================
  * Q6_K Dequantization
  * - 256 weights per block
