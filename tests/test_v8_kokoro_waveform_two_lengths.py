@@ -190,6 +190,7 @@ class KokoroWaveformTwoLengthsTest(unittest.TestCase):
                 for source_path, name in (
                     (library, 'generated.so'),
                     (ROOT / 'version/v8/tts/native_kokoro_wav_host.c', 'host.c'),
+                    (ROOT / 'version/v8/tts/native_wav_pcm16.h', 'native_wav_pcm16.h'),
                     (ROOT / 'src/kernels/audio_noise_counter.c', 'audio_noise_counter.c'),
                     (ROOT / 'src/kernels/checked_float_buffer.h', 'checked_float_buffer.h'),
                     (ROOT / 'include/ckernel_tts.h', 'ckernel_tts.h')):
