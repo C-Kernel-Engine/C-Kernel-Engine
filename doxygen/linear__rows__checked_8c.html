@@ -190,7 +190,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__checked_8c_source.html#l00226">linear_rows_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__checked_8c_source.html#l00331">linear_rows_checked_f32()</a>.</p>
 
 </div>
 </div>
@@ -273,105 +273,123 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__checked_8c_source.html#l00226">226</a> of file <a class="el" href="linear__rows__checked_8c_source.html">linear_rows_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  232</span>{</div>
-<div class="line"><span class="lineno">  233</span>    <span class="keywordflow">if</span> (!input || !weight || !output ||</div>
-<div class="line"><span class="lineno">  234</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(rows, input_stride, input_channels, input_elements) ||</div>
-<div class="line"><span class="lineno">  235</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(output_channels, weight_stride, input_channels, weight_elements) ||</div>
-<div class="line"><span class="lineno">  236</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(rows, output_stride, output_channels, output_elements) ||</div>
-<div class="line"><span class="lineno">  237</span>        (bias ? bias_elements &lt; output_channels : bias_elements != 0))</div>
-<div class="line"><span class="lineno">  238</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  239</span> </div>
-<div class="line"><span class="lineno">  240</span>    <span class="comment">/* Validate every accessed value before the first write. A conservative</span></div>
-<div class="line"><span class="lineno">  241</span><span class="comment">     * absolute bound permits one compute pass for ordinary model values.</span></div>
-<div class="line"><span class="lineno">  242</span><span class="comment">     * Values near the FP32 limit retain the exact two-pass staging path. */</span></div>
-<div class="line"><span class="lineno">  243</span>    <span class="keywordtype">double</span> max_input = 0.0;</div>
-<div class="line"><span class="lineno">  244</span>    <span class="keywordtype">double</span> max_weight_l1 = 0.0;</div>
-<div class="line"><span class="lineno">  245</span>    <span class="keywordtype">double</span> max_bias = 0.0;</div>
-<div class="line"><span class="lineno">  246</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
-<div class="line"><span class="lineno">  247</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; input_channels; ++c)</div>
-<div class="line"><span class="lineno">  248</span>        {</div>
-<div class="line"><span class="lineno">  249</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = input[r * input_stride + c];</div>
-<div class="line"><span class="lineno">  250</span>            <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  251</span>            <span class="keyword">const</span> <span class="keywordtype">double</span> absolute = fabs((<span class="keywordtype">double</span>)value);</div>
-<div class="line"><span class="lineno">  252</span>            <span class="keywordflow">if</span> (absolute &gt; max_input) max_input = absolute;</div>
-<div class="line"><span class="lineno">  253</span>        }</div>
-<div class="line"><span class="lineno">  254</span><span class="preprocessor">#if (defined(__x86_64__) || defined(__i386__)) &amp;&amp; (defined(__GNUC__) || defined(__clang__))</span></div>
-<div class="line"><span class="lineno">  255</span>    __builtin_cpu_init();</div>
-<div class="line"><span class="lineno">  256</span>    <span class="keywordflow">if</span> (output_channels &gt;= 4 &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>)) {</div>
-<div class="line"><span class="lineno">  257</span>        <span class="keywordflow">if</span> (validate_weight_rows(weight, weight_stride, bias, input_channels,</div>
-<div class="line"><span class="lineno">  258</span>                                 output_channels, &amp;max_weight_l1, &amp;max_bias))</div>
-<div class="line"><span class="lineno">  259</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  260</span>    } <span class="keywordflow">else</span></div>
-<div class="line"><span class="lineno">  261</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  262</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o) {</div>
-<div class="line"><span class="lineno">  263</span>        <span class="keywordflow">if</span> (bias &amp;&amp; !isfinite(bias[o])) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  264</span>        <span class="keywordflow">if</span> (bias &amp;&amp; fabs((<span class="keywordtype">double</span>)bias[o]) &gt; max_bias)</div>
-<div class="line"><span class="lineno">  265</span>            max_bias = fabs((<span class="keywordtype">double</span>)bias[o]);</div>
-<div class="line"><span class="lineno">  266</span>        <span class="keywordtype">double</span> weight_l1 = 0.0;</div>
-<div class="line"><span class="lineno">  267</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; input_channels; ++c)</div>
-<div class="line"><span class="lineno">  268</span>        {</div>
-<div class="line"><span class="lineno">  269</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = weight[o * weight_stride + c];</div>
-<div class="line"><span class="lineno">  270</span>            <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  271</span>            weight_l1 += fabs((<span class="keywordtype">double</span>)value);</div>
-<div class="line"><span class="lineno">  272</span>        }</div>
-<div class="line"><span class="lineno">  273</span>        <span class="keywordflow">if</span> (weight_l1 &gt; max_weight_l1) max_weight_l1 = weight_l1;</div>
-<div class="line"><span class="lineno">  274</span>    }</div>
-<div class="line"><span class="lineno">  275</span>    <span class="comment">/* At most UINT32_MAX positive terms keep FP64 summation error far below</span></div>
-<div class="line"><span class="lineno">  276</span><span class="comment">     * the 4x guard, including error in the L1 bound. Every result therefore</span></div>
-<div class="line"><span class="lineno">  277</span><span class="comment">     * fits FP32 and publishing cannot fail after the first output write. */</span></div>
-<div class="line"><span class="lineno">  278</span>    <span class="keywordflow">if</span> (input_channels &lt;= (SIZE_MAX / 4) &amp;&amp; input_channels &lt;= UINT32_MAX &amp;&amp;</div>
-<div class="line"><span class="lineno">  279</span>        max_input * max_weight_l1 + max_bias &lt;= (<span class="keywordtype">double</span>)FLT_MAX / 4.0) {</div>
-<div class="line"><span class="lineno">  280</span><span class="preprocessor">#if (defined(__x86_64__) || defined(__i386__)) &amp;&amp; (defined(__GNUC__) || defined(__clang__))</span></div>
-<div class="line"><span class="lineno">  281</span>        __builtin_cpu_init();</div>
-<div class="line"><span class="lineno">  282</span>        <span class="keywordflow">if</span> ((rows &gt;= 4 || output_channels &gt;= 4) &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>) &amp;&amp;</div>
-<div class="line"><span class="lineno">  283</span>            <a class="code hl_function" href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a>(output, output_elements, input, input_elements) &amp;&amp;</div>
-<div class="line"><span class="lineno">  284</span>            <a class="code hl_function" href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a>(output, output_elements, weight, weight_elements) &amp;&amp;</div>
-<div class="line"><span class="lineno">  285</span>            <a class="code hl_function" href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a>(output, output_elements, bias, bias_elements)) {</div>
-<div class="line"><span class="lineno">  286</span><span class="preprocessor">#if defined(__ELF__)</span></div>
-<div class="line"><span class="lineno">  287</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> narrow = output_channels &lt; 128 &amp;&amp; output_channels &gt;= 16 &amp;&amp; input_channels &gt;= 256;</div>
-<div class="line"><span class="lineno">  288</span>            <span class="keywordflow">if</span> (rows &gt;= 16 &amp;&amp; input_channels &gt;= 16 &amp;&amp; (output_channels &gt;= 128 || narrow) &amp;&amp;</div>
-<div class="line"><span class="lineno">  289</span>                <a class="code hl_function" href="ckernel__engine_8h.html#aedf852ec498fe7db175f59f810886b9f">ck_get_num_threads</a> &amp;&amp; <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a> &amp;&amp; <a class="code hl_function" href="ck__threadpool_8h.html#a92ab47612f4b24d3ce156ad737bdd955">ck_threadpool_in_dispatch</a> &amp;&amp;</div>
-<div class="line"><span class="lineno">  290</span>                <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a> &amp;&amp; <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>) {</div>
-<div class="line"><span class="lineno">  291</span>                <span class="keyword">struct </span>projection_tiles work = {</div>
-<div class="line"><span class="lineno">  292</span>                    .input = input, .weight = weight, .bias = bias, .output = output,</div>
-<div class="line"><span class="lineno">  293</span>                    .input_stride = input_stride, .weight_stride = weight_stride,</div>
-<div class="line"><span class="lineno">  294</span>                    .output_stride = output_stride, .rows = rows, .width = input_channels,</div>
-<div class="line"><span class="lineno">  295</span>                    .channels = output_channels, .row_tile = narrow ? 4 : rows,</div>
-<div class="line"><span class="lineno">  296</span>                    .channel_tiles = (output_channels - 1) / projection_tile_channels + 1,</div>
-<div class="line"><span class="lineno">  297</span>                };</div>
-<div class="line"><span class="lineno">  298</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_tiles = (rows - 1) / work.row_tile + 1;</div>
-<div class="line"><span class="lineno">  299</span>                <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(row_tiles * work.channel_tiles, 1, compute_projection_tiles, &amp;work);</div>
-<div class="line"><span class="lineno">  300</span>                <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  301</span>            }</div>
-<div class="line"><span class="lineno">  302</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  303</span>            compute_independent_lanes(input, input_stride, weight, weight_stride, bias,</div>
-<div class="line"><span class="lineno">  304</span>                                      output, output_stride, rows, input_channels,</div>
-<div class="line"><span class="lineno">  305</span>                                      output_channels);</div>
-<div class="line"><span class="lineno">  306</span>            <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  307</span>        }</div>
-<div class="line"><span class="lineno">  308</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  309</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
-<div class="line"><span class="lineno">  310</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o)</div>
-<div class="line"><span class="lineno">  311</span>                output[r * output_stride + o] = (<span class="keywordtype">float</span>)<a class="code hl_function" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a>(</div>
-<div class="line"><span class="lineno">  312</span>                    input + r * input_stride, weight + o * weight_stride,</div>
-<div class="line"><span class="lineno">  313</span>                    input_channels, bias ? bias[o] : 0.0f);</div>
-<div class="line"><span class="lineno">  314</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  315</span>    }</div>
-<div class="line"><span class="lineno">  316</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
-<div class="line"><span class="lineno">  317</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o) {</div>
-<div class="line"><span class="lineno">  318</span>            <span class="keyword">const</span> <span class="keywordtype">double</span> result = <a class="code hl_function" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a>(input + r * input_stride,</div>
-<div class="line"><span class="lineno">  319</span>                                           weight + o * weight_stride,</div>
-<div class="line"><span class="lineno">  320</span>                                           input_channels, bias ? bias[o] : 0.0f);</div>
-<div class="line"><span class="lineno">  321</span>            <span class="keywordflow">if</span> (!isfinite(result) || fabs(result) &gt; FLT_MAX) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  322</span>        }</div>
-<div class="line"><span class="lineno">  323</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
-<div class="line"><span class="lineno">  324</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o)</div>
-<div class="line"><span class="lineno">  325</span>            output[r * output_stride + o] = (<span class="keywordtype">float</span>)<a class="code hl_function" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a>(</div>
-<div class="line"><span class="lineno">  326</span>                input + r * input_stride, weight + o * weight_stride,</div>
-<div class="line"><span class="lineno">  327</span>                input_channels, bias ? bias[o] : 0.0f);</div>
-<div class="line"><span class="lineno">  328</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  329</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__checked_8c_source.html#l00331">331</a> of file <a class="el" href="linear__rows__checked_8c_source.html">linear_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  337</span>{</div>
+<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">if</span> (!input || !weight || !output ||</div>
+<div class="line"><span class="lineno">  339</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(rows, input_stride, input_channels, input_elements) ||</div>
+<div class="line"><span class="lineno">  340</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(output_channels, weight_stride, input_channels, weight_elements) ||</div>
+<div class="line"><span class="lineno">  341</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(rows, output_stride, output_channels, output_elements) ||</div>
+<div class="line"><span class="lineno">  342</span>        (bias ? bias_elements &lt; output_channels : bias_elements != 0))</div>
+<div class="line"><span class="lineno">  343</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  344</span> </div>
+<div class="line"><span class="lineno">  345</span>    <span class="comment">/* Validate every accessed value before the first write. A conservative</span></div>
+<div class="line"><span class="lineno">  346</span><span class="comment">     * absolute bound permits one compute pass for ordinary model values.</span></div>
+<div class="line"><span class="lineno">  347</span><span class="comment">     * Values near the FP32 limit retain the exact two-pass staging path. */</span></div>
+<div class="line"><span class="lineno">  348</span>    <span class="keywordtype">double</span> max_input = 0.0;</div>
+<div class="line"><span class="lineno">  349</span>    <span class="keywordtype">double</span> max_weight_l1 = 0.0;</div>
+<div class="line"><span class="lineno">  350</span>    <span class="keywordtype">double</span> max_bias = 0.0;</div>
+<div class="line"><span class="lineno">  351</span><span class="preprocessor">#if (defined(__x86_64__) || defined(__i386__)) &amp;&amp; (defined(__GNUC__) || defined(__clang__))</span></div>
+<div class="line"><span class="lineno">  352</span>    __builtin_cpu_init();</div>
+<div class="line"><span class="lineno">  353</span>    <span class="keywordflow">if</span> (input_channels &gt;= 16 &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>)) {</div>
+<div class="line"><span class="lineno">  354</span>        <span class="keywordflow">if</span> (validate_inputs(input, rows, input_stride, input_channels, &amp;max_input))</div>
+<div class="line"><span class="lineno">  355</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  356</span>    } <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">  357</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  358</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">  359</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; input_channels; ++c)</div>
+<div class="line"><span class="lineno">  360</span>        {</div>
+<div class="line"><span class="lineno">  361</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = input[r * input_stride + c];</div>
+<div class="line"><span class="lineno">  362</span>            <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  363</span>            <span class="keyword">const</span> <span class="keywordtype">double</span> absolute = fabs((<span class="keywordtype">double</span>)value);</div>
+<div class="line"><span class="lineno">  364</span>            <span class="keywordflow">if</span> (absolute &gt; max_input) max_input = absolute;</div>
+<div class="line"><span class="lineno">  365</span>        }</div>
+<div class="line"><span class="lineno">  366</span><span class="preprocessor">#if (defined(__x86_64__) || defined(__i386__)) &amp;&amp; (defined(__GNUC__) || defined(__clang__))</span></div>
+<div class="line"><span class="lineno">  367</span>    <span class="keywordflow">if</span> (output_channels &gt;= 4 &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>)) {</div>
+<div class="line"><span class="lineno">  368</span>        <span class="keywordflow">if</span> (validate_weight_rows(weight, weight_stride, bias, input_channels,</div>
+<div class="line"><span class="lineno">  369</span>                                 output_channels, &amp;max_weight_l1, &amp;max_bias))</div>
+<div class="line"><span class="lineno">  370</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  371</span>    } <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">  372</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  373</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o) {</div>
+<div class="line"><span class="lineno">  374</span>        <span class="keywordflow">if</span> (bias &amp;&amp; !isfinite(bias[o])) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  375</span>        <span class="keywordflow">if</span> (bias &amp;&amp; fabs((<span class="keywordtype">double</span>)bias[o]) &gt; max_bias)</div>
+<div class="line"><span class="lineno">  376</span>            max_bias = fabs((<span class="keywordtype">double</span>)bias[o]);</div>
+<div class="line"><span class="lineno">  377</span>        <span class="keywordtype">double</span> weight_l1 = 0.0;</div>
+<div class="line"><span class="lineno">  378</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; input_channels; ++c)</div>
+<div class="line"><span class="lineno">  379</span>        {</div>
+<div class="line"><span class="lineno">  380</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = weight[o * weight_stride + c];</div>
+<div class="line"><span class="lineno">  381</span>            <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  382</span>            weight_l1 += fabs((<span class="keywordtype">double</span>)value);</div>
+<div class="line"><span class="lineno">  383</span>        }</div>
+<div class="line"><span class="lineno">  384</span>        <span class="keywordflow">if</span> (weight_l1 &gt; max_weight_l1) max_weight_l1 = weight_l1;</div>
+<div class="line"><span class="lineno">  385</span>    }</div>
+<div class="line"><span class="lineno">  386</span>    <span class="comment">/* At most UINT32_MAX positive terms keep FP64 summation error far below</span></div>
+<div class="line"><span class="lineno">  387</span><span class="comment">     * the 4x guard, including error in the L1 bound. Every result therefore</span></div>
+<div class="line"><span class="lineno">  388</span><span class="comment">     * fits FP32 and publishing cannot fail after the first output write. */</span></div>
+<div class="line"><span class="lineno">  389</span>    <span class="keywordflow">if</span> (input_channels &lt;= (SIZE_MAX / 4) &amp;&amp; input_channels &lt;= UINT32_MAX &amp;&amp;</div>
+<div class="line"><span class="lineno">  390</span>        max_input * max_weight_l1 + max_bias &lt;= (<span class="keywordtype">double</span>)FLT_MAX / 4.0) {</div>
+<div class="line"><span class="lineno">  391</span><span class="preprocessor">#if (defined(__x86_64__) || defined(__i386__)) &amp;&amp; (defined(__GNUC__) || defined(__clang__))</span></div>
+<div class="line"><span class="lineno">  392</span>        <span class="keywordflow">if</span> ((rows &gt;= 4 || output_channels &gt;= 4) &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>) &amp;&amp;</div>
+<div class="line"><span class="lineno">  393</span>            <a class="code hl_function" href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a>(output, output_elements, input, input_elements) &amp;&amp;</div>
+<div class="line"><span class="lineno">  394</span>            <a class="code hl_function" href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a>(output, output_elements, weight, weight_elements) &amp;&amp;</div>
+<div class="line"><span class="lineno">  395</span>            <a class="code hl_function" href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a>(output, output_elements, bias, bias_elements)) {</div>
+<div class="line"><span class="lineno">  396</span><span class="preprocessor">#if defined(__ELF__)</span></div>
+<div class="line"><span class="lineno">  397</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> narrow = output_channels &lt; 128 &amp;&amp; output_channels &gt;= 16 &amp;&amp; input_channels &gt;= 256;</div>
+<div class="line"><span class="lineno">  398</span>            <span class="keywordflow">if</span> (rows &gt;= 16 &amp;&amp; input_channels &gt;= 16 &amp;&amp; (output_channels &gt;= 128 || narrow) &amp;&amp;</div>
+<div class="line"><span class="lineno">  399</span>                <a class="code hl_function" href="ckernel__engine_8h.html#aedf852ec498fe7db175f59f810886b9f">ck_get_num_threads</a> &amp;&amp; <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a> &amp;&amp; <a class="code hl_function" href="ck__threadpool_8h.html#a92ab47612f4b24d3ce156ad737bdd955">ck_threadpool_in_dispatch</a> &amp;&amp;</div>
+<div class="line"><span class="lineno">  400</span>                <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a> &amp;&amp; <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>) {</div>
+<div class="line"><span class="lineno">  401</span>                projection_compute_fn compute = compute_independent_lanes;</div>
+<div class="line"><span class="lineno">  402</span>                <span class="keywordtype">size_t</span> row_tile = narrow ? 4 : rows;</div>
+<div class="line"><span class="lineno">  403</span>                <span class="keywordtype">size_t</span> channel_tile = projection_tile_channels;</div>
+<div class="line"><span class="lineno">  404</span><span class="preprocessor">#if defined(__x86_64__)</span></div>
+<div class="line"><span class="lineno">  405</span>                <span class="keywordflow">if</span> (input_channels &lt;= narrow_projection_max_width &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;avx512f&quot;</span>)) {</div>
+<div class="line"><span class="lineno">  406</span>                    compute = compute_narrow_k_panel;</div>
+<div class="line"><span class="lineno">  407</span>                    row_tile = 256;</div>
+<div class="line"><span class="lineno">  408</span>                    <span class="keywordflow">if</span> (rows &gt;= 512 &amp;&amp; output_channels &gt;= 512) {</div>
+<div class="line"><span class="lineno">  409</span>                        row_tile = 128;</div>
+<div class="line"><span class="lineno">  410</span>                        channel_tile = 128;</div>
+<div class="line"><span class="lineno">  411</span>                    }</div>
+<div class="line"><span class="lineno">  412</span>                }</div>
+<div class="line"><span class="lineno">  413</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  414</span>                <span class="keyword">struct </span>projection_tiles work = {</div>
+<div class="line"><span class="lineno">  415</span>                    .input = input, .weight = weight, .bias = bias, .output = output,</div>
+<div class="line"><span class="lineno">  416</span>                    .input_stride = input_stride, .weight_stride = weight_stride,</div>
+<div class="line"><span class="lineno">  417</span>                    .output_stride = output_stride, .rows = rows, .width = input_channels,</div>
+<div class="line"><span class="lineno">  418</span>                    .channels = output_channels, .row_tile = row_tile, .channel_tile = channel_tile,</div>
+<div class="line"><span class="lineno">  419</span>                    .channel_tiles = (output_channels - 1) / channel_tile + 1, .compute = compute,</div>
+<div class="line"><span class="lineno">  420</span>                };</div>
+<div class="line"><span class="lineno">  421</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_tiles = (rows - 1) / work.row_tile + 1;</div>
+<div class="line"><span class="lineno">  422</span>                <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(row_tiles * work.channel_tiles, 1, compute_projection_tiles, &amp;work);</div>
+<div class="line"><span class="lineno">  423</span>                <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  424</span>            }</div>
+<div class="line"><span class="lineno">  425</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  426</span>            compute_independent_lanes(input, input_stride, weight, weight_stride, bias,</div>
+<div class="line"><span class="lineno">  427</span>                                      output, output_stride, rows, input_channels,</div>
+<div class="line"><span class="lineno">  428</span>                                      output_channels);</div>
+<div class="line"><span class="lineno">  429</span>            <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  430</span>        }</div>
+<div class="line"><span class="lineno">  431</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  432</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">  433</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o)</div>
+<div class="line"><span class="lineno">  434</span>                output[r * output_stride + o] = (<span class="keywordtype">float</span>)<a class="code hl_function" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a>(</div>
+<div class="line"><span class="lineno">  435</span>                    input + r * input_stride, weight + o * weight_stride,</div>
+<div class="line"><span class="lineno">  436</span>                    input_channels, bias ? bias[o] : 0.0f);</div>
+<div class="line"><span class="lineno">  437</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  438</span>    }</div>
+<div class="line"><span class="lineno">  439</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">  440</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o) {</div>
+<div class="line"><span class="lineno">  441</span>            <span class="keyword">const</span> <span class="keywordtype">double</span> result = <a class="code hl_function" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a>(input + r * input_stride,</div>
+<div class="line"><span class="lineno">  442</span>                                           weight + o * weight_stride,</div>
+<div class="line"><span class="lineno">  443</span>                                           input_channels, bias ? bias[o] : 0.0f);</div>
+<div class="line"><span class="lineno">  444</span>            <span class="keywordflow">if</span> (!isfinite(result) || fabs(result) &gt; FLT_MAX) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  445</span>        }</div>
+<div class="line"><span class="lineno">  446</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">  447</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o)</div>
+<div class="line"><span class="lineno">  448</span>            output[r * output_stride + o] = (<span class="keywordtype">float</span>)<a class="code hl_function" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a>(</div>
+<div class="line"><span class="lineno">  449</span>                input + r * input_stride, weight + o * weight_stride,</div>
+<div class="line"><span class="lineno">  450</span>                input_channels, bias ? bias[o] : 0.0f);</div>
+<div class="line"><span class="lineno">  451</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  452</span>}</div>
 <div class="ttc" id="achecked__diffusion__schedule_8c_html_a52f90510d0450e044e3850d00a839395"><div class="ttname"><a href="checked__diffusion__schedule_8c.html#a52f90510d0450e044e3850d00a839395">disjoint</a></div><div class="ttdeci">static int disjoint(schedule_region first, schedule_region second)</div><div class="ttdef"><b>Definition</b> <a href="checked__diffusion__schedule_8c_source.html#l00012">checked_diffusion_schedule.c:12</a></div></div>
 <div class="ttc" id="achecked__parallel_8h_html_a7081faaa75564b9eb08d0e433cd84f9b"><div class="ttname"><a href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a></div><div class="ttdeci">static void ck_checked_parallel_for(size_t count, int grain, ck_checked_range_fn fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="checked__parallel_8h_source.html#l00024">checked_parallel.h:24</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_a201c68c915e80d824c95721b55c5ab83"><div class="ttname"><a href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a></div><div class="ttdeci">void ck_threadpool_parallel_for_n(ck_threadpool_t *pool, int active_threads, int begin, int end, int grain_size, ck_range_fn_t fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00576">ck_threadpool.c:576</a></div></div>
@@ -430,7 +448,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   11</span>           (rows - 1) * stride + width &lt;= elements;</div>
 <div class="line"><span class="lineno">   12</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="linear__rows__checked_8c_source.html#l00226">linear_rows_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__checked_8c_source.html#l00331">linear_rows_checked_f32()</a>.</p>
 
 </div>
 </div>

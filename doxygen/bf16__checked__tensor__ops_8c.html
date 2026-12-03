@@ -150,6 +150,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ade391869c2512604f8e15aaf752537ad" id="r_ade391869c2512604f8e15aaf752537ad"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade391869c2512604f8e15aaf752537ad">ck_relu2_bf16_checked</a> (const uint16_t *input, uint16_t *out, float *stage, size_t elements)</td></tr>
 <tr class="memitem:aaa8aaf22a43de37b9aa9ca5bb8439674" id="r_aaa8aaf22a43de37b9aa9ca5bb8439674"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaa8aaf22a43de37b9aa9ca5bb8439674">ck_rope_interleaved_partial_bf16_checked</a> (const uint16_t *input, const int32_t *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies)</td></tr>
 <tr class="memitem:a6a69e9e5001ad18c0465eb883bbe0cc3" id="r_a6a69e9e5001ad18c0465eb883bbe0cc3"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6a69e9e5001ad18c0465eb883bbe0cc3">ck_rope_split_interleaved_3d_bf16_checked</a> (const uint16_t *input, const int32_t *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies, size_t position_elements, size_t axis1_pairs, size_t axis2_pairs)</td></tr>
+<tr class="memitem:a50d07388de1efb6f3bf9dd198704d0a5" id="r_a50d07388de1efb6f3bf9dd198704d0a5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a50d07388de1efb6f3bf9dd198704d0a5">ck_rope_split_interleaved_3d_fp32_pos_bf16_checked</a> (const uint16_t *input, const float *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies, size_t position_elements, size_t axis1_pairs, size_t axis2_pairs)</td></tr>
 <tr class="memitem:a84461965cd00d074d1125c8281623b00" id="r_a84461965cd00d074d1125c8281623b00"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84461965cd00d074d1125c8281623b00">ck_rope_split_positions_bf16_checked</a> (const uint16_t *input, const int32_t *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies)</td></tr>
 <tr class="memitem:a12e10973b80303d4988af30a85ce656a" id="r_a12e10973b80303d4988af30a85ce656a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a12e10973b80303d4988af30a85ce656a">ck_rope_split_tables_bf16_checked</a> (const uint16_t *input, const uint16_t *cosine, const uint16_t *sine, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t rotary_dim, size_t elements, size_t table_elements)</td></tr>
 <tr class="memitem:aec2f1df16f3e6584e7e0ac97a980b174" id="r_aec2f1df16f3e6584e7e0ac97a980b174"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aec2f1df16f3e6584e7e0ac97a980b174">ck_scale_bf16_checked</a> (const uint16_t *input, const uint16_t *weight, uint16_t *out, uint16_t *stage, size_t elements, size_t gain_elements)</td></tr>
@@ -163,7 +164,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ab351233604ad6c0ec1d23ae3bb04e1e4" id="r_ab351233604ad6c0ec1d23ae3bb04e1e4"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab351233604ad6c0ec1d23ae3bb04e1e4">gated_bf16</a> (const uint16_t *gate, const uint16_t *up, uint16_t *out, float *stage, size_t n, void(*activate)(float *, size_t))</td></tr>
 <tr class="memitem:ae55fc574dc65d79119ef9696f9b66512" id="r_ae55fc574dc65d79119ef9696f9b66512"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a> (const uint16_t *input, const int32_t *indices, const uint16_t *scale, const uint16_t *other, size_t other_count, uint16_t *out, uint16_t *stage, size_t rows, size_t width, size_t banks, size_t elements, size_t bank_elements)</td></tr>
 <tr class="memitem:a769aeb442e3b75a0ae52660878d37572" id="r_a769aeb442e3b75a0ae52660878d37572"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a> (const void *a, size_t abytes, const void *b, size_t bbytes)</td></tr>
-<tr class="memitem:a3f44f1d0bba73e52e2c1eea2c7cb7c36" id="r_a3f44f1d0bba73e52e2c1eea2c7cb7c36"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3f44f1d0bba73e52e2c1eea2c7cb7c36">rope_split_positions_bf16_checked</a> (const uint16_t *input, const int32_t *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies, size_t axes, size_t position_elements, size_t axis1_pairs, size_t axis2_pairs)</td></tr>
+<tr class="memitem:a6c0e2eda17021da1e6654b90439277f6" id="r_a6c0e2eda17021da1e6654b90439277f6"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6c0e2eda17021da1e6654b90439277f6">rope_split_positions_bf16_checked</a> (const uint16_t *input, const void *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies, size_t axes, size_t position_elements, size_t axis1_pairs, size_t axis2_pairs, int fp32_positions)</td></tr>
 <tr class="memitem:aa0b7e5d84e8f6045a3575b7142e8958e" id="r_aa0b7e5d84e8f6045a3575b7142e8958e"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa0b7e5d84e8f6045a3575b7142e8958e">sigmoid_bf16_storage</a> (float *values, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
 <tr class="memitem:ab3ba1e6e837ed60d255bc42d58d9076a" id="r_ab3ba1e6e837ed60d255bc42d58d9076a"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab3ba1e6e837ed60d255bc42d58d9076a">silu_bf16_storage</a> (float *values, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
 <tr class="memitem:af868e5da55bbb9ac71862bcc959107a3" id="r_af868e5da55bbb9ac71862bcc959107a3"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t element)</td></tr>
@@ -332,25 +333,25 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00351">351</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  353</span>{</div>
-<div class="line"><span class="lineno">  354</span>    <span class="keywordflow">if</span> (!elements || elements &gt; INT32_MAX || index_elements != 1 || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(values, elements, 2) ||</div>
-<div class="line"><span class="lineno">  355</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(index, 1, 4) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(values, elements * 2, index, 4))</div>
-<div class="line"><span class="lineno">  356</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  357</span>    <span class="keywordtype">size_t</span> best = 0;</div>
-<div class="line"><span class="lineno">  358</span>    <span class="keywordtype">float</span> maximum = -INFINITY;</div>
-<div class="line"><span class="lineno">  359</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
-<div class="line"><span class="lineno">  360</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(values[i]);</div>
-<div class="line"><span class="lineno">  361</span>        <span class="keywordflow">if</span> (!isfinite(value))</div>
-<div class="line"><span class="lineno">  362</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  363</span>        <span class="keywordflow">if</span> (value &gt; maximum) {</div>
-<div class="line"><span class="lineno">  364</span>            maximum = value;</div>
-<div class="line"><span class="lineno">  365</span>            best = i;</div>
-<div class="line"><span class="lineno">  366</span>        }</div>
-<div class="line"><span class="lineno">  367</span>    }</div>
-<div class="line"><span class="lineno">  368</span>    *index = (int32_t)best;</div>
-<div class="line"><span class="lineno">  369</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  370</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00365">365</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  367</span>{</div>
+<div class="line"><span class="lineno">  368</span>    <span class="keywordflow">if</span> (!elements || elements &gt; INT32_MAX || index_elements != 1 || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(values, elements, 2) ||</div>
+<div class="line"><span class="lineno">  369</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(index, 1, 4) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(values, elements * 2, index, 4))</div>
+<div class="line"><span class="lineno">  370</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  371</span>    <span class="keywordtype">size_t</span> best = 0;</div>
+<div class="line"><span class="lineno">  372</span>    <span class="keywordtype">float</span> maximum = -INFINITY;</div>
+<div class="line"><span class="lineno">  373</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
+<div class="line"><span class="lineno">  374</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(values[i]);</div>
+<div class="line"><span class="lineno">  375</span>        <span class="keywordflow">if</span> (!isfinite(value))</div>
+<div class="line"><span class="lineno">  376</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  377</span>        <span class="keywordflow">if</span> (value &gt; maximum) {</div>
+<div class="line"><span class="lineno">  378</span>            maximum = value;</div>
+<div class="line"><span class="lineno">  379</span>            best = i;</div>
+<div class="line"><span class="lineno">  380</span>        }</div>
+<div class="line"><span class="lineno">  381</span>    }</div>
+<div class="line"><span class="lineno">  382</span>    *index = (int32_t)best;</div>
+<div class="line"><span class="lineno">  383</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  384</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
@@ -515,31 +516,31 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00482">482</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  486</span>{</div>
-<div class="line"><span class="lineno">  487</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a>(input, indices, scale, shift, bank_elements, out, stage,</div>
-<div class="line"><span class="lineno">  488</span>                                 rows, width, banks, elements, bank_elements))</div>
-<div class="line"><span class="lineno">  489</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  490</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*out);</div>
-<div class="line"><span class="lineno">  491</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
-<div class="line"><span class="lineno">  492</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> bank = (size_t)indices[r] * width;</div>
-<div class="line"><span class="lineno">  493</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
-<div class="line"><span class="lineno">  494</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gain = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(1.0f + <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scale[bank + c])));</div>
-<div class="line"><span class="lineno">  495</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[r * width + c]);</div>
-<div class="line"><span class="lineno">  496</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(value * gain));</div>
-<div class="line"><span class="lineno">  497</span>            <span class="keyword">const</span> uint16_t result = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> + <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(shift[bank + c]));</div>
-<div class="line"><span class="lineno">  498</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(result)))</div>
-<div class="line"><span class="lineno">  499</span>                <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  500</span>            stage[r * width + c] = result;</div>
-<div class="line"><span class="lineno">  501</span>        }</div>
-<div class="line"><span class="lineno">  502</span>    }</div>
-<div class="line"><span class="lineno">  503</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  504</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  505</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00496">496</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  500</span>{</div>
+<div class="line"><span class="lineno">  501</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a>(input, indices, scale, shift, bank_elements, out, stage,</div>
+<div class="line"><span class="lineno">  502</span>                                 rows, width, banks, elements, bank_elements))</div>
+<div class="line"><span class="lineno">  503</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  504</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*out);</div>
+<div class="line"><span class="lineno">  505</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  506</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> bank = (size_t)indices[r] * width;</div>
+<div class="line"><span class="lineno">  507</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
+<div class="line"><span class="lineno">  508</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gain = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(1.0f + <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scale[bank + c])));</div>
+<div class="line"><span class="lineno">  509</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[r * width + c]);</div>
+<div class="line"><span class="lineno">  510</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(value * gain));</div>
+<div class="line"><span class="lineno">  511</span>            <span class="keyword">const</span> uint16_t result = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> + <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(shift[bank + c]));</div>
+<div class="line"><span class="lineno">  512</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(result)))</div>
+<div class="line"><span class="lineno">  513</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  514</span>            stage[r * width + c] = result;</div>
+<div class="line"><span class="lineno">  515</span>        }</div>
+<div class="line"><span class="lineno">  516</span>    }</div>
+<div class="line"><span class="lineno">  517</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  518</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  519</span>}</div>
 <div class="ttc" id="aaudio__spectral__head_8c_html_a6cbb018b1e755f86de9d2dd05d164a53"><div class="ttname"><a href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a></div><div class="ttdeci">static int product(size_t a, size_t b, size_t *out)</div><div class="ttdef"><b>Definition</b> <a href="audio__spectral__head_8c_source.html#l00006">audio_spectral_head.c:6</a></div></div>
-<div class="ttc" id="abf16__checked__tensor__ops_8c_html_ae55fc574dc65d79119ef9696f9b66512"><div class="ttname"><a href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a></div><div class="ttdeci">static int indexed_transform_valid(const uint16_t *input, const int32_t *indices, const uint16_t *scale, const uint16_t *other, size_t other_count, uint16_t *out, uint16_t *stage, size_t rows, size_t width, size_t banks, size_t elements, size_t bank_elements)</div><div class="ttdef"><b>Definition</b> <a href="bf16__checked__tensor__ops_8c_source.html#l00452">bf16_checked_tensor_ops.c:452</a></div></div>
+<div class="ttc" id="abf16__checked__tensor__ops_8c_html_ae55fc574dc65d79119ef9696f9b66512"><div class="ttname"><a href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a></div><div class="ttdeci">static int indexed_transform_valid(const uint16_t *input, const int32_t *indices, const uint16_t *scale, const uint16_t *other, size_t other_count, uint16_t *out, uint16_t *stage, size_t rows, size_t width, size_t banks, size_t elements, size_t bank_elements)</div><div class="ttdef"><b>Definition</b> <a href="bf16__checked__tensor__ops_8c_source.html#l00466">bf16_checked_tensor_ops.c:466</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00452">indexed_transform_valid()</a>, and <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00466">indexed_transform_valid()</a>, and <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
 
 </div>
 </div>
@@ -607,29 +608,29 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00507">507</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  511</span>{</div>
-<div class="line"><span class="lineno">  512</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a>(input, indices, scale, update, elements, out, stage,</div>
-<div class="line"><span class="lineno">  513</span>                                 rows, width, banks, elements, bank_elements))</div>
-<div class="line"><span class="lineno">  514</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  515</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*out);</div>
-<div class="line"><span class="lineno">  516</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
-<div class="line"><span class="lineno">  517</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> bank = (size_t)indices[r] * width;</div>
-<div class="line"><span class="lineno">  518</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
-<div class="line"><span class="lineno">  519</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = r * width + c;</div>
-<div class="line"><span class="lineno">  520</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(</div>
-<div class="line"><span class="lineno">  521</span>                <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(update[i]) * <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scale[bank + c])));</div>
-<div class="line"><span class="lineno">  522</span>            <span class="keyword">const</span> uint16_t result = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]) + <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>);</div>
-<div class="line"><span class="lineno">  523</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(result)))</div>
-<div class="line"><span class="lineno">  524</span>                <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  525</span>            stage[i] = result;</div>
-<div class="line"><span class="lineno">  526</span>        }</div>
-<div class="line"><span class="lineno">  527</span>    }</div>
-<div class="line"><span class="lineno">  528</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  529</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  530</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00521">521</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  525</span>{</div>
+<div class="line"><span class="lineno">  526</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#ae55fc574dc65d79119ef9696f9b66512">indexed_transform_valid</a>(input, indices, scale, update, elements, out, stage,</div>
+<div class="line"><span class="lineno">  527</span>                                 rows, width, banks, elements, bank_elements))</div>
+<div class="line"><span class="lineno">  528</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  529</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*out);</div>
+<div class="line"><span class="lineno">  530</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  531</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> bank = (size_t)indices[r] * width;</div>
+<div class="line"><span class="lineno">  532</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; ++c) {</div>
+<div class="line"><span class="lineno">  533</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = r * width + c;</div>
+<div class="line"><span class="lineno">  534</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(</div>
+<div class="line"><span class="lineno">  535</span>                <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(update[i]) * <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scale[bank + c])));</div>
+<div class="line"><span class="lineno">  536</span>            <span class="keyword">const</span> uint16_t result = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]) + <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>);</div>
+<div class="line"><span class="lineno">  537</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(result)))</div>
+<div class="line"><span class="lineno">  538</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  539</span>            stage[i] = result;</div>
+<div class="line"><span class="lineno">  540</span>        }</div>
+<div class="line"><span class="lineno">  541</span>    }</div>
+<div class="line"><span class="lineno">  542</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  543</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  544</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00452">indexed_transform_valid()</a>, and <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00466">indexed_transform_valid()</a>, and <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
 
 </div>
 </div>
@@ -700,18 +701,18 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00372">372</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  373</span>{</div>
-<div class="line"><span class="lineno">  374</span>    <span class="keywordflow">if</span> (!elements || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 4) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) ||</div>
-<div class="line"><span class="lineno">  375</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, elements * 4, out, elements * 2))</div>
-<div class="line"><span class="lineno">  376</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  377</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  378</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]))))</div>
-<div class="line"><span class="lineno">  379</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  380</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  381</span>        out[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]);</div>
-<div class="line"><span class="lineno">  382</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  383</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00386">386</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  387</span>{</div>
+<div class="line"><span class="lineno">  388</span>    <span class="keywordflow">if</span> (!elements || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 4) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) ||</div>
+<div class="line"><span class="lineno">  389</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, elements * 4, out, elements * 2))</div>
+<div class="line"><span class="lineno">  390</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  391</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  392</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]))))</div>
+<div class="line"><span class="lineno">  393</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  394</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  395</span>        out[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]);</div>
+<div class="line"><span class="lineno">  396</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  397</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
@@ -889,54 +890,54 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00279">279</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  283</span>{</div>
-<div class="line"><span class="lineno">  284</span>    <span class="keywordflow">if</span> (!tokens || !heads || !dim || !frequencies || frequencies &gt; dim / 2 ||</div>
-<div class="line"><span class="lineno">  285</span>        tokens &gt; SIZE_MAX / heads || tokens * heads &gt; SIZE_MAX / dim ||</div>
-<div class="line"><span class="lineno">  286</span>        elements != tokens * heads * dim)</div>
-<div class="line"><span class="lineno">  287</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) ||</div>
-<div class="line"><span class="lineno">  289</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(positions, tokens, 4) ||</div>
-<div class="line"><span class="lineno">  290</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(inv_freq, frequencies, 4))</div>
-<div class="line"><span class="lineno">  291</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  292</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * 2;</div>
-<div class="line"><span class="lineno">  293</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, stage, bytes))</div>
-<div class="line"><span class="lineno">  294</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  295</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *operands[] = {input, positions, inv_freq};</div>
-<div class="line"><span class="lineno">  296</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {bytes, tokens * 4, frequencies * 4};</div>
-<div class="line"><span class="lineno">  297</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 3; ++i)</div>
-<div class="line"><span class="lineno">  298</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, operands[i], sizes[i]) ||</div>
-<div class="line"><span class="lineno">  299</span>            <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, operands[i], sizes[i]))</div>
-<div class="line"><span class="lineno">  300</span>            <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  301</span> </div>
-<div class="line"><span class="lineno">  302</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  303</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i])))</div>
-<div class="line"><span class="lineno">  304</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  305</span>    memcpy(stage, input, bytes);</div>
-<div class="line"><span class="lineno">  306</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = 0; <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> &lt; tokens; ++<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>) {</div>
-<div class="line"><span class="lineno">  307</span>        <span class="keywordflow">if</span> (positions[<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>] &lt; 0)</div>
-<div class="line"><span class="lineno">  308</span>            <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  309</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> pair = 0; pair &lt; frequencies; ++pair) {</div>
-<div class="line"><span class="lineno">  310</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> angle = (float)positions[<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>] * inv_freq[pair];</div>
-<div class="line"><span class="lineno">  311</span>            <span class="keywordflow">if</span> (!isfinite(angle) || inv_freq[pair] &lt; 0.0f)</div>
-<div class="line"><span class="lineno">  312</span>                <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  313</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> cosine = cosf(angle), sine = sinf(angle);</div>
-<div class="line"><span class="lineno">  314</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> head = 0; head &lt; heads; ++head) {</div>
-<div class="line"><span class="lineno">  315</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = (<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * heads + head) * dim + pair * 2;</div>
-<div class="line"><span class="lineno">  316</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]), y = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i + 1]);</div>
-<div class="line"><span class="lineno">  317</span>                <span class="keyword">const</span> <span class="keyword">volatile</span> <span class="keywordtype">float</span> xc = x * cosine, ys = y * sine;</div>
-<div class="line"><span class="lineno">  318</span>                <span class="keyword">const</span> <span class="keyword">volatile</span> <span class="keywordtype">float</span> yc = y * cosine, xs = x * sine;</div>
-<div class="line"><span class="lineno">  319</span>                <span class="keyword">const</span> uint16_t even = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(xc - ys), odd = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(yc + xs);</div>
-<div class="line"><span class="lineno">  320</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(even)) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(odd)))</div>
-<div class="line"><span class="lineno">  321</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  322</span>                stage[i] = even;</div>
-<div class="line"><span class="lineno">  323</span>                stage[i + 1] = odd;</div>
-<div class="line"><span class="lineno">  324</span>            }</div>
-<div class="line"><span class="lineno">  325</span>        }</div>
-<div class="line"><span class="lineno">  326</span>    }</div>
-<div class="line"><span class="lineno">  327</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  328</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  329</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00293">293</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  297</span>{</div>
+<div class="line"><span class="lineno">  298</span>    <span class="keywordflow">if</span> (!tokens || !heads || !dim || !frequencies || frequencies &gt; dim / 2 ||</div>
+<div class="line"><span class="lineno">  299</span>        tokens &gt; SIZE_MAX / heads || tokens * heads &gt; SIZE_MAX / dim ||</div>
+<div class="line"><span class="lineno">  300</span>        elements != tokens * heads * dim)</div>
+<div class="line"><span class="lineno">  301</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  302</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) ||</div>
+<div class="line"><span class="lineno">  303</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(positions, tokens, 4) ||</div>
+<div class="line"><span class="lineno">  304</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(inv_freq, frequencies, 4))</div>
+<div class="line"><span class="lineno">  305</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  306</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * 2;</div>
+<div class="line"><span class="lineno">  307</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, stage, bytes))</div>
+<div class="line"><span class="lineno">  308</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  309</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *operands[] = {input, positions, inv_freq};</div>
+<div class="line"><span class="lineno">  310</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {bytes, tokens * 4, frequencies * 4};</div>
+<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 3; ++i)</div>
+<div class="line"><span class="lineno">  312</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, operands[i], sizes[i]) ||</div>
+<div class="line"><span class="lineno">  313</span>            <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, operands[i], sizes[i]))</div>
+<div class="line"><span class="lineno">  314</span>            <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  315</span> </div>
+<div class="line"><span class="lineno">  316</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  317</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i])))</div>
+<div class="line"><span class="lineno">  318</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  319</span>    memcpy(stage, input, bytes);</div>
+<div class="line"><span class="lineno">  320</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = 0; <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> &lt; tokens; ++<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>) {</div>
+<div class="line"><span class="lineno">  321</span>        <span class="keywordflow">if</span> (positions[<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>] &lt; 0)</div>
+<div class="line"><span class="lineno">  322</span>            <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  323</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> pair = 0; pair &lt; frequencies; ++pair) {</div>
+<div class="line"><span class="lineno">  324</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> angle = (float)positions[<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>] * inv_freq[pair];</div>
+<div class="line"><span class="lineno">  325</span>            <span class="keywordflow">if</span> (!isfinite(angle) || inv_freq[pair] &lt; 0.0f)</div>
+<div class="line"><span class="lineno">  326</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  327</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> cosine = cosf(angle), sine = sinf(angle);</div>
+<div class="line"><span class="lineno">  328</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> head = 0; head &lt; heads; ++head) {</div>
+<div class="line"><span class="lineno">  329</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = (<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * heads + head) * dim + pair * 2;</div>
+<div class="line"><span class="lineno">  330</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]), y = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i + 1]);</div>
+<div class="line"><span class="lineno">  331</span>                <span class="keyword">const</span> <span class="keyword">volatile</span> <span class="keywordtype">float</span> xc = x * cosine, ys = y * sine;</div>
+<div class="line"><span class="lineno">  332</span>                <span class="keyword">const</span> <span class="keyword">volatile</span> <span class="keywordtype">float</span> yc = y * cosine, xs = x * sine;</div>
+<div class="line"><span class="lineno">  333</span>                <span class="keyword">const</span> uint16_t even = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(xc - ys), odd = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(yc + xs);</div>
+<div class="line"><span class="lineno">  334</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(even)) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(odd)))</div>
+<div class="line"><span class="lineno">  335</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  336</span>                stage[i] = even;</div>
+<div class="line"><span class="lineno">  337</span>                stage[i + 1] = odd;</div>
+<div class="line"><span class="lineno">  338</span>            }</div>
+<div class="line"><span class="lineno">  339</span>        }</div>
+<div class="line"><span class="lineno">  340</span>    }</div>
+<div class="line"><span class="lineno">  341</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  342</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  343</span>}</div>
 <div class="ttc" id="atokenizer_8h_html_a7d3edfa508be401819bb24057b3c1be6"><div class="ttname"><a href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a></div><div class="ttdeci">const char * token</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00308">tokenizer.h:308</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, <a class="el" href="tokenizer_8h_source.html#l00308">token</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
@@ -1017,12 +1018,96 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00269">269</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  274</span>{</div>
-<div class="line"><span class="lineno">  275</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a3f44f1d0bba73e52e2c1eea2c7cb7c36">rope_split_positions_bf16_checked</a>(input, positions, inv_freq, out, stage,</div>
-<div class="line"><span class="lineno">  276</span>        tokens, heads, dim, elements, frequencies, 3, position_elements, axis1_pairs, axis2_pairs);</div>
-<div class="line"><span class="lineno">  277</span>}</div>
-<div class="ttc" id="abf16__checked__tensor__ops_8c_html_a3f44f1d0bba73e52e2c1eea2c7cb7c36"><div class="ttname"><a href="#a3f44f1d0bba73e52e2c1eea2c7cb7c36">rope_split_positions_bf16_checked</a></div><div class="ttdeci">static int rope_split_positions_bf16_checked(const uint16_t *input, const int32_t *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies, size_t axes, size_t position_elements, size_t axis1_pairs, size_t axis2_pairs)</div><div class="ttdef"><b>Definition</b> <a href="bf16__checked__tensor__ops_8c_source.html#l00193">bf16_checked_tensor_ops.c:193</a></div></div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00273">273</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  278</span>{</div>
+<div class="line"><span class="lineno">  279</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a6c0e2eda17021da1e6654b90439277f6">rope_split_positions_bf16_checked</a>(input, positions, inv_freq, out, stage,</div>
+<div class="line"><span class="lineno">  280</span>        tokens, heads, dim, elements, frequencies, 3, position_elements, axis1_pairs, axis2_pairs, 0);</div>
+<div class="line"><span class="lineno">  281</span>}</div>
+<div class="ttc" id="abf16__checked__tensor__ops_8c_html_a6c0e2eda17021da1e6654b90439277f6"><div class="ttname"><a href="#a6c0e2eda17021da1e6654b90439277f6">rope_split_positions_bf16_checked</a></div><div class="ttdeci">static int rope_split_positions_bf16_checked(const uint16_t *input, const void *positions, const float *inv_freq, uint16_t *out, uint16_t *stage, size_t tokens, size_t heads, size_t dim, size_t elements, size_t frequencies, size_t axes, size_t position_elements, size_t axis1_pairs, size_t axis2_pairs, int fp32_positions)</div><div class="ttdef"><b>Definition</b> <a href="bf16__checked__tensor__ops_8c_source.html#l00193">bf16_checked_tensor_ops.c:193</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a50d07388de1efb6f3bf9dd198704d0a5" name="a50d07388de1efb6f3bf9dd198704d0a5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a50d07388de1efb6f3bf9dd198704d0a5">&#9670;&#160;</a></span>ck_rope_split_interleaved_3d_fp32_pos_bf16_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_rope_split_interleaved_3d_fp32_pos_bf16_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>positions</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>inv_freq</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>stage</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>frequencies</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>position_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>axis1_pairs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>axis2_pairs</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00283">283</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  288</span>{</div>
+<div class="line"><span class="lineno">  289</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a6c0e2eda17021da1e6654b90439277f6">rope_split_positions_bf16_checked</a>(input, positions, inv_freq, out, stage,</div>
+<div class="line"><span class="lineno">  290</span>        tokens, heads, dim, elements, frequencies, 3, position_elements, axis1_pairs, axis2_pairs, 1);</div>
+<div class="line"><span class="lineno">  291</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
 
@@ -1087,11 +1172,11 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00260">260</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  264</span>{</div>
-<div class="line"><span class="lineno">  265</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a3f44f1d0bba73e52e2c1eea2c7cb7c36">rope_split_positions_bf16_checked</a>(input, positions, inv_freq, out, stage,</div>
-<div class="line"><span class="lineno">  266</span>        tokens, heads, dim, elements, frequencies, 1, tokens, 0, 0);</div>
-<div class="line"><span class="lineno">  267</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00264">264</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  268</span>{</div>
+<div class="line"><span class="lineno">  269</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a6c0e2eda17021da1e6654b90439277f6">rope_split_positions_bf16_checked</a>(input, positions, inv_freq, out, stage,</div>
+<div class="line"><span class="lineno">  270</span>        tokens, heads, dim, elements, frequencies, 1, tokens, 0, 0, 0);</div>
+<div class="line"><span class="lineno">  271</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
 
@@ -1161,54 +1246,54 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00387">387</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  391</span>{</div>
-<div class="line"><span class="lineno">  392</span>    <span class="keywordflow">if</span> (!tokens || !heads || !dim || !rotary_dim || rotary_dim &gt; dim || rotary_dim % 2 ||</div>
-<div class="line"><span class="lineno">  393</span>        tokens &gt; SIZE_MAX / heads || tokens * heads &gt; SIZE_MAX / dim)</div>
-<div class="line"><span class="lineno">  394</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  395</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> half = rotary_dim / 2;</div>
-<div class="line"><span class="lineno">  396</span>    <span class="keywordflow">if</span> (elements != tokens * heads * dim || table_elements != tokens * half ||</div>
-<div class="line"><span class="lineno">  397</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) ||</div>
-<div class="line"><span class="lineno">  398</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(cosine, table_elements, 2) ||</div>
-<div class="line"><span class="lineno">  399</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(sine, table_elements, 2))</div>
-<div class="line"><span class="lineno">  400</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  401</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * 2;</div>
-<div class="line"><span class="lineno">  402</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *operands[] = {input, cosine, sine};</div>
-<div class="line"><span class="lineno">  403</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> lengths[] = {bytes, table_elements * 2, table_elements * 2};</div>
-<div class="line"><span class="lineno">  404</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes))</div>
-<div class="line"><span class="lineno">  405</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  406</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 3; ++i) {</div>
-<div class="line"><span class="lineno">  407</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, operands[i], lengths[i]) ||</div>
-<div class="line"><span class="lineno">  408</span>            <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, operands[i], lengths[i]))</div>
-<div class="line"><span class="lineno">  409</span>            <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  410</span>    }</div>
-<div class="line"><span class="lineno">  411</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">  412</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
-<div class="line"><span class="lineno">  413</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> base = (t * heads + h) * dim;</div>
-<div class="line"><span class="lineno">  414</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; half; ++d) {</div>
-<div class="line"><span class="lineno">  415</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = base + d, table = t * half + d;</div>
-<div class="line"><span class="lineno">  416</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]), y = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i + half]);</div>
-<div class="line"><span class="lineno">  417</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> c = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(cosine[table]), s = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(sine[table]);</div>
-<div class="line"><span class="lineno">  418</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * c));</div>
-<div class="line"><span class="lineno">  419</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> ys = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * s));</div>
-<div class="line"><span class="lineno">  420</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> yc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * c));</div>
-<div class="line"><span class="lineno">  421</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xs = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * s));</div>
-<div class="line"><span class="lineno">  422</span>                stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(xc - ys);</div>
-<div class="line"><span class="lineno">  423</span>                stage[i + half] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(yc + xs);</div>
-<div class="line"><span class="lineno">  424</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i])) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i + half])))</div>
-<div class="line"><span class="lineno">  425</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  426</span>            }</div>
-<div class="line"><span class="lineno">  427</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = rotary_dim; d &lt; dim; ++d) {</div>
-<div class="line"><span class="lineno">  428</span>                <span class="keyword">const</span> uint16_t value = input[base + d];</div>
-<div class="line"><span class="lineno">  429</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(value)))</div>
-<div class="line"><span class="lineno">  430</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  431</span>                stage[base + d] = value;</div>
-<div class="line"><span class="lineno">  432</span>            }</div>
-<div class="line"><span class="lineno">  433</span>        }</div>
-<div class="line"><span class="lineno">  434</span>    }</div>
-<div class="line"><span class="lineno">  435</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  436</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  437</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00401">401</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  405</span>{</div>
+<div class="line"><span class="lineno">  406</span>    <span class="keywordflow">if</span> (!tokens || !heads || !dim || !rotary_dim || rotary_dim &gt; dim || rotary_dim % 2 ||</div>
+<div class="line"><span class="lineno">  407</span>        tokens &gt; SIZE_MAX / heads || tokens * heads &gt; SIZE_MAX / dim)</div>
+<div class="line"><span class="lineno">  408</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  409</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> half = rotary_dim / 2;</div>
+<div class="line"><span class="lineno">  410</span>    <span class="keywordflow">if</span> (elements != tokens * heads * dim || table_elements != tokens * half ||</div>
+<div class="line"><span class="lineno">  411</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) ||</div>
+<div class="line"><span class="lineno">  412</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(cosine, table_elements, 2) ||</div>
+<div class="line"><span class="lineno">  413</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(sine, table_elements, 2))</div>
+<div class="line"><span class="lineno">  414</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  415</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * 2;</div>
+<div class="line"><span class="lineno">  416</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *operands[] = {input, cosine, sine};</div>
+<div class="line"><span class="lineno">  417</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> lengths[] = {bytes, table_elements * 2, table_elements * 2};</div>
+<div class="line"><span class="lineno">  418</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes))</div>
+<div class="line"><span class="lineno">  419</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  420</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 3; ++i) {</div>
+<div class="line"><span class="lineno">  421</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, operands[i], lengths[i]) ||</div>
+<div class="line"><span class="lineno">  422</span>            <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, operands[i], lengths[i]))</div>
+<div class="line"><span class="lineno">  423</span>            <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  424</span>    }</div>
+<div class="line"><span class="lineno">  425</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno">  426</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
+<div class="line"><span class="lineno">  427</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> base = (t * heads + h) * dim;</div>
+<div class="line"><span class="lineno">  428</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; half; ++d) {</div>
+<div class="line"><span class="lineno">  429</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = base + d, table = t * half + d;</div>
+<div class="line"><span class="lineno">  430</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]), y = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i + half]);</div>
+<div class="line"><span class="lineno">  431</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> c = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(cosine[table]), s = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(sine[table]);</div>
+<div class="line"><span class="lineno">  432</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * c));</div>
+<div class="line"><span class="lineno">  433</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> ys = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * s));</div>
+<div class="line"><span class="lineno">  434</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> yc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * c));</div>
+<div class="line"><span class="lineno">  435</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xs = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * s));</div>
+<div class="line"><span class="lineno">  436</span>                stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(xc - ys);</div>
+<div class="line"><span class="lineno">  437</span>                stage[i + half] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(yc + xs);</div>
+<div class="line"><span class="lineno">  438</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i])) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i + half])))</div>
+<div class="line"><span class="lineno">  439</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  440</span>            }</div>
+<div class="line"><span class="lineno">  441</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = rotary_dim; d &lt; dim; ++d) {</div>
+<div class="line"><span class="lineno">  442</span>                <span class="keyword">const</span> uint16_t value = input[base + d];</div>
+<div class="line"><span class="lineno">  443</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(value)))</div>
+<div class="line"><span class="lineno">  444</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  445</span>                stage[base + d] = value;</div>
+<div class="line"><span class="lineno">  446</span>            }</div>
+<div class="line"><span class="lineno">  447</span>        }</div>
+<div class="line"><span class="lineno">  448</span>    }</div>
+<div class="line"><span class="lineno">  449</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  450</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  451</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
@@ -1346,24 +1431,24 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00331">331</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  333</span>{</div>
-<div class="line"><span class="lineno">  334</span>    <span class="keywordflow">if</span> (!elements || !isfinite(scale) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) ||</div>
-<div class="line"><span class="lineno">  335</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
-<div class="line"><span class="lineno">  336</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  337</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * 2;</div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, out, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, stage, bytes) ||</div>
-<div class="line"><span class="lineno">  339</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes))</div>
-<div class="line"><span class="lineno">  340</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  341</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
-<div class="line"><span class="lineno">  342</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]);</div>
-<div class="line"><span class="lineno">  343</span>        stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(value * scale);</div>
-<div class="line"><span class="lineno">  344</span>        <span class="keywordflow">if</span> (!isfinite(value) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i])))</div>
-<div class="line"><span class="lineno">  345</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  346</span>    }</div>
-<div class="line"><span class="lineno">  347</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  348</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  349</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00345">345</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  347</span>{</div>
+<div class="line"><span class="lineno">  348</span>    <span class="keywordflow">if</span> (!elements || !isfinite(scale) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) ||</div>
+<div class="line"><span class="lineno">  349</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
+<div class="line"><span class="lineno">  350</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  351</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * 2;</div>
+<div class="line"><span class="lineno">  352</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, out, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, stage, bytes) ||</div>
+<div class="line"><span class="lineno">  353</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes))</div>
+<div class="line"><span class="lineno">  354</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  355</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
+<div class="line"><span class="lineno">  356</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]);</div>
+<div class="line"><span class="lineno">  357</span>        stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(value * scale);</div>
+<div class="line"><span class="lineno">  358</span>        <span class="keywordflow">if</span> (!isfinite(value) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i])))</div>
+<div class="line"><span class="lineno">  359</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  360</span>    }</div>
+<div class="line"><span class="lineno">  361</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  362</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  363</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
@@ -1442,24 +1527,24 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00532">532</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  534</span>{</div>
-<div class="line"><span class="lineno">  535</span>    <span class="keywordflow">if</span> (!elements || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) ||</div>
-<div class="line"><span class="lineno">  536</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
-<div class="line"><span class="lineno">  537</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  538</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*input);</div>
-<div class="line"><span class="lineno">  539</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, out, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, stage, bytes) ||</div>
-<div class="line"><span class="lineno">  540</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, stage, bytes))</div>
-<div class="line"><span class="lineno">  541</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  542</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
-<div class="line"><span class="lineno">  543</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]);</div>
-<div class="line"><span class="lineno">  544</span>        <span class="keywordflow">if</span> (!isfinite(x))</div>
-<div class="line"><span class="lineno">  545</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  546</span>        stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x / (1.0f + expf(-x)));</div>
-<div class="line"><span class="lineno">  547</span>    }</div>
-<div class="line"><span class="lineno">  548</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  549</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  550</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00546">546</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  548</span>{</div>
+<div class="line"><span class="lineno">  549</span>    <span class="keywordflow">if</span> (!elements || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) ||</div>
+<div class="line"><span class="lineno">  550</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
+<div class="line"><span class="lineno">  551</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  552</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*input);</div>
+<div class="line"><span class="lineno">  553</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, out, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, bytes, stage, bytes) ||</div>
+<div class="line"><span class="lineno">  554</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, stage, bytes))</div>
+<div class="line"><span class="lineno">  555</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  556</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
+<div class="line"><span class="lineno">  557</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]);</div>
+<div class="line"><span class="lineno">  558</span>        <span class="keywordflow">if</span> (!isfinite(x))</div>
+<div class="line"><span class="lineno">  559</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  560</span>        stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x / (1.0f + expf(-x)));</div>
+<div class="line"><span class="lineno">  561</span>    }</div>
+<div class="line"><span class="lineno">  562</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  563</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  564</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
@@ -1499,16 +1584,16 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00439">439</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  441</span>{</div>
-<div class="line"><span class="lineno">  442</span>    <span class="keywordflow">if</span> (!elements || offset &gt; input_elements || elements &gt; input_elements - offset ||</div>
-<div class="line"><span class="lineno">  443</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, input_elements, <span class="keyword">sizeof</span>(*input)) ||</div>
-<div class="line"><span class="lineno">  444</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, <span class="keyword">sizeof</span>(*out)) ||</div>
-<div class="line"><span class="lineno">  445</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, input_elements * <span class="keyword">sizeof</span>(*input), out, elements * <span class="keyword">sizeof</span>(*out)))</div>
-<div class="line"><span class="lineno">  446</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  447</span>    memcpy(out, input + offset, elements * <span class="keyword">sizeof</span>(*out));</div>
-<div class="line"><span class="lineno">  448</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  449</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00453">453</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  455</span>{</div>
+<div class="line"><span class="lineno">  456</span>    <span class="keywordflow">if</span> (!elements || offset &gt; input_elements || elements &gt; input_elements - offset ||</div>
+<div class="line"><span class="lineno">  457</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, input_elements, <span class="keyword">sizeof</span>(*input)) ||</div>
+<div class="line"><span class="lineno">  458</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, <span class="keyword">sizeof</span>(*out)) ||</div>
+<div class="line"><span class="lineno">  459</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(input, input_elements * <span class="keyword">sizeof</span>(*input), out, elements * <span class="keyword">sizeof</span>(*out)))</div>
+<div class="line"><span class="lineno">  460</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  461</span>    memcpy(out, input + offset, elements * <span class="keyword">sizeof</span>(*out));</div>
+<div class="line"><span class="lineno">  462</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  463</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
@@ -1757,35 +1842,35 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00452">452</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  456</span>{</div>
-<div class="line"><span class="lineno">  457</span>    <span class="keywordflow">if</span> (!rows || !width || !banks || rows &gt; SIZE_MAX / width || banks &gt; SIZE_MAX / width ||</div>
-<div class="line"><span class="lineno">  458</span>        elements != rows * width || bank_elements != banks * width ||</div>
-<div class="line"><span class="lineno">  459</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(indices, rows, 4) ||</div>
-<div class="line"><span class="lineno">  460</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(scale, bank_elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(other, other_count, 2) ||</div>
-<div class="line"><span class="lineno">  461</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
-<div class="line"><span class="lineno">  462</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  463</span> </div>
-<div class="line"><span class="lineno">  464</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*out);</div>
-<div class="line"><span class="lineno">  465</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *inputs[] = {input, indices, scale, other};</div>
-<div class="line"><span class="lineno">  466</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {bytes, rows * <span class="keyword">sizeof</span>(*indices),</div>
-<div class="line"><span class="lineno">  467</span>                            bank_elements * <span class="keyword">sizeof</span>(*scale), other_count * <span class="keyword">sizeof</span>(*other)};</div>
-<div class="line"><span class="lineno">  468</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes))</div>
-<div class="line"><span class="lineno">  469</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  470</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <span class="keyword">sizeof</span>(inputs) / <span class="keyword">sizeof</span>(inputs[0]); ++i) {</div>
-<div class="line"><span class="lineno">  471</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, inputs[i], sizes[i]) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, inputs[i], sizes[i]))</div>
-<div class="line"><span class="lineno">  472</span>            <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  473</span>    }</div>
-<div class="line"><span class="lineno">  474</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
-<div class="line"><span class="lineno">  475</span>        <span class="keywordflow">if</span> (indices[r] &lt; 0 || (<span class="keywordtype">size_t</span>)indices[r] &gt;= banks)</div>
-<div class="line"><span class="lineno">  476</span>            <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  477</span>    }</div>
-<div class="line"><span class="lineno">  478</span>    <span class="keywordflow">return</span> 1;</div>
-<div class="line"><span class="lineno">  479</span>}</div>
+<p class="definition">Definition at line <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00466">466</a> of file <a class="el" href="bf16__checked__tensor__ops_8c_source.html">bf16_checked_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  470</span>{</div>
+<div class="line"><span class="lineno">  471</span>    <span class="keywordflow">if</span> (!rows || !width || !banks || rows &gt; SIZE_MAX / width || banks &gt; SIZE_MAX / width ||</div>
+<div class="line"><span class="lineno">  472</span>        elements != rows * width || bank_elements != banks * width ||</div>
+<div class="line"><span class="lineno">  473</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(input, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(indices, rows, 4) ||</div>
+<div class="line"><span class="lineno">  474</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(scale, bank_elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(other, other_count, 2) ||</div>
+<div class="line"><span class="lineno">  475</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(out, elements, 2) || !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(stage, elements, 2))</div>
+<div class="line"><span class="lineno">  476</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  477</span> </div>
+<div class="line"><span class="lineno">  478</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = elements * <span class="keyword">sizeof</span>(*out);</div>
+<div class="line"><span class="lineno">  479</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *inputs[] = {input, indices, scale, other};</div>
+<div class="line"><span class="lineno">  480</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {bytes, rows * <span class="keyword">sizeof</span>(*indices),</div>
+<div class="line"><span class="lineno">  481</span>                            bank_elements * <span class="keyword">sizeof</span>(*scale), other_count * <span class="keyword">sizeof</span>(*other)};</div>
+<div class="line"><span class="lineno">  482</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes))</div>
+<div class="line"><span class="lineno">  483</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  484</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <span class="keyword">sizeof</span>(inputs) / <span class="keyword">sizeof</span>(inputs[0]); ++i) {</div>
+<div class="line"><span class="lineno">  485</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, inputs[i], sizes[i]) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, inputs[i], sizes[i]))</div>
+<div class="line"><span class="lineno">  486</span>            <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  487</span>    }</div>
+<div class="line"><span class="lineno">  488</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  489</span>        <span class="keywordflow">if</span> (indices[r] &lt; 0 || (<span class="keywordtype">size_t</span>)indices[r] &gt;= banks)</div>
+<div class="line"><span class="lineno">  490</span>            <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  491</span>    }</div>
+<div class="line"><span class="lineno">  492</span>    <span class="keywordflow">return</span> 1;</div>
+<div class="line"><span class="lineno">  493</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00482">ck_indexed_affine_bf16_checked()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00507">ck_indexed_residual_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00496">ck_indexed_affine_bf16_checked()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00521">ck_indexed_residual_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1832,12 +1917,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   18</span>           (uintptr_t)b &lt; (uintptr_t)a + abytes;</div>
 <div class="line"><span class="lineno">   19</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00038">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00351">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00372">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">ck_prepend_weight_row_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00112">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00279">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00387">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00331">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00532">ck_silu_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00439">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00098">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00135">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00452">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00038">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00365">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00386">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">ck_prepend_weight_row_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00112">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00293">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00401">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00345">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00546">ck_silu_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00453">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00098">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00135">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00466">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
 
 </div>
 </div>
-<a id="a3f44f1d0bba73e52e2c1eea2c7cb7c36" name="a3f44f1d0bba73e52e2c1eea2c7cb7c36"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a3f44f1d0bba73e52e2c1eea2c7cb7c36">&#9670;&#160;</a></span>rope_split_positions_bf16_checked()</h2>
+<a id="a6c0e2eda17021da1e6654b90439277f6" name="a6c0e2eda17021da1e6654b90439277f6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6c0e2eda17021da1e6654b90439277f6">&#9670;&#160;</a></span>rope_split_positions_bf16_checked()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1853,7 +1938,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>positions</em></span>, </td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>positions</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -1913,7 +1998,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>axis2_pairs</em></span>&#160;)</td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>axis2_pairs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>fp32_positions</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -1939,7 +2029,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  210</span>        !<a class="code hl_function" href="#af868e5da55bbb9ac71862bcc959107a3">valid_span</a>(inv_freq, half, 4))</div>
 <div class="line"><span class="lineno">  211</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">  212</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes = <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * 2;</div>
-<div class="line"><span class="lineno">  213</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> position_bytes = position_elements * <span class="keyword">sizeof</span>(*positions);</div>
+<div class="line"><span class="lineno">  213</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> position_bytes = position_elements * 4;</div>
 <div class="line"><span class="lineno">  214</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, out, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, input, bytes) ||</div>
 <div class="line"><span class="lineno">  215</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, positions, position_bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(stage, bytes, inv_freq, half * 4) ||</div>
 <div class="line"><span class="lineno">  216</span>        <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, input, bytes) || <a class="code hl_function" href="#a769aeb442e3b75a0ae52660878d37572">overlaps</a>(out, bytes, positions, position_bytes) ||</div>
@@ -1949,47 +2039,51 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  220</span>        <span class="keywordflow">if</span> (!isfinite(inv_freq[d]) || inv_freq[d] &lt; 0.0f)</div>
 <div class="line"><span class="lineno">  221</span>            <span class="keywordflow">return</span> -3;</div>
 <div class="line"><span class="lineno">  222</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">  223</span>        <span class="keyword">const</span> int32_t *position = positions + t * axes;</div>
-<div class="line"><span class="lineno">  224</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> axis = 0; axis &lt; axes; ++axis)</div>
-<div class="line"><span class="lineno">  225</span>            <span class="keywordflow">if</span> (position[axis] &lt; 0)</div>
-<div class="line"><span class="lineno">  226</span>                <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  227</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; half; ++d) {</div>
-<div class="line"><span class="lineno">  228</span>            <span class="keywordtype">size_t</span> axis = 0;</div>
-<div class="line"><span class="lineno">  229</span>            <span class="keywordflow">if</span> (axes == 3) {</div>
-<div class="line"><span class="lineno">  230</span>                <span class="keywordflow">if</span> (d % 3 == 1 &amp;&amp; d / 3 &lt; axis1_pairs)</div>
-<div class="line"><span class="lineno">  231</span>                    axis = 1;</div>
-<div class="line"><span class="lineno">  232</span>                <span class="keywordflow">else</span> <span class="keywordflow">if</span> (d % 3 == 2 &amp;&amp; d / 3 &lt; axis2_pairs)</div>
-<div class="line"><span class="lineno">  233</span>                    axis = 2;</div>
-<div class="line"><span class="lineno">  234</span>            }</div>
-<div class="line"><span class="lineno">  235</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> angle = (float)position[axis] * inv_freq[d];</div>
-<div class="line"><span class="lineno">  236</span>            <span class="keywordflow">if</span> (!isfinite(angle))</div>
-<div class="line"><span class="lineno">  237</span>                <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  238</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> cosine = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(cosf(angle)));</div>
-<div class="line"><span class="lineno">  239</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sine = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(sinf(angle)));</div>
-<div class="line"><span class="lineno">  240</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
-<div class="line"><span class="lineno">  241</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = (t * heads + h) * dim + d;</div>
-<div class="line"><span class="lineno">  242</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]), y = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i + half]);</div>
-<div class="line"><span class="lineno">  243</span>                <span class="keywordflow">if</span> (!isfinite(x) || !isfinite(y))</div>
-<div class="line"><span class="lineno">  244</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  245</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * cosine));</div>
-<div class="line"><span class="lineno">  246</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> ys = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * sine));</div>
-<div class="line"><span class="lineno">  247</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> yc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * cosine));</div>
-<div class="line"><span class="lineno">  248</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xs = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * sine));</div>
-<div class="line"><span class="lineno">  249</span>                stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(xc - ys);</div>
-<div class="line"><span class="lineno">  250</span>                stage[i + half] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(yc + xs);</div>
-<div class="line"><span class="lineno">  251</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i])) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i + half])))</div>
-<div class="line"><span class="lineno">  252</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  253</span>            }</div>
-<div class="line"><span class="lineno">  254</span>        }</div>
-<div class="line"><span class="lineno">  255</span>    }</div>
-<div class="line"><span class="lineno">  256</span>    memcpy(out, stage, bytes);</div>
-<div class="line"><span class="lineno">  257</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  258</span>}</div>
+<div class="line"><span class="lineno">  223</span>        <span class="keywordtype">float</span> position[3];</div>
+<div class="line"><span class="lineno">  224</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> axis = 0; axis &lt; axes; ++axis) {</div>
+<div class="line"><span class="lineno">  225</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> index = t * axes + axis;</div>
+<div class="line"><span class="lineno">  226</span>            position[axis] = fp32_positions ? ((<span class="keyword">const</span> <span class="keywordtype">float</span> *)positions)[index]</div>
+<div class="line"><span class="lineno">  227</span>                                           : (float)((<span class="keyword">const</span> int32_t *)positions)[index];</div>
+<div class="line"><span class="lineno">  228</span>            <span class="keywordflow">if</span> (!isfinite(position[axis]) || position[axis] &lt; 0.0f)</div>
+<div class="line"><span class="lineno">  229</span>                <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  230</span>        }</div>
+<div class="line"><span class="lineno">  231</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> d = 0; d &lt; half; ++d) {</div>
+<div class="line"><span class="lineno">  232</span>            <span class="keywordtype">size_t</span> axis = 0;</div>
+<div class="line"><span class="lineno">  233</span>            <span class="keywordflow">if</span> (axes == 3) {</div>
+<div class="line"><span class="lineno">  234</span>                <span class="keywordflow">if</span> (d % 3 == 1 &amp;&amp; d / 3 &lt; axis1_pairs)</div>
+<div class="line"><span class="lineno">  235</span>                    axis = 1;</div>
+<div class="line"><span class="lineno">  236</span>                <span class="keywordflow">else</span> <span class="keywordflow">if</span> (d % 3 == 2 &amp;&amp; d / 3 &lt; axis2_pairs)</div>
+<div class="line"><span class="lineno">  237</span>                    axis = 2;</div>
+<div class="line"><span class="lineno">  238</span>            }</div>
+<div class="line"><span class="lineno">  239</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> angle = position[axis] * inv_freq[d];</div>
+<div class="line"><span class="lineno">  240</span>            <span class="keywordflow">if</span> (!isfinite(angle))</div>
+<div class="line"><span class="lineno">  241</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  242</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> cosine = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(cosf(angle)));</div>
+<div class="line"><span class="lineno">  243</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sine = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(sinf(angle)));</div>
+<div class="line"><span class="lineno">  244</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; heads; ++h) {</div>
+<div class="line"><span class="lineno">  245</span>                <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = (t * heads + h) * dim + d;</div>
+<div class="line"><span class="lineno">  246</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i]), y = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[i + half]);</div>
+<div class="line"><span class="lineno">  247</span>                <span class="keywordflow">if</span> (!isfinite(x) || !isfinite(y))</div>
+<div class="line"><span class="lineno">  248</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  249</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * cosine));</div>
+<div class="line"><span class="lineno">  250</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> ys = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * sine));</div>
+<div class="line"><span class="lineno">  251</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> yc = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(y * cosine));</div>
+<div class="line"><span class="lineno">  252</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> xs = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x * sine));</div>
+<div class="line"><span class="lineno">  253</span>                stage[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(xc - ys);</div>
+<div class="line"><span class="lineno">  254</span>                stage[i + half] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(yc + xs);</div>
+<div class="line"><span class="lineno">  255</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i])) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(stage[i + half])))</div>
+<div class="line"><span class="lineno">  256</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  257</span>            }</div>
+<div class="line"><span class="lineno">  258</span>        }</div>
+<div class="line"><span class="lineno">  259</span>    }</div>
+<div class="line"><span class="lineno">  260</span>    memcpy(out, stage, bytes);</div>
+<div class="line"><span class="lineno">  261</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  262</span>}</div>
 <div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00015">overlaps()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00009">valid_span()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00269">ck_rope_split_interleaved_3d_bf16_checked()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00260">ck_rope_split_positions_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00273">ck_rope_split_interleaved_3d_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00283">ck_rope_split_interleaved_3d_fp32_pos_bf16_checked()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00264">ck_rope_split_positions_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -2113,7 +2207,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00038">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00351">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00372">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">ck_prepend_weight_row_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00112">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00279">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00387">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00331">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00532">ck_silu_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00439">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00098">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00135">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00452">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00038">binary_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00365">ck_argmax_values_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00386">ck_narrow_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00021">ck_prepend_weight_row_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00112">ck_relu2_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00293">ck_rope_interleaved_partial_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00401">ck_rope_split_tables_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00345">ck_scale_scalar_f32_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00546">ck_silu_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00453">ck_slice_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00098">ck_widen_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00135">gated_bf16()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00466">indexed_transform_valid()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00193">rope_split_positions_bf16_checked()</a>.</p>
 
 </div>
 </div>

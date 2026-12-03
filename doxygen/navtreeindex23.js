@@ -1,5 +1,6 @@
 var NAVTREEINDEX23 =
 {
+"structCKIRV2Graph.html#ad2d61568dda8232b3252da14a53ffc03":[1,0,48,0],
 "structCKIRV2Graph.html#adfc2e02d30a154499cfa803b1095dc6a":[1,0,48,2],
 "structCKIRV2Graph.html#ae0b967575703465657a56a64d12164ed":[1,0,48,7],
 "structCKIRV2Graph.html#aeb72a3027aef579daf9a4ac090ac71ba":[1,0,48,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX23 =
 "structCKLayerGradOffsets.html#a7e9c08251f4d98a050352f2a69c32955":[1,0,57,12],
 "structCKLayerGradOffsets.html#a82753a3f1720cb7fdad8ef3576354a72":[1,0,57,40],
 "structCKLayerGradOffsets.html#a8f5b64f6f0b8ce9fcd1264b8638b7082":[1,0,57,29],
-"structCKLayerGradOffsets.html#a906b3cb61f4cea1d5c6c3c0c01eb3c99":[1,0,57,23],
-"structCKLayerGradOffsets.html#a961c5f51bc787cfd934f468f70536674":[1,0,57,54]
+"structCKLayerGradOffsets.html#a906b3cb61f4cea1d5c6c3c0c01eb3c99":[1,0,57,23]
 };

@@ -13,6 +13,7 @@ var bf16__checked__tensor__ops_8c =
     [ "ck_relu2_bf16_checked", "bf16__checked__tensor__ops_8c.html#ade391869c2512604f8e15aaf752537ad", null ],
     [ "ck_rope_interleaved_partial_bf16_checked", "bf16__checked__tensor__ops_8c.html#aaa8aaf22a43de37b9aa9ca5bb8439674", null ],
     [ "ck_rope_split_interleaved_3d_bf16_checked", "bf16__checked__tensor__ops_8c.html#a6a69e9e5001ad18c0465eb883bbe0cc3", null ],
+    [ "ck_rope_split_interleaved_3d_fp32_pos_bf16_checked", "bf16__checked__tensor__ops_8c.html#a50d07388de1efb6f3bf9dd198704d0a5", null ],
     [ "ck_rope_split_positions_bf16_checked", "bf16__checked__tensor__ops_8c.html#a84461965cd00d074d1125c8281623b00", null ],
     [ "ck_rope_split_tables_bf16_checked", "bf16__checked__tensor__ops_8c.html#a12e10973b80303d4988af30a85ce656a", null ],
     [ "ck_scale_bf16_checked", "bf16__checked__tensor__ops_8c.html#aec2f1df16f3e6584e7e0ac97a980b174", null ],
@@ -26,7 +27,7 @@ var bf16__checked__tensor__ops_8c =
     [ "gated_bf16", "bf16__checked__tensor__ops_8c.html#ab351233604ad6c0ec1d23ae3bb04e1e4", null ],
     [ "indexed_transform_valid", "bf16__checked__tensor__ops_8c.html#ae55fc574dc65d79119ef9696f9b66512", null ],
     [ "overlaps", "bf16__checked__tensor__ops_8c.html#a769aeb442e3b75a0ae52660878d37572", null ],
-    [ "rope_split_positions_bf16_checked", "bf16__checked__tensor__ops_8c.html#a3f44f1d0bba73e52e2c1eea2c7cb7c36", null ],
+    [ "rope_split_positions_bf16_checked", "bf16__checked__tensor__ops_8c.html#a6c0e2eda17021da1e6654b90439277f6", null ],
     [ "sigmoid_bf16_storage", "bf16__checked__tensor__ops_8c.html#aa0b7e5d84e8f6045a3575b7142e8958e", null ],
     [ "silu_bf16_storage", "bf16__checked__tensor__ops_8c.html#ab3ba1e6e837ed60d255bc42d58d9076a", null ],
     [ "valid_span", "bf16__checked__tensor__ops_8c.html#af868e5da55bbb9ac71862bcc959107a3", null ]
