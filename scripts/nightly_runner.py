@@ -1536,6 +1536,10 @@ TEST_SUITES = {
         "TTS Runtime Extent IR Contract", "kernels",
         ROOT / "tests" / "test_v8_runtime_extent_contract.py",
     ),
+    "intellect3_router": TestSuite(
+        "INTELLECT-3 Generated Router", "inference",
+        ROOT / "tests" / "test_v8_intellect3_router.py", pytest=True, timeout_sec=180,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",

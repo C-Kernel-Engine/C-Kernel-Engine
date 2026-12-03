@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_circuit as cosmos
+from version.v8.scripts.build_intellect3_router_v8 import build_circuit as intellect3
 from version.v8.scripts.build_lingbot_action_router_v8 import build_circuit as lingbot
 from version.v8.scripts.build_reki_action_stack_v8 import build_circuit as reki
 from version.v8.scripts.build_smolvla_action_ingress_v8 import build_circuit as smol
@@ -23,6 +24,7 @@ def consumer_graphs():
         heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3, axis_pairs=(1, 1), action_width=7, banks=3)[0]
     yield "unlimited_ocr_bridge.py::test_generated_bridge_rejects_old_features_and_frames_rows", unlimited_ocr_bridge_circuit(2, 3, 2, 2, 2)
     yield "lingbot_action_router.py::test_generated_lingbot_action_router[False]", lingbot(9)[0]
+    yield "intellect3_router.py::test_generated_intellect3_router[synthetic]", intellect3(3)[0]
     yield "reki_action_stack.py::test_generated_expert_stack[1-0]", reki(
         5, 3, 0, 7, width=16, source_width=13, heads=2, inner=23, rotary_dim=4, layers=1)[0]
     yield "smolvla_action_ingress.py::test_generated_smolvla_action_ingress", smol(5, 7, 12)[0]
@@ -66,16 +68,16 @@ def main():
         paths.update(p.decode() for p in changed.split(b"\0") if p)
     hits = selected(paths)
     if not hits and args.changed_since:
-        print("No matching source or map in the five registered consumer graphs.")
+        print("No matching source or map in the registered consumer graphs.")
         return 0
     if not hits:
-        parser.exit(2, "No registered consumer in this five-graph pilot. Run the map's unit tests.\n")
+        parser.exit(2, "No registered consumer for this change. Run the map's unit tests.\n")
     for test, providers in hits.items():
         print(test, ", ".join(sorted(providers)), flush=True)
     if args.list:
         return 0
     # The three robotics reference suites skip without their CPU oracle.
-    if any("cosmos_camera" not in t and "unlimited_ocr" not in t for t in hits):
+    if any("lingbot_action_router" in t or "reki_action_stack" in t or "smolvla_action_ingress" in t for t in hits):
         import torch  # noqa: F401
     return subprocess.call([sys.executable, "-m", "pytest", "-q", *hits], cwd=ROOT)
 
