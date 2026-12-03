@@ -375,26 +375,35 @@ def expert_router(tokens=4, width=2304, experts=128, top_k=8, *, layer=6, route_
     return graph
 
 
-def bind_scaled_nvfp4_expert_banks(node, gate_up_scales, down_scales, *, gate_storage="IQ2_XS"):
+def bind_packed_expert_banks(node, gate_storage, down_storage, *, scale_names=None):
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_XXS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
+        GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_XXS,
+        GGML_TYPE_IQ4_NL, GGML_TYPE_NVFP4, GGML_TYPE_Q3_K, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
     p = node["params"]
     rows, width, inner, top_k, slots = (p[key] for key in ("R", "H", "I", "K", "S"))
     gate_type = {"IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS,
-                 "IQ3_XXS": GGML_TYPE_IQ3_XXS, "NVFP4": GGML_TYPE_NVFP4}[gate_storage]
+                 "IQ3_S": GGML_TYPE_IQ3_S, "IQ3_XXS": GGML_TYPE_IQ3_XXS,
+                 "NVFP4": GGML_TYPE_NVFP4, "Q3_K": GGML_TYPE_Q3_K}[gate_storage]
+    down_type = {"IQ4_NL": GGML_TYPE_IQ4_NL, "NVFP4": GGML_TYPE_NVFP4}[down_storage]
+    if (scale_names is not None) != (down_storage == "NVFP4"):
+        raise ValueError("packed expert scale bindings disagree with the down provider")
     hidden_bytes = ggml_row_bytes(GGML_TYPE_Q8_0, width) if gate_storage == "NVFP4" else width // 256 * 292
     row_work = 3 * inner + (hidden_bytes + ggml_row_bytes(GGML_TYPE_Q8_0, inner) + 3) // 4
     p["W"] = rows * (top_k + 1) * width + (top_k if rows == 1 else rows) * row_work
     p["call_constants"].update(
         matrix_bytes=slots * inner * ggml_row_bytes(gate_type, width),
-        down_matrix_bytes=slots * width * ggml_row_bytes(GGML_TYPE_NVFP4, inner),
-        work_elements=p["W"], scale_elements=slots,
+        down_matrix_bytes=slots * width * ggml_row_bytes(down_type, inner),
+        work_elements=p["W"],
     )
-    p["weight_storage"] = {"gate": gate_storage, "up": gate_storage, "down": "NVFP4"}
-    node["weight_refs"].update(gate_up_scales=gate_up_scales, down_scales=down_scales)
-    node["kernel"] = f"routed_softcapped_experts_checked_{gate_storage.lower()}_nvfp4_scaled"
+    p["weight_storage"] = {"gate": gate_storage, "up": gate_storage, "down": down_storage}
+    node["kernel"] = f"routed_softcapped_experts_checked_{gate_storage.lower()}_{down_storage.lower()}"
+    if scale_names is not None:
+        gate_up_scales, down_scales = scale_names
+        p["call_constants"]["scale_elements"] = slots
+        node["weight_refs"].update(gate_up_scales=gate_up_scales, down_scales=down_scales)
+        node["kernel"] += "_scaled"
     return node
 
 
