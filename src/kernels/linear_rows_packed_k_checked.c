@@ -1,6 +1,7 @@
 #include "checked_float_buffer.h"
 #include "checked_parallel.h"
 #include "checked_q4_k_activation.h"
+#include "packed_iq2_xs_dot.h"
 #include "packed_k_dot_ordered.h"
 
 #include <stdatomic.h>
@@ -159,4 +160,19 @@ int linear_rows_q6_k_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_elem
     return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
         output_elements, rows, width, channels, work, work_elements, sizeof(block_q6_K),
         _Alignof(block_q6_K), gemv_q6_k_q8_k_checked_cpu);
+}
+
+static void iq2_xs_matvec(float *out, const void *weight, const void *activation, int rows, int width)
+{
+    const ck_block_iq2_xs *packed = weight;
+    const size_t blocks = (size_t)width / QK_K;
+    for (int row = 0; row < rows; ++row)
+        out[row] = ck_dot_iq2_xs_q8_k(blocks, packed + (size_t)row * blocks, activation);
+}
+
+int linear_rows_iq2_xs_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_elements)
+{
+    return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
+        output_elements, rows, width, channels, work, work_elements, sizeof(ck_block_iq2_xs),
+        _Alignof(ck_block_iq2_xs), iq2_xs_matvec);
 }

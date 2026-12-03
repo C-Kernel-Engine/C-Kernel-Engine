@@ -1539,6 +1539,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_inkling2_q4km_block",),
         timeout_sec=360,
     ),
+    "inkling2_mini_iq2_xs_projection": TestSuite(
+        "Inkling 2 Mini Generated IQ2_XS Projection", "inference",
+        ROOT / "tests" / "test_v8_inkling2_iq2_xs_projection.py", pytest=True, timeout_sec=180,
+    ),
     "inkling_decision_bf16_ingress": TestSuite(
         "Inkling Decision Generated BF16 Token and Attention Ingress", "inference",
         ROOT / "tests" / "test_v8_inkling_decision_bf16_ingress.py", pytest=True, timeout_sec=300,
