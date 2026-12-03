@@ -7059,6 +7059,7 @@ v8-provider-shards:
 v8-provider-circuits:
 	$(PYTHON) tests/test_v8_attention_contracts.py
 	$(PYTHON) -m pytest -q tests/test_v8_attention_decode_append_checked.py
+	$(PYTHON) -m pytest -q tests/test_v8_checked_bundle_policy.py
 	$(PYTHON) -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
 
 .PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry

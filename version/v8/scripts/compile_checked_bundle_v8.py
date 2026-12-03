@@ -75,6 +75,9 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
             call_ir = build_ir_v8.generate_ir_lower_3(lower2, mode=mode)
     if call_ir.get('errors'):
         raise ValueError("checked graph lowering failed: " + str(call_ir['errors']))
+    providers = {provider["id"]: provider for provider in registry["kernels"]}
+    from version.v8.scripts.checked_lowered_plan_v8 import verify_physical_calls
+    verify_physical_calls(lower2, call_ir, layout, providers)
     (root / 'layout.json').write_text(json.dumps(layout))
     (root / 'call.json').write_text(json.dumps(call_ir))
     generated = root / 'generated.c'
@@ -87,7 +90,6 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     exports = root / 'exports.map'
     exports.write_text('{ global: ' + '; '.join(sorted(exported)) +
                        '; local: *; };\n')
-    providers = {provider["id"]: provider for provider in registry["kernels"]}
     from version.v8.scripts.checked_execution_exports_v8 import resolve_exports, canonical_hash
     execution_exports=resolve_exports(source['template'],layout,call_ir,providers,exported)
     if execution_exports is not None:
@@ -197,6 +199,7 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
         return result
     fn.argtypes = [parameter_type(p) for p in source["template"]["native_entry"]["params"]]
     fn.restype = ctypes.c_int
+    sys.audit("cke.checked_bundle.loaded", source["template"], call_ir, providers, build_digest)
     return layout, call_ir, library, loaded, fn
 
 
