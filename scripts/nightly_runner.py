@@ -1547,6 +1547,18 @@ TEST_SUITES = {
         "Inkling 2 Mini Mixed BF16 Projection", "inference",
         ROOT / "tests" / "test_v8_inkling2_mixed_bf16.py", pytest=True, timeout_sec=180,
     ),
+    "inkling2_mini_iq2_xs_projection": TestSuite(
+        "Inkling 2 Mini Generated IQ2_XS Projection", "inference",
+        ROOT / "tests" / "test_v8_inkling2_iq2_xs_projection.py", pytest=True, timeout_sec=180,
+    ),
+    "inkling2_mini_q3_selected_expert": TestSuite(
+        "Inkling 2 Mini Generated IQ2_XS/NVFP4 Expert", "inference",
+        ROOT / "tests" / "test_v8_inkling2_q3_selected_expert.py", pytest=True, timeout_sec=180,
+    ),
+    "inkling2_scaled_expert_routing": TestSuite(
+        "Inkling 2 Mini Scaled Packed Expert Routing", "inference",
+        ROOT / "tests" / "test_v8_inkling2_scaled_expert_routing.py", pytest=True, timeout_sec=180,
+    ),
     "inkling_decision_bf16_ingress": TestSuite(
         "Inkling Decision Generated BF16 Token and Attention Ingress", "inference",
         ROOT / "tests" / "test_v8_inkling_decision_bf16_ingress.py", pytest=True, timeout_sec=300,

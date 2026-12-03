@@ -295,6 +295,57 @@ def selected_expert(tokens=3, width=2304, inner=1152, *, layer=6, expert=7,
                   scope="one preselected expert, expanded checkpoint weights, FP32 operands and outputs")
 
 
+def selected_iq2_xs_nvfp4_expert(tokens=4, width=2304, inner=1152, *, layer=0, expert=0):
+    """Generate one split IQ2_XS gate/up and NVFP4 down with external GGUF scales."""
+    from version.v8.scripts.convert_gguf_to_bump_v8 import GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, ggml_row_bytes
+
+    graph = selected_expert(tokens, width, inner, layer=layer, expert=expert)
+    body = graph["block_types"]["block"]["body"]
+    shapes, bindings = graph["activation_buffers"], graph["activation_bindings"]
+    ops = []
+    for node in body["ops"]:
+        name = node["id"]
+        if name == "activated":
+            ops.append(node)
+            continue
+        cin, cout = (inner, width) if name == "down" else (width, inner)
+        if name == "down":
+            provider, dtype = "linear_rows_nvfp4_q8_0_checked_f32", GGML_TYPE_NVFP4
+            work = (tokens * (cin // 32) * 34 + 3) // 4 + tokens * cout
+        else:
+            provider, dtype = "linear_rows_iq2_xs_q8_k_checked_f32", GGML_TYPE_IQ2_XS
+            work = tokens * (cout + (cin // 256) * 73)
+        raw = name + "_raw"
+        shapes[raw], bindings[raw] = shapes[name], raw
+        node.update(id=raw, kernel=provider)
+        node["graph_slots"]["outputs"] = {"output": raw}
+        node["params"] = {"M": tokens, "K": cin, "N": cout, "W": work, "call_constants": {
+            "input_elements": tokens * cin, "weight_bytes": cout * ggml_row_bytes(dtype, cin),
+            "output_elements": tokens * cout, "rows": tokens, "width": cin, "channels": cout,
+            "work_elements": work,
+        }}
+        ops.append(node)
+        gain = "down_scale" if name == "down" else "gate_up_scale"
+        shapes[gain], bindings[gain] = {"shape": [1]}, gain
+        count = tokens * cout
+        ops.append({
+            "id": name, "op": "scale_vector_checked", "kernel": "scale_vector_checked_f32",
+            "returns_status": True, "graph_slots": {"inputs": {"input": raw, "gain": "external:" + gain},
+                                                   "outputs": {"output": name}},
+            "params": {"R": count, "X": count, "call_constants": {
+                "rows": count, "input_elements": count, "gain_elements": 1,
+                "output_elements": count, "scratch_elements": count,
+            }},
+        })
+    body["ops"] = ops
+    graph.pop("semantic_checkpoints")
+    graph["contract"] = {"runtime_invariants": {"inference_only": True,
+                        "scope": "one preselected mixed GGUF expert, packed weights and explicit GGUF scales"}}
+    graph["name"] = "inkling_selected_iq2_xs_nvfp4_expert"
+    graph["native_entry"]["function"] = "ck_" + graph["name"]
+    return graph
+
+
 def expert_router(tokens=4, width=2304, experts=128, top_k=8, *, layer=6, route_scale=8.0):
     """Checked no-group routing from synthetic or captured post-normalization rows."""
     if type(experts) is not int or type(top_k) is not int or not 1 <= top_k <= experts <= 1024:
@@ -322,6 +373,26 @@ def expert_router(tokens=4, width=2304, experts=128, top_k=8, *, layer=6, route_
     checkpoints[0].update(id=f"inkling2.layer{layer}.expert_router.weights",
                           tensor="route_weights", axis_names=["token", "route"])
     return graph
+
+
+def bind_iq2_xs_nvfp4_expert_banks(node, gate_up_scales, down_scales):
+    from version.v8.scripts.convert_gguf_to_bump_v8 import (
+        GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
+    )
+
+    p = node["params"]
+    rows, width, inner, top_k, slots = (p[key] for key in ("R", "H", "I", "K", "S"))
+    row_work = 3 * inner + width // 256 * 73 + (ggml_row_bytes(GGML_TYPE_Q8_0, inner) + 3) // 4
+    p["W"] = rows * (top_k + 1) * width + (top_k if rows == 1 else rows) * row_work
+    p["call_constants"].update(
+        matrix_bytes=slots * inner * ggml_row_bytes(GGML_TYPE_IQ2_XS, width),
+        down_matrix_bytes=slots * width * ggml_row_bytes(GGML_TYPE_NVFP4, inner),
+        work_elements=p["W"], scale_elements=slots,
+    )
+    p["weight_storage"] = {"gate": "IQ2_XS", "up": "IQ2_XS", "down": "NVFP4"}
+    node["weight_refs"].update(gate_up_scales=gate_up_scales, down_scales=down_scales)
+    node["kernel"] = "routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled"
+    return node
 
 
 def routed_expert_mixture(tokens, width, inner, experts, top_k, slots, *,
