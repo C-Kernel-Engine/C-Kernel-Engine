@@ -375,9 +375,9 @@ def expert_router(tokens=4, width=2304, experts=128, top_k=8, *, layer=6, route_
     return graph
 
 
-def bind_iq2_xs_nvfp4_expert_banks(node, gate_up_scales, down_scales):
+def bind_scaled_nvfp4_expert_banks(node, gate_up_scales, down_scales, *, gate_storage="IQ2_XS"):
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
+        GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
     p = node["params"]
@@ -385,13 +385,13 @@ def bind_iq2_xs_nvfp4_expert_banks(node, gate_up_scales, down_scales):
     row_work = 3 * inner + width // 256 * 73 + (ggml_row_bytes(GGML_TYPE_Q8_0, inner) + 3) // 4
     p["W"] = rows * (top_k + 1) * width + (top_k if rows == 1 else rows) * row_work
     p["call_constants"].update(
-        matrix_bytes=slots * inner * ggml_row_bytes(GGML_TYPE_IQ2_XS, width),
+        matrix_bytes=slots * inner * ggml_row_bytes({"IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS}[gate_storage], width),
         down_matrix_bytes=slots * width * ggml_row_bytes(GGML_TYPE_NVFP4, inner),
         work_elements=p["W"], scale_elements=slots,
     )
-    p["weight_storage"] = {"gate": "IQ2_XS", "up": "IQ2_XS", "down": "NVFP4"}
+    p["weight_storage"] = {"gate": gate_storage, "up": gate_storage, "down": "NVFP4"}
     node["weight_refs"].update(gate_up_scales=gate_up_scales, down_scales=down_scales)
-    node["kernel"] = "routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled"
+    node["kernel"] = f"routed_softcapped_experts_checked_{gate_storage.lower()}_nvfp4_scaled"
     return node
 
 
