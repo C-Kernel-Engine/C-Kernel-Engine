@@ -2,7 +2,7 @@
 import math
 
 from version.v8.scripts.build_inkling2_mini_projection_circuit import (
-    LAYER, _project, bind_iq2_xs_nvfp4_expert_banks, routed_expert_mixture, sliding_attention_replay,
+    LAYER, _project, bind_scaled_nvfp4_expert_banks, routed_expert_mixture, sliding_attention_replay,
 )
 
 from version.v8.scripts.build_inkling2_cross_pass_v8 import append_cross_pass_controls
@@ -328,7 +328,7 @@ def decoder_block(prefill_tokens, width, kv_heads, query_heads, dim, relative_di
 def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_linear=False, q8_0_down=False, q8_k_q6_linear=False, group_experts=False, pair_expert_rows=False, dispatch_expert_pairs=False):
     """Bind the bounded FP32-activation decoder to the GGUF tensor directory."""
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGML_TYPE_F32, GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0,
+        GGML_TYPE_F32, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0,
         GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
@@ -376,13 +376,14 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
             prefix = node["weight_refs"]["down"].removesuffix("expert_bank.down")
             gate_type = tensor_types[prefix + "ffn_gate_up_exps.weight"]
             down_type = tensor_types[prefix + "ffn_down_exps.weight"]
-            if (gate_type, down_type) == (GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4):
+            low_bit_gate = {GGML_TYPE_IQ2_XS: "IQ2_XS", GGML_TYPE_IQ2_S: "IQ2_S"}
+            if gate_type in low_bit_gate and down_type == GGML_TYPE_NVFP4:
                 gate_scales, down_scales = (prefix + "ffn_" + role + "_exps.scale" for role in ("gate_up", "down"))
                 if any(tensor_types.get(name) != GGML_TYPE_F32 for name in (gate_scales, down_scales)):
                     raise ValueError(f"scaled expert weights require both FP32 scale vectors: {prefix}")
                 if group_experts:
-                    raise ValueError("grouped expert dispatch is not available for IQ2_XS/NVFP4")
-                bind_iq2_xs_nvfp4_expert_banks(node, gate_scales, down_scales)
+                    raise ValueError("grouped expert dispatch is not available for scaled NVFP4 experts")
+                bind_scaled_nvfp4_expert_banks(node, gate_scales, down_scales, gate_storage=low_bit_gate[gate_type])
                 continue
             if gate_type != GGML_TYPE_Q4_K or down_type not in (GGML_TYPE_Q5_0, GGML_TYPE_Q8_0):
                 raise ValueError(f"unsupported mixed packed expert dtypes: {gate_type}, {down_type}")

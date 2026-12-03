@@ -4,6 +4,7 @@
 #include "packed_q8_dot_ordered.h"
 #include "packed_k_dot_ordered.h"
 #include "packed_iq2_xs_dot.h"
+#include "packed_iq2_s_dot.h"
 #include "packed_q8_activation_checked.h"
 #include "ckernel_transformer_rows_checked.h"
 
@@ -17,6 +18,7 @@ enum expert_storage {
     EXPERT_Q4_K,
     EXPERT_Q5_0,
     EXPERT_IQ2_XS,
+    EXPERT_IQ2_S,
     EXPERT_NVFP4,
 };
 
@@ -35,6 +37,7 @@ static size_t packed_block_bytes(enum expert_storage storage)
     case EXPERT_Q5_0: return sizeof(block_q5_0);
     case EXPERT_IQ4_NL: return IQ4_NL_BLOCK_BYTES;
     case EXPERT_IQ2_XS: return sizeof(ck_block_iq2_xs);
+    case EXPERT_IQ2_S: return sizeof(ck_block_iq2_s);
     case EXPERT_NVFP4: return sizeof(block_nvfp4);
     default: return sizeof(float);
     }
@@ -45,7 +48,8 @@ static size_t packed_block_elements(enum expert_storage storage)
     switch (storage) {
     case EXPERT_F32: return 1;
     case EXPERT_Q4_K:
-    case EXPERT_IQ2_XS: return QK_K;
+    case EXPERT_IQ2_XS:
+    case EXPERT_IQ2_S: return QK_K;
     case EXPERT_NVFP4: return QK_NVFP4;
     case EXPERT_Q5_0: return QK5_0;
     default: return QK8_0;
@@ -762,15 +766,27 @@ static void nvfp4_expert_matvec(float *out, const void *weight, const void *inpu
     gemv_nvfp4_q8_0(out, weight, NULL, input, rows, width);
 }
 
-int routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled(ROUTED_EXPERT_ARGS, size_t down_matrix_bytes,
-    const float *gate_up_scales, const float *down_scales, size_t scale_elements)
+static void iq2_s_expert_matvec(float *out, const void *weight, const void *input, int rows, int width)
 {
-    static const struct packed_k_expert_ops kernels = {
-        .pack = ck_pack_q4_input_q8_k, .matvec = iq2_xs_expert_matvec, .down_mixed = nvfp4_expert_matvec,
-    };
-    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
-        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
-        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
-        output_capacity, work_elements, gate_cap, up_cap, down_matrix_bytes, EXPERT_IQ2_XS, EXPERT_NVFP4,
-        0, 1, &kernels, 0, gate_up_scales, down_scales, scale_elements);
+    const ck_block_iq2_s *w = weight;
+    const size_t blocks = (size_t)width / QK_K;
+    for (int row = 0; row < rows; ++row)
+        out[row] = ck_dot_iq2_s_q8_k(blocks, w + (size_t)row * blocks, input);
 }
+
+#define SCALED_NVFP4_ROUTED_PROVIDER(name, gate_storage, dot) \
+    int name(ROUTED_EXPERT_ARGS, size_t down_matrix_bytes, const float *gate_up_scales, \
+             const float *down_scales, size_t scale_elements) \
+    { \
+        static const struct packed_k_expert_ops kernels = { \
+            .pack = ck_pack_q4_input_q8_k, .matvec = dot, .down_mixed = nvfp4_expert_matvec, \
+        }; \
+        return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down, \
+            expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes, \
+            hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements, \
+            output_capacity, work_elements, gate_cap, up_cap, down_matrix_bytes, gate_storage, EXPERT_NVFP4, \
+            0, 1, &kernels, 0, gate_up_scales, down_scales, scale_elements); \
+    }
+
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled, EXPERT_IQ2_XS, iq2_xs_expert_matvec)
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq2_s_nvfp4_scaled, EXPERT_IQ2_S, iq2_s_expert_matvec)
