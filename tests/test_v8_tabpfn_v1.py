@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from version.v8.tabular.tabpfn_v1 import build, circuit
-from version.v8.scripts.checked_circuit_authoring_v8 import Graph, select_contiguous_sgemm
+from version.v8.scripts.checked_circuit_authoring_v8 import Graph, select_contiguous_panel32, select_contiguous_sgemm
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 FIXTURE = Path(__file__).parent / "fixtures/tabpfn_v1/classification.json"
@@ -212,8 +212,7 @@ def test_generated_immutable_panel_weights(tmp_path, monkeypatch, target):
     graph = Graph("panel_projection_probe", rows, inputs, 1, inputs)
     graph.project("result", "external:input", inputs, outputs, "projection")
     op = graph.ops[0]
-    select_contiguous_sgemm(op)
-    op["kernel"] = "linear_rows_panel32_checked_f32"
+    select_contiguous_panel32(op)
     graph.weights["projection.weight"] = ([outputs // 32, 2, inputs, 16], "F32")
     packed = weights.reshape(-1, 2, 16, inputs).transpose(0, 1, 3, 2).copy()
     run, arena, view, _ = compile_checked_weight_graph(
