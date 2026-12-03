@@ -397,7 +397,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  197</span>    <span class="keywordtype">float</span> *scores = scratch;</div>
 <div class="line"><span class="lineno">  198</span>    <span class="keywordtype">float</span> *staged = scratch + memory_tokens;</div>
 <div class="line"><span class="lineno">  199</span><span class="preprocessor">#ifdef CK_ATTENTION_BF16_AVX2</span></div>
-<div class="line"><span class="lineno">  200</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> vector_bf16 = round_intermediates &amp;&amp; head_dim &gt;= 16 &amp;&amp;</div>
+<div class="line"><span class="lineno">  200</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> vector_bf16 = bf16 &amp;&amp; head_dim &gt;= 16 &amp;&amp;</div>
 <div class="line"><span class="lineno">  201</span>        __builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>) &amp;&amp; __builtin_cpu_supports(<span class="stringliteral">&quot;fma&quot;</span>);</div>
 <div class="line"><span class="lineno">  202</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  203</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; query_tokens; ++t) {</div>
@@ -466,32 +466,33 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  266</span>            <span class="keywordflow">if</span> (vector_bf16) {</div>
 <div class="line"><span class="lineno">  267</span>                d = head_dim / 16 * 16;</div>
 <div class="line"><span class="lineno">  268</span>                <span class="keywordflow">if</span> (!attention_values_bf16_avx2((<span class="keyword">const</span> uint16_t *)value+head_offset, kw, r, scores,</div>
-<div class="line"><span class="lineno">  269</span>                                                d, staged+query_head)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  270</span>            }</div>
-<div class="line"><span class="lineno">  271</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  272</span>            <span class="keywordflow">for</span> (; d &lt; head_dim; ++d) {</div>
-<div class="line"><span class="lineno">  273</span>                <span class="keywordtype">double</span> sum = 0.0;</div>
-<div class="line"><span class="lineno">  274</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> span = 0; span &lt; 4; span += 2) {</div>
-<div class="line"><span class="lineno">  275</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = (<span class="keywordtype">size_t</span>)r[span]; j &lt; (size_t)r[span + 1]; ++j) {</div>
-<div class="line"><span class="lineno">  276</span>                        <span class="keyword">volatile</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)scores[j] *</div>
-<div class="line"><span class="lineno">  277</span>                            <a class="code hl_function" href="#aa031ba3083f4f9fc437b6665050e62e3">read_element</a>(value, j * kw + head_offset + d, bf16);</div>
-<div class="line"><span class="lineno">  278</span>                        sum += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
-<div class="line"><span class="lineno">  279</span>                    }</div>
-<div class="line"><span class="lineno">  280</span>                }</div>
-<div class="line"><span class="lineno">  281</span>                <span class="keywordtype">float</span> v = (float)(round_intermediates ? sum : sum / denom);</div>
-<div class="line"><span class="lineno">  282</span>                <span class="keywordflow">if</span> (bf16) v = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(v));</div>
-<div class="line"><span class="lineno">  283</span>                <span class="keywordflow">if</span> (!isfinite(v)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  284</span>                staged[t * qw + h * head_dim + d] = v;</div>
-<div class="line"><span class="lineno">  285</span>            }</div>
-<div class="line"><span class="lineno">  286</span>        }</div>
-<div class="line"><span class="lineno">  287</span>    }</div>
-<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">if</span> (bf16) {</div>
-<div class="line"><span class="lineno">  289</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; q; ++i) ((uint16_t *)output)[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(staged[i]);</div>
-<div class="line"><span class="lineno">  290</span>    } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno">  291</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; q; ++i) ((<span class="keywordtype">float</span> *)output)[i] = staged[i];</div>
-<div class="line"><span class="lineno">  292</span>    }</div>
-<div class="line"><span class="lineno">  293</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  294</span>}</div>
+<div class="line"><span class="lineno">  269</span>                                                d, round_intermediates ? 1.0 : denom,</div>
+<div class="line"><span class="lineno">  270</span>                                                staged+query_head)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  271</span>            }</div>
+<div class="line"><span class="lineno">  272</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  273</span>            <span class="keywordflow">for</span> (; d &lt; head_dim; ++d) {</div>
+<div class="line"><span class="lineno">  274</span>                <span class="keywordtype">double</span> sum = 0.0;</div>
+<div class="line"><span class="lineno">  275</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> span = 0; span &lt; 4; span += 2) {</div>
+<div class="line"><span class="lineno">  276</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = (<span class="keywordtype">size_t</span>)r[span]; j &lt; (size_t)r[span + 1]; ++j) {</div>
+<div class="line"><span class="lineno">  277</span>                        <span class="keyword">volatile</span> <span class="keywordtype">double</span> <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = (double)scores[j] *</div>
+<div class="line"><span class="lineno">  278</span>                            <a class="code hl_function" href="#aa031ba3083f4f9fc437b6665050e62e3">read_element</a>(value, j * kw + head_offset + d, bf16);</div>
+<div class="line"><span class="lineno">  279</span>                        sum += <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a>;</div>
+<div class="line"><span class="lineno">  280</span>                    }</div>
+<div class="line"><span class="lineno">  281</span>                }</div>
+<div class="line"><span class="lineno">  282</span>                <span class="keywordtype">float</span> v = (float)(round_intermediates ? sum : sum / denom);</div>
+<div class="line"><span class="lineno">  283</span>                <span class="keywordflow">if</span> (bf16) v = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(v));</div>
+<div class="line"><span class="lineno">  284</span>                <span class="keywordflow">if</span> (!isfinite(v)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  285</span>                staged[t * qw + h * head_dim + d] = v;</div>
+<div class="line"><span class="lineno">  286</span>            }</div>
+<div class="line"><span class="lineno">  287</span>        }</div>
+<div class="line"><span class="lineno">  288</span>    }</div>
+<div class="line"><span class="lineno">  289</span>    <span class="keywordflow">if</span> (bf16) {</div>
+<div class="line"><span class="lineno">  290</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; q; ++i) ((uint16_t *)output)[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(staged[i]);</div>
+<div class="line"><span class="lineno">  291</span>    } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  292</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; q; ++i) ((<span class="keywordtype">float</span> *)output)[i] = staged[i];</div>
+<div class="line"><span class="lineno">  293</span>    }</div>
+<div class="line"><span class="lineno">  294</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  295</span>}</div>
 <div class="ttc" id="aattention__cross__token__major__checked_8c_html_a8645ebc14bd224f816fa123347a1e15e"><div class="ttname"><a href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a></div><div class="ttdeci">static double dot(const float *a, const float *b, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="attention__cross__token__major__checked_8c_source.html#l00021">attention_cross_token_major_checked.c:21</a></div></div>
 <div class="ttc" id="aattention__ranges__checked_8c_html_a0e56bdee0671afb3c175fe73794d188a"><div class="ttname"><a href="#a0e56bdee0671afb3c175fe73794d188a">biased_attention_dot</a></div><div class="ttdeci">static double biased_attention_dot(const float *q, const float *bias, const float *k, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="attention__ranges__checked_8c_source.html#l00116">attention_ranges_checked.c:116</a></div></div>
 <div class="ttc" id="aattention__ranges__checked_8c_html_a69d0b26f9824627188b7e836c870ac5f"><div class="ttname"><a href="#a69d0b26f9824627188b7e836c870ac5f">regions_overlap</a></div><div class="ttdeci">static int regions_overlap(const void *a, size_t a_bytes, const void *b, size_t b_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__ranges__checked_8c_source.html#l00084">attention_ranges_checked.c:84</a></div></div>
@@ -503,7 +504,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__ranges__checked_8c_source.html#l00095">attention_dot()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00116">biased_attention_dot()</a>, <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00090">read_element()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00078">region_valid()</a>, and <a class="el" href="attention__ranges__checked_8c_source.html#l00084">regions_overlap()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="attention__ranges__checked_8c_source.html#l00307">ck_attention_ranges_checked_bf16()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00318">ck_attention_ranges_checked_bf16_math()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00296">ck_attention_ranges_checked_f32()</a>, and <a class="el" href="attention__ranges__checked_8c_source.html#l00330">ck_attention_relative_ranges_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="attention__ranges__checked_8c_source.html#l00308">ck_attention_ranges_checked_bf16()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00319">ck_attention_ranges_checked_bf16_math()</a>, <a class="el" href="attention__ranges__checked_8c_source.html#l00297">ck_attention_ranges_checked_f32()</a>, and <a class="el" href="attention__ranges__checked_8c_source.html#l00331">ck_attention_relative_ranges_checked_f32()</a>.</p>
 
 </div>
 </div>
@@ -660,12 +661,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00307">307</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  312</span>{</div>
-<div class="line"><span class="lineno">  313</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
-<div class="line"><span class="lineno">  314</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
-<div class="line"><span class="lineno">  315</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 1, NULL);</div>
-<div class="line"><span class="lineno">  316</span>}</div>
+<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00308">308</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  313</span>{</div>
+<div class="line"><span class="lineno">  314</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
+<div class="line"><span class="lineno">  315</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
+<div class="line"><span class="lineno">  316</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 1, NULL);</div>
+<div class="line"><span class="lineno">  317</span>}</div>
 <div class="ttc" id="aattention__ranges__checked_8c_html_abe0630ef28fd9b927caf42975e0c2902"><div class="ttname"><a href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a></div><div class="ttdeci">static int attention_ranges_checked(const void *query, size_t query_elements, const void *key, size_t key_elements, const void *value, size_t value_elements, const int32_t *ranges, size_t range_elements, void *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale, int bf16, int round_intermediates, const relative_attention_f32 *relative)</div><div class="ttdef"><b>Definition</b> <a href="attention__ranges__checked_8c_source.html#l00130">attention_ranges_checked.c:130</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__ranges__checked_8c_source.html#l00130">attention_ranges_checked()</a>.</p>
@@ -771,12 +772,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00318">318</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  323</span>{</div>
-<div class="line"><span class="lineno">  324</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
-<div class="line"><span class="lineno">  325</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
-<div class="line"><span class="lineno">  326</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 0, NULL);</div>
-<div class="line"><span class="lineno">  327</span>}</div>
+<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00319">319</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  324</span>{</div>
+<div class="line"><span class="lineno">  325</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
+<div class="line"><span class="lineno">  326</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
+<div class="line"><span class="lineno">  327</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 0, NULL);</div>
+<div class="line"><span class="lineno">  328</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__ranges__checked_8c_source.html#l00130">attention_ranges_checked()</a>.</p>
 
@@ -881,12 +882,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00296">296</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  301</span>{</div>
-<div class="line"><span class="lineno">  302</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
-<div class="line"><span class="lineno">  303</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
-<div class="line"><span class="lineno">  304</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0, NULL);</div>
-<div class="line"><span class="lineno">  305</span>}</div>
+<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00297">297</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  302</span>{</div>
+<div class="line"><span class="lineno">  303</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
+<div class="line"><span class="lineno">  304</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
+<div class="line"><span class="lineno">  305</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0, NULL);</div>
+<div class="line"><span class="lineno">  306</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__ranges__checked_8c_source.html#l00130">attention_ranges_checked()</a>.</p>
 
@@ -1021,16 +1022,16 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00330">330</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  337</span>{</div>
-<div class="line"><span class="lineno">  338</span>    <span class="keyword">const</span> relative_attention_f32 relative = {</div>
-<div class="line"><span class="lineno">  339</span>        .key = relative_key, .key_elements = relative_elements, .rows = relative_rows,</div>
-<div class="line"><span class="lineno">  340</span>        .content_bias = content_bias, .position_bias = position_bias, .bias_elements = bias_elements,</div>
-<div class="line"><span class="lineno">  341</span>    };</div>
-<div class="line"><span class="lineno">  342</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
-<div class="line"><span class="lineno">  343</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
-<div class="line"><span class="lineno">  344</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0, &amp;relative);</div>
-<div class="line"><span class="lineno">  345</span>}</div>
+<p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00331">331</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  338</span>{</div>
+<div class="line"><span class="lineno">  339</span>    <span class="keyword">const</span> relative_attention_f32 relative = {</div>
+<div class="line"><span class="lineno">  340</span>        .key = relative_key, .key_elements = relative_elements, .rows = relative_rows,</div>
+<div class="line"><span class="lineno">  341</span>        .content_bias = content_bias, .position_bias = position_bias, .bias_elements = bias_elements,</div>
+<div class="line"><span class="lineno">  342</span>    };</div>
+<div class="line"><span class="lineno">  343</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
+<div class="line"><span class="lineno">  344</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
+<div class="line"><span class="lineno">  345</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 0, 0, &amp;relative);</div>
+<div class="line"><span class="lineno">  346</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__ranges__checked_8c_source.html#l00130">attention_ranges_checked()</a>.</p>
 
