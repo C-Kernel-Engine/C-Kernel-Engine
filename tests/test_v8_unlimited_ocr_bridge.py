@@ -39,6 +39,16 @@ def test_generated_bridge_rejects_old_features_and_frames_rows(tmp_path):
     assert fn(arena,len(arena)) == 0
     np.testing.assert_array_equal(view("joined",np.uint16),joined)
     np.testing.assert_array_equal(view("prefix",np.uint16),expected)
+    # Swap equal-width patch features, preserving the CLIP class row.
+    original = clip[1:].copy()
+    clip[1:] = sam
+    sam[:] = original
+    assert fn(arena,len(arena)) == 0
+    assert not np.array_equal(view("prefix",np.uint16),expected)
+    sam[:] = clip[1:]
+    clip[1:] = original
+    assert fn(arena,len(arena)) == 0
+    np.testing.assert_array_equal(view("prefix",np.uint16),expected)
     sam[-1,-1] = 0x7f80
     assert fn(arena,len(arena)) != 0
     np.testing.assert_array_equal(view("prefix",np.uint16),expected)

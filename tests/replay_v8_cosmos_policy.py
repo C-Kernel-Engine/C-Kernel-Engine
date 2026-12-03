@@ -31,7 +31,8 @@ from version.v8.scripts.build_cosmos_generator_block_v8 import PUBLISHED
 from version.v8.scripts.build_cosmos_native_timestep_v8 import timestep_artifact
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
-from version.v8.scripts.xray_cosmos_bf16_v8 import trace
+from version.v8.scripts.xray_cosmos_bf16_v8 import diagnose_attention, trace
+from version.v8.scripts.xray_operation_bundle_v8 import load_bundle, write_bundle
 
 DEPTH = 28
 STEPS = 4
@@ -213,7 +214,17 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
                     key = boundary.bf16(cache_scope + "cross_key", key.shape)
                     value = boundary.bf16(cache_scope + "v", value.shape)
                 output = scope + f"layer_{layer}.output"
-                hidden = reference_block(torch, hidden, key, value, positions, geometry, block)["output"]
+                block_result = reference_block(torch, hidden, key, value, positions, geometry, block)
+                if boundary is not None and not native_gen_inputs and scope + f"layer_{layer}.context" == boundary.checkpoint:
+                    heads, dim = geometry["heads"], geometry["dim"]
+                    kv_heads = geometry["kv_heads"]
+                    boundary.attention = {
+                        "query": block_result["q_rotary"].reshape(-1, heads, dim),
+                        "key": torch.cat((key, block_result["k_rotary"].reshape(-1, kv_heads, dim))),
+                        "value": torch.cat((value, block_result["v"].reshape(-1, kv_heads, dim))),
+                        "oracle": block_result["context"].float(),
+                    }
+                hidden = block_result["output"]
                 if native_gen_inputs:
                     label = f"{prefix}.layer_{layer}"
                     boundary.record(step, label + ".output_same_gen_inputs", output, hidden)
@@ -267,6 +278,8 @@ class BoundaryReplay:
         self.view = view
         self.steps = [{} for _ in steps]
         self.camera = None
+        self.checkpoint = None
+        self.attention = None
         self.schedulers = [new_scheduler(), new_scheduler()]
         for scheduler in self.schedulers:
             scheduler.set_timesteps(len(steps), device="cpu", shift=5.0)
@@ -474,16 +487,33 @@ def main():
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
     if args.xray:
-        trace(torch, view, weights, geometry, depth=DEPTH, runtime=args.output / "generated.so",
+        diagnostics = trace(torch, view, weights, geometry, depth=DEPTH, runtime=args.output / "generated.so",
               directory=args.output / "xray", generator_input="denoise_0.joint_input")
         boundary = BoundaryReplay(view, times, new_scheduler)
+        boundary.checkpoint = diagnostics["first_attention_replay"]["checkpoint"]
         oracle(boundary)
+        xray = args.output / "xray"
+        packet = xray / "attention" / "bundle.json"
+        manifest, _ = load_bundle(packet)
+        connected = None
+        if boundary.attention is not None:
+            tensors = {}
+            for name, value in boundary.attention.items():
+                spec = manifest["tensors"][name]
+                data = value if name == "oracle" else value.view(torch.uint16)
+                tensors[name] = data.contiguous().numpy(), spec["dtype"], spec["axes"]
+            connected = write_bundle(xray / "connected_attention", operation=manifest["operation"],
+                provider=manifest["provider"], contract=manifest["contract"], context=manifest["context"],
+                runtime=args.output / "generated.so", tensors=tensors, embed_runtime=True)
+        summary["attention_diagnosis"] = diagnose_attention(packet, xray / "attribution_replay", connected)
+        (args.output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+        print(json.dumps(summary["attention_diagnosis"]), flush=True)
         oracle(boundary, native_gen_inputs=True)
         boundary.replay_solver(times, inputs)
         report = {"build_identity": summary["build_identity"], "camera_prefix": boundary.camera,
                   "steps": boundary.steps}
         (args.output / "xray/boundaries.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    return 0 if parity else 1
+    return 0 if parity and summary.get("attention_diagnosis", {}).get("verdict") != "insufficient_capture" else 1
 
 
 if __name__ == "__main__":

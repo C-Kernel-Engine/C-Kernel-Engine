@@ -9,7 +9,7 @@ import numpy as np
 from version.v8.scripts.build_sigma_bf16_block_v8 import build_circuit as sigma_block
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import CONTRACT, PROVIDER, projection_graph, replay
-from version.v8.scripts.xray_operation_bundle_v8 import BundleError, load_bundle, write_bundle
+from version.v8.scripts.xray_operation_bundle_v8 import BundleError, load_bundle, replay_verdict, write_bundle
 
 
 ATTENTION_PROVIDER = "attention_ranges_checked_bf16_math"
@@ -24,6 +24,8 @@ def replay_attention(packet, directory):
                 "value": ("bf16_bits", ["token", "head", "feature"]),
                 "cke": ("fp32", ["token", "channel"]),
                 "oracle": ("fp32", ["token", "channel"])}
+    if "ranges" in values:
+        expected["ranges"] = ("i32", ["token", "bound"])
     if (manifest["operation"] != "attention_ranges_checked" or manifest["provider"] != ATTENTION_PROVIDER
             or manifest["contract"] != ATTENTION_CONTRACT or set(values) != set(expected)):
         raise BundleError("expected a full-range BF16 attention packet")
@@ -34,10 +36,13 @@ def replay_attention(packet, directory):
     q, k, v = (values[name] for name in ("query", "key", "value"))
     rows, heads, dim = q.shape
     memory, kv_heads, key_dim = k.shape
-    if (k.shape != v.shape or dim != key_dim or heads % kv_heads or memory < rows
+    if (k.shape != v.shape or dim != key_dim or kv_heads == 0 or heads % kv_heads or memory < rows
             or max(rows, memory) > 4096 or rows * heads * memory * dim > 1 << 27
             or any(values[name].shape != (rows, heads * dim) for name in ("cke", "oracle"))):
         raise BundleError("attention packet is outside the replay geometry")
+    full_range = np.broadcast_to(np.array([0, memory, memory, memory], dtype=np.int32), (rows, 4))
+    if "ranges" in values and not np.array_equal(values["ranges"], full_range):
+        raise BundleError("capture is outside the full-range oracle contract")
     full, _, _ = sigma_block(rows, width=heads * dim, heads=heads, kv_heads=kv_heads,
                              dim=dim, inner=4, prefix_rows=memory - rows)
     context = next(op for op in full["block_types"]["block"]["body"]["ops"] if op["id"] == "context")
@@ -59,12 +64,61 @@ def replay_attention(packet, directory):
     run, arena, view, _ = compile_checked_weight_graph(directory, graph, {}, {}, source_config=config)
     for name in ("query", "key", "value"):
         view(name, np.uint16)[:] = values[name].reshape(shapes[name])
-    view("ranges", np.int32)[:] = [0, memory, memory, memory]
+    view("ranges", np.int32)[:] = values.get("ranges", full_range)
     if run(arena, len(arena)):
         raise RuntimeError("generated attention replay failed")
     output = (view("context", np.uint16).astype(np.uint32) << 16).view(np.float32)
     return {"capture_reproduced": bool(np.array_equal(output.view(np.uint32), values["cke"].view(np.uint32))),
             "oracle_max_abs": float(np.abs(output - values["oracle"]).max())}
+
+
+def diagnose_attention(packet, directory, connected=None):
+    """Attribute bit differences under the captured full-range math-SDPA contract."""
+    import torch
+    from torch.nn import functional as F
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    native = replay_attention(packet, directory)
+    manifest, values = load_bundle(packet)
+    result = dict(native, verdict="insufficient_capture", oracle_backend="torch.math_sdpa",
+                  torch_version=str(torch.__version__), torch_threads=torch.get_num_threads())
+    if not native["capture_reproduced"] or "ranges" not in values or connected is None:
+        return result
+    other_manifest, other = load_bundle(connected)
+    for field in ("operation", "provider", "contract", "runtime", "context"):
+        if manifest[field] != other_manifest[field]:
+            raise BundleError(f"connected packet has different {field}")
+    ports = ("query", "key", "value")
+    if set(other) != {*ports, "oracle"}:
+        raise BundleError("missing connected oracle operands")
+    for name in other:
+        for field in ("shape", "axes", "dtype"):
+            if manifest["tensors"][name][field] != other_manifest["tensors"][name][field]:
+                raise BundleError(f"connected {name} has different {field}")
+
+    def oracle(data):
+        q, k, v = (torch.from_numpy(data[name]).view(torch.bfloat16) for name in ports)
+        repeat = q.shape[1] // k.shape[1]
+        with sdpa_kernel(SDPBackend.MATH):
+            out = F.scaled_dot_product_attention(q.transpose(0, 1),
+                k.repeat_interleave(repeat, 1).transpose(0, 1),
+                v.repeat_interleave(repeat, 1).transpose(0, 1))
+        return out.transpose(0, 1).reshape(data["oracle"].shape).float().numpy()
+
+    def exact(a, b):
+        return np.array_equal(a.view(np.uint32), b.view(np.uint32))
+
+    shared, own = oracle(values), oracle(other)
+    result["oracle_capture_reproduced"] = exact(own, other["oracle"])
+    result["shared_oracle_reproduced"] = exact(shared, values["oracle"])
+    if not result["oracle_capture_reproduced"] or not result["shared_oracle_reproduced"]:
+        return result
+    changed = [name for name in ports if not np.array_equal(values[name], other[name])]
+    local = not exact(values["cke"], shared)
+    connected_diff = not exact(values["cke"], other["oracle"])
+    result.update(differing_operands=changed, local_difference=local, connected_difference=connected_diff)
+    result["verdict"] = replay_verdict(local, connected_diff, changed)
+    return result
 
 
 def metrics(actual, expected):
@@ -213,6 +267,7 @@ def trace(torch, view, weights, geometry, *, depth, runtime, directory,
         directory / "attention", operation="attention_ranges_checked", provider=ATTENTION_PROVIDER,
         contract=ATTENTION_CONTRACT, runtime=runtime, context={"checkpoint": name, "depth": depth},
         tensors={
+            "ranges": (view("ranges", np.int32).copy(), "i32", ("token", "bound")),
             "query": (q.contiguous().view(torch.uint16).numpy(), "bf16_bits", ("token", "head", "feature")),
             "key": (k.contiguous().view(torch.uint16).numpy(), "bf16_bits", ("token", "head", "feature")),
             "value": (v.contiguous().view(torch.uint16).numpy(), "bf16_bits", ("token", "head", "feature")),
@@ -233,10 +288,12 @@ def main():
     parser = argparse.ArgumentParser(description="Regenerate an isolated Cosmos X-Ray attention call")
     parser.add_argument("packet", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--connected-oracle", type=Path)
     args = parser.parse_args()
-    result = replay_attention(args.packet, args.output)
+    result = (diagnose_attention(args.packet, args.output, args.connected_oracle)
+              if args.connected_oracle else replay_attention(args.packet, args.output))
     print(json.dumps(result, indent=2))
-    return 0 if result["capture_reproduced"] else 3
+    return 0 if result["capture_reproduced"] and result.get("verdict") != "insufficient_capture" else 3
 
 
 if __name__ == "__main__":

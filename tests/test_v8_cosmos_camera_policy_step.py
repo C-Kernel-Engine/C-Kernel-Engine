@@ -74,6 +74,19 @@ def test_camera_conditions_the_native_joint_policy_step(tmp_path):
         if request == 2:
             for name, expected in first.items():
                 np.testing.assert_array_equal(previous[name], expected)
+    # A shape-valid RGB channel permutation on the oracle side must break
+    # agreement with the connected call. Restore it and require exact recovery.
+    camera_view("video", np.uint16)[:] = pixels[::-1]
+    assert run_camera() == 0
+    joint_view("clean_vision", np.uint16)[:] = camera_view("vision_prefix", np.uint16)
+    assert run_joint() == 0
+    assert any(np.any(joint_view(name, np.uint16) != value) for name, value in previous.items())
+    camera_view("video", np.uint16)[:] = pixels
+    assert run_camera() == 0
+    joint_view("clean_vision", np.uint16)[:] = camera_view("vision_prefix", np.uint16)
+    assert run_joint() == 0
+    for name, value in previous.items():
+        np.testing.assert_array_equal(joint_view(name, np.uint16), value)
     combo("camera.video", np.uint16)[0, 0, 0, 0] = 0x7FC1
     assert run_combo() == -3
     for name, expected in previous.items():
@@ -197,3 +210,27 @@ print(json.dumps(build_policy_loop(
         for seed in ("1", "7", "19")
     ]
     assert circuits[0] == circuits[1] == circuits[2]
+
+
+def test_released_policy_xray(tmp_path, record_property):
+    """Replay the reduced recorded fixture with retained activations on an asset host."""
+    import os
+    import subprocess
+    import sys
+
+    frame = os.getenv("CK_COSMOS_XRAY_FRAME")
+    if not frame:
+        pytest.skip("set CK_COSMOS_XRAY_FRAME to enable the recorded attention diagnosis")
+    output = tmp_path / "recorded"
+    command = [sys.executable, "-m", "tests.replay_v8_cosmos_policy",
+               "--checkpoint", os.environ["CK_COSMOS_XRAY_CHECKPOINT"],
+               "--reference", os.environ["CK_COSMOS_REFERENCE"], "--frame", frame,
+               "--output", str(output), "--warmups", "0", "--repeats", "1", "--xray"]
+    process = subprocess.run(command, check=False)
+    report = json.loads((output / "summary.json").read_text())
+    result = report["attention_diagnosis"]
+    record_property("attention_verdict", result["verdict"])
+    record_property("model_parity", report["parity"])
+    print(json.dumps({"attention": result, "model_parity": report["parity"]}), flush=True)
+    assert result["verdict"] != "insufficient_capture", result
+    assert process.returncode == 0 and report["parity"] == "PASS", report["parity"]

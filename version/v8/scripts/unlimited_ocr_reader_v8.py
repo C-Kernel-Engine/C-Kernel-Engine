@@ -124,7 +124,7 @@ class Reader:
         graph = unlimited_ocr_ring_logits_circuit(self.rows)
         self.step = Stage(work/"step", graph, weights, 1280, 10, 6848, 1, prefill_logits_dtypes(graph))
 
-    def read(self, image_path, budget, border):
+    def read(self, image_path, budget, border, *, audit_edges=False):
         start = perf_counter()
         with Image.open(image_path) as image:
             doc = image.convert("RGB")
@@ -150,6 +150,15 @@ class Reader:
         pre = self.prefill
         pre.bf16("hidden")[:] = np.concatenate((self.embedding[:1], self.bridge.bf16("prefix"),
                                                 self.embedding[self.prompt_ids]))
+        edge_hashes = {}
+        def record_edge(name, produced, consumed):
+            if produced.shape != consumed.shape or not np.array_equal(produced, consumed):
+                raise ValueError(f"OCR stitching mismatch at {name}")
+            edge_hashes[name] = hashlib.sha256(consumed.tobytes()).hexdigest()
+
+        if audit_edges:
+            prefix = self.bridge.bf16("prefix")
+            record_edge("bridge_to_prefill", prefix, pre.bf16("hidden")[1:1 + len(prefix)])
         pre.bf16("cosine")[:] = cos[:rows]
         pre.bf16("sine")[:] = sin[:rows]
         ranges = pre.view("ranges", np.int32)
@@ -166,6 +175,8 @@ class Reader:
                 history = step.bf16(scope + target)
                 history[:rows] = pre.bf16(scope + source)
                 history[rows:] = 0
+                if audit_edges:
+                    record_edge(scope + target, pre.bf16(scope + source), history[:rows])
                 cache.append((history, step.bf16(scope + source)))
         ids = [pre.next_token()]
         while len(ids) < budget and ids[-1] != 1:
@@ -179,18 +190,24 @@ class Reader:
             step.run()
             for history, fresh in cache:
                 history[slot] = fresh[0]
+            if audit_edges and n == 0:
+                for i, (history, fresh) in enumerate(cache):
+                    record_edge(f"decode_0.{i // 2}.{'key' if i % 2 == 0 else 'value'}",
+                                fresh[0], history[rows])
             ids.append(step.next_token())
         text = self.tokenizer.decode(ids)
         finished = perf_counter()
         seconds = dict(image=prepared-start, sam=encoded-prepared, clip=clipped-encoded,
                        bridge=bridged-clipped, prefill=prefilled-bridged, decode=finished-prefilled,
                        total=finished-start)
-        return {"image": str(image_path), "text": text, "seconds": seconds, "token_count": len(ids),
+        return {**({"edge_hashes": edge_hashes} if audit_edges else {}), "image": str(image_path), "text": text, "seconds": seconds, "token_count": len(ids),
                 "token_ids": ids, "stop": "eos" if ids[-1] == 1 else "budget"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audit-edges", action="store_true",
+                        help="verify the image prefix and first K/V transfers and report their hashes")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--max-tokens", type=int, default=160)
     parser.add_argument("--vertical-border", type=int, choices=(0, 128), default=0)
@@ -205,7 +222,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.work_dir) as tmp:
         reader = Reader(args.checkpoint, Path(tmp))
         for image in args.images:
-            print(json.dumps(reader.read(image, args.max_tokens, args.vertical_border), ensure_ascii=False), flush=True)
+            print(json.dumps(reader.read(image, args.max_tokens, args.vertical_border, audit_edges=args.audit_edges), ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":

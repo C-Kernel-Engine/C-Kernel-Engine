@@ -270,3 +270,35 @@ def test_generated_und_prefix_and_action_loop(tmp_path, fixture):
     print(dict(fixture=fixture, pytorch_action_seconds=perf_counter()-start,
                action_max_abs=errors, prefix_max_abs=observations), flush=True)
     assert max(errors) <= 0.002, errors
+
+
+@pytest.mark.parametrize("case, verdict", [
+    ("same", "outputs_match"), ("upstream", "difference_already_present_at_input"),
+    ("stale_oracle", "insufficient_capture"), ("stale_native", "insufficient_capture"),
+])
+def test_attention_attribution_uses_both_captures(tmp_path, case, verdict):
+    pytest.importorskip("torch")
+    from version.v8.scripts.xray_cosmos_bf16_v8 import ATTENTION_CONTRACT, ATTENTION_PROVIDER, diagnose_attention
+    from version.v8.scripts.xray_operation_bundle_v8 import write_bundle
+
+    axes = ("token", "head", "feature")
+    shape = (1, 1, 2)
+    values = np.ones(shape, dtype=np.float32)
+    def operands(v):
+        return {key: ((a.view(np.uint32) >> 16).astype(np.uint16), "bf16_bits", axes)
+                for key, a in (("query", values), ("key", values), ("value", v))}
+
+    def out(value):
+        return value.reshape(1, 2).copy(), "fp32", ("token", "channel")
+
+    def save(name, tensors):
+        return write_bundle(tmp_path / name, operation="attention_ranges_checked", provider=ATTENTION_PROVIDER,
+            contract=ATTENTION_CONTRACT, runtime=Path(__file__), context={"checkpoint": "fixture"},
+            tensors=tensors, embed_runtime=True)
+
+    native = save("native", {**operands(values), "ranges": (np.array([[0,1,1,1]], np.int32),
+        "i32", ("token","bound")), "cke": out(values * (2 if case == "stale_native" else 1)),
+        "oracle": out(values)})
+    upstream = values * (2 if case == "upstream" else 1)
+    other = save("connected", {**operands(upstream), "oracle": out(upstream * (3 if case == "stale_oracle" else 1))})
+    assert diagnose_attention(native, tmp_path / "replay", other)["verdict"] == verdict

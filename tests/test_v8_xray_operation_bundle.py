@@ -14,6 +14,16 @@ from version.v8.scripts.xray_operation_bundle_v8 import BundleError, load_bundle
 from version.v8.scripts.replay_audio_stft_bundle_v8 import validate_stft_bundle, replay
 
 
+class TestReplayVerdict(unittest.TestCase):
+    def test_local_and_connected_differences_are_independent(self):
+        from version.v8.scripts.xray_operation_bundle_v8 import replay_verdict
+
+        self.assertEqual(replay_verdict(True, False, []), "local_arithmetic_differs")
+        self.assertEqual(replay_verdict(False, True, ["value"]), "difference_already_present_at_input")
+        self.assertEqual(replay_verdict(False, True, []), "insufficient_capture")
+        self.assertEqual(replay_verdict(False, False, []), "outputs_match")
+
+
 class OperationBundleTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
