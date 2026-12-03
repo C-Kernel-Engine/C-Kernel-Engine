@@ -336,38 +336,38 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00290">290</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  297</span>{</div>
-<div class="line"><span class="lineno">  298</span>    <span class="keywordflow">if</span> (!heads || !kv_heads || heads &lt; kv_heads || heads % kv_heads ||</div>
-<div class="line"><span class="lineno">  299</span>        !tokens || !head_dim || heads &gt; INT_MAX || kv_heads &gt; INT_MAX ||</div>
-<div class="line"><span class="lineno">  300</span>        tokens &gt; INT_MAX || head_dim &gt; INT_MAX ||</div>
-<div class="line"><span class="lineno">  301</span>        heads &gt; SIZE_MAX / tokens || kv_heads &gt; SIZE_MAX / tokens ||</div>
-<div class="line"><span class="lineno">  302</span>        heads * tokens &gt; SIZE_MAX / head_dim ||</div>
-<div class="line"><span class="lineno">  303</span>        kv_heads * tokens &gt; SIZE_MAX / head_dim)</div>
-<div class="line"><span class="lineno">  304</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  305</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nq = heads * tokens * head_dim;</div>
-<div class="line"><span class="lineno">  306</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nk = kv_heads * tokens * head_dim;</div>
-<div class="line"><span class="lineno">  307</span>    <span class="keywordflow">if</span> (q_elements &lt; nq || k_elements &lt; nk || v_elements &lt; nk ||</div>
-<div class="line"><span class="lineno">  308</span>        work_elements &lt; nq || output_elements &lt; nq) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  309</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(k, nk) ||</div>
-<div class="line"><span class="lineno">  310</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(v, nk) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(work, nq) ||</div>
-<div class="line"><span class="lineno">  311</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, nq) ||</div>
-<div class="line"><span class="lineno">  312</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, work, nq) ||</div>
-<div class="line"><span class="lineno">  313</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, work, nq) ||</div>
-<div class="line"><span class="lineno">  314</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, work, nq) ||</div>
-<div class="line"><span class="lineno">  315</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, nq, output, nq) ||</div>
-<div class="line"><span class="lineno">  316</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, output, nq) ||</div>
-<div class="line"><span class="lineno">  317</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, output, nq) ||</div>
-<div class="line"><span class="lineno">  318</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, output, nq)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  319</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(k, nk) ||</div>
-<div class="line"><span class="lineno">  320</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(v, nk)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  321</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a>(</div>
-<div class="line"><span class="lineno">  322</span>        q, k, v, work, (<span class="keywordtype">int</span>)heads, (<span class="keywordtype">int</span>)kv_heads, (<span class="keywordtype">int</span>)tokens,</div>
-<div class="line"><span class="lineno">  323</span>        (<span class="keywordtype">int</span>)head_dim, (<span class="keywordtype">int</span>)head_dim, (<span class="keywordtype">int</span>)tokens);</div>
-<div class="line"><span class="lineno">  324</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(work, nq)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  325</span>    memcpy(output, work, nq * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  326</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  327</span>}</div>
+<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00298">298</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  305</span>{</div>
+<div class="line"><span class="lineno">  306</span>    <span class="keywordflow">if</span> (!heads || !kv_heads || heads &lt; kv_heads || heads % kv_heads ||</div>
+<div class="line"><span class="lineno">  307</span>        !tokens || !head_dim || heads &gt; INT_MAX || kv_heads &gt; INT_MAX ||</div>
+<div class="line"><span class="lineno">  308</span>        tokens &gt; INT_MAX || head_dim &gt; INT_MAX ||</div>
+<div class="line"><span class="lineno">  309</span>        heads &gt; SIZE_MAX / tokens || kv_heads &gt; SIZE_MAX / tokens ||</div>
+<div class="line"><span class="lineno">  310</span>        heads * tokens &gt; SIZE_MAX / head_dim ||</div>
+<div class="line"><span class="lineno">  311</span>        kv_heads * tokens &gt; SIZE_MAX / head_dim)</div>
+<div class="line"><span class="lineno">  312</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  313</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nq = heads * tokens * head_dim;</div>
+<div class="line"><span class="lineno">  314</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nk = kv_heads * tokens * head_dim;</div>
+<div class="line"><span class="lineno">  315</span>    <span class="keywordflow">if</span> (q_elements &lt; nq || k_elements &lt; nk || v_elements &lt; nk ||</div>
+<div class="line"><span class="lineno">  316</span>        work_elements &lt; nq || output_elements &lt; nq) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  317</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(k, nk) ||</div>
+<div class="line"><span class="lineno">  318</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(v, nk) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(work, nq) ||</div>
+<div class="line"><span class="lineno">  319</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, nq) ||</div>
+<div class="line"><span class="lineno">  320</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, work, nq) ||</div>
+<div class="line"><span class="lineno">  321</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, work, nq) ||</div>
+<div class="line"><span class="lineno">  322</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, work, nq) ||</div>
+<div class="line"><span class="lineno">  323</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, nq, output, nq) ||</div>
+<div class="line"><span class="lineno">  324</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, output, nq) ||</div>
+<div class="line"><span class="lineno">  325</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, output, nq) ||</div>
+<div class="line"><span class="lineno">  326</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, output, nq)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  327</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(k, nk) ||</div>
+<div class="line"><span class="lineno">  328</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(v, nk)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  329</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a>(</div>
+<div class="line"><span class="lineno">  330</span>        q, k, v, work, (<span class="keywordtype">int</span>)heads, (<span class="keywordtype">int</span>)kv_heads, (<span class="keywordtype">int</span>)tokens,</div>
+<div class="line"><span class="lineno">  331</span>        (<span class="keywordtype">int</span>)head_dim, (<span class="keywordtype">int</span>)head_dim, (<span class="keywordtype">int</span>)tokens);</div>
+<div class="line"><span class="lineno">  332</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(work, nq)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  333</span>    memcpy(output, work, nq * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  334</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  335</span>}</div>
 <div class="ttc" id="achecked__float__buffer_8h_html_a1b266161b71bde9ca8d45c2fb5ac889a"><div class="ttname"><a href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a></div><div class="ttdeci">static int ck_checked_finite(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00019">checked_float_buffer.h:19</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a09d8f520b4991ea1b8b75891b1baf59e"><div class="ttname"><a href="ckernel__engine_8h.html#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a></div><div class="ttdeci">void attention_forward_causal_head_major_gqa_flash_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04574">attention_kernels.c:4574</a></div></div>
 </div><!-- fragment -->
@@ -459,79 +459,79 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00329">329</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  337</span>{</div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">if</span> (!heads || !kv_heads || heads &lt; kv_heads || heads % kv_heads ||</div>
-<div class="line"><span class="lineno">  339</span>        !tokens || !head_dim || !sliding_window ||</div>
-<div class="line"><span class="lineno">  340</span>        heads &gt; INT_MAX || kv_heads &gt; INT_MAX || tokens &gt; INT_MAX ||</div>
-<div class="line"><span class="lineno">  341</span>        head_dim &gt; INT_MAX || sliding_window &gt; INT_MAX ||</div>
-<div class="line"><span class="lineno">  342</span>        heads &gt; SIZE_MAX / tokens || kv_heads &gt; SIZE_MAX / tokens ||</div>
-<div class="line"><span class="lineno">  343</span>        heads * tokens &gt; SIZE_MAX / head_dim ||</div>
-<div class="line"><span class="lineno">  344</span>        kv_heads * tokens &gt; SIZE_MAX / head_dim)</div>
-<div class="line"><span class="lineno">  345</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  346</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nq = heads * tokens * head_dim;</div>
-<div class="line"><span class="lineno">  347</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nk = kv_heads * tokens * head_dim;</div>
-<div class="line"><span class="lineno">  348</span>    <span class="keywordflow">if</span> (q_elements &lt; nq || k_elements &lt; nk || v_elements &lt; nk ||</div>
-<div class="line"><span class="lineno">  349</span>        work_elements &lt; nq || output_elements &lt; nq) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  350</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(k, nk) ||</div>
-<div class="line"><span class="lineno">  351</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(v, nk) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(work, nq) ||</div>
-<div class="line"><span class="lineno">  352</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, nq) ||</div>
-<div class="line"><span class="lineno">  353</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, work, nq) ||</div>
-<div class="line"><span class="lineno">  354</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, work, nq) ||</div>
-<div class="line"><span class="lineno">  355</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, work, nq) ||</div>
-<div class="line"><span class="lineno">  356</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, nq, output, nq) ||</div>
-<div class="line"><span class="lineno">  357</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, output, nq) ||</div>
-<div class="line"><span class="lineno">  358</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, output, nq) ||</div>
-<div class="line"><span class="lineno">  359</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, output, nq)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  360</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(k, nk) ||</div>
-<div class="line"><span class="lineno">  361</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(v, nk)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  362</span> </div>
-<div class="line"><span class="lineno">  363</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> group = heads / kv_heads;</div>
-<div class="line"><span class="lineno">  364</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)head_dim);</div>
-<div class="line"><span class="lineno">  365</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> head = 0; head &lt; heads; ++head) {</div>
-<div class="line"><span class="lineno">  366</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> kv_head = head / group;</div>
-<div class="line"><span class="lineno">  367</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; tokens; ++row) {</div>
-<div class="line"><span class="lineno">  368</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *query = q + (head * tokens + row) * head_dim;</div>
-<div class="line"><span class="lineno">  369</span>            <span class="keywordtype">float</span> *acc = work + (head * tokens + row) * head_dim;</div>
-<div class="line"><span class="lineno">  370</span>            memset(acc, 0, head_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  371</span>            <span class="keywordtype">float</span> maximum = -INFINITY;</div>
-<div class="line"><span class="lineno">  372</span>            <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno">  373</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> begin = row + 1 &gt; sliding_window</div>
-<div class="line"><span class="lineno">  374</span>                ? row + 1 - sliding_window : 0;</div>
-<div class="line"><span class="lineno">  375</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = begin; col &lt;= row; ++col) {</div>
-<div class="line"><span class="lineno">  376</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *key = k + (kv_head * tokens + col) * head_dim;</div>
-<div class="line"><span class="lineno">  377</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *value = v + (kv_head * tokens + col) * head_dim;</div>
-<div class="line"><span class="lineno">  378</span>                <span class="keywordtype">float</span> <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> = 0.0f;</div>
-<div class="line"><span class="lineno">  379</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
-<div class="line"><span class="lineno">  380</span>                    <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> += query[dim] * key[dim];</div>
-<div class="line"><span class="lineno">  381</span>                <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> *= scale;</div>
-<div class="line"><span class="lineno">  382</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  383</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> &gt; maximum) {</div>
-<div class="line"><span class="lineno">  384</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> factor = maximum == -INFINITY</div>
-<div class="line"><span class="lineno">  385</span>                        ? 0.0f : expf(maximum - <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>);</div>
-<div class="line"><span class="lineno">  386</span>                    sum = sum * factor + 1.0f;</div>
-<div class="line"><span class="lineno">  387</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
-<div class="line"><span class="lineno">  388</span>                        acc[dim] = acc[dim] * factor + value[dim];</div>
-<div class="line"><span class="lineno">  389</span>                    maximum = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>;</div>
-<div class="line"><span class="lineno">  390</span>                } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno">  391</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> factor = expf(<a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> - maximum);</div>
-<div class="line"><span class="lineno">  392</span>                    sum += factor;</div>
-<div class="line"><span class="lineno">  393</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
-<div class="line"><span class="lineno">  394</span>                        acc[dim] += factor * value[dim];</div>
-<div class="line"><span class="lineno">  395</span>                }</div>
-<div class="line"><span class="lineno">  396</span>                <span class="keywordflow">if</span> (!isfinite(sum) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(acc, head_dim))</div>
-<div class="line"><span class="lineno">  397</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  398</span>            }</div>
-<div class="line"><span class="lineno">  399</span>            <span class="keywordflow">if</span> (sum &lt;= 0.0f || !isfinite(sum)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  400</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> inv_sum = 1.0f / sum;</div>
-<div class="line"><span class="lineno">  401</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
-<div class="line"><span class="lineno">  402</span>                acc[dim] *= inv_sum;</div>
-<div class="line"><span class="lineno">  403</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(acc, head_dim)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  404</span>        }</div>
-<div class="line"><span class="lineno">  405</span>    }</div>
-<div class="line"><span class="lineno">  406</span>    memcpy(output, work, nq * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  407</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  408</span>}</div>
+<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00337">337</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  345</span>{</div>
+<div class="line"><span class="lineno">  346</span>    <span class="keywordflow">if</span> (!heads || !kv_heads || heads &lt; kv_heads || heads % kv_heads ||</div>
+<div class="line"><span class="lineno">  347</span>        !tokens || !head_dim || !sliding_window ||</div>
+<div class="line"><span class="lineno">  348</span>        heads &gt; INT_MAX || kv_heads &gt; INT_MAX || tokens &gt; INT_MAX ||</div>
+<div class="line"><span class="lineno">  349</span>        head_dim &gt; INT_MAX || sliding_window &gt; INT_MAX ||</div>
+<div class="line"><span class="lineno">  350</span>        heads &gt; SIZE_MAX / tokens || kv_heads &gt; SIZE_MAX / tokens ||</div>
+<div class="line"><span class="lineno">  351</span>        heads * tokens &gt; SIZE_MAX / head_dim ||</div>
+<div class="line"><span class="lineno">  352</span>        kv_heads * tokens &gt; SIZE_MAX / head_dim)</div>
+<div class="line"><span class="lineno">  353</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  354</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nq = heads * tokens * head_dim;</div>
+<div class="line"><span class="lineno">  355</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nk = kv_heads * tokens * head_dim;</div>
+<div class="line"><span class="lineno">  356</span>    <span class="keywordflow">if</span> (q_elements &lt; nq || k_elements &lt; nk || v_elements &lt; nk ||</div>
+<div class="line"><span class="lineno">  357</span>        work_elements &lt; nq || output_elements &lt; nq) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  358</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(k, nk) ||</div>
+<div class="line"><span class="lineno">  359</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(v, nk) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(work, nq) ||</div>
+<div class="line"><span class="lineno">  360</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, nq) ||</div>
+<div class="line"><span class="lineno">  361</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, work, nq) ||</div>
+<div class="line"><span class="lineno">  362</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, work, nq) ||</div>
+<div class="line"><span class="lineno">  363</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, work, nq) ||</div>
+<div class="line"><span class="lineno">  364</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, nq, output, nq) ||</div>
+<div class="line"><span class="lineno">  365</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, output, nq) ||</div>
+<div class="line"><span class="lineno">  366</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(k, nk, output, nq) ||</div>
+<div class="line"><span class="lineno">  367</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(v, nk, output, nq)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  368</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(k, nk) ||</div>
+<div class="line"><span class="lineno">  369</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(v, nk)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  370</span> </div>
+<div class="line"><span class="lineno">  371</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> group = heads / kv_heads;</div>
+<div class="line"><span class="lineno">  372</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)head_dim);</div>
+<div class="line"><span class="lineno">  373</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> head = 0; head &lt; heads; ++head) {</div>
+<div class="line"><span class="lineno">  374</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> kv_head = head / group;</div>
+<div class="line"><span class="lineno">  375</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; tokens; ++row) {</div>
+<div class="line"><span class="lineno">  376</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *query = q + (head * tokens + row) * head_dim;</div>
+<div class="line"><span class="lineno">  377</span>            <span class="keywordtype">float</span> *acc = work + (head * tokens + row) * head_dim;</div>
+<div class="line"><span class="lineno">  378</span>            memset(acc, 0, head_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  379</span>            <span class="keywordtype">float</span> maximum = -INFINITY;</div>
+<div class="line"><span class="lineno">  380</span>            <span class="keywordtype">float</span> sum = 0.0f;</div>
+<div class="line"><span class="lineno">  381</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> begin = row + 1 &gt; sliding_window</div>
+<div class="line"><span class="lineno">  382</span>                ? row + 1 - sliding_window : 0;</div>
+<div class="line"><span class="lineno">  383</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = begin; col &lt;= row; ++col) {</div>
+<div class="line"><span class="lineno">  384</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *key = k + (kv_head * tokens + col) * head_dim;</div>
+<div class="line"><span class="lineno">  385</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *value = v + (kv_head * tokens + col) * head_dim;</div>
+<div class="line"><span class="lineno">  386</span>                <span class="keywordtype">float</span> <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> = 0.0f;</div>
+<div class="line"><span class="lineno">  387</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
+<div class="line"><span class="lineno">  388</span>                    <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> += query[dim] * key[dim];</div>
+<div class="line"><span class="lineno">  389</span>                <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> *= scale;</div>
+<div class="line"><span class="lineno">  390</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  391</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> &gt; maximum) {</div>
+<div class="line"><span class="lineno">  392</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> factor = maximum == -INFINITY</div>
+<div class="line"><span class="lineno">  393</span>                        ? 0.0f : expf(maximum - <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>);</div>
+<div class="line"><span class="lineno">  394</span>                    sum = sum * factor + 1.0f;</div>
+<div class="line"><span class="lineno">  395</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
+<div class="line"><span class="lineno">  396</span>                        acc[dim] = acc[dim] * factor + value[dim];</div>
+<div class="line"><span class="lineno">  397</span>                    maximum = <a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>;</div>
+<div class="line"><span class="lineno">  398</span>                } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  399</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> factor = expf(<a class="code hl_variable" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a> - maximum);</div>
+<div class="line"><span class="lineno">  400</span>                    sum += factor;</div>
+<div class="line"><span class="lineno">  401</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
+<div class="line"><span class="lineno">  402</span>                        acc[dim] += factor * value[dim];</div>
+<div class="line"><span class="lineno">  403</span>                }</div>
+<div class="line"><span class="lineno">  404</span>                <span class="keywordflow">if</span> (!isfinite(sum) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(acc, head_dim))</div>
+<div class="line"><span class="lineno">  405</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  406</span>            }</div>
+<div class="line"><span class="lineno">  407</span>            <span class="keywordflow">if</span> (sum &lt;= 0.0f || !isfinite(sum)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  408</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> inv_sum = 1.0f / sum;</div>
+<div class="line"><span class="lineno">  409</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> dim = 0; dim &lt; head_dim; ++dim)</div>
+<div class="line"><span class="lineno">  410</span>                acc[dim] *= inv_sum;</div>
+<div class="line"><span class="lineno">  411</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(acc, head_dim)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  412</span>        }</div>
+<div class="line"><span class="lineno">  413</span>    }</div>
+<div class="line"><span class="lineno">  414</span>    memcpy(output, work, nq * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  415</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  416</span>}</div>
 <div class="ttc" id="atokenizer_8h_html_a86dbad16ac00b8aa3c450398e4f8b741"><div class="ttname"><a href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a></div><div class="ttdeci">int32_t float * score</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00329">tokenizer.h:329</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="tokenizer_8h_source.html#l00329">score</a>.</p>
@@ -1007,43 +1007,43 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00248">248</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  253</span>{</div>
-<div class="line"><span class="lineno">  254</span>    <span class="keywordflow">if</span> (!heads || !kv_heads || !tokens || head_dim &lt; 2 || (head_dim &amp; 1) ||</div>
-<div class="line"><span class="lineno">  255</span>        heads &gt; INT_MAX || kv_heads &gt; INT_MAX || tokens &gt; INT_MAX ||</div>
-<div class="line"><span class="lineno">  256</span>        head_dim &gt; INT_MAX || pos_offset &gt; (<span class="keywordtype">size_t</span>)INT_MAX - (tokens - 1) ||</div>
-<div class="line"><span class="lineno">  257</span>        heads &gt; SIZE_MAX / tokens || kv_heads &gt; SIZE_MAX / tokens ||</div>
-<div class="line"><span class="lineno">  258</span>        heads * tokens &gt; SIZE_MAX / head_dim ||</div>
-<div class="line"><span class="lineno">  259</span>        kv_heads * tokens &gt; SIZE_MAX / head_dim)</div>
-<div class="line"><span class="lineno">  260</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  261</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nq = heads * tokens * head_dim;</div>
-<div class="line"><span class="lineno">  262</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nk = kv_heads * tokens * head_dim;</div>
-<div class="line"><span class="lineno">  263</span>    <span class="keywordflow">if</span> (q_elements &lt; nq || k_elements &lt; nk) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  264</span>    <span class="keywordflow">if</span> (!isfinite(freq_base) || freq_base &lt;= 0 ||</div>
-<div class="line"><span class="lineno">  265</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(k, nk) ||</div>
-<div class="line"><span class="lineno">  266</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, k, nk)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  267</span>    <span class="comment">/* The unchecked provider evaluates pos_offset + token as signed int and</span></div>
-<div class="line"><span class="lineno">  268</span><span class="comment">     * computes theta with powf before writing in place. Prove every angle is</span></div>
-<div class="line"><span class="lineno">  269</span><span class="comment">     * representable first so an invalid frequency cannot partially rotate Q/K.</span></div>
-<div class="line"><span class="lineno">  270</span><span class="comment">     */</span></div>
-<div class="line"><span class="lineno">  271</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> theta_scale = powf(freq_base, -2.0f / (<span class="keywordtype">float</span>)head_dim);</div>
-<div class="line"><span class="lineno">  272</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> last_position = (float)(pos_offset + tokens - 1);</div>
-<div class="line"><span class="lineno">  273</span>    <span class="keywordflow">if</span> (!isfinite(theta_scale) || theta_scale &lt;= 0.0f) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  274</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; head_dim / 2; ++index) {</div>
-<div class="line"><span class="lineno">  275</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> factor = powf(theta_scale, (<span class="keywordtype">float</span>)index);</div>
-<div class="line"><span class="lineno">  276</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> angle = last_position * factor;</div>
-<div class="line"><span class="lineno">  277</span>        <span class="keywordflow">if</span> (!isfinite(factor) || !isfinite(angle) ||</div>
-<div class="line"><span class="lineno">  278</span>            !isfinite(cosf(angle)) || !isfinite(sinf(angle))) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  279</span>    }</div>
-<div class="line"><span class="lineno">  280</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; nq; ++i)</div>
-<div class="line"><span class="lineno">  281</span>        <span class="keywordflow">if</span> (!isfinite(q[i]) || fabsf(q[i]) &gt; FLT_MAX / 4) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  282</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; nk; ++i)</div>
-<div class="line"><span class="lineno">  283</span>        <span class="keywordflow">if</span> (!isfinite(k[i]) || fabsf(k[i]) &gt; FLT_MAX / 4) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  284</span>    <a class="code hl_function" href="ckernel__engine_8h.html#ad6b670bd710a898edf4af57914eaca9d">rope_forward_qk_split_direct_f32</a>(q, k, NULL, 0, (<span class="keywordtype">int</span>)heads,</div>
-<div class="line"><span class="lineno">  285</span>        (<span class="keywordtype">int</span>)kv_heads, (<span class="keywordtype">int</span>)tokens, (<span class="keywordtype">int</span>)head_dim, (<span class="keywordtype">int</span>)head_dim,</div>
-<div class="line"><span class="lineno">  286</span>        (<span class="keywordtype">int</span>)pos_offset, (<span class="keywordtype">int</span>)head_dim, freq_base);</div>
-<div class="line"><span class="lineno">  287</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  288</span>}</div>
+<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00256">256</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  261</span>{</div>
+<div class="line"><span class="lineno">  262</span>    <span class="keywordflow">if</span> (!heads || !kv_heads || !tokens || head_dim &lt; 2 || (head_dim &amp; 1) ||</div>
+<div class="line"><span class="lineno">  263</span>        heads &gt; INT_MAX || kv_heads &gt; INT_MAX || tokens &gt; INT_MAX ||</div>
+<div class="line"><span class="lineno">  264</span>        head_dim &gt; INT_MAX || pos_offset &gt; (<span class="keywordtype">size_t</span>)INT_MAX - (tokens - 1) ||</div>
+<div class="line"><span class="lineno">  265</span>        heads &gt; SIZE_MAX / tokens || kv_heads &gt; SIZE_MAX / tokens ||</div>
+<div class="line"><span class="lineno">  266</span>        heads * tokens &gt; SIZE_MAX / head_dim ||</div>
+<div class="line"><span class="lineno">  267</span>        kv_heads * tokens &gt; SIZE_MAX / head_dim)</div>
+<div class="line"><span class="lineno">  268</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  269</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nq = heads * tokens * head_dim;</div>
+<div class="line"><span class="lineno">  270</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> nk = kv_heads * tokens * head_dim;</div>
+<div class="line"><span class="lineno">  271</span>    <span class="keywordflow">if</span> (q_elements &lt; nq || k_elements &lt; nk) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  272</span>    <span class="keywordflow">if</span> (!isfinite(freq_base) || freq_base &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  273</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(q, nq) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(k, nk) ||</div>
+<div class="line"><span class="lineno">  274</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(q, nq, k, nk)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  275</span>    <span class="comment">/* The unchecked provider evaluates pos_offset + token as signed int and</span></div>
+<div class="line"><span class="lineno">  276</span><span class="comment">     * computes theta with powf before writing in place. Prove every angle is</span></div>
+<div class="line"><span class="lineno">  277</span><span class="comment">     * representable first so an invalid frequency cannot partially rotate Q/K.</span></div>
+<div class="line"><span class="lineno">  278</span><span class="comment">     */</span></div>
+<div class="line"><span class="lineno">  279</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> theta_scale = powf(freq_base, -2.0f / (<span class="keywordtype">float</span>)head_dim);</div>
+<div class="line"><span class="lineno">  280</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> last_position = (float)(pos_offset + tokens - 1);</div>
+<div class="line"><span class="lineno">  281</span>    <span class="keywordflow">if</span> (!isfinite(theta_scale) || theta_scale &lt;= 0.0f) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  282</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; head_dim / 2; ++index) {</div>
+<div class="line"><span class="lineno">  283</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> factor = powf(theta_scale, (<span class="keywordtype">float</span>)index);</div>
+<div class="line"><span class="lineno">  284</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> angle = last_position * factor;</div>
+<div class="line"><span class="lineno">  285</span>        <span class="keywordflow">if</span> (!isfinite(factor) || !isfinite(angle) ||</div>
+<div class="line"><span class="lineno">  286</span>            !isfinite(cosf(angle)) || !isfinite(sinf(angle))) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  287</span>    }</div>
+<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; nq; ++i)</div>
+<div class="line"><span class="lineno">  289</span>        <span class="keywordflow">if</span> (!isfinite(q[i]) || fabsf(q[i]) &gt; FLT_MAX / 4) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  290</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; nk; ++i)</div>
+<div class="line"><span class="lineno">  291</span>        <span class="keywordflow">if</span> (!isfinite(k[i]) || fabsf(k[i]) &gt; FLT_MAX / 4) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  292</span>    <a class="code hl_function" href="ckernel__engine_8h.html#ad6b670bd710a898edf4af57914eaca9d">rope_forward_qk_split_direct_f32</a>(q, k, NULL, 0, (<span class="keywordtype">int</span>)heads,</div>
+<div class="line"><span class="lineno">  293</span>        (<span class="keywordtype">int</span>)kv_heads, (<span class="keywordtype">int</span>)tokens, (<span class="keywordtype">int</span>)head_dim, (<span class="keywordtype">int</span>)head_dim,</div>
+<div class="line"><span class="lineno">  294</span>        (<span class="keywordtype">int</span>)pos_offset, (<span class="keywordtype">int</span>)head_dim, freq_base);</div>
+<div class="line"><span class="lineno">  295</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  296</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_ad6b670bd710a898edf4af57914eaca9d"><div class="ttname"><a href="ckernel__engine_8h.html#ad6b670bd710a898edf4af57914eaca9d">rope_forward_qk_split_direct_f32</a></div><div class="ttdeci">void rope_forward_qk_split_direct_f32(float *q, float *k, const float *freq_factors, int use_freq_factors, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim, float freq_base)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l01180">rope_kernels.c:1180</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="rope__kernels_8c_source.html#l01180">rope_forward_qk_split_direct_f32()</a>.</p>
@@ -1230,17 +1230,25 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  236</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, elements) ||</div>
 <div class="line"><span class="lineno">  237</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(gate, elements, output, elements) ||</div>
 <div class="line"><span class="lineno">  238</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(up, elements, output, elements)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  239</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
-<div class="line"><span class="lineno">  240</span>        <span class="keywordflow">if</span> (!isfinite(gate[i]) || !isfinite(up[i]) ||</div>
-<div class="line"><span class="lineno">  241</span>            !isfinite(<a class="code hl_function" href="#a67de110977372bc27646a14601c8d736">softcapped_swiglu</a>(gate[i], up[i], gate_cap, up_cap))) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  242</span>    }</div>
-<div class="line"><span class="lineno">  243</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  244</span>        output[i] = <a class="code hl_function" href="#a67de110977372bc27646a14601c8d736">softcapped_swiglu</a>(gate[i], up[i], gate_cap, up_cap);</div>
-<div class="line"><span class="lineno">  245</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  246</span>}</div>
+<div class="line"><span class="lineno">  239</span>    <span class="comment">/* Each tanh has magnitude at most one and the sigmoid stays in</span></div>
+<div class="line"><span class="lineno">  240</span><span class="comment">     * [0, 1]. With headroom below FLT_MAX, finite operands therefore</span></div>
+<div class="line"><span class="lineno">  241</span><span class="comment">     * guarantee a finite result before we publish any output. */</span></div>
+<div class="line"><span class="lineno">  242</span>    <span class="keywordflow">if</span> ((<span class="keywordtype">double</span>)gate_cap * (<span class="keywordtype">double</span>)up_cap &lt;= (<span class="keywordtype">double</span>)FLT_MAX / 4.0) {</div>
+<div class="line"><span class="lineno">  243</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(gate, elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(up, elements))</div>
+<div class="line"><span class="lineno">  244</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  245</span>    } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  246</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
+<div class="line"><span class="lineno">  247</span>            <span class="keywordflow">if</span> (!isfinite(gate[i]) || !isfinite(up[i]) ||</div>
+<div class="line"><span class="lineno">  248</span>                !isfinite(<a class="code hl_function" href="#a67de110977372bc27646a14601c8d736">softcapped_swiglu</a>(gate[i], up[i], gate_cap, up_cap))) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  249</span>        }</div>
+<div class="line"><span class="lineno">  250</span>    }</div>
+<div class="line"><span class="lineno">  251</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  252</span>        output[i] = <a class="code hl_function" href="#a67de110977372bc27646a14601c8d736">softcapped_swiglu</a>(gate[i], up[i], gate_cap, up_cap);</div>
+<div class="line"><span class="lineno">  253</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  254</span>}</div>
 <div class="ttc" id="atransformer__rows__checked_8c_html_a67de110977372bc27646a14601c8d736"><div class="ttname"><a href="#a67de110977372bc27646a14601c8d736">softcapped_swiglu</a></div><div class="ttdeci">static float softcapped_swiglu(float gate, float up, float gate_cap, float up_cap)</div><div class="ttdef"><b>Definition</b> <a href="transformer__rows__checked_8c_source.html#l00218">transformer_rows_checked.c:218</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="transformer__rows__checked_8c_source.html#l00218">softcapped_swiglu()</a>.</p>
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="transformer__rows__checked_8c_source.html#l00218">softcapped_swiglu()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00164">prepare_expert_activation()</a>.</p>
 
