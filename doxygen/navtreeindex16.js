@@ -1,5 +1,7 @@
 var NAVTREEINDEX16 =
 {
+"gemm__kernels__q4k__q8k__vnni_8c.html#a1eb09709d0c13fd277cc0314f046deaa":[2,0,1,1,92,62],
+"gemm__kernels__q4k__q8k__vnni_8c.html#a2148a2365ef060e4753ca7edebe3d9d9":[2,0,1,1,92,6],
 "gemm__kernels__q4k__q8k__vnni_8c.html#a254aa095b0ce97719a619c71771da3ea":[2,0,1,1,92,33],
 "gemm__kernels__q4k__q8k__vnni_8c.html#a2d706432f626cc33a9c3286dea6537b0":[2,0,1,1,92,1],
 "gemm__kernels__q4k__q8k__vnni_8c.html#a2e50db797057b40a8d73a4d1346175b8":[2,0,1,1,92,7],
@@ -247,7 +249,5 @@ var NAVTREEINDEX16 =
 "gemm__kernels__q8__0_8c.html#afe30f2146f25d6c0fbfe932d6d68ba46":[2,0,1,1,103,12],
 "gemm__kernels__q8__0_8c.html#aff97d7ac8b3cd0813a79aad642bc1263":[2,0,1,1,103,19],
 "gemm__kernels__q8__0_8c_source.html":[2,0,1,1,103],
-"gemm__kernels__q8__0__q8__0__contract_8c.html":[2,0,1,1,104],
-"gemm__kernels__q8__0__q8__0__contract_8c.html#a02d2a45b409249b9710e6d80b588098b":[2,0,1,1,104,27],
-"gemm__kernels__q8__0__q8__0__contract_8c.html#a0a8eeb713239db691e41d4bc2f683ac0":[2,0,1,1,104,4]
+"gemm__kernels__q8__0__q8__0__contract_8c.html":[2,0,1,1,104]
 };

@@ -943,7 +943,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   94</span>    <span class="keywordflow">if</span> (num_kv_heads &lt;= 0 || token_index &lt; 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno">   95</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   96</span>    }</div>
-<div class="line"><span class="lineno">   97</span>    <span class="keywordflow">if</span> (token_index &gt;= cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">   97</span>    <span class="keywordflow">if</span> (token_index &gt;= cache_capacity || head_dim &lt;= 0 || head_dim &gt; aligned_head_dim) {</div>
 <div class="line"><span class="lineno">   98</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   99</span>    }</div>
 <div class="line"><span class="lineno">  100</span> </div>

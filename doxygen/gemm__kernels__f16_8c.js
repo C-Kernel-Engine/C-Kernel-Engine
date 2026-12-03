@@ -13,6 +13,8 @@ var gemm__kernels__f16_8c =
     [ "ck_f16_ggml_mul_mat_fn", "gemm__kernels__f16_8c.html#a27864a89a83d33a52b1cdb6d9b26dc78", null ],
     [ "ck_f16_ggml_new_graph_fn", "gemm__kernels__f16_8c.html#a0aee398bdf2bd588b1ef3113c0ae3d71", null ],
     [ "ck_f16_ggml_new_tensor_2d_fn", "gemm__kernels__f16_8c.html#aa60afe7cf8782f139254aed8f421c0e7", null ],
+    [ "ck_clipped_f16_n8_disjoint", "gemm__kernels__f16_8c.html#a2b1501fdb1d54b9b2c391f9347cc623c", null ],
+    [ "ck_clipped_f16_n8_rows", "gemm__kernels__f16_8c.html#a7e59c3b9a855a207c7bd828b36a1ce8b", null ],
     [ "ck_dot_f16_f16_local", "gemm__kernels__f16_8c.html#a2311f035a807c2c3377f8ccea8cb246e", null ],
     [ "ck_f16_resolve_ggml_build_forward_expand", "gemm__kernels__f16_8c.html#a9f52b13af5bcce83f3fa398a563b444e", null ],
     [ "ck_f16_resolve_ggml_cpu_init", "gemm__kernels__f16_8c.html#a9949dfeff8c086bd3a3d2b37c8f35ca8", null ],

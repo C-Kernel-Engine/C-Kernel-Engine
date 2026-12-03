@@ -213,6 +213,20 @@ make profile-v8-prefill-perf-stat</code></pre>
     The next step is a true token-tile/output-tile microkernel.
   </p>
 
+  <h2>Gemma 3 Sliding Attention Value Window</h2>
+  <p>
+    The regular sliding provider preserves the existing score and softmax reductions. Value
+    accumulation skips fully masked vector groups and retains the original lane assignment.
+    Decode scans the omitted values to verify their FP16 conversion stays finite before skipping
+    their transpose. The full path covers nonfinite values, FP16 overflow, and debug captures.
+  </p>
+  <p>
+    The paired P3 Gemma 3 270M Q4_K_M trial at 8,192 tokens moved from 52.87 to 21.18 seconds
+    in prefill and from 157.23 to 60.85 ms per decode token. Q5_K_M and the tested Unsloth
+    UD-Q4_K_XL artifact also improved. Each replay matched its original CKE full logits and
+    live state through 32 continuation tokens.
+  </p>
+
   <h2>Exact Qwen Recurrent Q/K Normalization Parallelism</h2>
   <p>
     The Qwen3.5 recurrent Q/K L2 provider now partitions complete

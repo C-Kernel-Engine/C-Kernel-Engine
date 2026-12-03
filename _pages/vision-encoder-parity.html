@@ -21,7 +21,20 @@ permalink: /vision-encoder-parity/
     corpus gates are intentionally paused until that defect is fixed.
   </div>
 
-  <h2>Evidence, Not A Single Parity Label</h2>
+  <h2>Gemma 4 Clipped FP16 Projections on P3</h2>
+<p>
+  The clipped FP16 projection provider uses the CKE thread pool for independent image token rows.
+  It preserves the clamp, FP16 input rounding, and accumulation order in each output dot product.
+  The 576 by 288 receipt encode took about 51.16 seconds before and 7.49 seconds with eight workers.
+  The complete 180-row visual prefix matched the CKE baseline byte-for-byte.
+</p>
+<p>
+  The pinned llama.cpp image encoder took a median 0.97 seconds on the same input and CPU mask.
+  The prefix RMSE across runtimes was 0.000464. These comparisons time image encoding separately
+  from image preparation and subsequent text decode.
+</p>
+
+<h2>Evidence, Not A Single Parity Label</h2>
   <p>Qwen3-VL parity has several independent levels. Passing one does not imply the next.</p>
   <table>
     <thead>

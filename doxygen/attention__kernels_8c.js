@@ -125,7 +125,7 @@ var attention__kernels_8c =
     [ "ck_attention_ggml_out_graph_enabled", "attention__kernels_8c.html#a71b4d099ec4e086c7ccc07ca6aeb7094", null ],
     [ "ck_attention_gqa_team_barrier_wait", "attention__kernels_8c.html#aab4695a6a8b32d8a00d34d109f27f7ee", null ],
     [ "ck_attention_llama_regular_impl", "attention__kernels_8c.html#a27b2bbd66f09cb12d3c8439d756d3c69", null ],
-    [ "ck_attention_llama_regular_query", "attention__kernels_8c.html#a88c2b1d1f6301c14a47b6e45e8f29842", null ],
+    [ "ck_attention_llama_regular_query", "attention__kernels_8c.html#af9f8a15766e228d0ba54b453a51ae62d", null ],
     [ "ck_attention_mad_f16_llama", "attention__kernels_8c.html#a47b0cd1cc3f7bc891ed250832ace3224", null ],
     [ "ck_attention_matmul_f32_accum", "attention__kernels_8c.html#a7051b09da26a2637e59026cd1c5533db", null ],
     [ "ck_attention_muse_eager_bf16_storage_impl", "attention__kernels_8c.html#a764cfe980d64c4944307136dac37f144", null ],
