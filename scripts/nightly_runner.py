@@ -946,7 +946,7 @@ TEST_SUITES = {
     ),
     "cosmos_camera_policy_replay": TestSuite(
         "Generated Cosmos Camera and Text Policy Replay", "inference",
-        ROOT / "tests" / "test_v8_cosmos_camera_policy_step.py", pytest=True,
+        ROOT / "tests" / "test_v8_cosmos_camera_policy_step.py", timeout_sec=3600, pytest=True,
     ),
     "cosmos_camera_observation": TestSuite(
         "Generated Cosmos Camera Observation Rows", "inference",

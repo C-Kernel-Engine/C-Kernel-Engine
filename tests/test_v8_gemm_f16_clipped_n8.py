@@ -70,7 +70,7 @@ static int run_case(int M, int N, int K, int use_bias, int use_clamp) {
 int main(void) {
     const int shapes[][3] = {
         {1, 1, 1}, {2, 7, 9}, {3, 8, 16}, {4, 9, 17},
-        {13, 31, 63}, {17, 65, 128}, {8, 96, 256}
+        {13, 31, 63}, {17, 65, 128}, {8, 96, 256}, {33, 257, 256}
     };
     for (size_t s = 0; s < sizeof(shapes) / sizeof(shapes[0]); ++s) {
         for (int bias = 0; bias < 2; ++bias) {
@@ -91,7 +91,7 @@ class ClippedF16N8Tests(unittest.TestCase):
             source = Path(tmp) / "fixture.c"
             source.write_text(SOURCE, encoding="ascii")
             builds = [
-                ("scalar", [], (1,)),
+                ("scalar", [], (1, 4)),
                 ("openmp", ["-fopenmp"], (1, 2, 8)),
             ]
             cpuinfo = Path("/proc/cpuinfo")
@@ -104,15 +104,19 @@ class ClippedF16N8Tests(unittest.TestCase):
                 subprocess.run(
                     ["cc", "-std=c11", "-O3", *flags, "-ffunction-sections",
                      "-fdata-sections", "-I", str(ROOT / "include"),
-                     str(ROOT / "src/kernels/gemm_kernels_f16.c"), str(source),
-                     "-Wl,--gc-sections", "-ldl", "-lm", "-o", str(executable)],
+                     str(ROOT / "src/kernels/gemm_kernels_f16.c"),
+                     str(ROOT / "src/ck_threadpool.c"),
+                     str(ROOT / "src/ckernel_strict.c"), str(source),
+                     "-Wl,--gc-sections", "-pthread", "-ldl", "-lm", "-o", str(executable)],
                     check=True, capture_output=True, text=True,
                 )
                 for threads in thread_counts:
                     with self.subTest(build=name, threads=threads):
                         subprocess.run(
                             [str(executable)], check=True, capture_output=True, text=True,
-                            env={**os.environ, "OMP_NUM_THREADS": str(threads)},
+                            env={**os.environ, "OMP_NUM_THREADS": str(threads),
+                                 "CK_NUM_THREADS": str(threads),
+                                 "CK_THREADPOOL_THREADS": str(threads)},
                         )
 
     def test_map_owned_generated_call_contract(self) -> None:
