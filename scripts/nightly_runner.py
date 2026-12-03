@@ -1540,6 +1540,10 @@ TEST_SUITES = {
         "INTELLECT-3 Generated Router", "inference",
         ROOT / "tests" / "test_v8_intellect3_router.py", pytest=True, timeout_sec=180,
     ),
+    "mixed_packed_expert": TestSuite(
+        "Generated Q3_K and Q5_1 Expert Projections", "inference",
+        ROOT / "tests" / "test_v8_q3_k_projection.py", pytest=True, timeout_sec=180,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",
