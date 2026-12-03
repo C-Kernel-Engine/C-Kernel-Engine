@@ -20,12 +20,12 @@ jobs:
       - name: Install contract test dependencies
         run: python -m pip install numpy pytest safetensors 'jsonschema>=4.18'
       - name: Verify generated registry, dispatch policy and training ledger
-        run: make PYTHON=python v8-kernel-registry-freshness v8-training-capability-ledger-check
+        run: make PYTHON=python v8-provider-generated
       - name: Verify model execution ownership
-        run: python version/v8/scripts/report_model_host_ownership_v8.py --check
+        run: make PYTHON=python v8-provider-ownership
       - name: Check ABI inventory and compiler provider selection
-        run: python -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
+        run: make PYTHON=python v8-provider-selection
       - name: Check checkpoint shard ownership and tied weight reuse
-        run: python -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
+        run: make PYTHON=python v8-provider-shards
       - name: Check GGUF source spans, circuit declarations and X-Ray bundle integrity
-        run: python -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
+        run: make PYTHON=python v8-provider-circuits
