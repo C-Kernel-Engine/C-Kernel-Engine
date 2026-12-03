@@ -44,7 +44,7 @@ static CK_ATTENTION_BF16_AVX2 void attention_scores4_bf16_avx2(
 /* Lanes own output channels, not tokens. Each sum retains the original key order. */
 static CK_ATTENTION_BF16_AVX2 int attention_values_bf16_avx2(
     const uint16_t *value, size_t stride, const int32_t *ranges, const float *scores,
-    size_t channels, float *out)
+    size_t channels, double denominator, float *out)
 {
     for (size_t d = 0; d < channels; d += 16) {
         __m256d a = _mm256_setzero_pd(), b = a, c = a, e = a;
@@ -53,7 +53,7 @@ static CK_ATTENTION_BF16_AVX2 int attention_values_bf16_avx2(
                 const __m256i v = _mm256_loadu_si256((const __m256i *)(value+j*stride+d));
                 const __m128i lo = _mm256_castsi256_si128(v), hi = _mm256_extracti128_si256(v,1);
                 const __m256d p = _mm256_set1_pd(scores[j]);
-                // Finite BF16 products are exact in FP64, so fusion does not change rounding.
+                // Finite FP32 times BF16 products are exact in FP64.
                 a = _mm256_fmadd_pd(p,value_bf16x4(lo),a);
                 b = _mm256_fmadd_pd(p,value_bf16x4(_mm_srli_si128(lo,8)),b);
                 c = _mm256_fmadd_pd(p,value_bf16x4(hi),c);
@@ -66,7 +66,7 @@ static CK_ATTENTION_BF16_AVX2 int attention_values_bf16_avx2(
         _mm256_storeu_pd(sums+8,c);
         _mm256_storeu_pd(sums+12,e);
         for (size_t i = 0; i < 16; ++i) {
-            const float v = bf16_to_float(float_to_bf16((float)sums[i]));
+            const float v = bf16_to_float(float_to_bf16((float)(sums[i] / denominator)));
             if (!isfinite(v)) return 0;
             out[d+i] = v;
         }
@@ -197,7 +197,7 @@ static int attention_ranges_checked(
     float *scores = scratch;
     float *staged = scratch + memory_tokens;
 #ifdef CK_ATTENTION_BF16_AVX2
-    const int vector_bf16 = round_intermediates && head_dim >= 16 &&
+    const int vector_bf16 = bf16 && head_dim >= 16 &&
         __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
 #endif
     for (size_t t = 0; t < query_tokens; ++t) {
@@ -266,7 +266,8 @@ static int attention_ranges_checked(
             if (vector_bf16) {
                 d = head_dim / 16 * 16;
                 if (!attention_values_bf16_avx2((const uint16_t *)value+head_offset, kw, r, scores,
-                                                d, staged+query_head)) return -1;
+                                                d, round_intermediates ? 1.0 : denom,
+                                                staged+query_head)) return -1;
             }
 #endif
             for (; d < head_dim; ++d) {

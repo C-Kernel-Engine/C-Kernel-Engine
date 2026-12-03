@@ -19132,7 +19132,7 @@
         "X"
       ],
       "constraints": {
-        "notes": "Batch one. Each query selects up to two ordered nonoverlapping half-open key ranges. Q heads must be a multiple of KV heads. Visible keys reduce in ascending order. Output unchanged on rejection."
+        "notes": "Batch one. Each query selects up to two ordered nonoverlapping half-open key ranges. Q heads must be a multiple of KV heads. Visible keys reduce in ascending order with identical scalar and AVX2/FMA results. Output unchanged on rejection."
       },
       "impl": {
         "function": "ck_attention_ranges_checked_bf16_math",
@@ -19156,7 +19156,7 @@
           "function": "ck_attention_ranges_checked_bf16_math",
           "explicit_selector": true,
           "implementation": {
-            "isa_dispatch": "scalar",
+            "isa_dispatch": "runtime",
             "threading": {
               "runtime": "serial",
               "work_partition": [
