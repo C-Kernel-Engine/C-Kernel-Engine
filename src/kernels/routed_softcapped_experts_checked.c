@@ -279,7 +279,7 @@ struct routed_work {
     const float *hidden, *route_weights;
     const int32_t *ids, *slots;
     float *row_work, *staged_experts, *staged_output;
-    const unsigned char *packed_rows;
+    unsigned char *packed_rows;
     const struct expert_pair_job *jobs;
     const ck_threadpool_t *pool;
     size_t packed_row_bytes;
@@ -297,6 +297,39 @@ static int pack_hidden(const struct routed_projection *p, const float *input, un
     if (!packed) return 0;
     if (p->packed_q4) return p->packed_q4->pack(input, packed, p->width);
     return ck_pack_q8_activation_rne(input, packed, p->width);
+}
+
+static void pack_grouped_rows(size_t begin, size_t end, void *data)
+{
+    struct routed_work *work = data;
+    const struct routed_projection *p = work->projection;
+    for (size_t row = begin; row < end; ++row) {
+        if (pack_hidden(p, work->hidden + row * p->width,
+                        work->packed_rows + row * work->packed_row_bytes)) {
+            atomic_store_explicit(&work->failed, 1, memory_order_relaxed);
+            return;
+        }
+    }
+}
+
+static void mix_grouped_rows(size_t begin, size_t end, void *data)
+{
+    struct routed_work *work = data;
+    const size_t width = work->projection->width;
+    for (size_t row = begin; row < end; ++row) {
+        size_t ordered_slots[1024];
+        const size_t first = row * work->top_k;
+        order_slots(work->ids + first, work->experts, work->top_k, ordered_slots);
+        for (size_t index = 0; index < work->top_k; ++index) {
+            const size_t route = first + ordered_slots[index];
+            if (combine_expert(work->staged_experts + route * width,
+                               work->staged_output + row * width, width,
+                               work->route_weights[route], index, 0)) {
+                atomic_store_explicit(&work->failed, 1, memory_order_relaxed);
+                return;
+            }
+        }
+    }
 }
 
 static void project_routes(size_t begin, size_t end, void *data)
@@ -538,15 +571,13 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
         .projection = &projection, .hidden = hidden, .route_weights = route_weights,
         .ids = ids, .slots = expert_slots, .row_work = row_work,
         .staged_experts = staged_experts, .staged_output = staged_output,
-        .packed_rows = (const unsigned char *)packed_rows, .packed_row_bytes = packed_row_bytes,
+        .packed_rows = (unsigned char *)packed_rows, .packed_row_bytes = packed_row_bytes,
         .row_scratch = row_scratch, .scratch_rows = scratch_rows, .rows = rows, .experts = experts, .top_k = top_k,
     };
     atomic_init(&task.failed, 0);
     if (grouped) {
-        unsigned char *packs = (unsigned char *)packed_rows;
-        for (size_t row = 0; row < rows; ++row) {
-            if (pack_hidden(&projection, hidden + row * hidden_dim, packs + row * packed_row_bytes)) return -3;
-        }
+        ck_checked_parallel_for(rows, 8, pack_grouped_rows, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
         if (dispatch_pairs) {
             struct expert_pair_job *jobs = (struct expert_pair_job *)jobs_buffer;
             const size_t count = collect_expert_pair_jobs(&task, jobs);
@@ -557,15 +588,8 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
             ck_checked_parallel_for(experts, 1, project_grouped_experts, &task);
         }
         if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
-        for (size_t row = 0; row < rows; ++row) {
-            size_t ordered_slots[1024];
-            order_slots(ids + row * top_k, experts, top_k, ordered_slots);
-            for (size_t index = 0; index < top_k; ++index) {
-                const size_t route = row * top_k + ordered_slots[index];
-                if (combine_expert(staged_experts + route * hidden_dim, staged_output + row * hidden_dim,
-                                   hidden_dim, route_weights[route], index, 0)) return -3;
-            }
-        }
+        ck_checked_parallel_for(rows, 8, mix_grouped_rows, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
     } else if (route_scratch) {
         unsigned char *packed_hidden = hidden_workspace(&projection, row_work);
         if (pack_hidden(&projection, hidden, packed_hidden)) return -3;
