@@ -1,0 +1,77 @@
+{
+  "model": "allenai/DR-Tulu2-4B",
+  "revision": "bde87918a2252548660c1ed7cdb46bc87fc341d9",
+  "circuit": "qwen35",
+  "decoder_storage": "bf16",
+  "runtime_context": 512,
+  "architecture_changes": [],
+  "platform": {
+    "host": "Ryzen",
+    "threads": 4,
+    "onednn": "3.7.1 OpenMP at 8d263e693366ef8db40acc569cc7d8edf644556d",
+    "other_math_dependencies": "Standalone MKL 2024.2.0 and SLEEF 3.7.0 also reproduced both short-prompt native logit arrays bit for bit"
+  },
+  "numeric": {
+    "oracle": "pinned publisher checkpoint through CPU PyTorch Transformers SDPA",
+    "status": "PASS",
+    "max_logit_error_bound": 0.5,
+    "minimum_logit_cosine_bound": 0.9995,
+    "prompts": [
+      {
+        "name": "plain",
+        "prompt_tokens": 27,
+        "logit_rows": 3,
+        "max_abs": 0.15625,
+        "minimum_cosine": 0.99987304,
+        "argmax_ids_match": true
+      },
+      {
+        "name": "tool_result",
+        "prompt_tokens": 348,
+        "logit_rows": 12,
+        "max_abs": 0.375,
+        "minimum_cosine": 0.99987644,
+        "argmax_ids_match": true
+      }
+    ],
+    "native_prompt_ids_match": true,
+    "plain_prompt_replay_is_bitwise_equal": true
+  },
+  "serving": {
+    "endpoint": "/v1/chat/completions",
+    "template": "publisher Jinja",
+    "stream_plain_response": "42",
+    "repeat_plain_response": "42",
+    "generated_tool": {
+      "name": "search",
+      "query": "Lake Merin maximum depth"
+    },
+    "tool_data": "deterministic local fixture supplied by the test client",
+    "final_answer": "Lake Merin's maximum depth is 163 meters.",
+    "tool_request_seconds": 16.11,
+    "answer_request_seconds": 10.84,
+    "termination": "Qwen publisher profile consumes <|im_end|> even when checkpoint EOS is 248044"
+  },
+  "scope": "BF16 CPU text at compiled 512 and 4096 token capacities, up to 823 tested prompt tokens, and a bounded offline tool exchange. Multimodal inference and longer research workloads were not tested.",
+  "extended_text": {
+    "compiled_context": 4096,
+    "prompt_tokens": 823,
+    "selected_ids": [
+      22,
+      18,
+      16,
+      248046
+    ],
+    "reference_answer": "731",
+    "native_tokenization_matches": true,
+    "native_argmax_matches": true,
+    "prefill_1024_rows_max_logit_abs_error": 0.2421875,
+    "prefill_1024_rows_min_logit_cosine": 0.99984306,
+    "sample_prefill_seconds": {
+      "512_row_plan_falls_back_to_decode": 227.8442339,
+      "1024_row_plan_stays_batched": 17.3527009,
+      "cpu_pytorch": 10.4852448
+    },
+    "timing_scope": "Single diagnostic samples on the same Ryzen host with four threads. Different concurrent load and no matched repeat campaign."
+  }
+}
