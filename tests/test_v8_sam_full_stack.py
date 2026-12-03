@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from tests.test_v8_sam_connected_attention import bits, fp32, pytorch_full_block
+from version.v8.scripts.unlimited_ocr_weights_v8 import block_weights, neck_native, neck_weights
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.sam_attention_circuit_v8 import (
     prepare_sam_base_rgb,
@@ -41,32 +42,6 @@ def pinned_sam_tensors(root):
         return np.array(raw[start//2:end//2], dtype=np.uint16).reshape(entry["shape"])
 
     return tensor
-
-
-def block_weights(tensor, index):
-    root = f"blocks.{index}."
-    return {
-        key: tensor(root + value) for key, value in {
-            "qkv.weight": "attn.qkv.weight", "qkv.bias": "attn.qkv.bias",
-            "proj.weight": "attn.proj.weight", "proj.bias": "attn.proj.bias",
-            "rel.h": "attn.rel_pos_h", "rel.w": "attn.rel_pos_w",
-            "norm1.weight": "norm1.weight", "norm1.bias": "norm1.bias",
-            "norm2.weight": "norm2.weight", "norm2.bias": "norm2.bias",
-            "mlp_up.weight": "mlp.lin1.weight", "mlp_up.bias": "mlp.lin1.bias",
-            "mlp_down.weight": "mlp.lin2.weight", "mlp_down.bias": "mlp.lin2.bias",
-        }.items()
-    }
-
-
-def neck_weights(tensor):
-    return {name: tensor(name) for name in ("neck.0.weight", "neck.1.weight", "neck.1.bias",
-                                           "neck.2.weight", "neck.3.weight", "neck.3.bias",
-                                           "net_2.weight", "net_3.weight")}
-
-
-def neck_native(weights):
-    return {name: value.reshape(value.shape[0],-1) if value.ndim == 4 else value
-            for name, value in weights.items()}
 
 
 def pytorch_neck(torch, hidden, weights):
