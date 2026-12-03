@@ -1834,6 +1834,10 @@ def _hydrate_manifest_template(manifest: Dict[str, Any]) -> Dict[str, Any]:
         elif isinstance(resolved_bridge.get("prefill_schedule"), dict):
             resolve_prefill_transforms(resolved_bridge["prefill_schedule"])
         hydrated_config["multimodal_bridge_contract"] = resolved_bridge
+    if "positioned_feature_prefill" in hydrated_contract:
+        hydrated_config["positioned_feature_prefill"] = copy.deepcopy(
+            hydrated_contract["positioned_feature_prefill"]
+        )
     manifest["config"] = hydrated_config
     return manifest
 
@@ -19007,6 +19011,11 @@ def generate_ir_lower_3(lowered_ir: Dict, mode: str) -> Dict:
 
     from plan_terminal_rows_v8 import plan_terminal_prefill_rows
     plan_terminal_prefill_rows(lowered_call, _contract_selector_matches)
+    if mode == "prefill" and "positioned_feature_prefill" in config:
+        from positioned_feature_prefill_v8 import bind_positioned_rotary
+        bind_positioned_rotary(
+            lowered_call, config["positioned_feature_prefill"], load_kernel_registry()
+        )
     return lowered_call
 
 

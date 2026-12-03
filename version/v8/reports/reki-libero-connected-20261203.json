@@ -1,0 +1,46 @@
+{
+  "model": "kyutai/reki-2b-libero",
+  "source_base": "afadd2c5e",
+  "reference": {
+    "code_revision": "62c9aa5b66ce2353d017148cb53a98cd63298296",
+    "runtime": "CPU PyTorch and Transformers",
+    "weight_sha256": "255eae607b3e6d79ac16b03f73a5cb0c642547e08a32011afb417c5349915179"
+  },
+  "observation": {
+    "dataset": "HuggingFaceVLA/libero",
+    "revision": "86958911c0f959db2bbbdb107eb3e17c5f9c798e",
+    "episode": 0,
+    "frame": 0,
+    "cameras": 2,
+    "positions": 182,
+    "packet_sha256": "43754e3947b043cb91ac11047d9174d7d5a6c9277d9ed5866b9e44ed1259d2a7"
+  },
+  "native_components": [
+    "generated image encoder, twice on the recorded preprocessed camera tensors",
+    "generated Qwen3.5 decoder, with two visual spans and explicit four-axis RoPE input",
+    "generated REKI state, time and cached Euler action graph"
+  ],
+  "position_provider": "mrope_qk_text_imrope_positions_bf16_pytorch_storage",
+  "runtime_math_dependencies": ["SLEEF and MKL symbols from the local libtorch_cpu.so"],
+  "acceptance": {
+    "status": "PASS",
+    "action_rows": 10,
+    "valid_action_channels": 7,
+    "absolute_error_limit": 0.01,
+    "max_abs_per_step": [0.0008457750, 0.0016628355, 0.0025607049, 0.0035797656, 0.0045452416, 0.0052727014, 0.0064720958, 0.0074235648, 0.0092559308, 0.0096618980],
+    "reject_undersized_positions_without_writing_output": true,
+    "swapped_camera_rows_change_decoder_output": true,
+    "repeat_original_camera_order_is_bitwise_equal": true
+  },
+  "boundary": "The test harness provides publisher-preprocessed image tensors, token IDs, position IDs, rotary tables, normalized state and seeded initial latent. Every vision, text and action network op runs as generated native C. Raw image/text preprocessing, native policy packaging and publisher CUDA parity are outside this replay.",
+  "runtime": {
+    "host": "Ryzen",
+    "threads": 4,
+    "vision_load_and_compute_seconds": 7.9498749,
+    "decoder_prefill_seconds": [1.5783800, 1.6490893],
+    "native_action_median_seconds": 0.5072802,
+    "cpu_oracle_action_median_seconds": 0.1970588,
+    "timings_are_diagnostic": true,
+    "matched_full_policy_latency": "NOT_TESTED"
+  }
+}
