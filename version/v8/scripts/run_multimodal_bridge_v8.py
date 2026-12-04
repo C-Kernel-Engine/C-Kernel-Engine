@@ -2396,20 +2396,17 @@ def _compile_generated_model(
     source_size = int(c_path.stat().st_size)
     if runtime_dependencies is None:
         compiler_argv = _engine_compiler_argv()
-        openmp = "-fopenmp"
     else:
         inputs = _json_read(dependency_dir / ".ck_runtime_bundle.json")["inputs"]
         compiler_argv = [inputs["compiler"]["path"]]
-        openmp = inputs["openmp_flag"]
     compiler = _engine_compiler_descriptor(argv=compiler_argv)
     build_fingerprint = {
-        "version": 4,
+        "version": 5,
         "source_path": str(c_path.resolve()),
         "source_sha256": source_hash,
         "source_size": source_size,
         "profile": bool(profile),
         "compiler": compiler,
-        "openmp_flag": openmp,
         "runtime_dependency": {
             "name": "libckernel_engine.so",
             "sha256": engine_hash,
@@ -2429,7 +2426,6 @@ def _compile_generated_model(
         "-shared",
         "-fPIC",
         "-O3",
-        openmp,
         *( ["-DCK_PROFILE=1"] if profile else [] ),
         "-Iinclude",
         "-Iversion/v8/src",

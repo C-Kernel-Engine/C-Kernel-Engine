@@ -196,7 +196,7 @@ def test_generated_encoder_links_packaged_decoder_dependencies(tmp_path, monkeyp
     for name in ("libckernel_engine.so", "libckernel_tokenizer.so"):
         (decoder / name).write_bytes(name.encode())
     (decoder / ".ck_runtime_bundle.json").write_text(json.dumps({
-        "inputs": {"compiler": {"path": sys.executable}, "openmp_flag": "-fopenmp"},
+        "inputs": {"compiler": {"path": sys.executable}},
     }))
     vision = tmp_path / "vision"
     vision.mkdir()
