@@ -646,6 +646,49 @@ rm /srv/cke/nightly-state/PAUSE</pre>
     </p>
 </div>
 
+<h2 id="capra-navigation-replay">Capra-v3 BF16 Navigation Replay</h2>
+
+<div class="card card-blue">
+    <p>
+        Capra uses the ordinary Qwen3-VL decoder and vision circuits. The builder
+        stages the checkpoint and exports a native tokenizer from the publisher
+        vocabulary and merges when needed. The replay prepares one 512 × 512 image,
+        runs the generated encoder and decoder, and returns an action in the
+        publisher's 720 × 640 sensor coordinates.
+    </p>
+    <p>
+        Use <a href="https://huggingface.co/anchiehc/capra-v3-4b-n8/tree/472df135f73b8e8d29ac494a1fd7ba4b7bbcb083">the pinned Capra checkpoint</a>
+        and a frame from <a href="https://huggingface.co/datasets/anonymousxxd/VLAN/tree/3d33a1a299402e8b2042b93d2ca48284a194a95d">the pinned VLAN sample archive</a>.
+        The asset-backed test expects <code>samples/0116/03/KeyFrames/00092.png</code>.
+        The Ryzen run used CPU PyTorch 2.13, Transformers 5.15.1, four threads, and
+        the native oneDNN build described in
+        <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-v3-navigation-20261203.json">the retained comparison</a>.
+    </p>
+    <div class="cmd-block">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>python version/v8/scripts/build_capra_navigation_v8.py \
+  --checkpoint "$CAPRA_CHECKPOINT" --frame "$CAPRA_FRAME" --output "$CAPRA_BUNDLE"
+python version/v8/scripts/certify_capra_navigation_v8.py \
+  --checkpoint "$CAPRA_BUNDLE/checkpoint" --encoder "$CAPRA_BUNDLE/vision" \
+  --decoder "$CAPRA_BUNDLE/decoder" --frame "$CAPRA_FRAME" \
+  --goal "the open path ahead" --output capra-replay.json</pre>
+    </div>
+    <p>
+        Add <code>--native-only</code> to use the compiled weights without loading
+        Transformers model weights. Both modes use the publisher processor for
+        prompt and image preparation. For the nightly replay, point
+        <code>CK_CAPRA_CHECKPOINT</code>, <code>CK_CAPRA_ENCODER</code>,
+        <code>CK_CAPRA_DECODER</code>, and <code>CK_CAPRA_FRAME</code> at the staged
+        checkpoint, compiled bundles, and pinned frame. Asset-free nightly runs
+        the output parsing tests and skips the pinned replay.
+    </p>
+    <p class="v8-note">
+        The replay certifies single-frame BF16 waypoint predictions. Stop and turn
+        strings have parser coverage. Frame history, physical control, and
+        closed-loop navigation accuracy require separate acceptance runs.
+    </p>
+</div>
+
 <h2 id="shared-vision-certification">Shared Vision Certification</h2>
 
 <div class="card card-blue">
