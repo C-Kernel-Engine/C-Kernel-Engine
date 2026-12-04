@@ -1,5 +1,7 @@
 var NAVTREEINDEX20 =
 {
+"murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4":[2,0,1,3,2,1],
+"murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e":[2,0,1,3,2,0],
 "murmurhash3_8c_source.html":[2,0,1,3,2],
 "murmurhash3_8h.html":[2,0,0,1,2],
 "murmurhash3_8h.html#a194d2225ffa04b60cde649beaf1a85e6":[2,0,0,1,2,4],
@@ -247,7 +249,5 @@ var NAVTREEINDEX20 =
 "recurrent__qk__norm__kernels_8c.html#ae182c505e61bbb6f2020f85ace607561":[2,0,1,1,172,5],
 "recurrent__qk__norm__kernels_8c.html#ae9fc56aa223b683c2ca687df124458e8":[2,0,1,1,172,0],
 "recurrent__qk__norm__kernels_8c.html#aed1cf9fdbfe14ac17ad5060c8805b386":[2,0,1,1,172,4],
-"recurrent__qk__norm__kernels_8c_source.html":[2,0,1,1,172],
-"recurrent__split__kernels_8c.html":[2,0,1,1,173],
-"recurrent__split__kernels_8c.html#a147c4ce1106e978ae62cdc54eff7002d":[2,0,1,1,173,0]
+"recurrent__qk__norm__kernels_8c_source.html":[2,0,1,1,172]
 };

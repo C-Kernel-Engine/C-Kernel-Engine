@@ -1,5 +1,7 @@
 var NAVTREEINDEX22 =
 {
+"routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5":[2,0,1,1,188,64],
+"routed__softcapped__experts__checked_8c.html#a341acfacf16dbf3ebd58b3b00076ca71":[2,0,1,1,188,63],
 "routed__softcapped__experts__checked_8c.html#a37bc165b431bb8b431fc6801ea12543f":[2,0,1,1,188,38],
 "routed__softcapped__experts__checked_8c.html#a385709f8714c5b10e70c65b3677e0876":[2,0,1,1,188,19],
 "routed__softcapped__experts__checked_8c.html#a446c7af36b93aac71bac4cdacb70b241":[2,0,1,1,188,4],
@@ -247,7 +249,5 @@ var NAVTREEINDEX22 =
 "structCKBufferSpec.html#a557043a61f56575dfa44c4f13b31cddb":[1,0,40,4],
 "structCKBufferSpec.html#a81f2619d250bfb5c7401070c0345353a":[1,0,40,6],
 "structCKBufferSpec.html#a92c6aec4e6937bbec34f20ddc341b14c":[1,0,40,3],
-"structCKBufferSpec.html#ae34b00c892e6e3ffd7928a0a31924b59":[1,0,40,7],
-"structCKBumpHeaderV5.html":[1,0,41],
-"structCKBumpHeaderV5.html#a058e1844933d1781580b4693be8be8bc":[1,0,41,11]
+"structCKBufferSpec.html#ae34b00c892e6e3ffd7928a0a31924b59":[1,0,40,7]
 };
