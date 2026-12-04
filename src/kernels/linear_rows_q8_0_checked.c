@@ -36,6 +36,72 @@ static void q8_projection_dot(size_t begin, size_t end, void *opaque)
     }
 }
 
+#ifdef CK_Q8_X86_SIMD
+enum { Q8_TOKEN_TILE = 4 };
+
+static inline __attribute__((target("avx2,fma,f16c"))) __m256
+q8_accumulate_token_block(const unsigned char *input, __m256i codes, __m256i magnitude,
+                          float weight_scale, __m256 sum)
+{
+    const __m256i values = _mm256_loadu_si256((const __m256i *)(input + 2));
+    const __m256i pairs = _mm256_maddubs_epi16(magnitude, _mm256_sign_epi8(values, codes));
+    const __m256 dot = _mm256_cvtepi32_ps(_mm256_madd_epi16(pairs, _mm256_set1_epi16(1)));
+    const __m256 scale = _mm256_set1_ps(weight_scale * _cvtsh_ss(ck_q8_x86_scale_bits(input)));
+    return _mm256_fmadd_ps(scale, dot, sum);
+}
+
+/* Keep four independent accumulators in registers and follow the existing
+ * block order for each one. Each weight block is loaded and decoded once. */
+static __attribute__((target("avx2,fma,f16c"))) int
+q8_projection_token_tile(const struct q8_projection *task, size_t row, size_t channel)
+{
+    const unsigned char *weight = task->weights + channel * task->row_bytes;
+    const unsigned char *input0 = task->packed + row * task->row_bytes;
+    const unsigned char *input1 = input0 + task->row_bytes;
+    const unsigned char *input2 = input1 + task->row_bytes;
+    const unsigned char *input3 = input2 + task->row_bytes;
+    __m256 sum0 = _mm256_setzero_ps(), sum1 = _mm256_setzero_ps();
+    __m256 sum2 = _mm256_setzero_ps(), sum3 = _mm256_setzero_ps();
+    for (size_t block = 0; block < task->row_bytes; block += sizeof(block_q8_0)) {
+        const __m256i codes = _mm256_loadu_si256((const __m256i *)(weight + block + 2));
+        const __m256i magnitude = _mm256_abs_epi8(codes);
+        const float scale = _cvtsh_ss(ck_q8_x86_scale_bits(weight + block));
+        sum0 = q8_accumulate_token_block(input0 + block, codes, magnitude, scale, sum0);
+        sum1 = q8_accumulate_token_block(input1 + block, codes, magnitude, scale, sum1);
+        sum2 = q8_accumulate_token_block(input2 + block, codes, magnitude, scale, sum2);
+        sum3 = q8_accumulate_token_block(input3 + block, codes, magnitude, scale, sum3);
+    }
+    const float dots[Q8_TOKEN_TILE] = {
+        ck_q8_activation_reduce(sum0), ck_q8_activation_reduce(sum1),
+        ck_q8_activation_reduce(sum2), ck_q8_activation_reduce(sum3),
+    };
+    for (size_t token = 0; token < Q8_TOKEN_TILE; ++token) {
+        if (!isfinite(dots[token])) return -3;
+        memcpy(task->staged + ((row + token) * task->channels + channel) * sizeof(float),
+               &dots[token], sizeof(float));
+    }
+    return 0;
+}
+
+static void q8_projection_tiles(size_t begin, size_t end, void *opaque)
+{
+    struct q8_projection *task = opaque;
+    while (begin < end) {
+        const size_t row = begin / task->channels * Q8_TOKEN_TILE;
+        const size_t channel = begin % task->channels;
+        const size_t remaining = task->channels - channel;
+        const size_t count = end - begin < remaining ? end - begin : remaining;
+        for (size_t c = 0; c < count; ++c) {
+            if (q8_projection_token_tile(task, row, channel + c)) {
+                atomic_store_explicit(&task->failed, 1, memory_order_relaxed);
+                return;
+            }
+        }
+        begin += count;
+    }
+}
+#endif
+
 static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
                                     const void *weight, size_t weight_bytes,
                                     float *output, size_t output_elements,
@@ -84,6 +150,13 @@ static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
             .width = width, .channels = channels, .row_bytes = row_bytes,
         };
         atomic_init(&task.failed, 0);
+#ifdef CK_Q8_X86_SIMD
+        /* Complete tiles keep the small and uneven calls on their existing path. */
+        if (rows >= 64 && rows % Q8_TOKEN_TILE == 0 && out >= 8192 && ck_q8_activation_has_f16c()) {
+            const size_t tiles = rows / Q8_TOKEN_TILE;
+            ck_checked_parallel_for(tiles * channels, 64, q8_projection_tiles, &task);
+        } else
+#endif
         if (out >= 8192) ck_checked_parallel_for(out, 128, q8_projection_dot, &task);
         else q8_projection_dot(0, out, &task);
         if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;

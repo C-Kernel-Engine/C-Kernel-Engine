@@ -310,26 +310,45 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
             self.assertEqual(project(result, len(large_scratch)), 0)
             self.assertEqual(bytes(expected), bytes(result))
 
-            # A work range crosses activation rows with an unaligned staging
-            # address and a final partial range.
-            rows, channels = 65, 129
-            input_rows = (ctypes.c_float * (rows * 32))(*[
-                activation[i % 32] * (-1 if (i // 32) % 2 else 1)
-                for i in range(rows * 32)
-            ])
-            expected_rows = (ctypes.c_float * (rows * channels))()
-            actual_rows = (ctypes.c_float * (rows * channels))()
-            work_rows = (ctypes.c_ubyte * (rows * 34 + rows * channels * 4))()
+            # Exercise multi-block dots and odd channels in both full
+            # token tiles and the fallback path with a final partial tile.
+            width, channels = 96, 129
+            rng = np.random.default_rng(205)
+            weights = np.empty((channels, width // 32, 34), dtype="u1")
+            scales = rng.uniform(.01, .1, weights.shape[:2]).astype("<f2")
+            weights[:, :, :2] = scales.view("u1").reshape(channels, width // 32, 2)
+            codes = rng.integers(-128, 128, (channels, width // 32, 32), dtype="i2")
+            weights[:, :, 2:] = codes.astype("i1").view("u1")
+            bank_rows = weights.ctypes.data_as(byte_p)
+            packed_row_bytes = width // 32 * 34
 
-            def project_rows(dst, capacity):
-                return probe(input_rows, len(input_rows), bank, channels * 34, dst, len(dst),
-                             rows, 32, channels, work_rows, capacity)
+            for rows in (64, 65):
+                with self.subTest(rows=rows):
+                    input_rows = rng.normal(0, .3, (rows, width)).astype("f4")
+                    expected_rows = (ctypes.c_float * (rows * channels))()
+                    actual_rows = (ctypes.c_float * (rows * channels))()
+                    work_rows = (ctypes.c_ubyte * (rows * packed_row_bytes + rows * channels * 4))()
+                    source = input_rows.ctypes.data_as(float_p)
 
-            loaded.reset_dispatches()
-            self.assertEqual(project_rows(expected_rows, 34), 0)
-            self.assertEqual(project_rows(actual_rows, len(work_rows)), 0)
-            self.assertEqual(loaded.dispatches(), 1)
-            self.assertEqual(bytes(expected_rows), bytes(actual_rows))
+                    def project_rows(dst, capacity):
+                        return probe(source, input_rows.size, bank_rows, weights.nbytes, dst, len(dst),
+                                     rows, width, channels, work_rows, capacity)
+
+                    loaded.reset_dispatches()
+                    self.assertEqual(project_rows(expected_rows, packed_row_bytes), 0)
+                    self.assertEqual(project_rows(actual_rows, len(work_rows)), 0)
+                    self.assertEqual(loaded.dispatches(), 1)
+                    self.assertEqual(bytes(expected_rows), bytes(actual_rows))
+                    scale = weights[-1, -1, :2].copy()
+                    weights[-1, -1, :2] = [0, 0x7c]
+                    ctypes.memset(actual_rows, 0x53, ctypes.sizeof(actual_rows))
+                    sentinel = bytes(actual_rows)
+                    self.assertNotEqual(project_rows(actual_rows, len(work_rows)), 0)
+                    self.assertEqual(bytes(actual_rows), sentinel)
+                    weights[-1, -1, :2] = scale
+                    self.assertEqual(project_rows(actual_rows, len(work_rows)), 0)
+                    self.assertEqual(bytes(expected_rows), bytes(actual_rows))
+
 
 
 if __name__ == "__main__":
