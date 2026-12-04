@@ -1552,6 +1552,10 @@ TEST_SUITES = {
         "INTELLECT-3 Generated Decoder Block and KV Continuation", "inference",
         ROOT / "tests" / "test_v8_intellect3_decoder_block.py", pytest=True, timeout_sec=180,
     ),
+    "intellect3_decoder_pair": TestSuite(
+        "INTELLECT-3 Generated Dense and Routed Blocks", "inference",
+        ROOT / "tests" / "test_v8_intellect3_decoder_pair.py", pytest=True, timeout_sec=180,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",
