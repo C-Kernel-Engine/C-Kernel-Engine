@@ -358,6 +358,12 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
                 raise ValueError("mixed packed weights require FP32 activations")
             weight = node["weight_refs"]["weight"]
             dtype = tensor_types[weight]
+            if dtype == GGML_TYPE_Q8_0:
+                # GGML pairs stored Q8_0 weights with Q8_0 activations, even
+                # when neighboring projections use K-block dot products.
+                _bind_q8_projection(node, q8_activations=True)
+                params["weight_storage"] = {"weight": names[dtype]}
+                continue
             if dtype not in (GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K):
                 raise ValueError(f"unsupported mixed projection dtype: {weight} ({dtype})")
             op = f"linear_rows_{names[dtype].lower()}_checked"
