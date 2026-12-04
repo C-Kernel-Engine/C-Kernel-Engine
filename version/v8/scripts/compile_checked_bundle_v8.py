@@ -224,11 +224,11 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
 
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
         GGUFError, GGML_TYPE_IQ4_NL, GGML_TYPE_Q3_K, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_1,
-        GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
+        GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
     packed_types = {"Q3_K": GGML_TYPE_Q3_K, "Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0,
-                    "Q5_1": GGML_TYPE_Q5_1, "Q6_K": GGML_TYPE_Q6_K,
+                    "Q5_1": GGML_TYPE_Q5_1, "Q5_K": GGML_TYPE_Q5_K, "Q6_K": GGML_TYPE_Q6_K,
                     "IQ4_NL": GGML_TYPE_IQ4_NL, "Q8_0": GGML_TYPE_Q8_0}
     if weights.keys() != declarations.keys():
         raise ValueError("weight declarations and payloads disagree")

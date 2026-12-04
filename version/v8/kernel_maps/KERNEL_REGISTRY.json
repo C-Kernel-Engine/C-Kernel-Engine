@@ -5,13 +5,13 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 694,
+      "total": 696,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
         "add_bf16_checked": 2,
         "add_rows_backward_train_f32": 1,
-        "add_rows_checked": 1,
+        "add_rows_checked": 2,
         "add_stream": 2,
         "affine_add_u8_checked": 1,
         "affine_dequantize_pc_u8_f32_checked": 1,
@@ -204,6 +204,7 @@
         "linear_rows_q4_k_checked": 1,
         "linear_rows_q4_k_q8_k_checked": 1,
         "linear_rows_q5_1_checked": 1,
+        "linear_rows_q5_k_checked": 1,
         "linear_rows_q6_k_checked": 1,
         "linear_rows_q6_k_q8_k_checked": 1,
         "linear_rows_q8_0_checked": 2,
@@ -1589,6 +1590,206 @@
       "notes": "BF16 addition with immutable right-hand tensor; shared checked implementation and single BF16 store.",
       "name": "add_weight_bf16_checked",
       "_source_file": "add_weight_bf16_checked.json"
+    },
+    {
+      "id": "add_weight_vector_checked_f32",
+      "op": "add_rows_checked",
+      "operation_interface": "add.flat.weight_rhs.checked.f32.v1",
+      "variant": "fp32_weight_rhs",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "add.rows.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "backward"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "left",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "right",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "add_rows_checked_f32",
+        "c_declaration": "int add_rows_checked_f32(const float *left, size_t left_elements, const float *right, size_t right_elements, float *output, size_t output_elements, size_t elements);",
+        "sources": [
+          "src/kernels/transformer_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": true,
+        "backward": true
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "left",
+            "source": "activation:left",
+            "cast": "const float*",
+            "ports": [
+              "input:left"
+            ]
+          },
+          {
+            "name": "left_elements",
+            "source": "runtime:left_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "right",
+            "source": "weight:right",
+            "cast": "const float*",
+            "ports": [
+              "weight:right"
+            ]
+          },
+          {
+            "name": "right_elements",
+            "source": "runtime:right_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect3_decoder_block.py"
+        ]
+      },
+      "notes": "Add one immutable FP32 weight vector to a flat activation of the same extent.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "left",
+            "elements": "left_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "right",
+            "elements": "right_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "training_contract": {
+        "differentiation": {
+          "schema": "cke.training.direct-vjp.v1",
+          "operation_interface": "add.rows.checked.fp32.v1",
+          "gradient_rule": "add_rows_checked_backward",
+          "saved_operands": {},
+          "constant_bindings": {}
+        },
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "left",
+            "rows": "elements",
+            "width": 1,
+            "elements": "left_elements",
+            "flatten": true
+          },
+          {
+            "pointer": "right",
+            "rows": "elements",
+            "width": 1,
+            "elements": "right_elements",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "rows": "elements",
+            "width": 1,
+            "elements": "output_elements",
+            "flatten": true
+          }
+        ]
+      },
+      "name": "add_weight_vector_checked_f32",
+      "_source_file": "add_weight_vector_checked_f32.json"
     },
     {
       "id": "affine_add_u8",
@@ -86667,6 +86868,189 @@
       "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
       "name": "linear_rows_q5_1_checked_f32",
       "_source_file": "linear_rows_q5_1_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_q5_k_checked_f32",
+      "op": "linear_rows_q5_k_checked",
+      "operation_interface": "linear.row_major.checked.q5_k_fp32_ordered.v1",
+      "variant": "q5_k",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "linear.row_major.checked.q5_k_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "q5_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "q5_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_q5_k_checked_f32",
+        "c_declaration": "int linear_rows_q5_k_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "q5_k"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect3_decoder_block.py"
+        ]
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_q5_k_checked_f32",
+      "_source_file": "linear_rows_q5_k_checked_f32.json"
     },
     {
       "id": "linear_rows_q6_k_checked_f32",

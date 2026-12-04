@@ -165,6 +165,14 @@
     "cache_tail_remains_untouched": true,
     "same_arena_reset_replays_bitwise": true
   },
+  "packed_attention_followup": {
+    "scope": "Same two rows, with checkpoint attention and expert weights kept packed throughout execution",
+    "attention_matrix_bytes": 50593792,
+    "expanded_attention_matrix_bytes": 436207616,
+    "block_output_max_abs_by_position": [1.19209290e-7, 1.49011612e-7],
+    "block_output_and_kv_equal_bitwise_to_expanded_with_same_separate_bias": true,
+    "performance": "NOT_TESTED"
+  },
   "reproduction": "CK_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 CK_INTELLECT3_BLOCK_SLICES=/path/to/slices CK_Q3_K_GGML_BASE=/path/to/libggml-base.so python -m pytest -q -s tests/test_v8_intellect3_decoder_block.py",
   "limitations": [
     "Checkpoint Q/K/V/out are expanded to FP32 outside execution for this diagnostic; routed and shared expert weights stay packed.",
