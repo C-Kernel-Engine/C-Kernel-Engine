@@ -1,5 +1,6 @@
 var NAVTREEINDEX25 =
 {
+"structCKMemPool.html#a4fa13f6e99896ec541cba40c99e70f9c":[1,0,69,0],
 "structCKMemPool.html#ac7919cceb17dccce7584f443a2f9eb4e":[1,0,69,1],
 "structCKMemPool.html#ac7e607885b7d68b849240ab7cd91ddac":[1,0,69,2],
 "structCKMemSpan.html":[1,0,70],
@@ -248,6 +249,5 @@ var NAVTREEINDEX25 =
 "structCKTokenizer.html#ad5b185154ee2ab0a381c7bf49918d836":[1,0,89,17],
 "structCKTokenizer.html#ad8067ae4221aff10afea445bcd64422a":[1,0,89,9],
 "structCKTokenizer.html#ada5e95a402ab1abb0295df8e1ecccc04":[1,0,89,31],
-"structCKTokenizer.html#ae31c798891c023a15b286fb5c6432fd1":[1,0,89,4],
-"structCKTokenizer.html#ae92078c4ca97a78a2fcce8d3193d4cd1":[1,0,89,10]
+"structCKTokenizer.html#ae31c798891c023a15b286fb5c6432fd1":[1,0,89,4]
 };

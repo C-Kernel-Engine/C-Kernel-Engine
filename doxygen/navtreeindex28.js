@@ -1,5 +1,6 @@
 var NAVTREEINDEX28 =
 {
+"structck__diffusion__session.html#a04a700cdeeb5608f055d1963c58485a8":[1,0,33,4],
 "structck__diffusion__session.html#a0628a4aed46962e1c29190a5a632e20b":[1,0,33,16],
 "structck__diffusion__session.html#a284874290953fac32d56d28e270dc726":[1,0,33,17],
 "structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21":[1,0,33,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX28 =
 "tokenizer_8h.html#a7b861b5a4ce2546abb39e12cedd14cb2":[2,0,0,1,3,6],
 "tokenizer_8h.html#a7cc51ec584feb41327c453e546740e7c":[2,0,0,1,3,28],
 "tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6":[2,0,0,1,3,44],
-"tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741":[2,0,0,1,3,40],
-"tokenizer_8h.html#a8a61458f294240972a499c24a5a47488":[2,0,0,1,3,8]
+"tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741":[2,0,0,1,3,40]
 };

@@ -1,5 +1,6 @@
 var NAVTREEINDEX22 =
 {
+"routed__softcapped__experts__checked_8c.html":[2,0,1,1,189],
 "routed__softcapped__experts__checked_8c.html#a0547204154e53081656d67f47bac9f52":[2,0,1,1,189,53],
 "routed__softcapped__experts__checked_8c.html#a0596a7029552c6390c8ec30dbba5d296":[2,0,1,1,189,36],
 "routed__softcapped__experts__checked_8c.html#a0a86a84605dd1a7c7214a11d3d32ac58":[2,0,1,1,189,60],
@@ -248,6 +249,5 @@ var NAVTREEINDEX22 =
 "structAffinityInfo.html#ad7c543698d7fa66a65b006a8e16e5368":[1,0,0,1],
 "structAffinityInfo.html#aed549054fb9376cc874f3d8d710d1e89":[1,0,0,5],
 "structCKAudioWavInfo.html":[1,0,39],
-"structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90":[1,0,39,5],
-"structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd":[1,0,39,6]
+"structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90":[1,0,39,5]
 };
