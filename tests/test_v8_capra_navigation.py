@@ -148,3 +148,127 @@ def test_pinned_capra_navigation_history(tmp_path):
         ) == 0
     finally:
         lib.ck_model_free()
+
+
+def test_habitat_depth_projection_uses_camera_coordinates():
+    import numpy as np
+    from version.v8.scripts.certify_capra_habitat_v8 import HEIGHT, WIDTH, unproject_depth
+
+    depth = np.full((HEIGHT, WIDTH), 2.0)
+    upper_left = unproject_depth(depth, 0, 0)
+    lower_right = unproject_depth(depth, WIDTH - 1, HEIGHT - 1)
+    assert upper_left[0] < 0 < upper_left[1]
+    np.testing.assert_allclose(upper_left, lower_right * [-1, -1, 1])
+    assert upper_left[2] == -2
+    depth[0, 0] = np.nan
+    with pytest.raises(ValueError, match="no valid depth"):
+        unproject_depth(depth, 0, 0)
+    with pytest.raises(ValueError, match="outside"):
+        unproject_depth(depth, WIDTH, HEIGHT // 2)
+
+
+def test_habitat_heading_correction_uses_pre_waypoint_yaw():
+    from version.v8.scripts.certify_capra_habitat_v8 import turn_steps
+
+    assert turn_steps(current=30, desired=15) == ["turn_right"]
+    assert turn_steps(current=-175, desired=175) == ["turn_right"]
+    assert turn_steps(current=15, desired=15) == []
+
+
+def test_capra_planar_float_buffer_matches_list():
+    import numpy as np
+    from version.v8.scripts.compare_qwen3vl_bf16_vision_hidden_v8 import _qwen3vl_processor_pixels_to_planar
+
+    pixels = np.arange(48, dtype=np.float32).reshape(4, 3, 1, 2, 2)
+    pixels = np.repeat(pixels, 2, axis=2).reshape(4, -1)
+    shape = dict(patch_size=2, temporal_patch_size=2, height=4, width=4)
+    baseline = _qwen3vl_processor_pixels_to_planar(pixels, (1, 2, 2), **shape)
+    buffer = _qwen3vl_processor_pixels_to_planar(pixels, (1, 2, 2), as_buffer=True, **shape)
+    assert buffer.typecode == "f"
+    assert buffer.tolist() == baseline
+
+
+def test_generated_encoder_links_packaged_decoder_dependencies(tmp_path, monkeypatch):
+    from version.v8.scripts import run_multimodal_bridge_v8 as bridge
+
+    decoder = tmp_path / "decoder"
+    decoder.mkdir()
+    for name in ("libckernel_engine.so", "libckernel_tokenizer.so"):
+        (decoder / name).write_bytes(name.encode())
+    (decoder / ".ck_runtime_bundle.json").write_text(json.dumps({
+        "inputs": {"compiler": {"path": sys.executable}},
+    }))
+    vision = tmp_path / "vision"
+    vision.mkdir()
+    source = vision / "encoder.c"
+    source.write_text("/* generated input */")
+    output = vision / "libencoder_v8.so"
+
+    def compile_stub(command):
+        assert command[0] == sys.executable
+        assert f"-L{decoder}" in command
+        assert "-Lbuild" not in command
+        output.write_bytes(b"encoder")
+
+    monkeypatch.setattr(bridge, "BUILD_DIR", tmp_path / "unrelated-build")
+    monkeypatch.setattr(bridge, "_run", compile_stub)
+    assert bridge._compile_generated_model(source, output, runtime_dependencies=decoder) == output
+    for name in ("libckernel_engine.so", "libckernel_tokenizer.so"):
+        assert (vision / name).read_bytes() == (decoder / name).read_bytes()
+
+
+def test_resident_bridge_binds_one_weight_identity():
+    from unittest.mock import Mock
+    from version.v8.scripts import run_multimodal_bridge_v8 as bridge
+
+    lib = Mock()
+    lib.ck_model_init_with_manifest.return_value = 0
+    load = Mock(return_value=lib)
+    model, engine = Path("model.so"), Path("engine.so")
+    runtime = {"weights_bump": Path("weights.bump"), "manifest_map": Path("weights.map")}
+    with bridge._ResidentBridgeModels() as models:
+        assert models.load(load, model, engine) is lib
+        assert models.load(load, model, engine) is lib
+        assert models.initialize(lib, runtime) == (0, False)
+        assert models.initialize(lib, runtime) == (0, True)
+        with pytest.raises(RuntimeError, match="replace weights"):
+            models.initialize(lib, {**runtime, "weights_bump": Path("other.bump")})
+        lib.ck_model_free.assert_not_called()
+    load.assert_called_once_with(model, engine_so=engine)
+    lib.ck_model_init_with_manifest.assert_called_once_with(b"weights.bump", b"weights.map")
+    lib.ck_model_free.assert_called_once_with()
+
+
+def test_capra_habitat_requeries_after_motion(tmp_path):
+    inputs = {
+        "checkpoint": os.environ.get("CK_CAPRA_CHECKPOINT"),
+        "encoder": os.environ.get("CK_CAPRA_ENCODER"),
+        "decoder": os.environ.get("CK_CAPRA_DECODER"),
+        "history-encoder": os.environ.get("CK_CAPRA_HISTORY_ENCODER"),
+        "scene": os.environ.get("CK_CAPRA_HABITAT_SCENE"),
+    }
+    simulator = os.environ.get("CK_CAPRA_HABITAT_PYTHON")
+    if not simulator or not all(inputs.values()):
+        pytest.skip("set Capra bundle paths and CK_CAPRA_HABITAT_SCENE and CK_CAPRA_HABITAT_PYTHON")
+    root = Path(__file__).resolve().parents[1]
+    output = tmp_path / "rollout"
+    command = [simulator, str(root / "version/v8/scripts/certify_capra_habitat_v8.py"),
+               "--policy-python", sys.executable, "--output", str(output), "--seed", "11",
+               "--position", "3.5506551266", "0.2099186182", "14.9697761536",
+               "--goal", "the middle window straight ahead in the ballroom", "--queries", "3"]
+    for field, value in inputs.items():
+        command.extend(["--" + field, value])
+    trial = subprocess.run(command, capture_output=True, text=True, timeout=200)
+    if trial.returncode != 0:
+        logs = [log.read_text() for log in sorted(output.glob("policy-*.log"))]
+        pytest.fail(trial.stdout + trial.stderr + "\n".join(logs))
+    report = json.loads((output / "rollout.json").read_text())
+    assert report["status"] == "PASS"
+    first, second, third = report["queries"]
+    assert "move_forward" in first["actions"]
+    assert first["pose_after"] == second["pose_before"]
+    assert first["rgb_sha256"] != second["rgb_sha256"]
+    assert second["history_frames"] == 1
+    assert [first["history_cache_hits"], second["history_cache_hits"], third["history_cache_hits"]] == [0, 0, 1]
+    assert json.loads((output / "policy-01.json").read_text())["native_decoder_timings"]["model_reused"]
+    assert all(query["exact_generation"] and query["prefill_pass"] for query in report["queries"])

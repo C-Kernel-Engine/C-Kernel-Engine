@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "fixture": "Six-query Skokloster castle closed-loop native-only Capra replay; see capra-habitat-closed-loop-20261203.json for assets and controller setup.",
+  "method": "Same generated bundles on four Ryzen 9 9950X3D threads. Rollout wall time includes simulator initialization, policy startup, rendering, all inference and worker teardown. The cold control uses the same direct buffer copies and starts a process for each query.",
+  "runtime_sha256": {
+    "vision/encoder_v8.c": "1776b3db559981840ff3c76013434bcf5b58837d79581a965bdd50b84a0cae36",
+    "history-vision/encoder_v8.c": "551932117fbd657f414343db2210e8cd163afc3f4d719ab6653ab2f2b879d844",
+    "decoder/model_v8.c": "d851aef1b78671ffed7d3e908a5a71433684ab564781745d70ac2f7354e08126",
+    "decoder/libckernel_engine.so": "9cefef2eba276ad3b4dba90013172b22b3b0caaf6e782e3c014d645c87139c79"
+  },
+  "pairs": [
+    {
+      "order": [
+        "resident",
+        "cold"
+      ],
+      "same_frame_hashes_predictions_actions_and_poses": true,
+      "cold": {
+        "rollout_wall_seconds": 90.61712656076998,
+        "policy_peak_rss_kib": null,
+        "per_query": [
+          {
+            "rgb_sha256": "c9bc7916523bc4b387e740e12add46e85614ac355e49b3b0db653ef284a140b9",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 12.848984966054559,
+            "vision_path_seconds": 2.052311196923256,
+            "decoder_prefill_seconds": 2.5045981323346496,
+            "decoder_continuation_seconds": 3.121778402943164,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "7d8fed16672150d4b5c8187e110b7357c5bad16de3df94f0af079c32e9d9d60d",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 12.000179851893336,
+            "vision_path_seconds": 2.4873577607795596,
+            "decoder_prefill_seconds": 3.094703044742346,
+            "decoder_continuation_seconds": 2.7844829852692783,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "7bd97ff7cd50230b2ecbe82b1e7a37a4d76171ea1bb956cf1ae92c4cb948662a",
+            "action_text": "471 606 15",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 13.902166820131242,
+            "vision_path_seconds": 3.217727694194764,
+            "decoder_prefill_seconds": 3.8297035740688443,
+            "decoder_continuation_seconds": 2.9740921980701387,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "493acca602f1582f0e4355eecd77054fee5d13d85f91fb58fd2871b1ad8c53f7",
+            "action_text": "561 656 -15",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 15.447769326157868,
+            "vision_path_seconds": 3.4523754213005304,
+            "decoder_prefill_seconds": 4.14822947466746,
+            "decoder_continuation_seconds": 3.2503011231310666,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "c9e397b5abc39297a5f82e1cb1bd63fbf672158812357908d3a0bb60148648c5",
+            "action_text": "517 778 -15",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 16.45201170677319,
+            "vision_path_seconds": 4.019687890075147,
+            "decoder_prefill_seconds": 5.3047637809067965,
+            "decoder_continuation_seconds": 3.360009294003248,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "5cc7ca00153557723e48eac91ebea1d6b803127aec95af4ce48b0c1325d1f549",
+            "action_text": "\u2190",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 15.045622209087014,
+            "vision_path_seconds": 4.826244466938078,
+            "decoder_prefill_seconds": 5.726611604914069,
+            "decoder_continuation_seconds": 0.4507793439552188,
+            "decoder_model_reused": false
+          }
+        ]
+      },
+      "resident": {
+        "rollout_wall_seconds": 62.92033467395231,
+        "policy_peak_rss_kib": null,
+        "per_query": [
+          {
+            "rgb_sha256": "c9bc7916523bc4b387e740e12add46e85614ac355e49b3b0db653ef284a140b9",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 11.228371549863368,
+            "vision_path_seconds": 1.8860113359987736,
+            "decoder_prefill_seconds": 2.9044291581958532,
+            "decoder_continuation_seconds": 2.7203918150626123,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "7d8fed16672150d4b5c8187e110b7357c5bad16de3df94f0af079c32e9d9d60d",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 9.676143671851605,
+            "vision_path_seconds": 3.4464851040393114,
+            "decoder_prefill_seconds": 2.9863559450022876,
+            "decoder_continuation_seconds": 3.1966171213425696,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "7bd97ff7cd50230b2ecbe82b1e7a37a4d76171ea1bb956cf1ae92c4cb948662a",
+            "action_text": "471 606 15",
+            "history_cache_hits": 1,
+            "policy_wall_seconds": 8.880111051723361,
+            "vision_path_seconds": 2.036579300649464,
+            "decoder_prefill_seconds": 3.728871814906597,
+            "decoder_continuation_seconds": 3.0600904752500355,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "493acca602f1582f0e4355eecd77054fee5d13d85f91fb58fd2871b1ad8c53f7",
+            "action_text": "561 656 -15",
+            "history_cache_hits": 2,
+            "policy_wall_seconds": 9.790414309129119,
+            "vision_path_seconds": 1.967610000167042,
+            "decoder_prefill_seconds": 4.430503753945231,
+            "decoder_continuation_seconds": 3.3243396622128785,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "c9e397b5abc39297a5f82e1cb1bd63fbf672158812357908d3a0bb60148648c5",
+            "action_text": "517 778 -15",
+            "history_cache_hits": 3,
+            "policy_wall_seconds": 10.198468229733407,
+            "vision_path_seconds": 2.2809669245034456,
+            "decoder_prefill_seconds": 5.079634006600827,
+            "decoder_continuation_seconds": 2.7596146217547357,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "5cc7ca00153557723e48eac91ebea1d6b803127aec95af4ce48b0c1325d1f549",
+            "action_text": "\u2190",
+            "history_cache_hits": 4,
+            "policy_wall_seconds": 7.4130941848270595,
+            "vision_path_seconds": 1.8809538185596466,
+            "decoder_prefill_seconds": 5.166607982013375,
+            "decoder_continuation_seconds": 0.2920456570573151,
+            "decoder_model_reused": true
+          }
+        ]
+      }
+    },
+    {
+      "order": [
+        "cold",
+        "resident"
+      ],
+      "same_frame_hashes_predictions_actions_and_poses": true,
+      "cold": {
+        "rollout_wall_seconds": 87.16056432994083,
+        "policy_peak_rss_kib": 9002224,
+        "per_query": [
+          {
+            "rgb_sha256": "c9bc7916523bc4b387e740e12add46e85614ac355e49b3b0db653ef284a140b9",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 11.347913132980466,
+            "vision_path_seconds": 1.9242101521231234,
+            "decoder_prefill_seconds": 2.5598081089556217,
+            "decoder_continuation_seconds": 2.776266842149198,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "7d8fed16672150d4b5c8187e110b7357c5bad16de3df94f0af079c32e9d9d60d",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 14.504075072240084,
+            "vision_path_seconds": 2.7191838626749814,
+            "decoder_prefill_seconds": 3.084712781943381,
+            "decoder_continuation_seconds": 2.7884079199284315,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "7bd97ff7cd50230b2ecbe82b1e7a37a4d76171ea1bb956cf1ae92c4cb948662a",
+            "action_text": "471 606 15",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 14.261300162412226,
+            "vision_path_seconds": 3.1426871144212782,
+            "decoder_prefill_seconds": 4.101109728217125,
+            "decoder_continuation_seconds": 3.1685983487404883,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "493acca602f1582f0e4355eecd77054fee5d13d85f91fb58fd2871b1ad8c53f7",
+            "action_text": "561 656 -15",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 14.851332176942378,
+            "vision_path_seconds": 3.5737917833030224,
+            "decoder_prefill_seconds": 4.300264602061361,
+            "decoder_continuation_seconds": 3.3520593689754605,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "c9e397b5abc39297a5f82e1cb1bd63fbf672158812357908d3a0bb60148648c5",
+            "action_text": "517 778 -15",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 14.198712990153581,
+            "vision_path_seconds": 3.818469997495413,
+            "decoder_prefill_seconds": 4.653277773410082,
+            "decoder_continuation_seconds": 2.574595113750547,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "5cc7ca00153557723e48eac91ebea1d6b803127aec95af4ce48b0c1325d1f549",
+            "action_text": "\u2190",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 12.898772730957717,
+            "vision_path_seconds": 4.396291769109666,
+            "decoder_prefill_seconds": 4.989641138818115,
+            "decoder_continuation_seconds": 0.2688665841706097,
+            "decoder_model_reused": false
+          }
+        ]
+      },
+      "resident": {
+        "rollout_wall_seconds": 68.18962135072798,
+        "policy_peak_rss_kib": 10799664,
+        "per_query": [
+          {
+            "rgb_sha256": "c9bc7916523bc4b387e740e12add46e85614ac355e49b3b0db653ef284a140b9",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 14.428002873901278,
+            "vision_path_seconds": 1.7079857769422233,
+            "decoder_prefill_seconds": 7.993465560022742,
+            "decoder_continuation_seconds": 2.2604585820809007,
+            "decoder_model_reused": false
+          },
+          {
+            "rgb_sha256": "7d8fed16672150d4b5c8187e110b7357c5bad16de3df94f0af079c32e9d9d60d",
+            "action_text": "499 605 0",
+            "history_cache_hits": 0,
+            "policy_wall_seconds": 14.32808587141335,
+            "vision_path_seconds": 2.3308366322889924,
+            "decoder_prefill_seconds": 9.522348292171955,
+            "decoder_continuation_seconds": 2.412195303943008,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "7bd97ff7cd50230b2ecbe82b1e7a37a4d76171ea1bb956cf1ae92c4cb948662a",
+            "action_text": "471 606 15",
+            "history_cache_hits": 1,
+            "policy_wall_seconds": 7.936693842988461,
+            "vision_path_seconds": 1.867387879639864,
+            "decoder_prefill_seconds": 3.5170434708707035,
+            "decoder_continuation_seconds": 2.460613819770515,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "493acca602f1582f0e4355eecd77054fee5d13d85f91fb58fd2871b1ad8c53f7",
+            "action_text": "561 656 -15",
+            "history_cache_hits": 2,
+            "policy_wall_seconds": 8.493241170886904,
+            "vision_path_seconds": 1.8653661306016147,
+            "decoder_prefill_seconds": 4.042318367864937,
+            "decoder_continuation_seconds": 2.5300624682568014,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "c9e397b5abc39297a5f82e1cb1bd63fbf672158812357908d3a0bb60148648c5",
+            "action_text": "517 778 -15",
+            "history_cache_hits": 3,
+            "policy_wall_seconds": 9.238944299984723,
+            "vision_path_seconds": 1.8576454767026007,
+            "decoder_prefill_seconds": 4.702986715827137,
+            "decoder_continuation_seconds": 2.6129949893802404,
+            "decoder_model_reused": true
+          },
+          {
+            "rgb_sha256": "5cc7ca00153557723e48eac91ebea1d6b803127aec95af4ce48b0c1325d1f549",
+            "action_text": "\u2190",
+            "history_cache_hits": 4,
+            "policy_wall_seconds": 7.2239811248146,
+            "vision_path_seconds": 1.8345108721405268,
+            "decoder_prefill_seconds": 5.031524481251836,
+            "decoder_continuation_seconds": 0.26995364110916853,
+            "decoder_model_reused": true
+          }
+        ]
+      }
+    }
+  ],
+  "rollout_median_seconds": {
+    "cold": 88.8888454453554,
+    "resident": 65.55497801234014
+  },
+  "wall_time_reduction_percent": 26.250613691860583,
+  "scope": "The replay measures host scheduling, repeated vision work and loaded model reuse. It does not compare BF16 kernel throughput to PyTorch."
+}
