@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 from version.v8.scripts.build_inkling2_cross_pass_v8 import CONTROL_PORTS
-from version.v8.scripts.convert_gguf_to_bump_v8 import GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q6_K, ggml_row_bytes
+from version.v8.scripts.convert_gguf_to_bump_v8 import (
+    GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, ggml_row_bytes,
+)
 from version.v8.scripts.build_inkling2_decoder_block_v8 import first_block_weights
 from version.v8.scripts.build_inkling2_mini_projection_circuit import MAX_CONTEXT_CAPACITY, MAX_FIXED_TOKEN_ROWS
 from version.v8.scripts.build_inkling2_text_loop_v8 import resident_text_loop, text_token_loop
@@ -33,7 +35,7 @@ Q4_K_M_REVISION = "23c938b028945d4b0fa9f71fb603b5cd1a683e71"
 Q4_K_M_SHA256 = "dac3702abcb5684cbcb1fbd148d94b2d531283be974630ac61964d194db483de"
 Q4_K_M_BYTES = 17478094048
 TRANSFER_BYTES = 8 * 1024 * 1024
-GGUF_WEIGHT_TYPES = {"F32": GGML_TYPE_F32, "Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0,
+GGUF_WEIGHT_TYPES = {"F32": GGML_TYPE_F32, "Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0, "Q5_K": GGML_TYPE_Q5_K,
                      "Q6_K": GGML_TYPE_Q6_K, "Q8_0": GGML_TYPE_Q8_0}
 
 

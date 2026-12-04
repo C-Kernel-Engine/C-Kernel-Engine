@@ -2149,6 +2149,10 @@ OP_DATAFLOW = {
         "inputs": {"ids": "external:token_ids"},
         "outputs": {"output": {"slot": "embedding", "dtype": "fp32"}},
     },
+    "embedding_lookup_q5_k_checked": {
+        "inputs": {"ids": "external:token_ids"},
+        "outputs": {"output": {"slot": "embedding", "dtype": "fp32"}},
+    },
     "copy_last_row_checked": {
         "inputs": {"input": "input"},
         "outputs": {"output": {"slot": "last_row", "dtype": "fp32"}},
@@ -5501,6 +5505,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "rmsnorm_f32_square_f64_sum_rows_checked": "rmsnorm_f32_square_f64_sum_rows_checked",
     "embedding_lookup_q8_0_checked": "embedding_lookup_q8_0_checked",
     "embedding_lookup_q4_k_checked": "embedding_lookup_q4_k_checked",
+    "embedding_lookup_q5_k_checked": "embedding_lookup_q5_k_checked",
     "copy_last_row_checked": "copy_last_row_checked",
     "softcap_logits_checked": "softcap_logits_checked",
     "log_position_scale_rows_checked": "log_position_scale_rows_checked",
