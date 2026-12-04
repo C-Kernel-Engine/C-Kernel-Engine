@@ -19,12 +19,13 @@ def build_circuit(capacity, *, slots=128, packed_attention=True):
 
 
 def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inner, slots,
-                  packed_attention=True, dense=False):
+                  packed_attention=True, dense=False, layer=1, routed_down="Q5_1",
+                  shared_types=("Q8_0", "Q8_0", "Q8_0")):
     if (any(type(x) is not int or x <= 0 for x in
             (capacity, width, heads, kv_heads, dim, rotary, experts, inner))
             or capacity > 131072 or heads % kv_heads or rotary > dim or rotary % 2 or experts < 8):
         raise ValueError("invalid GLM MoE block geometry")
-    prefix = "blk.0" if dense else "blk.1"
+    prefix = "blk.0" if dense else f"blk.{layer}"
     if dense:
         author = Graph("intellect3_decoder_block", 1, width, heads, inner)
         author.buffers["hidden"] = author.buffers.pop("input")
@@ -35,7 +36,7 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
         graph, config, weights = connect_mlp(
             *sigmoid_router_graph("intellect3_decoder_block", 1, width, experts, 8, 1.0,
                                   f"{prefix}.ffn_gate_inp.weight", f"{prefix}.exp_probs_b.bias"),
-            inner, slots,
+            inner, slots, prefix=prefix, routed_down=routed_down, shared_types=shared_types,
         )
     graph["name"] = "intellect3_decoder_block"
     entry = graph["native_entry"]
@@ -162,16 +163,23 @@ def decoder_pair(capacity, *, dense_inner, **geometry):
     """Two blocks with independent cache regions and a direct residual-stream edge."""
     first, config, weights = decoder_block(
         capacity, **(geometry | {"inner": dense_inner}), dense=True)
-    second, second_config, second_weights = decoder_block(capacity, **geometry)
+    append_decoder_block(first, config, weights, decoder_block(capacity, **geometry), 1)
     first["name"] = "intellect3_decoder_pair"
     first["native_entry"]["function"] = "ck_intellect3_decoder_pair"
+    return first, config, weights
+
+
+def append_decoder_block(first, config, weights, block, layer):
+    second, second_config, second_weights = block
+    prefix = f"layer{layer}_"
+    previous = "block_output" if layer == 1 else f"layer{layer - 1}_block_output"
 
     def next_slot(slot):
         if slot == "external:hidden":
-            return "block_output"
+            return previous
         if slot.startswith("external:"):
-            return "external:layer1_" + slot.removeprefix("external:")
-        return "layer1_" + slot
+            return "external:" + prefix + slot.removeprefix("external:")
+        return prefix + slot
 
     for key, value in second["activation_buffers"].items():
         if key == "hidden":
@@ -190,7 +198,6 @@ def decoder_pair(capacity, *, dense_inner, **geometry):
                 ports[name] = next_slot(slot)
         ops.append(node)
     weights.update(second_weights)
-    return first, config, weights
 
 
 def build_pair(capacity, *, slots=128):

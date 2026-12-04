@@ -654,6 +654,15 @@ int routed_swiglu_experts_checked_q3_k_q5_1(EXPERT_ARGS, size_t down_matrix_byte
         EXPERT_Q3_K, EXPERT_Q5_1, 0, 0, NULL, 1);
 }
 
+int routed_swiglu_experts_checked_q3_k_iq4_nl(EXPERT_ARGS, size_t down_matrix_bytes)
+{
+    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
+        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
+        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
+        output_capacity, work_elements, 0.0f, 0.0f, down_matrix_bytes,
+        EXPERT_Q3_K, EXPERT_IQ4_NL, 0, 0, NULL, 1);
+}
+
 int routed_softcapped_experts_checked_q8_0(ROUTED_EXPERT_ARGS)
 {
     return ROUTED_EXPERT_FORWARD(EXPERT_Q8_0, EXPERT_Q8_0, matrix_bytes, 0, 0, NULL);
