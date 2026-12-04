@@ -2909,15 +2909,23 @@ def copy_bytes_stream(f_in: BinaryIO, src_pos: int, nbytes: int, w_out: HashingW
 
 def copy_f16_to_f32_stream(f_in: BinaryIO, src_pos: int, n_elems: int, w_out: HashingWriter,
                            chunk_elems: int = 1 << 20) -> None:
+    copy_16bit_to_f32_stream(f_in, src_pos, n_elems, w_out, chunk_elems, bf16=False)
+
+
+def copy_16bit_to_f32_stream(f_in: BinaryIO, src_pos: int, n_elems: int, w_out: HashingWriter,
+                            chunk_elems: int = 1 << 20, *, bf16: bool) -> None:
     f_in.seek(src_pos, os.SEEK_SET)
     remaining = n_elems
     while remaining > 0:
         take = min(remaining, chunk_elems)
         buf = f_in.read(take * 2)
         if len(buf) != take * 2:
-            raise GGUFError(f"Unexpected EOF while copying f16 (wanted {take * 2}, got {len(buf)})")
-        arr = np.frombuffer(buf, dtype=np.float16)
-        w_out.write(arr.astype(np.float32).tobytes())
+            raise GGUFError(f"Unexpected EOF while copying 16-bit floats (wanted {take * 2}, got {len(buf)})")
+        if bf16:
+            expanded = np.frombuffer(buf, dtype="<u2").astype("<u4") << 16
+        else:
+            expanded = np.frombuffer(buf, dtype="<f2").astype("<f4")
+        w_out.write(expanded.tobytes())
         remaining -= take
 
 
@@ -2931,13 +2939,13 @@ def copy_qk_head_packed(
     aligned_head_dim: int,
     aligned_embed_dim: int,
 ) -> None:
-    # Supported quantized types: K-quants (Q4_K, Q5_K, Q6_K) and simple quants (Q4_0, Q4_1, Q5_0, Q5_1, Q8_0)
     supported_types = (
-        GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_F32,
+        GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_F32, GGML_TYPE_BF16,
         GGML_TYPE_Q4_0, GGML_TYPE_Q4_1, GGML_TYPE_Q5_0, GGML_TYPE_Q5_1, GGML_TYPE_Q8_0
     )
     if info.ggml_type not in supported_types:
-        raise GGUFError(f"{info.name}: expected Q4_K/Q5_K/Q6_K/Q4_0/Q4_1/Q5_0/Q5_1/Q8_0/F32, got {ggml_type_name(info.ggml_type)}")
+        names = "/".join(ggml_type_name(ggml_type) for ggml_type in supported_types)
+        raise GGUFError(f"{info.name}: expected {names}, got {ggml_type_name(info.ggml_type)}")
     if len(info.dims) != 2:
         raise GGUFError(f"{info.name}: expected 2D, got dims={info.dims}")
 
@@ -4198,20 +4206,20 @@ def main() -> None:
             return None
 
         def weight_dtype(info: TensorInfo, label: str) -> int:
-            # Support all common quantization types
             supported_types = (
                 GGML_TYPE_Q4_0, GGML_TYPE_Q4_1,
                 GGML_TYPE_Q4_K, GGML_TYPE_Q6_K,
                 GGML_TYPE_Q5_0, GGML_TYPE_Q5_1,
                 GGML_TYPE_Q5_K,
-                GGML_TYPE_Q8_0, GGML_TYPE_F16, GGML_TYPE_F32,
+                GGML_TYPE_Q8_0, GGML_TYPE_F16, GGML_TYPE_F32, GGML_TYPE_BF16,
             )
             if info.ggml_type not in supported_types:
+                names = "/".join(ggml_type_name(ggml_type) for ggml_type in supported_types)
                 raise GGUFError(
-                    f"{info.name}: expected Q4_0/Q4_1/Q4_K/Q5_0/Q5_1/Q5_K/Q6_K/Q8_0/F16/F32 for {label}, got {ggml_type_name(info.ggml_type)}"
+                    f"{info.name}: expected {names} for {label}, got {ggml_type_name(info.ggml_type)}"
                 )
             if info.ggml_type == GGML_TYPE_F16:
-                # Upcast FP16 weights to FP32 in bump output (runtime is FP32-only for dense weights).
+                # The generic text importer widens supported FP16 tensors to FP32.
                 return CK_DT_FP32
             return ck_dtype_from_ggml_type(info.ggml_type)
 
@@ -6631,10 +6639,9 @@ def main() -> None:
                     f"{per_layer_token_emb.name}: expected dims [ne0={expected_per_layer_total}, ne1={vocab_size}], "
                     f"got {per_layer_token_emb.dims}"
                 )
-            if per_layer_token_emb.ggml_type != GGML_TYPE_Q5_K:
+            if per_layer_token_emb.ggml_type not in (GGML_TYPE_Q5_K, GGML_TYPE_BF16):
                 raise GGUFError(
-                    f"{per_layer_token_emb.name}: only Q5_K is supported in the first Gemma4 per-layer embedding kernel, "
-                    f"got {ggml_type_name(per_layer_token_emb.ggml_type)}"
+                    f"{per_layer_token_emb.name}: expected Q5_K or BF16, got {ggml_type_name(per_layer_token_emb.ggml_type)}"
                 )
             if per_layer_model_proj.ggml_type != GGML_TYPE_BF16:
                 raise GGUFError(
@@ -7393,9 +7400,13 @@ def main() -> None:
                     raise GGUFError(
                         f"{layer_output_scale.name}: expected scalar layer output scale, got {layer_output_scale.dims}"
                     )
-                for per_info in (per_layer_inp_gate, per_layer_proj, per_layer_post_norm):
-                    if per_info.ggml_type != GGML_TYPE_F32:
-                        raise GGUFError(f"{per_info.name}: expected F32, got {ggml_type_name(per_info.ggml_type)}")
+                for per_info in (per_layer_inp_gate, per_layer_proj):
+                    if per_info.ggml_type not in (GGML_TYPE_F32, GGML_TYPE_BF16):
+                        raise GGUFError(f"{per_info.name}: expected F32 or BF16, got {ggml_type_name(per_info.ggml_type)}")
+                if per_layer_post_norm.ggml_type != GGML_TYPE_F32:
+                    raise GGUFError(
+                        f"{per_layer_post_norm.name}: expected F32, got {ggml_type_name(per_layer_post_norm.ggml_type)}"
+                    )
                 if layer_output_scale is not None and layer_output_scale.ggml_type != GGML_TYPE_F32:
                     raise GGUFError(
                         f"{layer_output_scale.name}: expected F32, got {ggml_type_name(layer_output_scale.ggml_type)}"
@@ -7821,13 +7832,14 @@ def main() -> None:
                 write_f32_zeros(w, aligned_embed_dim)  # b2
 
                 if arch == "gemma4":
-                    pli_size = ggml_tensor_bytes(info["per_layer_inp_gate"])
-                    record_entry(f"layer.{layer}.per_layer_inp_gate", "fp32", pli_size)
-                    copy_bytes_stream(f, data_start + info["per_layer_inp_gate"].offset, pli_size, w)
-
-                    plp_size = ggml_tensor_bytes(info["per_layer_proj"])
-                    record_entry(f"layer.{layer}.per_layer_proj", "fp32", plp_size)
-                    copy_bytes_stream(f, data_start + info["per_layer_proj"].offset, plp_size, w)
+                    for weight_name in ("per_layer_inp_gate", "per_layer_proj"):
+                        source = info[weight_name]
+                        elements = source.ne0 * source.ne1
+                        record_entry(f"layer.{layer}.{weight_name}", "fp32", elements * 4)
+                        if source.ggml_type == GGML_TYPE_BF16:
+                            copy_16bit_to_f32_stream(f, data_start + source.offset, elements, w, bf16=True)
+                        else:
+                            copy_bytes_stream(f, data_start + source.offset, elements * 4, w)
 
                     pln = read_vector_f32(f, data_start, info["per_layer_post_norm"])
                     record_entry(f"layer.{layer}.per_layer_post_norm", "fp32", aligned_embed_dim * 4)

@@ -1,4 +1,6 @@
 """Exercise the public GGUF conversion boundary without downloading weights."""
+from io import BytesIO
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -17,7 +19,10 @@ def name(value):
 def fixture(entries, metadata=(), payload_bytes=192):
     header = b"GGUF" + struct.pack("<IQQ", 3, len(entries), len(metadata))
     for key, value in metadata:
-        header += name(key) + struct.pack("<II", 4, value)
+        if isinstance(value, str):
+            header += name(key) + struct.pack("<I", 8) + name(value)
+        else:
+            header += name(key) + struct.pack("<II", 4, value)
     for key, dims, dtype, offset in entries:
         header += name(key) + struct.pack("<I", len(dims))
         header += struct.pack("<" + "Q" * len(dims), *dims) + struct.pack("<IQ", dtype, offset)
@@ -61,6 +66,58 @@ class GGUFSourceIntegrityTests(unittest.TestCase):
             self.assertNotEqual(strict.returncode, 0)
             self.assertIn("truncated", strict.stderr)
 
+
+    def test_dense_bf16_weights_keep_their_storage_dtype(self):
+        tensors = [
+            ("token_embd.weight", (8, 8), 30),
+            ("output.weight", (8, 8), 30),
+            ("output_norm.weight", (8,), 0),
+            ("blk.0.attn_norm.weight", (8,), 0),
+            ("blk.0.ffn_norm.weight", (8,), 0),
+            ("blk.0.attn_q.weight", (8, 8), 30),
+            ("blk.0.attn_k.weight", (8, 8), 30),
+            ("blk.0.attn_v.weight", (8, 8), 30),
+            ("blk.0.attn_output.weight", (8, 8), 30),
+            ("blk.0.ffn_gate.weight", (8, 16), 30),
+            ("blk.0.ffn_up.weight", (8, 16), 30),
+            ("blk.0.ffn_down.weight", (16, 8), 30),
+        ]
+        offsets = [(tensor, dims, dtype, i * 256)
+                   for i, (tensor, dims, dtype) in enumerate(tensors)]
+        meta = [
+            ("general.architecture", "llama"),
+            ("llama.block_count", 1),
+            ("llama.context_length", 16),
+            ("llama.embedding_length", 8),
+            ("llama.feed_forward_length", 16),
+            ("llama.attention.head_count", 2),
+            ("llama.attention.head_count_kv", 2),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = root / "manifest.json"
+            result = self.run_cli(
+                root, fixture(offsets, meta, payload_bytes=len(tensors) * 256),
+                "--output", str(root / "weights.bump"), "--manifest-out", str(manifest),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            dtypes = {entry["name"]: entry["dtype"].lower()
+                      for entry in json.loads(manifest.read_text())["entries"]}
+            self.assertEqual(dtypes["token_emb"], "bf16")
+            self.assertEqual(dtypes["output.weight"], "bf16")
+            self.assertEqual(dtypes["layer.0.wq"], "bf16")
+            self.assertEqual(dtypes["layer.0.ln1_gamma"], "fp32")
+
+    def test_bf16_widening_preserves_the_fp32_bit_pattern(self):
+        from version.v8.scripts import convert_gguf_to_bump_v8 as converter
+
+        words = (0x3F80, 0xBF81, 0x0001, 0x8000)
+        source = BytesIO(struct.pack("<4H", *words))
+        output = BytesIO()
+        converter.copy_16bit_to_f32_stream(
+            source, 0, len(words), converter.HashingWriter(output), 2, bf16=True,
+        )
+        self.assertEqual(output.getvalue(), struct.pack("<4I", *(word << 16 for word in words)))
 
     def test_cohere_component_uses_the_same_directory_checks(self):
         from version.v8.scripts import convert_cohere_transcribe_gguf_to_bump_v8 as cohere
