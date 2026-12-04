@@ -1575,10 +1575,10 @@
         {"target": "rwkv7.blocks.{L}.att.k_a", "sources": ["rwkv7.blocks.{L}.att.k_a"], "dtype": "fp32"},
         {"target": "rwkv7.blocks.{L}.att.r_k", "sources": ["rwkv7.blocks.{L}.att.r_k"], "dtype": "fp32"},
         {"target": "rwkv7.blocks.{L}.ffn.x_k", "sources": ["rwkv7.blocks.{L}.ffn.x_k"], "dtype": "fp32"},
-        {"target": "rwkv7.blocks.{L}.ffn.key.weight", "sources": ["rwkv7.blocks.{L}.ffn.key.weight"], "dtype": "fp32"},
-        {"target": "rwkv7.blocks.{L}.ffn.value.weight", "sources": ["rwkv7.blocks.{L}.ffn.value.weight"], "dtype": "fp32"}
+        {"target": "rwkv7.blocks.{L}.ffn.key.weight", "sources": ["rwkv7.blocks.{L}.ffn.key.weight"], "dtype": "fp32", "preserve_source_dtypes": ["BF16"]},
+        {"target": "rwkv7.blocks.{L}.ffn.value.weight", "sources": ["rwkv7.blocks.{L}.ffn.value.weight"], "dtype": "fp32", "preserve_source_dtypes": ["BF16"]}
       ],
-      "notes": "RWKV-7 G1k 1.5B index mapping. Manifest names preserve the checkpoint names; only the embedding, final norm, and lm head are renamed to the generic tokens. All weights consumed by the declared scalar FP32 RWKV-7 providers are stored FP32; the four attention projections stay on the linear-weight dtype policy. blocks.0.ln0 is a layer-0-only header op. Index-only validation: 798 tensors, 4 shards, 24 layers."
+      "notes": "RWKV-7 G1k 1.5B index mapping. Manifest names preserve the checkpoint names; only the embedding, final norm, and lm head are renamed to the generic tokens. Weights consumed by the declared scalar FP32 RWKV-7 providers are stored FP32, except ffn.key/ffn.value which retain BF16 when supplied as BF16 for the rwkv7_channelmix_decode_bf16 provider (BF16->FP32 widening is exact and its reduction order matches the FP32 provider, so it is bitwise identical for a BF16 source checkpoint). The four attention projections stay on the linear-weight dtype policy. blocks.0.ln0 is a layer-0-only header op. Index-only validation: 798 tensors, 4 shards, 24 layers."
     }
   }
 }

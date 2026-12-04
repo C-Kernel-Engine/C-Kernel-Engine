@@ -604,6 +604,21 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
             continue
         for name, dtype in weights.items():
             dtypes.setdefault(str(name), set()).add(normalized_dtype(dtype))
+    # Resolve physical aliases for the canonical slots used by storage selectors.
+    # Read every layer even when a partial quant summary is also present.
+    circuit = manifest.get("template") or {}
+    slots = {
+        key.split(".", 1)[1]
+        for request in (circuit.get("required_numerical_contracts") or {}).values()
+        for predicates in (request.get("selector") or {}).values()
+        for key in predicates if key.startswith("layer_weight_dtypes.")
+    }
+    for slot in slots:
+        for pattern in WEIGHT_PATTERNS.get(slot, ()):
+            match = re.compile(re.escape(pattern).replace(r"\{L\}", r"[0-9]+")).fullmatch
+            for entry in manifest.get("entries", []):
+                if match(str(entry.get("name", ""))):
+                    dtypes.setdefault(slot, set()).add(normalized_dtype(entry.get("dtype")))
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
         key: next(iter(values)) for key, values in dtypes.items()
@@ -694,6 +709,16 @@ def _resolve_manifest_execution_contracts(
                 f"{circuit_name or '<embedded>'} {operation}.{mode}: {exc}"
             ) from exc
         plans.append(plan)
+    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    for op, alternatives in requirements.items():
+        if isinstance(alternatives, list):
+            matches = [plan for plan in plans if op in plan["template_ops"]]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"HARD PROVIDER NUMERICAL FAULT: {op}.{mode} requires exactly one "
+                    f"storage-selected contract, matched {len(matches)}; "
+                    f"resolved weight dtypes={config.get('layer_weight_dtypes', {})}"
+                )
     return plans
 
 
@@ -753,11 +778,25 @@ def _validate_selected_provider_contract(
             "but the circuit omits its required provider numerical contract."
         )
     if required is not None:
+        # A circuit entry may declare one accepted contract id or an explicit
+        # list of alternatives when storage dtype selects between certified
+        # providers (for example FP32- vs BF16-weight channelmix). The value is
+        # a closed allow-list, never a wildcard.
+        if isinstance(required, str):
+            allowed = [required] if required else []
+        elif isinstance(required, list):
+            allowed = list(required)
+        else:
+            allowed = []
         actual = declared.get("id") if isinstance(declared, dict) else None
-        if not isinstance(required, str) or not required or actual != required:
+        if (
+            not allowed
+            or not all(isinstance(item, str) and item for item in allowed)
+            or actual not in allowed
+        ):
             raise RuntimeError(
                 f"HARD PROVIDER NUMERICAL FAULT: {op} selected {kernel_id} "
-                f"with contract {actual!r}, requires {required!r}."
+                f"with contract {actual!r}, requires {allowed!r}."
             )
         arranged["resolved_provider_numerical_contract"] = copy.deepcopy(declared)
 
