@@ -51,5 +51,6 @@ var searchData=
   ['num_5fthreads_48',['num_threads',['../structCKSessionConfigV8.html#a594793664c03a0599d3d9662225fc765',1,'CKSessionConfigV8']]],
   ['numa_49',['numa',['../structSystemTopology.html#a614df36f023f6261b3819210d15a5fe7',1,'SystemTopology']]],
   ['numanode_50',['NUMANode',['../structNUMANode.html',1,'']]],
-  ['numatopology_51',['NUMATopology',['../structNUMATopology.html',1,'']]]
+  ['numatopology_51',['NUMATopology',['../structNUMATopology.html',1,'']]],
+  ['nvfp4_5fprojection_5fdot_52',['nvfp4_projection_dot',['../linear__rows__nvfp4__checked_8c.html#ae2b5e77200fe95577c1d310c6a0222e1',1,'linear_rows_nvfp4_checked.c']]]
 ];
