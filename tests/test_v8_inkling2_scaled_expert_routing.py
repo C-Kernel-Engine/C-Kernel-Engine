@@ -15,7 +15,7 @@ from version.v8.scripts.build_inkling2_mini_projection_circuit import (
 )
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.convert_gguf_to_bump_v8 import (
-    GGML_TYPE_F32, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q4_K,
+    GGML_TYPE_F32, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_XXS, GGML_TYPE_NVFP4, GGML_TYPE_Q4_K,
 )
 from version.v8.scripts.replay_inkling2_routed_moe import TensorInfo
 from version.v8.scripts.replay_inkling2_text_loop_v8 import gguf_copy_spans, weight_entries
@@ -44,13 +44,19 @@ def build(tmp_path, rows, width, inner, gate, up, down, gate_gain, down_gain, *,
 
 
 @pytest.mark.parametrize("rows", [1, 2])
-@pytest.mark.parametrize("storage", ["IQ2_XS", "IQ2_S"])
+@pytest.mark.parametrize("storage", ["IQ2_XS", "IQ2_S", "IQ3_XXS", "NVFP4"])
 def test_generated_routing_resolves_scales_by_bank_slot(tmp_path, rows, storage):
     width, inner = 256, 64
-    layout = BLOCK if storage == "IQ2_XS" else np.dtype([("scale", "<f2"), ("payload", "u1", 80)])
-    gate = np.zeros(2 * inner, dtype=layout)
-    gate["scale"] = .125
-    down = np.tile(np.array([56] * 4 + [0x22] * 32, dtype=np.uint8), 2 * width)
+    fp4_block = np.array([56] * 4 + [0x22] * 32, dtype=np.uint8)
+    if storage == "NVFP4":
+        gate = np.tile(fp4_block, 2 * inner * width // 64)
+    else:
+        layout = BLOCK if storage == "IQ2_XS" else np.dtype([
+            ("scale", "<f2"), ("payload", "u1", {"IQ2_S": 80, "IQ3_XXS": 96}[storage]),
+        ])
+        gate = np.zeros(2 * inner, dtype=layout)
+        gate["scale"] = .125
+    down = np.tile(fp4_block, 2 * width)
     scales = np.array([.125, .0625], dtype=np.float32)
     down_gain = np.array([.25, .5], dtype=np.float32)
     run, arena, view, _ = build(tmp_path, rows, width, inner,
@@ -75,7 +81,10 @@ def test_generated_routing_resolves_scales_by_bank_slot(tmp_path, rows, storage)
     np.testing.assert_array_equal(view("mixture"), prior)
 
 
-@pytest.mark.parametrize("storage,gate_type", [("IQ2_XS", GGML_TYPE_IQ2_XS), ("IQ2_S", GGML_TYPE_IQ2_S)])
+@pytest.mark.parametrize("storage,gate_type", [
+    ("IQ2_XS", GGML_TYPE_IQ2_XS), ("IQ2_S", GGML_TYPE_IQ2_S),
+    ("IQ3_XXS", GGML_TYPE_IQ3_XXS), ("NVFP4", GGML_TYPE_NVFP4),
+])
 def test_mixed_decoder_requires_stored_scales_in_both_phases(storage, gate_type):
     def graph():
         return first_decoder_block(prefill_tokens=2, width=256, kv_heads=1, query_heads=2, dim=128,
@@ -100,12 +109,14 @@ def test_mixed_decoder_requires_stored_scales_in_both_phases(storage, gate_type)
         assert list(gguf_copy_spans(tensors, 1024, entries[name], {})) == [(1056, 0, 8)]
 
 
-@pytest.mark.parametrize("storage,variable,block_bytes,digest", [
-    ("IQ2_XS", "CK_INKLING_SCALED_EXPERTS", 74, "7f3ebddafeefb2a76fda778b627798451e5ac8d48e647da865444cec967f5742"),
-    ("IQ2_S", "CK_INKLING_SCALED_IQ2_S_EXPERTS", 82, "2ba9061e18fba67b1926bd152c3abd52f4b4d94b49b1bd9c939d1951db824a9a"),
+@pytest.mark.parametrize("storage,variable,block,block_bytes,digest", [
+    ("IQ2_XS", "CK_INKLING_SCALED_EXPERTS", 256, 74, "7f3ebddafeefb2a76fda778b627798451e5ac8d48e647da865444cec967f5742"),
+    ("IQ2_S", "CK_INKLING_SCALED_IQ2_S_EXPERTS", 256, 82, "2ba9061e18fba67b1926bd152c3abd52f4b4d94b49b1bd9c939d1951db824a9a"),
+    ("IQ3_XXS", "CK_INKLING_SCALED_IQ3_XXS_EXPERTS", 256, 98, "fae5a6e5f6ed053ac9962c07965632a5c9171af5b4170fa2eae9d6a6cfb757d1"),
+    ("NVFP4", "CK_INKLING_SCALED_NVFP4_EXPERTS", 64, 36, "d3c7d5c1c109d727016100c9cc6ba01665a0467f21b31b525cca2541373305d0"),
 ])
 @pytest.mark.parametrize("isa", ["portable", "avx2_fma"])
-def test_released_banks_and_stored_scales_match_separate_ggml_dots(tmp_path, storage, variable, block_bytes, digest, isa):
+def test_released_banks_and_stored_scales_match_separate_ggml_dots(tmp_path, storage, variable, block, block_bytes, digest, isa):
     from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 
     fixture = os.environ.get(variable)
@@ -118,7 +129,8 @@ def test_released_banks_and_stored_scales_match_separate_ggml_dots(tmp_path, sto
         pytest.skip(f"{isa} unavailable")
     raw = verified(fixture, digest)
     rows, width, inner = 2, 2304, 1152
-    gate_bytes = 4 * inner * (width // 256) * block_bytes
+    gate_row = width // block * block_bytes
+    gate_bytes = 4 * inner * gate_row
     matrix_end = gate_bytes + 2 * width * (inner // 64) * 36
     combined, down, g, d = np.split(raw, [gate_bytes, matrix_end, matrix_end + 8])
     gate, up = np.split(combined.reshape(2, -1), 2, axis=1)
@@ -134,12 +146,17 @@ def test_released_banks_and_stored_scales_match_separate_ggml_dots(tmp_path, sto
 
     cpu = ct.CDLL(library)
     cpu.ggml_cpu_init()
-    quant = cke.quantize_row_q8_k_ref
-    quant.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_int]
-    quant.restype = None
-    packed = np.empty((rows, width // 256 * 292), dtype=np.uint8)
-    for row in range(rows):
-        quant(x[row].ctypes.data, packed[row].ctypes.data, width)
+    if storage == "NVFP4":
+        dot = cpu.ggml_vec_dot_nvfp4_q8_0
+        packed = pack_q8_0(x)
+    else:
+        dot = getattr(cpu, f"ggml_vec_dot_{storage.lower()}_q8_K_generic")
+        quant = cke.quantize_row_q8_k_ref
+        quant.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_int]
+        quant.restype = None
+        packed = np.empty((rows, width // 256 * 292), dtype=np.uint8)
+        for row in range(rows):
+            quant(x[row].ctypes.data, packed[row].ctypes.data, width)
     results = []
     # Use scalar libm at the declared activation boundary. NumPy's vector
     # tanh/exp and division reassociation can cross a Q8_0 rounding midpoint.
@@ -153,8 +170,7 @@ def test_released_banks_and_stored_scales_match_separate_ggml_dots(tmp_path, sto
 
     for slot in range(2):
         fused = np.concatenate((gate[slot], up[slot]))
-        dot = getattr(cpu, f"ggml_vec_dot_{storage.lower()}_q8_K_generic")
-        gate_out, up_out = np.split(ggml_dot(dot, width, width // 256 * block_bytes, fused, packed) * g[slot], 2, axis=1)
+        gate_out, up_out = np.split(ggml_dot(dot, width, gate_row, fused, packed) * g[slot], 2, axis=1)
         capped_gate = 4 * elementwise(libm.tanhf, gate_out * np.float32(.25))
         capped_up = 25 * elementwise(libm.tanhf, up_out * np.float32(.04))
         activation = (capped_gate * (1 / (1 + elementwise(libm.expf, -gate_out)))) * capped_up
