@@ -1,0 +1,208 @@
+{
+  "id": "multiply_add_channels_checked_f32",
+  "op": "multiply_add_rows_checked",
+  "operation_interface": "tensor.multiply_add.channels.fp32.checked.v1",
+  "variant": "channel_broadcast_multiply_then_add_fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "C"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "factor",
+      "dtype": "fp32",
+      "shape": [
+        1,
+        "C"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "addend",
+      "dtype": "fp32",
+      "shape": [
+        1,
+        "C"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "C"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "C"
+  ],
+  "impl": {
+    "function": "multiply_add_channels_f32_checked",
+    "c_declaration": "int multiply_add_channels_f32_checked(const float *input, size_t input_elements, const float *factor, size_t factor_elements, const float *addend, size_t addend_elements, float *output, size_t output_elements, size_t rows, size_t channels, float factor_offset);",
+    "sources": [
+      "src/kernels/strided_unary_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "factor",
+        "source": "activation:factor",
+        "cast": "const float*",
+        "ports": [
+          "input:factor"
+        ]
+      },
+      {
+        "name": "factor_elements",
+        "source": "runtime:factor_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "addend",
+        "source": "activation:addend",
+        "cast": "const float*",
+        "ports": [
+          "input:addend"
+        ]
+      },
+      {
+        "name": "addend_elements",
+        "source": "runtime:addend_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "factor_offset",
+        "source": "param:factor_offset"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lingbot_action_layer.py"
+    ]
+  },
+  "notes": "Apply (factor_offset + factor) * input + addend with contiguous channel broadcast and separately rounded FP32 operations.",
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows",
+      "C": "channels"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": "rows",
+        "width": "channels",
+        "element_bytes": 4,
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "factor",
+        "elements": "factor_elements",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 4,
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "addend",
+        "elements": "addend_elements",
+        "rows": 1,
+        "width": "channels",
+        "element_bytes": 4,
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "rows",
+        "width": "channels",
+        "element_bytes": 4,
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "params": [
+    {
+      "name": "factor_offset",
+      "dtype": "float32"
+    }
+  ]
+}
