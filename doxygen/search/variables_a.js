@@ -47,5 +47,6 @@ var searchData=
   ['logical_5fcores_44',['logical_cores',['../structCPUInfo.html#a0a2cdfebf8fbd74229912ed3689e753b',1,'CPUInfo']]],
   ['logits_45',['logits',['../structCKModelBatchDecodeRowV8.html#a92611fee2012380bf4db35222b583bb2',1,'CKModelBatchDecodeRowV8::logits'],['../structCKSection.html#ade03ada595b6909fbb58a548d29a2b65',1,'CKSection::logits'],['../structCKFooterOffsets.html#a638f017bdaec7d988d89bf2692a48d6b',1,'CKFooterOffsets::logits'],['../structQWEN2__0__5B__DECODEFooterOffsets.html#aa7f30858b9156e6490e32a352acc1e94',1,'QWEN2_0_5B_DECODEFooterOffsets::logits']]],
   ['logits_5foffset_46',['logits_offset',['../structTransformerModel.html#adc7918eda6b620de8efa5722b57111f8',1,'TransformerModel']]],
-  ['lowercase_47',['lowercase',['../structCKTokenizerConfig.html#ad33c5d657dea175cb8c1ae9fdff33816',1,'CKTokenizerConfig::lowercase'],['../tokenizer_8h.html#a65b78014f5b24adcc90623cfa9ba6123',1,'lowercase:&#160;tokenizer.h']]]
+  ['low_47',['low',['../structck__block__iq2__s.html#a60e958ccb62bc07deeab2da747993cad',1,'ck_block_iq2_s']]],
+  ['lowercase_48',['lowercase',['../structCKTokenizerConfig.html#ad33c5d657dea175cb8c1ae9fdff33816',1,'CKTokenizerConfig::lowercase'],['../tokenizer_8h.html#a65b78014f5b24adcc90623cfa9ba6123',1,'lowercase:&#160;tokenizer.h']]]
 ];

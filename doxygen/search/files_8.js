@@ -7,5 +7,6 @@ var searchData=
   ['indexed_5frows_5ftrain_2ec_4',['indexed_rows_train.c',['../indexed__rows__train_8c.html',1,'']]],
   ['indexed_5fscale_2ec_5',['indexed_scale.c',['../indexed__scale_8c.html',1,'']]],
   ['indexed_5fsum_5frows_5fchecked_2ec_6',['indexed_sum_rows_checked.c',['../indexed__sum__rows__checked_8c.html',1,'']]],
-  ['iq2_5fxs_5fcodebook_2eh_7',['iq2_xs_codebook.h',['../iq2__xs__codebook_8h.html',1,'']]]
+  ['iq2_5fs_5fcodebook_2eh_7',['iq2_s_codebook.h',['../iq2__s__codebook_8h.html',1,'']]],
+  ['iq2_5fxs_5fcodebook_2eh_8',['iq2_xs_codebook.h',['../iq2__xs__codebook_8h.html',1,'']]]
 ];
