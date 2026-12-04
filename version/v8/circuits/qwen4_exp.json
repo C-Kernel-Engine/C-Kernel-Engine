@@ -140,6 +140,19 @@
       "template_markers": ["<|im_start|>", "<|im_end|>", "<think>", "</think>"],
       "min_response_tokens": 8
     },
+    "chat_contract_by_template_sha256": {
+      "fa5c7fb06ab489f810663114f507c0473460162d89721c3b6b85081a1b65da4f": {
+        "conversation_prefix_by_thinking_mode": {
+          "visible": "<|im_start|>system\nReasoning effort is set to high.<|im_end|>\n",
+          "suppressed": "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n"
+        },
+        "assistant_generation_prefix_by_thinking_mode": {
+          "visible": "<|im_start|>assistant\n<think>",
+          "suppressed": "<|im_start|>assistant\n<think></think>"
+        },
+        "min_response_tokens": 0
+      }
+    },
     "attention_contract": {
       "rope_layout": "split",
       "rope_type": "rope",

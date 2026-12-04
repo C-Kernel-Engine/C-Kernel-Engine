@@ -953,6 +953,11 @@ python version/v8/scripts/ck_run_v8.py run "$QWEN4_GGUF" --run "$QWEN4_RUN" \
   --allow-raw-prompt --no-chat-template --prompt 'The capital of France is' \
   --temperature 0 --max-tokens 12</code></pre>
     <p>On Ryzen, generated execution continued with <code>Paris. The capital of Germany is Berlin.</code> before stopping at the generation budget. This is a bounded text smoke test, not validation of the newer sharded GGUF, BF16 safetensors, MTP, vision, or long context.</p>
+    <p>The archive's exact chat-template SHA-256 selects its own reasoning prefix and permits immediate end-of-turn. To exercise a one-turn instruction rather than raw continuation:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --chat-template auto --thinking-mode suppressed \
+  --prompt 'What is the capital of France? Reply with just the city name.' \
+  --temperature 0 --max-tokens 16</code></pre>
 
     <h4>Flash Next tool-serving prerequisite (13 November 2026)</h4>
     <p>The <code>qwen4_exp</code> circuit now references the existing
