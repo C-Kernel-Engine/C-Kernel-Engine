@@ -128,6 +128,7 @@ $(function(){initNavTree('packed__iq3__s__dot_8h.html','',''); });
 <div class="contents">
 <div class="textblock"><code>#include &quot;<a class="el" href="ckernel__quant_8h_source.html">ckernel_quant.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="iq3__s__codebook_8h_source.html">iq3_s_codebook.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="packed__iq3__avx2_8h_source.html">packed_iq3_avx2.h</a>&quot;</code><br />
 </div>
 <p><a href="packed__iq3__s__dot_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -172,51 +173,76 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__iq3__s__dot_8h_source.html#l00015">15</a> of file <a class="el" href="packed__iq3__s__dot_8h_source.html">packed_iq3_s_dot.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   17</span>{</div>
-<div class="line"><span class="lineno">   18</span>    <span class="keywordtype">float</span> result = 0.0f;</div>
-<div class="line"><span class="lineno">   19</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> b = 0; b &lt; blocks; ++b) {</div>
-<div class="line"><span class="lineno">   20</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structck__block__iq3__s.html">ck_block_iq3_s</a> *w = weights + b;</div>
-<div class="line"><span class="lineno">   21</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *x = input + b;</div>
-<div class="line"><span class="lineno">   22</span>        int32_t weighted = 0;</div>
-<div class="line"><span class="lineno">   23</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> g = 0; g &lt; <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> / 32; ++g) {</div>
-<div class="line"><span class="lineno">   24</span>            <span class="keyword">const</span> <span class="keywordtype">unsigned</span> scale = 1 + 2 * ((w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#a8d744880c002e9966a30c8df7773f794">scales</a>[g / 2] &gt;&gt; (4 * (g % 2))) &amp; 15);</div>
-<div class="line"><span class="lineno">   25</span>            int32_t sum = 0;</div>
-<div class="line"><span class="lineno">   26</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> sub = 0; sub &lt; 4; ++sub) {</div>
-<div class="line"><span class="lineno">   27</span>                <span class="keyword">const</span> <span class="keywordtype">unsigned</span> signs = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013">signs</a>[g * 4 + sub];</div>
-<div class="line"><span class="lineno">   28</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> part = 0; part &lt; 2; ++part) {</div>
-<div class="line"><span class="lineno">   29</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = 2 * sub + part;</div>
-<div class="line"><span class="lineno">   30</span>                    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> code = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54">low</a>[g * 8 + i] | (((w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e">high</a>[g] &gt;&gt; i) &amp; 1) &lt;&lt; 8);</div>
-<div class="line"><span class="lineno">   31</span>                    <span class="keyword">const</span> uint32_t grid = <a class="code hl_variable" href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a>[code];</div>
-<div class="line"><span class="lineno">   32</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; 4; ++j) {</div>
-<div class="line"><span class="lineno">   33</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> lane = part * 4 + j;</div>
-<div class="line"><span class="lineno">   34</span>                        <span class="keyword">const</span> <span class="keywordtype">int</span> mag = (int)((grid &gt;&gt; (8 * j)) &amp; 255);</div>
-<div class="line"><span class="lineno">   35</span>                        sum += x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a>[g * 32 + sub * 8 + lane] * ((signs &amp; (1u &lt;&lt; lane)) ? -mag : mag);</div>
-<div class="line"><span class="lineno">   36</span>                    }</div>
-<div class="line"><span class="lineno">   37</span>                }</div>
-<div class="line"><span class="lineno">   38</span>            }</div>
-<div class="line"><span class="lineno">   39</span>            weighted += (int32_t)scale * sum;</div>
-<div class="line"><span class="lineno">   40</span>        }</div>
-<div class="line"><span class="lineno">   41</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> scale = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513">d</a>) * x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
-<div class="line"><span class="lineno">   42</span>        <span class="keyword">const</span> <span class="keyword">volatile</span> <span class="keywordtype">float</span> contribution = scale * (float)weighted;</div>
-<div class="line"><span class="lineno">   43</span>        result += contribution;</div>
-<div class="line"><span class="lineno">   44</span>    }</div>
-<div class="line"><span class="lineno">   45</span>    <span class="keywordflow">return</span> result;</div>
-<div class="line"><span class="lineno">   46</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__iq3__s__dot_8h_source.html#l00016">16</a> of file <a class="el" href="packed__iq3__s__dot_8h_source.html">packed_iq3_s_dot.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   18</span>{</div>
+<div class="line"><span class="lineno">   19</span>    <span class="keywordtype">float</span> result = 0.0f;</div>
+<div class="line"><span class="lineno">   20</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> b = 0; b &lt; blocks; ++b) {</div>
+<div class="line"><span class="lineno">   21</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structck__block__iq3__s.html">ck_block_iq3_s</a> *w = weights + b;</div>
+<div class="line"><span class="lineno">   22</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *x = input + b;</div>
+<div class="line"><span class="lineno">   23</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">   24</span>        __m256i weighted_lanes = _mm256_setzero_si256();</div>
+<div class="line"><span class="lineno">   25</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">   26</span>        int32_t weighted = 0;</div>
+<div class="line"><span class="lineno">   27</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">   28</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> g = 0; g &lt; <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> / 32; ++g) {</div>
+<div class="line"><span class="lineno">   29</span>            <span class="keyword">const</span> <span class="keywordtype">unsigned</span> scale = 1 + 2 * ((w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#a8d744880c002e9966a30c8df7773f794">scales</a>[g / 2] &gt;&gt; (4 * (g % 2))) &amp; 15);</div>
+<div class="line"><span class="lineno">   30</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">   31</span>            <span class="keyword">const</span> __m256i group_scale = _mm256_set1_epi32((<span class="keywordtype">int</span>)scale);</div>
+<div class="line"><span class="lineno">   32</span>            <span class="keyword">const</span> <span class="keywordtype">unsigned</span> high = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e">high</a>[g];</div>
+<div class="line"><span class="lineno">   33</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 8; i += 4) {</div>
+<div class="line"><span class="lineno">   34</span>                <span class="keyword">const</span> uint8_t *codes = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54">low</a> + g * 8 + i;</div>
+<div class="line"><span class="lineno">   35</span>                <span class="keyword">const</span> <span class="keywordtype">unsigned</span> bits = high &gt;&gt; i;</div>
+<div class="line"><span class="lineno">   36</span>                <span class="keyword">const</span> uint64_t lo = ck_iq3_grid_pair(</div>
+<div class="line"><span class="lineno">   37</span>                    <a class="code hl_variable" href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a>[codes[0] | ((bits &amp; 1) &lt;&lt; 8)],</div>
+<div class="line"><span class="lineno">   38</span>                    <a class="code hl_variable" href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a>[codes[1] | ((bits &amp; 2) &lt;&lt; 7)]);</div>
+<div class="line"><span class="lineno">   39</span>                <span class="keyword">const</span> uint64_t hi = ck_iq3_grid_pair(</div>
+<div class="line"><span class="lineno">   40</span>                    <a class="code hl_variable" href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a>[codes[2] | ((bits &amp; 4) &lt;&lt; 6)],</div>
+<div class="line"><span class="lineno">   41</span>                    <a class="code hl_variable" href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a>[codes[3] | ((bits &amp; 8) &lt;&lt; 5)]);</div>
+<div class="line"><span class="lineno">   42</span>                <span class="keyword">const</span> uint8_t *signs = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013">signs</a> + g * 4 + i / 2;</div>
+<div class="line"><span class="lineno">   43</span>                weighted_lanes = ck_iq3_accumulate_16(weighted_lanes, lo, hi, signs[0], signs[1],</div>
+<div class="line"><span class="lineno">   44</span>                                                      x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a> + g * 32 + i * 4, group_scale);</div>
+<div class="line"><span class="lineno">   45</span>            }</div>
+<div class="line"><span class="lineno">   46</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">   47</span>            int32_t sum = 0;</div>
+<div class="line"><span class="lineno">   48</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> sub = 0; sub &lt; 4; ++sub) {</div>
+<div class="line"><span class="lineno">   49</span>                <span class="keyword">const</span> <span class="keywordtype">unsigned</span> signs = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013">signs</a>[g * 4 + sub];</div>
+<div class="line"><span class="lineno">   50</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> part = 0; part &lt; 2; ++part) {</div>
+<div class="line"><span class="lineno">   51</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> i = 2 * sub + part;</div>
+<div class="line"><span class="lineno">   52</span>                    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> code = w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54">low</a>[g * 8 + i] | (((w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e">high</a>[g] &gt;&gt; i) &amp; 1) &lt;&lt; 8);</div>
+<div class="line"><span class="lineno">   53</span>                    <span class="keyword">const</span> uint32_t grid = <a class="code hl_variable" href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a>[code];</div>
+<div class="line"><span class="lineno">   54</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; 4; ++j) {</div>
+<div class="line"><span class="lineno">   55</span>                        <span class="keyword">const</span> <span class="keywordtype">size_t</span> lane = part * 4 + j;</div>
+<div class="line"><span class="lineno">   56</span>                        <span class="keyword">const</span> <span class="keywordtype">int</span> mag = (int)((grid &gt;&gt; (8 * j)) &amp; 255);</div>
+<div class="line"><span class="lineno">   57</span>                        sum += x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a>[g * 32 + sub * 8 + lane] * ((signs &amp; (1u &lt;&lt; lane)) ? -mag : mag);</div>
+<div class="line"><span class="lineno">   58</span>                    }</div>
+<div class="line"><span class="lineno">   59</span>                }</div>
+<div class="line"><span class="lineno">   60</span>            }</div>
+<div class="line"><span class="lineno">   61</span>            weighted += (int32_t)scale * sum;</div>
+<div class="line"><span class="lineno">   62</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">   63</span>        }</div>
+<div class="line"><span class="lineno">   64</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">   65</span>        <span class="keyword">const</span> int32_t weighted = ck_iq3_sum_lanes(weighted_lanes);</div>
+<div class="line"><span class="lineno">   66</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">   67</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> scale = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(w-&gt;<a class="code hl_variable" href="structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513">d</a>) * x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
+<div class="line"><span class="lineno">   68</span>        <span class="keyword">const</span> <span class="keyword">volatile</span> <span class="keywordtype">float</span> contribution = scale * (float)weighted;</div>
+<div class="line"><span class="lineno">   69</span>        result += contribution;</div>
+<div class="line"><span class="lineno">   70</span>    }</div>
+<div class="line"><span class="lineno">   71</span>    <span class="keywordflow">return</span> result;</div>
+<div class="line"><span class="lineno">   72</span>}</div>
 <div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00440">ckernel_quant.h:440</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_afd2f43dcca46f268b2008cb200198e50"><div class="ttname"><a href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a></div><div class="ttdeci">#define QK_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00175">ckernel_quant.h:175</a></div></div>
 <div class="ttc" id="aiq3__s__codebook_8h_html_a57c697b58aa8f7661898aab578c10128"><div class="ttname"><a href="iq3__s__codebook_8h.html#a57c697b58aa8f7661898aab578c10128">ck_iq3_s_codebook</a></div><div class="ttdeci">static const uint32_t ck_iq3_s_codebook[512]</div><div class="ttdef"><b>Definition</b> <a href="iq3__s__codebook_8h_source.html#l00027">iq3_s_codebook.h:27</a></div></div>
 <div class="ttc" id="astructblock__q8__K_html"><div class="ttname"><a href="structblock__q8__K.html">block_q8_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00207">ckernel_quant.h:207</a></div></div>
 <div class="ttc" id="astructblock__q8__K_html_abb47e300e16fb14224979b2538edb966"><div class="ttname"><a href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">block_q8_K::d</a></div><div class="ttdeci">float d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00208">ckernel_quant.h:208</a></div></div>
 <div class="ttc" id="astructblock__q8__K_html_ac7219c4dba2b1f4192beca610a3999fc"><div class="ttname"><a href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">block_q8_K::qs</a></div><div class="ttdeci">int8_t qs[256]</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00209">ckernel_quant.h:209</a></div></div>
-<div class="ttc" id="astructck__block__iq3__s_html"><div class="ttname"><a href="structck__block__iq3__s.html">ck_block_iq3_s</a></div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00007">packed_iq3_s_dot.h:7</a></div></div>
-<div class="ttc" id="astructck__block__iq3__s_html_a2763808a14ad93d4dfa500d5ca522f9e"><div class="ttname"><a href="structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e">ck_block_iq3_s::high</a></div><div class="ttdeci">uint8_t high[QK_K/32]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00009">packed_iq3_s_dot.h:9</a></div></div>
-<div class="ttc" id="astructck__block__iq3__s_html_a8d744880c002e9966a30c8df7773f794"><div class="ttname"><a href="structck__block__iq3__s.html#a8d744880c002e9966a30c8df7773f794">ck_block_iq3_s::scales</a></div><div class="ttdeci">uint8_t scales[QK_K/64]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00010">packed_iq3_s_dot.h:10</a></div></div>
-<div class="ttc" id="astructck__block__iq3__s_html_acd5fe03919a440b0b02e009f215f2a54"><div class="ttname"><a href="structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54">ck_block_iq3_s::low</a></div><div class="ttdeci">uint8_t low[QK_K/4]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00009">packed_iq3_s_dot.h:9</a></div></div>
-<div class="ttc" id="astructck__block__iq3__s_html_adf02498c0b862404131827c40ef1d013"><div class="ttname"><a href="structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013">ck_block_iq3_s::signs</a></div><div class="ttdeci">uint8_t signs[QK_K/8]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00010">packed_iq3_s_dot.h:10</a></div></div>
-<div class="ttc" id="astructck__block__iq3__s_html_af9759cc62ffccc6eabdab5ee7e3e4513"><div class="ttname"><a href="structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513">ck_block_iq3_s::d</a></div><div class="ttdeci">ck_half d</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00008">packed_iq3_s_dot.h:8</a></div></div>
+<div class="ttc" id="astructck__block__iq3__s_html"><div class="ttname"><a href="structck__block__iq3__s.html">ck_block_iq3_s</a></div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00008">packed_iq3_s_dot.h:8</a></div></div>
+<div class="ttc" id="astructck__block__iq3__s_html_a2763808a14ad93d4dfa500d5ca522f9e"><div class="ttname"><a href="structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e">ck_block_iq3_s::high</a></div><div class="ttdeci">uint8_t high[QK_K/32]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00010">packed_iq3_s_dot.h:10</a></div></div>
+<div class="ttc" id="astructck__block__iq3__s_html_a8d744880c002e9966a30c8df7773f794"><div class="ttname"><a href="structck__block__iq3__s.html#a8d744880c002e9966a30c8df7773f794">ck_block_iq3_s::scales</a></div><div class="ttdeci">uint8_t scales[QK_K/64]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00011">packed_iq3_s_dot.h:11</a></div></div>
+<div class="ttc" id="astructck__block__iq3__s_html_acd5fe03919a440b0b02e009f215f2a54"><div class="ttname"><a href="structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54">ck_block_iq3_s::low</a></div><div class="ttdeci">uint8_t low[QK_K/4]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00010">packed_iq3_s_dot.h:10</a></div></div>
+<div class="ttc" id="astructck__block__iq3__s_html_adf02498c0b862404131827c40ef1d013"><div class="ttname"><a href="structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013">ck_block_iq3_s::signs</a></div><div class="ttdeci">uint8_t signs[QK_K/8]</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00011">packed_iq3_s_dot.h:11</a></div></div>
+<div class="ttc" id="astructck__block__iq3__s_html_af9759cc62ffccc6eabdab5ee7e3e4513"><div class="ttname"><a href="structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513">ck_block_iq3_s::d</a></div><div class="ttdeci">ck_half d</div><div class="ttdef"><b>Definition</b> <a href="packed__iq3__s__dot_8h_source.html#l00009">packed_iq3_s_dot.h:9</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00440">CK_FP16_TO_FP32</a>, <a class="el" href="iq3__s__codebook_8h_source.html#l00027">ck_iq3_s_codebook</a>, <a class="el" href="ckernel__quant_8h_source.html#l00208">block_q8_K::d</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00008">ck_block_iq3_s::d</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00009">ck_block_iq3_s::high</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00009">ck_block_iq3_s::low</a>, <a class="el" href="ckernel__quant_8h_source.html#l00175">QK_K</a>, <a class="el" href="ckernel__quant_8h_source.html#l00209">block_q8_K::qs</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00010">ck_block_iq3_s::scales</a>, and <a class="el" href="packed__iq3__s__dot_8h_source.html#l00010">ck_block_iq3_s::signs</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00440">CK_FP16_TO_FP32</a>, <a class="el" href="iq3__s__codebook_8h_source.html#l00027">ck_iq3_s_codebook</a>, <a class="el" href="ckernel__quant_8h_source.html#l00208">block_q8_K::d</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00009">ck_block_iq3_s::d</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00010">ck_block_iq3_s::high</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00010">ck_block_iq3_s::low</a>, <a class="el" href="ckernel__quant_8h_source.html#l00175">QK_K</a>, <a class="el" href="ckernel__quant_8h_source.html#l00209">block_q8_K::qs</a>, <a class="el" href="packed__iq3__s__dot_8h_source.html#l00011">ck_block_iq3_s::scales</a>, and <a class="el" href="packed__iq3__s__dot_8h_source.html#l00011">ck_block_iq3_s::signs</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00803">iq3_s_expert_matvec()</a>.</p>
 

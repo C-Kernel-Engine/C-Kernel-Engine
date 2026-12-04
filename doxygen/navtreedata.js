@@ -72,19 +72,19 @@ var NAVTREEINDEX =
 "globals_w.html",
 "linear__rows__bf16__checked_8c.html#aa525aa58baab36911217e27b5e69ee90",
 "murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4",
-"recurrent__split__kernels_8c.html",
-"routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5",
-"structCKBumpHeaderV5.html",
-"structCKLayerForwardParams.html#a86060e45304124966b764eb8db0365b7",
-"structCKMetricsContext.html#a084f8b64a56a8ce8210c85013f2cf503",
-"structCKTokenizerHashTable.html#a47467c22f88499e6d80e3ce5679d1cc7",
-"structblock__nvfp4.html#a4a92192b2ece99fe8b13070f4266e046",
-"structck__diffusion__step__bindings.html#aed05355f02ad5a4b0cad4ea212efb6be",
-"tokenizer__spm_8c.html#a10dee59a220ccb2077f669275958c611",
-"v6_85_2test__generated_2ck-kernel-inference_8c.html#a46e8ab1cf411726801b26420aac39739",
-"v6_85_2test__generated_2qwen2__int8_8c.html#a7c83f54f04117dda01a7330bb5d64957",
-"v6_86_2test__generated_2ck-kernel-inference_8c.html#ac90cd859393f39e428cce865ec2188dc",
-"v6_86_2test__generated_2qwen2__int8_8c.html#ae1d31ab0bc0cd814eea5b83a0b4d402e"
+"recurrent__qk__norm__kernels_8c.html#aed1cf9fdbfe14ac17ad5060c8805b386",
+"routed__softcapped__experts__checked_8c.html#a2aea903181f35ca05af7d1c395a47560",
+"structCKBufferSpec.html#a92c6aec4e6937bbec34f20ddc341b14c",
+"structCKLayerForwardParams.html#a7e508ab8ae215c31fbae4f78b23d5929",
+"structCKMetric.html#ac7fc629fa6869ee876ee3cdb097ebd38",
+"structCKTokenizerHashTable.html",
+"structblock__nvfp4.html",
+"structck__diffusion__step__bindings.html#ab26c7c27ca308fa2b3602bd730e31b01",
+"tokenizer__spm_8c.html#a04f9b4652a73de7cd6967be1d1f0e71e",
+"v6_85_2test__generated_2ck-kernel-inference_8c.html#a40fd2085b4a6972bdd956e1080459611",
+"v6_85_2test__generated_2qwen2__int8_8c.html#a76b07dd39597b6760b3d5307f53aa453",
+"v6_86_2test__generated_2ck-kernel-inference_8c.html#ac6941604b963d32d12a2decde4a314ab",
+"v6_86_2test__generated_2qwen2__int8_8c.html#ad89e323da33b437a25165146f833729d"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';

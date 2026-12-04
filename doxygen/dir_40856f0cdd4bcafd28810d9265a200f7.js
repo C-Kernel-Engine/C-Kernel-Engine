@@ -159,6 +159,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "optimizer_kernels_bf16.c", "optimizer__kernels__bf16_8c.html", "optimizer__kernels__bf16_8c" ],
     [ "packed_iq2_s_dot.h", "packed__iq2__s__dot_8h.html", "packed__iq2__s__dot_8h" ],
     [ "packed_iq2_xs_dot.h", "packed__iq2__xs__dot_8h.html", "packed__iq2__xs__dot_8h" ],
+    [ "packed_iq3_avx2.h", "packed__iq3__avx2_8h.html", null ],
     [ "packed_iq3_s_dot.h", "packed__iq3__s__dot_8h.html", "packed__iq3__s__dot_8h" ],
     [ "packed_iq3_xxs_dot.h", "packed__iq3__xxs__dot_8h.html", "packed__iq3__xxs__dot_8h" ],
     [ "packed_q3_k_dot.h", "packed__q3__k__dot_8h.html", "packed__q3__k__dot_8h" ],

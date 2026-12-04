@@ -1,5 +1,7 @@
 var NAVTREEINDEX27 =
 {
+"structblock__nvfp4.html":[1,0,1],
+"structblock__nvfp4.html#a450e82d8f811a33e8add5bc08c1f1ac9":[1,0,1,1],
 "structblock__nvfp4.html#a4a92192b2ece99fe8b13070f4266e046":[1,0,1,0],
 "structblock__q4__0.html":[1,0,2],
 "structblock__q4__0.html#a10fb3b42900b17eb3524821658b871b9":[1,0,2,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX27 =
 "structck__diffusion__step__bindings.html#a18f3b09464707e28fdefb24ed0d55ea8":[1,0,33,6],
 "structck__diffusion__step__bindings.html#a25868d9b60c454df855c493fcafca5ed":[1,0,33,0],
 "structck__diffusion__step__bindings.html#a3b35d9245ce341e0e59bd0263b92b2c7":[1,0,33,2],
-"structck__diffusion__step__bindings.html#a56f2141890e6e7effabb05baf1230c18":[1,0,33,1],
-"structck__diffusion__step__bindings.html#ab26c7c27ca308fa2b3602bd730e31b01":[1,0,33,3],
-"structck__diffusion__step__bindings.html#adb1a299e9c48f7ac5f0eeea3af470204":[1,0,33,4]
+"structck__diffusion__step__bindings.html#a56f2141890e6e7effabb05baf1230c18":[1,0,33,1]
 };
