@@ -3396,7 +3396,10 @@ def test_rwkv7_circuit_declares_ln0_header_and_provider_contracts() -> None:
         "rwkv7_wkv_decode",
         "rwkv7_channelmix_decode",
     ):
-        assert requirements[op].startswith("rwkv7_")
+        accepted = requirements[op]
+        if isinstance(accepted, str):
+            accepted = [accepted]
+        assert accepted and all(item.startswith("rwkv7_") for item in accepted), op
 
 
 def test_optional_provider_output_ports_are_null_bound_when_circuit_omits_them() -> None:
@@ -3705,7 +3708,8 @@ def test_rwkv7_rejects_config_incompatible_with_circuit(tmp_path, override, mess
         _load_converter()._build_config(tmp_path, "rwkv7", None)
 
 
-def test_rwkv7_real_conversion_preserves_nonzero_weights(tmp_path):
+@pytest.mark.parametrize("source_dtype", ["bf16", "fp32"])
+def test_rwkv7_real_conversion_preserves_nonzero_weights(tmp_path, source_dtype):
     torch = pytest.importorskip("torch")
     st = pytest.importorskip("safetensors.torch")
     checkpoint = tmp_path / "checkpoint"
@@ -3735,7 +3739,8 @@ def test_rwkv7_real_conversion_preserves_nonzero_weights(tmp_path):
             shape = (2, 8)
         elif name.endswith(".r_k"):
             shape = (2, 4)
-        tensors[name] = ((torch.arange(math.prod(shape)).reshape(shape) - 7) / 16 + index / 8).to(torch.bfloat16)
+        values = (torch.arange(math.prod(shape)).reshape(shape) - 7) / 17 + index / 8
+        tensors[name] = values.bfloat16() if source_dtype == "bf16" else values.float()
     st.save_file(tensors, checkpoint / "model.safetensors")
     subprocess.run([
         sys.executable, str(CONVERTER_PATH), "--checkpoint", str(checkpoint),
@@ -3749,14 +3754,25 @@ def test_rwkv7_real_conversion_preserves_nonzero_weights(tmp_path):
     assert manifest["tokenizer_contract"]["tokenizer_type"] == "rwkv_world_trie"
     entries = {entry["name"]: entry for entry in manifest["entries"]}
     data = (output / "weights.bump").read_bytes()
-    for name in ("rwkv7.blocks.0.att.w1", "rwkv7.blocks.1.att.w2",
-                 "rwkv7.blocks.0.ffn.key.weight", "rwkv7.blocks.1.att.r_k"):
+    for name, dtype in (
+        ("rwkv7.blocks.0.att.w1", "fp32"),
+        ("rwkv7.blocks.1.att.w2", "fp32"),
+        ("rwkv7.blocks.0.ffn.key.weight", source_dtype),
+        ("rwkv7.blocks.1.ffn.value.weight", source_dtype),
+        ("rwkv7.blocks.1.att.r_k", "fp32"),
+    ):
         entry = entries[name]
-        assert entry["dtype"] == "fp32"
+        assert entry["dtype"] == dtype
         assert entry["shape"] == list(tensors[name].shape)
-        actual = np.frombuffer(data, dtype="<f4", count=tensors[name].numel(),
-                               offset=entry["file_offset"])
-        np.testing.assert_array_equal(actual, tensors[name].float().numpy().ravel())
+        if dtype == "bf16":
+            expected = tensors[name].view(torch.uint16).numpy().ravel()
+            actual = np.frombuffer(data, dtype="<u2", count=tensors[name].numel(),
+                                   offset=entry["file_offset"])
+            np.testing.assert_array_equal(actual, expected)
+        else:
+            actual = np.frombuffer(data, dtype="<f4", count=tensors[name].numel(),
+                                   offset=entry["file_offset"])
+            np.testing.assert_array_equal(actual, tensors[name].float().numpy().ravel())
 
 
 @pytest.mark.parametrize("missing", [

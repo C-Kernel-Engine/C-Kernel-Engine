@@ -146,3 +146,50 @@ class CheckedBundleEvidence(unittest.TestCase):
                     moved / "bad.json",
                     hashlib.sha256((moved / "bad.json").read_bytes()).hexdigest(),
                 )
+
+
+class CheckedLoweredPorts(unittest.TestCase):
+    def test_corrupted_call_plan_rejected_before_emission(self):
+        from version.v8.scripts import compile_checked_bundle_v8 as compiler
+        from version.v8.tts.build_drama3_feedback_circuit import build_circuit
+
+        graph, config = build_circuit(4, 5)
+        lower = compiler.build_ir_v8.generate_ir_lower_3
+
+        def mutate(ir, fault):
+            for op in ir["operations"]:
+                for arg in op["args"]:
+                    if fault == "pointer" and arg.get("buffer_ref") == "row1":
+                        arg["expr"] = arg["expr"].replace("A_ROW1", "A_ROW2")
+                        return ir
+                    if fault == "constant" and arg["source"] == "runtime:elements":
+                        arg["expr"] = "1"
+                        return ir
+            self.fail(f"fixture did not exercise {fault}")
+
+        for fault, message in (("pointer", "row1 at"), ("constant", "expected scalar")):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
+                with patch.object(compiler.build_ir_v8, "generate_ir_lower_3",
+                                  side_effect=lambda *a, **kw: mutate(lower(*a, **kw), fault)):
+                    with self.assertRaisesRegex(ValueError, message):
+                        compiler.compile_checked_weight_graph(Path(tmp), graph, {}, {}, source_config=config)
+                self.assertFalse((Path(tmp) / "generated.c").exists())
+
+
+def test_discover_consumer_from_loaded_plan(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from version.v8.scripts.lowered_consumers_v8 import matching_tests
+
+    root = Path(__file__).resolve().parents[1]
+    case = "tests/test_v8_checked_multi_entry.py::test_explicit_binding_overrides_same_named_storage"
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    env = dict(os.environ, CK_LOWERED_CONSUMER_DIR=str(tmp_path))
+    subprocess.run([sys.executable, "-m", "pytest", "-q", case], env=env, cwd=root, check=True)
+    for path in ("version/v8/kernel_maps/select_next_id_checked_f32.json",
+                 "src/kernels/select_next_id_checked.c"):
+        assert matching_tests(tmp_path, revision, {path}, representatives=True) == [case]
+    assert matching_tests(tmp_path, revision, {"unrelated.c"}) == []
+    with unittest.TestCase().assertRaisesRegex(ValueError, "no recorded passing consumers"):
+        matching_tests(tmp_path, "different-commit", {"src/kernels/select_next_id_checked.c"})

@@ -311,3 +311,86 @@ def test_generated_math_attention_parallel_ranges_and_atomic_failure(tmp_path, m
     parallel["query"][-1], parallel["key"][-1] = query_row, key_row
     assert invoke(arena, len(arena)) == 0
     np.testing.assert_array_equal(parallel["output"], baseline)
+
+
+@pytest.mark.parametrize("bf16", [False, True])
+def test_generated_episode_prefix_tree_matches_independent_histories(tmp_path, bf16):
+    """Replay the published prefix-tree visibility on synthetic Q/K/V.
+
+    The trunk contains the instruction and all observation tokens. Physical
+    packing puts action branches after the trunk, with their visibility ending
+    at the observation for their own timestep.
+    """
+    instruction = (0, 1)
+    observations = ((2, 3), (4,), (5, 6, 7))
+    actions = ((8, 9), (10,), (11, 12, 13))
+    trunk = instruction + tuple(token for frame in observations for token in frame)
+    total = len(trunk) + sum(map(len, actions))
+    arena, a, invoke = put_request(
+        build_runtime(tmp_path, total, total, head_dim=7, bf16=bf16, math_attention=bf16), bf16=bf16,
+    )
+
+    def expand(tensor):
+        return (tensor.astype(np.uint32) << 16).view(np.float32) if bf16 else tensor
+
+    def store(tensor):
+        floats = np.asarray(tensor, dtype=np.float32)
+        if not bf16:
+            return floats
+        bits = floats.view(np.uint32)
+        return ((bits + 0x7FFF + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
+
+    rng = np.random.default_rng(611)
+    for name in ("query", "key", "value"):
+        a[name][:] = store(rng.normal(size=a[name].shape))
+    for token in trunk:
+        a["ranges"][token] = [0, token + 1, token + 1, token + 1]
+    history = list(instruction)
+    for frame, branch in zip(observations, actions, strict=True):
+        history.extend(frame)
+        for token in branch:
+            a["ranges"][token] = [0, len(history), branch[0], token + 1]
+
+    def independent_sequence(ids):
+        # Each episode step constructs a fresh sequence with its observation
+        # history and just its own action, then uses ordinary causal attention.
+        q = expand(a["query"][ids]).reshape(len(ids), 4, 7).astype(np.float64)
+        k = expand(a["key"][ids]).reshape(len(ids), 2, 7).astype(np.float64)
+        v = expand(a["value"][ids]).reshape(len(ids), 2, 7).astype(np.float64)
+        k, v = (tensor.repeat(2, axis=1) for tensor in (k, v))
+        scores = 0.5 * np.einsum("qhd,khd->hqk", q, k)
+        causal = np.tril(np.ones((len(ids), len(ids)), dtype=bool))
+        scores = np.where(causal, scores, -np.inf)
+        probs = np.exp(scores - scores.max(axis=-1, keepdims=True))
+        probs /= probs.sum(axis=-1, keepdims=True)
+        return np.einsum("hqk,khd->qhd", probs, v).reshape(len(ids), 28)
+
+    # BF16 rounds the final output. The small absolute allowance also
+    # covers near-zero lanes where a relative comparison would be unstable.
+    tolerance = {"atol": 0.008, "rtol": 0.004} if bf16 else {"atol": 1e-6, "rtol": 1e-6}
+    assert invoke(arena, len(arena)) == 0
+    baseline = a["output"].copy()
+    np.testing.assert_allclose(expand(baseline[list(trunk)]), independent_sequence(list(trunk)), **tolerance)
+    history = list(instruction)
+    for frame, branch in zip(observations, actions, strict=True):
+        history.extend(frame)
+        np.testing.assert_allclose(
+            expand(baseline[list(branch)]), independent_sequence(history + list(branch))[-len(branch):],
+            **tolerance,
+        )
+
+    # Perturb one earlier ground-truth branch and a future observation. The
+    # middle branch can see neither, so its result must remain bit-identical.
+    for name, ids, delta in (("value", actions[0], 23), ("key", observations[-1], 17), ("value", observations[-1], -19)):
+        a[name][list(ids)] = store(expand(a[name][list(ids)]) + delta)
+    assert invoke(arena, len(arena)) == 0
+    np.testing.assert_array_equal(a["output"][list(actions[1])], baseline[list(actions[1])])
+    assert not np.allclose(a["output"][list(actions[0])], baseline[list(actions[0])])
+    assert not np.allclose(a["output"][list(actions[-1])], baseline[list(actions[-1])])
+
+    # A shape-compatible causal mask over the packed row indices leaks both
+    # kinds of content. It must disagree with the independent sequence.
+    row = actions[1][0]
+    a["ranges"][row] = [0, row + 1, row + 1, row + 1]
+    assert invoke(arena, len(arena)) == 0
+    assert not np.allclose(a["output"][row], baseline[row])

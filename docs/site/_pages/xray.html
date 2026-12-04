@@ -409,6 +409,12 @@ make xray-vision-parity BACKEND=pytorch CHECKPOINT=&lt;hf_ckpt&gt; RUNTIME_DIR=&
     automatically.
 </p>
 
+<h2>Find consumers of a changed provider from compiled fixtures</h2>
+<p>Set <code>CK_LOWERED_CONSUMER_DIR</code> to a fresh directory when running pytest from a clean baseline checkout. Passing cases that loaded a verified checked bundle in the pytest process record its build identity, entry, phase, selected kernel maps, implementation sources and scalar bindings. The nightly test-results artifact includes these observations. Tests can exercise multiple bundles. An observation identifies a loaded consumer; the assertions in the test determine its numerical coverage.</p>
+<pre><code>CK_LOWERED_CONSUMER_DIR=/tmp/cke-consumers python -m pytest -q tests/test_v8_checked_multi_entry.py
+python version/v8/scripts/lowered_consumers_v8.py /tmp/cke-consumers --revision "$(git rev-parse HEAD)" src/kernels/select_next_id_checked.c</code></pre>
+<p>Set <code>CK_BASE_CONSUMER_DIR</code> to that trusted baseline inventory when running <code>scripts/check-provider-merge.sh</code> to replay selected tests on the disposable merged tree. Automatic scheduling requires a clean baseline checkout and verifies that each selected case passed and loaded a checked bundle again. Use the exact baseline commit when querying its report. The default lists every observed matching test. <code>--representatives</code> selects the fastest recorded passing case for each provider, phase and scalar binding signature. Runtime-dependent lengths can vary within one signature. A missing match, skipped fixture or standalone subprocess leaves coverage unknown. Run broader tests when the index has no match.</p>
+<p>For checked native entries the compiler verifies named physical pointer bindings and map-owned scalar arguments before C emission. An explicit activation binding takes precedence over a same-named physical buffer. When both exist the target must provide sufficient storage with the same dtype.</p>
 <h2>X-Ray in the Wider Architecture</h2>
 
 <p>

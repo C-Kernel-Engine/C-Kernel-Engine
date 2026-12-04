@@ -7,10 +7,10 @@
 static int embedding_lookup_packed_checked_f32(const int32_t *ids, size_t ids_elements,
                                       const void *table, size_t table_bytes, float *output,
                                       size_t output_elements, size_t tokens, size_t vocabulary,
-                                      size_t width, int q4_k)
+                                      size_t width, CKDataType type)
 {
-    const size_t block_width = q4_k ? QK_K : QK8_0;
-    const size_t block_bytes = q4_k ? sizeof(block_q4_K) : sizeof(block_q8_0);
+    const size_t block_width = ck_dtype_block_size(type);
+    const size_t block_bytes = ck_dtype_block_bytes(type);
     size_t extent;
     if (!width || width % block_width || width / block_width > SIZE_MAX / block_bytes ||
         !ck_checked_span(tokens, width, width, &extent) ||
@@ -33,7 +33,7 @@ static int embedding_lookup_packed_checked_f32(const int32_t *ids, size_t ids_el
             const unsigned char *p = row + c;
             const uint16_t bits = (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
             if ((bits & 0x7c00u) == 0x7c00u) return -3;
-            if (q4_k) {
+            if (type != CK_DT_Q8_0) {
                 const uint16_t min_bits = (uint16_t)(p[2] | ((uint16_t)p[3] << 8));
                 if ((min_bits & 0x7c00u) == 0x7c00u) return -3;
             }
@@ -42,7 +42,11 @@ static int embedding_lookup_packed_checked_f32(const int32_t *ids, size_t ids_el
     for (size_t t = 0; t < tokens; ++t) {
         const unsigned char *p = packed + (size_t)ids[t] * row_bytes;
         for (size_t c = 0; c < width; c += block_width, p += block_bytes) {
-            if (q4_k) {
+            if (type == CK_DT_Q5_K) {
+                dequant_q5_k_row(p, output + t * width + c, QK_K);
+                continue;
+            }
+            if (type == CK_DT_Q4_K) {
                 block_q4_K block;
                 memcpy(&block, p, sizeof(block));
                 dequant_q4_k_row(&block, output + t * width + c, QK_K);
@@ -65,7 +69,7 @@ int embedding_lookup_q8_0_checked_f32(const int32_t *ids, size_t ids_elements,
                                       size_t width)
 {
     return embedding_lookup_packed_checked_f32(ids, ids_elements, table, table_bytes, output,
-                                                output_elements, tokens, vocabulary, width, 0);
+                                                output_elements, tokens, vocabulary, width, CK_DT_Q8_0);
 }
 
 int embedding_lookup_q4_k_checked_f32(const int32_t *ids, size_t ids_elements,
@@ -74,7 +78,16 @@ int embedding_lookup_q4_k_checked_f32(const int32_t *ids, size_t ids_elements,
                                       size_t width)
 {
     return embedding_lookup_packed_checked_f32(ids, ids_elements, table, table_bytes, output,
-                                                output_elements, tokens, vocabulary, width, 1);
+                                                output_elements, tokens, vocabulary, width, CK_DT_Q4_K);
+}
+
+int embedding_lookup_q5_k_checked_f32(const int32_t *ids, size_t ids_elements,
+                                      const void *table, size_t table_bytes, float *output,
+                                      size_t output_elements, size_t tokens, size_t vocabulary,
+                                      size_t width)
+{
+    return embedding_lookup_packed_checked_f32(ids, ids_elements, table, table_bytes, output,
+                                                output_elements, tokens, vocabulary, width, CK_DT_Q5_K);
 }
 
 int softcap_logits_checked_f32(const float *input, size_t input_elements, float *output,

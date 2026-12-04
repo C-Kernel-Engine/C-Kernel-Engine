@@ -279,20 +279,26 @@ static int ck_parallel_ranges_overlap(const void *a, size_t a_bytes,
 /* Mirror the serial provider's alias rules exactly. The in-place carries it
  * allows (shift_out == shift_in, shift_out == x, out == x) are also safe with
  * row splitting: every read of those inputs happens in the serial prologue or
- * before the first write to the aliased output. */
-int ck_rwkv7_channelmix_parallel_binding_ok(
+ * before the first write to the aliased output. `weight_elem` is the stored
+ * byte width of one weight element (4 for FP32, 2 for BF16). */
+static int ck_rwkv7_channelmix_binding_ok_impl(
     const float *x, const float *shift_in, const float *mu,
-    const float *Wk, const float *Wv,
+    const void *Wk, const void *Wv,
     float *shift_out, float *out,
-    float *scratch, int dim, int hidden_dim)
+    float *scratch, int dim, int hidden_dim, size_t weight_elem)
 {
-    if (dim <= 0 || hidden_dim <= 0 || (size_t)dim > SIZE_MAX / sizeof(float)) return 0;
+    if (dim <= 0 || hidden_dim <= 0 || weight_elem == 0 ||
+        (size_t)dim > SIZE_MAX / sizeof(float)) {
+        return 0;
+    }
     const size_t vec_bytes = (size_t)dim * sizeof(float);
-    if ((size_t)hidden_dim > SIZE_MAX / vec_bytes) return 0;
-    const size_t weight_bytes = vec_bytes * (size_t)hidden_dim;
+    const size_t elems = (size_t)dim * (size_t)hidden_dim;
+    if (dim != 0 && elems / (size_t)dim != (size_t)hidden_dim) return 0;
+    if (elems > SIZE_MAX / weight_elem) return 0;
+    const size_t weight_bytes = elems * weight_elem;
     const size_t scratch_bytes =
         ((size_t)dim + (size_t)hidden_dim) * sizeof(float);
-    const float *const inputs[5] = {x, shift_in, mu, Wk, Wv};
+    const void *const inputs[5] = {x, shift_in, mu, Wk, Wv};
     const size_t sizes[5] = {
         vec_bytes, vec_bytes, vec_bytes, weight_bytes, weight_bytes,
     };
@@ -319,12 +325,35 @@ int ck_rwkv7_channelmix_parallel_binding_ok(
            !ck_parallel_ranges_overlap(shift_out, vec_bytes, out, vec_bytes);
 }
 
+int ck_rwkv7_channelmix_parallel_binding_ok(
+    const float *x, const float *shift_in, const float *mu,
+    const float *Wk, const float *Wv,
+    float *shift_out, float *out,
+    float *scratch, int dim, int hidden_dim)
+{
+    return ck_rwkv7_channelmix_binding_ok_impl(
+        x, shift_in, mu, Wk, Wv, shift_out, out, scratch, dim, hidden_dim,
+        sizeof(float));
+}
+
+int ck_rwkv7_channelmix_bf16_parallel_binding_ok(
+    const float *x, const float *shift_in, const float *mu,
+    const uint16_t *Wk, const uint16_t *Wv,
+    float *shift_out, float *out,
+    float *scratch, int dim, int hidden_dim)
+{
+    return ck_rwkv7_channelmix_binding_ok_impl(
+        x, shift_in, mu, Wk, Wv, shift_out, out, scratch, dim, hidden_dim,
+        sizeof(uint16_t));
+}
+
 typedef struct {
     const float *xk;
-    const float *Wk;
+    const void *Wk;
     float *hidden;
     int dim;
     int hidden_dim;
+    int weight_bf16;
 } ck_rwkv7_channelmix_k_args_t;
 
 static void ck_rwkv7_channelmix_k_rows(int begin, int end, void *opaque)
@@ -333,24 +362,39 @@ static void ck_rwkv7_channelmix_k_rows(int begin, int end, void *opaque)
         (const ck_rwkv7_channelmix_k_args_t *)opaque;
     /* Same primitive the serial provider runs: bitwise-identical by
      * construction, not by convention. */
-    ck_rwkv7_channelmix_hidden_rows(
-        a->xk, a->Wk, a->hidden, a->dim, a->hidden_dim, begin, end);
+    if (a->weight_bf16) {
+        ck_rwkv7_channelmix_hidden_rows_bf16(
+            a->xk, (const uint16_t *)a->Wk, a->hidden, a->dim, a->hidden_dim,
+            begin, end);
+    } else {
+        ck_rwkv7_channelmix_hidden_rows(
+            a->xk, (const float *)a->Wk, a->hidden, a->dim, a->hidden_dim,
+            begin, end);
+    }
 }
 
 typedef struct {
     const float *hidden;
-    const float *Wv;
+    const void *Wv;
     float *out;
     int dim;
     int hidden_dim;
+    int weight_bf16;
 } ck_rwkv7_channelmix_v_args_t;
 
 static void ck_rwkv7_channelmix_v_rows(int begin, int end, void *opaque)
 {
     const ck_rwkv7_channelmix_v_args_t *a =
         (const ck_rwkv7_channelmix_v_args_t *)opaque;
-    ck_rwkv7_channelmix_out_rows(
-        a->hidden, a->Wv, a->out, a->dim, a->hidden_dim, begin, end);
+    if (a->weight_bf16) {
+        ck_rwkv7_channelmix_out_rows_bf16(
+            a->hidden, (const uint16_t *)a->Wv, a->out, a->dim, a->hidden_dim,
+            begin, end);
+    } else {
+        ck_rwkv7_channelmix_out_rows(
+            a->hidden, (const float *)a->Wv, a->out, a->dim, a->hidden_dim,
+            begin, end);
+    }
 }
 
 static int ck_rwkv7_channelmix_rows_per_worker(int rows, int active)
@@ -359,6 +403,91 @@ static int ck_rwkv7_channelmix_rows_per_worker(int rows, int active)
     if (grain < 8) grain = 8;
     if (grain > rows) grain = rows;
     return grain;
+}
+
+/* Serial provider selected by weight storage; used for every delegated binding
+ * so the dispatcher preserves the exact error/alias contract. */
+static int ck_rwkv7_channelmix_serial_call(
+    const float *x, const float *shift_in, const float *mu,
+    const void *Wk, const void *Wv, int weight_bf16,
+    float *shift_out, float *out, int dim, int hidden_dim,
+    float *scratch, size_t scratch_elems)
+{
+    if (weight_bf16) {
+        return ck_rwkv7_channelmix_decode_bf16(
+            x, shift_in, mu, (const uint16_t *)Wk, (const uint16_t *)Wv,
+            shift_out, out, dim, hidden_dim, scratch, scratch_elems);
+    }
+    return ck_rwkv7_channelmix_decode(
+        x, shift_in, mu, (const float *)Wk, (const float *)Wv,
+        shift_out, out, dim, hidden_dim, scratch, scratch_elems);
+}
+
+static int ck_rwkv7_channelmix_decode_parallel_impl(
+    const float *x, const float *shift_in, const float *mu,
+    const void *Wk, const void *Wv, int weight_bf16,
+    float *shift_out, float *out, int dim, int hidden_dim,
+    float *scratch, size_t scratch_elems)
+{
+    if (!x || !shift_in || !mu || !Wk || !Wv || !shift_out || !out ||
+        dim <= 0 || hidden_dim <= 0 || hidden_dim > 8192 || !scratch ||
+        scratch_elems < (size_t)dim + (size_t)hidden_dim) {
+        return ck_rwkv7_channelmix_serial_call(
+            x, shift_in, mu, Wk, Wv, weight_bf16, shift_out, out, dim,
+            hidden_dim, scratch, scratch_elems);
+    }
+
+    /* Require a binding the serial provider accepts. In-place carries it
+     * allows (shift_out == shift_in, out == x) stay on the parallel path; the
+     * dispatcher only splits rows, and those reads complete first. */
+    if (!ck_rwkv7_channelmix_binding_ok_impl(
+            x, shift_in, mu, Wk, Wv, shift_out, out,
+            scratch, dim, hidden_dim,
+            weight_bf16 ? sizeof(uint16_t) : sizeof(float))) {
+        return ck_rwkv7_channelmix_serial_call(
+            x, shift_in, mu, Wk, Wv, weight_bf16, shift_out, out, dim,
+            hidden_dim, scratch, scratch_elems);
+    }
+
+    ck_threadpool_t *pool = ck_threadpool_global();
+    const int pool_threads = pool ? ck_threadpool_n_threads(pool) : 1;
+    const size_t macs = (size_t)dim * (size_t)hidden_dim;
+    if (!pool || pool_threads <= 1 || ck_threadpool_in_dispatch(pool) || dim < 64 ||
+        macs < (size_t)(1u << 20)) {
+        return ck_rwkv7_channelmix_serial_call(
+            x, shift_in, mu, Wk, Wv, weight_bf16, shift_out, out, dim,
+            hidden_dim, scratch, scratch_elems);
+    }
+
+    float *xk = scratch;
+    float *hidden = scratch + dim;
+    for (int i = 0; i < dim; ++i) {
+        xk[i] = x[i] + mu[i] * (shift_in[i] - x[i]);
+        shift_out[i] = x[i];
+    }
+
+    int active = pool_threads;
+    if (active > hidden_dim) active = hidden_dim;
+    ck_rwkv7_channelmix_k_args_t k_args = {
+        .xk = xk, .Wk = Wk, .hidden = hidden,
+        .dim = dim, .hidden_dim = hidden_dim, .weight_bf16 = weight_bf16,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, hidden_dim,
+        ck_rwkv7_channelmix_rows_per_worker(hidden_dim, active),
+        ck_rwkv7_channelmix_k_rows, &k_args);
+
+    active = pool_threads;
+    if (active > dim) active = dim;
+    ck_rwkv7_channelmix_v_args_t v_args = {
+        .hidden = hidden, .Wv = Wv, .out = out,
+        .dim = dim, .hidden_dim = hidden_dim, .weight_bf16 = weight_bf16,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, dim,
+        ck_rwkv7_channelmix_rows_per_worker(dim, active),
+        ck_rwkv7_channelmix_v_rows, &v_args);
+    return 0;
 }
 
 int ck_rwkv7_channelmix_decode_parallel(const float *x,
@@ -373,63 +502,309 @@ int ck_rwkv7_channelmix_decode_parallel(const float *x,
                                         float *scratch,
                                         size_t scratch_elems)
 {
-    if (!x || !shift_in || !mu || !Wk || !Wv || !shift_out || !out ||
-        dim <= 0 || hidden_dim <= 0 || hidden_dim > 8192 || !scratch ||
-        scratch_elems < (size_t)dim + (size_t)hidden_dim) {
-        return ck_rwkv7_channelmix_decode(
-            x, shift_in, mu, Wk, Wv, shift_out, out, dim, hidden_dim,
-            scratch, scratch_elems);
-    }
+    return ck_rwkv7_channelmix_decode_parallel_impl(
+        x, shift_in, mu, Wk, Wv, 0, shift_out, out, dim, hidden_dim,
+        scratch, scratch_elems);
+}
 
-    /* Require a binding the serial provider accepts. In-place carries it
-     * allows (shift_out == shift_in, out == x) stay on the parallel path; the
-     * dispatcher only splits rows, and those reads complete first. */
-    if (!ck_rwkv7_channelmix_parallel_binding_ok(
-            x, shift_in, mu, Wk, Wv, shift_out, out,
-            scratch, dim, hidden_dim)) {
-        return ck_rwkv7_channelmix_decode(
-            x, shift_in, mu, Wk, Wv, shift_out, out, dim, hidden_dim,
-            scratch, scratch_elems);
+int ck_rwkv7_channelmix_decode_bf16_parallel(const float *x,
+                                             const float *shift_in,
+                                             const float *mu,
+                                             const uint16_t *Wk,
+                                             const uint16_t *Wv,
+                                             float *shift_out,
+                                             float *out,
+                                             int dim,
+                                             int hidden_dim,
+                                             float *scratch,
+                                             size_t scratch_elems)
+{
+    return ck_rwkv7_channelmix_decode_parallel_impl(
+        x, shift_in, mu, Wk, Wv, 1, shift_out, out, dim, hidden_dim,
+        scratch, scratch_elems);
+}
+
+/* ============================================================================
+ * RWKV-7 LoRA gate chains: row-parallel dispatch
+ *
+ * ck_rwkv7_lora_gates is six serial row loops: a rank stage and a dim stage
+ * for each of the w/a/g chains. Every output element reduces over the full
+ * input in a fixed order, so splitting either stage across workers by row is
+ * bitwise identical. The chains run w -> a -> g, matching the serial provider,
+ * and each stage completes before the next starts (stage 2 consumes the whole
+ * tmp vector; the chain order preserves the serial behavior if a caller aliases
+ * an output with another chain's input).
+ *
+ * Any binding the serial provider rejects is delegated to it, so its error
+ * contract is preserved rather than re-implemented.
+ * ========================================================================== */
+
+typedef struct {
+    const float *x;
+    const float *w;
+    float *tmp;
+    int dim;
+    int rank;
+} ck_rwkv7_lora_rank_args_t;
+
+static void ck_rwkv7_lora_w_rank_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_rank_args_t *a =
+        (const ck_rwkv7_lora_rank_args_t *)opaque;
+    ck_rwkv7_lora_w_rank_rows(a->x, a->w, a->tmp, a->dim, a->rank, begin, end);
+}
+
+static void ck_rwkv7_lora_a_rank_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_rank_args_t *a =
+        (const ck_rwkv7_lora_rank_args_t *)opaque;
+    ck_rwkv7_lora_a_rank_rows(a->x, a->w, a->tmp, a->dim, a->rank, begin, end);
+}
+
+static void ck_rwkv7_lora_g_rank_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_rank_args_t *a =
+        (const ck_rwkv7_lora_rank_args_t *)opaque;
+    ck_rwkv7_lora_g_rank_rows(a->x, a->w, a->tmp, a->dim, a->rank, begin, end);
+}
+
+typedef struct {
+    const float *tmp;
+    const float *w2;
+    const float *bias;
+    float *out;
+    int dim;
+    int rank;
+} ck_rwkv7_lora_dim_args_t;
+
+static void ck_rwkv7_lora_w_dim_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_dim_args_t *a =
+        (const ck_rwkv7_lora_dim_args_t *)opaque;
+    ck_rwkv7_lora_w_dim_rows(
+        a->tmp, a->w2, a->bias, a->out, a->dim, a->rank, begin, end);
+}
+
+static void ck_rwkv7_lora_a_dim_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_dim_args_t *a =
+        (const ck_rwkv7_lora_dim_args_t *)opaque;
+    ck_rwkv7_lora_a_dim_rows(
+        a->tmp, a->w2, a->bias, a->out, a->dim, a->rank, begin, end);
+}
+
+static void ck_rwkv7_lora_g_dim_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_dim_args_t *a =
+        (const ck_rwkv7_lora_dim_args_t *)opaque;
+    ck_rwkv7_lora_g_dim_rows(
+        a->tmp, a->w2, a->out, a->dim, a->rank, begin, end);
+}
+
+static int ck_rwkv7_lora_rows_per_worker(int rows, int active)
+{
+    int grain = rows / (active * 4);
+    if (grain < 1) grain = 1;
+    if (grain > rows) grain = rows;
+    return grain;
+}
+
+int ck_rwkv7_lora_gates_parallel(const float *xw,
+                                 const float *xa,
+                                 const float *xg,
+                                 const float *w1,
+                                 const float *w2,
+                                 const float *w0,
+                                 const float *a1,
+                                 const float *a2,
+                                 const float *a0,
+                                 const float *g1,
+                                 const float *g2,
+                                 int dim,
+                                 int rank_w,
+                                 int rank_a,
+                                 int rank_g,
+                                 float *w_log,
+                                 float *a_out,
+                                 float *g_out)
+{
+    if (!xw || !xa || !xg || !w1 || !w2 || !w0 || !a1 || !a2 || !a0 || !g1 ||
+        !g2 || !w_log || !a_out || !g_out || dim <= 0 || rank_w <= 0 ||
+        rank_a <= 0 || rank_g <= 0 || rank_w > 512 || rank_a > 512 ||
+        rank_g > 512) {
+        return ck_rwkv7_lora_gates(
+            xw, xa, xg, w1, w2, w0, a1, a2, a0, g1, g2, dim,
+            rank_w, rank_a, rank_g, w_log, a_out, g_out);
     }
 
     ck_threadpool_t *pool = ck_threadpool_global();
     const int pool_threads = pool ? ck_threadpool_n_threads(pool) : 1;
-    const size_t macs = (size_t)dim * (size_t)hidden_dim;
-    if (!pool || pool_threads <= 1 || ck_threadpool_in_dispatch(pool) || dim < 64 ||
-        macs < (size_t)(1u << 20)) {
-        return ck_rwkv7_channelmix_decode(
-            x, shift_in, mu, Wk, Wv, shift_out, out, dim, hidden_dim,
-            scratch, scratch_elems);
+    const size_t rank_rows = (size_t)rank_w + (size_t)rank_a + (size_t)rank_g;
+    if (!pool || pool_threads <= 1 || ck_threadpool_in_dispatch(pool) ||
+        dim < 64 ||
+        (size_t)dim * rank_rows < (size_t)(1u << 18)) {
+        return ck_rwkv7_lora_gates(
+            xw, xa, xg, w1, w2, w0, a1, a2, a0, g1, g2, dim,
+            rank_w, rank_a, rank_g, w_log, a_out, g_out);
     }
 
-    float *xk = scratch;
-    float *hidden = scratch + dim;
-    for (int i = 0; i < dim; ++i) {
-        xk[i] = x[i] + mu[i] * (shift_in[i] - x[i]);
-        shift_out[i] = x[i];
-    }
+    float tmp_w[512];
+    float tmp_a[512];
+    float tmp_g[512];
 
     int active = pool_threads;
-    if (active > hidden_dim) active = hidden_dim;
-    ck_rwkv7_channelmix_k_args_t k_args = {
-        .xk = xk, .Wk = Wk, .hidden = hidden,
-        .dim = dim, .hidden_dim = hidden_dim,
+    if (active > rank_w) active = rank_w;
+    ck_rwkv7_lora_rank_args_t w_rank = {
+        .x = xw, .w = w1, .tmp = tmp_w, .dim = dim, .rank = rank_w,
     };
     ck_threadpool_parallel_for_n(
-        pool, active, 0, hidden_dim,
-        ck_rwkv7_channelmix_rows_per_worker(hidden_dim, active),
-        ck_rwkv7_channelmix_k_rows, &k_args);
+        pool, active, 0, rank_w,
+        ck_rwkv7_lora_rows_per_worker(rank_w, active),
+        ck_rwkv7_lora_w_rank_work, &w_rank);
 
     active = pool_threads;
     if (active > dim) active = dim;
-    ck_rwkv7_channelmix_v_args_t v_args = {
-        .hidden = hidden, .Wv = Wv, .out = out,
-        .dim = dim, .hidden_dim = hidden_dim,
+    ck_rwkv7_lora_dim_args_t w_dim = {
+        .tmp = tmp_w, .w2 = w2, .bias = w0, .out = w_log,
+        .dim = dim, .rank = rank_w,
     };
     ck_threadpool_parallel_for_n(
         pool, active, 0, dim,
-        ck_rwkv7_channelmix_rows_per_worker(dim, active),
-        ck_rwkv7_channelmix_v_rows, &v_args);
+        ck_rwkv7_lora_rows_per_worker(dim, active),
+        ck_rwkv7_lora_w_dim_work, &w_dim);
+
+    active = pool_threads;
+    if (active > rank_a) active = rank_a;
+    ck_rwkv7_lora_rank_args_t a_rank = {
+        .x = xa, .w = a1, .tmp = tmp_a, .dim = dim, .rank = rank_a,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, rank_a,
+        ck_rwkv7_lora_rows_per_worker(rank_a, active),
+        ck_rwkv7_lora_a_rank_work, &a_rank);
+
+    active = pool_threads;
+    if (active > dim) active = dim;
+    ck_rwkv7_lora_dim_args_t a_dim = {
+        .tmp = tmp_a, .w2 = a2, .bias = a0, .out = a_out,
+        .dim = dim, .rank = rank_a,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, dim,
+        ck_rwkv7_lora_rows_per_worker(dim, active),
+        ck_rwkv7_lora_a_dim_work, &a_dim);
+
+    active = pool_threads;
+    if (active > rank_g) active = rank_g;
+    ck_rwkv7_lora_rank_args_t g_rank = {
+        .x = xg, .w = g1, .tmp = tmp_g, .dim = dim, .rank = rank_g,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, rank_g,
+        ck_rwkv7_lora_rows_per_worker(rank_g, active),
+        ck_rwkv7_lora_g_rank_work, &g_rank);
+
+    active = pool_threads;
+    if (active > dim) active = dim;
+    ck_rwkv7_lora_dim_args_t g_dim = {
+        .tmp = tmp_g, .w2 = g2, .bias = NULL, .out = g_out,
+        .dim = dim, .rank = rank_g,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, dim,
+        ck_rwkv7_lora_rows_per_worker(dim, active),
+        ck_rwkv7_lora_g_dim_work, &g_dim);
+    return 0;
+}
+
+/* ============================================================================
+ * RWKV-7 value-gate chain: row-parallel dispatch
+ *
+ * Same argument as the LoRA chains: rank rows then dim rows, each output
+ * keeping its serial reduction order. The layer-0 copy path has no gate math
+ * and stays on the serial provider.
+ * ========================================================================== */
+
+typedef struct {
+    const float *tmp;
+    const float *v2;
+    const float *v0;
+    const float *v_in;
+    const float *v_first;
+    float *v_out;
+    float *v_first_out;
+    float *v_gate;
+    int dim;
+    int rank;
+} ck_rwkv7_vgate_dim_args_t;
+
+static void ck_rwkv7_vgate_rank_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_lora_rank_args_t *a =
+        (const ck_rwkv7_lora_rank_args_t *)opaque;
+    ck_rwkv7_vgate_rank_rows(a->x, a->w, a->tmp, a->dim, a->rank, begin, end);
+}
+
+static void ck_rwkv7_vgate_dim_work(int begin, int end, void *opaque)
+{
+    const ck_rwkv7_vgate_dim_args_t *a =
+        (const ck_rwkv7_vgate_dim_args_t *)opaque;
+    ck_rwkv7_vgate_dim_rows(
+        a->tmp, a->v2, a->v0, a->v_in, a->v_first, a->v_out, a->v_first_out,
+        a->v_gate, a->dim, a->rank, begin, end);
+}
+
+int ck_rwkv7_vgate_vmix_parallel(const float *v_in,
+                                 const float *v_first,
+                                 const float *xv,
+                                 const float *v1,
+                                 const float *v2,
+                                 const float *v0,
+                                 int dim,
+                                 int rank_v,
+                                 float *v_out,
+                                 float *v_first_out,
+                                 float *v_gate)
+{
+    if (!v_in || !v_out || !v_first_out || dim <= 0 || xv == NULL ||
+        !v_first || !v1 || !v2 || !v0 || rank_v <= 0 || rank_v > 512) {
+        return ck_rwkv7_vgate_vmix(
+            v_in, v_first, xv, v1, v2, v0, dim, rank_v,
+            v_out, v_first_out, v_gate);
+    }
+
+    ck_threadpool_t *pool = ck_threadpool_global();
+    const int pool_threads = pool ? ck_threadpool_n_threads(pool) : 1;
+    if (!pool || pool_threads <= 1 || ck_threadpool_in_dispatch(pool) ||
+        dim < 64 ||
+        (size_t)dim * (size_t)rank_v < (size_t)(1u << 17)) {
+        return ck_rwkv7_vgate_vmix(
+            v_in, v_first, xv, v1, v2, v0, dim, rank_v,
+            v_out, v_first_out, v_gate);
+    }
+
+    float tmp[512];
+    int active = pool_threads;
+    if (active > rank_v) active = rank_v;
+    ck_rwkv7_lora_rank_args_t rank = {
+        .x = xv, .w = v1, .tmp = tmp, .dim = dim, .rank = rank_v,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, rank_v,
+        ck_rwkv7_lora_rows_per_worker(rank_v, active),
+        ck_rwkv7_vgate_rank_work, &rank);
+
+    active = pool_threads;
+    if (active > dim) active = dim;
+    ck_rwkv7_vgate_dim_args_t gate = {
+        .tmp = tmp, .v2 = v2, .v0 = v0, .v_in = v_in, .v_first = v_first,
+        .v_out = v_out, .v_first_out = v_first_out, .v_gate = v_gate,
+        .dim = dim, .rank = rank_v,
+    };
+    ck_threadpool_parallel_for_n(
+        pool, active, 0, dim,
+        ck_rwkv7_lora_rows_per_worker(dim, active),
+        ck_rwkv7_vgate_dim_work, &gate);
     return 0;
 }
 

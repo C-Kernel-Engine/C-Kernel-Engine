@@ -758,6 +758,17 @@
       "position_transform": null,
       "description": "RWKV-7 diagram-normative k*(1+(k_a-1)*a) elementwise; intentionally differs from modeling_rwkv7.py:501. Observed."
     },
+    "rwkv7_channelmix_decode_bf16": {
+      "operator_family": "rwkv7_channelmix_decode",
+      "status": "observed",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
+      "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp32", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "RWKV-7 squared-ReLU feedforward decode with BF16-stored Wk/Wv. BF16->FP32 widening is exact, weights are multiplied and reduced in FP32 in the same order as rwkv7_channelmix_decode_fp32, so the two providers are bitwise identical when the FP32 storage is an exact BF16 upcast. Observed by tests/test_v8_rwkv7_channelmix_bf16.py."
+    },
     "rwkv7_channelmix_decode_fp32": {
       "operator_family": "rwkv7_channelmix_decode",
       "status": "observed",
