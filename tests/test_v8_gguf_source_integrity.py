@@ -119,6 +119,26 @@ class GGUFSourceIntegrityTests(unittest.TestCase):
         )
         self.assertEqual(output.getvalue(), struct.pack("<4I", *(word << 16 for word in words)))
 
+
+    def test_q3_k_directory_checks_full_rank_three_payload(self):
+        weight = ("expert_gate", (256, 2, 3), 11, 0)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for entries, size, message in [
+                ([weight], 660, None),
+                ([weight], 659, "expert_gate: truncated"),
+                ([weight, ("bias", (8,), 0, 640)], 672, "expert_gate: payload overlaps bias"),
+                ([("expert_gate", (255, 2, 3), 11, 0)], 660, "expert_gate: Q3_K requires"),
+            ]:
+                with self.subTest(message=message):
+                    result = self.run_cli(root, fixture(entries, payload_bytes=size),
+                                          "--inspect", "--check-payload")
+                    if message:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(message, result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_cohere_component_uses_the_same_directory_checks(self):
         from version.v8.scripts import convert_cohere_transcribe_gguf_to_bump_v8 as cohere
         with tempfile.TemporaryDirectory() as folder:

@@ -1,0 +1,1174 @@
+{
+  "version": 1,
+  "checkpoint": {
+    "repo": "anchiehc/capra-v3-4b-n8",
+    "revision": "472df135f73b8e8d29ac494a1fd7ba4b7bbcb083"
+  },
+  "scene": {
+    "repo": "ai-habitat/habitat_test_scenes",
+    "revision": "910c783fb954da8497ea5f811b843a76590ddddc",
+    "goal_position_source": "Middle window in initial RGB view. Pixel (249,332) unprojected from simulator Z-depth and snapped to the navmesh before the rollout."
+  },
+  "native_artifacts": {
+    "capra_code_revision": "33bae796126a9794a3530610c35c052d26820287",
+    "sha256": {
+      "vision/encoder_v8.c": "1776b3db559981840ff3c76013434bcf5b58837d79581a965bdd50b84a0cae36",
+      "history-vision/encoder_v8.c": "551932117fbd657f414343db2210e8cd163afc3f4d719ab6653ab2f2b879d844",
+      "decoder/model_v8.c": "d851aef1b78671ffed7d3e908a5a71433684ab564781745d70ac2f7354e08126",
+      "decoder/libckernel_engine.so": "9cefef2eba276ad3b4dba90013172b22b3b0caaf6e782e3c014d645c87139c79"
+    }
+  },
+  "environment": {
+    "host": "Ryzen 9 9950X3D",
+    "policy_threads": 4,
+    "reference": "CPU PyTorch 2.13.0+cpu, Transformers 5.15.1, BF16 SDPA",
+    "simulator": "Habitat-Sim 0.3.3, headless Python 3.9 build acbe6f4922e68145e401e55c30f9dfea460a3f24",
+    "renderer": "Mesa 26.0.8 llvmpipe LLVM 21.1.8, software EGL through an empty DRM device directory in PRoot",
+    "llvmlite": "PyPI 0.43.0 wheel, separate LLVM symbols from Mesa",
+    "motion": "0.25 m forward, 15 degree turns, ten follower actions and twelve final turns per waypoint",
+    "yaw": "Absolute target is the query-time heading plus the model's signed offset, with left positive."
+  },
+  "reference_compared": {
+    "kind": "closed_loop_simulator_smoke",
+    "pytorch_comparison": "PER_QUERY",
+    "scene": "skokloster-castle.glb",
+    "scene_sha256": "b14e29e17f5e31d86a1002eefd77b7d345b265006481739ae480a847e6623f56",
+    "navmesh_sha256": "1a9a5bd123af8001f0ea2c5c8d326cb3fd39808ca771fc766856af8f0772391d",
+    "habitat_version": "0.3.3",
+    "seed": 11,
+    "goal": "the middle window straight ahead in the ballroom",
+    "goal_position": [
+      -1.3748614788,
+      0.0099186003,
+      3.9108686447
+    ],
+    "final_pose": {
+      "position": [
+        3.421245813369751,
+        0.013644680380821228,
+        4.486813545227051
+      ],
+      "rotation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "goal_geodesic_meters_before": 12.451462745666504,
+    "goal_geodesic_meters_after": 6.197940826416016,
+    "start_position": [
+      3.5506551266,
+      0.2099186182,
+      14.9697761536
+    ],
+    "start_yaw_left_degrees": 0.0,
+    "queries": [
+      {
+        "rgb_sha256": "c9bc7916523bc4b387e740e12add46e85614ac355e49b3b0db653ef284a140b9",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.20991861820220947,
+            14.969776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "499 605 0",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            15,
+            20,
+            220,
+            15
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 387,
+            "yaw_left_degrees": 0
+          }
+        },
+        "history_frames": 0,
+        "policy_wall_seconds": 17.01431205496192,
+        "exact_generation": true,
+        "prefill_pass": true,
+        "prefill_logit_max_abs": 0.25,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward"
+        ],
+        "snapped_target": [
+          3.542816638946533,
+          0.1602036952972412,
+          11.017971992492676
+        ],
+        "pose_after": {
+          "position": [
+            3.5506551265716553,
+            0.19764062762260437,
+            12.469776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 1.9974252730607986,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 2339.535750914365,
+          "decoder_generation_ms": 2394.3407381884754,
+          "decoder_generated_tokens": 9,
+          "decoder_generation_tok_s": 3.7588634969345565,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "499 605 0",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            15,
+            20,
+            220,
+            15
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 387,
+            "yaw_left_degrees": 0
+          }
+        }
+      },
+      {
+        "rgb_sha256": "7d8fed16672150d4b5c8187e110b7357c5bad16de3df94f0af079c32e9d9d60d",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.19764062762260437,
+            12.469776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "499 605 0",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            15,
+            20,
+            220,
+            15
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 387,
+            "yaw_left_degrees": 0
+          }
+        },
+        "history_frames": 1,
+        "policy_wall_seconds": 23.241946393158287,
+        "exact_generation": true,
+        "prefill_pass": true,
+        "prefill_logit_max_abs": 0.125,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward"
+        ],
+        "snapped_target": [
+          3.542773962020874,
+          0.13782519102096558,
+          8.496540069580078
+        ],
+        "pose_after": {
+          "position": [
+            3.5506551265716553,
+            0.14885815978050232,
+            9.969776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 3.9319109860807657,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 3217.79345581308,
+          "decoder_generation_ms": 2697.011983022094,
+          "decoder_generated_tokens": 9,
+          "decoder_generation_tok_s": 3.337026330122269,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "499 605 0",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            15,
+            20,
+            220,
+            15
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 387,
+            "yaw_left_degrees": 0
+          }
+        }
+      },
+      {
+        "rgb_sha256": "7bd97ff7cd50230b2ecbe82b1e7a37a4d76171ea1bb956cf1ae92c4cb948662a",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.14885815978050232,
+            9.969776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "471 606 15",
+          "tokens": [
+            19,
+            22,
+            16,
+            220,
+            21,
+            15,
+            21,
+            220,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 339,
+            "v": 388,
+            "yaw_left_degrees": 15
+          }
+        },
+        "history_frames": 2,
+        "policy_wall_seconds": 30.663929749280214,
+        "exact_generation": true,
+        "prefill_pass": true,
+        "prefill_logit_max_abs": 0.125,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "turn_left"
+        ],
+        "snapped_target": [
+          3.241717576980591,
+          0.07207511365413666,
+          6.1709794998168945
+        ],
+        "pose_after": {
+          "position": [
+            3.5506551265716553,
+            0.14176799356937408,
+            7.719776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "native_encoder_seconds": 3.5774233448319137,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 5070.250338874757,
+          "decoder_generation_ms": 2786.609737202525,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 3.588590058555882,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "471 606 15",
+          "tokens": [
+            19,
+            22,
+            16,
+            220,
+            21,
+            15,
+            21,
+            220,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 339,
+            "v": 388,
+            "yaw_left_degrees": 15
+          }
+        }
+      },
+      {
+        "rgb_sha256": "493acca602f1582f0e4355eecd77054fee5d13d85f91fb58fd2871b1ad8c53f7",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.14176799356937408,
+            7.719776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "prediction": {
+          "text": "561 656 -15",
+          "tokens": [
+            20,
+            21,
+            16,
+            220,
+            21,
+            20,
+            21,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 404,
+            "v": 420,
+            "yaw_left_degrees": -15
+          }
+        },
+        "history_frames": 3,
+        "policy_wall_seconds": 27.94932542880997,
+        "exact_generation": true,
+        "prefill_pass": true,
+        "prefill_logit_max_abs": 0.0625,
+        "actions": [
+          "move_forward",
+          "turn_right",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "turn_left",
+          "move_forward",
+          "turn_right"
+        ],
+        "snapped_target": [
+          3.3248958587646484,
+          0.00991860032081604,
+          5.133327007293701
+        ],
+        "pose_after": {
+          "position": [
+            3.421245813369751,
+            0.08637262880802155,
+            5.736813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 5.3439286653883755,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 4726.723145227879,
+          "decoder_generation_ms": 3164.4946727901697,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 3.1600622007629706,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "561 656 -15",
+          "tokens": [
+            20,
+            21,
+            16,
+            220,
+            21,
+            20,
+            21,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 404,
+            "v": 420,
+            "yaw_left_degrees": -15
+          }
+        }
+      },
+      {
+        "rgb_sha256": "c9e397b5abc39297a5f82e1cb1bd63fbf672158812357908d3a0bb60148648c5",
+        "pose_before": {
+          "position": [
+            3.421245813369751,
+            0.08637262880802155,
+            5.736813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "517 778 -15",
+          "tokens": [
+            20,
+            16,
+            22,
+            220,
+            22,
+            22,
+            23,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 372,
+            "v": 498,
+            "yaw_left_degrees": -15
+          }
+        },
+        "history_frames": 4,
+        "policy_wall_seconds": 31.365075050853193,
+        "exact_generation": true,
+        "prefill_pass": true,
+        "prefill_logit_max_abs": 0.0625,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "turn_right"
+        ],
+        "snapped_target": [
+          3.4886441230773926,
+          0.027915924787521362,
+          4.377660751342773
+        ],
+        "pose_after": {
+          "position": [
+            3.421245813369751,
+            0.013644680380821228,
+            4.486813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            -0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "native_encoder_seconds": 4.80771767674014,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 5296.143090818077,
+          "decoder_generation_ms": 3725.826029665768,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 2.683968580491416,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "517 778 -15",
+          "tokens": [
+            20,
+            16,
+            22,
+            220,
+            22,
+            22,
+            23,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 372,
+            "v": 498,
+            "yaw_left_degrees": -15
+          }
+        }
+      },
+      {
+        "rgb_sha256": "5cc7ca00153557723e48eac91ebea1d6b803127aec95af4ce48b0c1325d1f549",
+        "pose_before": {
+          "position": [
+            3.421245813369751,
+            0.013644680380821228,
+            4.486813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            -0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "prediction": {
+          "text": "\u2190",
+          "tokens": [
+            71858
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "turn",
+            "steps": [
+              "\u2190"
+            ]
+          }
+        },
+        "history_frames": 5,
+        "policy_wall_seconds": 21.774102713912725,
+        "exact_generation": true,
+        "prefill_pass": true,
+        "prefill_logit_max_abs": 0.125,
+        "actions": [
+          "turn_left"
+        ],
+        "snapped_target": null,
+        "pose_after": {
+          "position": [
+            3.421245813369751,
+            0.013644680380821228,
+            4.486813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 4.725696612615138,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 5198.606500867754,
+          "decoder_generation_ms": 263.2927452214062,
+          "decoder_generated_tokens": 1,
+          "decoder_generation_tok_s": 3.798053756320127,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        },
+        "reference": {
+          "text": "\u2190",
+          "tokens": [
+            71858
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "turn",
+            "steps": [
+              "\u2190"
+            ]
+          }
+        }
+      }
+    ],
+    "rgb_changed_between_queries": true,
+    "end_reason": "query_budget",
+    "status": "PASS"
+  },
+  "native_only_without_reference_weights": {
+    "kind": "closed_loop_simulator_smoke",
+    "pytorch_comparison": "NOT_RUN",
+    "scene": "skokloster-castle.glb",
+    "scene_sha256": "b14e29e17f5e31d86a1002eefd77b7d345b265006481739ae480a847e6623f56",
+    "navmesh_sha256": "1a9a5bd123af8001f0ea2c5c8d326cb3fd39808ca771fc766856af8f0772391d",
+    "habitat_version": "0.3.3",
+    "seed": 11,
+    "goal": "the middle window straight ahead in the ballroom",
+    "goal_position": [
+      -1.3748614788,
+      0.0099186003,
+      3.9108686447
+    ],
+    "final_pose": {
+      "position": [
+        3.421245813369751,
+        0.013644680380821228,
+        4.486813545227051
+      ],
+      "rotation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "goal_geodesic_meters_before": 12.451462745666504,
+    "goal_geodesic_meters_after": 6.197940826416016,
+    "start_position": [
+      3.5506551266,
+      0.2099186182,
+      14.9697761536
+    ],
+    "start_yaw_left_degrees": 0.0,
+    "queries": [
+      {
+        "rgb_sha256": "c9bc7916523bc4b387e740e12add46e85614ac355e49b3b0db653ef284a140b9",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.20991861820220947,
+            14.969776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "499 605 0",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            15,
+            20,
+            220,
+            15
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 387,
+            "yaw_left_degrees": 0
+          }
+        },
+        "history_frames": 0,
+        "policy_wall_seconds": 13.517001380212605,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward"
+        ],
+        "snapped_target": [
+          3.542816638946533,
+          0.1602036952972412,
+          11.017971992492676
+        ],
+        "pose_after": {
+          "position": [
+            3.5506551265716553,
+            0.19764062762260437,
+            12.469776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 2.395839126314968,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 3139.3493129871786,
+          "decoder_generation_ms": 2968.4505718760192,
+          "decoder_generated_tokens": 9,
+          "decoder_generation_tok_s": 3.0318847432625855,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        }
+      },
+      {
+        "rgb_sha256": "7d8fed16672150d4b5c8187e110b7357c5bad16de3df94f0af079c32e9d9d60d",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.19764062762260437,
+            12.469776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "499 605 0",
+          "tokens": [
+            19,
+            24,
+            24,
+            220,
+            21,
+            15,
+            20,
+            220,
+            15
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 359,
+            "v": 387,
+            "yaw_left_degrees": 0
+          }
+        },
+        "history_frames": 1,
+        "policy_wall_seconds": 17.37525701522827,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward"
+        ],
+        "snapped_target": [
+          3.542773962020874,
+          0.13782519102096558,
+          8.496540069580078
+        ],
+        "pose_after": {
+          "position": [
+            3.5506551265716553,
+            0.14885815978050232,
+            9.969776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 3.522251530084759,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 3169.15086703375,
+          "decoder_generation_ms": 3010.9861181117594,
+          "decoder_generated_tokens": 9,
+          "decoder_generation_tok_s": 2.989053966693162,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        }
+      },
+      {
+        "rgb_sha256": "7bd97ff7cd50230b2ecbe82b1e7a37a4d76171ea1bb956cf1ae92c4cb948662a",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.14885815978050232,
+            9.969776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "471 606 15",
+          "tokens": [
+            19,
+            22,
+            16,
+            220,
+            21,
+            15,
+            21,
+            220,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 339,
+            "v": 388,
+            "yaw_left_degrees": 15
+          }
+        },
+        "history_frames": 2,
+        "policy_wall_seconds": 21.087061893194914,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "turn_left"
+        ],
+        "snapped_target": [
+          3.241717576980591,
+          0.07207511365413666,
+          6.1709794998168945
+        ],
+        "pose_after": {
+          "position": [
+            3.5506551265716553,
+            0.14176799356937408,
+            7.719776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "native_encoder_seconds": 3.629806622862816,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 4275.380810722709,
+          "decoder_generation_ms": 3532.511595170945,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 2.8308470419942333,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        }
+      },
+      {
+        "rgb_sha256": "493acca602f1582f0e4355eecd77054fee5d13d85f91fb58fd2871b1ad8c53f7",
+        "pose_before": {
+          "position": [
+            3.5506551265716553,
+            0.14176799356937408,
+            7.719776153564453
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "prediction": {
+          "text": "561 656 -15",
+          "tokens": [
+            20,
+            21,
+            16,
+            220,
+            21,
+            20,
+            21,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 404,
+            "v": 420,
+            "yaw_left_degrees": -15
+          }
+        },
+        "history_frames": 3,
+        "policy_wall_seconds": 18.39537041913718,
+        "actions": [
+          "move_forward",
+          "turn_right",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "turn_left",
+          "move_forward",
+          "turn_right"
+        ],
+        "snapped_target": [
+          3.3248958587646484,
+          0.00991860032081604,
+          5.133327007293701
+        ],
+        "pose_after": {
+          "position": [
+            3.421245813369751,
+            0.08637262880802155,
+            5.736813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 4.195207396522164,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 5218.009417876601,
+          "decoder_generation_ms": 3064.8797173053026,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 3.262770784620605,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        }
+      },
+      {
+        "rgb_sha256": "c9e397b5abc39297a5f82e1cb1bd63fbf672158812357908d3a0bb60148648c5",
+        "pose_before": {
+          "position": [
+            3.421245813369751,
+            0.08637262880802155,
+            5.736813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "prediction": {
+          "text": "517 778 -15",
+          "tokens": [
+            20,
+            16,
+            22,
+            220,
+            22,
+            22,
+            23,
+            481,
+            16,
+            20
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "waypoint",
+            "u": 372,
+            "v": 498,
+            "yaw_left_degrees": -15
+          }
+        },
+        "history_frames": 4,
+        "policy_wall_seconds": 21.034707768820226,
+        "actions": [
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "move_forward",
+          "turn_right"
+        ],
+        "snapped_target": [
+          3.4886441230773926,
+          0.027915924787521362,
+          4.377660751342773
+        ],
+        "pose_after": {
+          "position": [
+            3.421245813369751,
+            0.013644680380821228,
+            4.486813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            -0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "native_encoder_seconds": 5.700679047033191,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 5351.3431386090815,
+          "decoder_generation_ms": 3858.1012561917305,
+          "decoder_generated_tokens": 10,
+          "decoder_generation_tok_s": 2.591948561212942,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        }
+      },
+      {
+        "rgb_sha256": "5cc7ca00153557723e48eac91ebea1d6b803127aec95af4ce48b0c1325d1f549",
+        "pose_before": {
+          "position": [
+            3.421245813369751,
+            0.013644680380821228,
+            4.486813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            -0.13052619993686676,
+            0.0,
+            0.9914448857307434
+          ]
+        },
+        "prediction": {
+          "text": "\u2190",
+          "tokens": [
+            71858
+          ],
+          "stop_token": 151645,
+          "action": {
+            "kind": "turn",
+            "steps": [
+              "\u2190"
+            ]
+          }
+        },
+        "history_frames": 5,
+        "policy_wall_seconds": 23.79689534381032,
+        "actions": [
+          "turn_left"
+        ],
+        "snapped_target": null,
+        "pose_after": {
+          "position": [
+            3.421245813369751,
+            0.013644680380821228,
+            4.486813545227051
+          ],
+          "rotation_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "native_encoder_seconds": 5.457762082107365,
+        "native_decoder_timings": {
+          "decoder_forward_mixed_ms": 6757.466092240065,
+          "decoder_generation_ms": 309.54483477398753,
+          "decoder_generated_tokens": 1,
+          "decoder_generation_tok_s": 3.230549786851215,
+          "decoder_bridge_generation_mode": "incremental_decode"
+        }
+      }
+    ],
+    "rgb_changed_between_queries": true,
+    "end_reason": "query_budget",
+    "status": "PASS"
+  },
+  "paired_replays": [
+    {
+      "rgb_sha256": true,
+      "prediction": true,
+      "actions": true,
+      "pose_after": true
+    },
+    {
+      "rgb_sha256": true,
+      "prediction": true,
+      "actions": true,
+      "pose_after": true
+    },
+    {
+      "rgb_sha256": true,
+      "prediction": true,
+      "actions": true,
+      "pose_after": true
+    },
+    {
+      "rgb_sha256": true,
+      "prediction": true,
+      "actions": true,
+      "pose_after": true
+    },
+    {
+      "rgb_sha256": true,
+      "prediction": true,
+      "actions": true,
+      "pose_after": true
+    },
+    {
+      "rgb_sha256": true,
+      "prediction": true,
+      "actions": true,
+      "pose_after": true
+    }
+  ],
+  "timing_scope": "These diagnostics include per-query setup and renderer isolation overhead. They are not warm throughput measurements.",
+  "scope": "Public castle smoke with action-dependent rendering. A query-budget end can pass the smoke. Geodesic goal distance is reported separately. The release R2R benchmark requires the publisher's scenes and episode set."
+}

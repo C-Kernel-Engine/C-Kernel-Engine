@@ -16,8 +16,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 318
-EXPECTED_MAP_OWNED_ABI_COUNT = 575
+EXPECTED_GOVERNED_MAP_COUNT = 319
+EXPECTED_MAP_OWNED_ABI_COUNT = 578
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -238,6 +238,8 @@ class V8KernelCallABITests(unittest.TestCase):
         self.assertIn("embedding_lookup_q5_k_checked_f32", call_abis)
         self.assertIn("linear_rows_q5_k_q8_k_checked_f32", call_abis)
         self.assertIn("linear_rows_bf16_rne_checked_f32", call_abis)
+        self.assertIn("moe_swiglu_shared_forward_q4k_q6k_gated", call_abis)
+        self.assertIn("moe_swiglu_shared_forward_q4k_q4k_gated", call_abis)
         self.assertIn("routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled", call_abis)
         self.assertIn("routed_softcapped_experts_checked_iq2_s_nvfp4_scaled", call_abis)
         self.assertIn("routed_softcapped_experts_checked_iq3_xxs_nvfp4_scaled", call_abis)

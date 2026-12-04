@@ -277,6 +277,133 @@ def test_qwen4exp_quant_summary_groups_layer_entries() -> None:
     assert "attn_qkv" in summary["layer.0"]
 
 
+@pytest.mark.parametrize(
+    ("fused", "parts", "width", "rows"),
+    [
+        ("hc_attn_down_inject", ("hc_attn_down", "hc_attn_inject"), 256, (16, 4)),
+        ("hc_ffn_down_inject", ("hc_ffn_down", "hc_ffn_inject"), 256, (16, 4)),
+        ("attn_qkv_gate", ("attn_qkv", "attn_gate"), 64, (48, 32)),
+        ("ssm_beta_alpha", ("ssm_beta", "ssm_alpha"), 64, (8, 8)),
+    ],
+)
+def test_qwen4exp_fused_rows_preserve_packed_source_spans(fused, parts, width, rows) -> None:
+    tensors, meta = _qwen4exp_plan_fixture()
+    for key, value in {
+        "embedding_length": 64,
+        "hyper_connection.count": 4,
+        "hyper_connection.low_rank": 16,
+        "ssm.group_count": 2,
+        "ssm.state_size": 4,
+        "ssm.inner_size": 32,
+        "ssm.time_step_rank": 8,
+    }.items():
+        meta[f"qwen4exp.{key}"] = value
+    original = f"blk.0.{fused}.weight"
+    dtype = gguf_converter.GGML_TYPE_Q8_0
+    tensor = gguf_converter.TensorInfo(original, (width, sum(rows)), dtype, 4096)
+    tensors[original] = tensor
+    first, second = (f"blk.0.{name}.weight" for name in parts)
+    separate = tensors.pop(first)
+    tensors.pop(second)
+
+    result = gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)
+    entries = sorted(
+        (e for e in result["plan"] if e["source_name"] == original),
+        key=lambda e: e["source_byte_offset"],
+    )
+    row_bytes = gguf_converter.ggml_row_bytes(dtype, width)
+    assert [e["_info"].name for e in entries] == [first, second]
+    assert [e["_info"].offset for e in entries] == [4096, 4096 + rows[0] * row_bytes]
+    assert [e["shape"] for e in entries] == [[n, width] for n in rows]
+    assert [e["_size"] for e in entries] == [n * row_bytes for n in rows]
+    assert [e["dtype"] for e in entries] == ["q8_0", "q8_0"]
+    assert result["coverage"]["consumed_source_tensors"] == len(tensors)
+
+    tensors[first] = separate
+    with pytest.raises(gguf_converter.GGUFError, match="ambiguous tensor"):
+        gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)
+    tensors.pop(first)
+    tensors[original] = gguf_converter.TensorInfo(original, (width, sum(rows) - 1), dtype, 4096)
+    with pytest.raises(gguf_converter.GGUFError, match="has GGUF shape"):
+        gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)
+
+
+def test_qwen4exp_indexer_renamed_norms_keep_source_identity() -> None:
+    tensors, meta = _qwen4exp_plan_fixture()
+    for proj in ("q", "k"):
+        canonical = f"blk.3.indexer.{proj}_norm.weight"
+        renamed = f"blk.3.indexer.{proj}_layernorm.weight"
+        original = tensors.pop(canonical)
+        tensors[renamed] = gguf_converter.TensorInfo(
+            renamed, original.dims, original.ggml_type, original.offset
+        )
+    entries = {
+        entry["name"]: entry for entry in gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)["plan"]
+    }
+    for proj in ("q", "k"):
+        row = entries[f"layer.3.index_{proj}_norm"]
+        assert row["source_name"] == f"blk.3.indexer.{proj}_layernorm.weight"
+        assert row["source_byte_offset"] == 0
+
+
+def test_qwen4exp_indexer_joins_query_before_key() -> None:
+    tensors, meta = _qwen4exp_plan_fixture()
+    meta.update({
+        "qwen4exp.embedding_length": 64,
+        "qwen4exp.attention.indexer.head_count": 4,
+        "qwen4exp.attention.indexer.key_length": 8,
+    })
+    joined = "blk.3.indexer.qk_proj.weight"
+    canonical = tensors.pop(joined)
+    q = "blk.3.indexer.q_proj.weight"
+    k = "blk.3.indexer.k_proj.weight"
+    dtype = gguf_converter.GGML_TYPE_BF16
+    tensors[q] = gguf_converter.TensorInfo(q, (64, 32), dtype, 8192)
+    tensors[k] = gguf_converter.TensorInfo(k, (64, 8), dtype, 4096)
+    result = gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)
+    row = next(entry for entry in result["plan"] if entry["name"] == "layer.3.index_qk")
+    assert row["source_names"] == [q, k]
+    assert row["shape"] == [40, 64] and row["dtype"] == "bf16"
+    assert [part.offset for part in row["_source_parts"]] == [8192, 4096]
+    assert row["_size"] == 40 * 64 * 2
+    assert result["coverage"]["consumed_source_tensors"] == len(tensors)
+    tensors[joined] = canonical
+    with pytest.raises(gguf_converter.GGUFError, match="ambiguous or incomplete"):
+        gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)
+    tensors.pop(joined)
+    tensors.pop(k)
+    with pytest.raises(gguf_converter.GGUFError, match="ambiguous or incomplete"):
+        gguf_converter.build_qwen4_exp_gguf_plan(tensors, meta)
+
+
+def test_bf16_hyper_weight_alias_is_checked_against_the_provider_port() -> None:
+    weight = {"dtype": "bf16"}
+    lowered = {"operations": [{
+        "op": "hyper_mix_attn", "layer": 0,
+        "kernel": "hyper_connection_mix_bf16",
+        "weights": {"attn_hyper_mix_down": weight},
+    }]}
+    build_ir_v8.validate_weight_kernel_dtypes(lowered)
+    lowered["operations"][0]["kernel"] = "hyper_connection_mix_q4k_q5_0_q4k"
+    with pytest.raises(RuntimeError, match="provider expects q4_k"):
+        build_ir_v8.validate_weight_kernel_dtypes(lowered)
+
+
+@pytest.mark.parametrize("mode", ["prefill", "decode"])
+def test_qsa_cache_storage_matches_the_selected_provider(mode) -> None:
+    ports = {name: {"buffer": "kv_cache", "dtype": "bf16"}
+             for name in ("key_cache", "value_cache")}
+    lowered = {"mode": mode, "operations": [{
+        "op": "qsa_attention", "kernel": "qsa_attention_bf16", "layer": 3,
+        "activations": ports,
+    }]}
+    registry = {"kernels": [_load("qsa_attention_bf16.json")]}
+    build_ir_v8.validate_sparse_attention_cache_dtypes(lowered, registry)
+    ports["value_cache"]["dtype"] = "fp32"
+    with pytest.raises(RuntimeError, match="value_cache requires bf16 kv_cache, got fp32"):
+        build_ir_v8.validate_sparse_attention_cache_dtypes(lowered, registry)
+
+
 def test_qwen4exp_gguf_plan_rejects_ple_tensor_on_non_owner_layer() -> None:
     tensors, meta = _qwen4exp_plan_fixture()
     name = "blk.0.ple_key.weight"
@@ -1008,12 +1135,15 @@ def test_qwen4_exp_attention_selects_cache_storage_contract() -> None:
     circuit = json.loads(CIRCUIT.read_text(encoding="utf-8"))
     quantized = circuit["required_contracts"]["decoder.attention"]
     bf16 = circuit["required_contracts"]["decoder.attention_bf16_pytorch"]
-    assert quantized["selector"] == {
-        "config_not_equals": {"decode_kv_cache_dtype": "bf16"}
-    }
-    assert bf16["selector"] == {
-        "config_equals": {"decode_kv_cache_dtype": "bf16"}
-    }
+    for policy, cache_dtype in ((quantized, "fp32"), (bf16, "bf16")):
+        selector = policy["selector"]
+        config = {"decode_kv_cache_dtype": cache_dtype}
+        assert build_ir_v8._contract_selector_matches(selector, config, "attention")
+        for has_full_attention in (True, False):
+            config["has_full_attention_layers"] = has_full_attention
+            assert build_ir_v8._contract_selector_matches(
+                selector, config, "attention"
+            ) is has_full_attention
     for phase in ("prefill", "decode"):
         assert quantized["phases"][phase]["requires"]["tensor.kv.dtype"] == "fp16"
         assert bf16["phases"][phase]["requires"]["tensor.kv.dtype"] == "bf16"

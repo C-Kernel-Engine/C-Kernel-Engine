@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 import io
 import os
@@ -689,6 +690,43 @@ class TestCKChatRuntimeContract(unittest.TestCase):
                 "<|im_start|>user\nHello<|im_end|>\n"
                 "<|im_start|>assistant\n<think>\n\n</think>\n\n",
             )
+
+    def test_qwen4_archive_chat_override_is_bound_to_template_bytes(self) -> None:
+        circuit = json.loads((ROOT / "version/v8/circuits/qwen4_exp.json").read_text())
+        variants = circuit["contract"]["chat_contract_by_template_sha256"]
+        pinned = "fa5c7fb06ab489f810663114f507c0473460162d89721c3b6b85081a1b65da4f"
+        template = "<|im_start|>user\n{{ prompt }}<|im_end|>\n"
+        variants[hashlib.sha256(template.encode()).hexdigest()] = variants[pinned]
+
+        archive = chat_contract.build_chat_contract(
+            template_data=circuit, chat_template=template, model_type="qwen4exp",
+        )
+        other = chat_contract.build_chat_contract(
+            template_data=circuit, chat_template=template + "\n", model_type="qwen4exp",
+        )
+        self.assertEqual(archive["min_response_tokens"], 0)
+        self.assertEqual(other["min_response_tokens"], 8)
+        self.assertEqual(other["conversation_prefix_by_thinking_mode"], {})
+
+        with tempfile.TemporaryDirectory(prefix="ck_chat_qwen4_archive_") as td:
+            run_dir = Path(td)
+            (run_dir / "config.json").write_text(json.dumps({"chat_contract": archive}))
+            model = ck_chat.CKModel(str(run_dir))
+            model._configure_chat_template("auto")
+            for mode, effort, think in (
+                ("auto", "high", "<think>"),
+                ("suppressed", "off", "<think></think>"),
+            ):
+                with self.subTest(mode=mode):
+                    model.thinking_mode = mode
+                    self.assertEqual(
+                        model.format_chat_prompt("Hello", system_prompt="Be concise."),
+                        f"<|im_start|>system\nReasoning effort is set to {effort}.<|im_end|>\n"
+                        "<|im_start|>system\nBe concise.<|im_end|>\n"
+                        "<|im_start|>user\nHello<|im_end|>\n"
+                        f"<|im_start|>assistant\n{think}",
+                    )
+            self.assertEqual(model.default_min_new_tokens(), 0)
 
     def test_explicit_sidecar_chat_contract_drives_runtime_formatting(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ck_chat_sidecar_") as td:
