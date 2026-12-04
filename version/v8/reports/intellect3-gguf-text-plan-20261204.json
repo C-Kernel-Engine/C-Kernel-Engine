@@ -38,5 +38,6 @@
   "released_generation_and_runtime_performance": "NOT_TESTED",
   "verify": "CK_INTELLECT3_GGUF_HEADERS=/path/to/headers python -m pytest -q tests/test_v8_intellect3_gguf.py",
   "run_after_staging_full_shards": "python -m version.v8.scripts.intellect3_gguf_v8 /path/to/shard1.gguf /path/to/shard2.gguf --build-dir /data/new-intellect3-build --materialize --capacity 4 --token-id 1",
-  "resource_note": "Import requires approximately 54.8 GB of extra disk space in addition to the source shards. Execution uses mapped storage, not a dense FP32 load. Performance of a cold file-backed run is not a matched resident-runtime benchmark."
+  "run_without_copying_the_shards": "python -m version.v8.scripts.intellect3_gguf_v8 /path/to/shard1.gguf /path/to/shard2.gguf --build-dir /data/new-intellect3-mapped-build --direct-map --capacity 8 --token-id 1 --logits-out /data/intellect3-logits.f32",
+  "resource_note": "The materialized option requires approximately 54.8 GB of extra disk space. Direct mapping preserves each tensor's source-relative position, reserves anonymous activation storage, and avoids copying all but a partial page per shard. Performance of a cold file-backed run is not a matched resident-runtime benchmark."
 }

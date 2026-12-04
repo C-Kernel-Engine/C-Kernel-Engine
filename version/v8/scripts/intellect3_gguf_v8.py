@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import ctypes
 import json
 import math
@@ -11,6 +11,7 @@ import mmap
 from pathlib import Path
 import shutil
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
@@ -130,7 +131,55 @@ def materialize(path, layout, streams, sources):
                 remaining -= len(data)
 
 
-def token_logits(run, arena, layout, vocab, expert_count, token_ids):
+def direct_shard_plan(plan, sources):
+    """Preserve source-relative byte positions within page-aligned shard regions."""
+    page = mmap.PAGESIZE
+    ends = [0, 0]
+    for entry in plan["entries"]:
+        shard, offset = sources[entry["name"]]
+        ends[shard] = max(ends[shard], offset + entry["size"])
+    if not all(ends):
+        raise ValueError("direct mapping requires weights in both shards")
+    starts = [0, (ends[0] + page - 1) // page * page]
+    entries = []
+    for entry in plan["entries"]:
+        shard, offset = sources[entry["name"]]
+        entries.append({**entry, "file_offset": starts[shard] + offset})
+    return {**plan, "entries": entries}, tuple(zip(starts, ends))
+
+
+class ArenaShard(ctypes.Structure):
+    _fields_ = [("fd", ctypes.c_int), ("offset", ctypes.c_size_t), ("payload_end", ctypes.c_size_t)]
+
+
+@contextmanager
+def mapped_shards(library, layout, plan, streams, spans):
+    memory = layout["memory"]
+    if {e["name"]: e["abs_offset"] for e in memory["weights"]["entries"]} != {
+            e["name"]: e["file_offset"] for e in plan["entries"]}:
+        raise RuntimeError("generated weight offsets no longer match the shard mapping")
+    if memory["arena"]["activations_base"] < max(offset + end for offset, end in spans):
+        raise RuntimeError("activations overlap the mapped weight extent")
+    map_arena = library.ck_map_shard_arena
+    map_arena.argtypes = [ctypes.c_size_t, ctypes.POINTER(ArenaShard), ctypes.c_size_t]
+    map_arena.restype = ctypes.c_void_p
+    unmap = library.ck_unmap_shard_arena
+    unmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    unmap.restype = ctypes.c_int
+    size = memory["arena"]["total_size"]
+    ranges = (ArenaShard * len(spans))(
+        *(ArenaShard(file.fileno(), start, end) for file, (start, end) in zip(streams, spans, strict=True)))
+    addr = map_arena(size, ranges, len(ranges))
+    if addr is None:
+        raise OSError("could not reserve and map the planned GGUF arena")
+    try:
+        yield (ctypes.c_uint8 * size).from_address(addr)
+    finally:
+        if unmap(addr, size) != 0:
+            raise OSError("could not release the mapped GGUF arena")
+
+
+def token_logits(run, arena, layout, vocab, expert_count, token_ids, *, greedy_steps=0):
     """Host-side token and position orchestration; the model stays in generated C."""
     import numpy as np
 
@@ -142,14 +191,46 @@ def token_logits(run, arena, layout, vocab, expert_count, token_ids):
     for name in buffers:
         if name.endswith("_expert_slots"):
             view(name, expert_count, np.int32)[:] = np.arange(expert_count, dtype=np.int32)
-    for position, token_id in enumerate(token_ids):
+    if greedy_steps < 0 or (greedy_steps and not token_ids):
+        raise ValueError("greedy continuation requires forced input and a nonnegative step count")
+    next_token = None
+    for position in range(len(token_ids) + greedy_steps):
+        token_id = token_ids[position] if position < len(token_ids) else next_token
         if not 0 <= token_id < vocab:
             raise ValueError(f"token id {token_id} is outside the vocabulary")
         view("text_token_id", 1, np.int32)[0] = token_id
         status = run(arena, len(arena), position)
         if status:
             raise RuntimeError(f"generated entry failed at position {position}: {status}")
-        yield view("text_logits", vocab, np.float32).copy()
+        row = view("text_logits", vocab, np.float32).copy()
+        if not np.isfinite(row).all():
+            raise RuntimeError(f"generated logits are nonfinite at position {position}")
+        if greedy_steps:
+            next_token = int(row.argmax())
+        yield row
+
+
+def run_and_record(run, arena, layout, vocab, token_ids, greedy_steps, output):
+    import numpy as np
+
+    rows = token_logits(run, arena, layout, vocab, CONFIG["expert_count"], token_ids,
+                        greedy_steps=greedy_steps)
+    try:
+        predicted = None
+        for position in range(len(token_ids) + greedy_steps):
+            started = time.perf_counter()
+            row = next(rows)
+            elapsed = time.perf_counter() - started
+            if output is not None:
+                output.write(row.astype("<f4", copy=False).tobytes())
+            argmax = int(np.argmax(row))
+            print(json.dumps({"position": position,
+                              "token_id": token_ids[position] if position < len(token_ids) else predicted,
+                              "argmax": argmax, "elapsed_seconds": elapsed,
+                              "min_logit": float(row.min()), "max_logit": float(row.max())}), flush=True)
+            predicted = argmax
+    finally:
+        rows.close()
 
 
 def main():
@@ -158,11 +239,19 @@ def main():
     parser.add_argument("--capacity", type=int, default=4)
     parser.add_argument("--build-dir", type=Path, help="new directory for generated C and optional packed arena")
     parser.add_argument("--materialize", action="store_true", help="copy the installed GGUF payload into the planned arena")
+    parser.add_argument("--direct-map", action="store_true", help="map original shards without copying the weight arena")
     parser.add_argument("--token-id", type=int, action="append", default=[], help="force one token, in sequence order")
+    parser.add_argument("--greedy-steps", type=int, default=0, help="additional greedy decode calls after the forced IDs")
+    parser.add_argument("--logits-out", type=Path, help="new binary file of full FP32 vocabulary rows")
     args = parser.parse_args()
-    if (args.materialize and not args.build_dir) or (args.token_id and not args.materialize):
-        parser.error("--token-id requires --materialize and --materialize requires --build-dir")
-    if len(args.token_id) > args.capacity:
+    if args.materialize and args.direct_map:
+        parser.error("choose either --materialize or --direct-map")
+    storage = args.materialize or args.direct_map
+    if (storage and not args.build_dir) or (args.token_id and not storage):
+        parser.error("choose a storage path and a new build directory for token execution")
+    if (args.logits_out or args.greedy_steps) and not args.token_id:
+        parser.error("logit output and continuation require forced token IDs")
+    if args.greedy_steps < 0 or len(args.token_id) + args.greedy_steps > args.capacity:
         parser.error("token sequence exceeds cache capacity")
     with ExitStack() as stack:
         streams = [stack.enter_context(path.open("rb")) for path in args.shards]
@@ -173,7 +262,13 @@ def main():
         if args.build_dir:
             folder = args.build_dir
             folder.mkdir(parents=True, exist_ok=False)
-            layout, _, _, _, run = compile_native_graph(folder, plan, plan["template"])
+            support, exports = (), ()
+            if args.direct_map:
+                plan, spans = direct_shard_plan(plan, sources)
+                support = ("src/runtime/checked_shard_arena.c",)
+                exports = ("ck_map_shard_arena", "ck_unmap_shard_arena")
+            layout, _, _, library, run = compile_native_graph(
+                folder, plan, plan["template"], runtime_sources=support, extra_exports=exports)
         if args.materialize:
             partial, final = folder / "arena.partial", folder / "arena.bin"
             try:
@@ -182,21 +277,23 @@ def main():
             finally:
                 partial.unlink(missing_ok=True)
         if args.token_id:
-            import numpy as np
-
-            with final.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_COPY) as mapped:
-                arena = (ctypes.c_uint8 * len(mapped)).from_buffer(mapped)
-                try:
-                    logits = token_logits(run, arena, layout, plan["config"]["vocab_size"],
-                                          CONFIG["expert_count"], args.token_id)
+            binding = (mapped_shards(library, layout, plan, streams, spans)
+                       if args.direct_map else mapped_arena_file(final))
+            if args.direct_map:
+                with binding as arena, ExitStack() as output_stack:
+                    output = output_stack.enter_context(args.logits_out.open("xb")) if args.logits_out else None
+                    run_and_record(run, arena, layout, plan["config"]["vocab_size"],
+                                   args.token_id, args.greedy_steps, output)
+            else:
+                # Release the ctypes view before closing the Python mmap.
+                with final.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_COPY) as mapped:
+                    arena = (ctypes.c_uint8 * len(mapped)).from_buffer(mapped)
                     try:
-                        for position, row in enumerate(logits):
-                            print(json.dumps({"position": position, "argmax": int(np.argmax(row)),
-                                              "min_logit": float(row.min()), "max_logit": float(row.max())}))
+                        output = stack.enter_context(args.logits_out.open("xb")) if args.logits_out else None
+                        run_and_record(run, arena, layout, plan["config"]["vocab_size"],
+                                       args.token_id, args.greedy_steps, output)
                     finally:
-                        logits.close()
-                finally:
-                    del arena
+                        del arena
 
 
 if __name__ == "__main__":
