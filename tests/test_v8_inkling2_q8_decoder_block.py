@@ -189,6 +189,10 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
             library = Path(tmp) / "probe.so"
             source.write_text(
                 '#include "packed_q8_activation_checked.h"\n'
+                'int pack_scalar(const float *x, unsigned char *p, size_t n) {\n'
+                '    return ck_pack_q8_activation_rne_scalar(x, p, n);\n}\n'
+                'int pack_selected(const float *x, unsigned char *p, size_t n) {\n'
+                '    return ck_pack_q8_activation_rne(x, p, n);\n}\n'
                 'float scalar_dot(const unsigned char *w, const unsigned char *x, size_t n) {\n'
                 '    return ck_q8_activation_dot_scalar(w, x, n);\n}\n'
                 'float dispatch_dot(const unsigned char *w, const unsigned char *x, size_t n) {\n'
@@ -200,6 +204,38 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
                             "-ffp-contract=off", "-I", str(root / "include"), str(source),
                             "-lm", "-o", str(library)], check=True)
             loaded = ctypes.CDLL(str(library))
+            for fn in (loaded.pack_scalar, loaded.pack_selected):
+                fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+                fn.restype = ctypes.c_int
+            rng = np.random.default_rng(64893)
+            ties = np.resize(np.array([-127, -4.5, -3.5, -1.5, -.5, -0., 0., .5, 1.5, 3.5, 4.5, 127],
+                                      dtype=np.float32), 32)
+            for width in (32, 96, 1152, 2304, 3072):
+                for x in (
+                    np.resize(ties, width),
+                    np.resize(ties * 2.0**-19, width),
+                    np.resize(ties * 2.0**-31, width),
+                    np.zeros(width, dtype=np.float32),
+                    np.tile(np.linspace(-127, 127, 32, dtype=np.float32), width // 32),
+                    rng.uniform(-1., 1., width).astype(np.float32),
+                    rng.uniform(-1e4, 1e4, width).astype(np.float32),
+                ):
+                    input_row = np.ascontiguousarray(x, dtype=np.float32)
+                    expected = np.full(width // 32 * 34 + 2, 0xA5, dtype=np.uint8)
+                    actual = expected.copy()
+                    self.assertEqual(loaded.pack_scalar(input_row.ctypes.data, expected.ctypes.data + 1, width), 0)
+                    self.assertEqual(loaded.pack_selected(input_row.ctypes.data, actual.ctypes.data + 1, width), 0)
+                    self.assertEqual(actual.tobytes(), expected.tobytes())
+                    self.assertEqual((actual[0], actual[-1]), (0xA5, 0xA5))
+
+            overflow = np.zeros(96, dtype=np.float32)
+            overflow[32] = np.finfo(np.float32).max
+            expected = np.full(102, 0xA5, dtype=np.uint8)
+            actual = expected.copy()
+            self.assertEqual(loaded.pack_scalar(overflow.ctypes.data, expected.ctypes.data, overflow.size), -1)
+            self.assertEqual(loaded.pack_selected(overflow.ctypes.data, actual.ctypes.data, overflow.size), -1)
+            self.assertEqual(actual.tobytes(), expected.tobytes())
+
             for fn in (loaded.scalar_dot, loaded.dispatch_dot):
                 fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
                 fn.restype = ctypes.c_float
