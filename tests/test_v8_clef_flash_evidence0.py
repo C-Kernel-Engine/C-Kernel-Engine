@@ -11,13 +11,14 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_clef_flash_head_ingress import compile_case, weights_for
 from tests.test_v8_attention_cross_token_major_checked import reference as attention_reference
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/decision"))
 from build_clef_flash_evidence0_circuit import (  # noqa: E402
-    OUTPUT, build_circuit, split_packed_attention_projection)
+    build_circuit, split_packed_attention_projection)
 
 PREFIX = "evidence_layers.0"
 ASSET_HASH = "19cdcec8c81dc9212be320fff47462ab342fbc1278be4368fb3da71241cf5ba0"
@@ -141,7 +142,7 @@ class ClefFlashEvidence0Test(unittest.TestCase):
             split_packed_attention_projection(packed_weight[:-1], packed_bias)
 
     def test_circuit_regenerates(self):
-        self.assertEqual(OUTPUT.read_text(), json.dumps(build_circuit(), indent=2) + "\n")
+        verify_snapshot(build_circuit(), "clef_flash_evidence0_bounded")
 
     def test_connected_synthetic_and_recovery(self):
         graph = build_circuit(channels=8, width=8, heads=2, feedforward=16)

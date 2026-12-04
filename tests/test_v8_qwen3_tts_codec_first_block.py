@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_qkv import PREFIX
@@ -57,8 +58,7 @@ def add_synthetic_block_weights(arrays, rng, *, hidden=4, heads=2, dim=2,
 
 class Qwen3TTSCodecFirstBlockTest(unittest.TestCase):
     def test_authored_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_first_block_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "qwen3_tts_codec_first_block_bounded")
         with self.assertRaises(ValueError):
             build_circuit(intermediate_width=0)
         manifest = json.loads(CHECKPOINT.with_suffix(".json").read_text())

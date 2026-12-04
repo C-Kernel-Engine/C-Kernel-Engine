@@ -12,13 +12,14 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_prompt_first_block import FIXTURE, compile_entry, view
 from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
 from version.v8.tts.build_qwen3_tts_code_predictor_prefill_circuit import (
-    OUTPUT, build_circuit,
+    build_circuit,
 )
 from version.v8.tts.build_qwen3_tts_code_predictor_decode_circuit import (
-    OUTPUT as DECODE_OUTPUT, build_circuit as decode_circuit,
+    build_circuit as decode_circuit,
 )
 
 CAPTURE = FIXTURE / "qwen3_tts_code_predictor.npz"
@@ -38,9 +39,8 @@ class Qwen3TTSCodePredictorPrefillTest(unittest.TestCase):
         self.assertEqual(manifest["selected_ids"],
                          [117, 1114, 1723, 1443, 1543, 1751, 240, 1242,
                           329, 293, 1347, 747, 2027, 180, 1187])
-        self.assertEqual(OUTPUT.read_text(), json.dumps(build_circuit(), indent=2) + "\n")
-        self.assertEqual(DECODE_OUTPUT.read_text(),
-                         json.dumps(decode_circuit(), indent=2) + "\n")
+        verify_snapshot(build_circuit(), "qwen3_tts_code_predictor_prefill_bounded")
+        verify_snapshot(decode_circuit(), "qwen3_tts_code_predictor_decode_bounded")
         graph = build_circuit()
         self.assertEqual(len(graph["sequence"]), 7)
         self.assertEqual(len(weight_shapes(graph)), 57)

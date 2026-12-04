@@ -19,8 +19,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "version/v8/scripts"), str(ROOT / "version/v8/tts")]
 import build_ir_v8
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from build_qwen3_tts_prompt_first_block_circuit import (
-    OUTPUT, build_circuit, prompt_plan,
+    build_circuit, prompt_plan,
 )
 from tests.test_v8_qwen3_tts_first_block import weight_shapes as block_weight_shapes
 
@@ -140,7 +141,7 @@ def pinned_prompt_ids(model_dir: Path, source_capture):
 class Qwen3TTSPromptFirstBlockTest(unittest.TestCase):
     def test_declaration_and_prompt_connection(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        verify_snapshot(graph, "qwen3_tts_prompt_first_block_bounded")
         self.assertEqual(graph["sequence"], ["text_projection", "first_block"])
         self.assertEqual(len(prompt_plan(7)["left_indices"]), 18)
         self.assertEqual(graph["block_types"]["text_projection"]["body"]["ops"][-1]["id"],

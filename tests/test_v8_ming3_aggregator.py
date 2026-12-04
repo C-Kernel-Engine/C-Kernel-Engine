@@ -2,6 +2,7 @@
 import json,tempfile,unittest
 from pathlib import Path
 import numpy as np
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from version.v8.tts.build_ming3_aggregator_circuit import build_circuit,OUTPUT
 from version.v8.tts.build_ming3_dit_block_circuit import weight_shapes
 from version.v8.tts.replay_ming3_dit_block import compile_block
@@ -19,7 +20,7 @@ def reference(x,w,g):
     return linear(x,'final_layer.linear')
 
 class AggregatorTests(unittest.TestCase):
-    def test_freshness(self):self.assertEqual(json.loads(OUTPUT.read_text()),build_circuit())
+    def test_freshness(self):verify_snapshot(build_circuit(), "ming3_aggregator_fp32_bounded")
     def test_nonzero_feedback_class_selection_rejection_and_repeat(self):
         rng=np.random.default_rng(731)
         for patches,depth in ((1,1),(3,2),(1,8)):

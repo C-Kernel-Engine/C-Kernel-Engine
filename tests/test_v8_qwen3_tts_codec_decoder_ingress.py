@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_attention import synthetic_weights
@@ -35,9 +36,8 @@ CONV_BIAS = "codec.decoder.decoder.0.conv.bias"
 
 class Qwen3TTSCodecDecoderIngressTest(unittest.TestCase):
     def test_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_decoder_ingress_bounded.json"
         graph = build_circuit()
-        self.assertEqual(json.loads(path.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_decoder_ingress_bounded")
         ops = graph["block_types"]["codec_semantic"]["body"]["ops"]
         self.assertEqual([op["id"] for op in ops[-2:]],
                          ["decoder_ingress_left_pad", "decoder_ingress_output"])

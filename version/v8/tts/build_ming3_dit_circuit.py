@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Full FP32 DiT with native timestep features and rotary tables."""
 from __future__ import annotations
-import argparse,copy,json,sys
+import copy,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[3];sys.path.insert(0,str(ROOT))
 from version.v8.scripts.checked_circuit_authoring_v8 import execution_port
 from version.v8.tts.build_ming3_dit_block_circuit import build_circuit as block_circuit
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
-OUTPUT=ROOT/'version/v8/circuits/ming3_tts_dit_fp32_bounded.json'
+OUTPUT = ROOT / "version/v8/circuits/generated/ming3_tts_dit_fp32_bounded_generated.json"
 
 def build_circuit(width=1024,heads=16,depth=8,latent=64,condition=896,time_width=256,mult=4):
     if any(type(v) is not int or v<1 for v in (depth,latent,condition,time_width)) or depth>8 or latent>256 or condition>4096 or time_width>1024 or time_width<4 or time_width%2:
@@ -99,8 +99,11 @@ def constant_weights(time_width=256):
     return {'timestep.inverse_frequency':inverse,'rotary.positions':np.arange(3,dtype=np.float32)}
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=OUTPUT);p.add_argument('--check',action='store_true');a=p.parse_args();content=json.dumps(build_circuit(),indent=2)+'\n'
-    if a.check:
-        if a.output.read_text()!=content:raise SystemExit('Ming DiT circuit stale')
-    else:a.output.write_text(content)
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
+
+
 if __name__=='__main__':main()

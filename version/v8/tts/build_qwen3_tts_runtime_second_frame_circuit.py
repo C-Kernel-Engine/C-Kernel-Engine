@@ -7,12 +7,10 @@ request's context count before adding it to the native loop's checked step.
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
-from pathlib import Path
 
 if __package__:
+    from .diagnostic_circuit import emit_diagnostic
     from .build_qwen3_tts_runtime_prompt_cache_circuit import (
         ROOT, build_circuit as runtime_prefill,
     )
@@ -20,6 +18,7 @@ if __package__:
         build_circuit as generated_frames,
     )
 else:
+    from diagnostic_circuit import emit_diagnostic
     from build_qwen3_tts_runtime_prompt_cache_circuit import (
         ROOT, build_circuit as runtime_prefill,
     )
@@ -28,7 +27,8 @@ else:
     )
 
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_runtime_second_frame_bounded.json"
+SNAPSHOT_SHA256 = "be561139e83a63521ab92df0480105a2bc867c2cb99236ca62012c4979730437"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_runtime_second_frame_bounded_generated.json"
 
 
 def _copy_runtime_bindings(target: list[dict], source: list[dict]) -> None:
@@ -184,16 +184,7 @@ def build_circuit(*, context_capacity: int = 7,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("runtime continuation circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    emit_diagnostic(build_circuit, OUTPUT, SNAPSHOT_SHA256, __doc__)
 
 
 if __name__ == "__main__":

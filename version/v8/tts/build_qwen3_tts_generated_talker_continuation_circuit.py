@@ -8,25 +8,25 @@ with KV state seeded by the generated prefill. It does not yet loop to EOS.
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
-from pathlib import Path
 
 if __package__:
+    from .diagnostic_circuit import emit_diagnostic
     from .build_qwen3_tts_talker_predictor_frame_circuit import (
         ROOT, HIDDEN, build_circuit as generated_frame,
     )
     from .build_qwen3_tts_talker_prefill_cache_circuit import build_circuit as cached_prefill
     from .build_qwen3_tts_talker_decode_circuit import build_circuit as talker_decode
 else:
+    from diagnostic_circuit import emit_diagnostic
     from build_qwen3_tts_talker_predictor_frame_circuit import (
         ROOT, HIDDEN, build_circuit as generated_frame,
     )
     from build_qwen3_tts_talker_prefill_cache_circuit import build_circuit as cached_prefill
     from build_qwen3_tts_talker_decode_circuit import build_circuit as talker_decode
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_generated_talker_continuation_bounded.json"
+SNAPSHOT_SHA256 = "10b69b3d13b52097530486a92271d2838dcc6e108b431fcaf5dfb8a9a6138aed"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_generated_talker_continuation_bounded_generated.json"
 VOCAB = 2048
 
 
@@ -255,16 +255,7 @@ def build_circuit(*, context_tokens: int = 7, talker_layers: int = 28,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("generated continuation circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    emit_diagnostic(build_circuit, OUTPUT, SNAPSHOT_SHA256, __doc__)
 
 
 if __name__ == "__main__":

@@ -12,11 +12,12 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_prompt_first_block import (
     FIXTURE, compile_entry, pinned_prompt_ids, view,
 )
 from version.v8.tts.build_qwen3_tts_talker_prefill_circuit import (
-    OUTPUT, build_circuit,
+    build_circuit,
 )
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_plan
 
@@ -72,7 +73,7 @@ class Qwen3TTSTalkerPrefillTest(unittest.TestCase):
 
     def test_canonical_full_graph_and_weight_ownership(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        verify_snapshot(graph, "qwen3_tts_talker_prefill_bounded")
         self.assertEqual(len(graph["sequence"]), 30)
         self.assertEqual(len(weight_shapes(graph)), 316)
         operations = [op for block in graph["sequence"]

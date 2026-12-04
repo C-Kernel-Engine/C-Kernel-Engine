@@ -1,8 +1,13 @@
+import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+
+from version.v8.scripts import export_diagnostic_circuit_v8 as exports
 from version.v8.scripts import report_model_host_ownership_v8 as ownership
 from version.v8.scripts.report_model_host_ownership_v8 import evidence, explicit_kernels, inventory
 
@@ -38,3 +43,20 @@ class OwnershipReportTests(unittest.TestCase):
                 "sys.argv", ["report_model_host_ownership_v8.py", "--check"]
             ), self.assertRaisesRegex(SystemExit, "future_model: unresolved explicit kernel unknown"):
                 ownership.main()
+
+    def test_pinned_exports_reproduce_and_resolve_their_explicit_kernels(self):
+        registry = json.loads((exports.V8 / "kernel_maps/KERNEL_REGISTRY.json").read_bytes())
+        mapped = {kernel["id"] for kernel in registry["kernels"]}
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "export.json"
+            for name, recipe in exports.catalog().items():
+                with self.subTest(name=name):
+                    self.assertFalse((exports.CIRCUITS / f"{name}.json").exists())
+                    subprocess.run(
+                        [sys.executable, str(exports.V8 / recipe["builder"]), "--output", str(path)],
+                        check=True,
+                    )
+                    self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), recipe["sha256"])
+                    graph = json.loads(path.read_bytes())
+                    self.assertEqual(set(explicit_kernels(graph["block_types"])) - mapped, set())
+                    path.unlink()

@@ -18,7 +18,9 @@ from tests.test_v8_qwen3_tts_prompt_first_block import compile_entry, view
 from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_plan
 from version.v8.tts.build_qwen3_tts_talker_predictor_frame_circuit import bridge_plan
-from version.v8.tts.build_qwen3_tts_runtime_second_frame_circuit import build_circuit
+from version.v8.tts.build_qwen3_tts_runtime_second_frame_circuit import (
+    SNAPSHOT_SHA256 as FRAME_SNAPSHOT_SHA256, build_circuit,
+)
 from version.v8.tts.build_qwen3_tts_runtime_loop_codec_circuit import (
     SNAPSHOT_SHA256,
     build_circuit as build_runtime_loop,
@@ -147,8 +149,7 @@ class Qwen3TTSRuntimeSecondFrameTest(unittest.TestCase):
 
     def test_canonical_runtime_edges(self):
         graph = build_circuit()
-        committed = ROOT / "version/v8/circuits/qwen3_tts_runtime_second_frame_bounded.json"
-        self.assertEqual(json.loads(committed.read_text()), graph)
+        assert_diagnostic_snapshot(self, graph, FRAME_SNAPSHOT_SHA256)
         self.assertEqual(len(graph["native_entry"]["segments"]), 2)
         header = graph["block_types"]["talker_code_feedback"]["header"]
         position = next(op for op in header if op["id"] == "check_talker_decode_position")

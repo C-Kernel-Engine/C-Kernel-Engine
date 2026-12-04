@@ -11,6 +11,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_attention import synthetic_weights
@@ -47,8 +48,7 @@ def add_synthetic_convnext_weights(arrays, rng):
 
 class Qwen3TTSCodecConvNextCompleteTest(unittest.TestCase):
     def test_authored_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_convnext_complete_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "qwen3_tts_codec_convnext_complete_bounded")
         graph = build_circuit()
         ops = graph["block_types"]["codec_semantic"]["body"]["ops"]
         self.assertEqual([op["id"] for op in ops[-8:]], [

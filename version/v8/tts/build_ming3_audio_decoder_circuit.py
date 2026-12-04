@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Connected offline Ming latents-to-waveform FP32 diagnostic graph."""
 from __future__ import annotations
-import argparse, json, sys
+import  json, sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[3];sys.path.insert(0,str(ROOT))
 from version.v8.tts.build_ming3_dit_block_circuit import build_circuit as skeleton
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.checked_transformer_authoring_v8 import transformer_stack
-OUTPUT=ROOT/'version/v8/circuits/ming3_audio_decoder_fp32_bounded.json'
+OUTPUT = ROOT / "version/v8/circuits/generated/ming3_audio_decoder_fp32_bounded_generated.json"
 
 def build_circuit(frames=4,width=896,heads=14,kv_heads=2,depth=24,inner=4864,latent=64,factor=4,window=64,n_fft=3528):
     values=(frames,width,heads,kv_heads,depth,inner,latent,factor,window,n_fft)
@@ -68,9 +68,11 @@ def build_circuit(frames=4,width=896,heads=14,kv_heads=2,depth=24,inner=4864,lat
     return graph
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--check',action='store_true');a=p.parse_args()
-    content=json.dumps(build_circuit(),indent=2)+'\n'
-    if a.check:
-        if OUTPUT.read_text()!=content:raise SystemExit('audio decoder circuit stale')
-    else:OUTPUT.write_text(content)
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
+
+
 if __name__=='__main__':main()

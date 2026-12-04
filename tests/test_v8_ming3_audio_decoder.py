@@ -2,6 +2,7 @@
 import json, tempfile, unittest
 from pathlib import Path
 import numpy as np
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from version.v8.tts.build_ming3_audio_decoder_circuit import build_circuit, OUTPUT
 from version.v8.tts.build_ming3_dit_block_circuit import weight_shapes
 from version.v8.tts.replay_ming3_dit_block import compile_block
@@ -49,7 +50,7 @@ def reference(x,w,g,window,wrong_mask=False):
 
 class DecoderTests(unittest.TestCase):
     def test_freshness_and_rejection(self):
-        self.assertEqual(json.loads(OUTPUT.read_text()),build_circuit())
+        verify_snapshot(build_circuit(), "ming3_audio_decoder_fp32_bounded")
         for kwargs in ({'frames':0},{'frames':513},{'depth':25},{'heads':3},{'kv_heads':3},{'n_fft':2},{'window':0}):
             with self.assertRaises(ValueError):build_circuit(**kwargs)
     def test_connected_lengths_repeat_rejection_and_mask(self):

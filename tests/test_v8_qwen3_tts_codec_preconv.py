@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import (
     TABLE, PROJECTION, ACOUSTIC_PROJECTION, MODEL, generated_entry, view,
 )
@@ -54,8 +55,7 @@ class Qwen3TTSCodecPreconvTest(unittest.TestCase):
         self._assert_committed_checkpoint_integrity()
 
     def test_authored_circuit_is_current(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_preconv_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "qwen3_tts_codec_preconv_bounded")
         with self.assertRaises(ValueError):
             build_circuit(latent_width=0)
         with self.assertRaises(ValueError):

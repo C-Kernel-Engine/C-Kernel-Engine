@@ -10,6 +10,7 @@ import wave
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests import test_v8_qwen3_tts_codec_third_decoder_block as third
@@ -87,7 +88,7 @@ def synthetic_arrays(rng):
 class Qwen3TTSCodecWaveformTest(unittest.TestCase):
     def test_circuit_and_reference_fixture_integrity(self):
         graph = build_circuit()
-        self.assertEqual(json.loads((ROOT / "version/v8/circuits/qwen3_tts_codec_waveform_bounded.json").read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_waveform_bounded")
         ops = graph["block_types"]["codec_semantic"]["body"]["ops"]
         self.assertEqual(ops[-3]["op"], "audio_zero_pad1d_left_checked")
         self.assertEqual(ops[-2]["weight_refs"]["weight"], FINAL_WEIGHT)

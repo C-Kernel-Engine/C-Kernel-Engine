@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_pretransformer import pinned_pretransformer_weights
@@ -70,8 +71,7 @@ def unit_numpy(x, arrays, unit, dilation, decoder_block=1):
 class Qwen3TTSCodecFirstResidualPoolTest(unittest.TestCase):
     def test_circuit_and_fixture_integrity(self):
         graph = build_circuit()
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_first_residual_pool_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_first_residual_pool_bounded")
         ops = graph["block_types"]["codec_semantic"]["body"]["ops"][-18:]
         self.assertEqual(len(ops), 18)
         for unit, dilation in enumerate(DILATIONS):

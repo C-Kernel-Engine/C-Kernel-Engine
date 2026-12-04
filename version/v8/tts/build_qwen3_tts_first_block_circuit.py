@@ -8,8 +8,6 @@ or claim complete synthesis.
 
 from __future__ import annotations
 
-import argparse
-import json
 from pathlib import Path
 
 if __package__:
@@ -17,7 +15,7 @@ if __package__:
 else:
     from build_qwen3_tts_text_projection_circuit import ROOT
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_first_block_bounded.json"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_first_block_bounded_generated.json"
 HIDDEN = 1024
 HEADS = 16
 KV_HEADS = 8
@@ -210,16 +208,11 @@ def build_circuit(tokens=18):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("first talker block circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == "__main__":

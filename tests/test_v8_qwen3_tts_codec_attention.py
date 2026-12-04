@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_attention_sliding_bounded_oracle import reference
 from tests.test_v8_qwen3_tts_codec_semantic import (
     TABLE, PROJECTION, ACOUSTIC_PROJECTION, MODEL, generated_entry, view,
@@ -78,8 +79,7 @@ def pinned_weights(model_dir):
 
 class Qwen3TTSCodecAttentionTest(unittest.TestCase):
     def test_authored_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_attention_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "qwen3_tts_codec_attention_bounded")
         for bad in (0, True, 8001):
             with self.subTest(window=bad), self.assertRaises(ValueError):
                 build_circuit(sliding_window=bad)

@@ -12,13 +12,14 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_prompt_first_block import (
     FIXTURE, compile_entry, pinned_prompt_ids, view,
 )
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_plan
 from version.v8.tts.build_qwen3_tts_talker_predictor_frame_circuit import bridge_plan
 from version.v8.tts.build_qwen3_tts_first_frame_waveform_circuit import (
-    OUTPUT, SAMPLES, build_circuit,
+    SAMPLES, build_circuit,
 )
 
 CODEC_SOURCES = (
@@ -83,7 +84,7 @@ def _codec_value(source, name):
 class Qwen3TTSFirstFrameWaveformTest(unittest.TestCase):
     def test_graph_and_oracle_identity_without_assets(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        verify_snapshot(graph, "qwen3_tts_first_frame_waveform_bounded")
         manifest = json.loads(MANIFEST.read_text())
         self.assertEqual(hashlib.sha256(CAPTURE.read_bytes()).hexdigest(),
                          manifest["npz_sha256"])

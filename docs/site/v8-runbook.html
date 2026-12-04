@@ -2595,6 +2595,27 @@ python version/v8/scripts/run_parakeet_native_v8.py \
 </div>
 
 <div class="card">
+    <h3>Authoring a small inference circuit in Python</h3>
+    <p>From a checkout, a script or notebook can compose checked operations and pass
+        their declaration to the v8 compiler. This example declares two input rows,
+        a biased FP32 projection, and a residual addition.</p>
+    <pre><code>from version.v8.scripts.checked_circuit_authoring_v8 import Graph
+
+g = Graph("demo_residual", rows=2, width=3, heads=1, inner=3)
+g.project("projected", "external:input", 3, 3, "proj")
+g.add("result", "projected", "external:input", 3)
+g.finish()</code></pre>
+    <p>Pass <code>g.circuit</code>, the arrays for <code>proj.weight</code> and
+        <code>proj.bias</code>, and their declarations in <code>g.weights</code> to
+        <code>compile_checked_weight_graph</code>. This graph declares inference only.
+        The training authoring example in <code>version/v8/examples/python_authoring_tiny_lm_v8.py</code>
+        exercises the supported generated training workflow.</p>
+    <p>Place new diagnostic exports kept under the circuit directory in
+        <code>version/v8/circuits/generated/&lt;graph-name&gt;_generated.json</code>.
+        List the stored declarations and pinned builder recipes with <code>python3 version/v8/scripts/export_diagnostic_circuit_v8.py --list</code>. Use <code>--name qwen3_tts_codec_waveform_bounded</code> to write a verified copy and print its path.</p>
+</div>
+
+<div class="card">
     <h3 style="margin-top: 0;">Encoder X-Ray Parity Probe</h3>
     <p>
         For checkpoint-level evidence across the encoder side of the bridge,
