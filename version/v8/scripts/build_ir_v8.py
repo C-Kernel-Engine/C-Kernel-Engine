@@ -577,6 +577,17 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
         dtype = str(value or "").lower()
         return {"f16": "fp16", "f32": "fp32"}.get(dtype, dtype)
 
+    def verify_summary_dtype(name, dtype, layer, slot):
+        layer_key = f"layer.{layer}"
+        weights = summary.get(layer_key)
+        if isinstance(weights, dict) and slot in weights:
+            declared = normalized_dtype(weights[slot])
+            if dtype != declared:
+                raise RuntimeError(
+                    f"Conflicting weight dtype for {name}: entry={dtype} "
+                    f"quant_summary.{layer_key}.{slot}={declared}"
+                )
+
     vision_weight_aliases = {
         "attn_qkv": "attn_qkv", "attn_out": "wo",
         "ffn_up": "w3", "ffn_down": "w2",
@@ -588,17 +599,8 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
             dtypes.setdefault(parts[2], set()).add(normalized_dtype(entry.get("dtype")))
         vision_match = re.fullmatch(r"v\.blk\.(\d+)\.(attn_qkv|attn_out|ffn_up|ffn_down)\.weight", name)
         if vision_match:
-            layer_key = f"layer.{vision_match.group(1)}"
-            weight_key = vision_weight_aliases[vision_match.group(2)]
-            layer_summary = summary.get(layer_key)
-            if isinstance(layer_summary, dict) and weight_key in layer_summary:
-                actual = normalized_dtype(entry.get("dtype"))
-                declared = normalized_dtype(layer_summary[weight_key])
-                if actual != declared:
-                    raise RuntimeError(
-                        f"Conflicting weight dtype for {name}: entry={actual} "
-                        f"quant_summary.{layer_key}.{weight_key}={declared}"
-                    )
+            verify_summary_dtype(name, normalized_dtype(entry.get("dtype")),
+                                 vision_match.group(1), vision_weight_aliases[vision_match.group(2)])
     for layer, weights in summary.items():
         if not isinstance(layer, str) or not re.fullmatch(r"layer\.\d+", layer) or not isinstance(weights, dict):
             continue
@@ -614,11 +616,17 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
         for key in predicates if key.startswith("layer_weight_dtypes.")
     }
     for slot in slots:
-        for pattern in WEIGHT_PATTERNS.get(slot, ()):
-            match = re.compile(re.escape(pattern).replace(r"\{L\}", r"[0-9]+")).fullmatch
+        patterns = dict.fromkeys([f"layer.{{L}}.{slot}", *WEIGHT_PATTERNS.get(slot, ())])
+        for pattern in patterns:
+            match_name = re.compile(re.escape(pattern).replace(r"\{L\}", r"([0-9]+)")).fullmatch
             for entry in manifest.get("entries", []):
-                if match(str(entry.get("name", ""))):
-                    dtypes.setdefault(slot, set()).add(normalized_dtype(entry.get("dtype")))
+                name = str(entry.get("name", ""))
+                match = match_name(name)
+                if match:
+                    dtype = normalized_dtype(entry.get("dtype"))
+                    if match.groups():
+                        verify_summary_dtype(name, dtype, match.group(1), slot)
+                    dtypes.setdefault(slot, set()).add(dtype)
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
         key: next(iter(values)) for key, values in dtypes.items()
@@ -675,7 +683,16 @@ def _resolve_manifest_execution_contracts(
 ) -> List[Dict[str, Any]]:
     circuit = manifest.get("template") if isinstance(manifest.get("template"), dict) else {}
     required = circuit.get("required_numerical_contracts")
+    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    if not isinstance(requirements, dict):
+        raise RuntimeError("HARD PROVIDER NUMERICAL FAULT: circuit requirements must be an object")
     if not isinstance(required, dict) or not required:
+        unbound = sorted(op for op, alternatives in requirements.items() if isinstance(alternatives, list))
+        if unbound:
+            raise RuntimeError(
+                f"HARD PROVIDER NUMERICAL FAULT: {mode} has no storage-selected contracts "
+                f"for {unbound}; declare required_numerical_contracts."
+            )
         return []
 
     resolver = _load_execution_contract_resolver()
@@ -686,6 +703,7 @@ def _resolve_manifest_execution_contracts(
     resolution_mode = str((manifest.get("config") or {}).get("numerical_contract_mode", "bringup"))
     plans: List[Dict[str, Any]] = []
     config = _manifest_contract_config(manifest)
+    failures = []
     for operation, operation_doc in required.items():
         selector = operation_doc.get("selector") if isinstance(operation_doc, dict) else None
         if not _contract_selector_matches(selector, config, str(operation)):
@@ -704,12 +722,14 @@ def _resolve_manifest_execution_contracts(
                 source_circuit_path=source_path if source_path and source_path.is_file() else None,
             )
         except resolver.ContractError as exc:
-            raise RuntimeError(
-                f"Numerical execution contract resolution failed for "
-                f"{circuit_name or '<embedded>'} {operation}.{mode}: {exc}"
-            ) from exc
+            failures.append(f"{operation}.{mode}: {exc}")
+            continue
         plans.append(plan)
-    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    if failures:
+        raise RuntimeError(
+            f"Numerical execution contract resolution failed for {circuit_name or '<embedded>'} "
+            + "\n".join(failures)
+        )
     for op, alternatives in requirements.items():
         if isinstance(alternatives, list):
             matches = [plan for plan in plans if op in plan["template_ops"]]

@@ -7057,6 +7057,7 @@ v8-provider-shards:
 	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
 
 v8-provider-circuits:
+	$(PYTHON) -m pytest -q tests/test_v8_linear_rows_bf16_checked.py::test_generated_projection_consumer_edge
 	$(PYTHON) tests/test_v8_attention_contracts.py
 	$(PYTHON) -m pytest -q tests/test_v8_attention_decode_append_checked.py
 	$(PYTHON) -m pytest -q tests/test_v8_checked_bundle_policy.py

@@ -1550,6 +1550,20 @@ python version/v8/scripts/run_parakeet_native_v8.py \
 </div>
 
 <div class="card">
+    <h3>Diagnosing a numerical contract failure</h3>
+    <p>During lowering, check the named source tensor against its layer and slot in
+        <code>quant_summary</code>. A consistent mix of storage types across layers can require
+        several providers. Conflicting types for the same selected slot in one layer require
+        correcting the manifest or weight binding.</p>
+    <p>For an unresolved numerical execution contract, inspect the active operation, phase,
+        interface and the contract IDs and phases advertised by providers for that operation.
+        Address the reported requirements together before rerunning the build.
+        When X-Ray checks an exact producer-to-consumer edge, the mismatch index is in logical
+        row order and the byte offset is within that element. Compare those stored bytes
+        before attributing a difference to the consuming kernel.</p>
+</div>
+
+<div class="card">
     <h3 style="margin-top: 0;">Encoder X-Ray Parity Probe</h3>
     <p>
         For checkpoint-level evidence across the encoder side of the bridge,
