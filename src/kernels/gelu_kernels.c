@@ -640,7 +640,7 @@ void gelu_pytorch_erf_f32_inplace(float *data, size_t n)
 // GELU is evaluated on that rounded value, then the output is rounded to FP16
 // and widened back to FP32. This matches the lookup-table contract without
 // needing the global ggml table.
-void gelu_pytorch_tanh_bf16_storage(float *data, size_t n)
+static void gelu_pytorch_tanh_bf16_serial(float *data, size_t n)
 {
     /* PyTorch's x86 BF16 kernel widens to FP32 and evaluates tanh through
      * SLEEF's vector u10 provider.  That provider saturates at this exact
@@ -657,6 +657,43 @@ void gelu_pytorch_tanh_bf16_storage(float *data, size_t n)
         const float output = 0.5f * x * (1.0f + tanh_inner);
         data[i] = bf16_to_float(float_to_bf16(output));
     }
+}
+
+typedef struct {
+    float *data;
+    size_t n;
+} ck_gelu_tanh_bf16_work_t;
+
+static void ck_gelu_tanh_bf16_work(int ith, int nth, void *opaque)
+{
+    ck_gelu_tanh_bf16_work_t *work = opaque;
+    const size_t width = work->n / (size_t)nth;
+    const size_t remainder = work->n % (size_t)nth;
+    const size_t begin = (size_t)ith * width +
+        ((size_t)ith < remainder ? (size_t)ith : remainder);
+    const size_t count = width + ((size_t)ith < remainder ? 1u : 0u);
+    gelu_pytorch_tanh_bf16_serial(work->data + begin, count);
+}
+
+void gelu_pytorch_tanh_bf16_storage(float *data, size_t n)
+{
+    const size_t grain = 32768u;
+    if (!data || n == 0) return;
+    if (n < 2u * grain) {
+        gelu_pytorch_tanh_bf16_serial(data, n);
+        return;
+    }
+
+    ck_threadpool_t *pool = ck_threadpool_global();
+    int active = pool ? ck_threadpool_n_threads(pool) : 1;
+    if (active <= 1 || ck_threadpool_in_dispatch(pool)) {
+        gelu_pytorch_tanh_bf16_serial(data, n);
+        return;
+    }
+    const size_t useful = n / grain + (n % grain != 0);
+    if ((size_t)active > useful) active = (int)useful;
+    ck_gelu_tanh_bf16_work_t work = {.data = data, .n = n};
+    ck_threadpool_dispatch_n(pool, active, ck_gelu_tanh_bf16_work, &work);
 }
 
 void gelu_erf_bf16_storage(float *data, size_t n)

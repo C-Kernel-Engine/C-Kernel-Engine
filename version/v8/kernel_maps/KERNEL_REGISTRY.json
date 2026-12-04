@@ -57808,12 +57808,12 @@
           "implementation": {
             "isa_dispatch": "scalar",
             "threading": {
-              "runtime": "serial",
+              "runtime": "ck_threadpool",
               "work_partition": [
-                "serial"
+                "output_tiles"
               ],
               "dispatch": [
-                "inline"
+                "ck_threadpool_dispatch_n"
               ],
               "reduction_order_effect": "none"
             }
@@ -57823,7 +57823,7 @@
             "merge_order": "none",
             "deterministic": true,
             "thread_count_changes_arithmetic_order": false,
-            "split_strategy": "serial"
+            "split_strategy": "independent_outputs"
           }
         }
       ],
