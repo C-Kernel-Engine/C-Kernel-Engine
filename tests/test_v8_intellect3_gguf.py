@@ -17,7 +17,9 @@ from tests.test_v8_q3_k_projection import packed_blocks, q5_1_blocks
 from version.v8.scripts.build_intellect3_text_v8 import build_circuit
 from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
 from version.v8.scripts.convert_gguf_to_bump_v8 import GGUFError, TensorInfo
-from version.v8.scripts.intellect3_gguf_v8 import bind_entries, build_plan, materialize, read_sources, token_logits
+from version.v8.scripts.intellect3_gguf_v8 import (
+    bind_entries, build_plan, direct_shard_plan, mapped_shards, materialize, read_sources, token_logits,
+)
 
 
 def iq4_nl_blocks(rng, count):
@@ -148,3 +150,43 @@ def test_all_46_generated_blocks_import_and_run_q8_token_io(tmp_path):
         np.testing.assert_allclose(logits, expected, rtol=3e-5, atol=2e-5)
         assert logits.argmax() == expected.argmax()
         print(f"position={pos}, argmax={logits.argmax()}, max_abs={np.max(np.abs(logits - expected)):.9g}")
+
+
+def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path):
+    graph, config, schema = build_circuit(
+        4, [("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))], vocab=17, width=256, heads=8,
+        kv_heads=2, dim=32, rotary=16, experts=10, inner=256, dense_inner=288)
+    streams, tensors, sources, _ = packed_fixture(schema)
+    copied = {"config": config, "template": graph, "entries": bind_entries(tensors, schema),
+              "quant_summary": {}}
+    mapped, spans = direct_shard_plan(copied, sources)
+    assert spans[1][0] % mmap.PAGESIZE == 0
+    assert any(end % mmap.PAGESIZE != 0 for _, end in spans)
+    direct_dir, copy_dir = tmp_path / "direct", tmp_path / "copy"
+    direct_dir.mkdir()
+    copy_dir.mkdir()
+    layout, _, _, library, run = compile_native_graph(
+        direct_dir, mapped, graph, runtime_sources=("src/runtime/checked_shard_arena.c",),
+        extra_exports=("ck_map_shard_arena", "ck_unmap_shard_arena"))
+    copied_layout, _, _, _, copied_run = compile_native_graph(copy_dir, copied, graph)
+    destination = tmp_path / "copied.bin"
+    materialize(destination, copied_layout, streams, sources)
+    paths = [tmp_path / f"shard{i}.bin" for i in range(2)]
+    for path, stream in zip(paths, streams, strict=True):
+        path.write_bytes(stream.getvalue())
+    with paths[0].open("rb") as one, paths[1].open("rb") as two:
+        with mapped_shards(library, layout, mapped, (one, two), spans) as arena:
+            result = list(token_logits(run, arena, layout, 17, 10, (2, 11), greedy_steps=2))
+        with (tmp_path / "truncated.bin").open("w+b") as truncated:
+            with pytest.raises(OSError, match="could not reserve"):
+                with mapped_shards(library, layout, mapped, (one, truncated), spans):
+                    pass
+    with destination.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_COPY) as alloc:
+        arena = (ctypes.c_uint8 * len(alloc)).from_buffer(alloc)
+        try:
+            expected = list(token_logits(copied_run, arena, copied_layout, 17, 10, (2, 11), greedy_steps=2))
+        finally:
+            del arena
+    np.testing.assert_array_equal(result, expected)
+    for path, stream in zip(paths, streams, strict=True):
+        assert path.read_bytes() == stream.getvalue()
