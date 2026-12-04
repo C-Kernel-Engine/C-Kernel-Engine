@@ -33,6 +33,7 @@
 #endif
 #include <math.h>
 #include <float.h>
+#include <fenv.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -6010,7 +6011,7 @@ static void ck_attention_llama_regular_query(
     float *output, float *scores, float *scaled_scores,
     int live_tokens, int padded_tokens, int query_position,
     int head_dim, int aligned_head_dim, int sliding_window,
-    int batched_prefill)
+    int batched_prefill, int skip_masked_value_vectors)
 {
     const int first = sliding_window > 0 && query_position >= sliding_window
         ? query_position - sliding_window + 1 : 0;
@@ -6031,11 +6032,24 @@ static void ck_attention_llama_regular_query(
         padded_tokens, scores, scaled_scores, maximum);
     if (total > 0.0) {
         ck_vec_scale_f32_inplace(scores, padded_tokens, (float)(1.0 / total));
+        int value_begin = 0;
+        int value_end = padded_tokens;
+        if (skip_masked_value_vectors) {
+            /* Keep full vector groups and the original accumulator lanes.
+             * Products in omitted groups are exactly zero. */
+            const int vector_group = batched_prefill ? 16 : 64;
+            value_begin = first & ~(vector_group - 1);
+            if (batched_prefill && padded_tokens % 16 == 0) {
+                value_end = (last | 15) + 1;
+            }
+        }
         for (int dim = 0; dim < head_dim; ++dim) {
             const float *column = value_columns + (size_t)dim * (size_t)padded_tokens;
             output[dim] = batched_prefill
-                ? ck_llama_regular_gemm_f16(scores, column, padded_tokens)
-                : ck_llama_regular_dot_f16(scores, column, padded_tokens);
+                ? ck_llama_regular_gemm_f16(
+                    scores + value_begin, column + value_begin, value_end - value_begin)
+                : ck_llama_regular_dot_f16(
+                    scores + value_begin, column + value_begin, value_end - value_begin);
         }
     } else {
         memset(output, 0, (size_t)head_dim * sizeof(float));
@@ -6073,15 +6087,33 @@ static void ck_attention_llama_regular_impl(
     const size_t kv_head_stride = (size_t)kv_stride_tokens * (size_t)aligned_head_dim;
     const int debug_layer_id = ck_attention_vec_dump_enabled()
         ? ck_attention_vec_dump_next_layer_id() : -1;
+    const int mask_start = sliding_window > 0 && live_tokens > sliding_window
+        ? (live_tokens - sliding_window) & ~63 : 0;
+    const int try_compact_decode =
+        !batched_prefill && debug_layer_id < 0 && mask_start > 0 &&
+        sliding_window <= live_tokens / 2 && fegetround() == FE_TONEAREST;
     int packed_kv_head = -1;
+    int skip_masked_values = 0;
     for (int head = 0; head < num_heads; ++head) {
         const int kv_head = (int)((long long)head * num_kv_heads / num_heads);
         const float *key_head = k + (size_t)kv_head * kv_head_stride;
         const float *value_head = v + (size_t)kv_head * kv_head_stride;
         if (kv_head != packed_kv_head) {
+            /* A contiguous scan is cheaper than transposing the masked
+             * prefix on each decode step. Keep full packing when rounding
+             * any omitted value to FP16 can produce a nonfinite operand. */
+            skip_masked_values = try_compact_decode;
+            if (skip_masked_values) {
+                for (int token = 0; token < mask_start; ++token) {
+                    const float *row = value_head + (size_t)token * (size_t)aligned_head_dim;
+                    for (int dim = 0; dim < head_dim; ++dim) {
+                        skip_masked_values &= fabsf(row[dim]) <= 65504.0f;
+                    }
+                }
+            }
             for (int dim = 0; dim < head_dim; ++dim) {
                 float *column = value_columns + (size_t)dim * (size_t)padded;
-                int token = 0;
+                int token = skip_masked_values ? mask_start : 0;
                 for (; token < live_tokens; ++token) {
                     column[token] = value_head[(size_t)token * aligned_head_dim + dim];
                 }
@@ -6096,7 +6128,7 @@ static void ck_attention_llama_regular_impl(
                 key_head, value_columns,
                 output + ((size_t)head * query_tokens + query) * aligned_head_dim,
                 scores, scaled_scores, live_tokens, padded, position,
-                head_dim, aligned_head_dim, sliding_window, prefill_phase_arithmetic);
+                head_dim, aligned_head_dim, sliding_window, prefill_phase_arithmetic, skip_masked_values);
             if (debug_layer_id >= 0 &&
                 ck_attention_vec_dump_should_emit(debug_layer_id, head, query)) {
                 ck_attention_vec_dump_selected_query(
@@ -6124,6 +6156,7 @@ typedef struct {
     int kv_stride_tokens;
     int sliding_window;
     int padded;
+    int skip_masked_value_vectors;
     _Alignas(CK_CACHE_LINE) atomic_int next_job;
 } ck_llama_regular_prefill_args_t;
 
@@ -6137,6 +6170,7 @@ static void ck_llama_regular_prefill_work(int ith, int nth, void *opaque)
     const size_t worker_kv_stride =
         (size_t)a->kv_stride_tokens * (size_t)a->aligned_head_dim;
     const int jobs = a->num_heads * a->num_tokens;
+    const int skip_masked_values = a->skip_masked_value_vectors && fegetround() == FE_TONEAREST;
     (void)nth;
     /* Query rows are independent, but their cost grows with the causal
      * prefix. Dynamic claims keep asymmetric workers balanced while each
@@ -6157,7 +6191,7 @@ static void ck_llama_regular_prefill_work(int ith, int nth, void *opaque)
             a->output +
                 ((size_t)head * a->num_tokens + query) * a->aligned_head_dim,
             worker_scores, worker_scaled, a->num_tokens, a->padded, query,
-            a->head_dim, a->aligned_head_dim, a->sliding_window, 1);
+            a->head_dim, a->aligned_head_dim, a->sliding_window, 1, skip_masked_values);
     }
 }
 
@@ -6210,6 +6244,8 @@ void attention_forward_causal_head_major_gqa_llama_regular_strided_sliding_works
 
     const size_t kv_head_stride =
         (size_t)kv_stride_tokens * (size_t)aligned_head_dim;
+    const int check_values = sliding_window > 0 && sliding_window <= padded / 2;
+    int values_fit_f16 = 1;
     for (int kv_head = 0; kv_head < num_kv_heads; ++kv_head) {
         const float *value_head = v + (size_t)kv_head * kv_head_stride;
         float *packed_head = value_columns +
@@ -6218,8 +6254,10 @@ void attention_forward_causal_head_major_gqa_llama_regular_strided_sliding_works
             float *column = packed_head + (size_t)dim * (size_t)padded;
             int token = 0;
             for (; token < num_tokens; ++token) {
-                column[token] =
+                const float value =
                     value_head[(size_t)token * (size_t)aligned_head_dim + (size_t)dim];
+                column[token] = value;
+                if (check_values) values_fit_f16 &= fabsf(value) <= 65504.0f;
             }
             for (; token < padded; ++token) column[token] = 0.0f;
         }
@@ -6240,6 +6278,9 @@ void attention_forward_causal_head_major_gqa_llama_regular_strided_sliding_works
         .kv_stride_tokens = kv_stride_tokens,
         .sliding_window = sliding_window,
         .padded = padded,
+        /* Masked zeros still multiply the stored values in the full path.
+         * Preserve that behavior if any value can become nonfinite in FP16. */
+        .skip_masked_value_vectors = check_values && values_fit_f16,
     };
     atomic_init(&args.next_job, 0);
 

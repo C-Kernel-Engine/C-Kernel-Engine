@@ -101,6 +101,45 @@ def generated_context_capacity(run_dir: Path) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def cached_lane_report(
+    path: Path, *, resume: bool, model_keys: list[str], context: int,
+) -> dict[str, Any] | None:
+    if not resume or not path.is_file():
+        return None
+    report = json.loads(path.read_text(encoding="utf-8"))
+    keys = [row["key"] for row in report.get("models", [])]
+    return report if keys == model_keys and report.get("config", {}).get("context") == context else None
+
+
+def model_context_capacity(model: dict[str, Any], *, compiled: bool) -> int | None:
+    declared = model.get("context_capacity")
+    if declared is not None and (type(declared) is not int or declared <= 0):
+        raise ValueError(f"invalid context capacity for {model['key']}: {declared!r}")
+    capacities = [declared]
+    if compiled:
+        run_dir = Path(str(model["ck_run_dir"])).expanduser()
+        capacities.append(generated_context_capacity(run_dir))
+    return min((value for value in capacities if value is not None), default=None)
+
+
+def compatible_models(
+    models: list[dict[str, Any]], *, context: int, lane: str,
+    excluded: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    selected = []
+    for model in models:
+        capacity = model_context_capacity(model, compiled=True)
+        if capacity is not None and capacity < context:
+            excluded.append({
+                "model_key": model["key"], "lane": lane, "required_context": context,
+                "context_capacity": capacity, "status": "unavailable",
+                "reason": "required context exceeds model or compiled capacity",
+            })
+        else:
+            selected.append(model)
+    return selected
+
+
 def prepare_runtimes(
     models: list[dict[str, Any]],
     *,
@@ -111,6 +150,8 @@ def prepare_runtimes(
     results: list[dict[str, Any]] = []
     for model in models:
         run_dir = Path(str(model["ck_run_dir"])).expanduser()
+        declared_capacity = model_context_capacity(model, compiled=False)
+        target_context = min(context, declared_capacity) if declared_capacity is not None else context
         command = [
             sys.executable,
             str(CK_RUN),
@@ -120,7 +161,7 @@ def prepare_runtimes(
             str(run_dir),
             "--generate-only",
             "--context-len",
-            str(context),
+            str(target_context),
             "--prompt",
             "Hello",
             "--max-tokens",
@@ -129,7 +170,7 @@ def prepare_runtimes(
             "auto",
         ]
         runtime_capacity = generated_context_capacity(run_dir)
-        capacity_rebuild = runtime_capacity is not None and runtime_capacity < context
+        capacity_rebuild = runtime_capacity is not None and runtime_capacity < target_context
         if force:
             command.extend(["--force-convert", "--force-compile"])
         elif capacity_rebuild:
@@ -139,6 +180,7 @@ def prepare_runtimes(
         result["run_dir"] = str(run_dir)
         result["previous_context_capacity"] = runtime_capacity
         result["capacity_rebuild"] = capacity_rebuild
+        result["requested_context"] = target_context
         results.append(result)
         if result["returncode"] != 0:
             raise RuntimeError(
@@ -147,10 +189,10 @@ def prepare_runtimes(
         updated_capacity = generated_context_capacity(run_dir)
         if updated_capacity is not None:
             result["context_capacity"] = updated_capacity
-            if updated_capacity < context:
+            if updated_capacity < target_context:
                 raise RuntimeError(
                     f"runtime preparation left {model['key']} at context capacity "
-                    f"{updated_capacity}, below required {context}"
+                    f"{updated_capacity}, below required {target_context}"
                 )
     return results
 
@@ -482,6 +524,14 @@ def render_html(report: dict[str, Any], path: Path) -> None:
             f"<span>{row['ratios']['prompt']:.2f}x</span>"
             f"<small>{row['prompt_tokens']} tokens</small></div>"
         )
+    unavailable_body = "".join(
+        f"<li>{esc(row['model_key'])} · {esc(row['lane'])} requires "
+        f"{row['required_context']:,} tokens. Available capacity is {row['context_capacity']:,}.</li>"
+        for row in report.get("unavailable_cases", [])
+    )
+    unavailable_section = (
+        f"<h2>Unavailable cases</h2><ul>{unavailable_body}</ul>" if unavailable_body else ""
+    )
     perf_body = []
     for row in perf_rows:
         llama = row.get("llama") or {}
@@ -626,6 +676,7 @@ details{{border:1px solid var(--line);margin:8px 0}}summary{{cursor:pointer;padd
 <div class="note">Human-output similarity is diagnostic, not a correctness score. Performance rows use matched fixed-token workloads; profiler attribution requires matched CKE and llama.cpp captures.</div>
 <h2>Slowest prefill case per model</h2><div class="metrics">{''.join(cards)}</div>
 <h2>Performance matrix</h2><div class="table"><table><thead><tr><th>Model</th><th>Quant</th><th>Prompt</th><th>CKE ms</th><th>llama ms</th><th>CKE/llama</th><th>CKE decode tok/s</th><th>llama decode tok/s</th><th>Consumed</th><th>Token hash</th></tr></thead><tbody>{''.join(perf_body)}</tbody></table></div>
+{unavailable_section}
 <h2>Prompt output comparison</h2>{''.join(prompt_body)}
 <h2>Operation attribution</h2><div class="table"><table><thead><tr><th>Model</th><th>Phase</th><th>Prompt</th><th>Wall ms</th><th>Profiled ms</th><th>Coverage</th><th>Core equivalents</th><th>Worker utilization</th><th>Completion wait ms</th><th>Top operations</th><th>Selected providers</th></tr></thead><tbody>{''.join(operation_body)}</tbody></table></div>
 <h2>Matched hardware counters</h2><div class="table"><table><thead><tr><th>Model</th><th>Prompt</th><th>Counter</th><th>CKE</th><th>llama.cpp</th></tr></thead><tbody>{''.join(system_body)}</tbody></table></div>
@@ -678,22 +729,34 @@ def main() -> int:
     args.output = args.output.expanduser().resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     model_rows = selected_model_rows(args.model_manifest, args.model or ["all"])
-    model_keys = [row["key"] for row in model_rows]
+    excluded: list[dict[str, Any]] = []
     reports: list[dict[str, Any]] = []
     preparation: list[dict[str, Any]] = []
     if args.prepare_runtimes:
         preparation = prepare_runtimes(
             model_rows,
-            context=max(max(contexts) + args.decode_tokens + 8, args.prompt_context),
+            context=max(max(contexts) + args.decode_tokens + 8,
+                        0 if args.skip_prompts else args.prompt_context),
             timeout=args.timeout,
             force=args.force_prepare,
         )
         atomic_json(args.output / "runtime_preparation.json", preparation)
 
     for prompt_tokens in contexts:
+        active_models = compatible_models(
+            model_rows, context=prompt_tokens + args.decode_tokens + 8,
+            lane=f"p{prompt_tokens}", excluded=excluded,
+        )
+        if not active_models:
+            continue
+        model_keys = [row["key"] for row in active_models]
         run_dir = args.output / "runs" / f"p{prompt_tokens}"
         result_json = run_dir / "ck_llama_v8_compare.json"
-        if not (args.resume and result_json.exists()):
+        cached = cached_lane_report(
+            result_json, resume=args.resume, model_keys=model_keys,
+            context=prompt_tokens + args.decode_tokens + 8,
+        )
+        if cached is None:
             command = [
                 sys.executable,
                 str(COMPARE),
@@ -730,17 +793,28 @@ def main() -> int:
             ]
             for key in model_keys:
                 command.extend(["--model", key])
-            result = run(command, timeout=args.timeout * max(1, len(model_rows)))
+            result = run(command, timeout=args.timeout * len(active_models))
             atomic_json(run_dir / "runner.json", result)
             if result["returncode"] != 0:
                 print(result["output_tail"], file=sys.stderr)
                 return result["returncode"]
-        reports.append(json.loads(result_json.read_text(encoding="utf-8")))
+        reports.append(cached if cached is not None else
+                       json.loads(result_json.read_text(encoding="utf-8")))
 
     if not args.skip_prompts:
+        active_models = compatible_models(
+            model_rows, context=args.prompt_context, lane="prompts", excluded=excluded,
+        )
+    else:
+        active_models = []
+    if active_models:
+        model_keys = [row["key"] for row in active_models]
         prompt_dir = args.output / "runs" / "prompts"
         prompt_json = prompt_dir / "ck_llama_v8_compare.json"
-        if not (args.resume and prompt_json.exists()):
+        cached = cached_lane_report(
+            prompt_json, resume=args.resume, model_keys=model_keys, context=args.prompt_context,
+        )
+        if cached is None:
             command = [
                 sys.executable,
                 str(COMPARE),
@@ -771,12 +845,13 @@ def main() -> int:
             ]
             for key in model_keys:
                 command.extend(["--model", key])
-            result = run(command, timeout=args.timeout * max(1, len(model_rows)))
+            result = run(command, timeout=args.timeout * len(active_models))
             atomic_json(prompt_dir / "runner.json", result)
             if result["returncode"] != 0:
                 print(result["output_tail"], file=sys.stderr)
                 return result["returncode"]
-        reports.append(json.loads(prompt_json.read_text(encoding="utf-8")))
+        reports.append(cached if cached is not None else
+                       json.loads(prompt_json.read_text(encoding="utf-8")))
 
     performance, prompts = summarize_reports(reports)
     slow = slowest_cases(performance)
@@ -835,6 +910,7 @@ def main() -> int:
             "llama_root": str(args.llama_root),
         },
         "performance": performance,
+        "unavailable_cases": excluded,
         "prompt_comparisons": prompts,
         "slowest_cases": slow,
         "profiler_plan": plan,
@@ -849,7 +925,7 @@ def main() -> int:
     render_html(report, args.output / "index.html")
     print(f"wrote {args.output / 'family_lab_report.json'}")
     print(f"wrote {args.output / 'index.html'}")
-    return 0
+    return 0 if reports else 2
 
 
 if __name__ == "__main__":

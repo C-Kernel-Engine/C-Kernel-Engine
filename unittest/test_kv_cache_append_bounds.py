@@ -30,7 +30,8 @@ HEAD_DIM = 128
 
 def _make_src(values_offset=0.0):
     """Exactly fp16/bf16-representable source values (small integers / .5 steps)."""
-    base = (np.arange(NUM_KV_HEADS * HEAD_DIM, dtype=np.float32) % 64) * 0.5 - 16.0
+    head = np.repeat(np.arange(NUM_KV_HEADS), HEAD_DIM)
+    base = ((np.arange(head.size) + 7 * head) % 64) * 0.5 - 16.0
     return (base + values_offset).astype(np.float32)
 
 
@@ -124,6 +125,21 @@ class TestKvCacheAppendBounds(unittest.TestCase):
         mask[list(VALID_ROWS)] = False
         self.assertTrue(np.all(cache_k[:, mask, :] == sentinel))
         self.assertTrue(np.all(cache_v[:, mask, :] == sentinel))
+
+    def test_head_width_exceeding_physical_stride_preserves_guards(self):
+        # Backing arrays include a real guard cell so even a broken provider
+        # fails deterministically without writing outside the allocation.
+        src = np.arange(5, dtype=np.float32)
+        k = np.full(5, -77, dtype=np.float32)
+        v = k.copy()
+        ptr = ctypes.POINTER(ctypes.c_float)
+        write = lib.kv_cache_write_head_major
+        write.argtypes = [ptr] * 4 + [ctypes.c_int] * 5
+        write.restype = None
+        write(src.ctypes.data_as(ptr), src.copy().ctypes.data_as(ptr),
+              k.ctypes.data_as(ptr), v.ctypes.data_as(ptr), 1, 0, 1, 5, 4)
+        np.testing.assert_array_equal(k, -77)
+        np.testing.assert_array_equal(v, -77)
 
     def test_store_fp32(self):
         self._check_store("kv_cache_store", "fp32", lambda x: x, _readback_fp32)

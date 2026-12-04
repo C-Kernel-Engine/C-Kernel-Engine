@@ -1,0 +1,109 @@
+{
+  "source": "0a3524ba5",
+  "model": "Gemma 4 E4B vision encoder",
+  "hardware": "P3 Intel, eight P-cores on cpus 0,2,4,6,8,10,12,14",
+  "geometry": "576x288",
+  "input_sha256": "490147da581bf57ab9ea8556548a919e97e0c097de5694c6ddaf18a78194626f",
+  "baseline": [
+    {
+      "round": 0,
+      "timings": {
+        "lib_load_ms": 3.3609196543693542,
+        "init_ms": 429.1487317532301,
+        "image_prepare_ms": 75.76972991228104,
+        "image_copy_ms": 15.505222603678703,
+        "decode_ms": 51169.86542195082,
+        "output_copy_ms": 14.669621363282204,
+        "total_ms": 51715.97486920655,
+        "release_ms": 24.28523078560829
+      },
+      "tokens": 72,
+      "dim": 2560,
+      "model_library_sha256": "503f4b599fb1cd5eb8d3859a7887847a27c448c6394881c07b5fdf65241c8108",
+      "sha256": "3e10fb82931bda1be2ffdc139f9731bc21561bedac693fb0ebed32db45e48941",
+      "sampled": false
+    },
+    {
+      "round": 1,
+      "timings": {
+        "lib_load_ms": 5.0943028181791306,
+        "init_ms": 223.31934422254562,
+        "image_prepare_ms": 77.9642853885889,
+        "image_copy_ms": 13.90950195491314,
+        "decode_ms": 51147.49853871763,
+        "output_copy_ms": 16.242023557424545,
+        "total_ms": 51500.155264511704,
+        "release_ms": 21.382547914981842
+      },
+      "tokens": 72,
+      "dim": 2560,
+      "model_library_sha256": "503f4b599fb1cd5eb8d3859a7887847a27c448c6394881c07b5fdf65241c8108",
+      "sha256": "3e10fb82931bda1be2ffdc139f9731bc21561bedac693fb0ebed32db45e48941",
+      "sampled": false
+    },
+    {
+      "round": 2,
+      "timings": {
+        "lib_load_ms": 3.709282726049423,
+        "init_ms": 81.38511702418327,
+        "image_prepare_ms": 88.45996484160423,
+        "image_copy_ms": 16.216814517974854,
+        "decode_ms": 48990.56081473827,
+        "output_copy_ms": 16.067707911133766,
+        "total_ms": 49213.618610054255,
+        "release_ms": 21.228808909654617
+      },
+      "tokens": 72,
+      "dim": 2560,
+      "model_library_sha256": "503f4b599fb1cd5eb8d3859a7887847a27c448c6394881c07b5fdf65241c8108",
+      "sha256": "3e10fb82931bda1be2ffdc139f9731bc21561bedac693fb0ebed32db45e48941",
+      "sampled": true
+    }
+  ],
+  "row_pool": [
+    {
+      "round": 0,
+      "timings": {
+        "lib_load_ms": 5.5769141763448715,
+        "init_ms": 215.07592499256134,
+        "image_prepare_ms": 90.44291079044342,
+        "image_copy_ms": 13.883555307984352,
+        "decode_ms": 6992.4176428467035,
+        "output_copy_ms": 18.45972053706646,
+        "total_ms": 7344.458261504769,
+        "release_ms": 25.68109892308712
+      },
+      "tokens": 72,
+      "dim": 2560,
+      "model_library_sha256": "503f4b599fb1cd5eb8d3859a7887847a27c448c6394881c07b5fdf65241c8108",
+      "sha256": "3e10fb82931bda1be2ffdc139f9731bc21561bedac693fb0ebed32db45e48941"
+    },
+    {
+      "round": 1,
+      "timings": {
+        "lib_load_ms": 3.4045223146677017,
+        "init_ms": 78.68267595767975,
+        "image_prepare_ms": 90.42413346469402,
+        "image_copy_ms": 13.936078175902367,
+        "decode_ms": 7996.744183823466,
+        "output_copy_ms": 18.354110419750214,
+        "total_ms": 8219.660064205527,
+        "release_ms": 24.969369173049927
+      },
+      "tokens": 72,
+      "dim": 2560,
+      "model_library_sha256": "503f4b599fb1cd5eb8d3859a7887847a27c448c6394881c07b5fdf65241c8108",
+      "sha256": "3e10fb82931bda1be2ffdc139f9731bc21561bedac693fb0ebed32db45e48941"
+    }
+  ],
+  "method": "Same generated encoder and weight buffers. The row-pool function was loaded by provider overlay. Decode timings cover image encoding, excluding initialization and input/output copies.",
+  "baseline_kernel": "gemm_nt_f16_clipped_n8",
+  "profile_sampled_cycles_pct": 97.64,
+  "mtmd_vision_ms": [
+    971.095,
+    834.872,
+    1152.89
+  ],
+  "mtmd_prefix_rmse": 0.00046373697,
+  "mtmd_prefix_max_abs": 0.00749349594
+}

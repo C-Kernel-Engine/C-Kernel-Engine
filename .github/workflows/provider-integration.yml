@@ -8,8 +8,51 @@ permissions:
   contents: read
 
 jobs:
-  provider-integration:
+  provider-verdict:
     name: Integrated provider inventories
+    needs: [provider-integration, generated-consumers]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both provider checks
+        env:
+          INVENTORY: ${{ needs.provider-integration.result }}
+          CONSUMERS: ${{ needs.generated-consumers.result }}
+        run: |
+          echo "Inventory contracts=$INVENTORY; generated consumers=$CONSUMERS"
+          test "$INVENTORY" = success && test "$CONSUMERS" = success
+
+  generated-consumers:
+    name: Generated provider consumers
+    runs-on: ubuntu-latest
+    steps:
+      # The default checkout is the proposed merge, including for stacked PRs.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install contract test dependencies
+        run: python -m pip install numpy pytest safetensors 'jsonschema>=4.18'
+      - name: Check generated camera and OCR stitching with nonzero operands
+        run: make PYTHON=python v8-provider-edge-replay
+      - name: Resolve changed providers to generated consumer tests
+        id: consumers
+        run: |
+          python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
+          if grep -Eq 'tests/test_v8_(lingbot|smolvla|reki)' /tmp/provider-consumers; then
+            echo "needs_torch=true" >> "$GITHUB_OUTPUT"
+          fi
+        shell: bash
+      - name: Install CPU oracle for affected robotics consumers
+        if: steps.consumers.outputs.needs_torch == 'true'
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Exercise affected generated consumers
+        run: python scripts/check_provider_consumers.py --changed-since HEAD^1
+
+  provider-integration:
+    name: Provider inventory contracts
     runs-on: ubuntu-latest
     steps:
       # The default checkout is the proposed merge, including for stacked PRs.

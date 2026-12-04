@@ -2,6 +2,7 @@
 #define CKERNEL_RWKV7_DECODE_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -145,6 +146,89 @@ int ck_rwkv7_vgate_vmix(const float *v_in,
                             float *v_first_out,
                             float *v_gate);
 
+/* Row-range primitives for the LoRA chain stages. They are the exact loops the
+ * serial providers run, so any caller that partitions rows (for example a
+ * thread-pool dispatcher) produces bitwise-identical output and can be checked
+ * against the serial path without a tolerance. Rows are the only split axis:
+ * every output element keeps its own reduction order. Out-of-range rows are
+ * clamped; the callers validate pointers before use.
+ *
+ * Stage 1 produces the rank activations tmp[rank]; stage 2 consumes the
+ * complete tmp and produces dim outputs. A caller splitting both stages must
+ * complete stage 1 before starting stage 2. */
+void ck_rwkv7_lora_w_rank_rows(const float *xw,
+                               const float *w1,
+                               float *tmp,
+                               int dim,
+                               int rank_w,
+                               int rank_begin,
+                               int rank_end);
+
+void ck_rwkv7_lora_w_dim_rows(const float *tmp,
+                              const float *w2,
+                              const float *w0,
+                              float *w_log,
+                              int dim,
+                              int rank_w,
+                              int row_begin,
+                              int row_end);
+
+void ck_rwkv7_lora_a_rank_rows(const float *xa,
+                               const float *a1,
+                               float *tmp,
+                               int dim,
+                               int rank_a,
+                               int rank_begin,
+                               int rank_end);
+
+void ck_rwkv7_lora_a_dim_rows(const float *tmp,
+                              const float *a2,
+                              const float *a0,
+                              float *a_out,
+                              int dim,
+                              int rank_a,
+                              int row_begin,
+                              int row_end);
+
+void ck_rwkv7_lora_g_rank_rows(const float *xg,
+                               const float *g1,
+                               float *tmp,
+                               int dim,
+                               int rank_g,
+                               int rank_begin,
+                               int rank_end);
+
+void ck_rwkv7_lora_g_dim_rows(const float *tmp,
+                              const float *g2,
+                              float *g_out,
+                              int dim,
+                              int rank_g,
+                              int row_begin,
+                              int row_end);
+
+/* Value-gate chain row primitives, with the same split rules: stage 1 fills
+ * tmp[rank_v]; stage 2 consumes it and writes the gate/mix outputs. */
+void ck_rwkv7_vgate_rank_rows(const float *xv,
+                              const float *v1,
+                              float *tmp,
+                              int dim,
+                              int rank_v,
+                              int rank_begin,
+                              int rank_end);
+
+void ck_rwkv7_vgate_dim_rows(const float *tmp,
+                             const float *v2,
+                             const float *v0,
+                             const float *v_in,
+                             const float *v_first,
+                             float *v_out,
+                             float *v_first_out,
+                             float *v_gate,
+                             int dim,
+                             int rank_v,
+                             int row_begin,
+                             int row_end);
+
 /* Single-head state transition (the unit a SIMD/chunked variant replaces):
  * S_new[i,j] = S[i,j]*exp(w_log[j]) - (S[i,:].kk)*(kk[j]*a[j]) + v[i]*k[j],
  * state axes (value,key), all vectors [N], states [N,N] row-major. */
@@ -262,6 +346,23 @@ int ck_rwkv7_channelmix_decode(const float *x,
                                float *scratch,
                                size_t scratch_elems);
 
+/* BF16-weight channelmix decode. Wk/Wv hold BF16 bit patterns. Each operand is
+ * widened to FP32 before the multiply, and the reduction order is identical to
+ * ck_rwkv7_channelmix_decode, so the two providers are bitwise identical
+ * whenever the FP32 weights are exact BF16 upcasts. Activation, scratch, output,
+ * error, and alias contracts are otherwise unchanged. */
+int ck_rwkv7_channelmix_decode_bf16(const float *x,
+                                    const float *shift_in,
+                                    const float *mu,
+                                    const uint16_t *Wk,
+                                    const uint16_t *Wv,
+                                    float *shift_out,
+                                    float *out,
+                                    int dim,
+                                    int hidden_dim,
+                                    float *scratch,
+                                    size_t scratch_elems);
+
 /* Row-range primitives for the two channelmix GEMVs. They are the exact loops
  * the serial provider runs, so any caller that partitions rows (for example a
  * thread-pool dispatcher) produces bitwise-identical output and can be checked
@@ -283,6 +384,22 @@ void ck_rwkv7_channelmix_out_rows(const float *hidden,
                                   int hidden_dim,
                                   int row_begin,
                                   int row_end);
+
+void ck_rwkv7_channelmix_hidden_rows_bf16(const float *xk,
+                                          const uint16_t *Wk,
+                                          float *hidden,
+                                          int dim,
+                                          int hidden_dim,
+                                          int row_begin,
+                                          int row_end);
+
+void ck_rwkv7_channelmix_out_rows_bf16(const float *hidden,
+                                       const uint16_t *Wv,
+                                       float *out,
+                                       int dim,
+                                       int hidden_dim,
+                                       int row_begin,
+                                       int row_end);
 
 /* GEMV/LayerNorm callbacks for ck_rwkv7_time_mix_block. GEMV computes
  * y = W x with W [dim,dim] row-major (one row per output channel), matching

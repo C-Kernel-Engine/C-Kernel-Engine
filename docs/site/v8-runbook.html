@@ -1733,6 +1733,19 @@ make test-gemma4-private-corpus-parity-auto</pre>
     </p>
 </div>
 
+<h2 id="reki-libero-replay">REKI recorded LIBERO action replay</h2>
+<p>Episode zero, frame zero runs through both generated camera encoders, positioned Qwen3.5 decoder prefill, and the generated ten-step action schedule. Against CPU PyTorch, all action stages meet the 0.01 absolute error bound over ten action rows and seven valid channels.</p>
+<p>Use the published Libero weights, a generated 256-by-256 encoder bundle with the folded patch weights, and the pinned <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/tests/capture_reki_libero_reference.py">reference capture</a>. Build the positioned decoder from the prepared text weights.</p>
+<pre><code>python version/v8/scripts/build_reki_positioned_decoder_v8.py \
+    --weights-dir "$REKI_TEXT_WEIGHTS" --context-len 192 \
+    --output "$CK_REKI_POSITIONED_BUNDLE"
+
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 CK_NUM_THREADS=4 \
+    python -m pytest -q -s tests/test_v8_reki_conditioned_schedule.py -k connected</code></pre>
+<p>Set <code>CK_REKI_VISION_BUNDLE</code>, <code>CK_REKI_POSITIONED_BUNDLE</code>, <code>CK_REKI_LIBERO_CHECKPOINT</code>, <code>CK_REKI_LIBERO_RECORDING</code>, and <code>CK_REKI_REFERENCE</code> to their pinned locations. The tested CPU lane uses MKL and SLEEF. The fixture supplies camera preprocessing, token and position IDs, action rotary tables, normalized state, and initial noise. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/reki-libero-connected-20261203.json">Measured replay</a></p>
+
+<p>The connected case also launches a separate C executable. It loads the three generated components, runs both cameras and the text decoder, transfers the features as BF16, and reproduces all ten action stages byte for byte. Its standalone MKL 2024.2.0 and SLEEF 3.7.0 run also produced the same bytes.</p>
+
 <h2 id="demo-readiness-nightly">Overnight Demo Readiness</h2>
 
 <div class="card card-blue">
@@ -2657,6 +2670,17 @@ make test-native-session-v8</pre>
     </div>
     <p style="margin-bottom: 0;" class="mini-note">Nightly row: <code>v8 Serve Localhost E2E</code> (10 min total limit, including reserved cleanup time). The target first runs model-free validator regressions, then the real localhost path. Failure artifacts are uploaded from <code>build/v8_serve_e2e_last_failure/</code>.</p>
 </div>
+
+<h2 id="dr-tulu2-bf16-replay">DR-Tulu2-4B BF16 text and tool replay</h2>
+<p>The pinned <a href="https://huggingface.co/allenai/DR-Tulu2-4B/tree/bde87918a2252548660c1ed7cdb46bc87fc341d9">Ai2 checkpoint</a> uses the existing generated Qwen3.5 circuit. The Ryzen BF16 lane uses pinned oneDNN 3.7.1 OpenMP plus the selected MKL and SLEEF symbols. Set <code>CK_ONEDNN_LIBRARY</code>, <code>CK_ONEDNN_INCLUDE</code>, <code>CK_MKL_LIBRARY</code> and <code>CK_SLEEF_LIBRARY</code> for that environment.</p>
+<pre><code>export CK_ENABLE_OPENMP=1 CK_NUM_THREADS=4 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
+python version/v8/scripts/ck_run_v8.py run "$CK_DR_TULU2_CHECKPOINT" \
+    --run "$CK_DR_TULU2_RUNTIME" --context-len 4096 --prefill-chunk-len 1024 \
+    --logits-layout last --generate-only --resolve-serving
+python -m pytest -q -s server/tests/test_dr_tulu2_bf16_assets.py
+version/v8/scripts/cks-v8-run serve "$CK_DR_TULU2_RUNTIME" \
+    --no-build --host 127.0.0.1 --model-name dr-tulu2-4b --temperature 0</code></pre>
+<p>The comparison checks token IDs, prefill, teacher-forced continuation, and repeated requests against CPU PyTorch. The 823-token case stays batched with the 1024-row prefill plan. A 512-row plan falls back to token-by-token decode past the first chunk. The HTTP trial used a local search fixture for one generated call and response. The publisher serving profile consumes the Qwen turn marker. Ai2's generation config retains its original EOS ID. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/dr-tulu2-bf16-20261203.json">Measured replay</a></p>
 
 <div class="card" id="converted-jinja-serving">
     <h3 style="margin-top: 0;">Converted Jinja Serving Contract</h3>

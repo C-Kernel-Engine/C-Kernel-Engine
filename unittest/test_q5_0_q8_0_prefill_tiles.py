@@ -151,3 +151,44 @@ def test_prepared_q5_0_weights_match_established_gemm_bit_exact(tmp_path: Path) 
     )
 
     assert bytes(reference) == bytes(prepared)
+
+
+def test_raw_q5_prefill_dispatch_matches_whole_matrix_with_tile_tails(monkeypatch) -> None:
+    monkeypatch.setenv("CK_FORCE_Q5_0_2D_PREFILL", "1")
+    root = Path(__file__).resolve().parents[1]
+    lib = ctypes.CDLL(str(root / "build" / "libckernel_engine.so"))
+    signature = [
+        ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float),
+        ctypes.c_int, ctypes.c_int, ctypes.c_int,
+    ]
+    lib.gemm_nt_q5_0_q8_0_m4n2.argtypes = signature
+    lib.gemm_nt_q5_0_q8_0_parallel_dispatch.argtypes = signature
+    lib.gemm_nt_q5_0_q8_0_m4n2.restype = None
+    lib.gemm_nt_q5_0_q8_0_parallel_dispatch.restype = None
+
+    tokens, rows, width = 257, 4099, 4096
+    blocks = width // 32
+    rng = np.random.default_rng(0x5510)
+    weights = rng.integers(0, 256, (rows, blocks, 22), dtype=np.uint8)
+    activations = rng.integers(0, 256, (tokens, blocks, 34), dtype=np.uint8)
+    for buffer in (weights, activations):
+        # Keep random payload bytes but use finite, nonzero FP16 scales.
+        buffer[..., 1] = 0x20
+    bias = rng.uniform(-0.25, 0.25, rows).astype(np.float32)
+    expected = np.empty((tokens, rows), dtype=np.float32)
+    actual = np.full(expected.size + 2, np.nan, dtype=np.float32)
+    fptr = ctypes.POINTER(ctypes.c_float)
+
+    lib.gemm_nt_q5_0_q8_0_m4n2(
+        activations.ctypes.data, weights.ctypes.data, bias.ctypes.data_as(fptr),
+        expected.ctypes.data_as(fptr), tokens, rows, width,
+    )
+    lib.gemm_nt_q5_0_q8_0_parallel_dispatch(
+        activations.ctypes.data, weights.ctypes.data, bias.ctypes.data_as(fptr),
+        actual[1:-1].ctypes.data_as(fptr), tokens, rows, width,
+    )
+    np.testing.assert_array_equal(
+        actual[1:-1].view(np.uint32), expected.ravel().view(np.uint32),
+    )
+    assert np.isnan(actual[[0, -1]]).all()

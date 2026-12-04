@@ -24,6 +24,82 @@ SPEC.loader.exec_module(resolver)
 QWEN3VL_FP16_ATTENTION = "decoder.attention.fp16_cache"
 
 
+sys.path.insert(0, str(V8_ROOT / "scripts"))
+import build_ir_v8 as builder
+
+
+class AttentionGeometryTests(unittest.TestCase):
+    def test_bias_ownership_and_per_layer_widths(self):
+        from itertools import product
+
+        config = {"embed_dim": 12, "head_dim": 4, "num_heads": 4, "num_kv_heads": 2,
+                  "layer_q_head_dim": [3], "layer_k_head_dim": [3], "layer_v_head_dim": [5]}
+        for mask in product((False, True), repeat=3):
+            for mode in ("prefill", "decode"):
+                with self.subTest(mask=mask, mode=mode):
+                    ops, entries, expected = [], [], {}
+                    for port, width, biased in zip("qkv", (12, 6, 10), mask):
+                        name = port + "_proj"
+                        weights = {"w" + port: name}
+                        entries.append({"name": name, "shape": [width, 12]})
+                        if biased:
+                            weights["b" + port] = port + "_bias"
+                            entries.append({"name": port + "_bias", "shape": [width]})
+                            expected[name] = width
+                        ops.append({"op": name, "layer": 0, "weights": weights, "kernel": "fixture_linear"})
+                    manifest = {"config": config, "entries": entries}
+                    registry = {"kernels": [{"id": "bias_add"}, {"id": "fixture_linear",
+                                            "inputs": [{"name": "bias"}]}]}
+                    result = builder.insert_bias_add_ops(ops, registry, manifest, mode)
+                    explicit = {op["bias_for"]: op["params"]["_output_dim"]
+                                for op in result if op["op"] == "bias_add"}
+                    self.assertEqual(explicit, expected if mode == "decode" else {})
+                    for port, op in zip("qkv", ops):
+                        self.assertEqual("b" + port in op["weights"], mode == "prefill" and op["op"] in expected)
+
+    def test_bad_projection_or_bias_is_named_even_with_matching_element_count(self):
+        config = {"num_heads": 4, "num_kv_heads": 2, "head_dim": 3, "embed_dim": 12}
+        op = {"op": "k_proj", "layer": 0, "weights": {"wk": "keys", "bk": "bias"}}
+        for name, shape in (("keys", [12, 6]), ("bias", [2, 3])):
+            manifest = {"config": config, "entries": [{"name": name, "shape": shape}]}
+            with self.assertRaisesRegex(builder.BuildDiagnosticError, f"layer=0 op=k_proj tensor={name}"):
+                builder._validate_attention_projection_shapes([op], manifest)
+        packed = {"op": "qkv_packed_proj", "layer": 0, "weights": {"attn_qkv": "packed"}}
+        with self.assertRaisesRegex(builder.BuildDiagnosticError, "packed.*expected=\\[24, 12"):
+            builder._validate_attention_projection_shapes([packed], {
+                "config": config, "entries": [{"name": "packed", "shape": [12, 24]}]})
+        with self.assertRaisesRegex(RuntimeError, "requires bias_add"):
+            builder.insert_bias_add_ops([op], {}, {"config": config}, "decode")
+
+    def test_unknown_storage_dtype_cannot_be_overridden_by_a_valid_provider(self):
+        with self.assertRaisesRegex(RuntimeError, "unsupported persistent KV dtype 'int8'"):
+            builder._hydrate_manifest_template({"config": {"model": "qwen35", "decode_kv_cache_dtype": "int8"}})
+
+    def test_group_count_uses_resolved_cache_source(self):
+        with self.assertRaisesRegex(ValueError, "query_width=13"):
+            builder.apply_layer_attention_dims("attn", {}, 0, {
+                "num_heads": 3, "head_dim": 4, "layer_q_dim": [13]})
+        with self.assertRaisesRegex(ValueError, "kv_heads=0"):
+            builder.apply_layer_attention_dims("attn", {}, 0, {"num_heads": 3, "num_kv_heads": 0})
+        for heads in (1, 2, 6):
+            builder.apply_layer_attention_dims("attn", {}, 0, {"num_heads": 6, "num_kv_heads": heads})
+        with self.assertRaisesRegex(ValueError, "query_heads=6.*kv_heads=4"):
+            builder.apply_layer_attention_dims("attn_sliding_shared_kv", {}, 1, {
+                "num_heads": 6, "layer_num_kv_heads": [4, 2], "layer_kv_source": [0, 0]})
+
+    def test_partial_overlap_wrong_owner_and_valid_reuse(self):
+        config = {"num_layers": 3, "layer_kv_policy": ["produce", "produce", "reuse"],
+                  "layer_kv_source": [0, 1, 0], "num_kv_heads": 2, "head_dim": 4}
+        builder._materialize_compact_kv_layout(config)
+        self.assertEqual(config["kv_cache_token_stride_total"], 32)
+        builder._materialize_compact_kv_layout(config)
+        for layer, offset in ((0, 1), (1, 7), (2, 16)):
+            bad = copy.deepcopy(config)
+            bad["layer_v_cache_offset"][layer] = offset
+            with self.assertRaisesRegex(RuntimeError, "compact KV overlap"):
+                builder._materialize_compact_kv_layout(bad)
+
+
 class AttentionContractV8Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

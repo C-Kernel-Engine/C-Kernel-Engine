@@ -21,12 +21,15 @@ from version.v8.scripts.build_inkling2_text_loop_v8 import resident_text_loop
 from version.v8.scripts.checked_execution_exports_v8 import load_exports
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.convert_gguf_to_bump_v8 import (
-    GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0,
+    GGML_TYPE_BF16, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0,
 )
 
 
 def packed_weights(rng, shape, dtype):
     """Write nonzero synthetic blocks with finite little-endian scales."""
+    if dtype == "BF16":
+        bits = rng.normal(0, .05, shape).astype(np.float32).view(np.uint32)
+        return (bits >> 16).astype(np.uint16)
     block_width, block_bytes = {
         "Q4_K": (256, 144), "Q6_K": (256, 210), "Q5_0": (32, 22), "Q8_0": (32, 34),
     }[dtype]
@@ -123,6 +126,8 @@ class MixedInklingBlockTests(unittest.TestCase):
             ("attn_q", "attn_k", "attn_rel", "attn_sink_proj", "attn_gate", "attn_output", "ffn_gate_up_exps")
         }
         tensor_types["blk.0.attn_v.weight"] = GGML_TYPE_Q6_K
+        tensor_types["blk.0.attn_k.weight"] = GGML_TYPE_Q8_0
+        tensor_types["blk.0.attn_sink_proj.weight"] = GGML_TYPE_BF16
         hidden = rng.normal(0, .2, (3, 256)).astype("f4")
         for down, mode in product((GGML_TYPE_Q5_0, GGML_TYPE_Q8_0), ("ordered", "packed_hidden", "packed_down", "grouped", "grouped_pair", "pair_jobs")):
             packed = mode != "ordered"
@@ -142,6 +147,8 @@ class MixedInklingBlockTests(unittest.TestCase):
                     self.assertEqual(specs["blk.0.expert_bank.gate"][1], "Q4_K")
                     self.assertEqual(specs["blk.0.expert_bank.down"][1], down_dtype)
                     self.assertEqual(specs["blk.0.attn_v.weight"][1], "Q6_K")
+                    self.assertEqual(specs["blk.0.attn_k.weight"][1], "Q8_0")
+                    self.assertEqual(specs["blk.0.attn_sink_proj.weight"][1], "BF16")
                     if label == "split":
                         weights = {name: (rng.normal(0, .1, shape).astype("f4") if dtype == "F32"
                                           else packed_weights(rng, shape, dtype))
@@ -156,6 +163,8 @@ class MixedInklingBlockTests(unittest.TestCase):
                     q6_provider = ("linear_rows_q6_k_q8_k_checked_f32" if packed_down
                                    else "linear_rows_q6_k_checked_f32")
                     self.assertIn(q6_provider, providers)
+                    self.assertIn("linear_rows_q8_0_checked_q8_activation", providers)
+                    self.assertIn("linear_rows_bf16_rne_checked_f32", providers)
                     if packed:
                         self.assertIn("linear_rows_q4_k_q8_k_checked_f32", providers)
                     suffix = "_q8_k_hidden" if packed else ""

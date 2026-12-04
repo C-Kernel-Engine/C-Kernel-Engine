@@ -213,6 +213,20 @@ make profile-v8-prefill-perf-stat</code></pre>
     The next step is a true token-tile/output-tile microkernel.
   </p>
 
+  <h2>Gemma 3 Sliding Attention Value Window</h2>
+  <p>
+    The regular sliding provider preserves the existing score and softmax reductions. Value
+    accumulation skips fully masked vector groups and retains the original lane assignment.
+    Decode scans the omitted values to verify their FP16 conversion stays finite before skipping
+    their transpose. The full path covers nonfinite values, FP16 overflow, and debug captures.
+  </p>
+  <p>
+    The paired P3 Gemma 3 270M Q4_K_M trial at 8,192 tokens moved from 52.87 to 21.18 seconds
+    in prefill and from 157.23 to 60.85 ms per decode token. Q5_K_M and the tested Unsloth
+    UD-Q4_K_XL artifact also improved. Each replay matched its original CKE full logits and
+    live state through 32 continuation tokens.
+  </p>
+
   <h2>Exact Qwen Recurrent Q/K Normalization Parallelism</h2>
   <p>
     The Qwen3.5 recurrent Q/K L2 provider now partitions complete
@@ -298,6 +312,28 @@ make profile-v8-prefill-perf-stat</code></pre>
     declared sequence state held byte-identical.
   </p>
 
+  <h2>Cache-Sized Raw Q5_0 Prefill Tiles</h2>
+  <p>
+    For wide raw Q5_0 projections with long batches, a four-token job used to traverse the entire
+    output dimension. A 32-token by 64-output job revisits a smaller weight panel across eight
+    microkernel groups. Each job owns a disjoint output rectangle and keeps every dot product's
+    reduction order. The small-batch provider and model-owned prepared-weight path retain their
+    existing scheduling.
+  </p>
+  <p>
+    In three matched Ryzen runs of generated Nemotron Nano 9B v2 at 1,024 tokens, median prefill
+    moved from 11.83 to 10.37 seconds with identical projection and gated RMSNorm arithmetic in
+    both lanes. All full logit rows and live state matched through 32 forced decode steps. The
+    numerical comparison also exercised uneven row and column tails.
+  </p>
+  <p>
+    An experimental wider AVX-512 dot kernel lowered that median to 9.86 seconds in the same run
+    but was accompanied by higher decode latency. The scheduling change here uses the existing
+    dot kernel and is opt-in with <code>CK_FORCE_Q5_0_2D_PREFILL=1</code>. In the P3 trial,
+    the isolated projection improved at measured shapes, while the full-model result has not
+    established a repeatable gain.
+  </p>
+
   <h2>Measurement Contract</h2>
   <p>
     Use the safe perf lane for routine iteration:
@@ -307,6 +343,14 @@ make profile-v8-prefill-perf-stat</code></pre>
   <p>
     The report records prefill/decode tok/s, milliseconds, cycles, instructions, IPC, cache misses, cache miss rate, and context switches.
     This is the default lane because VTune/Advisor deep collection can load kernel drivers that destabilized the local Linux profiling host.
+  </p>
+
+  <p>
+    The family lab checks each model's context capacity against its prompt and decode reserve.
+    When a model cannot fit a requested case, the JSON and HTML reports record the unavailable
+    row and the sweep continues with eligible models. A 32,768-token bundle has room for
+    a shorter prompt followed by generation. A full 32,768-token prefill requires extra capacity
+    for the continuation.
   </p>
 
   <h2>Promotion Rule</h2>

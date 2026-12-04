@@ -1037,24 +1037,29 @@ void gemm_nt_f16_clipped(const float *A,
     }
 }
 
-void gemm_nt_f16_clipped_n8(const float *A,
-                            const void *B,
-                            const float *bias,
-                            const float *input_min,
-                            const float *input_max,
-                            const float *output_min,
-                            const float *output_max,
-                            float *C,
-                            int M, int N, int K)
-{
-    const float in_min = input_min ? input_min[0] : -3.4028234663852886e38f;
-    const float in_max = input_max ? input_max[0] : 3.4028234663852886e38f;
-    const float out_min = output_min ? output_min[0] : -3.4028234663852886e38f;
-    const float out_max = output_max ? output_max[0] : 3.4028234663852886e38f;
-    const uint16_t *W = (const uint16_t *)B;
+typedef struct {
+    const float *input;
+    const uint16_t *weight;
+    const float *bias;
+    float *output;
+    int rows, outputs, width;
+    float in_min, in_max, out_min, out_max;
+} ck_clipped_f16_n8_args;
 
-#pragma omp parallel for schedule(static) if(M > 1)
-    for (int m = 0; m < M; ++m) {
+static void ck_clipped_f16_n8_rows(int begin, int end, void *opaque)
+{
+    const ck_clipped_f16_n8_args *args = opaque;
+    const float *A = args->input;
+    const uint16_t *W = args->weight;
+    const float *bias = args->bias;
+    float *C = args->output;
+    const int N = args->outputs;
+    const int K = args->width;
+    const float in_min = args->in_min;
+    const float in_max = args->in_max;
+    const float out_min = args->out_min;
+    const float out_max = args->out_max;
+    for (int m = begin; m < end; ++m) {
         const float *a_row = A + (size_t)m * (size_t)K;
         float *c_row = C + (size_t)m * (size_t)N;
         for (int n0 = 0; n0 < N; n0 += 8) {
@@ -1082,6 +1087,56 @@ void gemm_nt_f16_clipped_n8(const float *A,
         }
     }
 }
+
+static int ck_clipped_f16_n8_disjoint(const void *a, size_t a_bytes,
+                                      const void *b, size_t b_bytes)
+{
+    const uintptr_t a_start = (uintptr_t)a;
+    const uintptr_t b_start = (uintptr_t)b;
+    return a_start < b_start ? b_start - a_start >= a_bytes
+                             : a_start - b_start >= b_bytes;
+}
+
+void gemm_nt_f16_clipped_n8(const float *A,
+                            const void *B,
+                            const float *bias,
+                            const float *input_min,
+                            const float *input_max,
+                            const float *output_min,
+                            const float *output_max,
+                            float *C,
+                            int M, int N, int K)
+{
+    if (!A || !B || !C || M <= 0 || N <= 0 || K <= 0) return;
+    const float in_min = input_min ? input_min[0] : -3.4028234663852886e38f;
+    const float in_max = input_max ? input_max[0] : 3.4028234663852886e38f;
+    const float out_min = output_min ? output_min[0] : -3.4028234663852886e38f;
+    const float out_max = output_max ? output_max[0] : 3.4028234663852886e38f;
+    ck_clipped_f16_n8_args args = {
+        .input = A, .weight = B, .bias = bias, .output = C,
+        .rows = M, .outputs = N, .width = K,
+        .in_min = in_min, .in_max = in_max, .out_min = out_min, .out_max = out_max,
+    };
+    if (ck_gemm_f16_threadpool_enabled(N, M, K) &&
+        (size_t)M <= SIZE_MAX / sizeof(float) / (size_t)N &&
+        (size_t)M <= SIZE_MAX / sizeof(float) / (size_t)K &&
+        (size_t)N <= SIZE_MAX / sizeof(uint16_t) / (size_t)K) {
+        const size_t out_bytes = (size_t)M * N * sizeof(float);
+        if (ck_clipped_f16_n8_disjoint(C, out_bytes, A, (size_t)M * K * sizeof(float)) &&
+            ck_clipped_f16_n8_disjoint(C, out_bytes, B, (size_t)N * K * sizeof(uint16_t)) &&
+            (!bias || ck_clipped_f16_n8_disjoint(C, out_bytes, bias, (size_t)N * sizeof(float)))) {
+            ck_threadpool_t *pool = ck_threadpool_global();
+            const int active = ck_gemm_f16_pick_active_threads(pool, N, M, K);
+            if (pool && active > 1 && !ck_threadpool_in_dispatch(pool)) {
+                ck_threadpool_parallel_for_n(pool, active, 0, M, 4,
+                                              ck_clipped_f16_n8_rows, &args);
+                return;
+            }
+        }
+    }
+    ck_clipped_f16_n8_rows(0, args.rows, &args);
+}
+
 
 /* ============================================================================
  * FP16 Tensor Conversion Utilities

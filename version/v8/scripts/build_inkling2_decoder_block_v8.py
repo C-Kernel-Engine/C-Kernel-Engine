@@ -328,9 +328,9 @@ def decoder_block(prefill_tokens, width, kv_heads, query_heads, dim, relative_di
 def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_linear=False, q8_0_down=False, q8_k_q6_linear=False, group_experts=False, pair_expert_rows=False, dispatch_expert_pairs=False):
     """Bind the bounded FP32-activation decoder to the GGUF tensor directory."""
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGML_TYPE_F32, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_XXS, GGML_TYPE_NVFP4,
-        GGML_TYPE_Q4_K, GGML_TYPE_Q5_0,
-        GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
+        GGML_TYPE_BF16, GGML_TYPE_F32, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_XXS,
+        GGML_TYPE_NVFP4, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K,
+        GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
     if dispatch_expert_pairs and not pair_expert_rows:
@@ -341,7 +341,7 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
         raise ValueError("grouped routing requires packed expert down projections")
     if q8_0_down and not q8_k_hidden:
         raise ValueError("packed down projections require the Q8_K expert path")
-    names = {GGML_TYPE_Q4_K: "Q4_K", GGML_TYPE_Q5_0: "Q5_0",
+    names = {GGML_TYPE_BF16: "BF16", GGML_TYPE_Q4_K: "Q4_K", GGML_TYPE_Q5_0: "Q5_0", GGML_TYPE_Q5_K: "Q5_K",
              GGML_TYPE_Q6_K: "Q6_K", GGML_TYPE_Q8_0: "Q8_0"}
     exports = graph["semantic_checkpoints"]["exports"]
     for node in graph["block_types"]["block"]["body"]["ops"]:
@@ -349,9 +349,10 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
         if node["op"] == "embedding_lookup_q8_0_checked":
             table = node["weight_refs"]["table"]
             dtype = tensor_types[table]
-            if dtype != GGML_TYPE_Q4_K:
+            if dtype not in (GGML_TYPE_Q4_K, GGML_TYPE_Q5_K):
                 raise ValueError(f"unsupported mixed embedding dtype: {table} ({dtype})")
-            node.update(op="embedding_lookup_q4_k_checked", kernel="embedding_lookup_q4_k_checked_f32")
+            op = f"embedding_lookup_{names[dtype].lower()}_checked"
+            node.update(op=op, kernel=op + "_f32")
             params["weight_storage"] = {"table": names[dtype]}
             params["call_constants"]["table_bytes"] = params["V"] * ggml_row_bytes(dtype, params["C"])
         elif node["op"] == "linear_rows_q8_0_checked":
@@ -359,18 +360,37 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
                 raise ValueError("mixed packed weights require FP32 activations")
             weight = node["weight_refs"]["weight"]
             dtype = tensor_types[weight]
-            if dtype not in (GGML_TYPE_Q4_K, GGML_TYPE_Q6_K):
+            if dtype == GGML_TYPE_BF16:
+                node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_bf16_rne_checked_f32")
+                params["W"] = params["M"] * params["N"]
+                params["weight_storage"] = {"weight": names[dtype]}
+                params["call_constants"].update(
+                    weight_bytes=params["N"] * ggml_row_bytes(dtype, params["K"]),
+                    work_elements=params["W"],
+                )
+                if node["id"] in exports:
+                    exports[node["id"]]["op"] = node["op"]
+                continue
+            if dtype == GGML_TYPE_Q8_0:
+                # GGML pairs stored Q8_0 weights with Q8_0 activations, even
+                # when neighboring projections use K-block dot products.
+                _bind_q8_projection(node, q8_activations=True)
+                params["weight_storage"] = {"weight": names[dtype]}
+                continue
+            if dtype not in (GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K):
                 raise ValueError(f"unsupported mixed projection dtype: {weight} ({dtype})")
             op = f"linear_rows_{names[dtype].lower()}_checked"
-            if (dtype == GGML_TYPE_Q4_K and q8_k_linear) or (dtype == GGML_TYPE_Q6_K and q8_k_q6_linear):
+            if (dtype == GGML_TYPE_Q5_K or (dtype == GGML_TYPE_Q4_K and q8_k_linear)
+                    or (dtype == GGML_TYPE_Q6_K and q8_k_q6_linear)):
                 op = f"linear_rows_{names[dtype].lower()}_q8_k_checked"
                 params["W"] = params["M"] * (params["N"] + params["K"] // 256 * (292 // 4))
                 params["call_constants"]["work_elements"] = params["W"]
-            node.update(op=op, kernel=op + "_f32")
+            node.update(op="linear_rows_checked_no_bias" if dtype == GGML_TYPE_Q5_K else op,
+                        kernel=op + "_f32")
             params["weight_storage"] = {"weight": names[dtype]}
             params["call_constants"]["weight_bytes"] = params["N"] * ggml_row_bytes(dtype, params["K"])
             if node["id"] in exports:
-                exports[node["id"]]["op"] = op
+                exports[node["id"]]["op"] = node["op"]
         elif node["op"] == "routed_softcapped_experts_checked":
             if node["kernel"] != "routed_softcapped_experts_checked_q8_0":
                 raise ValueError("mixed packed expert weights require FP32 activations")
@@ -436,7 +456,8 @@ def first_block_weights(graph):
             elif op["op"] == "routed_softcapped_experts_checked":
                 shape = [p["S"], p["H"], p["I"]] if port == "down" else [p["S"], p["I"], p["H"]]
                 mode = "Q8_0"
-            elif op["op"] in ("embedding_lookup_q8_0_checked", "embedding_lookup_q4_k_checked"):
+            elif op["op"] in ("embedding_lookup_q8_0_checked", "embedding_lookup_q4_k_checked",
+                              "embedding_lookup_q5_k_checked"):
                 shape, mode = [p["V"], p["C"]], "Q8_0"
             elif port in ("gamma", "query"):
                 shape = [p["C"]]

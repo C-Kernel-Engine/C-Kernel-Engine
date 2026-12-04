@@ -75,6 +75,9 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
             call_ir = build_ir_v8.generate_ir_lower_3(lower2, mode=mode)
     if call_ir.get('errors'):
         raise ValueError("checked graph lowering failed: " + str(call_ir['errors']))
+    providers = {provider["id"]: provider for provider in registry["kernels"]}
+    from version.v8.scripts.checked_lowered_plan_v8 import verify_physical_calls
+    verify_physical_calls(lower2, call_ir, layout, providers)
     (root / 'layout.json').write_text(json.dumps(layout))
     (root / 'call.json').write_text(json.dumps(call_ir))
     generated = root / 'generated.c'
@@ -87,7 +90,6 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     exports = root / 'exports.map'
     exports.write_text('{ global: ' + '; '.join(sorted(exported)) +
                        '; local: *; };\n')
-    providers = {provider["id"]: provider for provider in registry["kernels"]}
     from version.v8.scripts.checked_execution_exports_v8 import resolve_exports, canonical_hash
     execution_exports=resolve_exports(source['template'],layout,call_ir,providers,exported)
     if execution_exports is not None:
@@ -197,6 +199,7 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
         return result
     fn.argtypes = [parameter_type(p) for p in source["template"]["native_entry"]["params"]]
     fn.restype = ctypes.c_int
+    sys.audit("cke.checked_bundle.loaded", source["template"], call_ir, providers, build_digest)
     return layout, call_ir, library, loaded, fn
 
 
@@ -221,11 +224,12 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
 
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
         GGUFError, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ4_NL,
-        GGML_TYPE_NVFP4, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0,
+        GGML_TYPE_NVFP4, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_K,
         GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
-    packed_types = {"Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0, "Q6_K": GGML_TYPE_Q6_K,
+    packed_types = {"Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0, "Q5_K": GGML_TYPE_Q5_K,
+                    "Q6_K": GGML_TYPE_Q6_K,
                     "IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS, "IQ3_XXS": GGML_TYPE_IQ3_XXS,
                     "IQ4_NL": GGML_TYPE_IQ4_NL,
                     "NVFP4": GGML_TYPE_NVFP4, "Q8_0": GGML_TYPE_Q8_0}
