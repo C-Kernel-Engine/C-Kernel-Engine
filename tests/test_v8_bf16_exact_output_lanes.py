@@ -134,6 +134,39 @@ int tail_exceptions(void) {
                     self.check_case(19, n, k, begin=1, end=18)
                     self.check_case(19, n, k, False, begin=1, end=18)
 
+    def test_parallel_dispatch_keeps_exact_output_for_tile_boundaries(self):
+        output = Path(self.tmp.name) / "parallel.so"
+        sources = [ROOT / "src/kernels/gemm_kernels_bf16.c",
+                   ROOT / "src/ck_threadpool.c", ROOT / "src/ckernel_strict.c"]
+        subprocess.run(["gcc", "-std=c11", "-O3", "-march=native", "-shared", "-fPIC",
+                        "-I" + str(ROOT / "include"), *map(str, sources),
+                        "-lm", "-ldl", "-pthread", "-o", str(output)], check=True, timeout=120)
+        lib = ctypes.CDLL(str(output))
+        lib.ck_set_num_threads.argtypes = [ctypes.c_int]
+        lib.ck_set_num_threads.restype = None
+        lib.ck_set_num_threads(6)
+        serial = lib.gemm_nt_bf16
+        parallel = lib.gemm_nt_bf16_parallel_dispatch
+        for fn in (serial, parallel):
+            fn.argtypes = [ctypes.c_void_p] * 4 + [ctypes.c_int] * 3
+            fn.restype = None
+        try:
+            rng = np.random.default_rng(241)
+            n, k = 193, 129
+            b = (rng.standard_normal((n, k), dtype=np.float32).view("u4") >> 16).astype("u2")
+            bias = rng.standard_normal(n, dtype=np.float32)
+            for m in (32, 65, 88, 128, 193):
+                with self.subTest(rows=m):
+                    a = rng.standard_normal((m, k), dtype=np.float32)
+                    expected = np.empty((m, n), dtype="f4")
+                    actual = np.full_like(expected, np.nan)
+                    inputs = (a.ctypes.data, b.ctypes.data, bias.ctypes.data)
+                    serial(*inputs, expected.ctypes.data, m, n, k)
+                    parallel(*inputs, actual.ctypes.data, m, n, k)
+                    np.testing.assert_array_equal(actual.view("u4"), expected.view("u4"))
+        finally:
+            lib.ck_threadpool_global_destroy()
+
     def test_guard_pages_for_input_and_output_tails(self):
         self.assertEqual(self.lib.guarded(), 0)
 

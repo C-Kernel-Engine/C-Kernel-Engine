@@ -877,6 +877,16 @@ void gemm_nt_bf16_parallel_dispatch(const float *A,
     if (active > M) active = M;
     int grain = M / (active * 4);
     if (grain < 1) grain = 1;
+#if defined(__AVX512F__) && defined(__GNUC__) && !defined(__clang__)
+    /* Match the exact provider's row tile when there are enough rows to
+     * occupy the team. Small claims repeatedly pack the same weight panel. */
+    enum { tile_rows = 16 };
+    if (M / active >= tile_rows / 2) {
+        grain = ((grain + tile_rows - 1) / tile_rows) * tile_rows;
+        if (1 + (M - 1) / grain < active)
+            grain = 1 + (M - 1) / active;
+    }
+#endif
     ck_threadpool_parallel_for_n(
         pool, active, 0, M, grain, ck_gemm_nt_bf16_exact_rows, &args);
 }
