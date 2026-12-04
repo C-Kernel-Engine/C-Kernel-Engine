@@ -108,7 +108,7 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtyp
     graph, config, schema, times = build_policy_loop(
         2, 5, 3, 4, 5.0, observation_rows=3, vocabulary=20,
         height=16, width=16, model_width=18, base_channels=7, latent_channels=3,
-        position_dtype=position_dtype, **geometry,
+        position_dtype=position_dtype, raw_action_width=3, conditioned_action_rows=1, **geometry,
     )
     rng = np.random.default_rng(771)
 
@@ -140,6 +140,7 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtyp
         name: rng.normal(0, 0.15, graph["activation_buffers"][name]["shape"])
         for name in ("initial", "vision.initial")
     }
+    state = np.array([[0.082, -0.29, 0.64]], dtype=np.float32)
     retained = [*ends, *velocities]
     baseline = {}
     for label, keep in (("normal", None), ("compact", retained)):
@@ -158,6 +159,7 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtyp
             view(name, np.int32)[:] = value
         view("positions", position_type)[:] = positions
         view("camera.video", np.uint16)[:] = pixels
+        view("action_state")[:] = state
         for name, value in initial.items():
             view(name)[:] = value
         assert run(arena, len(arena)) == 0
@@ -179,6 +181,25 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtyp
         assert run(arena, len(arena)) == 0
         for result in ends:
             np.testing.assert_array_equal(view(result), before[result])
+    # Submit a different observation, then re-submit the original to the
+    # same arena. Rebind the initial solver state and camera/text/state inputs.
+    other = bf16(rng.normal(0, 0.3, pixels.shape))
+    view("camera.video", np.uint16)[:] = other
+    view("und.token_ids", np.int32)[:] = [10, 4, 16]
+    view("action_state")[:] = -state
+    for name, value in initial.items():
+        view(name)[:] = -value
+    assert run(arena, len(arena)) == 0
+    for result in ends:
+        assert np.any(view(result) != before[result])
+    view("camera.video", np.uint16)[:] = pixels
+    view("und.token_ids", np.int32)[:] = text_ids
+    view("action_state")[:] = state
+    for name, value in initial.items():
+        view(name)[:] = value
+    assert run(arena, len(arena)) == 0
+    for result in ends:
+        np.testing.assert_array_equal(view(result), before[result])
     if position_type == np.float32:
         view("positions", position_type)[:] = positions.astype(np.int32)
         assert run(arena, len(arena)) == 0
@@ -238,3 +259,41 @@ def test_released_policy_xray(tmp_path, record_property):
     print(json.dumps({"attention": result, "model_parity": report["parity"]}), flush=True)
     assert result["verdict"] != "insufficient_capture", result
     assert process.returncode == 0 and report["parity"] == "PASS", report["parity"]
+
+
+
+def test_droid_raw_observation_profile(tmp_path):
+    pytest.importorskip("torch")
+    tokenizers = pytest.importorskip("tokenizers")
+    from version.v8.scripts.cosmos_droid_observation_v8 import CAMERAS, read_camera_files, read_observation
+
+    tokenizer = tokenizers.Tokenizer(tokenizers.models.WordLevel({"<unk>": 0, "Lift": 4000}, unk_token="<unk>"))
+    tokenizer.add_special_tokens(["<unk>"])
+    colors = (23, 91, 210)
+    joints = np.arange(7, dtype=np.float32).reshape(1, 7) / 5
+    fields = {"observation/" + name: np.full((36, 64, 3), color, np.uint8)
+              for name, color in zip(CAMERAS, colors, strict=True)}
+    fields.update({"prompt": "Lift", "observation/joint_position": joints,
+                   "observation/gripper_position": np.float32(0.875)})
+    source = tmp_path / "observation.npz"
+    np.savez(source, **fields)
+    result = read_observation(source, tokenizer)
+    assert result.token_ids == (1, 4000, 11, 20)
+    assert result.canvas.shape == (3, 544, 736)
+    np.testing.assert_array_equal(result.state, np.concatenate((joints, [[0.125]]), axis=1))
+    np.testing.assert_array_equal(result.canvas[:, 50, 10], colors[0])
+    np.testing.assert_array_equal(result.canvas[:, 490, 140], colors[1])
+    np.testing.assert_array_equal(result.canvas[:, 490, 540], colors[2])
+    from PIL import Image
+
+    paths = [tmp_path / (name + ".png") for name in CAMERAS]
+    for path, name in zip(paths, CAMERAS, strict=True):
+        Image.fromarray(fields["observation/" + name]).save(path)
+    decoded = read_camera_files(paths, "Lift", joints.ravel().tolist(), 0.875, tokenizer)
+    np.testing.assert_array_equal(decoded.canvas, result.canvas)
+    np.testing.assert_array_equal(decoded.state, result.state)
+    assert decoded.token_ids == result.token_ids
+    fields["prompt"] = "missing"
+    np.savez(source, **fields)
+    with pytest.raises(ValueError, match="invalid token"):
+        read_observation(source, tokenizer)

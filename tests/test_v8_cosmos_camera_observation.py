@@ -155,3 +155,52 @@ def test_released_cosmos_camera_canvas(tmp_path):
     }, flush=True)
     torch.testing.assert_close(native_mean, reference, atol=0.02, rtol=0.02)
     torch.testing.assert_close(native_prefix, projected, atol=0.03, rtol=0.025)
+
+
+def test_released_three_camera_stem_arithmetic(tmp_path):
+    """Locate the first camera kernel difference on the same recorded operands."""
+    release = os.environ.get("CK_COSMOS_DROID_RELEASE")
+    frame = os.environ.get("CK_COSMOS_DROID_THREE_VIEW")
+    if not release or not frame:
+        pytest.skip("pinned three-view canvas and DROID VAE are required")
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+    from torch.nn import functional as F
+
+    from version.v8.scripts.build_wan_video_ingress_v8 import build_circuit as stem_circuit
+
+    frame = Path(frame)
+    assert hashlib.sha256(frame.read_bytes()).hexdigest() == (
+        "b0a06df0dfd07525114e80cbbb3dc2e7b2dc4b459ef22ef3194f3cab46c787ea")
+    vae = Path(release) / "vae" / "diffusion_pytorch_model.safetensors"
+    with vae.open("rb") as source:
+        assert hashlib.file_digest(source, "sha256").hexdigest() == (
+            "230496cb59ff85bc9c040487737c4062480cb61c71e697b197b4c30142f2a0da")
+    graph, config, schema = stem_circuit(1, 544, 736)
+    with safe_open(vae, framework="pt", device="cpu") as source:
+        weights = {name: source.get_tensor(name) for name in schema}
+
+    def bits(data):
+        return data.contiguous().view(torch.uint16).numpy()
+
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, {k: bits(v) for k, v in weights.items()},
+                                                     schema, source_config=config)
+    image = torch.from_numpy(np.load(frame, allow_pickle=False))
+    video = (image[:, None].float() / 127.5 - 1).bfloat16()
+    view("video", np.uint16)[:] = bits(video)
+    assert run(arena, len(arena)) == 0
+    packed = video.reshape(3, 1, 272, 2, 368, 2).permute(0, 5, 3, 1, 2, 4).reshape(12, 1, 272, 368)
+    np.testing.assert_array_equal(view("packed", np.uint16), bits(packed))
+    inputs = F.pad(packed[None], (1, 1, 1, 1, 2, 0))
+    weight, bias = (weights["encoder.conv_in." + name] for name in ("weight", "bias"))
+    expected = F.conv3d(inputs.double(), weight.double(), bias.double())[0].float().bfloat16()
+    output = view("output", np.uint16)
+    np.testing.assert_array_equal(output, bits(expected))
+    publisher = F.conv3d(inputs, weight, bias)[0]
+    actual = torch.from_numpy(output.copy()).view(torch.bfloat16)
+    torch.testing.assert_close(actual, publisher, atol=0.001, rtol=0.008)
+    diff = (publisher.float() - actual.float()).abs()
+    print({"same_operand_camera_stem": {
+        "elements": diff.numel(), "different": int(torch.count_nonzero(diff)), "max_abs": diff.max().item(),
+        "mkldnn": torch.backends.mkldnn.enabled, "torch_version": torch.__version__,
+    }}, flush=True)
