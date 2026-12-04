@@ -1873,6 +1873,41 @@ class NumericalExecutionContractTests(unittest.TestCase):
         with self.assertRaisesRegex(resolver.ContractError, "resolved to 0 kernels"):
             resolver.resolve_contract(circuit(), self.contracts, kernels, "gemm", "prefill")
 
+    def test_same_layer_storage_conflict_is_distinct_from_mixed_layers(self):
+        doc = circuit()
+        doc["required_numerical_contracts"]["gemm"]["selector"] = {
+            "config_equals": {"layer_weight_dtypes.wq": "fp32"}
+        }
+        manifest = {"template": doc, "entries": [
+            {"name": "layers.0.attention.wq", "dtype": "f32"},
+            {"name": "layers.1.attention.wq", "dtype": "bf16"},
+        ], "quant_summary": {"layer.0": {"wq": "fp32"}, "layer.1": {"wq": "bf16"}}}
+        self.assertNotIn("wq", build_ir_v8._manifest_contract_config(manifest)["layer_weight_dtypes"])
+        manifest["quant_summary"]["layer.1"]["wq"] = "fp32"
+        with self.assertRaisesRegex(RuntimeError, r"layers\.1\.attention\.wq: entry=bf16 quant_summary\.layer\.1\.wq=fp32"):
+            build_ir_v8._resolve_manifest_execution_contracts(manifest, "prefill")
+
+    def test_storage_alternatives_require_a_resolved_execution_plan(self):
+        template = {"contract": {"provider_numerical_requirements": {"projection": ["fp", "quant"]}}}
+        with self.assertRaisesRegex(RuntimeError, "no storage-selected contracts.*projection"):
+            build_ir_v8._resolve_manifest_execution_contracts({"template": template}, "prefill")
+
+    def test_reports_all_active_unresolved_execution_contracts(self):
+        doc = circuit()
+        requirements = doc["required_numerical_contracts"]
+        for name in ("projection_one", "projection_two"):
+            requirements[name] = copy.deepcopy(requirements["gemm"])
+            phases = requirements[name]["phases"]
+            phases["decode"] = phases.pop("prefill")
+        with self.assertRaises(RuntimeError) as failure:
+            build_ir_v8._resolve_manifest_execution_contracts({"template": doc}, "decode")
+        message = str(failure.exception)
+        for name in ("projection_one", "projection_two"):
+            self.assertIn(f"{name}.decode", message)
+        self.assertIn("gemm_nt_bf16 interface=", message)
+        self.assertIn(f"({CONTRACT_ID!r}, ['prefill'])", message)
+        self.assertNotIn("gemm.decode", message)
+
     def test_multiple_providers_are_hard_failure(self):
         kernels = copy.deepcopy(self.kernels)
         duplicate = copy.deepcopy(kernels["kernels"]["gemm_nt_bf16"])

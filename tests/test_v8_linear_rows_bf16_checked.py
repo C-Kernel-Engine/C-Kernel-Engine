@@ -1,10 +1,12 @@
 """Generated BF16 storage at input, weights and output of a checked projection."""
+from copy import deepcopy
+
 import numpy as np
 import pytest
 
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import CONTRACT, PROVIDER, projection_graph, replay
-from version.v8.scripts.xray_operation_bundle_v8 import BundleError, write_bundle
+from version.v8.scripts.xray_operation_bundle_v8 import BundleError, verify_edge, write_bundle
 
 
 def test_generated_bf16_projection_and_rejection(tmp_path):
@@ -55,3 +57,47 @@ def test_generated_bf16_projection_and_rejection(tmp_path):
             invalid, graph, params, declarations,
             source_config={**config, "activation_buffer_dtypes": {}},
         )
+
+
+@pytest.mark.parametrize("wrong_edge", [False, True])
+def test_generated_projection_consumer_edge(tmp_path, wrong_edge):
+    rows, width = 3, 5
+    graph = projection_graph(rows, width, width)
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    consumer = deepcopy(ops[0])
+    ops[0]["graph_slots"]["outputs"]["output"] = "hidden"
+    consumer["id"] = "readout"
+    consumer["weight_refs"]["weight"] = "readout.weight"
+    consumer["graph_slots"]["inputs"]["input"] = "external:input" if wrong_edge else "hidden"
+    ops.append(consumer)
+    graph["activation_buffers"]["hidden"] = {"shape": [rows, width]}
+    graph["activation_bindings"]["hidden"] = "hidden"
+    config = {"num_layers": 1, "embed_dim": width, "num_heads": 1, "num_kv_heads": 1,
+              "head_dim": width, "intermediate_size": width, "context_length": rows,
+              "max_seq_len": rows, "activation_buffer_dtypes": dict.fromkeys(("input", "hidden", "output"), "bf16")}
+
+    def round_bf16(values):
+        bits = values.view(np.uint32)
+        return ((bits + 0x7fff + ((bits >> 16) & 1)) >> 16).astype(np.uint16)
+
+    def unpack(bits):
+        return (bits.astype(np.uint32) << 16).view(np.float32)
+
+    rng = np.random.default_rng(83)
+    x, up, down = [round_bf16(rng.normal(size=shape).astype(np.float32))
+                   for shape in ((rows, width), (width, width), (width, width))]
+    params = {"projection.weight": up, "readout.weight": down}
+    declarations = {name: ([width, width], "BF16") for name in params}
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, params, declarations, source_config=config)
+    view("input", np.uint16)[:] = x
+    assert run(arena, len(arena)) == 0
+    projected = unpack(x) @ unpack(up).T
+    hidden = round_bf16(projected)
+    verify_edge("projection.output", hidden, view("hidden", np.uint16))
+    expected = round_bf16(unpack(hidden) @ unpack(down).T)
+    assert np.any(expected != round_bf16(projected @ unpack(down).T))
+    if wrong_edge:
+        with pytest.raises(BundleError, match="readout.output.*index="):
+            verify_edge("readout.output", expected, view("output", np.uint16))
+    else:
+        verify_edge("readout.output", expected, view("output", np.uint16))
