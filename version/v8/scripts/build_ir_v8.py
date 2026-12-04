@@ -16794,7 +16794,7 @@ def generate_ir_lower_2(
                     lowered_op["activations"][input_name] = {
                         "buffer": buf_name,
                         "activation_offset": activation_offset,
-                        "dtype": input_info.get("dtype", "fp32"),
+                        "dtype": buf["dtype"] if buf_name == "kv_cache" else input_info.get("dtype", "fp32"),
                         "ptr_expr": f"activations + {activation_offset}",
                     }
 
@@ -17534,10 +17534,29 @@ def generate_ir_lower_2(
     # to dataflow names, causing operations to read/write wrong buffers.
     # ==========================================================================
     validate_weight_kernel_dtypes(lowered_ir)
+    validate_sparse_attention_cache_dtypes(lowered_ir, registry)
     if mode == "decode":
         validate_buffer_assignments(lowered_ir)
 
     return lowered_ir
+
+
+def validate_sparse_attention_cache_dtypes(lowered_ir: Dict, registry: Dict) -> None:
+    kernels = {entry["id"]: entry for entry in registry.get("kernels", [])}
+    for op in lowered_ir.get("operations", []):
+        if op.get("op") != "qsa_attention":
+            continue
+        kernel = kernels[op["kernel"]]
+        input_ports = {port["name"]: port["dtype"] for port in kernel.get("inputs", [])}
+        for port in ("key_cache", "value_cache"):
+            declared = input_ports.get(port)
+            info = op.get("activations", {}).get(port, {})
+            actual = info.get("dtype")
+            if info.get("buffer") != "kv_cache" or not declared or actual != declared:
+                raise RuntimeError(
+                    f"HARD KV STORAGE FAULT: layer {op.get('layer')} {kernel['id']} "
+                    f"{port} requires {declared} kv_cache, got {actual} {info.get('buffer')}"
+                )
 
 
 def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:

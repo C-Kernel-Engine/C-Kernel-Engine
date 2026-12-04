@@ -389,6 +389,21 @@ def test_bf16_hyper_weight_alias_is_checked_against_the_provider_port() -> None:
         build_ir_v8.validate_weight_kernel_dtypes(lowered)
 
 
+@pytest.mark.parametrize("mode", ["prefill", "decode"])
+def test_qsa_cache_storage_matches_the_selected_provider(mode) -> None:
+    ports = {name: {"buffer": "kv_cache", "dtype": "bf16"}
+             for name in ("key_cache", "value_cache")}
+    lowered = {"mode": mode, "operations": [{
+        "op": "qsa_attention", "kernel": "qsa_attention_bf16", "layer": 3,
+        "activations": ports,
+    }]}
+    registry = {"kernels": [_load("qsa_attention_bf16.json")]}
+    build_ir_v8.validate_sparse_attention_cache_dtypes(lowered, registry)
+    ports["value_cache"]["dtype"] = "fp32"
+    with pytest.raises(RuntimeError, match="value_cache requires bf16 kv_cache, got fp32"):
+        build_ir_v8.validate_sparse_attention_cache_dtypes(lowered, registry)
+
+
 def test_qwen4exp_gguf_plan_rejects_ple_tensor_on_non_owner_layer() -> None:
     tensors, meta = _qwen4exp_plan_fixture()
     name = "blk.0.ple_key.weight"

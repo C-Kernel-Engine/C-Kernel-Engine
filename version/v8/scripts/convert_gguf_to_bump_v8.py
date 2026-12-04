@@ -5874,7 +5874,10 @@ def main() -> None:
                 "indexer_projection_layout": "packed_qk",
                 "ple_embedding_weight_dtype": resolved_weights[f"layer.{ple_owner}.ple_ngram_embedding"]["dtype"],
                 "ple_conv_weight_dtype": resolved_weights[f"layer.{ple_owner}.ple_conv"]["dtype"],
-                "decode_kv_cache_dtype": "fp32",
+                "decode_kv_cache_dtype": (
+                    "bf16" if "qsa_sparse" in layer_attention_policy
+                    and "full_attention" not in layer_attention_policy else "fp32"
+                ),
                 "decoder_norm_storage_boundary": "fp32",
                 "decoder_residual_storage_boundary": "fp32",
                 "prefill_policy": "sequential_decode",
