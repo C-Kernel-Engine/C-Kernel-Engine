@@ -1689,8 +1689,9 @@ rm /srv/cke/nightly-state/PAUSE</pre>
         and a frame from <a href="https://huggingface.co/datasets/anonymousxxd/VLAN/tree/3d33a1a299402e8b2042b93d2ca48284a194a95d">the pinned VLAN sample archive</a>.
         The asset-backed test expects <code>samples/0116/03/KeyFrames/00092.png</code>.
         The Ryzen run used CPU PyTorch 2.13, Transformers 5.15.1, four threads, and
-        the native oneDNN build described in
-        <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-v3-navigation-20261203.json">the retained comparison</a>.
+        the pinned oneDNN build for the vision and decoder projections described in
+        <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-v3-navigation-20261203.json">the single-frame replay</a> and the
+        <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-v3-history-20261203.json">history and performance comparison</a>.
     </p>
     <div class="cmd-block">
         <button class="copy-btn" type="button">Copy</button>
@@ -1710,10 +1711,20 @@ python version/v8/scripts/certify_capra_navigation_v8.py \
         checkpoint, compiled bundles, and pinned frame. Asset-free nightly runs
         the output parsing tests and skips the pinned replay.
     </p>
+    <p>
+        Build with <code>--with-history</code> for a 1024-token decoder and a
+        second generated encoder at 256 × 256. Pass
+        <code>--history-encoder "$CAPRA_BUNDLE/history-vision"</code> and
+        <code>--history FRAME1 FRAME2</code> in chronological order. The replay
+        samples up to eight earlier observations and retains a separate position
+        grid and DeepStack rows for each image. Set <code>CK_CAPRA_HISTORY_ENCODER</code>
+        along with the other nightly asset variables to run the pinned history case.
+    </p>
     <p class="v8-note">
-        The replay certifies single-frame BF16 waypoint predictions. Stop and turn
-        strings have parser coverage. Frame history, physical control, and
-        closed-loop navigation accuracy require separate acceptance runs.
+        The replay covers BF16 waypoint predictions on recorded frames with and
+        without history. Stop and turn strings have parser coverage. Closed-loop
+        evaluation requires Habitat depth, navmesh and scenes so each waypoint
+        can determine the next observation.
     </p>
 </div>
 
