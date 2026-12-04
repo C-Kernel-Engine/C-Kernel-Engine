@@ -328,7 +328,7 @@ def decoder_block(prefill_tokens, width, kv_heads, query_heads, dim, relative_di
 def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_linear=False, q8_0_down=False, q8_k_q6_linear=False, group_experts=False, pair_expert_rows=False, dispatch_expert_pairs=False):
     """Bind the bounded FP32-activation decoder to the GGUF tensor directory."""
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
+        GGML_TYPE_BF16, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
 
     if dispatch_expert_pairs and not pair_expert_rows:
@@ -339,7 +339,7 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
         raise ValueError("grouped routing requires packed expert down projections")
     if q8_0_down and not q8_k_hidden:
         raise ValueError("packed down projections require the Q8_K expert path")
-    names = {GGML_TYPE_Q4_K: "Q4_K", GGML_TYPE_Q5_0: "Q5_0", GGML_TYPE_Q5_K: "Q5_K",
+    names = {GGML_TYPE_BF16: "BF16", GGML_TYPE_Q4_K: "Q4_K", GGML_TYPE_Q5_0: "Q5_0", GGML_TYPE_Q5_K: "Q5_K",
              GGML_TYPE_Q6_K: "Q6_K", GGML_TYPE_Q8_0: "Q8_0"}
     exports = graph["semantic_checkpoints"]["exports"]
     for node in graph["block_types"]["block"]["body"]["ops"]:
@@ -358,6 +358,17 @@ def bind_mixed_decoder_weights(graph, tensor_types, *, q8_k_hidden=False, q8_k_l
                 raise ValueError("mixed packed weights require FP32 activations")
             weight = node["weight_refs"]["weight"]
             dtype = tensor_types[weight]
+            if dtype == GGML_TYPE_BF16:
+                node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_bf16_rne_checked_f32")
+                params["W"] = params["M"] * params["N"]
+                params["weight_storage"] = {"weight": names[dtype]}
+                params["call_constants"].update(
+                    weight_bytes=params["N"] * ggml_row_bytes(dtype, params["K"]),
+                    work_elements=params["W"],
+                )
+                if node["id"] in exports:
+                    exports[node["id"]]["op"] = node["op"]
+                continue
             if dtype == GGML_TYPE_Q8_0:
                 # GGML pairs stored Q8_0 weights with Q8_0 activations, even
                 # when neighboring projections use K-block dot products.
