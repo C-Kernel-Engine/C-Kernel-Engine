@@ -976,6 +976,10 @@ TEST_SUITES = {
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
     ),
+    "lingbot_action_layer": TestSuite(
+        "Generated LingBot VLA FP32 Cached Action Layer", "inference",
+        ROOT / "tests" / "test_v8_lingbot_action_layer.py", pytest=True,
+    ),
     "lingbot_routed_mlp": TestSuite(
         "Generated LingBot VLA FP32 Routed and Shared Expert", "inference",
         ROOT / "tests" / "test_v8_lingbot_routed_mlp.py", pytest=True,
