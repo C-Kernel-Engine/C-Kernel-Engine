@@ -1,0 +1,158 @@
+{
+  "id": "rope_split_partial_position_f32_checked",
+  "op": "rope_split_partial_position_checked",
+  "operation_interface": "rope.split_half.partial_position.checked.f32.v1",
+  "variant": "fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "H",
+    "D",
+    "RD",
+    "S"
+  ],
+  "impl": {
+    "function": "rope_split_partial_position_f32_checked",
+    "c_declaration": "int rope_split_partial_position_f32_checked(const float *input, size_t input_elements, float *output, size_t output_elements, size_t heads, size_t head_dim, size_t rotary_dim, size_t capacity, size_t position, float freq_base);",
+    "sources": [
+      "src/kernels/rope_pairwise_rows_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "heads",
+        "source": "runtime:heads",
+        "value_type": "size_t"
+      },
+      {
+        "name": "head_dim",
+        "source": "runtime:head_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rotary_dim",
+        "source": "runtime:rotary_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "capacity",
+        "source": "runtime:capacity",
+        "value_type": "size_t"
+      },
+      {
+        "name": "position",
+        "source": "entry:position"
+      },
+      {
+        "name": "freq_base",
+        "source": "param:freq_base"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "H": "heads",
+      "D": "head_dim",
+      "RD": "rotary_dim",
+      "S": "capacity"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "heads",
+          "head_dim"
+        ]
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "heads",
+          "head_dim"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_intellect3_decoder_block.py"
+    ]
+  },
+  "notes": "One token with split-half rotation over the declared prefix of each head, followed by bit-preserving passthrough. Uses the native entry's absolute position."
+}

@@ -66,3 +66,37 @@ int rope_split_rows_f32_checked(const float *input, size_t input_elements,
     return rotate_rows(input, input_elements, cosine, sine, table_elements,
         output, output_elements, tokens, heads, head_dim, 0, 1);
 }
+
+int rope_split_partial_position_f32_checked(const float *input, size_t input_elements,
+    float *output, size_t output_elements, size_t heads, size_t head_dim,
+    size_t rotary_dim, size_t capacity, size_t position, float freq_base)
+{
+    size_t n;
+    if (!rotary_dim || (rotary_dim & 1) || rotary_dim > head_dim ||
+        position >= capacity || !isfinite(freq_base) || freq_base <= 1.0f ||
+        !ck_checked_span(heads, head_dim, head_dim, &n) ||
+        input_elements != n || output_elements != n) return -2;
+    if (!ck_checked_region(input, n) || !ck_checked_region(output, n) ||
+        ck_checked_overlap(input, n, output, n)) return -1;
+    if (!ck_checked_finite(input, n)) return -3;
+    const size_t half = rotary_dim / 2;
+    for (int publish = 0; publish < 2; ++publish)
+        for (size_t d = 0; d < half; ++d) {
+            const double angle = (double)position * pow((double)freq_base, -(double)d / half);
+            const float c = (float)cos(angle), s = (float)sin(angle);
+            for (size_t h = 0; h < heads; ++h) {
+                const size_t a = h * head_dim + d, b = a + half;
+                const float left = input[a] * c - input[b] * s;
+                const float right = input[b] * c + input[a] * s;
+                if (!isfinite(left) || !isfinite(right)) return -3;
+                if (publish) {
+                    output[a] = left;
+                    output[b] = right;
+                }
+            }
+        }
+    for (size_t h = 0; h < heads; ++h)
+        for (size_t d = rotary_dim; d < head_dim; ++d)
+            output[h * head_dim + d] = input[h * head_dim + d];
+    return 0;
+}
