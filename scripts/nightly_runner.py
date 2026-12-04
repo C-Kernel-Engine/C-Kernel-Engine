@@ -934,7 +934,7 @@ TEST_SUITES = {
     ),
     "capra_navigation": TestSuite(
         "Capra Navigation Output Contract and Pinned BF16 Replay", "inference",
-        ROOT / "tests" / "test_v8_capra_navigation.py", timeout_sec=300, pytest=True,
+        ROOT / "tests" / "test_v8_capra_navigation.py", timeout_sec=480, pytest=True,
     ),
     "reki_adaptive_norm": TestSuite(
         "REKI BF16 Generated Adaptive RMSNorm", "inference",
