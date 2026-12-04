@@ -236,13 +236,24 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with TemporaryDirectory() as tmp:
             library = Path(tmp) / "linear.so"
+            pool_probe = Path(tmp) / "pool_probe.c"
+            pool_probe.write_text(
+                '#include "ck_threadpool.h"\n'
+                'int ck_get_num_threads(void) { return 2; }\n'
+                'int ck_get_physical_cores(void) { return 2; }\n'
+                'void reset_dispatches(void) { ck_threadpool_profile_reset(ck_threadpool_global()); }\n'
+                'uint64_t dispatches(void) { ck_threadpool_profile_t profile;\n'
+                '    ck_threadpool_profile_snapshot(ck_threadpool_global(), &profile);\n'
+                '    return profile.dispatch_count; }\n'
+            )
             subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
-                            "-I", str(root / "include"),
+                            "-I", str(root / "include"), str(pool_probe),
+                            str(root / "src/ck_threadpool.c"),
                             str(root / "src/kernels/linear_rows_q8_0_checked.c"),
-                            "-fopenmp", "-lm", "-o", str(library)], check=True)
+                            "-pthread", "-lm", "-o", str(library)], check=True)
             loaded = ctypes.CDLL(str(library))
-            loaded.omp_set_dynamic(0)
-            loaded.omp_set_num_threads(2)
+            loaded.reset_dispatches.restype = None
+            loaded.dispatches.restype = ctypes.c_uint64
             probe = loaded.linear_rows_q8_0_checked_q8_activation
             float_p = ctypes.POINTER(ctypes.c_float)
             byte_p = ctypes.POINTER(ctypes.c_ubyte)
@@ -286,12 +297,39 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
                 return probe(activation, len(activation), bank, len(bank), dst, len(dst),
                              1, 32, channels, large_scratch, capacity)
 
+            loaded.reset_dispatches()
             self.assertEqual(project(expected, 34), 0)
+            self.assertEqual(loaded.dispatches(), 0)
             self.assertEqual(project(result, len(large_scratch)), 0)
+            self.assertEqual(loaded.dispatches(), 1)
             self.assertEqual(bytes(expected), bytes(result))
             bank[-33] = 0x7C  # Nonfinite scale in the final output channel.
             self.assertNotEqual(project(result, len(large_scratch)), 0)
             self.assertEqual(bytes(expected), bytes(result))
+            bank[-33] = 0x3C
+            self.assertEqual(project(result, len(large_scratch)), 0)
+            self.assertEqual(bytes(expected), bytes(result))
+
+            # A work range crosses activation rows with an unaligned staging
+            # address and a final partial range.
+            rows, channels = 65, 129
+            input_rows = (ctypes.c_float * (rows * 32))(*[
+                activation[i % 32] * (-1 if (i // 32) % 2 else 1)
+                for i in range(rows * 32)
+            ])
+            expected_rows = (ctypes.c_float * (rows * channels))()
+            actual_rows = (ctypes.c_float * (rows * channels))()
+            work_rows = (ctypes.c_ubyte * (rows * 34 + rows * channels * 4))()
+
+            def project_rows(dst, capacity):
+                return probe(input_rows, len(input_rows), bank, channels * 34, dst, len(dst),
+                             rows, 32, channels, work_rows, capacity)
+
+            loaded.reset_dispatches()
+            self.assertEqual(project_rows(expected_rows, 34), 0)
+            self.assertEqual(project_rows(actual_rows, len(work_rows)), 0)
+            self.assertEqual(loaded.dispatches(), 1)
+            self.assertEqual(bytes(expected_rows), bytes(actual_rows))
 
 
 if __name__ == "__main__":
