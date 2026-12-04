@@ -5475,6 +5475,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "sinusoidal_constant_tables_checked": "sinusoidal_constant_tables_checked",
     "rope_pairwise_rows_checked": "rope_pairwise_rows_checked",
     "rope_split_rows_checked": "rope_split_rows_checked",
+    "rope_split_partial_position_checked": "rope_split_partial_position_checked",
     "audio_noise_counter_gaussian": "audio_noise_counter_gaussian",
     "audio_spectrum_cartesian_checked": "audio_spectrum_cartesian_checked",
     "audio_istft_complex_window_checked": "audio_istft_complex_window_checked",

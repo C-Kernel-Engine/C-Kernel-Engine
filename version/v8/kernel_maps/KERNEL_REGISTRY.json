@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 692,
+      "total": 694,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -27,7 +27,7 @@
         "attention": 40,
         "attention_causal_bounded": 1,
         "attention_cross_token_major_checked": 4,
-        "attention_decode_append_checked": 1,
+        "attention_decode_append_checked": 2,
         "attention_full_token_major_checked": 2,
         "attention_last_query_prob_trace": 1,
         "attention_projection": 1,
@@ -278,6 +278,7 @@
         "rope_qk_bounded": 1,
         "rope_split_interleaved_3d_bf16_checked": 1,
         "rope_split_interleaved_3d_fp32_pos_bf16_checked": 1,
+        "rope_split_partial_position_checked": 1,
         "rope_split_positions_bf16_checked": 1,
         "rope_split_rows_checked": 1,
         "rope_split_tables_bf16_checked": 1,
@@ -5732,6 +5733,441 @@
       ],
       "name": "attention_decode_append_checked_f32",
       "_source_file": "attention_decode_append_checked_f32.json"
+    },
+    {
+      "id": "attention_decode_append_entry_position_checked_f32",
+      "op": "attention_decode_append_checked",
+      "operation_interface": "attention.decode_append.entry_position.checked.f32.v1",
+      "variant": "fp32_entry_position",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_new",
+          "dtype": "fp32",
+          "shape": [
+            "KV",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_new",
+          "dtype": "fp32",
+          "shape": [
+            "KV",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cache_k",
+          "dtype": "fp32",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_capacity_stride",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "cache_v",
+          "dtype": "fp32",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_capacity_stride",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "work_scores",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "S"
+          ],
+          "layout": "head_major_capacity_stride",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "staged",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cache_k",
+          "dtype": "fp32",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_capacity_stride",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required",
+          "alias_of": "input:cache_k"
+        },
+        {
+          "name": "cache_v",
+          "dtype": "fp32",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_capacity_stride",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required",
+          "alias_of": "input:cache_v"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "H",
+        "KV",
+        "S",
+        "D"
+      ],
+      "impl": {
+        "function": "ck_attention_decode_append_checked_f32",
+        "c_declaration": "int ck_attention_decode_append_checked_f32(const float *q, size_t q_elements, const float *k_new, size_t k_new_elements, const float *v_new, size_t v_new_elements, float *k_cache, size_t k_cache_elements, float *v_cache, size_t v_cache_elements, float *scores, size_t score_elements, float *staged_output, size_t staged_output_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t cache_capacity, size_t head_dim, size_t position);",
+        "sources": [
+          "src/kernels/attention_decode_append_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "source": "activation:q",
+            "cast": "const float*",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "q_elements",
+            "source": "runtime:q_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "k_new",
+            "source": "activation:k_new",
+            "cast": "const float*",
+            "ports": [
+              "input:k_new"
+            ]
+          },
+          {
+            "name": "k_new_elements",
+            "source": "runtime:k_new_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "v_new",
+            "source": "activation:v_new",
+            "cast": "const float*",
+            "ports": [
+              "input:v_new"
+            ]
+          },
+          {
+            "name": "v_new_elements",
+            "source": "runtime:v_new_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "k_cache",
+            "source": "activation:cache_k",
+            "cast": "float*",
+            "ports": [
+              "input:cache_k",
+              "output:cache_k"
+            ]
+          },
+          {
+            "name": "k_cache_elements",
+            "source": "runtime:k_cache_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "v_cache",
+            "source": "activation:cache_v",
+            "cast": "float*",
+            "ports": [
+              "input:cache_v",
+              "output:cache_v"
+            ]
+          },
+          {
+            "name": "v_cache_elements",
+            "source": "runtime:v_cache_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scores",
+            "source": "output:work_scores",
+            "cast": "float*",
+            "ports": [
+              "output:work_scores"
+            ]
+          },
+          {
+            "name": "score_elements",
+            "source": "runtime:score_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "staged_output",
+            "source": "output:staged",
+            "cast": "float*",
+            "ports": [
+              "output:staged"
+            ]
+          },
+          {
+            "name": "staged_output_elements",
+            "source": "runtime:staged_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:out",
+            "cast": "float*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kv_heads",
+            "source": "runtime:kv_heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "runtime:cache_capacity",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "entry:position"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "H": "heads",
+          "KV": "kv_heads",
+          "S": "cache_capacity",
+          "D": "head_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "q",
+            "elements": "q_elements",
+            "rows": 1,
+            "width": "q_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "k_new",
+            "elements": "k_new_elements",
+            "rows": 1,
+            "width": "k_new_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "kv_heads",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "v_new",
+            "elements": "v_new_elements",
+            "rows": 1,
+            "width": "v_new_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "kv_heads",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "k_cache",
+            "elements": "k_cache_elements",
+            "rows": 1,
+            "width": "k_cache_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "kv_heads",
+              "cache_capacity",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "v_cache",
+            "elements": "v_cache_elements",
+            "rows": 1,
+            "width": "v_cache_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "kv_heads",
+              "cache_capacity",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "scores",
+            "elements": "score_elements",
+            "rows": 1,
+            "width": "score_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "cache_capacity"
+            ]
+          },
+          {
+            "pointer": "staged_output",
+            "elements": "staged_output_elements",
+            "rows": 1,
+            "width": "staged_output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect3_decoder_block.py"
+        ]
+      },
+      "notes": "Same checked append arithmetic, using an absolute position from the typed native entry.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_attention_decode_append_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "attention_decode_append_entry_position_checked_f32",
+      "_source_file": "attention_decode_append_entry_position_checked_f32.json"
     },
     {
       "id": "attention_forward_decode_head_major_gqa_flash",
@@ -121895,6 +122331,166 @@
       "notes": "Finite nonnegative row-major FP32 three-axis positions, preserving fractional coordinates. For pair indices 3*i+1 and 3*i+2, select axis 1 or 2 while i is below the declared count for that axis. Other pairs use axis 0. Cosine, sine and each product round to BF16 before the final add. Preserve output on invalid positions or spans.",
       "name": "rope_split_interleaved_3d_fp32_pos_bf16_checked",
       "_source_file": "rope_split_interleaved_3d_fp32_pos_bf16_checked.json"
+    },
+    {
+      "id": "rope_split_partial_position_f32_checked",
+      "op": "rope_split_partial_position_checked",
+      "operation_interface": "rope.split_half.partial_position.checked.f32.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "H",
+        "D",
+        "RD",
+        "S"
+      ],
+      "impl": {
+        "function": "rope_split_partial_position_f32_checked",
+        "c_declaration": "int rope_split_partial_position_f32_checked(const float *input, size_t input_elements, float *output, size_t output_elements, size_t heads, size_t head_dim, size_t rotary_dim, size_t capacity, size_t position, float freq_base);",
+        "sources": [
+          "src/kernels/rope_pairwise_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rotary_dim",
+            "source": "runtime:rotary_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "entry:position"
+          },
+          {
+            "name": "freq_base",
+            "source": "param:freq_base"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "H": "heads",
+          "D": "head_dim",
+          "RD": "rotary_dim",
+          "S": "capacity"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect3_decoder_block.py"
+        ]
+      },
+      "notes": "One token with split-half rotation over the declared prefix of each head, followed by bit-preserving passthrough. Uses the native entry's absolute position.",
+      "name": "rope_split_partial_position_f32_checked",
+      "_source_file": "rope_split_partial_position_f32_checked.json"
     },
     {
       "id": "rope_split_positions_bf16_checked",
