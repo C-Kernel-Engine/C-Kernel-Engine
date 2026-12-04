@@ -1,0 +1,198 @@
+{
+  "id": "add_weight_vector_checked_f32",
+  "op": "add_rows_checked",
+  "operation_interface": "add.flat.weight_rhs.checked.f32.v1",
+  "variant": "fp32_weight_rhs",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "add.rows.checked.fp32.v1",
+    "phases": [
+      "prefill",
+      "backward"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "left",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "right",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N"
+  ],
+  "impl": {
+    "function": "add_rows_checked_f32",
+    "c_declaration": "int add_rows_checked_f32(const float *left, size_t left_elements, const float *right, size_t right_elements, float *output, size_t output_elements, size_t elements);",
+    "sources": [
+      "src/kernels/transformer_rows_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": true,
+    "backward": true
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "left",
+        "source": "activation:left",
+        "cast": "const float*",
+        "ports": [
+          "input:left"
+        ]
+      },
+      {
+        "name": "left_elements",
+        "source": "runtime:left_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "right",
+        "source": "weight:right",
+        "cast": "const float*",
+        "ports": [
+          "weight:right"
+        ]
+      },
+      {
+        "name": "right_elements",
+        "source": "runtime:right_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "elements",
+        "source": "runtime:elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_intellect3_decoder_block.py"
+    ]
+  },
+  "notes": "Add one immutable FP32 weight vector to a flat activation of the same extent.",
+  "call_constant_contract": {
+    "shape_symbols": {
+      "N": "elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "left",
+        "elements": "left_elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "right",
+        "elements": "right_elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 4,
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "elements",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "training_contract": {
+    "differentiation": {
+      "schema": "cke.training.direct-vjp.v1",
+      "operation_interface": "add.rows.checked.fp32.v1",
+      "gradient_rule": "add_rows_checked_backward",
+      "saved_operands": {},
+      "constant_bindings": {}
+    },
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "return_status": "zero_success",
+    "buffer_spans": [
+      {
+        "pointer": "left",
+        "rows": "elements",
+        "width": 1,
+        "elements": "left_elements",
+        "flatten": true
+      },
+      {
+        "pointer": "right",
+        "rows": "elements",
+        "width": 1,
+        "elements": "right_elements",
+        "flatten": true
+      },
+      {
+        "pointer": "output",
+        "rows": "elements",
+        "width": 1,
+        "elements": "output_elements",
+        "flatten": true
+      }
+    ]
+  }
+}

@@ -1,16 +1,25 @@
-"""Compose block 1 with a checked FP32 attention baseline and packed experts."""
+"""Compose INTELLECT-3 block 1 with checked packed projections and experts."""
 
 from version.v8.scripts.build_intellect3_routed_mlp_v8 import connect_mlp
 from version.v8.scripts.checked_circuit_authoring_v8 import linear, sigmoid_router_graph
+from version.v8.scripts.convert_gguf_to_bump_v8 import (
+    GGML_TYPE_Q3_K, GGML_TYPE_Q5_1, GGML_TYPE_Q5_K, GGML_TYPE_Q8_0, ggml_row_bytes,
+)
+
+ATTENTION_STORAGE = {"q": "Q3_K", "k": "Q8_0", "v": "Q5_K", "output": "Q3_K"}
+PACKED_TYPES = {"Q3_K": GGML_TYPE_Q3_K, "Q5_K": GGML_TYPE_Q5_K,
+                "Q5_1": GGML_TYPE_Q5_1, "Q8_0": GGML_TYPE_Q8_0}
 
 
-def build_circuit(capacity, *, slots=128):
+def build_circuit(capacity, *, slots=128, packed_attention=True):
     """Caller supplies contiguous positions and discards state after a failed block."""
     return decoder_block(capacity, width=4096, heads=96, kv_heads=8, dim=128,
-                         rotary=64, experts=128, inner=1408, slots=slots)
+                         rotary=64, experts=128, inner=1408, slots=slots,
+                         packed_attention=packed_attention)
 
 
-def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inner, slots):
+def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inner, slots,
+                  packed_attention=True):
     if (any(type(x) is not int or x <= 0 for x in
             (capacity, width, heads, kv_heads, dim, rotary, experts, inner))
             or capacity > 131072 or heads % kv_heads or rotary > dim or rotary % 2 or experts < 8):
@@ -55,16 +64,31 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
                             "output_elements", "output_stride", "width"), width) | {"rows": 1},
              refs={"gamma": weight}, R=1, C=width, eps=1e-5)
 
-    def project(name, source, input_width, channels, key, *, bias):
+    def project(name, source, input_width, channels, key, *, bias, dtype):
+        weight = key + ".weight"
+        weights[weight] = ([channels, input_width], dtype)
         buffer(name, [1, channels])
-        weights[f"{key}.weight"] = ([channels, input_width], "F32")
-        node = linear(name, source, name, input_width, channels, 1, key)
+        dot = name + "_dot" if bias else name
         if bias:
-            weights[f"{key}.bias"] = ([channels], "F32")
+            buffer(dot, [1, channels])
+        if dtype != "F32":
+            op = f"linear_rows_{dtype.lower()}_checked"
+            emit(dot, op, op + "_f32", {"input": source}, {"output": dot}, {
+                "input_elements": input_width,
+                "weight_bytes": channels * ggml_row_bytes(PACKED_TYPES[dtype], input_width),
+                "output_elements": channels, "rows": 1, "width": input_width, "channels": channels,
+            }, refs={"weight": weight}, M=1, K=input_width, N=channels)
         else:
+            node = linear(dot, source, dot, input_width, channels, 1, key)
             node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
             del node["weight_refs"]["bias"], node["params"]["call_constants"]["linear_bias_elements"]
-        ops.append(node)
+            ops.append(node)
+        if bias:
+            weights[f"{key}.bias"] = ([channels], "F32")
+            emit(name, "add_rows_checked", "add_weight_vector_checked_f32",
+                 {"left": dot}, {"output": name}, dict.fromkeys(
+                     ("left_elements", "right_elements", "output_elements", "elements"), channels),
+                 refs={"right": key + ".bias"}, N=channels)
 
     def add(name, left, right):
         buffer(name, [1, width])
@@ -74,7 +98,8 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
 
     norm("attn_norm", "external:hidden", f"{prefix}.attn_norm.weight")
     for role, count in (("q", heads), ("k", kv_heads), ("v", kv_heads)):
-        project(role, "attn_norm", width, count * dim, f"{prefix}.attn_{role}", bias=True)
+        project(role, "attn_norm", width, count * dim, f"{prefix}.attn_{role}", bias=True,
+                dtype=ATTENTION_STORAGE[role] if packed_attention else "F32")
         if role != "v":
             name = role + "_positioned"
             buffer(name, [count, dim])
@@ -99,7 +124,8 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
              "score_elements": heads * capacity, "staged_output_elements": heads * dim,
              "output_elements": heads * dim,
          }, H=heads, KV=kv_heads, S=capacity, D=dim)
-    project("attn_projected", "attention_out", heads * dim, width, f"{prefix}.attn_output", bias=False)
+    project("attn_projected", "attention_out", heads * dim, width, f"{prefix}.attn_output", bias=False,
+            dtype=ATTENTION_STORAGE["output"] if packed_attention else "F32")
     add("ffn_input", "external:hidden", "attn_projected")
     norm("ffn_norm", "ffn_input", f"{prefix}.post_attention_norm.weight")
     for node in mlp:

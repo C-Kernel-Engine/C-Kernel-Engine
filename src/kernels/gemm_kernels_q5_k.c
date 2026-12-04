@@ -68,16 +68,6 @@ static int ck_q5k_debug_generic_dot(void)
     return cached;
 }
 
-/* Q5_K block definition is required by this kernel file.
- * Keep a local ggml-compatible layout to decouple from shared headers. */
-typedef struct {
-    ck_half d;
-    ck_half dmin;
-    uint8_t scales[K_SCALE_SIZE];
-    uint8_t qh[QK_K / 8];
-    uint8_t qs[QK_K / 2];
-} block_q5_K;
-
 /* Load-time representation used by the optional prepared prefill provider.
  * It expands only integer metadata: FP16 super-block scales are retained
  * verbatim, while sub-block scales/mins and 5-bit codes become byte-addressable.
@@ -117,13 +107,6 @@ static inline void unpack_q5_k_scales(const uint8_t *scales,
     m[5] = (scales[9]  >> 4) | ((scales[5] >> 6) << 4);
     m[6] = (scales[10] >> 4) | ((scales[6] >> 6) << 4);
     m[7] = (scales[11] >> 4) | ((scales[7] >> 6) << 4);
-}
-
-static inline uint8_t q5_k_quant_value(const block_q5_K *block, int subblock, int i) {
-    const uint8_t *ql = block->qs + (subblock / 2) * 32;
-    const uint8_t low = (subblock & 1) ? (uint8_t)(ql[i] >> 4) : (uint8_t)(ql[i] & 0x0F);
-    const uint8_t high = (block->qh[i] & (uint8_t)(1u << subblock)) ? 16u : 0u;
-    return (uint8_t)(low | high);
 }
 
 size_t ck_q5_k_prepared_block_size(void)

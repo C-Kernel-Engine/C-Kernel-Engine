@@ -5829,6 +5829,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "linear_rows_q8_0_checked": "linear_rows_q8_0_checked",
     "linear_rows_q3_k_checked": "linear_rows_q3_k_checked",
     "linear_rows_q5_1_checked": "linear_rows_q5_1_checked",
+    "linear_rows_q5_k_checked": "linear_rows_q5_k_checked",
     "linear_rows_q4_k_checked": "linear_rows_q4_k_checked",
     "linear_rows_q4_k_q8_k_checked": "linear_rows_q4_k_q8_k_checked",
     "linear_rows_q6_k_q8_k_checked": "linear_rows_q6_k_q8_k_checked",
