@@ -143,7 +143,7 @@ def bind(view, pixels, action, vision, domains, state, *, positions=None, tokens
 
 
 def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, geometry, inputs, *,
-            positions=None, boundary=None, native_gen_inputs=False, compact_trace=None):
+            positions=None, boundary=None, native_gen_inputs=False, compact_trace=None, camera_override=None):
     pixels, action, vision, domains, state = inputs
     held = len(state)
 
@@ -155,13 +155,17 @@ def predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, 
         weight = weights[name + ".weight"][domain]
         return torch.bmm(rows.unsqueeze(1), weight).squeeze(1) + weights[name + ".bias"][domain]
 
-    camera = encoder.encode(pixels[None]).latent_dist.mode()[0]
-    camera = ((camera - weights["camera.latents_mean"][:, None, None, None]) *
-              weights["camera.latents_inv_std"][:, None, None, None])
-    channels, frames, height, width = camera.shape
-    clean_rows = frames * (height // 2) * (width // 2)
-    patches = camera.reshape(channels, frames, height // 2, 2, width // 2, 2)
-    clean = linear("proj_in", patches.permute(1, 2, 4, 3, 5, 0).reshape(clean_rows, 192))
+    if camera_override is None:
+        camera = encoder.encode(pixels[None]).latent_dist.mode()[0]
+        camera = ((camera - weights["camera.latents_mean"][:, None, None, None]) *
+                  weights["camera.latents_inv_std"][:, None, None, None])
+        channels, frames, height, width = camera.shape
+        clean_rows = frames * (height // 2) * (width // 2)
+        patches = camera.reshape(channels, frames, height // 2, 2, width // 2, 2)
+        clean = linear("proj_in", patches.permute(1, 2, 4, 3, 5, 0).reshape(clean_rows, 192))
+    else:
+        clean = camera_override
+        clean_rows = len(clean)
     vision_span = slice(clean_rows, clean_rows + len(vision))
     if boundary is not None and not native_gen_inputs:
         boundary.camera = boundary.bf16_metrics("camera.vision_prefix", clean)
@@ -449,6 +453,8 @@ def main():
     parser.add_argument("--native-only", action="store_true", help="run the generated offline policy without the PyTorch oracle")
     parser.add_argument("--solver-xray", action="store_true",
                         help="trace early camera/text/attention edges and replay the solvers on identical native velocities")
+    parser.add_argument("--camera-control", action="store_true",
+                        help="substitute only the native camera prefix into the independent policy replay")
     parser.add_argument("--three-view", action="store_true",
                         help="replay the pinned 544×736 three-camera canvas with prepared text IDs and noise")
     parser.add_argument("--frame-sha256", help="override the reduced fixture hash")
@@ -464,6 +470,8 @@ def main():
                         help="also run the shared C-only probe; needs two arena-sized temporary files")
     parser.add_argument("--compact", action="store_true", help="reuse intermediate activation storage")
     args = parser.parse_args()
+    if args.camera_control and not args.solver_xray:
+        parser.error("--camera-control requires --solver-xray to retain the camera prefix")
     if args.compact and args.xray:
         parser.error("X-Ray requires a build that retains intermediate activations")
     if args.threads < 1 or args.repeats < 1 or args.warmups < 0:
@@ -573,10 +581,10 @@ def main():
     compact_trace = BoundaryReplay(view, times, new_scheduler) if args.solver_xray else None
 
     @torch.inference_mode()
-    def oracle(boundary=None, *, native_gen_inputs=False, trace_first=False):
+    def oracle(boundary=None, *, native_gen_inputs=False, trace_first=False, camera_override=None):
         return predict(encoder, new_scheduler, weights, time_weights, inv, learned, times, oracle_geometry, inputs,
                        positions=positions, boundary=boundary, native_gen_inputs=native_gen_inputs,
-                       compact_trace=compact_trace if trace_first else None)
+                       compact_trace=compact_trace if trace_first else None, camera_override=camera_override)
 
     for _ in range(args.warmups):
         oracle()
@@ -588,6 +596,11 @@ def main():
         oracle(trace_first=True)
         compact_trace.replay_solver(times, inputs)
         solver_trace = {"camera": compact_trace.camera, "steps": compact_trace.steps}
+    camera_control = None
+    if args.camera_control:
+        shape = (clean_rows, geometry["width"])
+        native_camera = compact_trace.bf16("camera.vision_prefix", shape)
+        camera_control = compare(view, oracle(camera_override=native_camera))
     if standalone is not None:
         for name, digest in standalone.items():
             if hashlib.sha256(view(name).tobytes()).hexdigest() != digest:
@@ -605,7 +618,7 @@ def main():
         warmups=args.warmups, native_seconds=native_seconds, oracle_seconds=oracle_seconds, native_median=median(native_seconds),
         oracle_median=median(oracle_seconds), comparisons=comparison,
         standalone="PASS" if standalone is not None else "NOT_TESTED", standalone_output_sha256=standalone,
-        compact_boundary_trace=solver_trace,
+        compact_boundary_trace=solver_trace, native_camera_only_control=camera_control,
     )
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
