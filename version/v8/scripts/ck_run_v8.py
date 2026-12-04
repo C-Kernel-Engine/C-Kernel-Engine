@@ -1337,6 +1337,7 @@ def step_build_ir(
             [
                 SCRIPTS_DIR / "build_ir_v8.py",
                 SCRIPTS_DIR / "plan_terminal_rows_v8.py",
+                SCRIPTS_DIR / "positioned_feature_prefill_v8.py",
                 SCRIPTS_DIR / "memory_planner_v8.py",
                 SCRIPTS_DIR / "validate_circuit_interfaces_v8.py",
                 SCRIPTS_DIR / "resolve_layout_chain_v8.py",

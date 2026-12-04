@@ -209,6 +209,8 @@ def test_publisher_default_and_explicit_compat(setup):
     native = resolve(setup)
     assert native["variant"] == "publisher"
     assert native["output_protocol"] == "qwen_xml"
+    assert native["stop_text"] == ["<|im_end|>"]
+    assert load_resolved_serving(setup[0])["stop_text"] == native["stop_text"]
     chat, variants, _ = load_manifest_templates(setup[0])
     assert "\r\n" in chat and variants["tool_use"] == chat
     compat = resolve(setup, "compat")

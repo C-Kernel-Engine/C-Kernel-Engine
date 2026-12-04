@@ -163,13 +163,6 @@ int linear_rows_q6_k_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_elem
         _Alignof(block_q6_K), gemv_q6_k_q8_k_checked_cpu);
 }
 
-int linear_rows_q5_k_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_elements)
-{
-    return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
-        output_elements, rows, width, channels, work, work_elements, ck_dtype_block_bytes(CK_DT_Q5_K),
-        _Alignof(uint16_t), gemv_q5_k_q8_k);
-}
-
 static void iq2_xs_matvec(float *out, const void *weight, const void *activation, int rows, int width)
 {
     const ck_block_iq2_xs *packed = weight;
@@ -183,4 +176,11 @@ int linear_rows_iq2_xs_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_el
     return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
         output_elements, rows, width, channels, work, work_elements, sizeof(ck_block_iq2_xs),
         _Alignof(ck_block_iq2_xs), iq2_xs_matvec);
+}
+
+int linear_rows_q5_k_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_elements)
+{
+    return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
+        output_elements, rows, width, channels, work, work_elements, ck_dtype_block_bytes(CK_DT_Q5_K),
+        _Alignof(uint16_t), gemv_q5_k_q8_k);
 }
