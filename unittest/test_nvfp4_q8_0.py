@@ -123,6 +123,36 @@ def load_llama() -> ctypes.CDLL | None:
     return cpu
 
 
+def check_gemv_scale_reuse(lib: ctypes.CDLL) -> None:
+    f32p = ctypes.POINTER(ctypes.c_float)
+    # Include a single row, odd outputs, the prepared scale limit and the
+    # first width that must fall back to the per-row dot.
+    for rows, cols in ((1, 1152), (3, 1152), (3, 8192), (3, 8256)):
+        weights, scales = packed_fixture(rows, cols)
+        q8 = np.empty((cols // QK8_0, Q8_0_BLOCK_BYTES), dtype=np.uint8)
+        half_scales = np.resize(
+            np.array([0, 1, 0x20, 0x0400, 0x3030, 0x3801], dtype="<u2"),
+            len(q8),
+        )
+        q8[:, :2] = half_scales.view(np.uint8).reshape(-1, 2)
+        q8[:, 2:] = np.resize(np.array([0, 1, 127, 128, 255], dtype=np.uint8), (len(q8), QK8_0))
+        expected = np.empty(rows, dtype=np.float32)
+        actual = np.empty_like(expected)
+        for row_scales in (None, scales):
+            for row in range(rows):
+                scale = 1.0 if row_scales is None else float(row_scales[row])
+                lib.vec_dot_nvfp4_q8_0(
+                    cols, expected[row : row + 1].ctypes.data_as(f32p),
+                    weights[row].ctypes.data, q8.ctypes.data, scale,
+                )
+            lib.gemv_nvfp4_q8_0(
+                actual.ctypes.data_as(f32p), weights.ctypes.data,
+                None if row_scales is None else row_scales.ctypes.data_as(f32p),
+                q8.ctypes.data, rows, cols,
+            )
+            np.testing.assert_array_equal(actual.view("u4"), expected.view("u4"))
+
+
 def main() -> int:
     ck = load_ck()
     llama = load_llama()
@@ -180,6 +210,7 @@ def main() -> int:
         ctypes.c_void_p(q8.ctypes.data), rows, cols,
     )
     np.testing.assert_array_equal(gemv, selected)
+    check_gemv_scale_reuse(ck)
 
     # Exercise routed and shared expert composition with expert-major storage.
     hidden_dim = intermediate_dim = 64
