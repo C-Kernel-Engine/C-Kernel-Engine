@@ -36,7 +36,9 @@ var searchData=
   ['grad_5fend_33',['grad_end',['../structCKLayerGradOffsets.html#ad3dcd4463deb7947578383f61a5800d9',1,'CKLayerGradOffsets::grad_end'],['../structCKFooterGradOffsets.html#a1033308e389797d86251b87a79781bae',1,'CKFooterGradOffsets::grad_end']]],
   ['grad_5fstart_34',['grad_start',['../structCKLayerGradOffsets.html#a6272144a177f1aa0fd8a3ff88a84c88b',1,'CKLayerGradOffsets::grad_start'],['../structCKFooterGradOffsets.html#ae9169fef93e53c932b9f4728d8cb6e30',1,'CKFooterGradOffsets::grad_start']]],
   ['grads_35',['grads',['../structCKSection.html#a35e472c769329becfef44c2bd7bcd8c8',1,'CKSection']]],
-  ['grid_5fx_36',['grid_x',['../structCKSessionVisualInputV8.html#a497d2f82439ad5f675b430118c7e9bb3',1,'CKSessionVisualInputV8']]],
-  ['grid_5fy_37',['grid_y',['../structCKSessionVisualInputV8.html#a4dbe9cceed09174181b4865e1779f7fe',1,'CKSessionVisualInputV8']]],
-  ['guidance_38',['guidance',['../structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21',1,'ck_diffusion_session::guidance'],['../structck__diffusion__block__request.html#ac5714bb55b53ded117ad43559f87c692',1,'ck_diffusion_block_request::guidance'],['../structck__diffusion__seeded__request.html#a68365db53e34cbb620f6616b423de967',1,'ck_diffusion_seeded_request::guidance']]]
+  ['grid_36',['grid',['../structck__block__iq3__xxs.html#ada55438929900fc2e26502f546a85746',1,'ck_block_iq3_xxs']]],
+  ['grid_5fx_37',['grid_x',['../structCKSessionVisualInputV8.html#a497d2f82439ad5f675b430118c7e9bb3',1,'CKSessionVisualInputV8']]],
+  ['grid_5fy_38',['grid_y',['../structCKSessionVisualInputV8.html#a4dbe9cceed09174181b4865e1779f7fe',1,'CKSessionVisualInputV8']]],
+  ['group_5fmetadata_39',['group_metadata',['../structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307',1,'ck_block_iq3_xxs']]],
+  ['guidance_40',['guidance',['../structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21',1,'ck_diffusion_session::guidance'],['../structck__diffusion__block__request.html#ac5714bb55b53ded117ad43559f87c692',1,'ck_diffusion_block_request::guidance'],['../structck__diffusion__seeded__request.html#a68365db53e34cbb620f6616b423de967',1,'ck_diffusion_seeded_request::guidance']]]
 ];
