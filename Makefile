@@ -4416,6 +4416,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) -m py_compile version/v8/scripts/resolve_numerical_execution_contracts_v8.py
 	@$(PYTHON) -m py_compile version/v8/scripts/xray_numerical_parity_v8.py version/v8/scripts/xray_execution_state_v8.py version/v8/scripts/xray_decoder_pytorch_v8.py version/v8/scripts/xray_ck_persistent_replay_v8.py version/v8/scripts/build_xray_checkpoint_manifest_v8.py
 	@$(PYTHON) tests/test_v8_attention_contracts.py
+	@$(PYTHON) unittest/test_kv_cache_append_bounds.py
 	@$(PYTHON) tests/test_v8_numerical_execution_contracts.py
 	@$(PYTHON) unittest/bf16/test_layernorm_storage_contract_bf16.py
 	@$(PYTHON) unittest/bf16/test_rmsnorm_pytorch_storage_bf16.py
@@ -4594,7 +4595,7 @@ test-rwkv-world-tokenizer: $(LIB_TOKENIZER)
 test-v8-rwkv7-lowering:
 	@$(PYTHON) -c "import torch, safetensors"
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_safetensors_to_bump.py -k "rwkv7 or declared_layer_scope"
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_context_capacity_override.py tests/test_v8_rwkv7_channelmix_parallel.py tests/test_v8_rwkv7_context_memory_invariance.py tests/test_v8_rwkv7_context_resolution.py tests/test_v8_rwkv7_generated_rope_allocation.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_context_capacity_override.py tests/test_v8_rwkv7_channelmix_parallel.py tests/test_v8_rwkv7_channelmix_bf16.py tests/test_v8_rwkv7_lora_parallel.py tests/test_v8_rwkv7_context_memory_invariance.py tests/test_v8_rwkv7_context_resolution.py tests/test_v8_rwkv7_generated_rope_allocation.py
 
 .PHONY: test-v8-host-ownership test-v8-reverse-native
 test-v8-host-ownership:
@@ -7019,6 +7020,7 @@ test-kernel-maps:
 		tests/test_v8_granite_docling_decoder.py \
 		tests/test_v8_granite_docling_text_logits.py \
 		tests/test_v8_granite_docling_receipt.py \
+		tests/test_v8_granite_docling_reader.py \
 		tests/test_v8_packed_question_layout.py \
 		tests/test_v8_bison_backbone_ingress.py \
 		tests/test_v8_bison_generated_layer.py \
@@ -7055,6 +7057,9 @@ v8-provider-shards:
 	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
 
 v8-provider-circuits:
+	$(PYTHON) tests/test_v8_attention_contracts.py
+	$(PYTHON) -m pytest -q tests/test_v8_attention_decode_append_checked.py
+	$(PYTHON) -m pytest -q tests/test_v8_checked_bundle_policy.py
 	$(PYTHON) -m unittest tests.test_v8_gguf_source_integrity tests.test_v8_template_circuit_audit tests.test_v8_xray_operation_bundle
 
 .PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry
@@ -9179,3 +9184,16 @@ bench-threadpool: $(TEST_THREADPOOL)
 	./$(TEST_THREADPOOL) --bench
 
 .PHONY: test-threadpool bench-threadpool
+
+.PHONY: v8-provider-edge-replay
+v8-provider-integration: v8-provider-edge-replay v8-provider-merge-consumers
+.PHONY: v8-provider-merge-consumers
+v8-provider-merge-consumers:
+	@if git rev-parse -q --verify MERGE_HEAD >/dev/null; then \
+		$(PYTHON) scripts/check_provider_consumers.py --changed-since HEAD --staged; \
+	fi
+
+v8-provider-edge-replay:
+	$(PYTHON) -m pytest -q \
+		tests/test_v8_cosmos_camera_policy_step.py::test_camera_conditions_the_native_joint_policy_step \
+		tests/test_v8_unlimited_ocr_bridge.py::test_generated_bridge_rejects_old_features_and_frames_rows

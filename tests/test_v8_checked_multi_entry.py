@@ -217,3 +217,32 @@ class CheckedMultiEntryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_explicit_binding_overrides_same_named_storage(tmp_path):
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+    graph = circuit()
+    for name in ("scores", "selected"):
+        target = "physical_" + name
+        graph["activation_buffers"][target] = dict(graph["activation_buffers"][name])
+        graph["activation_bindings"][name] = target
+    types = {n: ("fp32" if n.endswith("scores") else "i32") for n in graph["activation_buffers"]}
+    cfg = dict(num_layers=1, embed_dim=4, num_heads=1, num_kv_heads=1, head_dim=4,
+               intermediate_size=4, context_length=1, max_seq_len=1, activation_buffer_dtypes=types)
+    run, arena, view, lib = compile_checked_weight_graph(tmp_path, graph, {}, {}, source_config=cfg)
+    step = lib.ck_synthetic_step
+    step.argtypes, step.restype = run.argtypes, run.restype
+    view("scores")[:] = [7., 1., 0., 0.]
+    view("physical_scores")[:] = [1., 7., 0., 0.]
+    view("selected", np.int32)[:] = -77
+    view("suffix", np.int32)[:] = 17
+    assert run(arena, len(arena)) == 0
+    assert step(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("combined", np.int32).ravel(), [1, 17])
+    assert view("selected", np.int32).item() == -77
+    assert view("physical_selected", np.int32).item() == 1
+
+    types["physical_scores"] = "i32"
+    with unittest.TestCase().assertRaisesRegex(RuntimeError, "scores.*target 'physical_scores'"):
+        compile_checked_weight_graph(tmp_path, graph, {}, {}, source_config=cfg)

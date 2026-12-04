@@ -1,0 +1,187 @@
+{
+  "source": "0a3524ba5",
+  "hardware": "P3 Intel, 8 P-cores on cpus 0,2,4,6,8,10,12,14",
+  "fixture_sha256": "9d67d2184f4f2b2ebe4562cf793d2b1b1ebe07307d93dcd5540b17f87ecdf0a0",
+  "trials": "Uninstrumented generated C with single 8192-token prefill and 32 forced decode steps. Candidate attention loaded by provider overlay; linked proof separately loads the rebuilt native engine.",
+  "baseline_trials": [
+    {
+      "model": "gemma3-Q4_K_M",
+      "lane": "cke",
+      "tokens": 8192,
+      "prefill_seconds": 39.79617553204298,
+      "decode_median_ms": 158.31686463207006
+    },
+    {
+      "model": "gemma3-Q4_K_M",
+      "lane": "llama",
+      "tokens": 8192,
+      "prefill_seconds": 15.76418296,
+      "decode_median_ms": 54.4490525
+    },
+    {
+      "model": "gemma3-Q4_K_M",
+      "tokens": 8192,
+      "top1_agreement": 31,
+      "logit_rmse": 0.5200008780304546
+    },
+    {
+      "model": "gemma3-Q5_K_M",
+      "lane": "cke",
+      "tokens": 8192,
+      "prefill_seconds": 52.6081131324172,
+      "decode_median_ms": 161.77521087229252
+    },
+    {
+      "model": "gemma3-Q5_K_M",
+      "lane": "llama",
+      "tokens": 8192,
+      "prefill_seconds": 173.3479333,
+      "decode_median_ms": 57.7534325
+    },
+    {
+      "model": "gemma3-Q5_K_M",
+      "tokens": 8192,
+      "top1_agreement": 30,
+      "logit_rmse": 0.4702916237550944
+    },
+    {
+      "model": "gemma3-UD-Q4_K_XL",
+      "lane": "cke",
+      "tokens": 8192,
+      "prefill_seconds": 51.82958363369107,
+      "decode_median_ms": 187.08911444991827
+    },
+    {
+      "model": "gemma3-UD-Q4_K_XL",
+      "lane": "llama",
+      "tokens": 8192,
+      "prefill_seconds": 24.9344256,
+      "decode_median_ms": 82.130415
+    },
+    {
+      "model": "gemma3-UD-Q4_K_XL",
+      "tokens": 8192,
+      "top1_agreement": 32,
+      "logit_rmse": 0.40604377308946055
+    }
+  ],
+  "candidate_trials": [
+    {
+      "variant": "Q4_K_M",
+      "mode": "base",
+      "exact": true,
+      "prefill_seconds": 52.86818947829306,
+      "decode_ms": 157.2301723062992,
+      "rss_kib": 3407324
+    },
+    {
+      "variant": "Q4_K_M",
+      "mode": "masked",
+      "exact": true,
+      "prefill_seconds": 21.180529300123453,
+      "decode_ms": 60.84548495709896,
+      "rss_kib": 3407360
+    },
+    {
+      "variant": "Q5_K_M",
+      "mode": "masked",
+      "exact": true,
+      "prefill_seconds": 25.768576927483082,
+      "decode_ms": 62.245747074484825,
+      "rss_kib": 3361536
+    },
+    {
+      "variant": "UD-Q4_K_XL",
+      "mode": "masked",
+      "exact": true,
+      "prefill_seconds": 19.88609078526497,
+      "decode_ms": 52.160052582621574,
+      "rss_kib": 3413508
+    }
+  ],
+  "models": [
+    {
+      "model": "gemma3-Q4_K_M-small-chunks",
+      "host": "antshiv",
+      "mask": "0,2,4,6,8,10,12,14",
+      "threads": 8,
+      "kv": "fp32",
+      "llama_fa": false,
+      "llama_batch": 128,
+      "cke_capacity": 32768,
+      "cke_generated_has_prefill_decode_fallback": true,
+      "gguf_sha256": "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39",
+      "fixture_sha256": "9d67d2184f4f2b2ebe4562cf793d2b1b1ebe07307d93dcd5540b17f87ecdf0a0",
+      "libmodel_sha256": "e4ec5e2f2f67d404c10a1acb0bc0cb7e0be06b9cea0201d0da4a0bce4f79017a",
+      "engine_sha256": "f0b2203a8c8e04553b9cbf8ffdfdc57cc431996587314cb9945881cfeadee221",
+      "llama_executable_sha256": "a062b38a082e9a36abe4656f37b4e345aafd40f8df33767e69bf6849c10719bc",
+      "overrides": {},
+      "weights_bump_sha256": "fd790c94c5d0c181f92d3dea14236f0f4878c4006e0ca3534edb4727bb5ab7fc"
+    },
+    {
+      "model": "gemma3-Q4_K_M",
+      "host": "antshiv",
+      "mask": "0,2,4,6,8,10,12,14",
+      "threads": 8,
+      "kv": "fp32",
+      "llama_fa": false,
+      "llama_batch": 128,
+      "cke_capacity": 32768,
+      "cke_generated_has_prefill_decode_fallback": true,
+      "gguf_sha256": "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39",
+      "fixture_sha256": "9d67d2184f4f2b2ebe4562cf793d2b1b1ebe07307d93dcd5540b17f87ecdf0a0",
+      "libmodel_sha256": "b9151ae7f1ca3d90af9be89af8341e2699a0608dfb7b88bc37ec7dbdf1f0c9cb",
+      "engine_sha256": "f0b2203a8c8e04553b9cbf8ffdfdc57cc431996587314cb9945881cfeadee221",
+      "llama_executable_sha256": "a062b38a082e9a36abe4656f37b4e345aafd40f8df33767e69bf6849c10719bc",
+      "overrides": {},
+      "weights_bump_sha256": "88892ad64af707accba5e5bcf6df1b56370b04df1368aa27183952b12679093b"
+    },
+    {
+      "model": "gemma3-Q5_K_M",
+      "host": "antshiv",
+      "mask": "0,2,4,6,8,10,12,14",
+      "threads": 8,
+      "kv": "fp32",
+      "llama_fa": false,
+      "llama_batch": 128,
+      "cke_capacity": 32768,
+      "cke_generated_has_prefill_decode_fallback": true,
+      "gguf_sha256": "0d29b1a23a4cb1f14fda28c9e63563fa4bbefb6f34db4f7e873bb72edd932b00",
+      "fixture_sha256": "9d67d2184f4f2b2ebe4562cf793d2b1b1ebe07307d93dcd5540b17f87ecdf0a0",
+      "libmodel_sha256": "e89f96e9c77a0ea0f3104d7fa0126072654da7068c5aee27db203f8c27fcaae0",
+      "engine_sha256": "f0b2203a8c8e04553b9cbf8ffdfdc57cc431996587314cb9945881cfeadee221",
+      "llama_executable_sha256": "a062b38a082e9a36abe4656f37b4e345aafd40f8df33767e69bf6849c10719bc",
+      "overrides": {},
+      "weights_bump_sha256": "ad1b7e361d478e980593b6310eef263b9963ff90df24a59aebb8e6874b0e0915"
+    },
+    {
+      "model": "gemma3-UD-Q4_K_XL",
+      "host": "antshiv",
+      "mask": "0,2,4,6,8,10,12,14",
+      "threads": 8,
+      "kv": "fp32",
+      "llama_fa": false,
+      "llama_batch": 128,
+      "cke_capacity": 32768,
+      "cke_generated_has_prefill_decode_fallback": true,
+      "gguf_sha256": "e5420636e0cbfee24051ff22e9719380a3a93207a472edb18dd0c89a95f6ef80",
+      "fixture_sha256": "9d67d2184f4f2b2ebe4562cf793d2b1b1ebe07307d93dcd5540b17f87ecdf0a0",
+      "libmodel_sha256": "430d55ddfabf04ced5fbb42af64b99e44056c5222ff1150d3599927da013a414",
+      "engine_sha256": "f0b2203a8c8e04553b9cbf8ffdfdc57cc431996587314cb9945881cfeadee221",
+      "llama_executable_sha256": "a062b38a082e9a36abe4656f37b4e345aafd40f8df33767e69bf6849c10719bc",
+      "overrides": {},
+      "weights_bump_sha256": "7744944ed7ed95f99db771acb4c158c24a39725c51ad7be91e7f7b356da9c15b"
+    }
+  ],
+  "linked_native_confirmation": "Rebuilt native engine matched all 33 logits and live state.",
+  "linked_native_timing": {
+    "peak_rss_kib": 3407816,
+    "prefill_seconds": 17.09970192424953,
+    "first_seconds": 17.13068935647607
+  },
+  "independent_X86_checks": [
+    "P3 AVX2",
+    "Ryzen AVX-512"
+  ],
+  "exact_scope": "Complete logits and live KV regions after prefill and continuation match bytes within CKE. Cross-runtime numerical comparisons are reported separately."
+}

@@ -34,7 +34,7 @@ def checkpoint_weights(torch, checkpoint, schema):
         return weights, source.get_tensor(EXPERT + ".registers")
 
 
-@pytest.mark.parametrize("case", ["synthetic", "captured", "recorded"])
+@pytest.mark.parametrize("case", ["synthetic", "captured", "recorded", "connected"])
 def test_generated_reki_conditioning(tmp_path, case, request):
     torch = pytest.importorskip("torch")
     from torch.nn import functional as F
@@ -42,12 +42,19 @@ def test_generated_reki_conditioning(tmp_path, case, request):
     released = case != "synthetic"
     capture = None
     recorded_inputs = {}
+    generated_features = None
+    backbone_timing = {}
+    if case == "connected":
+        vision_bundle = os.getenv("CK_REKI_VISION_BUNDLE")
+        decoder_bundle = os.getenv("CK_REKI_POSITIONED_BUNDLE")
+        if not vision_bundle or not decoder_bundle:
+            pytest.skip("set CK_REKI_VISION_BUNDLE and CK_REKI_POSITIONED_BUNDLE to generated runtimes")
     if released:
         checkpoint, _ = request.getfixturevalue("released_checkpoint")
         environment, digest = {
             "captured": ("CK_REKI_VLM_CAPTURE", "07a7864051ed21f73b637238b0ba2e9a8afc201b76a48e3ce377e285c8aa8d07"),
             "recorded": ("CK_REKI_LIBERO_RECORDING", "43754e3947b043cb91ac11047d9174d7d5a6c9277d9ed5866b9e44ed1259d2a7"),
-        }[case]
+        }["recorded" if case == "connected" else case]
         capture_path = os.environ.get(environment)
         if not capture_path:
             pytest.skip(f"set {environment} to the pinned CPU VLM feature packet")
@@ -55,10 +62,15 @@ def test_generated_reki_conditioning(tmp_path, case, request):
             assert hashlib.file_digest(source, "sha256").hexdigest() == digest
         with np.load(capture_path, allow_pickle=False) as packet:
             capture = torch.from_numpy(packet["hidden"][0]).view(torch.bfloat16)
-            if case == "recorded":
+            if case in {"recorded", "connected"}:
                 recorded_inputs = {f"{tag}_{key}": torch.from_numpy(packet[f"{tag}_{key}"])
                                    for tag in ("self", "cross", "source") for key in ("cos", "sin")}
                 recorded_inputs["conditioning.state"] = torch.from_numpy(packet["state"][None])
+            if case == "connected":
+                from tests.reki_native_backbone import recorded_backbone
+
+                rows, backbone_timing = recorded_backbone(packet, Path(vision_bundle), Path(decoder_bundle))
+                generated_features = torch.from_numpy(rows).bfloat16()
         steps, actions, registers, width, layers = 10, 10, 32, 768, 10
         source_rows, source_width, heads, inner, rotary = *capture.shape, 12, 3072, 64
         act_width, valid_width = 32, 7
@@ -121,6 +133,11 @@ def test_generated_reki_conditioning(tmp_path, case, request):
         else:
             view(name)[:] = value.numpy()
         inputs[name] = value
+
+    if generated_features is not None:
+        # Only native execution uses generated rows. The independent oracle
+        # still consumes its own publisher VLM output from this same observation.
+        view("vlm", np.uint16)[:] = bits(generated_features, torch)
 
     for tag in ("self", "cross", "source"):
         name = tag + "_cos"
@@ -212,9 +229,16 @@ def test_generated_reki_conditioning(tmp_path, case, request):
 
     errors = check_actions(trajectory)
     print({"case": case, "max_abs_per_step": errors, "native_median_seconds": median(native_times),
-           "cached_oracle_median_seconds": median(oracle_times)})
+           "cached_oracle_median_seconds": median(oracle_times), **backbone_timing})
     tolerance = 0.01 if released else 2e-5
     assert max(errors) <= tolerance
+    if case == "connected":
+        from tests.reki_native_backbone import replay_in_native_process
+
+        standalone = replay_in_native_process(
+            capture_path, Path(vision_bundle), Path(decoder_bundle), tmp_path, arena, checkpoints,
+        )
+        np.testing.assert_array_equal(standalone, np.stack([view(name) for name in checkpoints]))
     baseline = view(checkpoints[-1]).copy()
     view("conditioning.state", np.uint16)[:] = bits(-original_state, torch)
     assert run(arena, len(arena)) == 0

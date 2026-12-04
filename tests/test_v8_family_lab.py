@@ -256,3 +256,37 @@ def test_generated_context_capacity_reads_compiled_limit(tmp_path: Path) -> None
         "#define MAX_SEQ_LEN 2120\n", encoding="utf-8"
     )
     assert LAB.generated_context_capacity(tmp_path) == 2120
+
+
+def test_long_context_keeps_eligible_models_and_records_short_capacity(tmp_path, monkeypatch) -> None:
+    models = [
+        {"key": "short", "ck_run_dir": str(tmp_path / "short"),
+         "context_capacity": 32768, "gguf": "short.gguf"},
+        {"key": "long", "ck_run_dir": str(tmp_path / "long"), "gguf": "long.gguf"},
+    ]
+    executed = []
+
+    def fake_run(command, *, timeout):
+        context = int(command[command.index("--context-len") + 1])
+        dir_path = Path(command[command.index("--run") + 1])
+        dir_path.mkdir()
+        (dir_path / "model_v8.c").write_text(f"#define MAX_SEQ_LEN {context}\n")
+        executed.append(context)
+        return {"returncode": 0, "output_tail": ""}
+
+    monkeypatch.setattr(LAB, "run", fake_run)
+    LAB.prepare_runtimes(models, context=32808, timeout=1, force=False)
+    assert executed == [32768, 32808]
+    excluded = []
+    assert LAB.compatible_models(models, context=16424, lane="p16384", excluded=excluded) == models
+    assert LAB.compatible_models(models, context=32808, lane="p32768", excluded=excluded) == models[1:]
+    assert excluded == [{
+        "model_key": "short", "lane": "p32768", "required_context": 32808,
+        "context_capacity": 32768, "status": "unavailable",
+        "reason": "required context exceeds model or compiled capacity",
+    }]
+
+    cached = tmp_path / "cached.json"
+    cached.write_text(json.dumps({"models": models, "config": {"context": 32808}}))
+    assert LAB.cached_lane_report(cached, resume=True, model_keys=["long"], context=32808) is None
+    assert LAB.cached_lane_report(cached, resume=True, model_keys=["short", "long"], context=32808)
