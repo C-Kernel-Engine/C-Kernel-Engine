@@ -26,6 +26,7 @@ enum expert_storage {
     EXPERT_IQ3_S,
     EXPERT_Q3_K,
     EXPERT_NVFP4,
+    EXPERT_Q5_1,
 };
 
 #define IQ4_NL_BLOCK_BYTES 18
@@ -41,6 +42,7 @@ static size_t packed_block_bytes(enum expert_storage storage)
     case EXPERT_Q8_0: return sizeof(block_q8_0);
     case EXPERT_Q4_K: return sizeof(block_q4_K);
     case EXPERT_Q5_0: return sizeof(block_q5_0);
+    case EXPERT_Q5_1: return sizeof(block_q5_1);
     case EXPERT_IQ4_NL: return IQ4_NL_BLOCK_BYTES;
     case EXPERT_IQ2_XS: return sizeof(ck_block_iq2_xs);
     case EXPERT_IQ2_S: return sizeof(ck_block_iq2_s);
@@ -64,6 +66,7 @@ static size_t packed_block_elements(enum expert_storage storage)
     case EXPERT_Q3_K: return QK_K;
     case EXPERT_NVFP4: return QK_NVFP4;
     case EXPERT_Q5_0: return QK5_0;
+    case EXPERT_Q5_1: return QK5_1;
     default: return QK8_0;
     }
 }
@@ -77,6 +80,8 @@ static float expert_dot(const float *input, const unsigned char *weight,
     if (storage == EXPERT_Q8_0) return ck_packed_q8_dot_ordered(input, weight, width);
     if (storage == EXPERT_Q4_K) return ck_packed_q4_k_dot_ordered(input, weight, width);
     if (storage == EXPERT_Q5_0) return ck_packed_q5_0_dot_ordered(input, weight, width);
+    if (storage == EXPERT_Q3_K) return ck_packed_q3_k_dot_ordered(input, weight, width);
+    if (storage == EXPERT_Q5_1) return ck_packed_q5_1_dot_ordered(input, weight, width);
     double sum = 0.0;
     if (storage == EXPERT_F32) {
         for (size_t i = 0; i < width; ++i) {
@@ -687,6 +692,15 @@ int routed_swiglu_experts_checked_f32(EXPERT_ARGS)
         expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
         hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
         output_capacity, work_elements, 0.0f, 0.0f, matrix_bytes, EXPERT_F32, EXPERT_F32, 0, 0, NULL, 1, NULL, NULL, 0);
+}
+
+int routed_swiglu_experts_checked_q3_k_q5_1(EXPERT_ARGS, size_t down_matrix_bytes)
+{
+    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
+        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
+        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
+        output_capacity, work_elements, 0.0f, 0.0f, down_matrix_bytes,
+        EXPERT_Q3_K, EXPERT_Q5_1, 0, 0, NULL, 1, NULL, NULL, 0);
 }
 
 int routed_softcapped_experts_checked_q8_0(ROUTED_EXPERT_ARGS)
