@@ -2665,7 +2665,7 @@ def build_qwen4_exp_gguf_plan(
     tensors: Dict[str, TensorInfo],
     meta: Dict[str, object],
 ) -> Dict[str, Any]:
-    """Build a fail-closed Qwen3.8 Flash Next conversion plan from its model map."""
+    """Build a fail-closed Qwen4 experimental-family plan from its model map."""
     arch = "qwen4exp"
     contract = gguf_ck_arch_contract(arch)
     if str(contract.get("conversion_family") or "") != "qwen4_exp":
@@ -2703,6 +2703,63 @@ def build_qwen4_exp_gguf_plan(
             f"{arch}: exactly one zero-based PLE owner layer is required, got {ple_layers}"
         )
     ple_owner = ple_layers[0]
+
+    sources = tensors
+    tensors = dict(sources)
+    view_sources: dict[str, str] = {}
+    joined_sources: dict[str, list[TensorInfo]] = {}
+
+    def add_view(name: str, src: TensorInfo, dims: tuple[int, ...], offset: int) -> None:
+        if name in tensors:
+            raise GGUFError(f"{arch}: ambiguous tensor {name!r} also supplied by {src.name!r}")
+        tensors[name] = TensorInfo(name, dims, src.ggml_type, offset)
+        view_sources[name] = src.name
+
+    def extent(terms: list[list[str]]) -> int:
+        return sum(math.prod(positive_int(key) for key in factors) for factors in terms)
+
+    # The GGUF writer concatenates output rows. Preserve the original packed
+    # blocks and split only at whole-row byte boundaries during conversion.
+    for layer in range(num_layers):
+        for canonical, alias in contract.get("tensor_aliases", {}).items():
+            original = tensors.pop(alias.format(L=layer), None)
+            if original is not None:
+                add_view(canonical.format(L=layer), original, original.dims, original.offset)
+        for fused, layout in contract.get("fused_row_splits", {}).items():
+            original = tensors.pop(fused.format(L=layer), None)
+            if original is None:
+                continue
+            width = extent(layout["width"])
+            parts = [(name.format(L=layer), extent(rows)) for name, rows in layout["parts"]]
+            expected = (width, sum(rows for _, rows in parts))
+            if original.dims != expected:
+                raise GGUFError(
+                    f"{arch}: {original.name} has GGUF shape {original.dims}, expected {expected}"
+                )
+            row_bytes = ggml_row_bytes(original.ggml_type, width)
+            offset = original.offset
+            for name, rows in parts:
+                add_view(name, original, (width, rows), offset)
+                offset += row_bytes * rows
+        for joined, layout in contract.get("fused_row_joins", {}).items():
+            name = joined.format(L=layer)
+            patterns = [(part.format(L=layer), rows) for part, rows in layout["parts"]]
+            if not any(part in tensors for part, _ in patterns):
+                continue
+            if name in tensors or not all(part in tensors for part, _ in patterns):
+                raise GGUFError(f"{arch}: ambiguous or incomplete rows for {name!r}")
+            width = extent(layout["width"])
+            parts = [(part, extent(rows)) for part, rows in patterns]
+            originals = [tensors.pop(part) for part, _ in parts]
+            dtype = originals[0].ggml_type
+            for original, (_, rows) in zip(originals, parts):
+                if original.dims != (width, rows) or original.ggml_type != dtype:
+                    raise GGUFError(
+                        f"{arch}: {original.name} must have shape {(width, rows)} "
+                        f"and storage {ggml_type_name(dtype)} to join {name}"
+                    )
+            tensors[name] = TensorInfo(name, (width, sum(rows for _, rows in parts)), dtype, 0)
+            joined_sources[name] = originals
 
     required_global = contract.get("required_global_tensors") or []
     required_common = contract.get("required_common_layer_suffixes") or []
@@ -2750,13 +2807,14 @@ def build_qwen4_exp_gguf_plan(
         info = tensors.get(src_name)
         if info is None:
             raise GGUFError(f"{arch}: conversion map references missing tensor {src_name!r}")
+        original_name = view_sources.get(src_name, src_name)
         dtype_id = ck_dtype_from_ggml_type(info.ggml_type)
         entry: Dict[str, Any] = {
             "name": dst_name,
             "dtype": ck_dtype_name(dtype_id).lower(),
             "shape": [int(value) for value in reversed(info.dims)] if len(info.dims) > 1 else [int(info.ne0)],
             "source_dtype": ggml_type_name(info.ggml_type),
-            "source_name": src_name,
+            "source_name": original_name,
             "_info": info,
             "_dtype_id": dtype_id,
             "_size": ggml_tensor_bytes(info),
@@ -2766,7 +2824,16 @@ def build_qwen4_exp_gguf_plan(
         if layer_kind:
             entry["layer_kind"] = layer_kind
         plan.append(entry)
-        consumed.add(src_name)
+        if src_name in joined_sources:
+            original_parts = joined_sources[src_name]
+            entry["_source_parts"] = original_parts
+            entry["source_name"] = original_parts[0].name
+            entry["source_names"] = [part.name for part in original_parts]
+            consumed.update(entry["source_names"])
+        elif original_name != src_name:
+            entry["source_byte_offset"] = info.offset - sources[original_name].offset
+        if src_name not in joined_sources:
+            consumed.add(original_name)
 
     for src_pattern, dst_pattern in tensor_map.items():
         src_pattern = str(src_pattern)
@@ -2824,7 +2891,7 @@ def build_qwen4_exp_gguf_plan(
             "_payload": payload,
         })
 
-    unconsumed = sorted(set(tensors) - consumed)
+    unconsumed = sorted(set(sources) - consumed)
     if unconsumed:
         raise GGUFError(
             f"{arch}: conversion plan left {len(unconsumed)} source tensors unconsumed: {unconsumed[:16]}"
@@ -2835,7 +2902,7 @@ def build_qwen4_exp_gguf_plan(
         "ple_owner_layer": ple_owner,
         "coverage": {
             "arch": arch,
-            "total_source_tensors": len(tensors),
+            "total_source_tensors": len(sources),
             "consumed_source_tensors": len(consumed),
             "unconsumed_source_tensors": unconsumed,
             "pass": not unconsumed,
@@ -5707,7 +5774,7 @@ def main() -> None:
             ple_conv_kernel = int(q4_meta("ple_conv_kernel"))
             nonzero_compress = [value for value in compress_ratios if value > 0]
             indexer_compress_ratio = max(nonzero_compress) if nonzero_compress else 0
-            recurrent_qkv = tensors["blk.0.attn_qkv.weight"]
+            resolved_weights = {entry["name"]: entry for entry in qwen4_plan["plan"]}
 
             qwen4_config = _inject_runtime_config_defaults({
                 "model": "qwen4_exp",
@@ -5762,6 +5829,7 @@ def main() -> None:
                 "layer_kinds": source_layer_kinds,
                 "circuit_layer_kinds": circuit_layer_kinds,
                 "layer_attention_policy": layer_attention_policy,
+                "has_full_attention_layers": "full_attention" in layer_attention_policy,
                 "layer_kv_policy": layer_kv_policy,
                 "layer_recurrent_policy": layer_recurrent_policy,
                 "layer_state_policy": layer_state_policy,
@@ -5780,7 +5848,7 @@ def main() -> None:
                 "ssm_state_size": int(ssm_state_size),
                 "ssm_time_step_rank": int(ssm_time_step_rank),
                 "recurrent_state_physical_layout": "head_key_value_contiguous",
-                "recurrent_qkv_weight_dtype": get_quant_type_name(recurrent_qkv.ggml_type),
+                "recurrent_qkv_weight_dtype": resolved_weights["layer.0.attn_qkv"]["dtype"],
                 "indexer_budget": int(indexer_budget),
                 "indexer_compress_ratio": int(indexer_compress_ratio),
                 "indexer_head_dim": int(indexer_head_dim),
@@ -5803,10 +5871,13 @@ def main() -> None:
                 "ple_eos_token_id": int(q4_meta("ple_eos_token_id")),
                 "ple_image_token_id": int(q4_meta("ple_image_token_id")),
                 "moe_expert_weight_layout": "separate_gate_up",
-                "indexer_projection_layout": "separate_q_k",
-                "ple_embedding_weight_dtype": get_quant_type_name(tensors["per_layer_token_embd.weight"].ggml_type),
-                "ple_conv_weight_dtype": get_quant_type_name(tensors[f"blk.{ple_owner}.ple_conv1d.weight"].ggml_type),
-                "decode_kv_cache_dtype": "fp32",
+                "indexer_projection_layout": "packed_qk",
+                "ple_embedding_weight_dtype": resolved_weights[f"layer.{ple_owner}.ple_ngram_embedding"]["dtype"],
+                "ple_conv_weight_dtype": resolved_weights[f"layer.{ple_owner}.ple_conv"]["dtype"],
+                "decode_kv_cache_dtype": (
+                    "bf16" if "qsa_sparse" in layer_attention_policy
+                    and "full_attention" not in layer_attention_policy else "fp32"
+                ),
                 "decoder_norm_storage_boundary": "fp32",
                 "decoder_residual_storage_boundary": "fp32",
                 "prefill_policy": "sequential_decode",
@@ -5876,6 +5947,10 @@ def main() -> None:
                     payload = entry.get("_payload")
                     if payload is not None:
                         writer.write(payload)
+                        continue
+                    if parts := entry.get("_source_parts"):
+                        for part in parts:
+                            copy_bytes_stream(f, data_start + part.offset, ggml_tensor_bytes(part), writer)
                         continue
                     info = entry.get("_info")
                     if info is None:

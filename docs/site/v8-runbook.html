@@ -1961,6 +1961,23 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
     </div>
     <p class="mini-note">The Flash example is for a high-memory host, not the 64 GB P3. 8192 is capacity, not an 8K-input certification. See the evidence table above for numerical and long-context limits.</p>
 
+    <h4 id="qwen4-35b-a3b-bringup">Qwen4-35B-A3B archived Q4_K_M</h4>
+    <p>The archived <a href="https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/tree/139730111990ae9f6dee8c4660d15a3b7a127c95">ggml-org Q4_K_M export</a> of <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920">Qwen4-35B-A3B</a> declares the existing <code>qwen4exp</code> GGUF architecture. Its SHA-256 is <code>064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea</code>. The importer preserves packed projection bytes when splitting concatenated rows and joins the indexer Q and K rows in circuit order. The generated sparse-attention path is separate from the full-attention Flash Next path.</p>
+    <pre><code>python version/v8/scripts/convert_gguf_to_bump_v8.py --gguf "$QWEN4_GGUF" --plan-only
+python version/v8/scripts/ck_run_v8.py run "$QWEN4_GGUF" --run "$QWEN4_RUN" \
+  --context-len 128 --prefill-chunk-len 32 --logits-layout last --generate-only</code></pre>
+    <p>For CPU inference, set <code>CK_MKL_LIBRARY</code> to a library exporting <code>gemm_bf16bf16f32</code> and <code>CK_SLEEF_LIBRARY</code> to one exporting <code>Sleef_expf16_u10</code>. The selected QSA provider declares both as runtime dependencies.</p>
+    <p>To reproduce the native text smoke test, use the generated bundle with the built-in C tokenizer:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --allow-raw-prompt --no-chat-template --prompt 'The capital of France is' \
+  --temperature 0 --max-tokens 12</code></pre>
+    <p>On Ryzen, generated execution continued with <code>Paris. The capital of Germany is Berlin.</code> before stopping at the generation budget. This is a bounded text smoke test, not validation of the newer sharded GGUF, BF16 safetensors, MTP, vision, or long context.</p>
+    <p>The archive's exact chat-template SHA-256 selects its own reasoning prefix and permits immediate end-of-turn. To exercise a one-turn instruction rather than raw continuation:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --chat-template auto --thinking-mode suppressed \
+  --prompt 'What is the capital of France? Reply with just the city name.' \
+  --temperature 0 --max-tokens 16</code></pre>
+
     <h4>Flash Next tool-serving prerequisite (13 November 2026)</h4>
     <p>The <code>qwen4_exp</code> circuit now references the existing
     <code>qwen_tools_v1</code> publisher profile. Metadata inspection of the retained

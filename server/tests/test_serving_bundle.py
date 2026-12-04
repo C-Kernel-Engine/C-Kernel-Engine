@@ -148,6 +148,18 @@ def test_selected_native_dependency_fails_before_first_request(setup, monkeypatc
     verify_runtime_dependencies(doc, native_library=complete)
 
 
+def test_qsa_map_declares_sparse_attention_runtime_dependencies(setup, monkeypatch, tmp_path):
+    qsa_map = ROOT / "version/v8/kernel_maps/qsa_attention_bf16.json"
+    dependencies = json.loads(qsa_map.read_text())["runtime_dependencies"]
+    _update_test_registry(setup, dependencies=dependencies)
+    doc = resolve(setup)
+    assert doc["runtime_dependencies"] == ["mkl_gemm_bf16bf16f32", "sleef_expf16_u10"]
+    monkeypatch.setenv("CK_MKL_LIBRARY", str(tmp_path / "missing-mkl.so"))
+    monkeypatch.setenv("CK_SLEEF_LIBRARY", str(tmp_path / "missing-sleef.so"))
+    with pytest.raises(ValueError, match="gemm_bf16bf16f32.*Sleef_expf16_u10"):
+        verify_runtime_dependencies(load_resolved_serving(setup[0]))
+
+
 def test_selected_kernel_dependency_is_bound_to_compiled_call(setup):
     resolve(setup)
     _update_test_registry(setup, function="different_kernel")

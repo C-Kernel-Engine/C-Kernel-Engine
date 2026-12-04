@@ -493,6 +493,53 @@
         "recurrent",
         "sparse_attention"
       ],
+      "tensor_aliases": {
+        "blk.{L}.indexer.q_norm.weight": "blk.{L}.indexer.q_layernorm.weight",
+        "blk.{L}.indexer.k_norm.weight": "blk.{L}.indexer.k_layernorm.weight"
+      },
+      "fused_row_splits": {
+        "blk.{L}.hc_attn_down_inject.weight": {
+          "width": [["embedding_length", "hyper_connection_count"]],
+          "parts": [
+            ["blk.{L}.hc_attn_down.weight", [["hyper_connection_low_rank"]]],
+            ["blk.{L}.hc_attn_inject.weight", [["hyper_connection_count"]]]
+          ]
+        },
+        "blk.{L}.hc_ffn_down_inject.weight": {
+          "width": [["embedding_length", "hyper_connection_count"]],
+          "parts": [
+            ["blk.{L}.hc_ffn_down.weight", [["hyper_connection_low_rank"]]],
+            ["blk.{L}.hc_ffn_inject.weight", [["hyper_connection_count"]]]
+          ]
+        },
+        "blk.{L}.attn_qkv_gate.weight": {
+          "width": [["embedding_length"]],
+          "parts": [
+            ["blk.{L}.attn_qkv.weight", [
+              ["ssm_group_count", "ssm_state_size"],
+              ["ssm_group_count", "ssm_state_size"],
+              ["ssm_inner_size"]
+            ]],
+            ["blk.{L}.attn_gate.weight", [["ssm_inner_size"]]]
+          ]
+        },
+        "blk.{L}.ssm_beta_alpha.weight": {
+          "width": [["embedding_length"]],
+          "parts": [
+            ["blk.{L}.ssm_beta.weight", [["ssm_time_step_rank"]]],
+            ["blk.{L}.ssm_alpha.weight", [["ssm_time_step_rank"]]]
+          ]
+        }
+      },
+      "fused_row_joins": {
+        "blk.{L}.indexer.qk_proj.weight": {
+          "width": [["embedding_length"]],
+          "parts": [
+            ["blk.{L}.indexer.q_proj.weight", [["indexer_head_count", "indexer_key_length"]]],
+            ["blk.{L}.indexer.k_proj.weight", [["indexer_key_length"]]]
+          ]
+        }
+      },
       "required_global_tensors": [
         "token_embd.weight",
         "output.weight",
@@ -554,8 +601,7 @@
             "attn_output.weight",
             "attn_q_norm.weight",
             "attn_k_norm.weight",
-            "indexer.q_proj.weight",
-            "indexer.k_proj.weight",
+            "indexer.qk_proj.weight",
             "indexer.q_norm.weight",
             "indexer.k_norm.weight"
           ]
@@ -599,8 +645,7 @@
         "blk.{L}.attn_output.weight": "layer.{L}.attn_output",
         "blk.{L}.attn_q_norm.weight": "layer.{L}.attn_q_norm",
         "blk.{L}.attn_k_norm.weight": "layer.{L}.attn_k_norm",
-        "blk.{L}.indexer.q_proj.weight": "layer.{L}.index_q",
-        "blk.{L}.indexer.k_proj.weight": "layer.{L}.index_k",
+        "blk.{L}.indexer.qk_proj.weight": "layer.{L}.index_qk",
         "blk.{L}.indexer.q_norm.weight": "layer.{L}.index_q_norm",
         "blk.{L}.indexer.k_norm.weight": "layer.{L}.index_k_norm",
         "blk.{L}.ple_key.weight": "layer.{L}.ple_key",
