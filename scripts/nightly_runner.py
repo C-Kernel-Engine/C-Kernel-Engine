@@ -1556,6 +1556,10 @@ TEST_SUITES = {
         "INTELLECT-3 Generated Dense and Routed Blocks", "inference",
         ROOT / "tests" / "test_v8_intellect3_decoder_pair.py", pytest=True, timeout_sec=180,
     ),
+    "intellect3_token_logits": TestSuite(
+        "INTELLECT-3 Generated 46-Layer Token-to-Logits", "inference",
+        ROOT / "tests" / "test_v8_intellect3_gguf.py", pytest=True, timeout_sec=240,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",
