@@ -1431,7 +1431,7 @@ test-audio-v8-contracts:
 	$(MAKE) --no-print-directory test-whisper-pytorch-e2e-auto
 
 .PHONY: test-server-schema
-test-server-schema:
+test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests
 
 .PHONY: test-v8-serve-localhost-e2e
@@ -7045,7 +7045,7 @@ test-v8-kernel-allocations:
 .PHONY: v8-provider-integration v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 v8-provider-integration: v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 
-v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check
+v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check test-v8-serving-coverage-inventory
 
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
@@ -7065,6 +7065,7 @@ v8-provider-circuits:
 .PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry
 v8-regenerate-provider-inventories: v8-regenerate-kernel-registry
 	@$(PYTHON) version/v8/scripts/build_training_capability_ledger_v8.py
+	@$(PYTHON) version/v8/scripts/build_serving_coverage_inventory_v8.py
 
 v8-regenerate-kernel-registry:
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'version/v8/scripts'); import ck_run_v8; ck_run_v8.step_regenerate_kernel_registry(force=True)"
