@@ -2574,6 +2574,10 @@ def ggml_row_bytes(ggml_type: int, ne0: int) -> int:
         if ne0 % 32 != 0:
             raise GGUFError(f"Q8_0 requires ne0 % 32 == 0 (got ne0={ne0})")
         return (ne0 // 32) * 34
+    if ggml_type == GGML_TYPE_Q3_K:
+        if ne0 % 256 != 0:
+            raise GGUFError(f"Q3_K requires ne0 % 256 == 0 (got ne0={ne0})")
+        return (ne0 // 256) * 110  # high mask, low bits, scales, FP16 block scale
     if ggml_type == GGML_TYPE_Q4_K:
         if ne0 % 256 != 0:
             raise GGUFError(f"Q4_K requires ne0 % 256 == 0 (got ne0={ne0})")
@@ -2643,7 +2647,7 @@ def validate_gguf_payload(tensors, data_start, alignment, file_size, *, require_
         # Unknown storage types may be present outside the selected model scope.
         # Their start is checkable even when their full extent is not.
         size = 1
-        if tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type == GGML_TYPE_IQ4_NL:
+        if tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type in (GGML_TYPE_IQ4_NL, GGML_TYPE_Q3_K):
             try:
                 size = ggml_tensor_bytes(tensor)
             except GGUFError as exc:
