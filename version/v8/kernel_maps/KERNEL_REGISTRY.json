@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 702,
+      "total": 705,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -142,7 +142,7 @@
         "fused_mlp_block": 1,
         "fused_qkv_block": 1,
         "gated_deltanet": 10,
-        "gated_shared_swiglu_expert_mlp": 4,
+        "gated_shared_swiglu_expert_mlp": 6,
         "gather_rows_bf16_checked": 2,
         "geglu": 7,
         "geglu_tanh_bf16_checked": 1,
@@ -229,7 +229,7 @@
         "optimizer": 4,
         "partial_rope_concat": 3,
         "patch_projection": 2,
-        "ple_gate_conv_inject": 3,
+        "ple_gate_conv_inject": 4,
         "ple_ngram_embed": 2,
         "position_embeddings": 7,
         "position_ids": 1,
@@ -97237,6 +97237,262 @@
       "_source_file": "moe_swiglu_shared_forward_q4k_q4k.json"
     },
     {
+      "id": "moe_swiglu_shared_forward_q4k_q4k_gated",
+      "op": "gated_shared_swiglu_expert_mlp",
+      "operation_interface": "moe_shared_swiglu.q4_k_gate_up.q4_k_down.fp32_scalar_gate.fp32_output.v1",
+      "selection": {
+        "status": "production",
+        "priority": 205,
+        "equivalence_group": "q4_k_q8_k_shared_swiglu_q4_k_down_fp32_sigmoid_gate_then_routed_add",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "physical_contract_version": 1,
+      "contract_schema_version": 1,
+      "numerical_contract": "q4_k_q8_k_shared_swiglu_q4_k_down_fp32_sigmoid_gate_then_routed_add",
+      "variant": "compact_q4_k_q4_k_gated",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "gate_weight": "q4_k",
+        "up_weight": "q4_k",
+        "down_weight": "q4_k",
+        "router_weight": "fp32",
+        "activation": "fp32_to_q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "routed",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "optional"
+        }
+      ],
+      "weights": [
+        {
+          "name": "moe_shared_gate",
+          "dtype": "q4_k",
+          "shape": [
+            "I",
+            "H"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "moe_shared_up",
+          "dtype": "q4_k",
+          "shape": [
+            "I",
+            "H"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "moe_shared_down",
+          "dtype": "q4_k",
+          "shape": [
+            "H",
+            "I"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "moe_shared_router",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "H"
+          ],
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "u8",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "size_resolution": "required",
+          "size_bytes": "align64(4 * q8_k_row_bytes(H)) + 2 * align64(4 * I * 4) + align64(4 * q8_k_row_bytes(I)) + align64(4 * H * 4)",
+          "desc": "Four-row hidden Q8_K, gate/up, Q8_K activation, and shared-output storage matching the prefill reduction boundary."
+        }
+      ],
+      "dims": [
+        "R",
+        "H",
+        "I"
+      ],
+      "constraints": {
+        "alignment": {
+          "H": 256,
+          "I": 256
+        }
+      },
+      "impl": {
+        "function": "moe_swiglu_shared_forward_q4k_q4k_gated_workspace",
+        "c_declaration": "int moe_swiglu_shared_forward_q4k_q4k_gated_workspace(const float *hidden, const float *routed, const void *shared_gate, const void *shared_up, const void *shared_down, const float *shared_gate_input, float *output, int rows, int hidden_dim, int intermediate_dim, void *workspace, size_t workspace_bytes);",
+        "sources": [
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/kernels/gemm_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "version/v8/src/ck_parallel_prefill_v8.c"
+        ]
+      },
+      "implementation": {
+        "isa_dispatch": "runtime",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_rows",
+            "output_tiles"
+          ],
+          "dispatch": [
+            "internal_threaded"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "source": "activation:hidden",
+            "cast": "const float*",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "routed",
+            "source": "activation:routed",
+            "cast": "const float*",
+            "ports": [
+              "input:routed"
+            ]
+          },
+          {
+            "name": "shared_gate",
+            "source": "weight:moe_shared_gate",
+            "ports": [
+              "weight:moe_shared_gate"
+            ]
+          },
+          {
+            "name": "shared_up",
+            "source": "weight:moe_shared_up",
+            "ports": [
+              "weight:moe_shared_up"
+            ]
+          },
+          {
+            "name": "shared_down",
+            "source": "weight:moe_shared_down",
+            "ports": [
+              "weight:moe_shared_down"
+            ]
+          },
+          {
+            "name": "shared_gate_input",
+            "source": "weight:moe_shared_router",
+            "cast": "const float*",
+            "ports": [
+              "weight:moe_shared_router"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:R"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:H"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:I"
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_k_gated.py"
+        ]
+      },
+      "notes": "Mixed Q4_K gate/up and Q4_K down gated shared SwiGLU provider.",
+      "name": "moe_swiglu_shared_forward_q4k_q4k_gated",
+      "_source_file": "moe_swiglu_shared_forward_q4k_q4k_gated.json"
+    },
+    {
       "id": "moe_swiglu_shared_forward_q4k_q5_0_gated",
       "op": "gated_shared_swiglu_expert_mlp",
       "operation_interface": "moe_shared_swiglu.q4_k_gate_up.q5_0_down.fp32_scalar_gate.fp32_output.v1",
@@ -97751,6 +98007,263 @@
       "notes": "Compact mixed-quant shared SwiGLU provider with optional routed residual and no kernel-local allocation.",
       "name": "moe_swiglu_shared_forward_q4k_q6k",
       "_source_file": "moe_swiglu_shared_forward_q4k_q6k.json"
+    },
+    {
+      "id": "moe_swiglu_shared_forward_q4k_q6k_gated",
+      "op": "gated_shared_swiglu_expert_mlp",
+      "operation_interface": "moe_shared_swiglu.q4_k_gate_up.q6_k_down.fp32_scalar_gate.fp32_output.v1",
+      "selection": {
+        "status": "production",
+        "priority": 205,
+        "equivalence_group": "q4_k_q8_k_shared_swiglu_q6_k_down_fp32_sigmoid_gate_then_routed_add",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "physical_contract_version": 1,
+      "contract_schema_version": 1,
+      "numerical_contract": "q4_k_q8_k_shared_swiglu_q6_k_down_fp32_sigmoid_gate_then_routed_add",
+      "variant": "compact_q4_k_q6_k_gated",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "gate_weight": "q4_k",
+        "up_weight": "q4_k",
+        "down_weight": "q6_k",
+        "router_weight": "fp32",
+        "activation": "fp32_to_q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "routed",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "optional"
+        }
+      ],
+      "weights": [
+        {
+          "name": "moe_shared_gate",
+          "dtype": "q4_k",
+          "shape": [
+            "I",
+            "H"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "moe_shared_up",
+          "dtype": "q4_k",
+          "shape": [
+            "I",
+            "H"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "moe_shared_down",
+          "dtype": "q6_k",
+          "shape": [
+            "H",
+            "I"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "moe_shared_router",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "H"
+          ],
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "u8",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "size_resolution": "required",
+          "size_bytes": "align64(4 * q8_k_row_bytes(H)) + 2 * align64(4 * I * 4) + align64(4 * q8_k_row_bytes(I)) + align64(4 * H * 4)",
+          "desc": "Four-row hidden Q8_K, gate/up, Q8_K activation, and shared-output storage matching the prefill reduction boundary."
+        }
+      ],
+      "dims": [
+        "R",
+        "H",
+        "I"
+      ],
+      "constraints": {
+        "alignment": {
+          "H": 256,
+          "I": 256
+        }
+      },
+      "impl": {
+        "function": "moe_swiglu_shared_forward_q4k_q6k_gated_workspace",
+        "c_declaration": "int moe_swiglu_shared_forward_q4k_q6k_gated_workspace(const float *hidden, const float *routed, const void *shared_gate, const void *shared_up, const void *shared_down, const float *shared_gate_input, float *output, int rows, int hidden_dim, int intermediate_dim, void *workspace, size_t workspace_bytes);",
+        "sources": [
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "version/v8/src/ck_parallel_prefill_v8.c"
+        ]
+      },
+      "implementation": {
+        "isa_dispatch": "runtime",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_rows",
+            "output_tiles"
+          ],
+          "dispatch": [
+            "internal_threaded"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "source": "activation:hidden",
+            "cast": "const float*",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "routed",
+            "source": "activation:routed",
+            "cast": "const float*",
+            "ports": [
+              "input:routed"
+            ]
+          },
+          {
+            "name": "shared_gate",
+            "source": "weight:moe_shared_gate",
+            "ports": [
+              "weight:moe_shared_gate"
+            ]
+          },
+          {
+            "name": "shared_up",
+            "source": "weight:moe_shared_up",
+            "ports": [
+              "weight:moe_shared_up"
+            ]
+          },
+          {
+            "name": "shared_down",
+            "source": "weight:moe_shared_down",
+            "ports": [
+              "weight:moe_shared_down"
+            ]
+          },
+          {
+            "name": "shared_gate_input",
+            "source": "weight:moe_shared_router",
+            "cast": "const float*",
+            "ports": [
+              "weight:moe_shared_router"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:R"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:H"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:I"
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_k_gated.py"
+        ]
+      },
+      "notes": "Mixed Q4_K gate/up and Q6_K down gated shared SwiGLU provider.",
+      "name": "moe_swiglu_shared_forward_q4k_q6k_gated",
+      "_source_file": "moe_swiglu_shared_forward_q4k_q6k_gated.json"
     },
     {
       "id": "moe_swiglu_shared_forward_q4k_q8_0_gated",
@@ -103122,6 +103635,435 @@
       },
       "name": "ple_gate_conv_inject_fp16",
       "_source_file": "ple_gate_conv_inject_fp16.json"
+    },
+    {
+      "id": "ple_gate_conv_inject_llama_bf16",
+      "op": "ple_gate_conv_inject",
+      "operation_interface": "ple.gate_dilated_conv_inject.fp32_bf16_conv.v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 220,
+        "equivalence_group": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "variant": "llama_fp32_activation_bf16_conv",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "conv_weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hyper_input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "layout": "token_stream_hidden_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key_projected",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "layout": "token_stream_hidden_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value_projected",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_state_in",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "S*D"
+          ],
+          "layout": "history_channel_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "norm_key_weight",
+          "dtype": "fp32",
+          "shape": [
+            "S*D"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "norm_query_weight",
+          "dtype": "fp32",
+          "shape": [
+            "S*D"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "norm_conv_weight",
+          "dtype": "fp32",
+          "shape": [
+            "S*D"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_weight",
+          "dtype": "bf16",
+          "shape": [
+            "S*D",
+            "K"
+          ],
+          "layout": "channel_kernel_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "activations": [],
+      "outputs": [
+        {
+          "name": "hyper_output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "layout": "token_stream_hidden_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_state_out",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "S*D"
+          ],
+          "layout": "history_channel_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "key_norm_scratch",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "size_bytes": "R * S * H * 4",
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "layout": "token_stream_hidden_contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "query_norm_scratch",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "size_bytes": "R * S * H * 4",
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "layout": "token_stream_hidden_contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "gated_scratch",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "size_bytes": "R * S * H * 4",
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "layout": "token_stream_hidden_contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_norm_scratch",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "S*D"
+          ],
+          "size_bytes": "R * S * H * 4",
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "layout": "token_stream_hidden_contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "S",
+        "D",
+        "K",
+        "C"
+      ],
+      "params": [
+        "eps",
+        "dilation"
+      ],
+      "parallelization": {
+        "supported": [
+          "row_channel"
+        ],
+        "preferred": {
+          "prefill": "row_channel",
+          "decode": "channel"
+        },
+        "strategies": [
+          {
+            "name": "row_channel",
+            "partition_dim": "R",
+            "param_style": "range",
+            "range": {
+              "min_chunk": 1
+            }
+          }
+        ]
+      },
+      "impl": {
+        "function": "qwen4_ple_gate_conv_inject_llama_bf16",
+        "c_declaration": "void qwen4_ple_gate_conv_inject_llama_bf16(const float *hyper_input, const float *key_projected, const float *value_projected, const float *norm_key_weight, const float *norm_query_weight, const float *norm_conv_weight, const uint16_t *conv_weight, float *hyper_output, float *key_norm_scratch, float *query_norm_scratch, float *gated_scratch, float *conv_norm_scratch, const float *conv_state_in, float *conv_state_out, int rows, int streams, int hidden_dim, int kernel_size, int dilation, float eps);",
+        "sources": [
+          "src/kernels/qwen4_exp_kernels.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/recurrent_gate_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "reference",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
+          "status": "observed",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "qwen4_ple_gate_conv_inject_llama_bf16",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hyper_input",
+            "source": "activation:hyper_input",
+            "cast": "const float*",
+            "ports": [
+              "input:hyper_input"
+            ]
+          },
+          {
+            "name": "key_projected",
+            "source": "activation:key_projected",
+            "cast": "const float*",
+            "ports": [
+              "input:key_projected"
+            ]
+          },
+          {
+            "name": "value_projected",
+            "source": "activation:value_projected",
+            "cast": "const float*",
+            "ports": [
+              "input:value_projected"
+            ]
+          },
+          {
+            "name": "norm_key_weight",
+            "source": "weight_f:norm_key_weight",
+            "cast": "const float*",
+            "ports": [
+              "weight:norm_key_weight"
+            ]
+          },
+          {
+            "name": "norm_query_weight",
+            "source": "weight_f:norm_query_weight",
+            "cast": "const float*",
+            "ports": [
+              "weight:norm_query_weight"
+            ]
+          },
+          {
+            "name": "norm_conv_weight",
+            "source": "weight_f:norm_conv_weight",
+            "cast": "const float*",
+            "ports": [
+              "weight:norm_conv_weight"
+            ]
+          },
+          {
+            "name": "conv_weight",
+            "source": "weight:conv_weight",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:conv_weight"
+            ]
+          },
+          {
+            "name": "hyper_output",
+            "source": "output:hyper_output",
+            "cast": "float*",
+            "ports": [
+              "output:hyper_output"
+            ]
+          },
+          {
+            "name": "key_norm_scratch",
+            "source": "scratch:key_norm_scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "query_norm_scratch",
+            "source": "scratch:query_norm_scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "gated_scratch",
+            "source": "scratch:gated_scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "conv_norm_scratch",
+            "source": "scratch:conv_norm_scratch",
+            "cast": "float*"
+          },
+          {
+            "name": "conv_state_in",
+            "source": "activation:conv_state_in",
+            "cast": "const float*",
+            "ports": [
+              "input:conv_state_in"
+            ]
+          },
+          {
+            "name": "conv_state_out",
+            "source": "output:conv_state_out",
+            "cast": "float*",
+            "ports": [
+              "output:conv_state_out"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "runtime:seq_len"
+          },
+          {
+            "name": "streams",
+            "source": "dim:hc_count"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:ple_conv_kernel_size"
+          },
+          {
+            "name": "dilation",
+            "source": "dim:ngram_size"
+          },
+          {
+            "name": "eps",
+            "source": "dim:rms_eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "unittest/test_qwen4_exp_ple_quantized.py"
+        ]
+      },
+      "name": "ple_gate_conv_inject_llama_bf16",
+      "_source_file": "ple_gate_conv_inject_llama_bf16.json"
     },
     {
       "id": "ple_gate_conv_inject_llama_fp16",

@@ -1839,6 +1839,7 @@ test-v8-qwen38-flash-contracts: $(BUILD_DIR)/libckernel_engine.so
 		unittest/test_qwen4_exp_ple_bf16.py \
 		unittest/test_qwen4_exp_ple_quantized.py \
 		unittest/test_qwen4_exp_qsa_bf16.py \
+		unittest/test_moe_swiglu_q4k_k_gated.py \
 		unittest/test_moe_swiglu_q4k_q5_0.py \
 		unittest/test_moe_swiglu_q4k_q8_0.py \
 		unittest/test_moe_q4k_expert_reuse.py \

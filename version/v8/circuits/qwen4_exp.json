@@ -174,7 +174,8 @@
       "template_ops": ["attn"],
       "selector": {
         "config_not_equals": {
-          "decode_kv_cache_dtype": "bf16"
+          "decode_kv_cache_dtype": "bf16",
+          "has_full_attention_layers": false
         }
       },
       "phases": {
@@ -209,6 +210,9 @@
       "selector": {
         "config_equals": {
           "decode_kv_cache_dtype": "bf16"
+        },
+        "config_not_equals": {
+          "has_full_attention_layers": false
         }
       },
       "phases": {
@@ -302,7 +306,8 @@
       "template_ops": ["ple_gate_conv_inject"],
       "selector": {
         "config_not_equals": {
-          "recurrent_qkv_weight_dtype": "bf16"
+          "recurrent_qkv_weight_dtype": "bf16",
+          "ple_conv_weight_dtype": "bf16"
         }
       },
       "phases": {
@@ -315,6 +320,33 @@
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_fp16_conv",
           "validation": "observed",
           "evidence": "The quantized decode graph preserves the same PLE FP32 activation and FP16 convolution-weight contract."
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.ple.output",
+        "producer": "ple_gate_conv_inject",
+        "logical_layout": "token_stream_hidden_contiguous",
+        "axis_names": ["token", "stream", "hidden"]
+      }
+    },
+    "decoder.ple_gate_conv_llama_bf16_weight": {
+      "op": "ple_gate_conv_inject",
+      "operation_interface": "ple.gate_dilated_conv_inject.fp32_bf16_conv.v1",
+      "template_ops": ["ple_gate_conv_inject"],
+      "selector": {
+        "config_equals": {"ple_conv_weight_dtype": "bf16"},
+        "config_not_equals": {"recurrent_qkv_weight_dtype": "bf16"}
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
+          "validation": "observed",
+          "evidence": "The GGUF PLE convolution consumes BF16 weights and rounds its im2col operand to BF16."
+        },
+        "decode": {
+          "contract_id": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
+          "validation": "observed",
+          "evidence": "Cached decode preserves the same BF16 convolution operands and FP32 residual."
         }
       },
       "checkpoint": {
@@ -930,8 +962,8 @@
             {"op":"hyper_inject_mlp","graph_slots":{"inputs":{"hyper_input":"hyper_stream","block_output":"moe_output_stream","injection_weight":"mlp_hyper_injection"},"outputs":{"output":"hyper_stream"}}}
           ],
           "sparse_attention": [
-            "hyper_mix_attn", "qsa_index_proj", "qsa_index_select", "q_gate_proj", "split_q_gate", "k_proj",
-            "v_proj", "qk_norm", "rope_qk", "qsa_attention",
+            "hyper_mix_attn", "q_gate_proj", "split_q_gate", "k_proj",
+            "v_proj", "qsa_index_proj", "qsa_index_select", "qk_norm", "rope_qk", "qsa_attention",
             "attn_gate_sigmoid_mul", "out_proj", "hyper_inject_attn",
             "hyper_mix_mlp",
             {"op":"moe_router","graph_slots":{"inputs":{"A":"main_stream"},"outputs":{"C":"mlp_scratch"}}},
@@ -959,8 +991,8 @@
             {"op":"ple_key_proj","graph_slots":{"inputs":{"x":"ple_embedding_q8"}}},
             {"op":"ple_value_proj","graph_slots":{"inputs":{"x":"ple_embedding_q8"}}},
             "ple_gate_conv_inject",
-            "hyper_mix_attn", "qsa_index_proj", "qsa_index_select", "q_gate_proj", "split_q_gate",
-            "k_proj", "v_proj", "qk_norm", "rope_qk", "qsa_attention",
+            "hyper_mix_attn", "q_gate_proj", "split_q_gate",
+            "k_proj", "v_proj", "qsa_index_proj", "qsa_index_select", "qk_norm", "rope_qk", "qsa_attention",
             "attn_gate_sigmoid_mul", "out_proj", "hyper_inject_attn",
             "hyper_mix_mlp",
             {"op":"moe_router","graph_slots":{"inputs":{"A":"main_stream"},"outputs":{"C":"mlp_scratch"}}},

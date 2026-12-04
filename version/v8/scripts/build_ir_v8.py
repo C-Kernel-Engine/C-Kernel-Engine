@@ -17561,7 +17561,10 @@ def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
         per_weight_contract = kernel_weight_contract.get(kernel_id, {})
         for weight_name, weight_info in op.get("weights", {}).items():
             weight_dtype = str(weight_info.get("dtype", "")).lower()
-            expected_weight_dtype = str(per_weight_contract.get(weight_name, kernel_weight_dtype)).lower()
+            provider_port = WEIGHT_TO_KERNEL_INPUT.get(weight_name, weight_name)
+            expected_weight_dtype = per_weight_contract.get(
+                weight_name, per_weight_contract.get(provider_port, kernel_weight_dtype)
+            )
             if weight_dtype.startswith(("q", "iq", "nvfp", "mxfp")) and expected_weight_dtype in {"fp32", "f32", "fp16", "f16", "bf16"}:
                 raise RuntimeError(
                     "HARD FAULT: Weight/kernel dtype mismatch: "
