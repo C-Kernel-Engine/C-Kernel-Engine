@@ -1,8 +1,40 @@
 #include "checked_float_buffer.h"
+#include "checked_parallel.h"
 #include "packed_q8_dot_ordered.h"
 #include "packed_q8_activation_checked.h"
 
+#include <stdatomic.h>
 #include <string.h>
+
+struct q8_projection {
+    const unsigned char *weights, *packed;
+    unsigned char *staged;
+    size_t width, channels, row_bytes;
+    atomic_int failed;
+};
+
+static void q8_projection_dot(size_t begin, size_t end, void *opaque)
+{
+    struct q8_projection *task = opaque;
+    while (begin < end) {
+        const size_t row = begin / task->channels;
+        const size_t channel = begin % task->channels;
+        const size_t remaining = task->channels - channel;
+        const size_t count = end - begin < remaining ? end - begin : remaining;
+        const unsigned char *activation = task->packed + row * task->row_bytes;
+        const unsigned char *weight = task->weights + channel * task->row_bytes;
+        unsigned char *output = task->staged + begin * sizeof(float);
+        for (size_t c = 0; c < count; ++c) {
+            const float dot = ck_q8_activation_dot(weight + c * task->row_bytes, activation, task->width);
+            if (!isfinite(dot)) {
+                atomic_store_explicit(&task->failed, 1, memory_order_relaxed);
+                return;
+            }
+            memcpy(output + c * sizeof(dot), &dot, sizeof(dot));
+        }
+        begin += count;
+    }
+}
 
 static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
                                     const void *weight, size_t weight_bytes,
@@ -47,20 +79,14 @@ static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
             if (ck_pack_q8_activation_rne(input + r * width, activation + r * row_bytes, width))
                 return -3;
         }
-        int failed = 0;
-#ifdef _OPENMP
-        /* A single vocabulary row has enough independent outputs to split. */
-#pragma omp parallel for collapse(2) if(out >= 8192) reduction(|:failed)
-#endif
-        for (size_t r = 0; r < rows; ++r) {
-            for (size_t c = 0; c < channels; ++c) {
-                const float dot = ck_q8_activation_dot(packed + c * row_bytes,
-                                                       activation + r * row_bytes, width);
-                failed |= !isfinite(dot);
-                memcpy(staged + (r * channels + c) * sizeof(float), &dot, sizeof(dot));
-            }
-        }
-        if (failed) return -3;
+        struct q8_projection task = {
+            .weights = packed, .packed = activation, .staged = staged,
+            .width = width, .channels = channels, .row_bytes = row_bytes,
+        };
+        atomic_init(&task.failed, 0);
+        if (out >= 8192) ck_checked_parallel_for(out, 128, q8_projection_dot, &task);
+        else q8_projection_dot(0, out, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
         memcpy(output, staged, out * sizeof(float));
         return 0;
     }
