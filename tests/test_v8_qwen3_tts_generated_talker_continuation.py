@@ -16,8 +16,9 @@ from tests.test_v8_qwen3_tts_prompt_first_block import (
     FIXTURE, compile_entry, pinned_prompt_ids, view,
 )
 from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
+from tests.v8_qwen3_tts_snapshot import assert_diagnostic_snapshot
 from version.v8.tts.build_qwen3_tts_generated_talker_continuation_circuit import (
-    OUTPUT, build_circuit,
+    SNAPSHOT_SHA256, build_circuit,
 )
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_plan
 from version.v8.tts.build_qwen3_tts_talker_predictor_frame_circuit import bridge_plan
@@ -29,7 +30,7 @@ MANIFEST = FIXTURE / "qwen3_tts_talker_continuation.json"
 class Qwen3TTSGeneratedTalkerContinuationTest(unittest.TestCase):
     def test_declared_edges_and_capture_integrity_without_assets(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        assert_diagnostic_snapshot(self, graph, SNAPSHOT_SHA256)
         self.assertEqual(hashlib.sha256(CAPTURE.read_bytes()).hexdigest(),
                          json.loads(MANIFEST.read_text())["npz_sha256"])
         self.assertLess(graph["sequence"].index("talker_cache_seed"),

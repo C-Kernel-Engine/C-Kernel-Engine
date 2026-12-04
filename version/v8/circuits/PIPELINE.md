@@ -38,6 +38,22 @@ python3 version/v8/tts/build_kokoro_waveform_oracle_circuit.py --check
 The default output directory is `build/kokoro-diagnostics/`; use
 `--output PATH` to choose another location.
 
+## Builder-owned circuit exports
+
+For a new builder-owned diagnostic exported under this directory, use
+`generated/<graph-name>_generated.json`. Git ignores these files. The top-level
+circuit inventories read the canonical declarations. Track the builder and its
+regeneration and execution tests. Preserve published references and supported
+loader inputs at their documented paths until their consumers have migrated.
+
+The Qwen3-TTS generated talker continuation, second generated frame, and
+runtime second frame builders follow this convention. To export and verify one:
+
+```sh
+python3 version/v8/tts/build_qwen3_tts_runtime_second_frame_circuit.py
+python3 version/v8/tts/build_qwen3_tts_runtime_second_frame_circuit.py --check
+```
+
 ## Qwen3-TTS diagnostic exports
 
 The fixed loop-to-codec, runtime loop-to-codec, and two-frame waveform builders
