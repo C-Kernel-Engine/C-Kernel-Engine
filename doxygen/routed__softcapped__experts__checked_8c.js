@@ -17,7 +17,8 @@ var routed__softcapped__experts__checked_8c =
       [ "EXPERT_IQ3_XXS", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a91ffa86cf14070c737249baedce44cbd", null ],
       [ "EXPERT_IQ3_S", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96ac4ca95706d10fe80577c3a23eeaacc30", null ],
       [ "EXPERT_Q3_K", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a83ce44d213933a65e3d765cc688081a2", null ],
-      [ "EXPERT_NVFP4", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a95ea02c5de068d55fff3238afe727d8d", null ]
+      [ "EXPERT_NVFP4", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a95ea02c5de068d55fff3238afe727d8d", null ],
+      [ "EXPERT_Q5_1", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a94def2d29309167beaf5c071258f12b9", null ]
     ] ],
     [ "collect_expert_pair_jobs", "routed__softcapped__experts__checked_8c.html#aecd4919cf46b001ab8fba79e3c4fbbe5", null ],
     [ "combine_expert", "routed__softcapped__experts__checked_8c.html#aebd45de7bc5d639ce6524c56aa71b1e3", null ],
@@ -75,6 +76,7 @@ var routed__softcapped__experts__checked_8c =
     [ "routed_softcapped_experts_checked_q8_0_q8_activation", "routed__softcapped__experts__checked_8c.html#a0a86a84605dd1a7c7214a11d3d32ac58", null ],
     [ "routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ", "routed__softcapped__experts__checked_8c.html#afd7f2a2a53f9f485a1c4d64d0ae26be1", null ],
     [ "routed_swiglu_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#ab9b9ec0e20413f4b9df89010b733fc07", null ],
+    [ "routed_swiglu_experts_checked_q3_k_q5_1", "routed__softcapped__experts__checked_8c.html#add5b8eb41f9e627cd9a89c41d781852c", null ],
     [ "iq4_nl_values", "routed__softcapped__experts__checked_8c.html#a341acfacf16dbf3ebd58b3b00076ca71", null ],
     [ "q4_grouped", "routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5", null ],
     [ "q4_grouped_pairs", "routed__softcapped__experts__checked_8c.html#a99d982e2c0e8403d449044d847f0c6c2", null ],

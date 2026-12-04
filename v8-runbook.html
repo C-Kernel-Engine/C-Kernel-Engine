@@ -1713,18 +1713,56 @@ python version/v8/scripts/certify_capra_navigation_v8.py \
     </p>
     <p>
         Build with <code>--with-history</code> for a 1024-token decoder and a
-        second generated encoder at 256 × 256. Pass
+        second generated encoder at 256 × 256. Both encoders link against the
+        engine and tokenizer bundled with the decoder. Pass
         <code>--history-encoder "$CAPRA_BUNDLE/history-vision"</code> and
         <code>--history FRAME1 FRAME2</code> in chronological order. The replay
         samples up to eight earlier observations and retains a separate position
         grid and DeepStack rows for each image. Set <code>CK_CAPRA_HISTORY_ENCODER</code>
         along with the other nightly asset variables to run the pinned history case.
     </p>
+    <h3 id="capra-habitat-rollout">Capra closed-loop Habitat replay</h3>
+    <p>
+        Run the simulator harness in a Habitat-Sim 0.3.3 environment. Use the
+        <a href="https://huggingface.co/datasets/ai-habitat/habitat_test_scenes/tree/910c783fb954da8497ea5f811b843a76590ddddc">pinned Habitat test scenes</a>
+        and place the castle GLB and matching navmesh beside each other. The
+        simulator reads depth for waypoint projection. Capra receives the RGB
+        image and ordered history through its generated bundles.
+    </p>
+    <div class="cmd-block">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>"$HABITAT_PYTHON" version/v8/scripts/certify_capra_habitat_v8.py \
+  --policy-python "$CAPRA_POLICY_PYTHON" \
+  --checkpoint "$CAPRA_BUNDLE/checkpoint" --encoder "$CAPRA_BUNDLE/vision" \
+  --history-encoder "$CAPRA_BUNDLE/history-vision" --decoder "$CAPRA_BUNDLE/decoder" \
+  --scene "$HABITAT_SCENE" --output capra-habitat-run \
+  --seed 11 --position 3.5506551266 0.2099186182 14.9697761536 \
+  --goal "the middle window straight ahead in the ballroom" \
+  --goal-position -1.3748614788 0.0099186003 3.9108686447 --queries 6</pre>
+    </div>
+    <p>
+        The rollout records each model prediction, applied actions, resulting pose,
+        and the next RGB hash. The rollout uses one policy process with resident
+        generated bundles. It caches up to eight 256 × 256 history feature outputs
+        by image content and grid, and starts a fresh decoder prefill for each
+        observation. Add <code>--cold-policy</code> to measure one process per
+        query. The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-habitat-resident-performance-20261203.json">paired Ryzen benchmark</a>
+        records rollout time, cache hits, and policy peak memory.
+        Use <code>--native-only</code> to run with the generated bundle and
+        checkpoint processor files without loading reference weights.
+        The goal position is used only to measure geodesic
+        progress. The smoke gate verifies exact policy output on observed frames
+        and an action-dependent RGB change. The release's R2R benchmark requires
+        its own episode set and Matterport3D scenes.
+    </p>
     <p class="v8-note">
-        The replay covers BF16 waypoint predictions on recorded frames with and
-        without history. Stop and turn strings have parser coverage. Closed-loop
-        evaluation requires Habitat depth, navmesh and scenes so each waypoint
-        can determine the next observation.
+        For a CPU-only Habitat renderer, use a working Mesa EGL environment and
+        pass <code>--gpu-device -1</code>. The Ryzen run used llvmpipe with PyPI's
+        llvmlite 0.43.0 wheel to keep Numba's LLVM separate from Mesa's LLVM.
+        PRoot bound an empty directory over <code>/dev/dri</code> for the simulator
+        process on that host, which selected Mesa software rendering.
+        Set <code>CK_CAPRA_HABITAT_PYTHON</code> and <code>CK_CAPRA_HABITAT_SCENE</code>
+        alongside the Capra bundle variables to exercise the three-query test.
     </p>
 </div>
 
@@ -1969,6 +2007,23 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
   --temperature 0.0</pre>
     </div>
     <p class="mini-note">The Flash example is for a high-memory host, not the 64 GB P3. 8192 is capacity, not an 8K-input certification. See the evidence table above for numerical and long-context limits.</p>
+
+    <h4 id="qwen4-35b-a3b-bringup">Qwen4-35B-A3B archived Q4_K_M</h4>
+    <p>The archived <a href="https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/tree/139730111990ae9f6dee8c4660d15a3b7a127c95">ggml-org Q4_K_M export</a> of <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920">Qwen4-35B-A3B</a> declares the existing <code>qwen4exp</code> GGUF architecture. Its SHA-256 is <code>064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea</code>. The importer preserves packed projection bytes when splitting concatenated rows and joins the indexer Q and K rows in circuit order. The generated sparse-attention path is separate from the full-attention Flash Next path.</p>
+    <pre><code>python version/v8/scripts/convert_gguf_to_bump_v8.py --gguf "$QWEN4_GGUF" --plan-only
+python version/v8/scripts/ck_run_v8.py run "$QWEN4_GGUF" --run "$QWEN4_RUN" \
+  --context-len 128 --prefill-chunk-len 32 --logits-layout last --generate-only</code></pre>
+    <p>For CPU inference, set <code>CK_MKL_LIBRARY</code> to a library exporting <code>gemm_bf16bf16f32</code> and <code>CK_SLEEF_LIBRARY</code> to one exporting <code>Sleef_expf16_u10</code>. The selected QSA provider declares both as runtime dependencies.</p>
+    <p>To reproduce the native text smoke test, use the generated bundle with the built-in C tokenizer:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --allow-raw-prompt --no-chat-template --prompt 'The capital of France is' \
+  --temperature 0 --max-tokens 12</code></pre>
+    <p>On Ryzen, generated execution continued with <code>Paris. The capital of Germany is Berlin.</code> before stopping at the generation budget. This is a bounded text smoke test, not validation of the newer sharded GGUF, BF16 safetensors, MTP, vision, or long context.</p>
+    <p>The archive's exact chat-template SHA-256 selects its own reasoning prefix and permits immediate end-of-turn. To exercise a one-turn instruction rather than raw continuation:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --chat-template auto --thinking-mode suppressed \
+  --prompt 'What is the capital of France? Reply with just the city name.' \
+  --temperature 0 --max-tokens 16</code></pre>
 
     <h4>Flash Next tool-serving prerequisite (13 November 2026)</h4>
     <p>The <code>qwen4_exp</code> circuit now references the existing

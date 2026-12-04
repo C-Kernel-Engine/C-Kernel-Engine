@@ -9,6 +9,7 @@ var qwen4__exp__kernels_8c =
     [ "qwen4_ple_gate_conv_inject_bf16", "qwen4__exp__kernels_8c.html#a1429400deee3c80aeae8037b3b016db6", null ],
     [ "qwen4_ple_gate_conv_inject_fp16", "qwen4__exp__kernels_8c.html#a77f955fcd4b76fd8eb0d1b10d142be5b", null ],
     [ "qwen4_ple_gate_conv_inject_impl", "qwen4__exp__kernels_8c.html#a126a8847f269de88a6227ce769c7accd", null ],
+    [ "qwen4_ple_gate_conv_inject_llama_bf16", "qwen4__exp__kernels_8c.html#ad23f06e9ab76e3e162b80f83fc93ee96", null ],
     [ "qwen4_ple_gate_conv_inject_llama_fp16", "qwen4__exp__kernels_8c.html#a1ab50ac31298c522fe482d11c77a4d31", null ],
     [ "qwen4_ple_ngram_embed_bf16", "qwen4__exp__kernels_8c.html#aa6007c71eb310b9879ff23628042d37d", null ],
     [ "qwen4_ple_ngram_embed_impl", "qwen4__exp__kernels_8c.html#aef4780ceb7a35ad4d22163493cf7dd38", null ],
