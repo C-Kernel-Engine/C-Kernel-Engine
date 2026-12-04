@@ -1,11 +1,11 @@
 var searchData=
 [
   ['q_0',['q',['../structCKLayerOffsets.html#a599bdd7039ffc353f5302c9c6fa287b4',1,'CKLayerOffsets::q'],['../structCKLayerForwardParams.html#a6d0ecfad1a74e3fe0583785851741e71',1,'CKLayerForwardParams::q'],['../structCKLayerBackwardParams.html#aab3a0f3828a687d937a07f74131b2a3f',1,'CKLayerBackwardParams::q'],['../structCKLayerForwardParamsQ4K.html#a63efa0f23630574508730fb141c113e9',1,'CKLayerForwardParamsQ4K::q'],['../structQWEN2__0__5B__DECODELayerOffsets.html#a1740d677a1cb121cb0f7b9a48a69662e',1,'QWEN2_0_5B_DECODELayerOffsets::q']]],
-  ['q4_5fgrouped_1',['q4_grouped',['../routed__softcapped__experts__checked_8c.html#a6a5e7dbccefdf9510496dd97e41ac5ef',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fgrouped_5fpairs_2',['q4_grouped_pairs',['../routed__softcapped__experts__checked_8c.html#a790796075bcdbe5496fe300109a63e5f',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fhidden_3',['q4_hidden',['../routed__softcapped__experts__checked_8c.html#a69daa9a9c8e37d3f4125e6bee67141f9',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fhidden_5fand_5fdown_4',['q4_hidden_and_down',['../routed__softcapped__experts__checked_8c.html#a78bef41d8a383bd87e23e1d12e0c0ee1',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fpair_5fjobs_5',['q4_pair_jobs',['../routed__softcapped__experts__checked_8c.html#a151036fe73a34ca5eec3f6d579d7fd51',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fgrouped_1',['q4_grouped',['../routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fgrouped_5fpairs_2',['q4_grouped_pairs',['../routed__softcapped__experts__checked_8c.html#a99d982e2c0e8403d449044d847f0c6c2',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fhidden_3',['q4_hidden',['../routed__softcapped__experts__checked_8c.html#a97da9809a2c92ee4a21bf62b6ba962c4',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fhidden_5fand_5fdown_4',['q4_hidden_and_down',['../routed__softcapped__experts__checked_8c.html#aa4bd1aacc14f92e93b905ac96196d369',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fpair_5fjobs_5',['q4_pair_jobs',['../routed__softcapped__experts__checked_8c.html#a4bbd341660b35d284dd7472a6766084f',1,'routed_softcapped_experts_checked.c']]],
   ['q_5frope_6',['q_rope',['../structCKLayerOffsets.html#ab14ce44efa1d300b3dd913e03dfb7aca',1,'CKLayerOffsets']]],
   ['qh_7',['qh',['../structblock__q5__0.html#a823c98aafc2ecd999f30689d289fb963',1,'block_q5_0::qh'],['../structblock__q5__1.html#a57e83b7b1798c40d7930f057202cd07f',1,'block_q5_1::qh'],['../structblock__q6__K.html#aae24d4e8e582b9b2c5e8f219c467d008',1,'block_q6_K::qh']]],
   ['qkv_5fbias_5foffset_8',['qkv_bias_offset',['../structCKLayerLayout.html#a284fb7cde23a33d443234aeb3d34f1aa',1,'CKLayerLayout']]],

@@ -812,9 +812,9 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  198</span>{</div>
 <div class="line"><span class="lineno">  199</span>    <a class="code hl_function" href="#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a>(src, dst, (<span class="keywordtype">size_t</span>)n);</div>
 <div class="line"><span class="lineno">  200</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_addb481c891fc0db58976bf3d363235a6"><div class="ttname"><a href="#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a></div><div class="ttdeci">void dequant_q6_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q6_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00422">dequant_kernels.c:422</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_addb481c891fc0db58976bf3d363235a6"><div class="ttname"><a href="#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a></div><div class="ttdeci">void dequant_q6_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q6_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00444">dequant_kernels.c:444</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="dequant__kernels_8c_source.html#l00422">dequant_q6_k_row()</a>.</p>
+<p class="reference">References <a class="el" href="dequant__kernels_8c_source.html#l00444">dequant_q6_k_row()</a>.</p>
 
 </div>
 </div>
@@ -3042,7 +3042,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="adequant__kernels_8c_html_a7b76a9677d59e551a7cbc57b2c396499"><div class="ttname"><a href="dequant__kernels_8c.html#a7b76a9677d59e551a7cbc57b2c396499">dequant_q4_0_block</a></div><div class="ttdeci">void dequant_q4_0_block(const block_q4_0 *block, float *output)</div><div class="ttdoc">Dequantize a single Q4_0 block to FP32.</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00040">dequant_kernels.c:40</a></div></div>
 <div class="ttc" id="astructblock__q4__0_html"><div class="ttname"><a href="structblock__q4__0.html">block_q4_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00038">ckernel_quant.h:38</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00202">ck_test_dequant_q4_0()</a>, and <a class="el" href="dequant__kernels_8c_source.html#l00514">dequant_row()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00202">ck_test_dequant_q4_0()</a>, and <a class="el" href="dequant__kernels_8c_source.html#l00536">dequant_row()</a>.</p>
 
 </div>
 </div>
@@ -3091,7 +3091,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  380</span>}</div>
 <div class="ttc" id="adequant__kernels_8c_html_a79c5cea176a2a885717a0c5b42f13551"><div class="ttname"><a href="dequant__kernels_8c.html#a79c5cea176a2a885717a0c5b42f13551">dequant_q4_k_block</a></div><div class="ttdeci">void dequant_q4_k_block(const block_q4_K *block, float *output)</div><div class="ttdoc">Dequantize a single Q4_K block to FP32.</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00336">dequant_kernels.c:336</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00192">ck_test_dequant_q4_k()</a>, and <a class="el" href="dequant__kernels_8c_source.html#l00514">dequant_row()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00192">ck_test_dequant_q4_k()</a>, and <a class="el" href="dequant__kernels_8c_source.html#l00536">dequant_row()</a>.</p>
 
 </div>
 </div>
@@ -3129,18 +3129,18 @@ Functions</h2></td></tr>
 
 <p>Dequantize Q6_K row (multiple blocks). </p>
 
-<p class="definition">Definition at line <a class="el" href="dequant__kernels_8c_source.html#l00422">422</a> of file <a class="el" href="dequant__kernels_8c_source.html">dequant_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  423</span>{</div>
-<div class="line"><span class="lineno">  424</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> *blocks = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> *)src;</div>
-<div class="line"><span class="lineno">  425</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n_blocks = n_elements / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
-<div class="line"><span class="lineno">  426</span> </div>
-<div class="line"><span class="lineno">  427</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> b = 0; b &lt; n_blocks; b++) {</div>
-<div class="line"><span class="lineno">  428</span>        <a class="code hl_function" href="dequant__kernels_8c.html#a5f456737b8276015b96f99a03daf11ad">dequant_q6_k_block</a>(&amp;blocks[b], &amp;dst[b * <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>]);</div>
-<div class="line"><span class="lineno">  429</span>    }</div>
-<div class="line"><span class="lineno">  430</span>}</div>
-<div class="ttc" id="adequant__kernels_8c_html_a5f456737b8276015b96f99a03daf11ad"><div class="ttname"><a href="dequant__kernels_8c.html#a5f456737b8276015b96f99a03daf11ad">dequant_q6_k_block</a></div><div class="ttdeci">void dequant_q6_k_block(const block_q6_K *block, float *output)</div><div class="ttdoc">Dequantize a single Q6_K block to FP32.</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00391">dequant_kernels.c:391</a></div></div>
+<p class="definition">Definition at line <a class="el" href="dequant__kernels_8c_source.html#l00444">444</a> of file <a class="el" href="dequant__kernels_8c_source.html">dequant_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  445</span>{</div>
+<div class="line"><span class="lineno">  446</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> *blocks = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> *)src;</div>
+<div class="line"><span class="lineno">  447</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n_blocks = n_elements / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
+<div class="line"><span class="lineno">  448</span> </div>
+<div class="line"><span class="lineno">  449</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> b = 0; b &lt; n_blocks; b++) {</div>
+<div class="line"><span class="lineno">  450</span>        <a class="code hl_function" href="dequant__kernels_8c.html#a5f456737b8276015b96f99a03daf11ad">dequant_q6_k_block</a>(&amp;blocks[b], &amp;dst[b * <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>]);</div>
+<div class="line"><span class="lineno">  451</span>    }</div>
+<div class="line"><span class="lineno">  452</span>}</div>
+<div class="ttc" id="adequant__kernels_8c_html_a5f456737b8276015b96f99a03daf11ad"><div class="ttname"><a href="dequant__kernels_8c.html#a5f456737b8276015b96f99a03daf11ad">dequant_q6_k_block</a></div><div class="ttdeci">void dequant_q6_k_block(const block_q6_K *block, float *output)</div><div class="ttdoc">Dequantize a single Q6_K block to FP32.</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00413">dequant_kernels.c:413</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00197">ck_test_dequant_q6_k()</a>, and <a class="el" href="dequant__kernels_8c_source.html#l00514">dequant_row()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00197">ck_test_dequant_q6_k()</a>, and <a class="el" href="dequant__kernels_8c_source.html#l00536">dequant_row()</a>.</p>
 
 </div>
 </div>

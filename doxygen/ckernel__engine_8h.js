@@ -201,6 +201,7 @@ var ckernel__engine_8h =
     [ "dequant_q4_k_row", "ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030", null ],
     [ "dequant_q5_0_row", "ckernel__engine_8h.html#a4b1482bd60f21521ba08b497c5289770", null ],
     [ "dequant_q5_1_row", "ckernel__engine_8h.html#ac7a7fbd5c66b4bf7a1e5ce34033b0559", null ],
+    [ "dequant_q5_k_row", "ckernel__engine_8h.html#a7d2cd9b31d6920a1311a658b14599dd9", null ],
     [ "dequant_q6_k_row", "ckernel__engine_8h.html#addb481c891fc0db58976bf3d363235a6", null ],
     [ "dequant_q8_0_row", "ckernel__engine_8h.html#a9fe84053743b560c755728a0f43c8887", null ],
     [ "embedding_backward", "ckernel__engine_8h.html#a7fb7087da26dca964798795062f5b0a5", null ],

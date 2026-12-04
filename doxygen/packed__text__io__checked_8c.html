@@ -136,8 +136,9 @@ $(function(){initNavTree('packed__text__io__checked_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a3c70888005df4ccffe2734c3ccb68336" id="r_a3c70888005df4ccffe2734c3ccb68336"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3c70888005df4ccffe2734c3ccb68336">copy_last_row_checked_f32</a> (const float *input, size_t input_elements, float *output, size_t output_elements, size_t rows, size_t width)</td></tr>
-<tr class="memitem:a8cf89124cc411cc9e1838b20b3dfd9a9" id="r_a8cf89124cc411cc9e1838b20b3dfd9a9"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8cf89124cc411cc9e1838b20b3dfd9a9">embedding_lookup_packed_checked_f32</a> (const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width, int q4_k)</td></tr>
+<tr class="memitem:af6ef89a6f7582cbee49849eaee9a433f" id="r_af6ef89a6f7582cbee49849eaee9a433f"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af6ef89a6f7582cbee49849eaee9a433f">embedding_lookup_packed_checked_f32</a> (const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width, <a class="el" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65">CKDataType</a> type)</td></tr>
 <tr class="memitem:a534e0ab56fcb4d3296b11060dec6b050" id="r_a534e0ab56fcb4d3296b11060dec6b050"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a534e0ab56fcb4d3296b11060dec6b050">embedding_lookup_q4_k_checked_f32</a> (const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width)</td></tr>
+<tr class="memitem:a4b8cac1ca52bbf7afe2921cf61f2d645" id="r_a4b8cac1ca52bbf7afe2921cf61f2d645"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4b8cac1ca52bbf7afe2921cf61f2d645">embedding_lookup_q5_k_checked_f32</a> (const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width)</td></tr>
 <tr class="memitem:af97373dda3c1173be3eb313781ce431e" id="r_af97373dda3c1173be3eb313781ce431e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af97373dda3c1173be3eb313781ce431e">embedding_lookup_q8_0_checked_f32</a> (const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width)</td></tr>
 <tr class="memitem:a03a5122e43ff44d81d6913ab7337ca92" id="r_a03a5122e43ff44d81d6913ab7337ca92"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03a5122e43ff44d81d6913ab7337ca92">softcap_logits_checked_f32</a> (const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements, float cap)</td></tr>
 </table>
@@ -181,18 +182,18 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00093">93</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   95</span>{</div>
-<div class="line"><span class="lineno">   96</span>    <span class="keywordtype">size_t</span> <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>;</div>
-<div class="line"><span class="lineno">   97</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, width, width, &amp;<a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>) ||</div>
-<div class="line"><span class="lineno">   98</span>        input_elements &lt; <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a> || output_elements &lt; width) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   99</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, width) ||</div>
-<div class="line"><span class="lineno">  100</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(input, <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>, output, width)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  101</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *row = input + <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a> - width;</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(row, width)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  103</span>    memcpy(output, row, width * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  104</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  105</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00106">106</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  108</span>{</div>
+<div class="line"><span class="lineno">  109</span>    <span class="keywordtype">size_t</span> <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>;</div>
+<div class="line"><span class="lineno">  110</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, width, width, &amp;<a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>) ||</div>
+<div class="line"><span class="lineno">  111</span>        input_elements &lt; <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a> || output_elements &lt; width) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  112</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, width) ||</div>
+<div class="line"><span class="lineno">  113</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(input, <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>, output, width)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  114</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *row = input + <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a> - width;</div>
+<div class="line"><span class="lineno">  115</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(row, width)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  116</span>    memcpy(output, row, width * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  117</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  118</span>}</div>
 <div class="ttc" id="achecked__float__buffer_8h_html_a1b266161b71bde9ca8d45c2fb5ac889a"><div class="ttname"><a href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a></div><div class="ttdeci">static int ck_checked_finite(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00019">checked_float_buffer.h:19</a></div></div>
 <div class="ttc" id="achecked__float__buffer_8h_html_a80fa111d42598d70e6c6728193a1f8dc"><div class="ttname"><a href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a></div><div class="ttdeci">static int ck_checked_span(size_t rows, size_t width, size_t stride, size_t *span)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00006">checked_float_buffer.h:6</a></div></div>
 <div class="ttc" id="achecked__float__buffer_8h_html_ada07e31487d86edb37408386003ac841"><div class="ttname"><a href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a></div><div class="ttdeci">static int ck_checked_region(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00011">checked_float_buffer.h:11</a></div></div>
@@ -203,8 +204,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a8cf89124cc411cc9e1838b20b3dfd9a9" name="a8cf89124cc411cc9e1838b20b3dfd9a9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8cf89124cc411cc9e1838b20b3dfd9a9">&#9670;&#160;</a></span>embedding_lookup_packed_checked_f32()</h2>
+<a id="af6ef89a6f7582cbee49849eaee9a433f" name="af6ef89a6f7582cbee49849eaee9a433f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af6ef89a6f7582cbee49849eaee9a433f">&#9670;&#160;</a></span>embedding_lookup_packed_checked_f32()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -260,7 +261,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>q4_k</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65">CKDataType</a></td>          <td class="paramname"><span class="paramname"><em>type</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -272,8 +273,8 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00007">7</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   11</span>{</div>
-<div class="line"><span class="lineno">   12</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> block_width = q4_k ? <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> : <a class="code hl_define" href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a>;</div>
-<div class="line"><span class="lineno">   13</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> block_bytes = q4_k ? <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>) : sizeof(<a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a>);</div>
+<div class="line"><span class="lineno">   12</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> block_width = <a class="code hl_function" href="ckernel__dtype_8h.html#a2549fbebde03f39835ab71024c88210c">ck_dtype_block_size</a>(type);</div>
+<div class="line"><span class="lineno">   13</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> block_bytes = <a class="code hl_function" href="ckernel__dtype_8h.html#a5c8c0745aaf531bc18faf5fbabe496e3">ck_dtype_block_bytes</a>(type);</div>
 <div class="line"><span class="lineno">   14</span>    <span class="keywordtype">size_t</span> <a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>;</div>
 <div class="line"><span class="lineno">   15</span>    <span class="keywordflow">if</span> (!width || width % block_width || width / block_width &gt; SIZE_MAX / block_bytes ||</div>
 <div class="line"><span class="lineno">   16</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(tokens, width, width, &amp;<a class="code hl_function" href="head__backward__bf16_8c.html#af2df54ac14f2de8b82e1ed69060c83ff">extent</a>) ||</div>
@@ -296,7 +297,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   33</span>            <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *p = row + c;</div>
 <div class="line"><span class="lineno">   34</span>            <span class="keyword">const</span> uint16_t bits = (uint16_t)(p[0] | ((uint16_t)p[1] &lt;&lt; 8));</div>
 <div class="line"><span class="lineno">   35</span>            <span class="keywordflow">if</span> ((bits &amp; 0x7c00u) == 0x7c00u) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   36</span>            <span class="keywordflow">if</span> (q4_k) {</div>
+<div class="line"><span class="lineno">   36</span>            <span class="keywordflow">if</span> (type != <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>) {</div>
 <div class="line"><span class="lineno">   37</span>                <span class="keyword">const</span> uint16_t min_bits = (uint16_t)(p[2] | ((uint16_t)p[3] &lt;&lt; 8));</div>
 <div class="line"><span class="lineno">   38</span>                <span class="keywordflow">if</span> ((min_bits &amp; 0x7c00u) == 0x7c00u) <span class="keywordflow">return</span> -3;</div>
 <div class="line"><span class="lineno">   39</span>            }</div>
@@ -305,32 +306,41 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   42</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
 <div class="line"><span class="lineno">   43</span>        <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *p = packed + (size_t)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[t] * row_bytes;</div>
 <div class="line"><span class="lineno">   44</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; width; c += block_width, p += block_bytes) {</div>
-<div class="line"><span class="lineno">   45</span>            <span class="keywordflow">if</span> (q4_k) {</div>
-<div class="line"><span class="lineno">   46</span>                <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> block;</div>
-<div class="line"><span class="lineno">   47</span>                memcpy(&amp;block, p, <span class="keyword">sizeof</span>(block));</div>
-<div class="line"><span class="lineno">   48</span>                <a class="code hl_function" href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a>(&amp;block, output + t * width + c, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>);</div>
-<div class="line"><span class="lineno">   49</span>                <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">   50</span>            }</div>
-<div class="line"><span class="lineno">   51</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> scale = <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>((uint16_t)(p[0] | ((uint16_t)p[1] &lt;&lt; 8)));</div>
-<div class="line"><span class="lineno">   52</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; <a class="code hl_define" href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a>; ++j) {</div>
-<div class="line"><span class="lineno">   53</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> code = p[2 + j];</div>
-<div class="line"><span class="lineno">   54</span>                output[t * width + c + j] = (float)(code &lt; 128 ? code : code - 256) * scale;</div>
-<div class="line"><span class="lineno">   55</span>            }</div>
-<div class="line"><span class="lineno">   56</span>        }</div>
-<div class="line"><span class="lineno">   57</span>    }</div>
-<div class="line"><span class="lineno">   58</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   59</span>}</div>
+<div class="line"><span class="lineno">   45</span>            <span class="keywordflow">if</span> (type == <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d">CK_DT_Q5_K</a>) {</div>
+<div class="line"><span class="lineno">   46</span>                <a class="code hl_function" href="ckernel__engine_8h.html#a7d2cd9b31d6920a1311a658b14599dd9">dequant_q5_k_row</a>(p, output + t * width + c, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>);</div>
+<div class="line"><span class="lineno">   47</span>                <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">   48</span>            }</div>
+<div class="line"><span class="lineno">   49</span>            <span class="keywordflow">if</span> (type == <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a2a27336a01bd529878399bcad9ceb10a">CK_DT_Q4_K</a>) {</div>
+<div class="line"><span class="lineno">   50</span>                <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> block;</div>
+<div class="line"><span class="lineno">   51</span>                memcpy(&amp;block, p, <span class="keyword">sizeof</span>(block));</div>
+<div class="line"><span class="lineno">   52</span>                <a class="code hl_function" href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a>(&amp;block, output + t * width + c, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>);</div>
+<div class="line"><span class="lineno">   53</span>                <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">   54</span>            }</div>
+<div class="line"><span class="lineno">   55</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> scale = <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>((uint16_t)(p[0] | ((uint16_t)p[1] &lt;&lt; 8)));</div>
+<div class="line"><span class="lineno">   56</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; <a class="code hl_define" href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a>; ++j) {</div>
+<div class="line"><span class="lineno">   57</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> code = p[2 + j];</div>
+<div class="line"><span class="lineno">   58</span>                output[t * width + c + j] = (float)(code &lt; 128 ? code : code - 256) * scale;</div>
+<div class="line"><span class="lineno">   59</span>            }</div>
+<div class="line"><span class="lineno">   60</span>        }</div>
+<div class="line"><span class="lineno">   61</span>    }</div>
+<div class="line"><span class="lineno">   62</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   63</span>}</div>
+<div class="ttc" id="ackernel__dtype_8h_html_a2549fbebde03f39835ab71024c88210c"><div class="ttname"><a href="ckernel__dtype_8h.html#a2549fbebde03f39835ab71024c88210c">ck_dtype_block_size</a></div><div class="ttdeci">static size_t ck_dtype_block_size(CKDataType dt)</div><div class="ttdoc">Get the number of elements per quantization block.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00090">ckernel_dtype.h:90</a></div></div>
+<div class="ttc" id="ackernel__dtype_8h_html_a5c8c0745aaf531bc18faf5fbabe496e3"><div class="ttname"><a href="ckernel__dtype_8h.html#a5c8c0745aaf531bc18faf5fbabe496e3">ck_dtype_block_bytes</a></div><div class="ttdeci">static size_t ck_dtype_block_bytes(CKDataType dt)</div><div class="ttdoc">Get bytes per block for quantized types.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00114">ckernel_dtype.h:114</a></div></div>
+<div class="ttc" id="ackernel__dtype_8h_html_a9d2373b6c685cf9421a6fb638964aa65a2a27336a01bd529878399bcad9ceb10a"><div class="ttname"><a href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a2a27336a01bd529878399bcad9ceb10a">CK_DT_Q4_K</a></div><div class="ttdeci">@ CK_DT_Q4_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00041">ckernel_dtype.h:41</a></div></div>
+<div class="ttc" id="ackernel__dtype_8h_html_a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f"><div class="ttname"><a href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a></div><div class="ttdeci">@ CK_DT_Q8_0</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00043">ckernel_dtype.h:43</a></div></div>
+<div class="ttc" id="ackernel__dtype_8h_html_a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d"><div class="ttname"><a href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d">CK_DT_Q5_K</a></div><div class="ttdeci">@ CK_DT_Q5_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00047">ckernel_dtype.h:47</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a7d2cd9b31d6920a1311a658b14599dd9"><div class="ttname"><a href="ckernel__engine_8h.html#a7d2cd9b31d6920a1311a658b14599dd9">dequant_q5_k_row</a></div><div class="ttdeci">void dequant_q5_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00382">dequant_kernels.c:382</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_af2d02981687e405f123c38e442a53030"><div class="ttname"><a href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a></div><div class="ttdeci">void dequant_q4_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q4_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00372">dequant_kernels.c:372</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_a2cf3aaa4006ac78864e9e7d149d814e2"><div class="ttname"><a href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a></div><div class="ttdeci">static float ck_fp16_to_fp32_soft(ck_half h)</div><div class="ttdoc">Convert FP16 (ck_half) to FP32 — software implementation.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00325">ckernel_quant.h:325</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_af13e8b7fd92d0f48c1cfca7161552d4a"><div class="ttname"><a href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a></div><div class="ttdeci">#define QK8_0</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00102">ckernel_quant.h:102</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_afd2f43dcca46f268b2008cb200198e50"><div class="ttname"><a href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a></div><div class="ttdeci">#define QK_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00175">ckernel_quant.h:175</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html"><div class="ttname"><a href="structblock__q4__K.html">block_q4_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00178">ckernel_quant.h:178</a></div></div>
-<div class="ttc" id="astructblock__q8__0_html"><div class="ttname"><a href="structblock__q8__0.html">block_q8_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00104">ckernel_quant.h:104</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a115bba665e9d8c38fea5507a93c4749c"><div class="ttname"><a href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a></div><div class="ttdeci">const int32_t * ids</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00447">tokenizer.h:447</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00325">ck_fp16_to_fp32_soft()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00372">dequant_q4_k_row()</a>, <a class="el" href="head__backward__bf16_8c_source.html#l00016">extent()</a>, <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00175">QK_K</a>.</p>
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00041">CK_DT_Q4_K</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00047">CK_DT_Q5_K</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00114">ck_dtype_block_bytes()</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00090">ck_dtype_block_size()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00325">ck_fp16_to_fp32_soft()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00372">dequant_q4_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00382">dequant_q5_k_row()</a>, <a class="el" href="head__backward__bf16_8c_source.html#l00016">extent()</a>, <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00175">QK_K</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="packed__text__io__checked_8c_source.html#l00071">embedding_lookup_q4_k_checked_f32()</a>, and <a class="el" href="packed__text__io__checked_8c_source.html#l00062">embedding_lookup_q8_0_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__text__io__checked_8c_source.html#l00075">embedding_lookup_q4_k_checked_f32()</a>, <a class="el" href="packed__text__io__checked_8c_source.html#l00084">embedding_lookup_q5_k_checked_f32()</a>, and <a class="el" href="packed__text__io__checked_8c_source.html#l00066">embedding_lookup_q8_0_checked_f32()</a>.</p>
 
 </div>
 </div>
@@ -388,14 +398,78 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00071">71</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   75</span>{</div>
-<div class="line"><span class="lineno">   76</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a8cf89124cc411cc9e1838b20b3dfd9a9">embedding_lookup_packed_checked_f32</a>(<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, ids_elements, table, table_bytes, output,</div>
-<div class="line"><span class="lineno">   77</span>                                                output_elements, tokens, vocabulary, width, 1);</div>
-<div class="line"><span class="lineno">   78</span>}</div>
-<div class="ttc" id="apacked__text__io__checked_8c_html_a8cf89124cc411cc9e1838b20b3dfd9a9"><div class="ttname"><a href="#a8cf89124cc411cc9e1838b20b3dfd9a9">embedding_lookup_packed_checked_f32</a></div><div class="ttdeci">static int embedding_lookup_packed_checked_f32(const int32_t *ids, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width, int q4_k)</div><div class="ttdef"><b>Definition</b> <a href="packed__text__io__checked_8c_source.html#l00007">packed_text_io_checked.c:7</a></div></div>
+<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00075">75</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   79</span>{</div>
+<div class="line"><span class="lineno">   80</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#af6ef89a6f7582cbee49849eaee9a433f">embedding_lookup_packed_checked_f32</a>(<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, ids_elements, table, table_bytes, output,</div>
+<div class="line"><span class="lineno">   81</span>                                                output_elements, tokens, vocabulary, width, <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a2a27336a01bd529878399bcad9ceb10a">CK_DT_Q4_K</a>);</div>
+<div class="line"><span class="lineno">   82</span>}</div>
+<div class="ttc" id="apacked__text__io__checked_8c_html_af6ef89a6f7582cbee49849eaee9a433f"><div class="ttname"><a href="#af6ef89a6f7582cbee49849eaee9a433f">embedding_lookup_packed_checked_f32</a></div><div class="ttdeci">static int embedding_lookup_packed_checked_f32(const int32_t *ids, size_t ids_elements, const void *table, size_t table_bytes, float *output, size_t output_elements, size_t tokens, size_t vocabulary, size_t width, CKDataType type)</div><div class="ttdef"><b>Definition</b> <a href="packed__text__io__checked_8c_source.html#l00007">packed_text_io_checked.c:7</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__text__io__checked_8c_source.html#l00007">embedding_lookup_packed_checked_f32()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00041">CK_DT_Q4_K</a>, <a class="el" href="packed__text__io__checked_8c_source.html#l00007">embedding_lookup_packed_checked_f32()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
+
+</div>
+</div>
+<a id="a4b8cac1ca52bbf7afe2921cf61f2d645" name="a4b8cac1ca52bbf7afe2921cf61f2d645"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4b8cac1ca52bbf7afe2921cf61f2d645">&#9670;&#160;</a></span>embedding_lookup_q5_k_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int embedding_lookup_q5_k_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>ids_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>table_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>vocabulary</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00084">84</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   88</span>{</div>
+<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#af6ef89a6f7582cbee49849eaee9a433f">embedding_lookup_packed_checked_f32</a>(<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, ids_elements, table, table_bytes, output,</div>
+<div class="line"><span class="lineno">   90</span>                                                output_elements, tokens, vocabulary, width, <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d">CK_DT_Q5_K</a>);</div>
+<div class="line"><span class="lineno">   91</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00047">CK_DT_Q5_K</a>, <a class="el" href="packed__text__io__checked_8c_source.html#l00007">embedding_lookup_packed_checked_f32()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
 
 </div>
 </div>
@@ -453,13 +527,13 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00062">62</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   66</span>{</div>
-<div class="line"><span class="lineno">   67</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a8cf89124cc411cc9e1838b20b3dfd9a9">embedding_lookup_packed_checked_f32</a>(<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, ids_elements, table, table_bytes, output,</div>
-<div class="line"><span class="lineno">   68</span>                                                output_elements, tokens, vocabulary, width, 0);</div>
-<div class="line"><span class="lineno">   69</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00066">66</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   70</span>{</div>
+<div class="line"><span class="lineno">   71</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#af6ef89a6f7582cbee49849eaee9a433f">embedding_lookup_packed_checked_f32</a>(<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, ids_elements, table, table_bytes, output,</div>
+<div class="line"><span class="lineno">   72</span>                                                output_elements, tokens, vocabulary, width, <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>);</div>
+<div class="line"><span class="lineno">   73</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__text__io__checked_8c_source.html#l00007">embedding_lookup_packed_checked_f32()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="packed__text__io__checked_8c_source.html#l00007">embedding_lookup_packed_checked_f32()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
 
 </div>
 </div>
@@ -502,17 +576,17 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00080">80</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   82</span>{</div>
-<div class="line"><span class="lineno">   83</span>    <span class="keywordflow">if</span> (!elements || input_elements &lt; elements || output_elements &lt; elements ||</div>
-<div class="line"><span class="lineno">   84</span>        !isfinite(cap) || cap &lt;= 0.0f) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   85</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, elements) ||</div>
-<div class="line"><span class="lineno">   86</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(input, elements, output, elements)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   87</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input, elements)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   88</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">   89</span>        output[i] = (<span class="keywordtype">float</span>)((double)cap * tanh((<span class="keywordtype">double</span>)input[i] / (<span class="keywordtype">double</span>)cap));</div>
-<div class="line"><span class="lineno">   90</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   91</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__text__io__checked_8c_source.html#l00093">93</a> of file <a class="el" href="packed__text__io__checked_8c_source.html">packed_text_io_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   95</span>{</div>
+<div class="line"><span class="lineno">   96</span>    <span class="keywordflow">if</span> (!elements || input_elements &lt; elements || output_elements &lt; elements ||</div>
+<div class="line"><span class="lineno">   97</span>        !isfinite(cap) || cap &lt;= 0.0f) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">   98</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, elements) ||</div>
+<div class="line"><span class="lineno">   99</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(input, elements, output, elements)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input, elements)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  101</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  102</span>        output[i] = (<span class="keywordtype">float</span>)((double)cap * tanh((<span class="keywordtype">double</span>)input[i] / (<span class="keywordtype">double</span>)cap));</div>
+<div class="line"><span class="lineno">  103</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  104</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, and <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>.</p>
 

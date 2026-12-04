@@ -52,5 +52,6 @@ var searchData=
   ['numa_49',['numa',['../structSystemTopology.html#a614df36f023f6261b3819210d15a5fe7',1,'SystemTopology']]],
   ['numanode_50',['NUMANode',['../structNUMANode.html',1,'']]],
   ['numatopology_51',['NUMATopology',['../structNUMATopology.html',1,'']]],
-  ['nvfp4_5fprojection_5fdot_52',['nvfp4_projection_dot',['../linear__rows__nvfp4__checked_8c.html#ae2b5e77200fe95577c1d310c6a0222e1',1,'linear_rows_nvfp4_checked.c']]]
+  ['nvfp4_5fexpert_5fmatvec_52',['nvfp4_expert_matvec',['../routed__softcapped__experts__checked_8c.html#a9f3cfe9e029cec70ed3172e63aaea76c',1,'routed_softcapped_experts_checked.c']]],
+  ['nvfp4_5fprojection_5fdot_53',['nvfp4_projection_dot',['../linear__rows__nvfp4__checked_8c.html#ae2b5e77200fe95577c1d310c6a0222e1',1,'linear_rows_nvfp4_checked.c']]]
 ];

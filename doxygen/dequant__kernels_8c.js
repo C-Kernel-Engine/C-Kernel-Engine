@@ -10,6 +10,7 @@ var dequant__kernels_8c =
     [ "dequant_q5_0_row", "dequant__kernels_8c.html#a4b1482bd60f21521ba08b497c5289770", null ],
     [ "dequant_q5_1_block", "dequant__kernels_8c.html#aa93fe3ed692c10046d000b65ed2076c0", null ],
     [ "dequant_q5_1_row", "dequant__kernels_8c.html#ac7a7fbd5c66b4bf7a1e5ce34033b0559", null ],
+    [ "dequant_q5_k_row", "dequant__kernels_8c.html#a7d2cd9b31d6920a1311a658b14599dd9", null ],
     [ "dequant_q6_k_block", "dequant__kernels_8c.html#a5f456737b8276015b96f99a03daf11ad", null ],
     [ "dequant_q6_k_row", "dequant__kernels_8c.html#addb481c891fc0db58976bf3d363235a6", null ],
     [ "dequant_q8_0_block", "dequant__kernels_8c.html#a4c08befff31f14a89c7355377e4c4ad5", null ],

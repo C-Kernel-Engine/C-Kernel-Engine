@@ -1,10 +1,10 @@
 var searchData=
 [
   ['q_0',['q',['../structCKLayerOffsets.html#a599bdd7039ffc353f5302c9c6fa287b4',1,'CKLayerOffsets::q'],['../structCKLayerForwardParams.html#a6d0ecfad1a74e3fe0583785851741e71',1,'CKLayerForwardParams::q'],['../structCKLayerBackwardParams.html#aab3a0f3828a687d937a07f74131b2a3f',1,'CKLayerBackwardParams::q'],['../structCKLayerForwardParamsQ4K.html#a63efa0f23630574508730fb141c113e9',1,'CKLayerForwardParamsQ4K::q'],['../structQWEN2__0__5B__DECODELayerOffsets.html#a1740d677a1cb121cb0f7b9a48a69662e',1,'QWEN2_0_5B_DECODELayerOffsets::q']]],
-  ['q4_5fgrouped_1',['q4_grouped',['../routed__softcapped__experts__checked_8c.html#a6a5e7dbccefdf9510496dd97e41ac5ef',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fgrouped_5fpairs_2',['q4_grouped_pairs',['../routed__softcapped__experts__checked_8c.html#a790796075bcdbe5496fe300109a63e5f',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fhidden_3',['q4_hidden',['../routed__softcapped__experts__checked_8c.html#a69daa9a9c8e37d3f4125e6bee67141f9',1,'routed_softcapped_experts_checked.c']]],
-  ['q4_5fhidden_5fand_5fdown_4',['q4_hidden_and_down',['../routed__softcapped__experts__checked_8c.html#a78bef41d8a383bd87e23e1d12e0c0ee1',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fgrouped_1',['q4_grouped',['../routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fgrouped_5fpairs_2',['q4_grouped_pairs',['../routed__softcapped__experts__checked_8c.html#a99d982e2c0e8403d449044d847f0c6c2',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fhidden_3',['q4_hidden',['../routed__softcapped__experts__checked_8c.html#a97da9809a2c92ee4a21bf62b6ba962c4',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fhidden_5fand_5fdown_4',['q4_hidden_and_down',['../routed__softcapped__experts__checked_8c.html#aa4bd1aacc14f92e93b905ac96196d369',1,'routed_softcapped_experts_checked.c']]],
   ['q4_5fk_5fpacked_5fmeta_5fblock_5fsize_5',['q4_k_packed_meta_block_size',['../gemm__kernels__q4k__q8k__vnni_8c.html#a473788e76eea50794416b5c035152f2d',1,'gemm_kernels_q4k_q8k_vnni.c']]],
   ['q4_5fk_5fpacked_5fmeta_5fx16_5fblock_5fsize_6',['q4_k_packed_meta_x16_block_size',['../gemm__kernels__q4k__q8k__vnni_8c.html#a0a182d60f8c59b4cf16eac2047fa822a',1,'gemm_kernels_q4k_q8k_vnni.c']]],
   ['q4_5fk_5fpacked_5fmeta_5fx8_5fblock_5fsize_7',['q4_k_packed_meta_x8_block_size',['../axpy__kernels_8c.html#a699f6dd54c706d77667704edecb7a8a4',1,'q4_k_packed_meta_x8_block_size(void):&#160;gemm_kernels_q4k_q8k_vnni.c'],['../gemm__kernels__q4k__q8k__vnni_8c.html#a699f6dd54c706d77667704edecb7a8a4',1,'q4_k_packed_meta_x8_block_size(void):&#160;gemm_kernels_q4k_q8k_vnni.c']]],
@@ -12,7 +12,7 @@ var searchData=
   ['q4_5fk_5fpacked_5fu8_5fx16_5fblock_5fsize_9',['q4_k_packed_u8_x16_block_size',['../gemm__kernels__q4k__q8k__vnni_8c.html#a8c7767137cea965691066a5a0857caf7',1,'gemm_kernels_q4k_q8k_vnni.c']]],
   ['q4_5fk_5fpacked_5fvnni_5fx16_5fblock_5fsize_10',['q4_k_packed_vnni_x16_block_size',['../gemm__kernels__q4k__q8k__vnni_8c.html#a13aff0d6552d99807bdf6f87d32bb464',1,'gemm_kernels_q4k_q8k_vnni.c']]],
   ['q4_5fk_5fpacked_5fvnni_5fx8_5fblock_5fsize_11',['q4_k_packed_vnni_x8_block_size',['../axpy__kernels_8c.html#a9bd27a2c248acdc0af13baacd804ebed',1,'q4_k_packed_vnni_x8_block_size(void):&#160;gemm_kernels_q4k_q8k_vnni.c'],['../gemm__kernels__q4k__q8k__vnni_8c.html#a9bd27a2c248acdc0af13baacd804ebed',1,'q4_k_packed_vnni_x8_block_size(void):&#160;gemm_kernels_q4k_q8k_vnni.c']]],
-  ['q4_5fpair_5fjobs_12',['q4_pair_jobs',['../routed__softcapped__experts__checked_8c.html#a151036fe73a34ca5eec3f6d579d7fd51',1,'routed_softcapped_experts_checked.c']]],
+  ['q4_5fpair_5fjobs_12',['q4_pair_jobs',['../routed__softcapped__experts__checked_8c.html#a4bbd341660b35d284dd7472a6766084f',1,'routed_softcapped_experts_checked.c']]],
   ['q5_5fk_5fquant_5fvalue_13',['q5_k_quant_value',['../gemm__kernels__q5__k_8c.html#a3b4cb4ffeda004b789c591599faffb5d',1,'gemm_kernels_q5_k.c']]],
   ['q_5fnorm_5fforward_14',['q_norm_forward',['../ckernel__engine_8h.html#aa2928cdac0b208401493b0b4ba405785',1,'q_norm_forward(float *q, const float *q_gamma, int num_heads, int num_tokens, int head_dim, float eps):&#160;qk_norm_kernels.c'],['../qk__norm__kernels_8c.html#aa2928cdac0b208401493b0b4ba405785',1,'q_norm_forward(float *q, const float *q_gamma, int num_heads, int num_tokens, int head_dim, float eps):&#160;qk_norm_kernels.c']]],
   ['q_5frope_15',['q_rope',['../structCKLayerOffsets.html#ab14ce44efa1d300b3dd913e03dfb7aca',1,'CKLayerOffsets']]],

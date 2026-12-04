@@ -1,5 +1,15 @@
 var NAVTREEINDEX18 =
 {
+"globals_z.html":[2,1,0,25],
+"gqa__relative__sink__bf16__checked_8c.html":[2,0,1,1,110],
+"gqa__relative__sink__bf16__checked_8c.html#a33d8cf56680563c348d1f56a66b11e68":[2,0,1,1,110,3],
+"gqa__relative__sink__bf16__checked_8c.html#ac063bd6d14f2d44d8e43404cd3408bac":[2,0,1,1,110,1],
+"gqa__relative__sink__bf16__checked_8c.html#ad71ef46851653adf414432d0d77168c8":[2,0,1,1,110,4],
+"gqa__relative__sink__bf16__checked_8c.html#ad93f8223577b455f83efd298573c04af":[2,0,1,1,110,0],
+"gqa__relative__sink__bf16__checked_8c.html#aff00d62a2a10cf15db8edd77d126c252":[2,0,1,1,110,2],
+"gqa__relative__sink__bf16__checked_8c_source.html":[2,0,1,1,110],
+"gqa__relative__sink__checked_8c.html":[2,0,1,1,111],
+"gqa__relative__sink__checked_8c.html#a1854222c833a7e4182aaaab792523597":[2,0,1,1,111,6],
 "gqa__relative__sink__checked_8c.html#a21b1542e28fa8d6020d18dcae1037d5b":[2,0,1,1,111,1],
 "gqa__relative__sink__checked_8c.html#a74e32616606bcaeb49e23bdb63943de2":[2,0,1,1,111,5],
 "gqa__relative__sink__checked_8c.html#a7a12f4c3362ccc27a7f5e68b86c25cec":[2,0,1,1,111,0],
@@ -239,15 +249,5 @@ var NAVTREEINDEX18 =
 "linear__rows__bf16__checked_8c.html#af311e64dbc818b2c91892b45b67811e0":[2,0,1,1,133,12],
 "linear__rows__bf16__checked_8c_source.html":[2,0,1,1,133],
 "linear__rows__bf16__interleaved64__checked_8c.html":[2,0,1,1,134],
-"linear__rows__bf16__interleaved64__checked_8c.html#a78df73c6b24df1165dea5b09d8cfa403":[2,0,1,1,134,2],
-"linear__rows__bf16__interleaved64__checked_8c.html#ac4520371bcccb4313e87237c28e9b491":[2,0,1,1,134,0],
-"linear__rows__bf16__interleaved64__checked_8c.html#af311e64dbc818b2c91892b45b67811e0":[2,0,1,1,134,1],
-"linear__rows__bf16__interleaved64__checked_8c_source.html":[2,0,1,1,134],
-"linear__rows__bias__bf16__avx2__panel__checked_8c.html":[2,0,1,1,135],
-"linear__rows__bias__bf16__avx2__panel__checked_8c.html#a4abade98a096448cb1f159bb07497b4d":[2,0,1,1,135,0],
-"linear__rows__bias__bf16__avx2__panel__checked_8c_source.html":[2,0,1,1,135],
-"linear__rows__checked_8c.html":[2,0,1,1,136],
-"linear__rows__checked_8c.html#a43a2bce256149887d9ed75bace12e37b":[2,0,1,1,136,2],
-"linear__rows__checked_8c.html#a469b317a12f3fcd24df8ecc6ef2784b7":[2,0,1,1,136,1],
-"linear__rows__checked_8c.html#ae7816c3478a9999aad8dddcdce467cc7":[2,0,1,1,136,0]
+"linear__rows__bf16__interleaved64__checked_8c.html#a78df73c6b24df1165dea5b09d8cfa403":[2,0,1,1,134,2]
 };

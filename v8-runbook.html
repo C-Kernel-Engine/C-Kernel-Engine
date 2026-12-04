@@ -1478,6 +1478,7 @@ make v8-training-python-authoring-smoke
         <strong>RWKV-7 inference groundwork is not executable-model certification.</strong>
         The candidate <code>rwkv7.json</code> circuit and FP32 maps describe operation
         interfaces; primitive oracle tests do not prove a generated full-model trajectory.
+        ChannelMix retains BF16 key and value matrices from BF16 checkpoints and uses FP32 for FP32 sources. Both matrices must agree across layers for a global decode provider. Run <code>make test-v8-rwkv7-lowering</code> to check import, provider selection, and serial versus parallel row arithmetic.
         The converter and generated runtime now support the native
         <code>rwkv_world_trie</code> tokenizer: ByteLevel vocabulary pieces are loaded into the
         existing <code>CKTrie</code> and encoded with greedy longest-match (no BOS, no

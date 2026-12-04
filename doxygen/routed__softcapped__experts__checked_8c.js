@@ -3,13 +3,15 @@ var routed__softcapped__experts__checked_8c =
     [ "EXPERT_ARGS", "routed__softcapped__experts__checked_8c.html#a59eab840c1cdb74e043b389ed218cf76", null ],
     [ "IQ4_NL_BLOCK_BYTES", "routed__softcapped__experts__checked_8c.html#a275f2d8ed6d608c33fea912e0abab5aa", null ],
     [ "ROUTED_EXPERT_ARGS", "routed__softcapped__experts__checked_8c.html#a0bd719ef28d932a7e818c7c599908d49", null ],
-    [ "ROUTED_EXPERT_FORWARD", "routed__softcapped__experts__checked_8c.html#a9424aefff9759501052ea92bb8ee5bf4", null ],
+    [ "ROUTED_EXPERT_FORWARD", "routed__softcapped__experts__checked_8c.html#a446c7af36b93aac71bac4cdacb70b241", null ],
     [ "expert_storage", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96", [
       [ "EXPERT_F32", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96ad13cb5eca70fb9919ec3139400301f6c", null ],
       [ "EXPERT_Q8_0", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a5eaa96d48c93163bc2846c2ea6d4b4c3", null ],
       [ "EXPERT_IQ4_NL", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96aa67db061b8ec54a4d8bf3d3530101ab0", null ],
       [ "EXPERT_Q4_K", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96afe99e3e0549db960c778960dbfa4be0a", null ],
-      [ "EXPERT_Q5_0", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a9c5abe8a641d217706c4f50c46b604de", null ]
+      [ "EXPERT_Q5_0", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a9c5abe8a641d217706c4f50c46b604de", null ],
+      [ "EXPERT_IQ2_XS", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a0f34a0eb8efb6a161b438ae731078852", null ],
+      [ "EXPERT_NVFP4", "routed__softcapped__experts__checked_8c.html#a9215a77bd991b11391d98d0379a07c96a95ea02c5de068d55fff3238afe727d8d", null ]
     ] ],
     [ "collect_expert_pair_jobs", "routed__softcapped__experts__checked_8c.html#aecd4919cf46b001ab8fba79e3c4fbbe5", null ],
     [ "combine_expert", "routed__softcapped__experts__checked_8c.html#aebd45de7bc5d639ce6524c56aa71b1e3", null ],
@@ -20,7 +22,9 @@ var routed__softcapped__experts__checked_8c =
     [ "gemv_q5_0_q8_0_checked_cpu", "routed__softcapped__experts__checked_8c.html#a7dee8574270f3f50208dfed58422278d", null ],
     [ "gemv_q5_0_q8_0_pair_checked_cpu", "routed__softcapped__experts__checked_8c.html#a1d417d874edfb7de2cf0fc8b4442dfee", null ],
     [ "hidden_workspace", "routed__softcapped__experts__checked_8c.html#a6c87d8ca90c32d72b8b681d4374a90db", null ],
+    [ "iq2_xs_expert_matvec", "routed__softcapped__experts__checked_8c.html#a4b7df611fd42363dae265f0f51dc5ad1", null ],
     [ "mix_grouped_rows", "routed__softcapped__experts__checked_8c.html#adf07cf5b49b5ba1537b493ad3040c941", null ],
+    [ "nvfp4_expert_matvec", "routed__softcapped__experts__checked_8c.html#a9f3cfe9e029cec70ed3172e63aaea76c", null ],
     [ "order_slots", "routed__softcapped__experts__checked_8c.html#a7574aa1207792345ea8d241703e85fa4", null ],
     [ "pack_grouped_rows", "routed__softcapped__experts__checked_8c.html#a1472a4ef0ebd8f3311b64b9553fdbb47", null ],
     [ "pack_hidden", "routed__softcapped__experts__checked_8c.html#a265e9ea02a61b6e132b9a30652ae737d", null ],
@@ -34,8 +38,9 @@ var routed__softcapped__experts__checked_8c =
     [ "project_routes", "routed__softcapped__experts__checked_8c.html#ad1b9d8835e377d7cc3e1241a76c25aac", null ],
     [ "project_rows", "routed__softcapped__experts__checked_8c.html#aa52ec7035d71f3bd85608915aa1984aa", null ],
     [ "region", "routed__softcapped__experts__checked_8c.html#a0596a7029552c6390c8ec30dbba5d296", null ],
-    [ "routed_softcapped_experts", "routed__softcapped__experts__checked_8c.html#ab37471725edbc05a381db1b0344e43d4", null ],
+    [ "routed_softcapped_experts", "routed__softcapped__experts__checked_8c.html#a2ad692a23bdb94af3001498fbf305ab2", null ],
     [ "routed_softcapped_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#a37bc165b431bb8b431fc6801ea12543f", null ],
+    [ "routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled", "routed__softcapped__experts__checked_8c.html#ae439f018f46bc46b84923a0ab4b5fd9a", null ],
     [ "routed_softcapped_experts_checked_iq4_nl", "routed__softcapped__experts__checked_8c.html#a2b3f18d5770356ecbf1e8cb08691377b", null ],
     [ "routed_softcapped_experts_checked_q4_k_q5_0", "routed__softcapped__experts__checked_8c.html#a5aba59535fd2de2ff99d3d738a0ce522", null ],
     [ "routed_softcapped_experts_checked_q4_k_q5_0_grouped", "routed__softcapped__experts__checked_8c.html#a2a04c871b5f2fae9a4c344e5d698a96c", null ],
@@ -54,9 +59,9 @@ var routed__softcapped__experts__checked_8c =
     [ "routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ", "routed__softcapped__experts__checked_8c.html#afd7f2a2a53f9f485a1c4d64d0ae26be1", null ],
     [ "routed_swiglu_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#ab9b9ec0e20413f4b9df89010b733fc07", null ],
     [ "iq4_nl_values", "routed__softcapped__experts__checked_8c.html#a341acfacf16dbf3ebd58b3b00076ca71", null ],
-    [ "q4_grouped", "routed__softcapped__experts__checked_8c.html#a6a5e7dbccefdf9510496dd97e41ac5ef", null ],
-    [ "q4_grouped_pairs", "routed__softcapped__experts__checked_8c.html#a790796075bcdbe5496fe300109a63e5f", null ],
-    [ "q4_hidden", "routed__softcapped__experts__checked_8c.html#a69daa9a9c8e37d3f4125e6bee67141f9", null ],
-    [ "q4_hidden_and_down", "routed__softcapped__experts__checked_8c.html#a78bef41d8a383bd87e23e1d12e0c0ee1", null ],
-    [ "q4_pair_jobs", "routed__softcapped__experts__checked_8c.html#a151036fe73a34ca5eec3f6d579d7fd51", null ]
+    [ "q4_grouped", "routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5", null ],
+    [ "q4_grouped_pairs", "routed__softcapped__experts__checked_8c.html#a99d982e2c0e8403d449044d847f0c6c2", null ],
+    [ "q4_hidden", "routed__softcapped__experts__checked_8c.html#a97da9809a2c92ee4a21bf62b6ba962c4", null ],
+    [ "q4_hidden_and_down", "routed__softcapped__experts__checked_8c.html#aa4bd1aacc14f92e93b905ac96196d369", null ],
+    [ "q4_pair_jobs", "routed__softcapped__experts__checked_8c.html#a4bbd341660b35d284dd7472a6766084f", null ]
 ];

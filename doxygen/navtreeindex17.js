@@ -1,5 +1,15 @@
 var NAVTREEINDEX17 =
 {
+"gemm__kernels__q8__0_8c.html#adf8ea140a408f51698d95718f1d8db49":[2,0,1,1,103,21],
+"gemm__kernels__q8__0_8c.html#aea5f7a52ed3f21e0c6795766cfb28751":[2,0,1,1,103,23],
+"gemm__kernels__q8__0_8c.html#aeb957672a1aa94abab5a5aac111742d3":[2,0,1,1,103,9],
+"gemm__kernels__q8__0_8c.html#af81f5e920a8025d1f3034b56b43f42dc":[2,0,1,1,103,12],
+"gemm__kernels__q8__0_8c.html#af900f8a5b4172fadbb2342b63276e7c3":[2,0,1,1,103,3],
+"gemm__kernels__q8__0_8c.html#afe30f2146f25d6c0fbfe932d6d68ba46":[2,0,1,1,103,11],
+"gemm__kernels__q8__0_8c.html#aff97d7ac8b3cd0813a79aad642bc1263":[2,0,1,1,103,18],
+"gemm__kernels__q8__0_8c_source.html":[2,0,1,1,103],
+"gemm__kernels__q8__0__q8__0__contract_8c.html":[2,0,1,1,104],
+"gemm__kernels__q8__0__q8__0__contract_8c.html#a02d2a45b409249b9710e6d80b588098b":[2,0,1,1,104,27],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#a0a8eeb713239db691e41d4bc2f683ac0":[2,0,1,1,104,4],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#a10f11904f14e65e361ef3cd6ab4ee72b":[2,0,1,1,104,6],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#a249c3bb206176cb61f361ea6d322b30d":[2,0,1,1,104,29],
@@ -239,15 +249,5 @@ var NAVTREEINDEX17 =
 "globals_vars_u.html":[2,1,2,16],
 "globals_vars_v.html":[2,1,2,17],
 "globals_w.html":[2,1,0,23],
-"globals_y.html":[2,1,0,24],
-"globals_z.html":[2,1,0,25],
-"gqa__relative__sink__bf16__checked_8c.html":[2,0,1,1,110],
-"gqa__relative__sink__bf16__checked_8c.html#a33d8cf56680563c348d1f56a66b11e68":[2,0,1,1,110,3],
-"gqa__relative__sink__bf16__checked_8c.html#ac063bd6d14f2d44d8e43404cd3408bac":[2,0,1,1,110,1],
-"gqa__relative__sink__bf16__checked_8c.html#ad71ef46851653adf414432d0d77168c8":[2,0,1,1,110,4],
-"gqa__relative__sink__bf16__checked_8c.html#ad93f8223577b455f83efd298573c04af":[2,0,1,1,110,0],
-"gqa__relative__sink__bf16__checked_8c.html#aff00d62a2a10cf15db8edd77d126c252":[2,0,1,1,110,2],
-"gqa__relative__sink__bf16__checked_8c_source.html":[2,0,1,1,110],
-"gqa__relative__sink__checked_8c.html":[2,0,1,1,111],
-"gqa__relative__sink__checked_8c.html#a1854222c833a7e4182aaaab792523597":[2,0,1,1,111,6]
+"globals_y.html":[2,1,0,24]
 };
