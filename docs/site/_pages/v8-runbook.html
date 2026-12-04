@@ -724,6 +724,8 @@ OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 CK_NUM_THREADS=4 \
     python -m pytest -q -s tests/test_v8_reki_conditioned_schedule.py -k connected</code></pre>
 <p>Set <code>CK_REKI_VISION_BUNDLE</code>, <code>CK_REKI_POSITIONED_BUNDLE</code>, <code>CK_REKI_LIBERO_CHECKPOINT</code>, <code>CK_REKI_LIBERO_RECORDING</code>, and <code>CK_REKI_REFERENCE</code> to their pinned locations. The tested CPU lane uses MKL and SLEEF. The fixture supplies camera preprocessing, token and position IDs, action rotary tables, normalized state, and initial noise. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/reki-libero-connected-20261203.json">Measured replay</a></p>
 
+<p>The connected case also launches a separate C executable. It loads the three generated components, runs both cameras and the text decoder, transfers the features as BF16, and reproduces all ten action stages byte for byte. Its standalone MKL 2024.2.0 and SLEEF 3.7.0 run also produced the same bytes.</p>
+
 <h2 id="demo-readiness-nightly">Overnight Demo Readiness</h2>
 
 <div class="card card-blue">
