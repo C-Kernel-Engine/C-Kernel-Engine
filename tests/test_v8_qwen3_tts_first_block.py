@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 sys.path.insert(0, str(ROOT / "version/v8/tts"))
 import build_ir_v8
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from build_qwen3_tts_first_block_circuit import build_circuit, OUTPUT
 
 FIXTURE = ROOT / "tests/fixtures/tts/qwen3_tts_0b6_customvoice"
@@ -129,7 +130,7 @@ def vector(arena, activations, name, shape):
 
 class Qwen3TTSFirstBlockTest(unittest.TestCase):
     def test_circuit_freshness_and_fail_closed_dimensions(self):
-        self.assertEqual(OUTPUT.read_text(), json.dumps(build_circuit(), indent=2) + "\n")
+        verify_snapshot(build_circuit(), "qwen3_tts_first_block_bounded")
         with self.assertRaises(ValueError):
             build_circuit(0)
         with self.assertRaises(ValueError):

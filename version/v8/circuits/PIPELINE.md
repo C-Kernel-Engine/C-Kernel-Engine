@@ -46,8 +46,10 @@ circuit inventories read the canonical declarations. Track the builder and its
 regeneration and execution tests. Preserve published references and supported
 loader inputs at their documented paths until their consumers have migrated.
 
-The Qwen3-TTS generated talker continuation, second generated frame, and
-runtime second frame builders follow this convention. To export and verify one:
+See the [family inspection table](README.md) for stored declarations, pinned
+exports, and parameterized builders. List the named circuits with
+`python3 version/v8/scripts/export_diagnostic_circuit_v8.py --list`.
+To export and verify a Qwen3-TTS runtime frame directly:
 
 ```sh
 python3 version/v8/tts/build_qwen3_tts_runtime_second_frame_circuit.py

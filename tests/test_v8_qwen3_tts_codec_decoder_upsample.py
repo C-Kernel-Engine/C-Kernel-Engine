@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_attention import synthetic_weights
@@ -39,8 +40,7 @@ FUNCTION = "audio_conv_transpose1d_dense_crop_right_channel_major_f32_checked"
 class Qwen3TTSCodecDecoderUpsampleTest(unittest.TestCase):
     def test_circuit_and_fixture_integrity(self):
         graph = build_circuit()
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_decoder_upsample_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_decoder_upsample_bounded")
         op = graph["block_types"]["codec_semantic"]["body"]["ops"][-1]
         self.assertEqual(op["id"], "decoder_upsample_output")
         self.assertEqual(op["graph_slots"]["inputs"]["input"],

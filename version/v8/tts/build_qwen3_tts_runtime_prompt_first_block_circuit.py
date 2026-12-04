@@ -7,8 +7,6 @@ ordinary providers. This is a connected prefill prefix, not full speech.
 
 from __future__ import annotations
 
-import argparse
-import json
 from pathlib import Path
 
 if __package__:
@@ -21,7 +19,7 @@ else:
     )
 
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_runtime_prompt_first_block_bounded.json"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_runtime_prompt_first_block_bounded_generated.json"
 
 
 from version.v8.scripts.checked_circuit_authoring_v8 import (
@@ -130,17 +128,12 @@ def build_circuit(*, context_capacity: int = 7) -> dict:
     return graph
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("runtime prompt circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+def main():
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == "__main__":

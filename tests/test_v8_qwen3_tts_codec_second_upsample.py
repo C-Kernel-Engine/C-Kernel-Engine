@@ -10,6 +10,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_attention import synthetic_weights
@@ -30,9 +31,8 @@ BIAS = "codec.decoder.upsample.1.0.conv.bias"
 
 class Qwen3TTSCodecSecondUpsampleTest(unittest.TestCase):
     def test_authored_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_second_upsample_bounded.json"
         graph = build_circuit()
-        self.assertEqual(json.loads(path.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_second_upsample_bounded")
         op = graph["block_types"]["codec_semantic"]["body"]["ops"][-1]
         self.assertEqual(op["id"], "second_upsample")
         self.assertEqual(op["graph_slots"]["inputs"]["input"], "convnext_output")

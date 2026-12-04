@@ -4,15 +4,13 @@ This remains a head prefix: field decoding and decision scores are not included.
 """
 from __future__ import annotations
 
-import argparse
 from copy import deepcopy
-import json
 from pathlib import Path
 
 from build_clef_flash_evidence_complete_circuit import build_circuit as build_evidence
 
 ROOT = Path(__file__).resolve().parents[3]
-OUTPUT = ROOT / 'version/v8/circuits/clef_flash_option_summary_bounded.json'
+OUTPUT = ROOT / "version/v8/circuits/generated/clef_flash_option_summary_bounded_generated.json"
 
 
 def summary_operation(groups, options, width):
@@ -63,15 +61,11 @@ def build_circuit(*, tokens=6, questions=2, options=3, channels=4096,
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    generated = json.dumps(build_circuit(), indent=2) + '\n'
-    if args.check:
-        if OUTPUT.read_text() != generated:
-            raise SystemExit('Clef option-summary circuit differs from canonical authoring')
-    else:
-        OUTPUT.write_text(generated)
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == '__main__':

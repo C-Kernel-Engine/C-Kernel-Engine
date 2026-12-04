@@ -12,6 +12,54 @@ Do not confuse circuits with the buffer templates used inside
 `version/v8/scripts/build_ir_v8.py`. Those are memory layout templates.
 These files describe compute graphs.
 
+## Inspect a circuit from the repository root
+
+Run these commands in a shell with the checkout's Python environment. The command
+prints the path to inspect. A named declaration points to its tracked JSON. A
+named diagnostic runs its builder, checks the original SHA-256, and writes
+`version/v8/circuits/generated/<name>_generated.json`. No weights or inference
+are needed for the examples below.
+
+```sh
+circuit() { python3 version/v8/scripts/export_diagnostic_circuit_v8.py "$@"; }
+circuit --list
+circuit --list-builders
+less "$(circuit --name glm4)"
+less "$(circuit --name qwen3_tts_codec_waveform_bounded)"
+```
+
+| Family or workflow | What to inspect | Arguments to `circuit` |
+|---|---|---|
+| GLM, Kimi-VL, Muse, Llama, Instella, Laguna, RWKV, Nemotron-H | Stored declarations. Kimi-VL's file here describes the decoder. | `--name glm4`, `--name kimi_vl`, `--name muse_glimmer_text`, `--name llama`, `--name instella_moe`, `--name laguna`, `--name rwkv7`, `--name nemotron_h` |
+| Qwen and Gemma | Text, vision and composite entries have separate names in the listing. | `--name qwen35`, `--name qwen3_vl_vision`, `--name gemma4_vision`, `--name gemma4_speculative_pair` |
+| Cohere | Compass composes text and vision; Transcribe has its own declaration. | `--name cohere_compass`, `--name cohere_transcribe` |
+| Audio and vision frontends | Shared audio transformer, Parakeet, Whisper and SigLIP declarations | `--name audio_transformer_encoder`, `--name parakeet_tdt`, `--name whisper_audio_frontend`, `--name siglip_vit` |
+| Kokoro | Published phoneme encoder, fixed waveform and runtime-length waveform references | `--name kokoro_phoneme_encoder_bounded`, `--name kokoro_waveform_bounded`, `--name kokoro_runtime_waveform_bounded` |
+| Qwen3-TTS | Stored text projection example; generated talker, predictor and codec stages | `--name qwen3_tts_text_projection_bounded`, `--name qwen3_tts_codec_waveform_bounded` |
+| Fish Audio Drama 3 | Generated code-to-feedback graph | `--builder tts.build_drama3_feedback_circuit:build_circuit` |
+| LingBot | Action router for nine rows | `--builder scripts.build_lingbot_action_router_v8:build_circuit --kwargs '{"rows":9}'` |
+| Ming3-TTS | Stored spectrum-to-waveform example; generated aggregator, diffusion and decoder stages | `--name ming3_tts_waveform_from_spectrum_bounded`, `--name ming3_audio_decoder_fp32_bounded` |
+| Clef Flash | Stored complete bounded head; generated evidence-routing and option-summary stages | `--name clef_flash_complete_head_bounded`, `--name clef_flash_option_summary_bounded` |
+| Inkling 2 Mini | First decoder block at its default geometry | `--builder scripts.build_inkling2_decoder_block_v8:first_decoder_block` |
+| Unlimited OCR | CLIP encoder stage | `--builder scripts.unlimited_ocr_clip_v8:unlimited_ocr_clip_circuit` |
+| Granite Docling | Fine connector route | `--builder scripts.granite_docling_connector_v8:granite_docling_connector_circuit --kwargs '{"route":"fine"}'` |
+| Cosmos | Camera observation stage for one frame | `--builder scripts.build_cosmos_camera_observation_v8:build_circuit --kwargs '{"frames":1,"height":16,"width":16}'` |
+| SmolVLA and Microduck | Action ingress and velocity policy, respectively | `--builder scripts.build_smolvla_action_ingress_v8:build_circuit`, `--builder scripts.build_microduck_velstand_v8:build_circuit` |
+| Nemotron ASR | RNNT joint for two rows | `--builder scripts.build_nemotron_asr_rnnt_joint:build_circuit --kwargs '{"rows":2}'` |
+
+`--list` enumerates top-level declarations and pinned diagnostic recipes with
+their source paths. `--list-builders` reuses the ownership auditor to list modules named
+`build_*.py` with a top-level `build_circuit` in the three authoring areas. Builders
+with other function names, such as the OCR stages above, can also be called explicitly.
+For parameterized builders, pass a local
+`scripts`, `decision` or `tts` module and function with `--builder`.
+It accepts a graph or a tuple beginning with a graph. These previews go under
+`generated/previews/`; rerunning a builder with the same graph name replaces
+that preview. To review a change, save the first export and diff it against the
+second. Examine operation order, input/output slots, weight references, runtime
+lengths and state ownership. Compiling, executing, and comparing to an
+independent reference are separate checks.
+
 ## Why this exists
 
 1) We need an explicit op order for each model family (Qwen2, LLaMA, Mistral).
@@ -38,7 +86,7 @@ These files describe compute graphs.
 
 ## What a circuit does not do
 
-- It does not define backward pass (derived automatically from forward sequence).
+- A trainable graph needs supported backward providers and a training lowering. An inference circuit alone does not establish that coverage.
 - It does not store weights or offsets (that is `weights_manifest.json`).
 - It does not name concrete kernels for numerical contracts. The kernel-map
   resolver must find exactly one compatible implementation.

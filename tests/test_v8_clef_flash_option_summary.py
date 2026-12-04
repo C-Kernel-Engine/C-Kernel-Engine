@@ -7,6 +7,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_clef_flash_head_ingress import compile_case
 from tests.test_v8_clef_flash_evidence0 import prepare, torch_layer
 from tests.test_v8_clef_flash_evidence_complete import both_synthetic_weights
@@ -14,13 +15,13 @@ from tests.test_v8_grouped_weighted_rows import ordered_reference
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'version/v8/decision'))
-from build_clef_flash_option_summary_circuit import OUTPUT, build_circuit
+from build_clef_flash_option_summary_circuit import build_circuit
 
 
 class ClefFlashOptionSummaryTest(unittest.TestCase):
     def test_canonical_circuit_and_explicit_edges(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2)+'\n')
+        verify_snapshot(graph, "clef_flash_option_summary_bounded")
         block = graph['block_types']['option_summary']
         self.assertEqual(block['body']['ops'][0]['graph_slots']['inputs'], {
             'options':'evidence1_output', 'fields':'question_projected',

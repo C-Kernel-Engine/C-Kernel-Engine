@@ -8,9 +8,7 @@ integration fixture: later talker frames, EOS, and useful speech remain.
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
 from pathlib import Path
 import sys
 
@@ -28,7 +26,7 @@ else:
     )
 from build_qwen3_tts_codec_waveform_circuit import build_circuit as codec_waveform
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_first_frame_waveform_bounded.json"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_first_frame_waveform_bounded_generated.json"
 SAMPLES = 1920
 
 
@@ -126,17 +124,12 @@ def attach_codec(graph: dict, *, frames: int, ids: dict[str, str],
     return graph
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("first-frame waveform circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+def main():
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == "__main__":

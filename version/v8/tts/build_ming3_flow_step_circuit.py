@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Bounded FP32 Ming flow update with supplied predictions/noise, not synthesis."""
 from __future__ import annotations
-import argparse
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-OUTPUT = ROOT / 'version/v8/circuits/ming3_tts_flow_step_bounded.json'
+OUTPUT = ROOT / "version/v8/circuits/generated/ming3_tts_flow_step_bounded_generated.json"
 SOURCE_REVISION = 'a39b80660bdc5a4394d5e1d41af6dbfd9c443a54'
 CHECKPOINT_REVISION = '7247f4c94a5b2e987404ed28a5cfec41b1a4ca61'
 
@@ -67,13 +65,11 @@ def build_circuit(elements=256):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=OUTPUT)
-    parser.add_argument('--check', action='store_true')
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2)+'\n'
-    if args.check:
-        if args.output.read_text() != content: raise SystemExit('Ming flow circuit is stale')
-    else: args.output.write_text(content)
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
+
 
 if __name__ == '__main__': main()

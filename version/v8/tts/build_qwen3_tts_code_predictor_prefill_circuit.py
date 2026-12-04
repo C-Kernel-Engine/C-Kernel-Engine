@@ -3,9 +3,7 @@
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
 from pathlib import Path
 
 if __package__:
@@ -19,7 +17,7 @@ else:
     )
     from build_qwen3_tts_talker_prefill_circuit import ROOT, HIDDEN
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_code_predictor_prefill_bounded.json"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_code_predictor_prefill_bounded_generated.json"
 LAYERS, ROWS, CACHE_CAPACITY = 5, 2, 16
 KV_HEADS, HEAD_DIM, CODE_VOCAB = 8, 128, 2048
 
@@ -122,17 +120,12 @@ def build_circuit(*, layers: int = LAYERS) -> dict:
     return graph
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("predictor prefill circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+def main():
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == "__main__":

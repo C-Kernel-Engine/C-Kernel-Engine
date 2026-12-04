@@ -61,6 +61,15 @@ def explicit_kernels(node):
             yield from explicit_kernels(item)
 
 
+def circuit_builders(root=ROOT):
+    """Find modules declaring a top-level build_circuit in the v8 authoring areas."""
+    for area in ("scripts", "tts", "decision"):
+        for path in sorted((root / "version/v8" / area).glob("build_*.py")):
+            if any(isinstance(n, ast.FunctionDef) and n.name == "build_circuit"
+                   for n in ast.parse(path.read_bytes()).body):
+                yield path
+
+
 def inventory(root=ROOT):
     reviews = json.loads((root / "version/v8/reports/model_host_reviews.json").read_text())
     families = defaultdict(lambda: {"circuits": [], "regressions": [], "builders": [], "reviews": [], "unresolved_kernel_ids": {}})
@@ -79,12 +88,9 @@ def inventory(root=ROOT):
             group["unresolved_kernel_ids"][path.stem] = sorted(kernels - mapped)
     # A number of families instantiate circuits in Python without a JSON template.
     # Unknown authors using this convention get a visible pending row.
-    for area in ("scripts", "tts", "decision"):
-        for path in sorted((root / "version/v8" / area).glob("build_*.py")):
-            if any(isinstance(n, ast.FunctionDef) and n.name == "build_circuit"
-                   for n in ast.parse(path.read_bytes()).body):
-                group = circuit_group(path.stem.removeprefix("build_"))
-                families[group]["builders"].append(str(path.relative_to(root)))
+    for path in circuit_builders(root):
+        group = circuit_group(path.stem.removeprefix("build_"))
+        families[group]["builders"].append(str(path.relative_to(root)))
     regression = root / "version/v8/regression"
     for path in sorted(regression.glob("families*.json")):
         for row in json.loads(path.read_bytes())["families"]:

@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import (
     TABLE, PROJECTION, ACOUSTIC_PROJECTION, MODEL, generated_entry, view,
 )
@@ -34,8 +35,7 @@ LIMITS = {
 
 class Qwen3TTSCodecQKVTest(unittest.TestCase):
     def test_authored_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_qkv_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "qwen3_tts_codec_qkv_bounded")
         with self.assertRaises(ValueError):
             build_circuit(heads=16, head_dim=63)
         with self.assertRaises(ValueError):

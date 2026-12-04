@@ -12,6 +12,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import (
     build_circuit as fixed_prompt, prompt_plan,
 )
@@ -88,9 +89,7 @@ def _execute(state, text_ids, codec_ids, *, valid_context: int | None = None):
 
 class Qwen3TTSRuntimePromptFirstBlockTest(unittest.TestCase):
     def test_committed_circuit_matches_authoring(self):
-        circuit = (Path(__file__).resolve().parents[1] / "version/v8/circuits"
-                   / "qwen3_tts_runtime_prompt_first_block_bounded.json")
-        self.assertEqual(json.loads(circuit.read_text()), runtime_prompt())
+        verify_snapshot(runtime_prompt(), "qwen3_tts_runtime_prompt_first_block_bounded")
 
     def test_short_reference_integrity(self):
         manifest = json.loads(FIXTURE.with_suffix(".json").read_text())

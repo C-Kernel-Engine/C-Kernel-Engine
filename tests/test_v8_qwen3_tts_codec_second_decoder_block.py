@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_pretransformer import pinned_pretransformer_weights
@@ -68,8 +69,7 @@ def pinned_second_block_weights(model_dir: Path):
 class Qwen3TTSCodecSecondDecoderBlockTest(unittest.TestCase):
     def test_circuit_fixture_and_edge_contracts(self):
         graph = build_circuit()
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_second_decoder_block_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_second_decoder_block_bounded")
         ops = graph["block_types"]["codec_semantic"]["body"]["ops"][-20:]
         self.assertEqual([op["op"] for op in ops[:2]], [
             "audio_snake_beta_strided_checked",
