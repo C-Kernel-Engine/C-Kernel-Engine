@@ -11,7 +11,7 @@ and Python-free HTTP deployment are not supported by this recipe.
 
 Run from the repository root. Use a fresh writable directory with spare
 inodes and disk space. Install system build prerequisites first: Python 3.14
-with venv, a GNU C/C++ toolchain with OpenMP, make, curl, and dpkg-deb.
+with venv, a GNU C/C++ toolchain with OpenMP, make, git, curl, and dpkg-deb.
 The provider versions apply to this bundle's numerical contract, not to all
 CKE models.
 
@@ -25,17 +25,15 @@ python3.14 -m venv "$ROOT/serve"
 python3.14 -m venv "$ROOT/build-tools"
 "$ROOT/build-tools/bin/python" -m pip install cmake==3.31.10 ninja==1.13.2
 
-curl -fL -o "$ROOT/onednn.tar.gz" \
-    https://codeload.github.com/uxlfoundation/oneDNN/tar.gz/refs/tags/v3.7.1
+git clone --depth 1 --branch v3.7.1 https://github.com/uxlfoundation/oneDNN.git "$ROOT/oneDNN-3.7.1"
+test "$(git -C "$ROOT/oneDNN-3.7.1" rev-parse HEAD)" = 8d263e693366ef8db40acc569cc7d8edf644556d
 curl -fL -o "$ROOT/sleef.deb" \
     https://ftp.ussg.iu.edu/linux/ubuntu/ubuntu/pool/universe/s/sleef/libsleef3_3.7-0ubuntu2_amd64.deb
 (
   cd "$ROOT"
   sha256sum -c <<'SUMS'
-580f56abe12f2bd9d628a47586b00c516d410b086d7227a800aedc4891f4e93a  onednn.tar.gz
 0c60cee45e993cfde86a5c58cf9d25304982c58b39217e584493d00c02e81ac2  sleef.deb
 SUMS
-  tar xzf onednn.tar.gz
   dpkg-deb -x sleef.deb native
 )
 cmake="$ROOT/build-tools/bin/cmake"
@@ -59,6 +57,14 @@ import ctypes
 import importlib.util
 import os
 
+class OneDnnVersion(ctypes.Structure):
+    _fields_ = [
+        ("major", ctypes.c_int), ("minor", ctypes.c_int), ("patch", ctypes.c_int),
+        ("revision", ctypes.c_char_p), ("cpu_runtime", ctypes.c_uint),
+        ("gpu_runtime", ctypes.c_uint),
+    ]
+
+
 for key, symbols in (
     ("CK_ONEDNN_LIBRARY", ("dnnl_version",)),
     ("CK_MKL_LIBRARY", ("sgemm_", "vsExp")),
@@ -68,15 +74,20 @@ for key, symbols in (
     for symbol in symbols:
         getattr(lib, symbol)
     if key == "CK_ONEDNN_LIBRARY":
-        lib.dnnl_version.restype = ctypes.POINTER(ctypes.c_int * 3)
-        assert tuple(lib.dnnl_version().contents) == (3, 7, 1)
+        lib.dnnl_version.restype = ctypes.POINTER(OneDnnVersion)
+        version = lib.dnnl_version().contents
+        assert (version.major, version.minor, version.patch) == (3, 7, 1)
+        assert version.revision == b"8d263e693366ef8db40acc569cc7d8edf644556d"
+        assert version.cpu_runtime == 2  # DNNL_RUNTIME_OMP
     print(key, os.path.realpath(os.environ[key]))
 assert all(importlib.util.find_spec(name) is None for name in ("torch", "transformers"))
 PY
 ```
 
 Use an upstream-SONAME-compatible oneDNN with a retained bundle linked against
-`libdnnl.so.3`. Some distribution builds have a different SONAME. Do not alias
+`libdnnl.so.3`. Build from Git, not a source tarball: a version-only build
+returns `N/A` instead of the Git hash and fails CKE's provider contract on the
+first inference request. Some distribution builds have a different SONAME. Do not alias
 those binaries to the upstream SONAME; either use the upstream build or
 regenerate the bundle against the intended provider and retest.
 
