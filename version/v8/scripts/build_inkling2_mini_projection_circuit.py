@@ -375,6 +375,26 @@ def expert_router(tokens=4, width=2304, experts=128, top_k=8, *, layer=6, route_
     return graph
 
 
+def bind_iq2_xs_nvfp4_expert_banks(node, gate_up_scales, down_scales):
+    from version.v8.scripts.convert_gguf_to_bump_v8 import (
+        GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q8_0, ggml_row_bytes,
+    )
+
+    p = node["params"]
+    rows, width, inner, top_k, slots = (p[key] for key in ("R", "H", "I", "K", "S"))
+    row_work = 3 * inner + width // 256 * 73 + (ggml_row_bytes(GGML_TYPE_Q8_0, inner) + 3) // 4
+    p["W"] = rows * (top_k + 1) * width + (top_k if rows == 1 else rows) * row_work
+    p["call_constants"].update(
+        matrix_bytes=slots * inner * ggml_row_bytes(GGML_TYPE_IQ2_XS, width),
+        down_matrix_bytes=slots * width * ggml_row_bytes(GGML_TYPE_NVFP4, inner),
+        work_elements=p["W"], scale_elements=slots,
+    )
+    p["weight_storage"] = {"gate": "IQ2_XS", "up": "IQ2_XS", "down": "NVFP4"}
+    node["weight_refs"].update(gate_up_scales=gate_up_scales, down_scales=down_scales)
+    node["kernel"] = "routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled"
+    return node
+
+
 def routed_expert_mixture(tokens, width, inner, experts, top_k, slots, *,
                           layer=6, storage="f32", route_scale=8.0, gate_cap=4.0, up_cap=25.0,
                           q8_activations=False):
