@@ -3,6 +3,8 @@
   "op": "attention_sliding",
   "variant": "gemma4_prefill_append_f16cache_sliding_noscale",
   "mode": "prefill",
+  "prefill_history_scope": "prior_cache",
+  "prior_cache_binding": {"mode": "in_place_store_before_attention", "store_kernel": "kv_cache_store_batch_f16"},
   "contract_schema_version": 1,
   "provides": {"execution.phase": ["prefill"], "execution.prefill_batching": ["segmented_append"], "tensor.q.dtype": ["fp32"], "tensor.kv.dtype": ["fp16"], "tensor.layout": ["head_major"], "numerics.attention_reduction": ["f16_flash_auto_qtile64_regular_tail_noscale"]},
   "supported_reductions": {"f16_flash_auto_qtile64_regular_tail_noscale": {"status": "validated", "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace", "explicit_selector": true, "selector": "CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE", "notes": "Unit-scale tiled attention for batches of at least 64 queries within the declared live window; materialized-softmax regular attention otherwise."}},

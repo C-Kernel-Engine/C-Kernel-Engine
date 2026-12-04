@@ -326,6 +326,24 @@ _ATTENTION_INPUT_PORT_ALIASES = {
 }
 
 
+def _prefill_kv_owner_store_precedes_attention(
+    layer: int,
+    owner: int,
+    store_kernel: str,
+    local_store: Optional[Dict[str, Any]],
+    preceding_ops: List[Dict[str, Any]],
+) -> bool:
+    if owner == layer:
+        candidates = (local_store,) if local_store is not None else ()
+    elif 0 <= owner < layer:
+        candidates = preceding_ops
+    else:
+        return False
+    return any(op.get("kernel") == store_kernel
+               and op.get("layer") == owner
+               and op.get("_cache_append") is True for op in candidates)
+
+
 def _attention_input_port_name(
     registry: Dict[str, Any], kernel_id: str, semantic: str
 ) -> str:
@@ -13971,13 +13989,15 @@ def generate_ir_lower_1(
                 )
                 in_place_history = selected_attention.get("prior_cache_binding")
                 if in_place_history is not None and (
-                    not append_before_attention or kv_batch_copy_op is None
-                    or kv_batch_copy_op.get("kernel") != in_place_history.get("store_kernel")
-                    or not uses_kv_cache or kv_read_layer != int(layer)
+                    not append_before_attention or not uses_kv_cache
+                    or not _prefill_kv_owner_store_precedes_attention(
+                        int(layer), kv_read_layer, in_place_history.get("store_kernel"),
+                        kv_batch_copy_op, final_ops[:-1],
+                    )
                 ):
                     raise RuntimeError(
                         "HARD PHYSICAL CONTRACT FAULT: in-place prior-cache attention "
-                        "requires a same-layer current-token KV store before attention.")
+                        "requires a current-token KV store from the owning layer before attention.")
                 if append_before_attention:
                     # Append providers consume current K/V through the persistent
                     # cache. Commit the current token block before invoking them.
