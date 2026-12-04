@@ -1414,7 +1414,7 @@ TEST_SUITES = {
         timeout_sec=360,
     ),
     "tts_attention_decode_append_checked": TestSuite(
-        "Checked GQA Decode and KV Append", "kernels",
+        "Generated GQA Projections, Partial RoPE and KV Continuation", "kernels",
         ROOT / "tests" / "test_v8_attention_decode_append_checked.py", pytest=True,
     ),
     "tts_qwen3_customvoice_codec_semantic": TestSuite(
