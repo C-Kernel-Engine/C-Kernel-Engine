@@ -140,10 +140,12 @@ Functions</h2></td></tr>
 <tr class="memitem:a124e42efc84598873cba548cf409c972" id="r_a124e42efc84598873cba548cf409c972"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a124e42efc84598873cba548cf409c972">checked_spans</a> (const tensor_span *spans, size_t reads, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
 <tr class="memitem:ad4a9a0d9387f8f1445a496af09b5d993" id="r_ad4a9a0d9387f8f1445a496af09b5d993"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad4a9a0d9387f8f1445a496af09b5d993">ck_diffusion_embedding_posterior_checked</a> (const uint16_t *model_scores, const float *prior_scores, const float *embedding, float *logits, float *mean, int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, float *probabilities, size_t rows, size_t vocabulary, size_t width, size_t scores_elements, size_t embedding_elements, size_t mean_elements)</td></tr>
 <tr class="memitem:a53e9f0bcdea181e6ad0ad1d5ea7fc229" id="r_a53e9f0bcdea181e6ad0ad1d5ea7fc229"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a53e9f0bcdea181e6ad0ad1d5ea7fc229">ck_diffusion_guidance_bf16_f32_checked</a> (const uint16_t *conditional, const uint16_t *unconditional, const float *scale, float *output, size_t elements, size_t scale_elements)</td></tr>
+<tr class="memitem:a840a0ea5130460a257d81588bb5df8b6" id="r_a840a0ea5130460a257d81588bb5df8b6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a840a0ea5130460a257d81588bb5df8b6">ck_diffusion_guidance_bf16_two_pass_checked</a> (const uint16_t *conditional, const uint16_t *unconditional, const float *scale, float *output, size_t elements, size_t scale_elements)</td></tr>
 <tr class="memitem:a21747048ab4bc6abfcf80493e7aa3591" id="r_a21747048ab4bc6abfcf80493e7aa3591"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a21747048ab4bc6abfcf80493e7aa3591">ck_diffusion_guidance_checked</a> (const float *conditional, const float *unconditional, const float *scale, double *output, size_t elements, size_t scale_elements)</td></tr>
 <tr class="memitem:a64b11573314c59fe7c318cad42b39229" id="r_a64b11573314c59fe7c318cad42b39229"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a64b11573314c59fe7c318cad42b39229">ck_diffusion_guidance_f32_checked</a> (const float *conditional, const float *unconditional, const float *scale, float *output, size_t elements, size_t scale_elements)</td></tr>
 <tr class="memitem:aa0a582ce0237b5384b824d20282904e2" id="r_aa0a582ce0237b5384b824d20282904e2"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa0a582ce0237b5384b824d20282904e2">ck_diffusion_vp_condition_inputs_checked</a> (const double *latent, const double *gamma, const float *self_condition, const float *frequencies, float *normalized, float *prior_input, float *scaled_self, float *time_features, size_t rows, size_t width, size_t bands, size_t elements, size_t time_elements, size_t gamma_elements)</td></tr>
-<tr class="memitem:ab71f5579d01736f3a899d7714949c873" id="r_ab71f5579d01736f3a899d7714949c873"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab71f5579d01736f3a899d7714949c873">guidance_bf16_value</a> (uint16_t conditional, uint16_t unconditional, float scale)</td></tr>
+<tr class="memitem:a0778b02808d335a0f454147c7caaf394" id="r_a0778b02808d335a0f454147c7caaf394"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0778b02808d335a0f454147c7caaf394">guidance_bf16_f32_checked</a> (const uint16_t *conditional, const uint16_t *unconditional, const float *scale, float *output, size_t elements, size_t scale_elements, int unit_scale_passthrough)</td></tr>
+<tr class="memitem:ab51352e21c3fa5970239d458c5b9a01e" id="r_ab51352e21c3fa5970239d458c5b9a01e"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab51352e21c3fa5970239d458c5b9a01e">guidance_bf16_value</a> (uint16_t conditional, uint16_t unconditional, float scale, int unit_scale_passthrough)</td></tr>
 <tr class="memitem:a9e65d0f9ab506d919eb77460bbd875da" id="r_a9e65d0f9ab506d919eb77460bbd875da"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9e65d0f9ab506d919eb77460bbd875da">guidance_f32_value</a> (float cond, float uncond, float scale)</td></tr>
 <tr class="memitem:ab47fb9789e73f3d212018206dbfe0618" id="r_ab47fb9789e73f3d212018206dbfe0618"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab47fb9789e73f3d212018206dbfe0618">guidance_value</a> (float conditional, float unconditional, float scale)</td></tr>
 <tr class="memitem:a29c9f9f0a27f93876f56960140124945" id="r_a29c9f9f0a27f93876f56960140124945"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a29c9f9f0a27f93876f56960140124945">overlap</a> (tensor_span a, tensor_span b)</td></tr>
@@ -198,7 +200,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00020">overlap()</a>, and <a class="el" href="diffusion__inference__checked_8c_source.html#l00014">valid_span()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="diffusion__inference__checked_8c_source.html#l00083">ck_diffusion_embedding_posterior_checked()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00194">ck_diffusion_guidance_bf16_f32_checked()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00144">ck_diffusion_guidance_checked()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00168">ck_diffusion_guidance_f32_checked()</a>, and <a class="el" href="diffusion__inference__checked_8c_source.html#l00037">ck_diffusion_vp_condition_inputs_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="diffusion__inference__checked_8c_source.html#l00083">ck_diffusion_embedding_posterior_checked()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00144">ck_diffusion_guidance_checked()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00168">ck_diffusion_guidance_f32_checked()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00037">ck_diffusion_vp_condition_inputs_checked()</a>, and <a class="el" href="diffusion__inference__checked_8c_source.html#l00195">guidance_bf16_f32_checked()</a>.</p>
 
 </div>
 </div>
@@ -372,22 +374,63 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="diffusion__inference__checked_8c_source.html#l00194">194</a> of file <a class="el" href="diffusion__inference__checked_8c_source.html">diffusion_inference_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  197</span>{</div>
-<div class="line"><span class="lineno">  198</span>    <span class="keywordflow">if</span> (!elements || scale_elements != 1) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  199</span>    <span class="keyword">const</span> tensor_span spans[] = {{conditional,elements,2}, {unconditional,elements,2},</div>
-<div class="line"><span class="lineno">  200</span>        {scale,1,4}, {output,elements,4}};</div>
-<div class="line"><span class="lineno">  201</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a124e42efc84598873cba548cf409c972">checked_spans</a>(spans, 3, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0]) || !isfinite(*scale)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  202</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  203</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(conditional[i])) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unconditional[i])) ||</div>
-<div class="line"><span class="lineno">  204</span>            !isfinite(<a class="code hl_function" href="#ab71f5579d01736f3a899d7714949c873">guidance_bf16_value</a>(conditional[i], unconditional[i], *scale))) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  205</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
-<div class="line"><span class="lineno">  206</span>        output[i] = <a class="code hl_function" href="#ab71f5579d01736f3a899d7714949c873">guidance_bf16_value</a>(conditional[i], unconditional[i], *scale);</div>
-<div class="line"><span class="lineno">  207</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  208</span>}</div>
-<div class="ttc" id="adiffusion__inference__checked_8c_html_ab71f5579d01736f3a899d7714949c873"><div class="ttname"><a href="#ab71f5579d01736f3a899d7714949c873">guidance_bf16_value</a></div><div class="ttdeci">static float guidance_bf16_value(uint16_t conditional, uint16_t unconditional, float scale)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__inference__checked_8c_source.html#l00184">diffusion_inference_checked.c:184</a></div></div>
+<p class="definition">Definition at line <a class="el" href="diffusion__inference__checked_8c_source.html#l00211">211</a> of file <a class="el" href="diffusion__inference__checked_8c_source.html">diffusion_inference_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  214</span>{</div>
+<div class="line"><span class="lineno">  215</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0778b02808d335a0f454147c7caaf394">guidance_bf16_f32_checked</a>(conditional, unconditional, scale, output,</div>
+<div class="line"><span class="lineno">  216</span>                                      elements, scale_elements, 1);</div>
+<div class="line"><span class="lineno">  217</span>}</div>
+<div class="ttc" id="adiffusion__inference__checked_8c_html_a0778b02808d335a0f454147c7caaf394"><div class="ttname"><a href="#a0778b02808d335a0f454147c7caaf394">guidance_bf16_f32_checked</a></div><div class="ttdeci">static int guidance_bf16_f32_checked(const uint16_t *conditional, const uint16_t *unconditional, const float *scale, float *output, size_t elements, size_t scale_elements, int unit_scale_passthrough)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__inference__checked_8c_source.html#l00195">diffusion_inference_checked.c:195</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00026">checked_spans()</a>, and <a class="el" href="diffusion__inference__checked_8c_source.html#l00184">guidance_bf16_value()</a>.</p>
+<p class="reference">References <a class="el" href="diffusion__inference__checked_8c_source.html#l00195">guidance_bf16_f32_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a840a0ea5130460a257d81588bb5df8b6" name="a840a0ea5130460a257d81588bb5df8b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a840a0ea5130460a257d81588bb5df8b6">&#9670;&#160;</a></span>ck_diffusion_guidance_bf16_two_pass_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_diffusion_guidance_bf16_two_pass_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>conditional</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>unconditional</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>scale</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>scale_elements</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="diffusion__inference__checked_8c_source.html#l00219">219</a> of file <a class="el" href="diffusion__inference__checked_8c_source.html">diffusion_inference_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  222</span>{</div>
+<div class="line"><span class="lineno">  223</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0778b02808d335a0f454147c7caaf394">guidance_bf16_f32_checked</a>(conditional, unconditional, scale, output,</div>
+<div class="line"><span class="lineno">  224</span>                                      elements, scale_elements, 0);</div>
+<div class="line"><span class="lineno">  225</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="diffusion__inference__checked_8c_source.html#l00195">guidance_bf16_f32_checked()</a>.</p>
 
 </div>
 </div>
@@ -633,8 +676,81 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="ab71f5579d01736f3a899d7714949c873" name="ab71f5579d01736f3a899d7714949c873"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab71f5579d01736f3a899d7714949c873">&#9670;&#160;</a></span>guidance_bf16_value()</h2>
+<a id="a0778b02808d335a0f454147c7caaf394" name="a0778b02808d335a0f454147c7caaf394"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0778b02808d335a0f454147c7caaf394">&#9670;&#160;</a></span>guidance_bf16_f32_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int guidance_bf16_f32_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>conditional</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>unconditional</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>scale</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>scale_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>unit_scale_passthrough</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="diffusion__inference__checked_8c_source.html#l00195">195</a> of file <a class="el" href="diffusion__inference__checked_8c_source.html">diffusion_inference_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  198</span>{</div>
+<div class="line"><span class="lineno">  199</span>    <span class="keywordflow">if</span> (!elements || scale_elements != 1) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  200</span>    <span class="keyword">const</span> tensor_span spans[] = {{conditional,elements,2}, {unconditional,elements,2},</div>
+<div class="line"><span class="lineno">  201</span>        {scale,1,4}, {output,elements,4}};</div>
+<div class="line"><span class="lineno">  202</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a124e42efc84598873cba548cf409c972">checked_spans</a>(spans, 3, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0]) || !isfinite(*scale)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  203</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  204</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(conditional[i])) || !isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unconditional[i])) ||</div>
+<div class="line"><span class="lineno">  205</span>            !isfinite(<a class="code hl_function" href="#ab51352e21c3fa5970239d458c5b9a01e">guidance_bf16_value</a>(conditional[i], unconditional[i], *scale, unit_scale_passthrough))) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  206</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i)</div>
+<div class="line"><span class="lineno">  207</span>        output[i] = <a class="code hl_function" href="#ab51352e21c3fa5970239d458c5b9a01e">guidance_bf16_value</a>(conditional[i], unconditional[i], *scale, unit_scale_passthrough);</div>
+<div class="line"><span class="lineno">  208</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  209</span>}</div>
+<div class="ttc" id="adiffusion__inference__checked_8c_html_ab51352e21c3fa5970239d458c5b9a01e"><div class="ttname"><a href="#ab51352e21c3fa5970239d458c5b9a01e">guidance_bf16_value</a></div><div class="ttdeci">static float guidance_bf16_value(uint16_t conditional, uint16_t unconditional, float scale, int unit_scale_passthrough)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__inference__checked_8c_source.html#l00184">diffusion_inference_checked.c:184</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="diffusion__inference__checked_8c_source.html#l00026">checked_spans()</a>, and <a class="el" href="diffusion__inference__checked_8c_source.html#l00184">guidance_bf16_value()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="diffusion__inference__checked_8c_source.html#l00211">ck_diffusion_guidance_bf16_f32_checked()</a>, and <a class="el" href="diffusion__inference__checked_8c_source.html#l00219">ck_diffusion_guidance_bf16_two_pass_checked()</a>.</p>
+
+</div>
+</div>
+<a id="ab51352e21c3fa5970239d458c5b9a01e" name="ab51352e21c3fa5970239d458c5b9a01e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab51352e21c3fa5970239d458c5b9a01e">&#9670;&#160;</a></span>guidance_bf16_value()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -655,7 +771,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>scale</em></span>&#160;)</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>scale</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>unit_scale_passthrough</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -666,19 +787,19 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p class="definition">Definition at line <a class="el" href="diffusion__inference__checked_8c_source.html#l00184">184</a> of file <a class="el" href="diffusion__inference__checked_8c_source.html">diffusion_inference_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  185</span>{</div>
-<div class="line"><span class="lineno">  186</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> cond = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(conditional);</div>
-<div class="line"><span class="lineno">  187</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> uncond = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unconditional);</div>
-<div class="line"><span class="lineno">  188</span>    <span class="keywordflow">if</span> (scale == 1.0f) <span class="keywordflow">return</span> cond;</div>
-<div class="line"><span class="lineno">  189</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> delta = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(cond - uncond));</div>
-<div class="line"><span class="lineno">  190</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> weighted = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(scale * delta));</div>
-<div class="line"><span class="lineno">  191</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(uncond + weighted));</div>
-<div class="line"><span class="lineno">  192</span>}</div>
+<div class="fragment"><div class="line"><span class="lineno">  186</span>{</div>
+<div class="line"><span class="lineno">  187</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> cond = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(conditional);</div>
+<div class="line"><span class="lineno">  188</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> uncond = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unconditional);</div>
+<div class="line"><span class="lineno">  189</span>    <span class="keywordflow">if</span> (unit_scale_passthrough &amp;&amp; scale == 1.0f) <span class="keywordflow">return</span> cond;</div>
+<div class="line"><span class="lineno">  190</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> delta = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(cond - uncond));</div>
+<div class="line"><span class="lineno">  191</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> weighted = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(scale * delta));</div>
+<div class="line"><span class="lineno">  192</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(uncond + weighted));</div>
+<div class="line"><span class="lineno">  193</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="diffusion__inference__checked_8c_source.html#l00194">ck_diffusion_guidance_bf16_f32_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="diffusion__inference__checked_8c_source.html#l00195">guidance_bf16_f32_checked()</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,8 @@
 var NAVTREEINDEX22 =
 {
+"routed__softcapped__experts__checked_8c.html#a0547204154e53081656d67f47bac9f52":[2,0,1,1,189,53],
+"routed__softcapped__experts__checked_8c.html#a0596a7029552c6390c8ec30dbba5d296":[2,0,1,1,189,36],
+"routed__softcapped__experts__checked_8c.html#a0a86a84605dd1a7c7214a11d3d32ac58":[2,0,1,1,189,60],
 "routed__softcapped__experts__checked_8c.html#a0bd719ef28d932a7e818c7c599908d49":[2,0,1,1,189,3],
 "routed__softcapped__experts__checked_8c.html#a0f8ef5827847f24bd2617d379fb796f1":[2,0,1,1,189,16],
 "routed__softcapped__experts__checked_8c.html#a12058ac45a5ce809600c431dfa137986":[2,0,1,1,189,10],
@@ -246,8 +249,5 @@ var NAVTREEINDEX22 =
 "structAffinityInfo.html#aed549054fb9376cc874f3d8d710d1e89":[1,0,0,5],
 "structCKAudioWavInfo.html":[1,0,39],
 "structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90":[1,0,39,5],
-"structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd":[1,0,39,6],
-"structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19":[1,0,39,1],
-"structCKAudioWavInfo.html#a7f03c9c155c83eadf60a4bf620d62ebd":[1,0,39,3],
-"structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7":[1,0,39,4]
+"structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd":[1,0,39,6]
 };

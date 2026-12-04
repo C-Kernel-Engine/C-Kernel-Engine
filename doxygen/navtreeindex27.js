@@ -1,5 +1,8 @@
 var NAVTREEINDEX27 =
 {
+"structSystemTopology.html#aeb78a0d10978d57768a6d03e4a94497b":[1,0,117,3],
+"structSystemTopology.html#afe211eb662869fd63bc5191d0fde7086":[1,0,117,0],
+"structTransformerModel.html":[1,0,118],
 "structTransformerModel.html#a04378052961669504042e717e3219736":[1,0,118,8],
 "structTransformerModel.html#a08ba885dfade40a3910ffba35076a1a3":[1,0,118,4],
 "structTransformerModel.html#a15ebe2bd4db54209b7cc8e89bb1cb8fd":[1,0,118,1],
@@ -246,8 +249,5 @@ var NAVTREEINDEX27 =
 "structck__diffusion__seeded__request.html#afcb1842f2bb20d5c14854b2bedc25c4b":[1,0,32,1],
 "structck__diffusion__seeded__request.html#afeae016e6b737abcc1a1c2a1c6a6887e":[1,0,32,11],
 "structck__diffusion__session.html":[1,0,33],
-"structck__diffusion__session.html#a04a700cdeeb5608f055d1963c58485a8":[1,0,33,4],
-"structck__diffusion__session.html#a0628a4aed46962e1c29190a5a632e20b":[1,0,33,16],
-"structck__diffusion__session.html#a284874290953fac32d56d28e270dc726":[1,0,33,17],
-"structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21":[1,0,33,6]
+"structck__diffusion__session.html#a04a700cdeeb5608f055d1963c58485a8":[1,0,33,4]
 };
