@@ -31,6 +31,49 @@ def q5_k_blocks(rng, count):
                          - (m[:, None] * mins)[:, :, None]).astype(np.float32)
 
 
+def reference_attention(x, position, keys, values, matrices, *, heads, kv_heads, dim, rotary):
+    def norm(tensor, key):
+        tensor = tensor.astype(np.float64)
+        return (tensor / np.sqrt(np.mean(tensor * tensor) + 1e-5) * matrices(key + ".weight")).astype(np.float32)
+
+    def linear(tensor, key, bias=False):
+        result = (matrices(key + ".weight").astype(np.float64) @ tensor.astype(np.float64)).astype(np.float32)
+        return result + matrices(key + ".bias") if bias else result
+
+    def rotate(tensor):
+        tensor = tensor.reshape(-1, dim).copy()
+        half = rotary // 2
+        theta = position * np.power(1000000.0, -np.arange(half) / half)
+        z = (tensor[:, :half].astype(np.float64) + 1j * tensor[:, half:rotary]) * np.exp(1j * theta)
+        tensor[:, :half], tensor[:, half:rotary] = z.real, z.imag
+        return tensor
+
+    normalized = norm(x, "attn_norm")
+    q = rotate(linear(normalized, "attn_q", True))
+    keys.append(rotate(linear(normalized, "attn_k", True)))
+    values.append(linear(normalized, "attn_v", True).reshape(kv_heads, dim))
+    owner = np.arange(heads) // (heads // kv_heads)
+    k_all = np.stack(keys, axis=1).astype(np.float64)[owner]
+    v_all = np.stack(values, axis=1).astype(np.float64)[owner]
+    score = np.einsum("htd,hd->ht", k_all, q.astype(np.float64)) / np.sqrt(dim)
+    p = np.exp(score - score.max(axis=1, keepdims=True))
+    attention = np.einsum("ht,htd->hd", p / p.sum(axis=1, keepdims=True), v_all).astype(np.float32)
+    residual = x + linear(attention.ravel(), "attn_output")
+    return q, attention, residual, norm(residual, "post_attention_norm")
+
+
+def reference_routed_ffn(ffn, matrices):
+    logits = matrices("ffn_gate_inp.weight").astype(np.float64) @ ffn.astype(np.float64)
+    scores = 1 / (1 + np.exp(-logits))
+    ids = np.argsort(-(scores + matrices("exp_probs_b.bias")))[:8]
+    routed = np.zeros_like(ffn)
+    for eid in sorted(ids):
+        mats = [matrices(f"ffn_{role}_exps.weight", eid) for role in ("gate", "up", "down")]
+        routed += np.float32(scores[eid] / scores[ids].sum()) * reference_mlp(ffn, *mats)
+    shared = reference_mlp(ffn, *(matrices(f"ffn_{role}_shexp.weight") for role in ("gate", "up", "down")))
+    return ids, routed + shared
+
+
 def test_intellect3_block_uses_checkpoint_geometry():
     graph, _, weights = build_circuit(5)
     assert weights["blk.1.attn_q.weight"] == ([12288, 4096], "Q3_K")
@@ -99,7 +142,7 @@ def test_generated_decoder_block_cached_continuation(tmp_path, request, fixture)
     inputs = rng.normal(0, 0.3, (2 if released else 3, width)).astype(np.float32)
 
     def expert_matrix(name, expert=None):
-        if not released:
+        if name in dense:
             return dense[name] if expert is None else dense[name][expert]
         shape, dtype = schema[name]
         raw = packed[name]
@@ -110,49 +153,12 @@ def test_generated_decoder_block_cached_continuation(tmp_path, request, fixture)
             raw = raw[slot * length:(slot + 1) * length]
         return decode(raw, shape[-2:], {"Q3_K": "q3_K", "Q5_1": "q5_1", "Q8_0": "q8_0"}[dtype])
 
-    def norm(x, key):
-        x = x.astype(np.float64)
-        return (x / np.sqrt(np.mean(x * x) + 1e-5) * dense[f"blk.1.{key}.weight"]).astype(np.float32)
-
-    def linear(x, key, bias=False):
-        result = (dense[f"blk.1.{key}.weight"].astype(np.float64) @ x.astype(np.float64)).astype(np.float32)
-        if bias:
-            result += dense[f"blk.1.{key}.bias"]
-        return result
-
-    def rotate(x, position):
-        x = x.reshape(-1, dim).copy()
-        half = rotary // 2
-        theta = position * np.power(1000000.0, -np.arange(half) / half)
-        z = (x[:, :half].astype(np.float64) + 1j * x[:, half:rotary]) * np.exp(1j * theta)
-        x[:, :half], x[:, half:rotary] = z.real, z.imag
-        return x
-
     def oracle(x, position, keys, values):
-        normalized = norm(x, "attn_norm")
-        q = rotate(linear(normalized, "attn_q", True), position)
-        k = rotate(linear(normalized, "attn_k", True), position)
-        v = linear(normalized, "attn_v", True).reshape(kv_heads, dim)
-        keys.append(k)
-        values.append(v)
-        owner = np.arange(heads) // (heads // kv_heads)
-        k_all = np.stack(keys, axis=1).astype(np.float64)[owner]
-        v_all = np.stack(values, axis=1).astype(np.float64)[owner]
-        score = np.einsum("htd,hd->ht", k_all, q.astype(np.float64)) / np.sqrt(dim)
-        p = np.exp(score - score.max(axis=1, keepdims=True))
-        attention = np.einsum("ht,htd->hd", p / p.sum(axis=1, keepdims=True), v_all).astype(np.float32)
-        residual = x + linear(attention.ravel(), "attn_output")
-        ffn = norm(residual, "post_attention_norm")
-        logits = dense["blk.1.ffn_gate_inp.weight"].astype(np.float64) @ ffn.astype(np.float64)
-        scores = 1 / (1 + np.exp(-logits))
-        ids = np.argsort(-(scores + dense["blk.1.exp_probs_b.bias"]))[:8]
-        routed = np.zeros_like(ffn)
-        for eid in sorted(ids):
-            mats = [expert_matrix(f"blk.1.ffn_{role}_exps.weight", eid) for role in ("gate", "up", "down")]
-            routed += np.float32(scores[eid] / scores[ids].sum()) * reference_mlp(ffn, *mats)
-        shared = reference_mlp(ffn, *(expert_matrix(f"blk.1.ffn_{role}_shexp.weight")
-                                      for role in ("gate", "up", "down")))
-        return q, attention, ids, residual + (routed + shared)
+        q, attention, residual, ffn = reference_attention(
+            x, position, keys, values, lambda key: dense["blk.1." + key],
+            heads=heads, kv_heads=kv_heads, dim=dim, rotary=rotary)
+        ids, update = reference_routed_ffn(ffn, lambda key, eid=None: expert_matrix("blk.1." + key, eid))
+        return q, attention, ids, residual + update
 
     def execute(sequence):
         for state in cache.values():

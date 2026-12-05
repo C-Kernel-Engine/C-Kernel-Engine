@@ -1,7 +1,7 @@
 """Compose INTELLECT-3 block 1 with checked packed projections and experts."""
 
 from version.v8.scripts.build_intellect3_routed_mlp_v8 import connect_mlp
-from version.v8.scripts.checked_circuit_authoring_v8 import linear, sigmoid_router_graph
+from version.v8.scripts.checked_circuit_authoring_v8 import Graph, linear, sigmoid_router_graph
 from version.v8.scripts.convert_gguf_to_bump_v8 import (
     GGML_TYPE_Q3_K, GGML_TYPE_Q5_1, GGML_TYPE_Q5_K, GGML_TYPE_Q8_0, ggml_row_bytes,
 )
@@ -19,17 +19,24 @@ def build_circuit(capacity, *, slots=128, packed_attention=True):
 
 
 def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inner, slots,
-                  packed_attention=True):
+                  packed_attention=True, dense=False):
     if (any(type(x) is not int or x <= 0 for x in
             (capacity, width, heads, kv_heads, dim, rotary, experts, inner))
             or capacity > 131072 or heads % kv_heads or rotary > dim or rotary % 2 or experts < 8):
         raise ValueError("invalid GLM MoE block geometry")
-    prefix = "blk.1"
-    graph, config, weights = connect_mlp(
-        *sigmoid_router_graph("intellect3_decoder_block", 1, width, experts, 8, 1.0,
-                              f"{prefix}.ffn_gate_inp.weight", f"{prefix}.exp_probs_b.bias"),
-        inner, slots,
-    )
+    prefix = "blk.0" if dense else "blk.1"
+    if dense:
+        author = Graph("intellect3_decoder_block", 1, width, heads, inner)
+        author.buffers["hidden"] = author.buffers.pop("input")
+        graph, weights = author.finish().circuit, author.weights
+        config = dict(num_layers=1, embed_dim=width, intermediate_size=inner,
+                      activation_buffer_dtypes={"hidden": "fp32"})
+    else:
+        graph, config, weights = connect_mlp(
+            *sigmoid_router_graph("intellect3_decoder_block", 1, width, experts, 8, 1.0,
+                                  f"{prefix}.ffn_gate_inp.weight", f"{prefix}.exp_probs_b.bias"),
+            inner, slots,
+        )
     graph["name"] = "intellect3_decoder_block"
     entry = graph["native_entry"]
     entry["function"] = "ck_intellect3_decoder_block"
@@ -128,12 +135,64 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
             dtype=ATTENTION_STORAGE["output"] if packed_attention else "F32")
     add("ffn_input", "external:hidden", "attn_projected")
     norm("ffn_norm", "ffn_input", f"{prefix}.post_attention_norm.weight")
-    for node in mlp:
-        inputs = node["graph_slots"]["inputs"]
-        for key, value in inputs.items():
-            if value == "external:hidden":
-                inputs[key] = "ffn_norm"
-    ops.extend(mlp)
+    if dense:
+        for role in ("gate", "up"):
+            project("ffn_" + role, "ffn_norm", width, inner, f"{prefix}.ffn_{role}",
+                    bias=False, dtype="Q3_K")
+        buffer("ffn_activation", [1, inner])
+        emit("ffn_activation", "silu_mul_rows_checked", "silu_mul_rows_checked_f32",
+             {"gate": "ffn_gate", "up": "ffn_up"}, {"output": "ffn_activation"},
+             dict.fromkeys(("gate_elements", "up_elements", "output_elements", "elements"), inner),
+             N=inner)
+        project("output", "ffn_activation", inner, width, f"{prefix}.ffn_down",
+                bias=False, dtype="Q5_1")
+    else:
+        for node in mlp:
+            inputs = node["graph_slots"]["inputs"]
+            for key, value in inputs.items():
+                if value == "external:hidden":
+                    inputs[key] = "ffn_norm"
+        ops.extend(mlp)
     add("block_output", "ffn_input", "output")
     block["ops"] = ops
     return graph, config, weights
+
+
+def decoder_pair(capacity, *, dense_inner, **geometry):
+    """Two blocks with independent cache regions and a direct residual-stream edge."""
+    first, config, weights = decoder_block(
+        capacity, **(geometry | {"inner": dense_inner}), dense=True)
+    second, second_config, second_weights = decoder_block(capacity, **geometry)
+    first["name"] = "intellect3_decoder_pair"
+    first["native_entry"]["function"] = "ck_intellect3_decoder_pair"
+
+    def next_slot(slot):
+        if slot == "external:hidden":
+            return "block_output"
+        if slot.startswith("external:"):
+            return "external:layer1_" + slot.removeprefix("external:")
+        return "layer1_" + slot
+
+    for key, value in second["activation_buffers"].items():
+        if key == "hidden":
+            continue
+        name = next_slot(key)
+        first["activation_buffers"][name] = value
+        first["activation_bindings"][name] = name
+        config["activation_buffer_dtypes"][name] = second_config["activation_buffer_dtypes"][key]
+    # Checked graphs lower this explicit schedule as one flat native entry.
+    ops = first["block_types"]["block"]["body"]["ops"]
+    for node in second["block_types"]["block"]["body"]["ops"]:
+        node["id"] = next_slot(node["id"])
+        for direction in ("inputs", "outputs"):
+            ports = node["graph_slots"][direction]
+            for name, slot in ports.items():
+                ports[name] = next_slot(slot)
+        ops.append(node)
+    weights.update(second_weights)
+    return first, config, weights
+
+
+def build_pair(capacity, *, slots=128):
+    return decoder_pair(capacity, dense_inner=10944, width=4096, heads=96, kv_heads=8,
+                        dim=128, rotary=64, experts=128, inner=1408, slots=slots)
