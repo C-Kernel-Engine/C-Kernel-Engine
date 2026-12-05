@@ -380,11 +380,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  128</span>        }</div>
 <div class="line"><span class="lineno">  129</span>    }</div>
 <div class="line"><span class="lineno">  130</span>}</div>
-<div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00453">ckernel_quant.h:453</a></div></div>
+<div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00474">ckernel_quant.h:474</a></div></div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a562d10af21415229ce39871223295450"><div class="ttname"><a href="#a562d10af21415229ce39871223295450">ck_gemma4_unpack_q5_k_scales</a></div><div class="ttdeci">static void ck_gemma4_unpack_q5_k_scales(const uint8_t *scales, uint8_t *sc, uint8_t *m)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00085">gemma4_per_layer_embed.c:85</a></div></div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_ae099e36bff3b434c5da1eb299ef80646"><div class="ttname"><a href="#ae099e36bff3b434c5da1eb299ef80646">ck_gemma4_q5_k_value</a></div><div class="ttdeci">static uint8_t ck_gemma4_q5_k_value(const ck_gemma4_block_q5_K *block, int subblock, int i)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00108">gemma4_per_layer_embed.c:108</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00453">CK_FP16_TO_FP32</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00108">ck_gemma4_q5_k_value()</a>, and <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00085">ck_gemma4_unpack_q5_k_scales()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00108">ck_gemma4_q5_k_value()</a>, and <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00085">ck_gemma4_unpack_q5_k_scales()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00158">ck_gemma4_prepare_q5_range()</a>.</p>
 
@@ -558,9 +558,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   81</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> y = 0.5f * x * (1.0f + tanhf(c0 * x * (1.0f + c1 * x * x)));</div>
 <div class="line"><span class="lineno">   82</span>    <span class="keywordflow">return</span> <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(<a class="code hl_define" href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a>(y));</div>
 <div class="line"><span class="lineno">   83</span>}</div>
-<div class="ttc" id="ackernel__quant_8h_html_aa217c07d43400999fb76ccfcdda2a47d"><div class="ttname"><a href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a></div><div class="ttdeci">#define CK_FP32_TO_FP16(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00454">ckernel_quant.h:454</a></div></div>
+<div class="ttc" id="ackernel__quant_8h_html_aa217c07d43400999fb76ccfcdda2a47d"><div class="ttname"><a href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a></div><div class="ttdeci">#define CK_FP32_TO_FP16(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00475">ckernel_quant.h:475</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00453">CK_FP16_TO_FP32</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00454">CK_FP32_TO_FP16</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP32_TO_FP16</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00383">ck_gemma4_embed_range()</a>.</p>
 

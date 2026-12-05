@@ -794,7 +794,7 @@ Deprecated: v6.6 (2026-02)</h1>
 <div class="ttc" id="ackernel__engine_8h_html_a64fc7f7c8582355c66edf044b9858964"><div class="ttname"><a href="ckernel__engine_8h.html#a64fc7f7c8582355c66edf044b9858964">gemm_nt_q4_k_q8_k</a></div><div class="ttdeci">void gemm_nt_q4_k_q8_k(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k_8c_source.html#l00665">gemm_kernels_q4k_q8k.c:665</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a8a2064dd87b86a56f41b163bef7bdd9d"><div class="ttname"><a href="ckernel__engine_8h.html#a8a2064dd87b86a56f41b163bef7bdd9d">quantize_row_q8_k</a></div><div class="ttdeci">void quantize_row_q8_k(const float *x, void *y, int k)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k_8c_source.html#l00234">gemm_kernels_q4k_q8k.c:234</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_afd2f43dcca46f268b2008cb200198e50"><div class="ttname"><a href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a></div><div class="ttdeci">#define QK_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00164">ckernel_quant.h:164</a></div></div>
-<div class="ttc" id="astructblock__q8__K_html"><div class="ttname"><a href="structblock__q8__K.html">block_q8_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00220">ckernel_quant.h:220</a></div></div>
+<div class="ttc" id="astructblock__q8__K_html"><div class="ttname"><a href="structblock__q8__K.html">block_q8_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00241">ckernel_quant.h:241</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00665">gemm_nt_q4_k_q8_k()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00234">quantize_row_q8_k()</a>.</p>
 
@@ -1138,10 +1138,10 @@ Deprecated: v6.6 (2026-02)</h1>
 <div class="line"><span class="lineno">  310</span>                stage, num_blocks, min_d, max_d);</div>
 <div class="line"><span class="lineno">  311</span>    }</div>
 <div class="line"><span class="lineno">  312</span>}</div>
-<div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00453">ckernel_quant.h:453</a></div></div>
+<div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00474">ckernel_quant.h:474</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html"><div class="ttname"><a href="structblock__q4__K.html">block_q4_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00191">ckernel_quant.h:191</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00453">CK_FP16_TO_FP32</a>, and <a class="el" href="ckernel__orchestration_8c_source.html#l00217">ck_layer_debug_enabled()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, and <a class="el" href="ckernel__orchestration_8c_source.html#l00217">ck_layer_debug_enabled()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ckernel__orchestration_8c_source.html#l02153">ck_layer_forward_rmsnorm_swiglu_decode_q4_k()</a>.</p>
 
@@ -1206,9 +1206,9 @@ Deprecated: v6.6 (2026-02)</h1>
 <div class="line"><span class="lineno">  283</span>                stage, num_blocks, min_d, max_d);</div>
 <div class="line"><span class="lineno">  284</span>    }</div>
 <div class="line"><span class="lineno">  285</span>}</div>
-<div class="ttc" id="astructblock__q8__K_html_abb47e300e16fb14224979b2538edb966"><div class="ttname"><a href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">block_q8_K::d</a></div><div class="ttdeci">float d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00221">ckernel_quant.h:221</a></div></div>
+<div class="ttc" id="astructblock__q8__K_html_abb47e300e16fb14224979b2538edb966"><div class="ttname"><a href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">block_q8_K::d</a></div><div class="ttdeci">float d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00242">ckernel_quant.h:242</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__orchestration_8c_source.html#l00217">ck_layer_debug_enabled()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00221">block_q8_K::d</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__orchestration_8c_source.html#l00217">ck_layer_debug_enabled()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00242">block_q8_K::d</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ckernel__orchestration_8c_source.html#l02153">ck_layer_forward_rmsnorm_swiglu_decode_q4_k()</a>.</p>
 

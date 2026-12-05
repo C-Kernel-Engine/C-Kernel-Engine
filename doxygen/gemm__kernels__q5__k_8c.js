@@ -23,7 +23,6 @@ var gemm__kernels__q5__k_8c =
     [ "gemv_q5_k_q8_k_ref", "gemm__kernels__q5__k_8c.html#af70c58d2a66aba5bee573b46bee8222d", null ],
     [ "gemv_q5_k_ref", "gemm__kernels__q5__k_8c.html#a0d2f4480df784df8fa9db194489a70c3", null ],
     [ "gemv_q5_k_ref_fp32", "gemm__kernels__q5__k_8c.html#ab7421a7835c15bf10a2ea016fb114383", null ],
-    [ "q5_k_quant_value", "gemm__kernels__q5__k_8c.html#a3b4cb4ffeda004b789c591599faffb5d", null ],
     [ "quantize_row_q8_k", "gemm__kernels__q5__k_8c.html#a64b28ca8a25883986a0d22e39a574a32", null ],
     [ "unpack_q5_k_scales", "gemm__kernels__q5__k_8c.html#acbf9397ded137f5585b51b93c94522ef", null ]
 ];

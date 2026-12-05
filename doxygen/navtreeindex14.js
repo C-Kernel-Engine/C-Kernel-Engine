@@ -1,5 +1,6 @@
 var NAVTREEINDEX14 =
 {
+"dequant__kernels_8c.html#a5f456737b8276015b96f99a03daf11ad":[2,0,1,1,59,11],
 "dequant__kernels_8c.html#a79c5cea176a2a885717a0c5b42f13551":[2,0,1,1,59,4],
 "dequant__kernels_8c.html#a7b76a9677d59e551a7cbc57b2c396499":[2,0,1,1,59,0],
 "dequant__kernels_8c.html#a7d2cd9b31d6920a1311a658b14599dd9":[2,0,1,1,59,10],
@@ -248,6 +249,5 @@ var NAVTREEINDEX14 =
 "gelu__kernels__bf16_8c.html#a6dc372b7ca52037556aaaa6c8aadf642":[2,0,1,1,75,1],
 "gelu__kernels__bf16_8c.html#a79b99577c3b4e080aa37e41ffa43c46f":[2,0,1,1,75,0],
 "gelu__kernels__bf16_8c.html#a9f5d586b285fab4efe8b7223748f9d00":[2,0,1,1,75,2],
-"gelu__kernels__bf16_8c_source.html":[2,0,1,1,75],
-"gelu__rows__erf__checked_8c.html":[2,0,1,1,76]
+"gelu__kernels__bf16_8c_source.html":[2,0,1,1,75]
 };
