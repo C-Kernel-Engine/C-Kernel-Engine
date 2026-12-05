@@ -97,6 +97,13 @@ int linear_rows_q6_k_checked_f32(LINEAR_ARGS)
                                       ck_packed_q6_k_dot_ordered);
 }
 
+int linear_rows_q5_k_checked_f32(LINEAR_ARGS)
+{
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output,
+                                      output_elements, rows, width, channels, QK_K, sizeof(block_q5_K),
+                                      ck_packed_q5_k_dot_ordered);
+}
+
 void gemv_q6_k_q8_k_checked_cpu(float *, const void *, const void *, int, int);
 void gemv_q5_k_q8_k(float *, const void *, const void *, int, int);
 

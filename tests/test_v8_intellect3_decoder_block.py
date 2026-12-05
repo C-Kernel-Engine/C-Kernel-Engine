@@ -14,20 +14,39 @@ from version.v8.scripts.build_intellect3_decoder_block_v8 import build_circuit, 
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
+def q5_k_blocks(rng, count):
+    scales = rng.integers(0, 64, (count, 8), dtype=np.uint8)
+    mins = rng.integers(0, 64, (count, 8), dtype=np.uint8)
+    codes = rng.integers(0, 32, (count, 8, 32), dtype=np.uint8)
+    d = np.full(count, 2**-14, dtype="<f2")
+    m = np.full(count, 2**-12, dtype="<f2")
+    raw = np.empty((count, 176), dtype=np.uint8)
+    raw[:, :2], raw[:, 2:4] = d.view(np.uint8).reshape(count, 2), m.view(np.uint8).reshape(count, 2)
+    raw[:, 4:8] = scales[:, :4] | ((scales[:, 4:] >> 4) << 6)
+    raw[:, 8:12] = mins[:, :4] | ((mins[:, 4:] >> 4) << 6)
+    raw[:, 12:16] = (scales[:, 4:] & 15) | ((mins[:, 4:] & 15) << 4)
+    raw[:, 16:48] = ((codes >> 4) << np.arange(8, dtype=np.uint8)[None, :, None]).sum(axis=1)
+    raw[:, 48:] = ((codes[:, ::2] & 15) | ((codes[:, 1::2] & 15) << 4)).reshape(count, 128)
+    return raw.ravel(), ((d[:, None] * scales)[:, :, None] * codes
+                         - (m[:, None] * mins)[:, :, None]).astype(np.float32)
+
+
 def test_intellect3_block_uses_checkpoint_geometry():
     graph, _, weights = build_circuit(5)
-    assert weights["blk.1.attn_q.weight"][0] == [12288, 4096]
-    assert weights["blk.1.attn_k.weight"][0] == [1024, 4096]
+    assert weights["blk.1.attn_q.weight"] == ([12288, 4096], "Q3_K")
+    assert weights["blk.1.attn_k.weight"] == ([1024, 4096], "Q8_0")
     assert weights["blk.1.attn_v.bias"][0] == [1024]
-    assert weights["blk.1.attn_output.weight"][0] == [4096, 12288]
+    assert weights["blk.1.attn_v.weight"] == ([1024, 4096], "Q5_K")
+    assert weights["blk.1.attn_output.weight"] == ([4096, 12288], "Q3_K")
     assert graph["activation_buffers"]["cache_k"]["shape"] == [8, 5, 128]
     rotary = [op["params"]["RD"] for op in graph["block_types"]["block"]["body"]["ops"]
               if op["op"] == "rope_split_partial_position_checked"]
     assert rotary == [64, 64]
 
 
-@pytest.mark.parametrize("released", [False, True], ids=["synthetic", "checkpoint"])
-def test_generated_decoder_block_cached_continuation(tmp_path, request, released):
+@pytest.mark.parametrize("fixture", ["synthetic-f32", "synthetic-packed", "checkpoint"])
+def test_generated_decoder_block_cached_continuation(tmp_path, request, fixture):
+    released = fixture == "checkpoint"
     capacity, width, heads, kv_heads, dim, rotary, experts = 5, 256, 12, 3, 24, 12, 10
     if released:
         directory = os.environ.get("CK_INTELLECT3_BLOCK_SLICES")
@@ -40,9 +59,12 @@ def test_generated_decoder_block_cached_continuation(tmp_path, request, released
         width, heads, kv_heads, dim, rotary, experts = 4096, 96, 8, 128, 64, 128
         graph, config, schema = build_circuit(capacity, slots=len(slot_order))
     else:
+        if fixture == "synthetic-packed":
+            heads, kv_heads, dim, rotary = 12, 3, 64, 32
         slot_order = list(range(experts))
         graph, config, schema = decoder_block(capacity, width=width, heads=heads, kv_heads=kv_heads,
-                                              dim=dim, rotary=rotary, experts=experts, inner=256, slots=experts)
+                                              dim=dim, rotary=rotary, experts=experts, inner=256, slots=experts,
+                                              packed_attention=fixture == "synthetic-packed")
     rng = np.random.default_rng(450)
     packed, dense = {}, {}
     for name, (shape, dtype) in schema.items():
@@ -51,17 +73,22 @@ def test_generated_decoder_block_cached_continuation(tmp_path, request, released
             raw = (Path(directory) / name).read_bytes()
             assert hashlib.sha256(raw).hexdigest() == asset["sha256"]
             if dtype == "F32":
-                dense[name] = packed[name] = (np.frombuffer(raw, dtype="<f4").reshape(shape)
-                    if asset["storage"] == "f32" else decode(np.frombuffer(raw, "u1"), shape, asset["storage"]))
+                dense[name] = packed[name] = np.frombuffer(raw, dtype="<f4").reshape(shape)
             else:
                 packed[name] = np.frombuffer(raw, "u1")
+                if ".attn_" in name:
+                    dense[name] = decode(packed[name], shape, asset["storage"])
         elif dtype == "F32":
             packed[name] = dense[name] = rng.normal(
                 1 if name.endswith("norm.weight") else 0, 0.035, shape).astype(np.float32)
         else:
-            pack, block = {"Q3_K": (packed_blocks, 256), "Q5_1": (q5_1_blocks, 32),
+            pack, block = {"Q3_K": (packed_blocks, 256), "Q5_1": (q5_1_blocks, 32), "Q5_K": (q5_k_blocks, 256),
                            "Q8_0": (q8_0_blocks, 32)}[dtype]
             packed[name], values = pack(rng, int(np.prod(shape)) // block)
+            if fixture == "synthetic-packed" and dtype == "Q5_1":
+                # Keep this synthetic expert's residual scale comparable to its input.
+                packed[name].reshape(-1, 24)[:, :4].view("<f2")[:] /= 8
+                values /= 8
             dense[name] = values.reshape(shape)
     run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, packed, schema, source_config=config)
     slots = view("expert_slots", np.int32)
@@ -165,3 +192,19 @@ def test_generated_decoder_block_cached_continuation(tmp_path, request, released
         changed[0] *= -1
         assert np.max(np.abs(execute(changed)[1] - before[1])) > 0.01
     np.testing.assert_array_equal(execute(inputs), before)
+    if released:
+        expanded = tmp_path / "expanded"
+        expanded.mkdir()
+        baseline, baseline_config, baseline_schema = build_circuit(
+            capacity, slots=len(slot_order), packed_attention=False)
+        expanded_weights = {name: dense[name] if ".attn_" in name else data for name, data in packed.items()}
+        baseline_run, baseline_arena, baseline_view, _ = compile_checked_weight_graph(
+            expanded, baseline, expanded_weights, baseline_schema, source_config=baseline_config)
+        baseline_view("expert_slots", np.int32)[:] = slots
+        for position, x in enumerate(inputs):
+            baseline_view("hidden")[0] = x
+            assert baseline_run(baseline_arena, len(baseline_arena), position) == 0
+            np.testing.assert_array_equal(baseline_view("block_output")[0], before[position])
+        for role in ("k", "v"):
+            np.testing.assert_array_equal(baseline_view("cache_" + role)[:, :len(inputs)],
+                                          cache[role][:, :len(inputs)])

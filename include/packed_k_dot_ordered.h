@@ -30,6 +30,27 @@ CK_DEFINE_PACKED_ORDERED_DOT(ck_packed_q5_1_dot_ordered, block_q5_1, QK5_1, dequ
 
 #undef CK_DEFINE_PACKED_ORDERED_DOT
 
+static inline float ck_packed_q5_k_dot_ordered(
+    const float *input, const unsigned char *weight, size_t width)
+{
+    double sum = 0.0;
+    for (size_t first = 0; first < width; first += QK_K, weight += sizeof(block_q5_K)) {
+        block_q5_K block;
+        memcpy(&block, weight, sizeof(block));
+        const float d = CK_FP16_TO_FP32(block.d), dmin = CK_FP16_TO_FP32(block.dmin);
+        uint8_t scales[8], mins[8];
+        unpack_q4_k_scales(block.scales, scales, mins);
+        for (int group = 0; group < 8; ++group) {
+            const float scale = d * scales[group], minimum = dmin * mins[group];
+            for (int lane = 0; lane < 32; ++lane) {
+                const float value = scale * q5_k_quant_value(&block, group, lane) - minimum;
+                sum += (double)input[first + group * 32 + lane] * value;
+            }
+        }
+    }
+    return (float)sum;
+}
+
 static inline float ck_packed_q3_k_dot_ordered(
     const float *input, const unsigned char *weight, size_t width)
 {
