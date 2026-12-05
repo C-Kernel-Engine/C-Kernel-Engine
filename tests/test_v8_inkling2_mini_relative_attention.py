@@ -147,23 +147,28 @@ class RelativeAttentionTests(unittest.TestCase):
             lib.ck_threadpool_global.restype = ctypes.c_void_p
             lib.ck_threadpool_profile_reset.argtypes = [ctypes.c_void_p]
             lib.ck_threadpool_profile_snapshot.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64)]
-            fn = lib.ck_gqa_relative_sink_ring_checked_f32
-            fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t] * 7 + [ctypes.c_size_t] * 8
-            fn.restype = ctypes.c_int
+            ring = lib.ck_gqa_relative_sink_ring_checked_f32
+            full = lib.ck_gqa_relative_sink_checked_f32
+            for fn in (ring, full):
+                fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t] * 7 + [ctypes.c_size_t] * 8
+                fn.restype = ctypes.c_int
             lib.ck_set_num_threads(2)
             pool = lib.ck_threadpool_global()
             self.assertTrue(pool)
             try:
                 rng = np.random.default_rng(95)
-                for tokens, heads, position, window in ((17, 4, 54, 13), (1, 8, 311, 128)):
-                    with self.subTest(tokens=tokens):
-                        self._check_pool_attention_case(lib, pool, fn, rng, tokens, heads, position, window)
+                cases = ((ring, 17, 4, 19, 54, 13), (ring, 1, 8, 19, 311, 128),
+                         (ring, 17, 6, 64, 311, 128), (full, 17, 6, 64, 311, 0))
+                for fn, tokens, heads, dim, position, window in cases:
+                    with self.subTest(tokens=tokens, heads=heads, dim=dim, window=window):
+                        self._check_pool_attention_case(lib, pool, fn, rng, tokens, heads, dim,
+                                                        position, window)
             finally:
                 lib.ck_threadpool_global_destroy()
 
-    def _check_pool_attention_case(self, lib, pool, fn, rng, tokens, heads, position, window):
-        kv_heads, dim, band = 2, 19, 5
-        capacity = tokens + window - 1
+    def _check_pool_attention_case(self, lib, pool, fn, rng, tokens, heads, dim, position, window):
+        kv_heads, band = 2, 5
+        capacity = tokens + window - 1 if window else position + tokens
         shape = (tokens, heads, dim)
         q = rng.standard_normal(shape, dtype=np.float32)
         k = rng.standard_normal((kv_heads, capacity, dim), dtype=np.float32)
@@ -186,7 +191,7 @@ class RelativeAttentionTests(unittest.TestCase):
         lib.ck_threadpool_profile_snapshot(pool, counts)
         self.assertGreater(counts[0], 0)
         np.testing.assert_array_equal(output.view("u4"), expected)
-        first = (position - window + 1) % capacity
+        first = (position - window + 1) % capacity if window else 0
         last = (position + tokens - 1) % capacity
         for index, invalid in (((0, first, 0), -np.inf), ((-1, last, -1), np.nan)):
             original = v[index]
