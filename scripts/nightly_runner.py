@@ -932,6 +932,10 @@ TEST_SUITES = {
         "DR-Tulu2 BF16 Pinned Text Generation Comparison", "inference",
         ROOT / "server" / "tests" / "test_dr_tulu2_bf16_assets.py", timeout_sec=300, pytest=True,
     ),
+    "capra_navigation": TestSuite(
+        "Capra Navigation Output Contract and Pinned BF16 Replay", "inference",
+        ROOT / "tests" / "test_v8_capra_navigation.py", timeout_sec=480, pytest=True,
+    ),
     "reki_adaptive_norm": TestSuite(
         "REKI BF16 Generated Adaptive RMSNorm", "inference",
         ROOT / "tests" / "test_v8_reki_adaptive_norm.py", pytest=True,
@@ -1536,6 +1540,26 @@ TEST_SUITES = {
         "TTS Runtime Extent IR Contract", "kernels",
         ROOT / "tests" / "test_v8_runtime_extent_contract.py",
     ),
+    "intellect3_router": TestSuite(
+        "INTELLECT-3 Generated Router", "inference",
+        ROOT / "tests" / "test_v8_intellect3_router.py", pytest=True, timeout_sec=180,
+    ),
+    "mixed_packed_expert": TestSuite(
+        "Generated Q3_K and Q5_1 Expert Projections", "inference",
+        ROOT / "tests" / "test_v8_q3_k_projection.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect3_routed_mlp": TestSuite(
+        "INTELLECT-3 Generated Routed and Shared MLP", "inference",
+        ROOT / "tests" / "test_v8_intellect3_routed_mlp.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect3_decoder_block": TestSuite(
+        "INTELLECT-3 Generated Decoder Block and KV Continuation", "inference",
+        ROOT / "tests" / "test_v8_intellect3_decoder_block.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect3_decoder_pair": TestSuite(
+        "INTELLECT-3 Generated Dense and Routed Blocks", "inference",
+        ROOT / "tests" / "test_v8_intellect3_decoder_pair.py", pytest=True, timeout_sec=180,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",
@@ -1554,6 +1578,22 @@ TEST_SUITES = {
     "inkling2_mini_q3_selected_expert": TestSuite(
         "Inkling 2 Mini Generated IQ2_XS/NVFP4 Expert", "inference",
         ROOT / "tests" / "test_v8_inkling2_q3_selected_expert.py", pytest=True, timeout_sec=180,
+    ),
+    "inkling2_q5_k_token_io": TestSuite(
+        "Inkling 2 Mini Generated Q5_K Token I/O", "inference",
+        ROOT / "tests" / "test_v8_inkling2_q5_k_token_io.py", pytest=True, timeout_sec=180,
+    ),
+    "inkling2_mixed_bf16_projection": TestSuite(
+        "Inkling 2 Mini Mixed BF16 Projection", "inference",
+        ROOT / "tests" / "test_v8_inkling2_mixed_bf16.py", pytest=True, timeout_sec=180,
+    ),
+    "inkling2_scaled_expert_routing": TestSuite(
+        "Inkling 2 Mini Scaled Packed Expert Routing", "inference",
+        ROOT / "tests" / "test_v8_inkling2_scaled_expert_routing.py", pytest=True, timeout_sec=180,
+    ),
+    "inkling2_ud_replay_admission": TestSuite(
+        "Inkling 2 Mini Pinned Low-Bit Replay Admission", "inference",
+        ROOT / "tests" / "test_v8_inkling2_ud_replay_admission.py", pytest=True, timeout_sec=60,
     ),
     "inkling_decision_bf16_ingress": TestSuite(
         "Inkling Decision Generated BF16 Token and Attention Ingress", "inference",

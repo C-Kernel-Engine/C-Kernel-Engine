@@ -161,6 +161,23 @@ int moe_swiglu_shared_forward_nvfp4_workspace(
     float *output, int rows, int hidden_dim, int intermediate_dim,
     float combination_scale, void *workspace, size_t workspace_bytes);
 
+#define QK_K 256
+#define K_SCALE_SIZE 12
+
+/* Q3_K: 256 values with sixteen signed 6-bit scales and one FP16 scale. */
+typedef struct {
+    uint8_t hmask[QK_K / 8];
+    uint8_t qs[QK_K / 4];
+    uint8_t scales[K_SCALE_SIZE];
+    ck_half d;
+} block_q3_K;
+
+#if defined(__cplusplus)
+static_assert(sizeof(block_q3_K) == 110, "block_q3_K ABI size changed");
+#else
+_Static_assert(sizeof(block_q3_K) == 110, "block_q3_K ABI size changed");
+#endif
+
 /* ============================================================================
  * Q4_K: K-Quant 4-bit with Nested Scales (Primary Target)
  * - 256 weights per super-block
@@ -171,10 +188,6 @@ int moe_swiglu_shared_forward_nvfp4_workspace(
  * This is the format used by Q4_K_M, Q4_K_S, Q4_K_L variants.
  * The M/S/L suffix indicates quantization aggressiveness, not structure.
  * ============================================================================ */
-
-#define QK_K 256
-#define K_SCALE_SIZE 12
-
 typedef struct {
     ck_half d;                    /* 2 bytes: super-block scale */
     ck_half dmin;                 /* 2 bytes: super-block minimum */
@@ -182,6 +195,27 @@ typedef struct {
     uint8_t qs[QK_K / 2];         /* 128 bytes: 256 x 4-bit weights */
 } block_q4_K;
 /* Total: 144 bytes per 256 weights */
+
+typedef struct {
+    ck_half d;
+    ck_half dmin;
+    uint8_t scales[K_SCALE_SIZE];
+    uint8_t qh[QK_K / 8];
+    uint8_t qs[QK_K / 2];
+} block_q5_K;
+
+#if defined(__cplusplus)
+static_assert(sizeof(block_q5_K) == 176, "block_q5_K ABI size changed");
+#else
+_Static_assert(sizeof(block_q5_K) == 176, "block_q5_K ABI size changed");
+#endif
+
+static inline uint8_t q5_k_quant_value(const block_q5_K *block, int subblock, int i)
+{
+    const uint8_t pair = block->qs[(subblock / 2) * 32 + i];
+    const uint8_t low = (subblock & 1) ? (pair >> 4) : (pair & 15);
+    return low | ((block->qh[i] & (1u << subblock)) ? 16u : 0u);
+}
 
 /* ============================================================================
  * Q6_K: K-Quant 6-bit (per-16 scales)

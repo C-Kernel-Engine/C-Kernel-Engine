@@ -25,6 +25,7 @@ for name in (
     "qwen4_ple_gate_conv_inject_bf16",
     "qwen4_ple_gate_conv_inject_fp16",
     "qwen4_ple_gate_conv_inject_llama_fp16",
+    "qwen4_ple_gate_conv_inject_llama_bf16",
 ):
     getattr(LIB, name).argtypes = [
         F32P, F32P, F32P, F32P, F32P, F32P, U16P, F32P,
@@ -150,6 +151,12 @@ class TestQwen4ExpPleQuantized(unittest.TestCase):
         self.assertTrue(np.isfinite(output).all())
 
     def test_llama_provider_keeps_convolution_multiply_and_add_separate(self) -> None:
+        self._assert_staged_llama_convolution(use_bf16=False)
+
+    def test_llama_bf16_provider_rounds_only_the_convolution_operand(self) -> None:
+        self._assert_staged_llama_convolution(use_bf16=True)
+
+    def _assert_staged_llama_convolution(self, *, use_bf16: bool) -> None:
         rng = np.random.default_rng(41)
         rows, streams, hidden, kernel, dilation = 1, 1, 32, 4, 3
         channels = streams * hidden
@@ -158,15 +165,23 @@ class TestQwen4ExpPleQuantized(unittest.TestCase):
         key = rng.standard_normal((rows, channels), dtype=np.float32)
         value = rng.standard_normal((rows, hidden), dtype=np.float32)
         norms = [rng.standard_normal(channels, dtype=np.float32) for _ in range(3)]
-        weights = rng.standard_normal((channels, kernel), dtype=np.float32).astype(np.float16)
-        weight_bits = weights.view(np.uint16)
+        weights = rng.standard_normal((channels, kernel), dtype=np.float32)
+        if use_bf16:
+            source_weights = torch.from_numpy(weights).to(torch.bfloat16)
+            weight_bits = source_weights.view(torch.uint16).numpy().copy()
+            weights = source_weights.float().numpy()
+            function = LIB.qwen4_ple_gate_conv_inject_llama_bf16
+        else:
+            weights = weights.astype(np.float16)
+            weight_bits = weights.view(np.uint16)
+            function = LIB.qwen4_ple_gate_conv_inject_llama_fp16
         output = np.zeros((rows, channels), dtype=np.float32)
         scratch = [np.zeros_like(output) for _ in range(4)]
         state_in = np.zeros((history, channels), dtype=np.float32)
         state_in[history - dilation] = rng.standard_normal(channels, dtype=np.float32)
         state_out = np.zeros_like(state_in)
 
-        LIB.qwen4_ple_gate_conv_inject_llama_fp16(
+        function(
             ptr(hyper_input, F32P), ptr(key, F32P), ptr(value, F32P),
             *(ptr(item, F32P) for item in norms), ptr(weight_bits, U16P),
             ptr(output, F32P), *(ptr(item, F32P) for item in scratch),
@@ -174,12 +189,15 @@ class TestQwen4ExpPleQuantized(unittest.TestCase):
             hidden, kernel, dilation, ctypes.c_float(1.0e-6),
         )
 
-        old_term = np.multiply(
-            state_in[history - dilation], weights[:, kernel - 2], dtype=np.float32,
-        )
-        current_term = np.multiply(
-            scratch[3][0], weights[:, kernel - 1], dtype=np.float32,
-        )
+        old_operand, current_operand = state_in[history - dilation], scratch[3][0]
+        if use_bf16:
+            old_operand, current_operand = (
+                torch.from_numpy(row).to(torch.bfloat16).float().numpy()
+                for row in (old_operand, current_operand)
+            )
+            self.assertTrue(np.any(scratch[3][0] != current_operand))
+        old_term = np.multiply(old_operand, weights[:, kernel - 2], dtype=np.float32)
+        current_term = np.multiply(current_operand, weights[:, kernel - 1], dtype=np.float32)
         conv_raw = np.add(old_term, current_term, dtype=np.float32)
         conv_silu = np.empty_like(conv_raw)
         LIB.recurrent_silu_forward_ggml(
@@ -190,6 +208,7 @@ class TestQwen4ExpPleQuantized(unittest.TestCase):
             dtype=np.float32,
         )
         np.testing.assert_array_equal(output[0], expected)
+        np.testing.assert_array_equal(state_out[-1], scratch[3][0])
 
 
 if __name__ == "__main__":

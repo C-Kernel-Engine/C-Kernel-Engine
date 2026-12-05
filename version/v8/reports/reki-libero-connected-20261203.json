@@ -21,7 +21,13 @@
     "generated REKI state, time and cached Euler action graph"
   ],
   "position_provider": "mrope_qk_text_imrope_positions_bf16_pytorch_storage",
-  "runtime_math_dependencies": ["SLEEF and MKL symbols from the local libtorch_cpu.so"],
+  "runtime_math_dependencies": ["Intel MKL 2024.2.0", "SLEEF 3.7.0"],
+  "standalone_replay": {
+    "runtime": "C process linked to the generated components with separate MKL and SLEEF libraries",
+    "requires_pytorch_library": false,
+    "trajectory_sha256": "2e1cf8e16e8161ea9bc9dd0a091cd02c846bd28671749e2a5a9f75eb12a8da1a",
+    "matches_original_cpu_oracle_lane_native_bytes": true
+  },
   "acceptance": {
     "status": "PASS",
     "action_rows": 10,
@@ -30,7 +36,8 @@
     "max_abs_per_step": [0.0008457750, 0.0016628355, 0.0025607049, 0.0035797656, 0.0045452416, 0.0052727014, 0.0064720958, 0.0074235648, 0.0092559308, 0.0096618980],
     "reject_undersized_positions_without_writing_output": true,
     "swapped_camera_rows_change_decoder_output": true,
-    "repeat_original_camera_order_is_bitwise_equal": true
+    "repeat_original_camera_order_is_bitwise_equal": true,
+    "separate_c_process_reproduces_every_action_stage_bitwise": true
   },
   "boundary": "The test harness provides publisher-preprocessed image tensors, token IDs, position IDs, rotary tables, normalized state and seeded initial latent. Every vision, text and action network op runs as generated native C. Raw image/text preprocessing, native policy packaging and publisher CUDA parity are outside this replay.",
   "runtime": {

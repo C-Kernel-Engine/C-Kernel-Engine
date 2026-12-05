@@ -40,15 +40,16 @@ static void packed_linear_outputs(size_t begin, size_t end, void *opaque)
     }
 }
 
-static int linear_rows_packed_k_checked(LINEAR_ARGS, size_t block_bytes,
-                                        float (*dot)(const float *, const unsigned char *, size_t))
+static int linear_rows_packed_checked(
+    LINEAR_ARGS, size_t block_width, size_t block_bytes,
+    float (*dot)(const float *, const unsigned char *, size_t))
 {
     size_t in, out;
-    if (!width || width % QK_K || width / QK_K > SIZE_MAX / block_bytes ||
+    if (!width || width % block_width || width / block_width > SIZE_MAX / block_bytes ||
         !ck_checked_span(rows, width, width, &in) ||
         !ck_checked_span(rows, channels, channels, &out) ||
         input_elements < in || output_elements < out) return -2;
-    const size_t row_bytes = width / QK_K * block_bytes;
+    const size_t row_bytes = width / block_width * block_bytes;
     if (channels > SIZE_MAX / row_bytes || weight_bytes != channels * row_bytes) return -2;
     if (!weight || (uintptr_t)weight > UINTPTR_MAX - weight_bytes ||
         !ck_checked_region(input, in) || !ck_checked_region(output, out) ||
@@ -68,21 +69,43 @@ static int linear_rows_packed_k_checked(LINEAR_ARGS, size_t block_bytes,
     return 0;
 }
 
+int linear_rows_q3_k_checked_f32(LINEAR_ARGS)
+{
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output,
+                                      output_elements, rows, width, channels, QK_K, sizeof(block_q3_K),
+                                      ck_packed_q3_k_dot_ordered);
+}
+
 int linear_rows_q4_k_checked_f32(LINEAR_ARGS)
 {
-    return linear_rows_packed_k_checked(input, input_elements, weight, weight_bytes, output,
-                                        output_elements, rows, width, channels, sizeof(block_q4_K),
-                                        ck_packed_q4_k_dot_ordered);
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output,
+                                      output_elements, rows, width, channels, QK_K, sizeof(block_q4_K),
+                                      ck_packed_q4_k_dot_ordered);
+}
+
+int linear_rows_q5_1_checked_f32(LINEAR_ARGS)
+{
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output,
+                                      output_elements, rows, width, channels, QK5_1, sizeof(block_q5_1),
+                                      ck_packed_q5_1_dot_ordered);
 }
 
 int linear_rows_q6_k_checked_f32(LINEAR_ARGS)
 {
-    return linear_rows_packed_k_checked(input, input_elements, weight, weight_bytes, output,
-                                        output_elements, rows, width, channels, sizeof(block_q6_K),
-                                        ck_packed_q6_k_dot_ordered);
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output,
+                                      output_elements, rows, width, channels, QK_K, sizeof(block_q6_K),
+                                      ck_packed_q6_k_dot_ordered);
+}
+
+int linear_rows_q5_k_checked_f32(LINEAR_ARGS)
+{
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output,
+                                      output_elements, rows, width, channels, QK_K, sizeof(block_q5_K),
+                                      ck_packed_q5_k_dot_ordered);
 }
 
 void gemv_q6_k_q8_k_checked_cpu(float *, const void *, const void *, int, int);
+void gemv_q5_k_q8_k(float *, const void *, const void *, int, int);
 
 typedef void (*packed_matvec_fn)(float *, const void *, const void *, int, int);
 struct q8_k_linear_work {
@@ -175,4 +198,11 @@ int linear_rows_iq2_xs_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_el
     return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
         output_elements, rows, width, channels, work, work_elements, sizeof(ck_block_iq2_xs),
         _Alignof(ck_block_iq2_xs), iq2_xs_matvec);
+}
+
+int linear_rows_q5_k_q8_k_checked_f32(LINEAR_ARGS, float *work, size_t work_elements)
+{
+    return linear_rows_packed_k_q8_k_checked(input, input_elements, weight, weight_bytes, output,
+        output_elements, rows, width, channels, work, work_elements, ck_dtype_block_bytes(CK_DT_Q5_K),
+        _Alignof(uint16_t), gemv_q5_k_q8_k);
 }

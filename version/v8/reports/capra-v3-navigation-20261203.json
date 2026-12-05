@@ -1,0 +1,400 @@
+{
+  "schema_version": 1,
+  "case": "Capra-v3-4B-n8 single-frame navigation on recorded simulator RGB",
+  "base_commit": "1122eb3183cc5750d03fb330a93e219cf966eba6",
+  "checkpoint": {
+    "repo": "anchiehc/capra-v3-4b-n8",
+    "revision": "472df135f73b8e8d29ac494a1fd7ba4b7bbcb083",
+    "shard_sha256": [
+      "a64aa5307921eb21a083abf5f885f51ab81c2351a924be19ec45aa095ed7bb66",
+      "632acc8f4beb7c0a3ef1e71959689b105af7dfd0e5fefee02cef8b17f0688fd7",
+      "d38476d907cce26f15c0cea1ed14ad53202f99c2458b2f1848547f0e575a19c9"
+    ]
+  },
+  "input": {
+    "repo": "anonymousxxd/VLAN",
+    "revision": "3d33a1a299402e8b2042b93d2ca48284a194a95d",
+    "archive_member_directory": "samples/0116/03/KeyFrames",
+    "resize": "512x512 RGB, Pillow bilinear, then publisher image processor"
+  },
+  "reference": {
+    "runtime": "CPU PyTorch SDPA",
+    "torch": "2.13.0+cpu",
+    "transformers": "5.15.1",
+    "tokenizers": "0.22.2",
+    "pillow": "12.3.0",
+    "compute_dtype": "bfloat16",
+    "generation": "greedy, 32-token limit"
+  },
+  "native": {
+    "cpu": "AMD Ryzen 9 9950X3D",
+    "threads": 4,
+    "vision_numerics": "native",
+    "vision_backend": "oneDNN 3.7.1 with OpenMP",
+    "context": 512,
+    "sha256": {
+      "vision/encoder_v8.c": "1524cc4cedcc3bf30c6c17c17480af7a78e9c7209bf03a4eaea9c6cbf54cecf3",
+      "decoder/model_v8.c": "7dd4a4dffd680da5f63452ee55a78f4b0255af1bebbe6ffe1d6835b4c55e2594",
+      "decoder/libckernel_engine.so": "9cefef2eba276ad3b4dba90013172b22b3b0caaf6e782e3c014d645c87139c79",
+      "vision/weights.bump": "efa3dc65d6a27b3d1945494c5fe6a9f0d1c8f52bc7fede902d949aaf027ecccd",
+      "decoder/weights.bump": "4bdf54a6caa5605158c2b7874f65c4e5edacbe0604bb83119743a5882c67225d",
+      "checkpoint/tokenizer.json": "476870a1f2fb6f6a2759a6ede2383bf9d5d738f17844563b65c91965b722ae09"
+    }
+  },
+  "gates": {
+    "exact_tokens_and_eos": true,
+    "prefill_max_abs": 0.25,
+    "prefill_min_cosine": 0.999
+  },
+  "timing_scope": "Cold per-request diagnostics excluding weight loading. CKE reports encoder, decoder prefill, and decode timings. The CPU oracle measures generate().",
+  "scope": "Single-frame greedy replay. No closed-loop controller, frame history, quantized execution, or physical robot acceptance.",
+  "cases": [
+    {
+      "frame": "00032.png",
+      "frame_sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92",
+      "goal": "the open path ahead",
+      "prompt_tokens": 354,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "reference": {
+        "text": "499 673 -15",
+        "tokens": [
+          19,
+          24,
+          24,
+          220,
+          21,
+          22,
+          18,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 359,
+          "v": 431,
+          "yaw_left_degrees": -15
+        }
+      },
+      "cke": {
+        "text": "499 673 -15",
+        "tokens": [
+          19,
+          24,
+          24,
+          220,
+          21,
+          22,
+          18,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 359,
+          "v": 431,
+          "yaw_left_degrees": -15
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.01165746059268713,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.9999501705169678,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 4.612110261339694,
+      "native_encoder_seconds": 2.1388652152381837,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 2242.481413297355,
+        "decoder_generation_ms": 2517.575047444552,
+        "decoder_generated_tokens": 10,
+        "decoder_generation_tok_s": 3.972076228730672,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      }
+    },
+    {
+      "frame": "00092.png",
+      "frame_sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50",
+      "goal": "the open path ahead",
+      "prompt_tokens": 354,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "reference": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "cke": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010174550116062164,
+      "prefill_logit_max_abs": 0.09375,
+      "prefill_logit_cosine": 0.9999518990516663,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 4.557885016314685,
+      "native_encoder_seconds": 2.13386114127934,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 2265.843614935875,
+        "decoder_generation_ms": 2513.965915888548,
+        "decoder_generated_tokens": 10,
+        "decoder_generation_tok_s": 3.9777786710626715,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      }
+    },
+    {
+      "frame": "00137.png",
+      "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+      "goal": "the open path ahead",
+      "prompt_tokens": 354,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "reference": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "cke": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010293235071003437,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.999916136264801,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 4.511303306557238,
+      "native_encoder_seconds": 2.1446410547941923,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 2246.0988690145314,
+        "decoder_generation_ms": 2522.0911069773138,
+        "decoder_generated_tokens": 10,
+        "decoder_generation_tok_s": 3.9649638240011247,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      }
+    }
+  ],
+  "goal_diagnostics": [
+    {
+      "frame": "00137.png",
+      "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+      "goal": "the point where you are already standing",
+      "prompt_tokens": 357,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "reference": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "cke": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010293235071003437,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.9999706745147705,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 4.818897933699191,
+      "native_encoder_seconds": 2.252955490257591,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 2511.334961745888,
+        "decoder_generation_ms": 2586.7163161747158,
+        "decoder_generated_tokens": 10,
+        "decoder_generation_tok_s": 3.865905177722846,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      }
+    },
+    {
+      "frame": "00137.png",
+      "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+      "goal": "the path directly behind the camera",
+      "prompt_tokens": 356,
+      "image_grid": [
+        1,
+        32,
+        32
+      ],
+      "reference": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "cke": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      },
+      "exact_generation": true,
+      "prefix_rmse": 0.010293235071003437,
+      "prefill_logit_max_abs": 0.125,
+      "prefill_logit_cosine": 0.9999563694000244,
+      "prefill_pass": true,
+      "cpu_reference_seconds": 4.822883339598775,
+      "native_encoder_seconds": 2.2083895136602223,
+      "native_decoder_timings": {
+        "decoder_forward_mixed_ms": 2281.3144573010504,
+        "decoder_generation_ms": 2571.8311406672,
+        "decoder_generated_tokens": 10,
+        "decoder_generation_tok_s": 3.8882801603396633,
+        "decoder_bridge_generation_mode": "incremental_decode"
+      }
+    }
+  ]
+}

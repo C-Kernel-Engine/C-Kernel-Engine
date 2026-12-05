@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "kernel": "gelu_pytorch_tanh_bf16_storage",
+  "base_commit": "cb52771ce122a1ebbb1d74d85e4a738ee7f9a8fd",
+  "cpu": "AMD Ryzen 9 9950X3D",
+  "threads": 4,
+  "reference": "PyTorch 2.13.0+cpu, BF16 SDPA",
+  "model": "anchiehc/capra-v3-4b-n8 at 472df135f73b8e8d29ac494a1fd7ba4b7bbcb083",
+  "fixture": "VLAN samples/0116/03/KeyFrames/00092.png",
+  "model_replay_pr": 1451,
+  "method": "Alternate the unchanged generated encoder and decoder bundles with either the serial or tiled engine library. The encoder path includes initialization and copies. Decoder timings exclude initialization.",
+  "serial_vision_median_seconds": 2.0021764112170786,
+  "tiled_vision_median_seconds": 1.714390781475231,
+  "tiled_cke_median_seconds": 6.454528845613822,
+  "tiled_pytorch_median_seconds": 4.467748659895733,
+  "generated_bundle_sha256": {
+    "vision/encoder_v8.c": "1776b3db559981840ff3c76013434bcf5b58837d79581a965bdd50b84a0cae36",
+    "decoder/model_v8.c": "d851aef1b78671ffed7d3e908a5a71433684ab564781745d70ac2f7354e08126"
+  },
+  "case_results": [
+    {
+      "order": 0,
+      "variant": "serial",
+      "encoder_path_seconds": 1.9386271182447672,
+      "cke_seconds": 6.626400000415742,
+      "pytorch_seconds": 4.470107646193355,
+      "prefill_max_abs": 0.125,
+      "prefill_pass": true,
+      "exact_tokens_and_eos": true,
+      "action": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      }
+    },
+    {
+      "order": 1,
+      "variant": "tiled",
+      "encoder_path_seconds": 1.692050944082439,
+      "cke_seconds": 6.390496241860092,
+      "pytorch_seconds": 4.4711066680029035,
+      "prefill_max_abs": 0.125,
+      "prefill_pass": true,
+      "exact_tokens_and_eos": true,
+      "action": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      }
+    },
+    {
+      "order": 2,
+      "variant": "tiled",
+      "encoder_path_seconds": 1.7367306188680232,
+      "cke_seconds": 6.518561449367553,
+      "pytorch_seconds": 4.4643906517885625,
+      "prefill_max_abs": 0.125,
+      "prefill_pass": true,
+      "exact_tokens_and_eos": true,
+      "action": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      }
+    },
+    {
+      "order": 3,
+      "variant": "serial",
+      "encoder_path_seconds": 2.06572570418939,
+      "cke_seconds": 6.868720322847366,
+      "pytorch_seconds": 4.576978696975857,
+      "prefill_max_abs": 0.125,
+      "prefill_pass": true,
+      "exact_tokens_and_eos": true,
+      "action": {
+        "text": "593 630 -15",
+        "tokens": [
+          20,
+          24,
+          18,
+          220,
+          21,
+          18,
+          15,
+          481,
+          16,
+          20
+        ],
+        "stop_token": 151645,
+        "action": {
+          "kind": "waypoint",
+          "u": 427,
+          "v": 403,
+          "yaw_left_degrees": -15
+        }
+      }
+    }
+  ],
+  "history_case": {
+    "frame": "00137.png",
+    "frame_sha256": "3c6b7c5a16802d926c755e06bb6797e9536d0d37e14f63c0f8c05b1fcd528b04",
+    "goal": "the open path ahead",
+    "prompt_tokens": 496,
+    "image_grid": [
+      1,
+      32,
+      32
+    ],
+    "history": [
+      {
+        "frame": "00032.png",
+        "sha256": "94291a5087ab371744ab1b46da98224d5d66531fd7b7c2fe0e16d5c560490d92"
+      },
+      {
+        "frame": "00092.png",
+        "sha256": "0669a6b7ce7380e7007dff8640a0faf63b6686d7823c7f79701275e3efee9d50"
+      }
+    ],
+    "visual_spans": [
+      [
+        94,
+        8,
+        8
+      ],
+      [
+        161,
+        8,
+        8
+      ],
+      [
+        233,
+        16,
+        16
+      ]
+    ],
+    "cke": {
+      "text": "499 630 0",
+      "tokens": [
+        19,
+        24,
+        24,
+        220,
+        21,
+        18,
+        15,
+        220,
+        15
+      ],
+      "stop_token": 151645,
+      "action": {
+        "kind": "waypoint",
+        "u": 359,
+        "v": 403,
+        "yaw_left_degrees": 0
+      }
+    },
+    "native_encoder_seconds": 2.610218446701765,
+    "native_decoder_timings": {
+      "decoder_forward_mixed_ms": 3253.2633463852108,
+      "decoder_generation_ms": 2314.9343081749976,
+      "decoder_generated_tokens": 9,
+      "decoder_generation_tok_s": 3.8877993074003223,
+      "decoder_bridge_generation_mode": "incremental_decode"
+    },
+    "reference": {
+      "text": "499 630 0",
+      "tokens": [
+        19,
+        24,
+        24,
+        220,
+        21,
+        18,
+        15,
+        220,
+        15
+      ],
+      "stop_token": 151645,
+      "action": {
+        "kind": "waypoint",
+        "u": 359,
+        "v": 403,
+        "yaw_left_degrees": 0
+      }
+    },
+    "exact_generation": true,
+    "prefix_rmse": 0.01015553716570139,
+    "prefill_logit_max_abs": 0.125,
+    "prefill_logit_cosine": 0.9999314546585083,
+    "prefill_pass": true,
+    "cpu_reference_seconds": 5.238421905785799
+  }
+}

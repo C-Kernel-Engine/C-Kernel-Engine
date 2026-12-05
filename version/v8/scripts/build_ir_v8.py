@@ -604,6 +604,21 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
             continue
         for name, dtype in weights.items():
             dtypes.setdefault(str(name), set()).add(normalized_dtype(dtype))
+    # Resolve physical aliases for the canonical slots used by storage selectors.
+    # Read every layer even when a partial quant summary is also present.
+    circuit = manifest.get("template") or {}
+    slots = {
+        key.split(".", 1)[1]
+        for request in (circuit.get("required_numerical_contracts") or {}).values()
+        for predicates in (request.get("selector") or {}).values()
+        for key in predicates if key.startswith("layer_weight_dtypes.")
+    }
+    for slot in slots:
+        for pattern in WEIGHT_PATTERNS.get(slot, ()):
+            match = re.compile(re.escape(pattern).replace(r"\{L\}", r"[0-9]+")).fullmatch
+            for entry in manifest.get("entries", []):
+                if match(str(entry.get("name", ""))):
+                    dtypes.setdefault(slot, set()).add(normalized_dtype(entry.get("dtype")))
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
         key: next(iter(values)) for key, values in dtypes.items()
@@ -694,6 +709,16 @@ def _resolve_manifest_execution_contracts(
                 f"{circuit_name or '<embedded>'} {operation}.{mode}: {exc}"
             ) from exc
         plans.append(plan)
+    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    for op, alternatives in requirements.items():
+        if isinstance(alternatives, list):
+            matches = [plan for plan in plans if op in plan["template_ops"]]
+            if len(matches) != 1:
+                raise RuntimeError(
+                    f"HARD PROVIDER NUMERICAL FAULT: {op}.{mode} requires exactly one "
+                    f"storage-selected contract, matched {len(matches)}; "
+                    f"resolved weight dtypes={config.get('layer_weight_dtypes', {})}"
+                )
     return plans
 
 
@@ -753,11 +778,25 @@ def _validate_selected_provider_contract(
             "but the circuit omits its required provider numerical contract."
         )
     if required is not None:
+        # A circuit entry may declare one accepted contract id or an explicit
+        # list of alternatives when storage dtype selects between certified
+        # providers (for example FP32- vs BF16-weight channelmix). The value is
+        # a closed allow-list, never a wildcard.
+        if isinstance(required, str):
+            allowed = [required] if required else []
+        elif isinstance(required, list):
+            allowed = list(required)
+        else:
+            allowed = []
         actual = declared.get("id") if isinstance(declared, dict) else None
-        if not isinstance(required, str) or not required or actual != required:
+        if (
+            not allowed
+            or not all(isinstance(item, str) and item for item in allowed)
+            or actual not in allowed
+        ):
             raise RuntimeError(
                 f"HARD PROVIDER NUMERICAL FAULT: {op} selected {kernel_id} "
-                f"with contract {actual!r}, requires {required!r}."
+                f"with contract {actual!r}, requires {allowed!r}."
             )
         arranged["resolved_provider_numerical_contract"] = copy.deepcopy(declared)
 
@@ -2146,6 +2185,10 @@ OP_DATAFLOW = {
         "outputs": {"output": {"slot": "embedding", "dtype": "fp32"}},
     },
     "embedding_lookup_q4_k_checked": {
+        "inputs": {"ids": "external:token_ids"},
+        "outputs": {"output": {"slot": "embedding", "dtype": "fp32"}},
+    },
+    "embedding_lookup_q5_k_checked": {
         "inputs": {"ids": "external:token_ids"},
         "outputs": {"output": {"slot": "embedding", "dtype": "fp32"}},
     },
@@ -5475,6 +5518,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "sinusoidal_constant_tables_checked": "sinusoidal_constant_tables_checked",
     "rope_pairwise_rows_checked": "rope_pairwise_rows_checked",
     "rope_split_rows_checked": "rope_split_rows_checked",
+    "rope_split_partial_position_checked": "rope_split_partial_position_checked",
     "audio_noise_counter_gaussian": "audio_noise_counter_gaussian",
     "audio_spectrum_cartesian_checked": "audio_spectrum_cartesian_checked",
     "audio_istft_complex_window_checked": "audio_istft_complex_window_checked",
@@ -5501,6 +5545,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "rmsnorm_f32_square_f64_sum_rows_checked": "rmsnorm_f32_square_f64_sum_rows_checked",
     "embedding_lookup_q8_0_checked": "embedding_lookup_q8_0_checked",
     "embedding_lookup_q4_k_checked": "embedding_lookup_q4_k_checked",
+    "embedding_lookup_q5_k_checked": "embedding_lookup_q5_k_checked",
     "copy_last_row_checked": "copy_last_row_checked",
     "softcap_logits_checked": "softcap_logits_checked",
     "log_position_scale_rows_checked": "log_position_scale_rows_checked",
@@ -5782,6 +5827,9 @@ TEMPLATE_TO_KERNEL_OP = {
     "routed_softcapped_experts_checked": "routed_softcapped_experts_checked",
     "routed_swiglu_experts_checked": "routed_swiglu_experts_checked",
     "linear_rows_q8_0_checked": "linear_rows_q8_0_checked",
+    "linear_rows_q3_k_checked": "linear_rows_q3_k_checked",
+    "linear_rows_q5_1_checked": "linear_rows_q5_1_checked",
+    "linear_rows_q5_k_checked": "linear_rows_q5_k_checked",
     "linear_rows_q4_k_checked": "linear_rows_q4_k_checked",
     "linear_rows_q4_k_q8_k_checked": "linear_rows_q4_k_q8_k_checked",
     "linear_rows_q6_k_q8_k_checked": "linear_rows_q6_k_q8_k_checked",
@@ -16795,7 +16843,7 @@ def generate_ir_lower_2(
                     lowered_op["activations"][input_name] = {
                         "buffer": buf_name,
                         "activation_offset": activation_offset,
-                        "dtype": input_info.get("dtype", "fp32"),
+                        "dtype": buf["dtype"] if buf_name == "kv_cache" else input_info.get("dtype", "fp32"),
                         "ptr_expr": f"activations + {activation_offset}",
                     }
 
@@ -17535,10 +17583,29 @@ def generate_ir_lower_2(
     # to dataflow names, causing operations to read/write wrong buffers.
     # ==========================================================================
     validate_weight_kernel_dtypes(lowered_ir)
+    validate_sparse_attention_cache_dtypes(lowered_ir, registry)
     if mode == "decode":
         validate_buffer_assignments(lowered_ir)
 
     return lowered_ir
+
+
+def validate_sparse_attention_cache_dtypes(lowered_ir: Dict, registry: Dict) -> None:
+    kernels = {entry["id"]: entry for entry in registry.get("kernels", [])}
+    for op in lowered_ir.get("operations", []):
+        if op.get("op") != "qsa_attention":
+            continue
+        kernel = kernels[op["kernel"]]
+        input_ports = {port["name"]: port["dtype"] for port in kernel.get("inputs", [])}
+        for port in ("key_cache", "value_cache"):
+            declared = input_ports.get(port)
+            info = op.get("activations", {}).get(port, {})
+            actual = info.get("dtype")
+            if info.get("buffer") != "kv_cache" or not declared or actual != declared:
+                raise RuntimeError(
+                    f"HARD KV STORAGE FAULT: layer {op.get('layer')} {kernel['id']} "
+                    f"{port} requires {declared} kv_cache, got {actual} {info.get('buffer')}"
+                )
 
 
 def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
@@ -17562,7 +17629,10 @@ def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
         per_weight_contract = kernel_weight_contract.get(kernel_id, {})
         for weight_name, weight_info in op.get("weights", {}).items():
             weight_dtype = str(weight_info.get("dtype", "")).lower()
-            expected_weight_dtype = str(per_weight_contract.get(weight_name, kernel_weight_dtype)).lower()
+            provider_port = WEIGHT_TO_KERNEL_INPUT.get(weight_name, weight_name)
+            expected_weight_dtype = per_weight_contract.get(
+                weight_name, per_weight_contract.get(provider_port, kernel_weight_dtype)
+            )
             if weight_dtype.startswith(("q", "iq", "nvfp", "mxfp")) and expected_weight_dtype in {"fp32", "f32", "fp16", "f16", "bf16"}:
                 raise RuntimeError(
                     "HARD FAULT: Weight/kernel dtype mismatch: "

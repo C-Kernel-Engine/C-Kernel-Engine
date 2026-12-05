@@ -112,13 +112,53 @@ void vec_dot_nvfp4_q8_0_ref(int n, float *output, const void *weights,
 }
 
 #if defined(__AVX2__)
-static inline __m256i ck_nvfp4_mul_add_i8_avx2(__m256i weights,
-                                               __m256i activations)
+static inline __m256i ck_nvfp4_dot_i8_groups4(__m256i weights, __m256i activations)
 {
-    const __m256i absolute_weights = _mm256_sign_epi8(weights, weights);
-    const __m256i signed_activations =
-        _mm256_sign_epi8(activations, weights);
-    return _mm256_maddubs_epi16(absolute_weights, signed_activations);
+    const __m256i absolute_weights = _mm256_abs_epi8(weights);
+    const __m256i signed_activations = _mm256_sign_epi8(activations, weights);
+    /* Two products of magnitude at most 12 * 128 cannot saturate i16. */
+    return _mm256_madd_epi16(
+        _mm256_maddubs_epi16(absolute_weights, signed_activations), _mm256_set1_epi16(1));
+}
+
+static inline __m256 ck_nvfp4_block_accumulate(
+    const block_nvfp4 *block, __m256i q8_01, __m256i q8_23,
+    float q8_scale0, float q8_scale1, __m256 accumulated)
+{
+    const __m256i lut = _mm256_broadcastsi128_si256(
+        _mm_loadu_si128((const __m128i *)ck_nvfp4_e2m1_x2));
+    const __m256i nibble_mask = _mm256_set1_epi8(0x0f);
+    const __m256i packed = _mm256_loadu_si256((const __m256i *)block->qs);
+    const __m256i low = _mm256_shuffle_epi8(lut, _mm256_and_si256(packed, nibble_mask));
+    const __m256i high = _mm256_shuffle_epi8(
+        lut, _mm256_and_si256(_mm256_srli_epi16(packed, 4), nibble_mask));
+    /* First interleave each sub-block's low and high nibbles, then pair
+     * sub-blocks in the same order as the Q8_0 activation blocks. */
+    const __m256i values02 = _mm256_unpacklo_epi64(low, high);
+    const __m256i values13 = _mm256_unpackhi_epi64(low, high);
+    const __m256i values01 = _mm256_permute2x128_si256(values02, values13, 0x20);
+    const __m256i values23 = _mm256_permute2x128_si256(values02, values13, 0x31);
+    const __m256i dot01 = ck_nvfp4_dot_i8_groups4(values01, q8_01);
+    const __m256i dot23 = ck_nvfp4_dot_i8_groups4(values23, q8_23);
+
+    const __m256 scales01 = _mm256_insertf128_ps(
+        _mm256_castps128_ps256(_mm_set1_ps(ck_ue4m3_to_fp32_inline(block->d[0]) * q8_scale0)),
+        _mm_set1_ps(ck_ue4m3_to_fp32_inline(block->d[1]) * q8_scale0), 1);
+    const __m256 scales23 = _mm256_insertf128_ps(
+        _mm256_castps128_ps256(_mm_set1_ps(ck_ue4m3_to_fp32_inline(block->d[2]) * q8_scale1)),
+        _mm_set1_ps(ck_ue4m3_to_fp32_inline(block->d[3]) * q8_scale1), 1);
+    accumulated = _mm256_fmadd_ps(scales01, _mm256_cvtepi32_ps(dot01), accumulated);
+    return _mm256_fmadd_ps(scales23, _mm256_cvtepi32_ps(dot23), accumulated);
+}
+
+static inline float ck_nvfp4_finish(__m256 accumulated, float weight_scale)
+{
+    __m128 sum4 = _mm_add_ps(
+        _mm256_castps256_ps128(accumulated),
+        _mm256_extractf128_ps(accumulated, 1));
+    sum4 = _mm_hadd_ps(sum4, sum4);
+    sum4 = _mm_hadd_ps(sum4, sum4);
+    return _mm_cvtss_f32(sum4) * weight_scale;
 }
 #endif
 
@@ -130,71 +170,17 @@ void vec_dot_nvfp4_q8_0(int n, float *output, const void *weights,
     const block_nvfp4 *w = (const block_nvfp4 *)weights;
     const block_q8_0 *x = (const block_q8_0 *)activations;
     const int block_count = n / QK_NVFP4;
-    const __m128i lut = _mm_loadu_si128(
-        (const __m128i *)ck_nvfp4_e2m1_x2);
-    const __m128i nibble_mask = _mm_set1_epi8(0x0f);
-    const __m256i ones = _mm256_set1_epi16(1);
     __m256 accumulated = _mm256_setzero_ps();
 
-    for (int block_index = 0; block_index < block_count; ++block_index) {
-        const block_nvfp4 *block = &w[block_index];
-        const __m128i packed01 = _mm_loadu_si128(
-            (const __m128i *)(block->qs + 0));
-        const __m128i packed23 = _mm_loadu_si128(
-            (const __m128i *)(block->qs + 16));
-        const __m128i low01 = _mm_shuffle_epi8(
-            lut, _mm_and_si128(packed01, nibble_mask));
-        const __m128i high01 = _mm_shuffle_epi8(
-            lut, _mm_and_si128(_mm_srli_epi16(packed01, 4), nibble_mask));
-        const __m128i low23 = _mm_shuffle_epi8(
-            lut, _mm_and_si128(packed23, nibble_mask));
-        const __m128i high23 = _mm_shuffle_epi8(
-            lut, _mm_and_si128(_mm_srli_epi16(packed23, 4), nibble_mask));
-
-        __m256i values01 = _mm256_castsi128_si256(
-            _mm_unpacklo_epi64(low01, high01));
-        values01 = _mm256_inserti128_si256(
-            values01, _mm_unpackhi_epi64(low01, high01), 1);
-        __m256i values23 = _mm256_castsi128_si256(
-            _mm_unpacklo_epi64(low23, high23));
-        values23 = _mm256_inserti128_si256(
-            values23, _mm_unpackhi_epi64(low23, high23), 1);
-
-        const __m256i q8_01 = _mm256_loadu_si256(
-            (const __m256i *)x[2 * block_index + 0].qs);
-        const __m256i q8_23 = _mm256_loadu_si256(
-            (const __m256i *)x[2 * block_index + 1].qs);
-        const __m256i dot01 = _mm256_madd_epi16(
-            ck_nvfp4_mul_add_i8_avx2(values01, q8_01), ones);
-        const __m256i dot23 = _mm256_madd_epi16(
-            ck_nvfp4_mul_add_i8_avx2(values23, q8_23), ones);
-
-        const float q8_scale0 =
-            CK_FP16_TO_FP32(x[2 * block_index + 0].d);
-        const float q8_scale1 =
-            CK_FP16_TO_FP32(x[2 * block_index + 1].d);
-        const float scale0 = ck_ue4m3_to_fp32_inline(block->d[0]) * q8_scale0;
-        const float scale1 = ck_ue4m3_to_fp32_inline(block->d[1]) * q8_scale0;
-        const float scale2 = ck_ue4m3_to_fp32_inline(block->d[2]) * q8_scale1;
-        const float scale3 = ck_ue4m3_to_fp32_inline(block->d[3]) * q8_scale1;
-        const __m256 scales01 = _mm256_insertf128_ps(
-            _mm256_castps128_ps256(_mm_set1_ps(scale0)),
-            _mm_set1_ps(scale1), 1);
-        const __m256 scales23 = _mm256_insertf128_ps(
-            _mm256_castps128_ps256(_mm_set1_ps(scale2)),
-            _mm_set1_ps(scale3), 1);
-        accumulated = _mm256_fmadd_ps(
-            scales01, _mm256_cvtepi32_ps(dot01), accumulated);
-        accumulated = _mm256_fmadd_ps(
-            scales23, _mm256_cvtepi32_ps(dot23), accumulated);
+    for (int block = 0; block < block_count; ++block) {
+        const block_q8_0 *activation = x + 2 * block;
+        const __m256i q8_01 = _mm256_loadu_si256((const __m256i *)activation[0].qs);
+        const __m256i q8_23 = _mm256_loadu_si256((const __m256i *)activation[1].qs);
+        accumulated = ck_nvfp4_block_accumulate(
+            w + block, q8_01, q8_23, CK_FP16_TO_FP32(activation[0].d),
+            CK_FP16_TO_FP32(activation[1].d), accumulated);
     }
-
-    __m128 sum4 = _mm_add_ps(
-        _mm256_castps256_ps128(accumulated),
-        _mm256_extractf128_ps(accumulated, 1));
-    sum4 = _mm_hadd_ps(sum4, sum4);
-    sum4 = _mm_hadd_ps(sum4, sum4);
-    *output = _mm_cvtss_f32(sum4) * weight_scale;
+    *output = ck_nvfp4_finish(accumulated, weight_scale);
 #else
     vec_dot_nvfp4_q8_0_ref(n, output, weights, activations, weight_scale);
 #endif
@@ -207,6 +193,33 @@ void gemv_nvfp4_q8_0(float *output, const void *weights,
     assert(rows >= 0 && cols >= 0 && cols % QK_NVFP4 == 0);
     const size_t row_bytes = (size_t)(cols / QK_NVFP4) * sizeof(block_nvfp4);
     const uint8_t *weight_bytes = (const uint8_t *)weights;
+#if defined(__AVX2__)
+    /* Reuse the converted activation scales across all output rows. Keep
+     * scratch bounded and use the general dot for unusually wide inputs. */
+    enum { MAX_PREPARED_BLOCKS = 128 };
+    const int blocks = cols / QK_NVFP4;
+    if (rows >= 2 && blocks > 0 && blocks <= MAX_PREPARED_BLOCKS) {
+        const block_q8_0 *x = activations;
+        float activation_scales[2 * MAX_PREPARED_BLOCKS];
+        for (int block = 0; block < 2 * blocks; ++block) {
+            activation_scales[block] = CK_FP16_TO_FP32(x[block].d);
+        }
+        for (int row = 0; row < rows; ++row) {
+            const block_nvfp4 *w = (const block_nvfp4 *)(weight_bytes + (size_t)row * row_bytes);
+            __m256 sum = _mm256_setzero_ps();
+            for (int block = 0; block < blocks; ++block) {
+                const block_q8_0 *activation = x + 2 * block;
+                const __m256i q8_01 = _mm256_loadu_si256((const __m256i *)activation[0].qs);
+                const __m256i q8_23 = _mm256_loadu_si256((const __m256i *)activation[1].qs);
+                sum = ck_nvfp4_block_accumulate(w + block, q8_01, q8_23,
+                                               activation_scales[2 * block],
+                                               activation_scales[2 * block + 1], sum);
+            }
+            output[row] = ck_nvfp4_finish(sum, weight_scales ? weight_scales[row] : 1.0f);
+        }
+        return;
+    }
+#endif
     for (int row = 0; row < rows; ++row) {
         const float scale = weight_scales ? weight_scales[row] : 1.0f;
         vec_dot_nvfp4_q8_0(cols, &output[row],
