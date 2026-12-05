@@ -135,6 +135,7 @@ $(function(){initNavTree('packed__q8__activation__checked_8h.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:aec8d230861e8245a5e7617a14073adba" id="r_aec8d230861e8245a5e7617a14073adba"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aec8d230861e8245a5e7617a14073adba">ck_pack_q8_activation_rne</a> (const float *input, unsigned char *packed, size_t width)</td></tr>
+<tr class="memitem:a8c8cf2c8c5bac15933f164e932e652e6" id="r_a8c8cf2c8c5bac15933f164e932e652e6"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8c8cf2c8c5bac15933f164e932e652e6">ck_pack_q8_activation_rne_scalar</a> (const float *input, unsigned char *packed, size_t width)</td></tr>
 <tr class="memitem:a0db094f7c58491ec0a294792be9eca65" id="r_a0db094f7c58491ec0a294792be9eca65"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0db094f7c58491ec0a294792be9eca65">ck_q8_activation_dot</a> (const unsigned char *weight, const unsigned char *input, size_t width)</td></tr>
 <tr class="memitem:a3fd3d375882074927fe634a78ae67ef7" id="r_a3fd3d375882074927fe634a78ae67ef7"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3fd3d375882074927fe634a78ae67ef7">ck_q8_activation_dot_pair</a> (const unsigned char *gate, const unsigned char *up, const unsigned char *input, size_t width, float *g, float *u)</td></tr>
 <tr class="memitem:a0a28921117e1a2f028de1487a9cb75ec" id="r_a0a28921117e1a2f028de1487a9cb75ec"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a> (const unsigned char *weight, const unsigned char *input, size_t width)</td></tr>
@@ -151,6 +152,53 @@ Functions</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">int ck_pack_q8_activation_rne </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned char *</td>          <td class="paramname"><span class="paramname"><em>packed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00085">85</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   86</span>{</div>
+<div class="line"><span class="lineno">   87</span><span class="preprocessor">#ifdef CK_Q8_X86_SIMD</span></div>
+<div class="line"><span class="lineno">   88</span>    <span class="keywordflow">if</span> (__builtin_cpu_supports(<span class="stringliteral">&quot;avx2&quot;</span>)) <span class="keywordflow">return</span> ck_pack_q8_activation_rne_avx2(input, packed, width);</div>
+<div class="line"><span class="lineno">   89</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">   90</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a8c8cf2c8c5bac15933f164e932e652e6">ck_pack_q8_activation_rne_scalar</a>(input, packed, width);</div>
+<div class="line"><span class="lineno">   91</span>}</div>
+<div class="ttc" id="apacked__q8__activation__checked_8h_html_a8c8cf2c8c5bac15933f164e932e652e6"><div class="ttname"><a href="#a8c8cf2c8c5bac15933f164e932e652e6">ck_pack_q8_activation_rne_scalar</a></div><div class="ttdeci">static int ck_pack_q8_activation_rne_scalar(const float *input, unsigned char *packed, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__q8__activation__checked_8h_source.html#l00014">packed_q8_activation_checked.h:14</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="packed__q8__activation__checked_8h_source.html#l00014">ck_pack_q8_activation_rne_scalar()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="linear__rows__nvfp4__checked_8c_source.html#l00024">linear_rows_nvfp4_q8_0_checked_f32()</a>, <a class="el" href="linear__rows__q8__0__checked_8c_source.html#l00039">linear_rows_q8_0_checked()</a>, <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00344">pack_hidden()</a>, <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00199">prepare_expert_activation()</a>, and <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00876">routed_softcapped_experts_checked_nvfp4_nvfp4_scaled()</a>.</p>
+
+</div>
+</div>
+<a id="a8c8cf2c8c5bac15933f164e932e652e6" name="a8c8cf2c8c5bac15933f164e932e652e6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c8cf2c8c5bac15933f164e932e652e6">&#9670;&#160;</a></span>ck_pack_q8_activation_rne_scalar()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_pack_q8_activation_rne_scalar </td>
           <td>(</td>
           <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
         </tr>
@@ -201,7 +249,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00405">ck_fp32_to_fp16_soft()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="projection__bf16__train_8c_source.html#l00022">rounded()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__nvfp4__checked_8c_source.html#l00024">linear_rows_nvfp4_q8_0_checked_f32()</a>, <a class="el" href="linear__rows__q8__0__checked_8c_source.html#l00039">linear_rows_q8_0_checked()</a>, <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00344">pack_hidden()</a>, <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00199">prepare_expert_activation()</a>, and <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00876">routed_softcapped_experts_checked_nvfp4_nvfp4_scaled()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__q8__activation__checked_8h_source.html#l00085">ck_pack_q8_activation_rne()</a>.</p>
 
 </div>
 </div>
@@ -237,17 +285,17 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00128">128</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  130</span>{</div>
-<div class="line"><span class="lineno">  131</span><span class="preprocessor">#ifdef CK_Q8_X86_SIMD</span></div>
-<div class="line"><span class="lineno">  132</span>    <span class="keywordflow">if</span> (ck_q8_activation_has_f16c())</div>
-<div class="line"><span class="lineno">  133</span>        <span class="keywordflow">return</span> ck_q8_activation_dot_avx2_f16c(weight, input, width);</div>
-<div class="line"><span class="lineno">  134</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  135</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a>(weight, input, width);</div>
-<div class="line"><span class="lineno">  136</span>}</div>
-<div class="ttc" id="apacked__q8__activation__checked_8h_html_a0a28921117e1a2f028de1487a9cb75ec"><div class="ttname"><a href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a></div><div class="ttdeci">static float ck_q8_activation_dot_scalar(const unsigned char *weight, const unsigned char *input, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__q8__activation__checked_8h_source.html#l00037">packed_q8_activation_checked.h:37</a></div></div>
+<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00184">184</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  186</span>{</div>
+<div class="line"><span class="lineno">  187</span><span class="preprocessor">#ifdef CK_Q8_X86_SIMD</span></div>
+<div class="line"><span class="lineno">  188</span>    <span class="keywordflow">if</span> (ck_q8_activation_has_f16c())</div>
+<div class="line"><span class="lineno">  189</span>        <span class="keywordflow">return</span> ck_q8_activation_dot_avx2_f16c(weight, input, width);</div>
+<div class="line"><span class="lineno">  190</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  191</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a>(weight, input, width);</div>
+<div class="line"><span class="lineno">  192</span>}</div>
+<div class="ttc" id="apacked__q8__activation__checked_8h_html_a0a28921117e1a2f028de1487a9cb75ec"><div class="ttname"><a href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a></div><div class="ttdeci">static float ck_q8_activation_dot_scalar(const unsigned char *weight, const unsigned char *input, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__q8__activation__checked_8h_source.html#l00093">packed_q8_activation_checked.h:93</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__q8__activation__checked_8h_source.html#l00037">ck_q8_activation_dot_scalar()</a>.</p>
+<p class="reference">References <a class="el" href="packed__q8__activation__checked_8h_source.html#l00093">ck_q8_activation_dot_scalar()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00076">expert_dot()</a>, <a class="el" href="linear__rows__q8__0__checked_8c_source.html#l00039">linear_rows_q8_0_checked()</a>, and <a class="el" href="linear__rows__q8__0__checked_8c_source.html#l00016">q8_projection_dot()</a>.</p>
 
@@ -300,19 +348,19 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00138">138</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  140</span>{</div>
-<div class="line"><span class="lineno">  141</span><span class="preprocessor">#ifdef CK_Q8_X86_SIMD</span></div>
-<div class="line"><span class="lineno">  142</span>    <span class="keywordflow">if</span> (ck_q8_activation_has_f16c()) {</div>
-<div class="line"><span class="lineno">  143</span>        ck_q8_activation_dot_pair_avx2_f16c(gate, up, input, width, g, u);</div>
-<div class="line"><span class="lineno">  144</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  145</span>    }</div>
-<div class="line"><span class="lineno">  146</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  147</span>    *g = <a class="code hl_function" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a>(gate, input, width);</div>
-<div class="line"><span class="lineno">  148</span>    *u = <a class="code hl_function" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a>(up, input, width);</div>
-<div class="line"><span class="lineno">  149</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00194">194</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  196</span>{</div>
+<div class="line"><span class="lineno">  197</span><span class="preprocessor">#ifdef CK_Q8_X86_SIMD</span></div>
+<div class="line"><span class="lineno">  198</span>    <span class="keywordflow">if</span> (ck_q8_activation_has_f16c()) {</div>
+<div class="line"><span class="lineno">  199</span>        ck_q8_activation_dot_pair_avx2_f16c(gate, up, input, width, g, u);</div>
+<div class="line"><span class="lineno">  200</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  201</span>    }</div>
+<div class="line"><span class="lineno">  202</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  203</span>    *g = <a class="code hl_function" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a>(gate, input, width);</div>
+<div class="line"><span class="lineno">  204</span>    *u = <a class="code hl_function" href="#a0a28921117e1a2f028de1487a9cb75ec">ck_q8_activation_dot_scalar</a>(up, input, width);</div>
+<div class="line"><span class="lineno">  205</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__q8__activation__checked_8h_source.html#l00037">ck_q8_activation_dot_scalar()</a>.</p>
+<p class="reference">References <a class="el" href="packed__q8__activation__checked_8h_source.html#l00093">ck_q8_activation_dot_scalar()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00244">project_expert()</a>.</p>
 
@@ -350,33 +398,33 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00037">37</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   39</span>{</div>
-<div class="line"><span class="lineno">   40</span>    <span class="comment">/* The x86 GGML reduction groups four signed products into each of</span></div>
-<div class="line"><span class="lineno">   41</span><span class="comment">     * eight FP32 FMA lanes, then combines lanes in a fixed tree. */</span></div>
-<div class="line"><span class="lineno">   42</span>    <span class="keywordtype">float</span> lanes[8] = {0};</div>
-<div class="line"><span class="lineno">   43</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; i += <a class="code hl_define" href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a>, weight += <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a>), input += <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a>)) {</div>
-<div class="line"><span class="lineno">   44</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> dw = <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>((uint16_t)(weight[0] | ((uint16_t)weight[1] &lt;&lt; 8)));</div>
-<div class="line"><span class="lineno">   45</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> dx = <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>((uint16_t)(input[0] | ((uint16_t)input[1] &lt;&lt; 8)));</div>
-<div class="line"><span class="lineno">   46</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> scale = dw * dx;</div>
-<div class="line"><span class="lineno">   47</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> lane = 0; lane &lt; 8; ++lane) {</div>
-<div class="line"><span class="lineno">   48</span>            <span class="keywordtype">int</span> <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> = 0;</div>
-<div class="line"><span class="lineno">   49</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 2 + 4 * lane; j &lt; 6 + 4 * lane; ++j) {</div>
-<div class="line"><span class="lineno">   50</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> w = weight[j], x = input[j];</div>
-<div class="line"><span class="lineno">   51</span>                <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> += (w &lt; 128 ? w : w - 256) * (x &lt; 128 ? x : x - 256);</div>
-<div class="line"><span class="lineno">   52</span>            }</div>
-<div class="line"><span class="lineno">   53</span>            lanes[lane] = fmaf(scale, (<span class="keywordtype">float</span>)<a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a>, lanes[lane]);</div>
-<div class="line"><span class="lineno">   54</span>        }</div>
-<div class="line"><span class="lineno">   55</span>    }</div>
-<div class="line"><span class="lineno">   56</span>    <span class="keywordflow">return</span> ((lanes[0] + lanes[4]) + (lanes[2] + lanes[6]))</div>
-<div class="line"><span class="lineno">   57</span>         + ((lanes[1] + lanes[5]) + (lanes[3] + lanes[7]));</div>
-<div class="line"><span class="lineno">   58</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__q8__activation__checked_8h_source.html#l00093">93</a> of file <a class="el" href="packed__q8__activation__checked_8h_source.html">packed_q8_activation_checked.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   95</span>{</div>
+<div class="line"><span class="lineno">   96</span>    <span class="comment">/* The x86 GGML reduction groups four signed products into each of</span></div>
+<div class="line"><span class="lineno">   97</span><span class="comment">     * eight FP32 FMA lanes, then combines lanes in a fixed tree. */</span></div>
+<div class="line"><span class="lineno">   98</span>    <span class="keywordtype">float</span> lanes[8] = {0};</div>
+<div class="line"><span class="lineno">   99</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; i += <a class="code hl_define" href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a>, weight += <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a>), input += <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a>)) {</div>
+<div class="line"><span class="lineno">  100</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> dw = <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>((uint16_t)(weight[0] | ((uint16_t)weight[1] &lt;&lt; 8)));</div>
+<div class="line"><span class="lineno">  101</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> dx = <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>((uint16_t)(input[0] | ((uint16_t)input[1] &lt;&lt; 8)));</div>
+<div class="line"><span class="lineno">  102</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> scale = dw * dx;</div>
+<div class="line"><span class="lineno">  103</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> lane = 0; lane &lt; 8; ++lane) {</div>
+<div class="line"><span class="lineno">  104</span>            <span class="keywordtype">int</span> <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> = 0;</div>
+<div class="line"><span class="lineno">  105</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 2 + 4 * lane; j &lt; 6 + 4 * lane; ++j) {</div>
+<div class="line"><span class="lineno">  106</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> w = weight[j], x = input[j];</div>
+<div class="line"><span class="lineno">  107</span>                <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> += (w &lt; 128 ? w : w - 256) * (x &lt; 128 ? x : x - 256);</div>
+<div class="line"><span class="lineno">  108</span>            }</div>
+<div class="line"><span class="lineno">  109</span>            lanes[lane] = fmaf(scale, (<span class="keywordtype">float</span>)<a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a>, lanes[lane]);</div>
+<div class="line"><span class="lineno">  110</span>        }</div>
+<div class="line"><span class="lineno">  111</span>    }</div>
+<div class="line"><span class="lineno">  112</span>    <span class="keywordflow">return</span> ((lanes[0] + lanes[4]) + (lanes[2] + lanes[6]))</div>
+<div class="line"><span class="lineno">  113</span>         + ((lanes[1] + lanes[5]) + (lanes[3] + lanes[7]));</div>
+<div class="line"><span class="lineno">  114</span>}</div>
 <div class="ttc" id="aattention__cross__token__major__checked_8c_html_a8645ebc14bd224f816fa123347a1e15e"><div class="ttname"><a href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a></div><div class="ttdeci">static double dot(const float *a, const float *b, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="attention__cross__token__major__checked_8c_source.html#l00021">attention_cross_token_major_checked.c:21</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_a2cf3aaa4006ac78864e9e7d149d814e2"><div class="ttname"><a href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a></div><div class="ttdeci">static float ck_fp16_to_fp32_soft(ck_half h)</div><div class="ttdoc">Convert FP16 (ck_half) to FP32 — software implementation.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00359">ckernel_quant.h:359</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00359">ck_fp16_to_fp32_soft()</a>, <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="packed__q8__activation__checked_8h_source.html#l00128">ck_q8_activation_dot()</a>, and <a class="el" href="packed__q8__activation__checked_8h_source.html#l00138">ck_q8_activation_dot_pair()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__q8__activation__checked_8h_source.html#l00184">ck_q8_activation_dot()</a>, and <a class="el" href="packed__q8__activation__checked_8h_source.html#l00194">ck_q8_activation_dot_pair()</a>.</p>
 
 </div>
 </div>
