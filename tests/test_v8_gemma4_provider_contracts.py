@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version" / "v8" / "scripts"))
-from build_ir_v8 import build_ir1_direct
+from build_ir_v8 import _prefill_kv_owner_store_precedes_attention, build_ir1_direct
 from audit_kernel_map_interfaces_v8 import _validate_provider_constraints
 
 
@@ -52,6 +52,18 @@ class Gemma4ProviderContractTests(unittest.TestCase):
                 projected = next(op for op in self._lower(manifest, "prefill")
                                  if op["op"] == "patch_proj")
                 self.assertTrue(projected["kernel"].startswith(provider_prefix), projected)
+
+    def test_shared_kv_append_requires_the_earlier_owners_current_store(self) -> None:
+        kernel = "kv_cache_store_batch_f16"
+        store = {"kernel": kernel, "layer": 2, "_cache_append": True}
+        owns = _prefill_kv_owner_store_precedes_attention
+        self.assertTrue(owns(2, 2, kernel, store, []))
+        self.assertTrue(owns(5, 2, kernel, None, [store]))
+        self.assertFalse(owns(5, 2, kernel, None, []))
+        self.assertFalse(owns(5, 3, kernel, None, [store]))
+        self.assertFalse(owns(1, 2, kernel, None, [store]))
+        self.assertFalse(owns(5, 2, kernel, None, [dict(store, _cache_append=False)]))
+        self.assertFalse(owns(5, 2, kernel, None, [dict(store, kernel="kv_cache_store_batch_f32")]))
 
     def test_prepare_contract_and_capacity_in_both_phases(self) -> None:
         for kernel in ("gemma4_per_layer_prepare_forward",

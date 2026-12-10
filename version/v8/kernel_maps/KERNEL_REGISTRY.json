@@ -11674,6 +11674,11 @@
       "op": "attention",
       "variant": "gemma4_prefill_append_f16cache_noscale",
       "mode": "prefill",
+      "prefill_history_scope": "prior_cache",
+      "prior_cache_binding": {
+        "mode": "in_place_store_before_attention",
+        "store_kernel": "kv_cache_store_batch_f16"
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -12396,6 +12401,11 @@
       "op": "attention_sliding",
       "variant": "gemma4_prefill_append_f16cache_sliding_noscale",
       "mode": "prefill",
+      "prefill_history_scope": "prior_cache",
+      "prior_cache_binding": {
+        "mode": "in_place_store_before_attention",
+        "store_kernel": "kv_cache_store_batch_f16"
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
