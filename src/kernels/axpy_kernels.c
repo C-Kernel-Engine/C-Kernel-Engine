@@ -988,12 +988,13 @@ size_t moe_swiglu_expert_q4k_q8_0_workspace_bytes(int hidden_dim,
     return bytes;
 }
 
-size_t moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(
-    int hidden_dim, int intermediate_dim)
+static size_t ck_moe_shared_q4k_gated_workspace_bytes(
+    int hidden_dim, int intermediate_dim, CKDataType activation_dtype)
 {
     enum { batch_rows = 4 };
+    const int block = activation_dtype == CK_DT_Q8_K ? QK_K : QK8_0;
     if (hidden_dim <= 0 || intermediate_dim <= 0 ||
-        hidden_dim % 256 != 0 || intermediate_dim % QK8_0 != 0) {
+        hidden_dim % QK_K != 0 || intermediate_dim % block != 0) {
         return 0;
     }
 
@@ -1002,10 +1003,20 @@ size_t moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(
     bytes += 2u * ck_moe_align64(
         batch_rows * (size_t)intermediate_dim * sizeof(float));
     bytes += ck_moe_align64(
-        batch_rows * ck_dtype_row_bytes(CK_DT_Q8_0, (size_t)intermediate_dim));
+        batch_rows * ck_dtype_row_bytes(activation_dtype, (size_t)intermediate_dim));
     bytes += ck_moe_align64(
         batch_rows * (size_t)hidden_dim * sizeof(float));
     return bytes;
+}
+
+size_t moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(int hidden_dim, int intermediate_dim)
+{
+    return ck_moe_shared_q4k_gated_workspace_bytes(hidden_dim, intermediate_dim, CK_DT_Q8_0);
+}
+
+size_t moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes(int hidden_dim, int intermediate_dim)
+{
+    return ck_moe_shared_q4k_gated_workspace_bytes(hidden_dim, intermediate_dim, CK_DT_Q8_K);
 }
 
 int moe_swiglu_expert_forward_q4k_q5k_workspace(
@@ -3294,10 +3305,11 @@ static int ck_moe_shared_q4k_gated_workspace(
     int intermediate_dim,
     void *workspace,
     size_t workspace_bytes,
+    CKDataType activation_dtype,
     void (*down_projection)(float *, const void *, const void *, int, int))
 {
-    const size_t required = moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(
-        hidden_dim, intermediate_dim);
+    const size_t required = ck_moe_shared_q4k_gated_workspace_bytes(
+        hidden_dim, intermediate_dim, activation_dtype);
     if (!hidden || !shared_gate || !shared_up || !shared_down ||
         !shared_gate_input || !output || !workspace || required == 0 ||
         workspace_bytes < required || rows <= 0) {
@@ -3308,7 +3320,7 @@ static int ck_moe_shared_q4k_gated_workspace(
     const size_t hidden_q8_stride =
         ck_dtype_row_bytes(CK_DT_Q8_K, (size_t)hidden_dim);
     const size_t activation_q8_stride =
-        ck_dtype_row_bytes(CK_DT_Q8_0, (size_t)intermediate_dim);
+        ck_dtype_row_bytes(activation_dtype, (size_t)intermediate_dim);
     const size_t hidden_q8_bytes = ck_moe_align64(
         CK_SHARED_Q4K_BATCH_ROWS * hidden_q8_stride);
     const size_t projection_bytes = ck_moe_align64(
@@ -3365,9 +3377,13 @@ static int ck_moe_shared_q4k_gated_workspace(
             float *shared_output_row = shared_output +
                 (size_t)local_row * (size_t)hidden_dim;
 
-            quantize_row_q8_0(
-                gate_values + (size_t)local_row * (size_t)intermediate_dim,
-                activation_q8_row, intermediate_dim);
+            const float *activation = gate_values +
+                (size_t)local_row * (size_t)intermediate_dim;
+            if (activation_dtype == CK_DT_Q8_K) {
+                quantize_row_q8_k(activation, activation_q8_row, intermediate_dim);
+            } else {
+                quantize_row_q8_0(activation, activation_q8_row, intermediate_dim);
+            }
             down_projection(
                 shared_output_row, shared_down, activation_q8_row,
                 hidden_dim, intermediate_dim);
@@ -3397,7 +3413,7 @@ int moe_swiglu_shared_forward_q4k_q8_0_gated_workspace(
     return ck_moe_shared_q4k_gated_workspace(
         hidden, routed, shared_gate, shared_up, shared_down, shared_gate_input,
         output, rows, hidden_dim, intermediate_dim, workspace, workspace_bytes,
-        gemv_q8_0_q8_0);
+        CK_DT_Q8_0, gemv_q8_0_q8_0);
 }
 
 int moe_swiglu_shared_forward_q4k_q5_0_gated_workspace(
@@ -3417,7 +3433,33 @@ int moe_swiglu_shared_forward_q4k_q5_0_gated_workspace(
     return ck_moe_shared_q4k_gated_workspace(
         hidden, routed, shared_gate, shared_up, shared_down, shared_gate_input,
         output, rows, hidden_dim, intermediate_dim, workspace, workspace_bytes,
-        gemv_q5_0_q8_0);
+        CK_DT_Q8_0, gemv_q5_0_q8_0);
+}
+
+int moe_swiglu_shared_forward_q4k_q6k_gated_workspace(
+    const float *hidden, const float *routed,
+    const void *shared_gate, const void *shared_up, const void *shared_down,
+    const float *shared_gate_input, float *output,
+    int rows, int hidden_dim, int intermediate_dim,
+    void *workspace, size_t workspace_bytes)
+{
+    return ck_moe_shared_q4k_gated_workspace(
+        hidden, routed, shared_gate, shared_up, shared_down, shared_gate_input,
+        output, rows, hidden_dim, intermediate_dim, workspace, workspace_bytes,
+        CK_DT_Q8_K, gemv_q6_k_q8_k);
+}
+
+int moe_swiglu_shared_forward_q4k_q4k_gated_workspace(
+    const float *hidden, const float *routed,
+    const void *shared_gate, const void *shared_up, const void *shared_down,
+    const float *shared_gate_input, float *output,
+    int rows, int hidden_dim, int intermediate_dim,
+    void *workspace, size_t workspace_bytes)
+{
+    return ck_moe_shared_q4k_gated_workspace(
+        hidden, routed, shared_gate, shared_up, shared_down, shared_gate_input,
+        output, rows, hidden_dim, intermediate_dim, workspace, workspace_bytes,
+        CK_DT_Q8_K, gemv_q4_k_q8_k);
 }
 
 typedef int (*ck_moe_shared_gated_workspace_fn)(

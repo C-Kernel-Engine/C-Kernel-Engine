@@ -1,0 +1,182 @@
+{
+  "scope": "INTELLECT-3 block 1; two synthetic input rows consumed by the same generated C entry at positions 0 and 1, with real checkpoint weights and live FP32 KV state",
+  "gguf": "bartowski/PrimeIntellect_INTELLECT-3-GGUF",
+  "revision": "1827cd1b39b3f3ced9319c94079d71bad75ee8c3",
+  "variant": "Q3_K_XL",
+  "shard": 1,
+  "reference": "llama.cpp b12962 GGML dequantization and independent NumPy arithmetic; not full llama.cpp inference",
+  "fixture": "For each tensor, name the file after the tensor and take byte_count bytes starting at first_byte in shard 1. For *_exps.weight, take that many bytes per expert starting at first_byte + expert_id * byte_count, concatenated in retained_expert_ids order. SHA-256 covers the assembled file.",
+  "geometry": {
+    "hidden": 4096,
+    "query_heads": 96,
+    "kv_heads": 8,
+    "head_dim": 128,
+    "rotary_dim": 64,
+    "cache_capacity": 5
+  },
+  "retained_expert_ids": [
+    115,
+    108,
+    100,
+    94,
+    91,
+    83,
+    74,
+    72,
+    68,
+    64,
+    62,
+    57,
+    38,
+    34,
+    20,
+    13
+  ],
+  "routed_ids": [
+    [
+      34,
+      57,
+      64,
+      20,
+      38,
+      94,
+      83,
+      13
+    ],
+    [
+      74,
+      72,
+      91,
+      108,
+      68,
+      100,
+      62,
+      115
+    ]
+  ],
+  "tensors": {
+    "blk.1.attn_k.bias": {
+      "storage": "f32",
+      "first_byte": 1451300640,
+      "byte_count": 4096,
+      "sha256": "e04b84598f92f9d7efc01975e663bdb444e9bf36aad5ed6867060bf2957d17f8"
+    },
+    "blk.1.attn_k.weight": {
+      "storage": "q8_0",
+      "first_byte": 1451304736,
+      "byte_count": 4456448,
+      "sha256": "f78b76d6bc2117b20270b72ec0fbafeb18254562ed06a24c216b467677324856"
+    },
+    "blk.1.attn_norm.weight": {
+      "storage": "f32",
+      "first_byte": 1455761184,
+      "byte_count": 16384,
+      "sha256": "1171d496b9190666fa8a0d3e425fa22885fe10cb0daeea35f48eee1ccb5e9020"
+    },
+    "blk.1.attn_output.weight": {
+      "storage": "q3_K",
+      "first_byte": 1455777568,
+      "byte_count": 21626880,
+      "sha256": "18a65826ca71e951d1063298afe545854d116bd1863c97bb29c086a028ce612b"
+    },
+    "blk.1.attn_q.bias": {
+      "storage": "f32",
+      "first_byte": 1477404448,
+      "byte_count": 49152,
+      "sha256": "2f51a6aa9571d55d488d1a0436632ebb71ccd9fa722f63e40b609dc7f3fe8207"
+    },
+    "blk.1.attn_q.weight": {
+      "storage": "q3_K",
+      "first_byte": 1477453600,
+      "byte_count": 21626880,
+      "sha256": "d54cc7f461dfe2967fe30b9688ed32cdb11539bb105eeb2da132bc8cab9aec05"
+    },
+    "blk.1.attn_v.bias": {
+      "storage": "f32",
+      "first_byte": 1499080480,
+      "byte_count": 4096,
+      "sha256": "ffbeac899f5a4ba3c17522435999227445737472bf5a58f29ff2b6ac9ed2ebe6"
+    },
+    "blk.1.attn_v.weight": {
+      "storage": "q5_K",
+      "first_byte": 1499084576,
+      "byte_count": 2883584,
+      "sha256": "6f2b4697f02c5436a38a0e79e3b3172cffee693d2853194c1a34489bfe04e8c6"
+    },
+    "blk.1.post_attention_norm.weight": {
+      "storage": "f32",
+      "first_byte": 2710485280,
+      "byte_count": 16384,
+      "sha256": "e5a32ac105e7a2222e0fc21b45ffd2c0cc0d3f1bd19feb4a00af966b55fc52d4"
+    },
+    "blk.1.ffn_gate_inp.weight": {
+      "storage": "f32",
+      "first_byte": 2378938656,
+      "byte_count": 2097152,
+      "sha256": "38334a3fb44aabd10d1890544470e536896b6a0b9d3e60e56dc16d35fb3c9f3c"
+    },
+    "blk.1.exp_probs_b.bias": {
+      "storage": "f32",
+      "first_byte": 1501968160,
+      "byte_count": 512,
+      "sha256": "e03eadb879a3f29657de7ff0c26980d90dd46b7b6b18cb43c7f12bd635794af2"
+    },
+    "blk.1.ffn_gate_exps.weight": {
+      "storage": "q3_K",
+      "first_byte": 2061744416,
+      "byte_count": 2478080,
+      "sha256": "44fe9731814fe915008f00f65927bda83db31784c38aac5bdeb2bb322257ca3a"
+    },
+    "blk.1.ffn_up_exps.weight": {
+      "storage": "q3_K",
+      "first_byte": 2387163424,
+      "byte_count": 2478080,
+      "sha256": "ebd10193f50df869cd775c91c05b07490b870b272b6018ebd64bc5cd8671765c"
+    },
+    "blk.1.ffn_down_exps.weight": {
+      "storage": "q5_1",
+      "first_byte": 1501968672,
+      "byte_count": 4325376,
+      "sha256": "e6c1e33d416b913ef27be15b722af25ec789785a9b633c44eaa205e1e60162f4"
+    },
+    "blk.1.ffn_gate_shexp.weight": {
+      "storage": "q8_0",
+      "first_byte": 2381035808,
+      "byte_count": 6127616,
+      "sha256": "ad2a9db3caa1998947c96ffac1eedd80ff6d40bd4fc153cf136b4cc7ed5c0318"
+    },
+    "blk.1.ffn_up_shexp.weight": {
+      "storage": "q8_0",
+      "first_byte": 2704357664,
+      "byte_count": 6127616,
+      "sha256": "05267315eb35724e0e22f9f394b4c463c07f02cc53d794f70e3eb03455221d06"
+    },
+    "blk.1.ffn_down_shexp.weight": {
+      "storage": "q8_0",
+      "first_byte": 2055616800,
+      "byte_count": 6127616,
+      "sha256": "fb4f8a56a849c1a3ec1486a9112351cf833b06b4b38f29bce54150edd13c3e9c"
+    }
+  },
+  "result": {
+    "routed_ids_matched": 16,
+    "block_output_max_abs_by_position": [1.19209290e-7, 1.19209290e-7],
+    "kv_history_matches_reference": true,
+    "cache_tail_remains_untouched": true,
+    "same_arena_reset_replays_bitwise": true
+  },
+  "packed_attention_followup": {
+    "scope": "Same two rows, with checkpoint attention and expert weights kept packed throughout execution",
+    "attention_matrix_bytes": 50593792,
+    "expanded_attention_matrix_bytes": 436207616,
+    "block_output_max_abs_by_position": [1.19209290e-7, 1.49011612e-7],
+    "block_output_and_kv_equal_bitwise_to_expanded_with_same_separate_bias": true,
+    "performance": "NOT_TESTED"
+  },
+  "reproduction": "CK_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 CK_INTELLECT3_BLOCK_SLICES=/path/to/slices CK_Q3_K_GGML_BASE=/path/to/libggml-base.so python -m pytest -q -s tests/test_v8_intellect3_decoder_block.py",
+  "limitations": [
+    "Checkpoint Q/K/V/out are expanded to FP32 outside execution for this diagnostic; routed and shared expert weights stay packed.",
+    "Sequential single-token calls, not batched prefill. Only the 16 pre-retained experts are resident.",
+    "No earlier or later blocks, token embedding, generation or speed result. Treat cache state after any error later than the attention append as unusable."
+  ]
+}

@@ -2574,6 +2574,10 @@ def ggml_row_bytes(ggml_type: int, ne0: int) -> int:
         if ne0 % 32 != 0:
             raise GGUFError(f"Q8_0 requires ne0 % 32 == 0 (got ne0={ne0})")
         return (ne0 // 32) * 34
+    if ggml_type == GGML_TYPE_Q3_K:
+        if ne0 % 256 != 0:
+            raise GGUFError(f"Q3_K requires ne0 % 256 == 0 (got ne0={ne0})")
+        return (ne0 // 256) * 110  # high mask, low bits, scales, FP16 block scale
     if ggml_type == GGML_TYPE_Q4_K:
         if ne0 % 256 != 0:
             raise GGUFError(f"Q4_K requires ne0 % 256 == 0 (got ne0={ne0})")
@@ -2643,7 +2647,7 @@ def validate_gguf_payload(tensors, data_start, alignment, file_size, *, require_
         # Unknown storage types may be present outside the selected model scope.
         # Their start is checkable even when their full extent is not.
         size = 1
-        if tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type == GGML_TYPE_IQ4_NL:
+        if tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type in (GGML_TYPE_IQ4_NL, GGML_TYPE_Q3_K):
             try:
                 size = ggml_tensor_bytes(tensor)
             except GGUFError as exc:
@@ -2665,7 +2669,7 @@ def build_qwen4_exp_gguf_plan(
     tensors: Dict[str, TensorInfo],
     meta: Dict[str, object],
 ) -> Dict[str, Any]:
-    """Build a fail-closed Qwen3.8 Flash Next conversion plan from its model map."""
+    """Build a fail-closed Qwen4 experimental-family plan from its model map."""
     arch = "qwen4exp"
     contract = gguf_ck_arch_contract(arch)
     if str(contract.get("conversion_family") or "") != "qwen4_exp":
@@ -2703,6 +2707,63 @@ def build_qwen4_exp_gguf_plan(
             f"{arch}: exactly one zero-based PLE owner layer is required, got {ple_layers}"
         )
     ple_owner = ple_layers[0]
+
+    sources = tensors
+    tensors = dict(sources)
+    view_sources: dict[str, str] = {}
+    joined_sources: dict[str, list[TensorInfo]] = {}
+
+    def add_view(name: str, src: TensorInfo, dims: tuple[int, ...], offset: int) -> None:
+        if name in tensors:
+            raise GGUFError(f"{arch}: ambiguous tensor {name!r} also supplied by {src.name!r}")
+        tensors[name] = TensorInfo(name, dims, src.ggml_type, offset)
+        view_sources[name] = src.name
+
+    def extent(terms: list[list[str]]) -> int:
+        return sum(math.prod(positive_int(key) for key in factors) for factors in terms)
+
+    # The GGUF writer concatenates output rows. Preserve the original packed
+    # blocks and split only at whole-row byte boundaries during conversion.
+    for layer in range(num_layers):
+        for canonical, alias in contract.get("tensor_aliases", {}).items():
+            original = tensors.pop(alias.format(L=layer), None)
+            if original is not None:
+                add_view(canonical.format(L=layer), original, original.dims, original.offset)
+        for fused, layout in contract.get("fused_row_splits", {}).items():
+            original = tensors.pop(fused.format(L=layer), None)
+            if original is None:
+                continue
+            width = extent(layout["width"])
+            parts = [(name.format(L=layer), extent(rows)) for name, rows in layout["parts"]]
+            expected = (width, sum(rows for _, rows in parts))
+            if original.dims != expected:
+                raise GGUFError(
+                    f"{arch}: {original.name} has GGUF shape {original.dims}, expected {expected}"
+                )
+            row_bytes = ggml_row_bytes(original.ggml_type, width)
+            offset = original.offset
+            for name, rows in parts:
+                add_view(name, original, (width, rows), offset)
+                offset += row_bytes * rows
+        for joined, layout in contract.get("fused_row_joins", {}).items():
+            name = joined.format(L=layer)
+            patterns = [(part.format(L=layer), rows) for part, rows in layout["parts"]]
+            if not any(part in tensors for part, _ in patterns):
+                continue
+            if name in tensors or not all(part in tensors for part, _ in patterns):
+                raise GGUFError(f"{arch}: ambiguous or incomplete rows for {name!r}")
+            width = extent(layout["width"])
+            parts = [(part, extent(rows)) for part, rows in patterns]
+            originals = [tensors.pop(part) for part, _ in parts]
+            dtype = originals[0].ggml_type
+            for original, (_, rows) in zip(originals, parts):
+                if original.dims != (width, rows) or original.ggml_type != dtype:
+                    raise GGUFError(
+                        f"{arch}: {original.name} must have shape {(width, rows)} "
+                        f"and storage {ggml_type_name(dtype)} to join {name}"
+                    )
+            tensors[name] = TensorInfo(name, (width, sum(rows for _, rows in parts)), dtype, 0)
+            joined_sources[name] = originals
 
     required_global = contract.get("required_global_tensors") or []
     required_common = contract.get("required_common_layer_suffixes") or []
@@ -2750,13 +2811,14 @@ def build_qwen4_exp_gguf_plan(
         info = tensors.get(src_name)
         if info is None:
             raise GGUFError(f"{arch}: conversion map references missing tensor {src_name!r}")
+        original_name = view_sources.get(src_name, src_name)
         dtype_id = ck_dtype_from_ggml_type(info.ggml_type)
         entry: Dict[str, Any] = {
             "name": dst_name,
             "dtype": ck_dtype_name(dtype_id).lower(),
             "shape": [int(value) for value in reversed(info.dims)] if len(info.dims) > 1 else [int(info.ne0)],
             "source_dtype": ggml_type_name(info.ggml_type),
-            "source_name": src_name,
+            "source_name": original_name,
             "_info": info,
             "_dtype_id": dtype_id,
             "_size": ggml_tensor_bytes(info),
@@ -2766,7 +2828,16 @@ def build_qwen4_exp_gguf_plan(
         if layer_kind:
             entry["layer_kind"] = layer_kind
         plan.append(entry)
-        consumed.add(src_name)
+        if src_name in joined_sources:
+            original_parts = joined_sources[src_name]
+            entry["_source_parts"] = original_parts
+            entry["source_name"] = original_parts[0].name
+            entry["source_names"] = [part.name for part in original_parts]
+            consumed.update(entry["source_names"])
+        elif original_name != src_name:
+            entry["source_byte_offset"] = info.offset - sources[original_name].offset
+        if src_name not in joined_sources:
+            consumed.add(original_name)
 
     for src_pattern, dst_pattern in tensor_map.items():
         src_pattern = str(src_pattern)
@@ -2824,7 +2895,7 @@ def build_qwen4_exp_gguf_plan(
             "_payload": payload,
         })
 
-    unconsumed = sorted(set(tensors) - consumed)
+    unconsumed = sorted(set(sources) - consumed)
     if unconsumed:
         raise GGUFError(
             f"{arch}: conversion plan left {len(unconsumed)} source tensors unconsumed: {unconsumed[:16]}"
@@ -2835,7 +2906,7 @@ def build_qwen4_exp_gguf_plan(
         "ple_owner_layer": ple_owner,
         "coverage": {
             "arch": arch,
-            "total_source_tensors": len(tensors),
+            "total_source_tensors": len(sources),
             "consumed_source_tensors": len(consumed),
             "unconsumed_source_tensors": unconsumed,
             "pass": not unconsumed,
@@ -2909,15 +2980,23 @@ def copy_bytes_stream(f_in: BinaryIO, src_pos: int, nbytes: int, w_out: HashingW
 
 def copy_f16_to_f32_stream(f_in: BinaryIO, src_pos: int, n_elems: int, w_out: HashingWriter,
                            chunk_elems: int = 1 << 20) -> None:
+    copy_16bit_to_f32_stream(f_in, src_pos, n_elems, w_out, chunk_elems, bf16=False)
+
+
+def copy_16bit_to_f32_stream(f_in: BinaryIO, src_pos: int, n_elems: int, w_out: HashingWriter,
+                            chunk_elems: int = 1 << 20, *, bf16: bool) -> None:
     f_in.seek(src_pos, os.SEEK_SET)
     remaining = n_elems
     while remaining > 0:
         take = min(remaining, chunk_elems)
         buf = f_in.read(take * 2)
         if len(buf) != take * 2:
-            raise GGUFError(f"Unexpected EOF while copying f16 (wanted {take * 2}, got {len(buf)})")
-        arr = np.frombuffer(buf, dtype=np.float16)
-        w_out.write(arr.astype(np.float32).tobytes())
+            raise GGUFError(f"Unexpected EOF while copying 16-bit floats (wanted {take * 2}, got {len(buf)})")
+        if bf16:
+            expanded = np.frombuffer(buf, dtype="<u2").astype("<u4") << 16
+        else:
+            expanded = np.frombuffer(buf, dtype="<f2").astype("<f4")
+        w_out.write(expanded.tobytes())
         remaining -= take
 
 
@@ -2931,13 +3010,13 @@ def copy_qk_head_packed(
     aligned_head_dim: int,
     aligned_embed_dim: int,
 ) -> None:
-    # Supported quantized types: K-quants (Q4_K, Q5_K, Q6_K) and simple quants (Q4_0, Q4_1, Q5_0, Q5_1, Q8_0)
     supported_types = (
-        GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_F32,
+        GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_F32, GGML_TYPE_BF16,
         GGML_TYPE_Q4_0, GGML_TYPE_Q4_1, GGML_TYPE_Q5_0, GGML_TYPE_Q5_1, GGML_TYPE_Q8_0
     )
     if info.ggml_type not in supported_types:
-        raise GGUFError(f"{info.name}: expected Q4_K/Q5_K/Q6_K/Q4_0/Q4_1/Q5_0/Q5_1/Q8_0/F32, got {ggml_type_name(info.ggml_type)}")
+        names = "/".join(ggml_type_name(ggml_type) for ggml_type in supported_types)
+        raise GGUFError(f"{info.name}: expected {names}, got {ggml_type_name(info.ggml_type)}")
     if len(info.dims) != 2:
         raise GGUFError(f"{info.name}: expected 2D, got dims={info.dims}")
 
@@ -4198,20 +4277,20 @@ def main() -> None:
             return None
 
         def weight_dtype(info: TensorInfo, label: str) -> int:
-            # Support all common quantization types
             supported_types = (
                 GGML_TYPE_Q4_0, GGML_TYPE_Q4_1,
                 GGML_TYPE_Q4_K, GGML_TYPE_Q6_K,
                 GGML_TYPE_Q5_0, GGML_TYPE_Q5_1,
                 GGML_TYPE_Q5_K,
-                GGML_TYPE_Q8_0, GGML_TYPE_F16, GGML_TYPE_F32,
+                GGML_TYPE_Q8_0, GGML_TYPE_F16, GGML_TYPE_F32, GGML_TYPE_BF16,
             )
             if info.ggml_type not in supported_types:
+                names = "/".join(ggml_type_name(ggml_type) for ggml_type in supported_types)
                 raise GGUFError(
-                    f"{info.name}: expected Q4_0/Q4_1/Q4_K/Q5_0/Q5_1/Q5_K/Q6_K/Q8_0/F16/F32 for {label}, got {ggml_type_name(info.ggml_type)}"
+                    f"{info.name}: expected {names} for {label}, got {ggml_type_name(info.ggml_type)}"
                 )
             if info.ggml_type == GGML_TYPE_F16:
-                # Upcast FP16 weights to FP32 in bump output (runtime is FP32-only for dense weights).
+                # The generic text importer widens supported FP16 tensors to FP32.
                 return CK_DT_FP32
             return ck_dtype_from_ggml_type(info.ggml_type)
 
@@ -5707,7 +5786,7 @@ def main() -> None:
             ple_conv_kernel = int(q4_meta("ple_conv_kernel"))
             nonzero_compress = [value for value in compress_ratios if value > 0]
             indexer_compress_ratio = max(nonzero_compress) if nonzero_compress else 0
-            recurrent_qkv = tensors["blk.0.attn_qkv.weight"]
+            resolved_weights = {entry["name"]: entry for entry in qwen4_plan["plan"]}
 
             qwen4_config = _inject_runtime_config_defaults({
                 "model": "qwen4_exp",
@@ -5762,6 +5841,7 @@ def main() -> None:
                 "layer_kinds": source_layer_kinds,
                 "circuit_layer_kinds": circuit_layer_kinds,
                 "layer_attention_policy": layer_attention_policy,
+                "has_full_attention_layers": "full_attention" in layer_attention_policy,
                 "layer_kv_policy": layer_kv_policy,
                 "layer_recurrent_policy": layer_recurrent_policy,
                 "layer_state_policy": layer_state_policy,
@@ -5780,7 +5860,7 @@ def main() -> None:
                 "ssm_state_size": int(ssm_state_size),
                 "ssm_time_step_rank": int(ssm_time_step_rank),
                 "recurrent_state_physical_layout": "head_key_value_contiguous",
-                "recurrent_qkv_weight_dtype": get_quant_type_name(recurrent_qkv.ggml_type),
+                "recurrent_qkv_weight_dtype": resolved_weights["layer.0.attn_qkv"]["dtype"],
                 "indexer_budget": int(indexer_budget),
                 "indexer_compress_ratio": int(indexer_compress_ratio),
                 "indexer_head_dim": int(indexer_head_dim),
@@ -5803,10 +5883,13 @@ def main() -> None:
                 "ple_eos_token_id": int(q4_meta("ple_eos_token_id")),
                 "ple_image_token_id": int(q4_meta("ple_image_token_id")),
                 "moe_expert_weight_layout": "separate_gate_up",
-                "indexer_projection_layout": "separate_q_k",
-                "ple_embedding_weight_dtype": get_quant_type_name(tensors["per_layer_token_embd.weight"].ggml_type),
-                "ple_conv_weight_dtype": get_quant_type_name(tensors[f"blk.{ple_owner}.ple_conv1d.weight"].ggml_type),
-                "decode_kv_cache_dtype": "fp32",
+                "indexer_projection_layout": "packed_qk",
+                "ple_embedding_weight_dtype": resolved_weights[f"layer.{ple_owner}.ple_ngram_embedding"]["dtype"],
+                "ple_conv_weight_dtype": resolved_weights[f"layer.{ple_owner}.ple_conv"]["dtype"],
+                "decode_kv_cache_dtype": (
+                    "bf16" if "qsa_sparse" in layer_attention_policy
+                    and "full_attention" not in layer_attention_policy else "fp32"
+                ),
                 "decoder_norm_storage_boundary": "fp32",
                 "decoder_residual_storage_boundary": "fp32",
                 "prefill_policy": "sequential_decode",
@@ -5876,6 +5959,10 @@ def main() -> None:
                     payload = entry.get("_payload")
                     if payload is not None:
                         writer.write(payload)
+                        continue
+                    if parts := entry.get("_source_parts"):
+                        for part in parts:
+                            copy_bytes_stream(f, data_start + part.offset, ggml_tensor_bytes(part), writer)
                         continue
                     info = entry.get("_info")
                     if info is None:
@@ -6631,10 +6718,9 @@ def main() -> None:
                     f"{per_layer_token_emb.name}: expected dims [ne0={expected_per_layer_total}, ne1={vocab_size}], "
                     f"got {per_layer_token_emb.dims}"
                 )
-            if per_layer_token_emb.ggml_type != GGML_TYPE_Q5_K:
+            if per_layer_token_emb.ggml_type not in (GGML_TYPE_Q5_K, GGML_TYPE_BF16):
                 raise GGUFError(
-                    f"{per_layer_token_emb.name}: only Q5_K is supported in the first Gemma4 per-layer embedding kernel, "
-                    f"got {ggml_type_name(per_layer_token_emb.ggml_type)}"
+                    f"{per_layer_token_emb.name}: expected Q5_K or BF16, got {ggml_type_name(per_layer_token_emb.ggml_type)}"
                 )
             if per_layer_model_proj.ggml_type != GGML_TYPE_BF16:
                 raise GGUFError(
@@ -7393,9 +7479,13 @@ def main() -> None:
                     raise GGUFError(
                         f"{layer_output_scale.name}: expected scalar layer output scale, got {layer_output_scale.dims}"
                     )
-                for per_info in (per_layer_inp_gate, per_layer_proj, per_layer_post_norm):
-                    if per_info.ggml_type != GGML_TYPE_F32:
-                        raise GGUFError(f"{per_info.name}: expected F32, got {ggml_type_name(per_info.ggml_type)}")
+                for per_info in (per_layer_inp_gate, per_layer_proj):
+                    if per_info.ggml_type not in (GGML_TYPE_F32, GGML_TYPE_BF16):
+                        raise GGUFError(f"{per_info.name}: expected F32 or BF16, got {ggml_type_name(per_info.ggml_type)}")
+                if per_layer_post_norm.ggml_type != GGML_TYPE_F32:
+                    raise GGUFError(
+                        f"{per_layer_post_norm.name}: expected F32, got {ggml_type_name(per_layer_post_norm.ggml_type)}"
+                    )
                 if layer_output_scale is not None and layer_output_scale.ggml_type != GGML_TYPE_F32:
                     raise GGUFError(
                         f"{layer_output_scale.name}: expected F32, got {ggml_type_name(layer_output_scale.ggml_type)}"
@@ -7821,13 +7911,14 @@ def main() -> None:
                 write_f32_zeros(w, aligned_embed_dim)  # b2
 
                 if arch == "gemma4":
-                    pli_size = ggml_tensor_bytes(info["per_layer_inp_gate"])
-                    record_entry(f"layer.{layer}.per_layer_inp_gate", "fp32", pli_size)
-                    copy_bytes_stream(f, data_start + info["per_layer_inp_gate"].offset, pli_size, w)
-
-                    plp_size = ggml_tensor_bytes(info["per_layer_proj"])
-                    record_entry(f"layer.{layer}.per_layer_proj", "fp32", plp_size)
-                    copy_bytes_stream(f, data_start + info["per_layer_proj"].offset, plp_size, w)
+                    for weight_name in ("per_layer_inp_gate", "per_layer_proj"):
+                        source = info[weight_name]
+                        elements = source.ne0 * source.ne1
+                        record_entry(f"layer.{layer}.{weight_name}", "fp32", elements * 4)
+                        if source.ggml_type == GGML_TYPE_BF16:
+                            copy_16bit_to_f32_stream(f, data_start + source.offset, elements, w, bf16=True)
+                        else:
+                            copy_bytes_stream(f, data_start + source.offset, elements * 4, w)
 
                     pln = read_vector_f32(f, data_start, info["per_layer_post_norm"])
                     record_entry(f"layer.{layer}.per_layer_post_norm", "fp32", aligned_embed_dim * 4)

@@ -5518,6 +5518,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "sinusoidal_constant_tables_checked": "sinusoidal_constant_tables_checked",
     "rope_pairwise_rows_checked": "rope_pairwise_rows_checked",
     "rope_split_rows_checked": "rope_split_rows_checked",
+    "rope_split_partial_position_checked": "rope_split_partial_position_checked",
     "audio_noise_counter_gaussian": "audio_noise_counter_gaussian",
     "audio_spectrum_cartesian_checked": "audio_spectrum_cartesian_checked",
     "audio_istft_complex_window_checked": "audio_istft_complex_window_checked",
@@ -5826,6 +5827,9 @@ TEMPLATE_TO_KERNEL_OP = {
     "routed_softcapped_experts_checked": "routed_softcapped_experts_checked",
     "routed_swiglu_experts_checked": "routed_swiglu_experts_checked",
     "linear_rows_q8_0_checked": "linear_rows_q8_0_checked",
+    "linear_rows_q3_k_checked": "linear_rows_q3_k_checked",
+    "linear_rows_q5_1_checked": "linear_rows_q5_1_checked",
+    "linear_rows_q5_k_checked": "linear_rows_q5_k_checked",
     "linear_rows_q4_k_checked": "linear_rows_q4_k_checked",
     "linear_rows_q4_k_q8_k_checked": "linear_rows_q4_k_q8_k_checked",
     "linear_rows_q6_k_q8_k_checked": "linear_rows_q6_k_q8_k_checked",
@@ -12496,7 +12500,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         for op in arranged_kernels:
             op["runtime_extent_contract"] = copy.deepcopy(normalized)
 
-    _validate_attention_projection_shapes(arranged_kernels, manifest)
+    _validate_attention_projection_shapes(arranged_kernels, manifest, mode)
     return arranged_kernels
 
 
@@ -12516,31 +12520,56 @@ def _attention_projection_shape(op: Dict, config: Dict) -> Tuple[int, int]:
     return params.get("_output_dim", width), int(config["embed_dim"])
 
 
-def _validate_attention_projection_shapes(ops: List[Dict], manifest: Dict) -> None:
-    """Compare bound logical tensor axes against the circuit before physical lowering."""
+def _validate_attention_projection_shapes(ops: List[Dict], manifest: Dict, mode: str = "decode") -> None:
+    """Verify bound logical axes or record precisely which evidence bring-up lacks."""
     config = manifest.get("config", {})
-    if not config.get("head_dim") or not config.get("embed_dim"):
-        return
-    shapes = {entry["name"]: entry.get("shape") for entry in manifest.get("entries", []) if "name" in entry}
+    production = config.get("numerical_contract_mode") == "production"
+    entries = {entry["name"]: entry for entry in manifest.get("entries", []) if "name" in entry}
     for op in ops:
         ports = _ATTENTION_PROJECTION_PORTS.get(op["op"])
         if not ports:
             continue
-        rows, cols = _attention_projection_shape(op, config)
+        op.pop("incomplete_projection_evidence", None)
+        missing_dims = [key for key in ("head_dim", "embed_dim") if not config.get(key)]
+        rows, cols = (None, config.get("embed_dim")) if missing_dims else _attention_projection_shape(op, config)
+        weights = op.get("weights", {})
         for port, expected in zip(ports, ([rows, cols], [rows])):
-            ref = op.get("weights", {}).get(port)
+            if port == ports[1] and port not in weights:
+                continue  # This projection declares no bias.
+            ref = weights.get(port)
             name = ref.get("name") if isinstance(ref, dict) else ref
-            shape = shapes.get(name)
-            if shape and shape != expected:
-                raise BuildDiagnosticError(
-                    f"HARD ATTENTION GEOMETRY FAULT: layer={op.get('layer')} op={op['op']} "
-                    f"tensor={name} shape={shape} expected={expected} from circuit head geometry",
-                    code="CKE-V8-ATTENTION-GEOMETRY", stage="weight_binding",
-                    summary="Projection tensor axes disagree with the layer geometry",
-                    location={"layer": op.get("layer"), "operation": op["op"], "tensor": name, "port": port},
-                    expected={"shape": expected}, observed={"shape": shape},
-                    remediation="Check the source tensor mapping, logical axis order and per-layer head geometry.",
-                )
+            entry = entries.get(name, {})
+            shape = entry.get("shape")
+            wrong_shape = bool(shape) and (
+                not isinstance(shape, list) or len(shape) != len(expected)
+                or any(type(actual) is not int or actual <= 0 or (axis is not None and actual != axis)
+                       for axis, actual in zip(expected, shape))
+            )
+            if not name:
+                reason = "missing weight binding"
+            elif name not in entries:
+                reason = "bound tensor absent from manifest"
+            elif not shape:
+                reason = "missing logical tensor shape"
+            elif wrong_shape:
+                reason = "logical tensor axes disagree"
+            elif missing_dims:
+                reason = "missing circuit dimensions: " + ", ".join(missing_dims)
+            else:
+                continue
+            error = BuildDiagnosticError(
+                f"HARD ATTENTION GEOMETRY FAULT: layer={op.get('layer')} op={op['op']} "
+                f"tensor={name} shape={shape} expected={expected} phase={mode} port={port}: {reason}",
+                code="CKE-V8-ATTENTION-GEOMETRY", stage="weight_binding",
+                summary=reason,
+                location={"layer": op.get("layer"), "operation": op["op"], "phase": mode,
+                          "tensor": name, "source_tensor": entry.get("source_name") or name, "port": port},
+                expected={"shape": expected}, observed={"shape": shape},
+                remediation="Check the source tensor mapping, logical axis order and per-layer head geometry.",
+            )
+            if production or wrong_shape:
+                raise error
+            op.setdefault("incomplete_projection_evidence", []).append(error.diagnostic)
 
 
 def _check_ir1_completeness(manifest: Dict, ir1_ops: List[Dict]) -> None:
@@ -13058,6 +13087,26 @@ def insert_bias_add_ops(
             bias_op["params"]["_output_dim"] = out_dim
         out.append(bias_op)
         inserted += 1
+
+    # Each tagged bias_add must immediately follow the projection that relinquished
+    # its bias binding. This also rejects a second add without confusing tied
+    # tensors legitimately consumed by another layer.
+    for index, add in enumerate(out):
+        target = add.get("bias_for")
+        if add.get("op") != "bias_add" or target not in _ATTENTION_PROJECTION_PORTS:
+            continue
+        projection = out[index - 1] if index else {}
+        bias_port = _ATTENTION_PROJECTION_PORTS[target][1]
+        if (projection.get("op") != target or projection.get("layer") != add.get("layer")
+                or bias_port in projection.get("weights", {}) or not add.get("weights", {}).get(bias_port)):
+            raise BuildDiagnosticError(
+                f"HARD ATTENTION BIAS FAULT: layer={add.get('layer')} phase={mode} op={target} port={bias_port}",
+                code="CKE-V8-ATTENTION-BIAS-OWNER", stage="bias_lowering",
+                summary="Explicit attention projection bias has no unique adjacent owner",
+                location={"layer": add.get("layer"), "operation": target, "phase": mode, "port": bias_port,
+                          "tensor": add.get("weights", {}).get(bias_port)},
+                remediation="Bind the bias once to the projection or its explicit bias_add.",
+            )
 
     if inserted:
         print(f"  Inserted {inserted} bias_add ops (mode={mode})")
@@ -16794,7 +16843,7 @@ def generate_ir_lower_2(
                     lowered_op["activations"][input_name] = {
                         "buffer": buf_name,
                         "activation_offset": activation_offset,
-                        "dtype": input_info.get("dtype", "fp32"),
+                        "dtype": buf["dtype"] if buf_name == "kv_cache" else input_info.get("dtype", "fp32"),
                         "ptr_expr": f"activations + {activation_offset}",
                     }
 
@@ -17534,10 +17583,29 @@ def generate_ir_lower_2(
     # to dataflow names, causing operations to read/write wrong buffers.
     # ==========================================================================
     validate_weight_kernel_dtypes(lowered_ir)
+    validate_sparse_attention_cache_dtypes(lowered_ir, registry)
     if mode == "decode":
         validate_buffer_assignments(lowered_ir)
 
     return lowered_ir
+
+
+def validate_sparse_attention_cache_dtypes(lowered_ir: Dict, registry: Dict) -> None:
+    kernels = {entry["id"]: entry for entry in registry.get("kernels", [])}
+    for op in lowered_ir.get("operations", []):
+        if op.get("op") != "qsa_attention":
+            continue
+        kernel = kernels[op["kernel"]]
+        input_ports = {port["name"]: port["dtype"] for port in kernel.get("inputs", [])}
+        for port in ("key_cache", "value_cache"):
+            declared = input_ports.get(port)
+            info = op.get("activations", {}).get(port, {})
+            actual = info.get("dtype")
+            if info.get("buffer") != "kv_cache" or not declared or actual != declared:
+                raise RuntimeError(
+                    f"HARD KV STORAGE FAULT: layer {op.get('layer')} {kernel['id']} "
+                    f"{port} requires {declared} kv_cache, got {actual} {info.get('buffer')}"
+                )
 
 
 def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
@@ -17561,7 +17629,10 @@ def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
         per_weight_contract = kernel_weight_contract.get(kernel_id, {})
         for weight_name, weight_info in op.get("weights", {}).items():
             weight_dtype = str(weight_info.get("dtype", "")).lower()
-            expected_weight_dtype = str(per_weight_contract.get(weight_name, kernel_weight_dtype)).lower()
+            provider_port = WEIGHT_TO_KERNEL_INPUT.get(weight_name, weight_name)
+            expected_weight_dtype = per_weight_contract.get(
+                weight_name, per_weight_contract.get(provider_port, kernel_weight_dtype)
+            )
             if weight_dtype.startswith(("q", "iq", "nvfp", "mxfp")) and expected_weight_dtype in {"fp32", "f32", "fp16", "f16", "bf16"}:
                 raise RuntimeError(
                     "HARD FAULT: Weight/kernel dtype mismatch: "

@@ -1,0 +1,158 @@
+{
+  "scope": "Packed INTELLECT-3 decoder blocks 0 (dense) and 1 (routed), with separate live KV state, two synthetic input rows with released weights",
+  "inherits": "intellect3-block1-20261204.json: same GGUF revision and shard 1; inherit all non-overridden tensor ranges",
+  "reference": "Pinned llama.cpp GGML dequantization followed by independent NumPy arithmetic, not llama.cpp's live quantized execution",
+  "inputs": "np.random.default_rng(450).normal(0, 0.3, (2, 4096)).astype(np.float32)",
+  "fixture": "Name each file after its tensor. Read byte_count bytes at first_byte except for the three _exps.weight tensors. Concatenate their per-expert byte ranges at first_byte + id * byte_count in retained_expert_ids order.",
+  "retained_expert_ids": [
+    120,
+    108,
+    100,
+    94,
+    91,
+    83,
+    74,
+    72,
+    68,
+    64,
+    57,
+    50,
+    38,
+    34,
+    20,
+    11
+  ],
+  "routed_ids": [
+    [
+      57,
+      34,
+      20,
+      64,
+      38,
+      94,
+      83,
+      11
+    ],
+    [
+      74,
+      72,
+      91,
+      108,
+      68,
+      100,
+      50,
+      120
+    ]
+  ],
+  "tensor_overrides": {
+    "blk.0.attn_k.bias": {
+      "storage": "f32",
+      "first_byte": 1328473888,
+      "byte_count": 4096,
+      "sha256": "a97f1fd906927653090b795e345885e660d44b641dbf9f818d0402f995941b62"
+    },
+    "blk.0.attn_k.weight": {
+      "storage": "q8_0",
+      "first_byte": 1328477984,
+      "byte_count": 4456448,
+      "sha256": "7cab0b2de682b695652046d53d30901fe49bddd6ac79860be51b450825121502"
+    },
+    "blk.0.attn_norm.weight": {
+      "storage": "f32",
+      "first_byte": 1332934432,
+      "byte_count": 16384,
+      "sha256": "61c86e99d8b8037d5874a16272e7e30c251ced692fdf6fefe03106fb26393c09"
+    },
+    "blk.0.attn_output.weight": {
+      "storage": "q3_K",
+      "first_byte": 1332950816,
+      "byte_count": 21626880,
+      "sha256": "0d725f93592e67a5f00462e65f79a356ca285577ddddc2dd23b2b42506516393"
+    },
+    "blk.0.attn_q.bias": {
+      "storage": "f32",
+      "first_byte": 1354577696,
+      "byte_count": 49152,
+      "sha256": "64b6713b073be84460406701846743394e97be3e74b4c0fdc83d3b43c1d765e5"
+    },
+    "blk.0.attn_q.weight": {
+      "storage": "q3_K",
+      "first_byte": 1354626848,
+      "byte_count": 21626880,
+      "sha256": "65f05822dcf73cf5fab28f077f0bbb93e38b6206afdfd3888c06b7e6bdce480d"
+    },
+    "blk.0.attn_v.bias": {
+      "storage": "f32",
+      "first_byte": 1376253728,
+      "byte_count": 4096,
+      "sha256": "a442fae971d3b4656a3b83bcc6884fe476bb6a42061e3066864651dafdd3553b"
+    },
+    "blk.0.attn_v.weight": {
+      "storage": "q5_K",
+      "first_byte": 1376257824,
+      "byte_count": 2883584,
+      "sha256": "a5d2c5537d3c15a9cabce16c40795e192182a427db10f95df3479e3224d30e39"
+    },
+    "blk.0.ffn_down.weight": {
+      "storage": "q5_1",
+      "first_byte": 1379141408,
+      "byte_count": 33619968,
+      "sha256": "70b669642c6b342847abf22343b9f81f11688d665128aa4d40f9b8fbb80443db"
+    },
+    "blk.0.ffn_gate.weight": {
+      "storage": "q3_K",
+      "first_byte": 1412761376,
+      "byte_count": 19261440,
+      "sha256": "ac9cce62a5750b43fa43a3fca12a73038179de7d985e93ca7ebbe677afb9ba60"
+    },
+    "blk.0.ffn_up.weight": {
+      "storage": "q3_K",
+      "first_byte": 1432022816,
+      "byte_count": 19261440,
+      "sha256": "e02ae8aa152094296e67f10f6039950a5199e951eefad7e111cf7445aa245062"
+    },
+    "blk.0.post_attention_norm.weight": {
+      "storage": "f32",
+      "first_byte": 1451284256,
+      "byte_count": 16384,
+      "sha256": "549f08ce9a7a00d0b30eb9c6a1b38109622f233f850c2f0aa885e76036b1d57c"
+    },
+    "blk.1.ffn_gate_exps.weight": {
+      "storage": "q3_K",
+      "first_byte": 2061744416,
+      "byte_count": 2478080,
+      "sha256": "ee2da0d17379953585ab265206d2dda8a6cb485068947a117193aa01a58178e2"
+    },
+    "blk.1.ffn_up_exps.weight": {
+      "storage": "q3_K",
+      "first_byte": 2387163424,
+      "byte_count": 2478080,
+      "sha256": "7a24fec8b683c8fbd2d1813ba5cf29560be3ecc0c446e2c23ba310fbfc605b25"
+    },
+    "blk.1.ffn_down_exps.weight": {
+      "storage": "q5_1",
+      "first_byte": 1501968672,
+      "byte_count": 4325376,
+      "sha256": "47fb65bd90213980cd87dbf2df7ba5a7bace820579515302025d25afb1bc2717"
+    }
+  },
+  "result": {
+    "routed_ids_matched": 16,
+    "block_0_max_error_by_position": [2.38418579e-7, 3.57627869e-7],
+    "block_1_max_error_by_position": [4.76837158e-7, 8.34465027e-7],
+    "both_cache_histories_match": true,
+    "capacity_rejected_without_writing_cache": true,
+    "reset_replay_bitwise_equal": true
+  },
+  "reproduction": "CK_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 CK_INTELLECT3_PAIR_SLICES=/path/to/slices CK_Q3_K_GGML_BASE=/path/to/libggml-base.so python -m pytest -q -s tests/test_v8_intellect3_decoder_pair.py",
+  "remaining_storage_from_both_shard_directories": {
+    "routed_down": ["Q5_1", "IQ4_NL"],
+    "shared_gate_and_up": ["Q8_0", "Q5_K"],
+    "shared_down": ["Q8_0", "Q5_1"],
+    "token_embedding_and_output_head": ["Q8_0"]
+  },
+  "limitations": [
+    "Layer 1 contains only the 16 selected expert matrices; unmapped experts reject.",
+    "Sequential checked entry calls, no native token embedding, remaining 44 blocks, vocabulary logits, generation or timing."
+  ]
+}

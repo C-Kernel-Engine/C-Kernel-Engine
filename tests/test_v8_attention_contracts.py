@@ -71,6 +71,34 @@ class AttentionGeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "requires bias_add"):
             builder.insert_bias_add_ops([op], {}, {"config": config}, "decode")
 
+    def test_missing_projection_evidence_is_reported_or_rejected(self):
+        base = {"num_heads": 4, "num_kv_heads": 2, "head_dim": 3, "embed_dim": 12}
+        for reason, weights, entries, dims in (
+            ("missing weight binding", {}, [], base),
+            ("absent from manifest", {"wk": "keys"}, [], base),
+            ("missing logical tensor shape", {"wk": "keys"}, [{"name": "keys"}], base),
+            ("missing circuit dimensions", {"wk": "keys"}, [{"name": "keys", "shape": [6, 12]}], {}),
+            ("absent from manifest", {"wk": "keys", "bk": "offset"},
+             [{"name": "keys", "shape": [6, 12]}], base),
+        ):
+            with self.subTest(reason=reason, weights=weights):
+                op = {"op": "k_proj", "layer": 3, "weights": weights}
+                manifest = {"entries": entries, "config": dict(dims)}
+                builder._validate_attention_projection_shapes([op], manifest, "prefill")
+                evidence, = op["incomplete_projection_evidence"]
+                self.assertIn(reason, evidence["summary"])
+                self.assertEqual(evidence["location"]["phase"], "prefill")
+                manifest["config"]["numerical_contract_mode"] = "production"
+                with self.assertRaises(builder.BuildDiagnosticError) as caught:
+                    builder._validate_attention_projection_shapes([op], manifest, "prefill")
+                self.assertEqual(caught.exception.diagnostic, evidence)
+
+    def test_duplicate_explicit_projection_bias_rejected(self):
+        projection = {"op": "k_proj", "kernel": "gemv", "layer": 2, "weights": {"bk": "offset"}}
+        extra = {"op": "bias_add", "bias_for": "k_proj", "layer": 2, "weights": {"bk": "offset"}}
+        with self.assertRaisesRegex(builder.BuildDiagnosticError, "ATTENTION BIAS FAULT"):
+            builder.insert_bias_add_ops([projection, extra], {"kernels": [{"id": "bias_add"}]}, {}, "decode")
+
     def test_unknown_storage_dtype_cannot_be_overridden_by_a_valid_provider(self):
         with self.assertRaisesRegex(RuntimeError, "unsupported persistent KV dtype 'int8'"):
             builder._hydrate_manifest_template({"config": {"model": "qwen35", "decode_kv_cache_dtype": "int8"}})
