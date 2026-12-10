@@ -2535,6 +2535,14 @@ OP_DATAFLOW = {
         "inputs": {},
         "outputs": {"window": {"slot": "audio_window", "dtype": "fp32"}},
     },
+    "audio_torch_cpu_randn": {
+        "inputs": {},
+        "outputs": {"output": {"slot": "audio_dither_noise", "dtype": "fp32"}},
+    },
+    "audio_dither": {
+        "inputs": {"input": "audio_samples", "noise": "audio_dither_noise"},
+        "outputs": {"output": {"slot": "audio_dithered", "dtype": "fp32"}},
+    },
     "audio_preemphasis": {
         "inputs": {"input": "audio_samples"},
         "outputs": {"output": {"slot": "audio_preemphasized", "dtype": "fp32"}},
@@ -5735,6 +5743,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "audio_resample": "audio_resample",
     "audio_pad_or_truncate": "audio_pad_or_truncate",
     "audio_hann_window": "audio_hann_window",
+    "audio_torch_cpu_randn": "audio_torch_cpu_randn",
+    "audio_dither": "audio_dither",
     "audio_preemphasis": "audio_preemphasis",
     "audio_stft_tables": "audio_stft_tables",
     "audio_stft": "audio_stft",
@@ -6072,13 +6082,16 @@ def _template_item_is_active(
     if not isinstance(condition, dict) or not isinstance(condition.get("config_key"), str):
         raise RuntimeError(
             "HARD CIRCUIT CONDITION FAULT: template op 'when' requires config_key "
-            "and exactly one of equals/not_equals."
+            "and exactly one of equals/not_equals/in/not_in."
         )
-    predicates = [name for name in ("equals", "not_equals") if name in condition]
+    predicates = [
+        name for name in ("equals", "not_equals", "in", "not_in")
+        if name in condition
+    ]
     if len(predicates) != 1:
         raise RuntimeError(
             "HARD CIRCUIT CONDITION FAULT: template op 'when' requires exactly one "
-            "of equals/not_equals."
+            "of equals/not_equals/in/not_in."
         )
     current: Any = config
     for part in condition["config_key"].split("."):
@@ -6087,6 +6100,15 @@ def _template_item_is_active(
             break
         current = current[part]
     predicate = predicates[0]
+    if predicate in {"in", "not_in"}:
+        choices = condition[predicate]
+        if not isinstance(choices, list) or not choices:
+            raise RuntimeError(
+                "HARD CIRCUIT CONDITION FAULT: template op 'when' in/not_in "
+                "requires a nonempty list."
+            )
+        matched = current in choices
+        return matched if predicate == "in" else not matched
     return current == condition[predicate] if predicate == "equals" else current != condition[predicate]
 
 
@@ -10915,6 +10937,8 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         "audio_resample": None,
         "audio_pad_or_truncate": None,
         "audio_hann_window": None,
+        "audio_torch_cpu_randn": None,
+        "audio_dither": None,
         "audio_preemphasis": None,
         "audio_stft_tables": None,
         "audio_stft": None,
@@ -11659,7 +11683,23 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
 
     for block_name in template["sequence"]:
         block_def = template["block_types"][block_name]
+        if not _template_item_is_active(block_def, config):
+            continue
         block_sequence = block_def.get("sequence", ["header", "body", "footer"])
+        block_layer_count = num_layers
+        block_layers_key = str(block_def.get("layers_from_config", "") or "").strip()
+        if block_layers_key:
+            if block_layers_key not in config:
+                raise RuntimeError(
+                    f"HARD CIRCUIT LAYER FAULT: block {block_name!r} requires "
+                    f"missing config field {block_layers_key!r}."
+                )
+            block_layer_count = int(config[block_layers_key])
+            if block_layer_count <= 0:
+                raise RuntimeError(
+                    f"HARD CIRCUIT LAYER FAULT: block {block_name!r} has invalid "
+                    f"layer count {block_layer_count} from {block_layers_key!r}."
+                )
 
         print(f"\n  Block: {block_name}")
 
@@ -11682,7 +11722,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
 
             # Body: loop over layers
             if section_name == "body":
-                for layer_idx in range(num_layers):
+                for layer_idx in range(block_layer_count):
                     layer_key = f"layer.{layer_idx}"
                     base_layer_quant = quant_summary.get(layer_key, {})
                     if not isinstance(base_layer_quant, dict):
@@ -12665,23 +12705,30 @@ def _check_ir1_completeness(manifest: Dict, ir1_ops: List[Dict]) -> None:
         "post_ffn_norm",
     }
 
-    # Parse template structure correctly
-    block_name = template["sequence"][0]
-    block = template["block_types"].get(block_name, {})
-
-    # Extract ops from header, body, and footer
-    header_ops = _extract_template_ops(block.get("header", []), config=manifest.get("config", {}))
-    body_ops = _collect_body_ops_for_validation(block.get("body", {}), manifest.get("config", {}))
-    footer_ops = [
-        item["op"]
-        for item in _normalize_block_footer_items(block, manifest.get("config", {}))
-    ]
-
-    branch_ops: List[str] = []
-    for branch in _build_block_branch_plan(block, manifest.get("config", {})):
-        branch_ops.extend(branch.get("producer_ops", []))
-
-    template_ops = header_ops + body_ops + branch_ops + footer_ops
+    # Validate every active block. Component circuits may condition whole
+    # blocks on the artifact scope, so an inactive frontend must not make a
+    # decoder-only artifact appear incomplete (and vice versa).
+    config = manifest.get("config", {})
+    template_ops: List[str] = []
+    for block_name in template["sequence"]:
+        block = template["block_types"].get(block_name, {})
+        if not isinstance(block, dict) or not _template_item_is_active(block, config):
+            continue
+        template_ops.extend(
+            _extract_template_ops(block.get("header", []), config=config)
+        )
+        template_ops.extend(
+            _collect_body_ops_for_validation(block.get("body", {}), config)
+        )
+        template_ops.extend(
+            producer
+            for branch in _build_block_branch_plan(block, config)
+            for producer in branch.get("producer_ops", [])
+        )
+        template_ops.extend(
+            item["op"]
+            for item in _normalize_block_footer_items(block, config)
+        )
 
     # Determine which optional ops are present in manifest
     manifest_entries = {e.get("name", "") for e in manifest.get("entries", [])}
@@ -14405,6 +14452,8 @@ TEMPLATE_OP_WEIGHTS = {
     "audio_resample": [],
     "audio_pad_or_truncate": [],
     "audio_hann_window": [],
+    "audio_torch_cpu_randn": [],
+    "audio_dither": [],
     "audio_preemphasis": [],
     "audio_stft_tables": [],
     "audio_stft": [],

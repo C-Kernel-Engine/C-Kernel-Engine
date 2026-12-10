@@ -1,0 +1,81 @@
+{
+  "audio": {
+    "bytes": 237964,
+    "path": "/data/cke/parakeet-fixture-run/2086-149220-0033.wav",
+    "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+  },
+  "baseline": {
+    "alignment_error": null,
+    "eos_reached": true,
+    "timed_words_sha256": "dad4e842d268b56b05c17d2f4f50e11e78dd324f7d1cfabc36216ddba2e19b1d",
+    "token_count": 35,
+    "token_ids_sha256": "cb68b1688fd4120bdcd5fdd0df2fd8c6848c6579146b5fc9ddf0237707e59c92",
+    "transcript_sha256": "0206b633a6199aa9549707ffe9950ace1e48daea48e773fd16e767a2af57d731",
+    "word_count": 23
+  },
+  "concurrent": [
+    {
+      "alignment_error": null,
+      "eos_reached": true,
+      "timed_words_sha256": "dad4e842d268b56b05c17d2f4f50e11e78dd324f7d1cfabc36216ddba2e19b1d",
+      "token_count": 35,
+      "token_ids_sha256": "cb68b1688fd4120bdcd5fdd0df2fd8c6848c6579146b5fc9ddf0237707e59c92",
+      "transcript_sha256": "0206b633a6199aa9549707ffe9950ace1e48daea48e773fd16e767a2af57d731",
+      "word_count": 23
+    },
+    {
+      "alignment_error": null,
+      "eos_reached": true,
+      "timed_words_sha256": "dad4e842d268b56b05c17d2f4f50e11e78dd324f7d1cfabc36216ddba2e19b1d",
+      "token_count": 35,
+      "token_ids_sha256": "cb68b1688fd4120bdcd5fdd0df2fd8c6848c6579146b5fc9ddf0237707e59c92",
+      "transcript_sha256": "0206b633a6199aa9549707ffe9950ace1e48daea48e773fd16e767a2af57d731",
+      "word_count": 23
+    }
+  ],
+  "limitations": [
+    "This certifies correctness isolation, not parallel speedup.",
+    "The selected oneDNN path may serialize through its process-global mutex."
+  ],
+  "model": {
+    "manifest": {
+      "bytes": 498601,
+      "path": "/data/cke/runs/cohere-asr-v2-conversion/manifest.json",
+      "sha256": "b734c417f221262079e85e9b65d29845fc486d7599dbd1e5f264a78546fdbbce"
+    },
+    "mel_filter_source": "processor_config.json:fp32_slaney",
+    "weights": {
+      "bytes": 912575724,
+      "path": "/data/cke/runs/cohere-asr-v2-conversion/weights.bump",
+      "sha256": "86a012c779af160e4d382abdc69f43e4ccebf4bf567fae03e4473724e59a5607"
+    }
+  },
+  "privacy": "transcript omitted; deterministic hashes retained",
+  "request": {
+    "language": "en",
+    "max_new_tokens": 128,
+    "resolved_language": "en",
+    "transcript_mode": "verbatim"
+  },
+  "runtime": {
+    "audio": {
+      "bytes": 123304,
+      "path": "/data/cke/worktrees/cohere-asr-v2-20261210/build_cohere/libckernel_audio.so",
+      "present_in_process_maps": true,
+      "sha256": "b0b5fef78d3ffe2f94c2ef000a2b2d67c71c89b66e9e511c0c983865059cb7bd"
+    },
+    "engine": {
+      "bytes": 2352976,
+      "path": "/data/cke/worktrees/cohere-asr-v2-20261210/build_cohere/libckernel_engine.so",
+      "present_in_process_maps": true,
+      "sha256": "b34d7653ab42cc11c9a8ceceb20a83e7ccc7f9335ed7d10b21812ada8b6f5e4d"
+    }
+  },
+  "schema": "cke.cohere_asr_v2.concurrent_sessions.v1",
+  "scope": "Two same-process Python-hosted native CKE sessions sharing read-only weights and loaded libraries",
+  "status": "pass",
+  "timing": {
+    "baseline_seconds": 0.49172136606648564,
+    "concurrent_pair_seconds": 0.7005273080430925
+  }
+}

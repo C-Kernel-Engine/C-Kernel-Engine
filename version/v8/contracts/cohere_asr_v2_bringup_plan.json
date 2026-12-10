@@ -1,0 +1,206 @@
+{
+  "schema": "cke.model_bringup_plan.v1",
+  "model_family": "cohere_asr_v2",
+  "models": [
+    "CohereLabs/cohere-transcribe-2.0-nano",
+    "CohereLabs/cohere-transcribe-2.0"
+  ],
+  "objective": "Bring Cohere Transcribe 2 into native CKE execution with strict conversion, declarative composition, X-Ray numerical evidence, word timestamps, and bounded long-audio behavior.",
+  "claim_policy": {
+    "intake": "Pinned source and complete tensor/operation inventory only.",
+    "component": "Named component matches its pinned reference at declared checkpoints.",
+    "short_e2e": "One model variant completes a pinned short-audio greedy trajectory.",
+    "supported": "Both released variants meet short E2E gates and the 2B model meets the declared production workflow gates.",
+    "never_implied": ["streaming", "speaker diarization", "FP8 CPU execution"]
+  },
+  "gates": [
+    {
+      "id": "G0_reference_freeze",
+      "purpose": "Prevent moving model, processor, tokenizer, and oracle behavior during bring-up.",
+      "work": [
+        "Pin immutable Hugging Face revisions for Nano and 2B.",
+        "Pin the Transformers revision containing cohere_asr_v2 and CohereAsrFeatureExtractor.",
+        "Hash config, processor, generation, tokenizer, alignment tokenizer, special-token, chat-template, and public fixture files.",
+        "Record BF16 storage, attention backend, generation settings, language, transcript mode, and timestamp mode."
+      ],
+      "evidence": ["version/v8/contracts/cohere_asr_v2_inventory.json"],
+      "exit": "Every reference input has an immutable identity and the reference commands can be reproduced."
+    },
+    {
+      "id": "G1_tensor_and_operation_inventory",
+      "purpose": "Make partial conversion and accidental first-generation Cohere reuse impossible.",
+      "work": [
+        "Validate the safetensors header without loading tensor payloads.",
+        "Account for all 1,827 tensors in 2B and all 939 tensors in Nano.",
+        "Validate dtype and shape formulas for every encoder layer, decoder layer, frontend tensor, bridge, and alignment head.",
+        "Classify num_batches_tracked as an explicit inference-only exclusion; no other unexpected tensor is accepted.",
+        "List every model operation and its arithmetic, layout, mask, lifetime, and scratch requirements."
+      ],
+      "evidence": ["strict header report for each variant", "negative tests for missing, duplicate, unexpected, wrong-shape, and wrong-dtype tensors"],
+      "exit": "Tensor accounting is exact and every operation has an owner."
+    },
+    {
+      "id": "G2_kernel_contract_audit",
+      "purpose": "Determine what CKE can reuse without confusing a similar kernel name with numerical compatibility.",
+      "work": [
+        "Audit frontend WAV/resample, deterministic dither, preemphasis, STFT, mel, log, normalization, and quiet-point chunking.",
+        "Audit depthwise Conv2D subsampling, RMSNorm, SwiGLU, RoPE, per-head Q/K normalization, bidirectional attention, convolution modules, BatchNorm, and scaled residuals.",
+        "Audit decoder BF16 projections, causal GQA cache, full-head cross-attention cache, tied logits, and greedy selection.",
+        "Audit CTC projection, masked GroupNorm, dilated Conv1D, subframe projection, and boundary placement.",
+        "For each selected provider verify dtype, physical layout, reduction order, cast boundary, shape range, ISA, threading, scratch capacity, and transitive allocation behavior."
+      ],
+      "classification": ["verified_reuse", "numerical_variant_required", "new_provider_required", "host_orchestration"],
+      "constraints": [
+        "No heap allocation or free in production compute providers or reachable helpers.",
+        "No mutable global scratch.",
+        "Existing provider metadata must describe its actual ISA and threading behavior."
+      ],
+      "evidence": ["provider matrix with source symbols and tests", "exact or tolerance-declared micro-oracles", "workspace boundary tests", "repeated-call allocation instrumentation"],
+      "exit": "Every circuit operation resolves to a verified provider or a bounded implementation task."
+    },
+    {
+      "id": "G3_declarative_circuits",
+      "purpose": "Express Transcribe 2 as composition rather than family branches in generic emitters.",
+      "components": [
+        {
+          "name": "cohere_asr_v2_frontend",
+          "contract": "16 kHz mono, deterministic length-seeded dither, nonperiodic Hann, 128-bin Slaney log-mel, live-frame normalization, mask and chunk map"
+        },
+        {
+          "name": "cohere_asr_v2_encoder",
+          "contract": "three-stage depthwise Conv2D stem; 24/48 pre-RMSNorm Macaron blocks; RoPE bidirectional attention with per-head Q/K RMSNorm; final RMSNorm"
+        },
+        {
+          "name": "cohere_asr_v2_decoder",
+          "contract": "4/8 pre-RMSNorm layers; causal 8Q/4KV self-attention with RoPE; full-head cross-attention without RoPE; SwiGLU; tied output head"
+        },
+        {
+          "name": "cohere_asr_v2_alignment",
+          "contract": "80 ms CTC word-timestamp head plus 10 ms masked boundary head and deterministic alignment orchestration"
+        }
+      ],
+      "exit": "Circuit validation exposes all dimensions, masks, dtype boundaries, cache ownership, scratch, and retained encoder states."
+    },
+    {
+      "id": "G4_stitching_and_lowering",
+      "purpose": "Prove that component boundaries preserve the released model's dataflow.",
+      "edges": [
+        "waveform -> frontend features + live-frame mask + audio_chunk_index",
+        "features + mask -> subsampling tokens + subsampled mask",
+        "subsampling tokens -> encoder blocks, retaining pre-final-norm outputs after layers 8 and 18/24",
+        "final encoder RMSNorm -> 768/1280-to-1024 bridge -> immutable decoder cross-attention memory",
+        "prompt token IDs -> tied embedding -> causal GQA self-cache",
+        "decoder query + immutable encoder K/V -> full-head cross-attention",
+        "decoder final RMSNorm -> tied embedding transpose -> logits -> greedy token",
+        "layer 8 state -> CTC logits at 80 ms",
+        "layer 18/24 state + original log-mel -> subframe projector -> masked dilated boundary head at 10 ms",
+        "tokens + alignment logits + chunk map -> transcript and word timestamps"
+      ],
+      "checks": [
+        "Encoder attention is bidirectional; decoder self-attention is causal.",
+        "Encoder and decoder RoPE occur after per-head Q/K RMSNorm.",
+        "Cross-attention has Q/K RMSNorm and no RoPE.",
+        "Self-attention uses 4 KV heads; cross-attention uses all 8 KV heads.",
+        "Timestamp heads read block outputs before encoder final RMSNorm.",
+        "The output projection is tied to the token embedding.",
+        "Nano and 2B layer counts and encoder widths remain configuration-driven."
+      ],
+      "exit": "Generated calls, buffer plans, and state lifetimes match every declared edge for prefill and decode."
+    },
+    {
+      "id": "G5_strict_conversion",
+      "purpose": "Produce a complete BUMP bundle and sidecars from the official safetensors checkpoint.",
+      "work": [
+        "Map source tensors to stable CKE names without changing storage precision silently.",
+        "Retain tokenizer, alignment tokenizer, prompt slots, special tokens, processor policy, and chunk policy as hashed sidecars.",
+        "Record source spans, source hashes, converter identity, circuit identity, and generated runtime inputs.",
+        "Reject missing, duplicate, unexpected, aliased, wrong-shape, and wrong-dtype source tensors.",
+        "Reject a bundle whose manifest does not account for the source header exactly."
+      ],
+      "exit": "Nano and 2B conversion reports show complete accounting and generated C compiles and links."
+    },
+    {
+      "id": "G6_small_composition_tests",
+      "purpose": "Find layout and arithmetic failures before full-model execution.",
+      "fixtures": [
+        "frontend with silence and nonzero waveform",
+        "subsampling with padded and unpadded lengths",
+        "one encoder block at Nano and 2B widths",
+        "one decoder prefill and one cached decode step with 8Q/4KV self-attention",
+        "one full-head cross-attention step with unequal query and key lengths",
+        "CTC head",
+        "boundary projector and masked dilated boundary head"
+      ],
+      "negative_tests": ["null scratch", "undersized scratch", "overflowed dimensions", "misaligned buffers", "invalid masks", "cache capacity larger than live length"],
+      "exit": "Component outputs match pinned PyTorch checkpoints and compute calls allocate no heap memory after session preparation."
+    },
+    {
+      "id": "G7_nano_xray",
+      "purpose": "Use the 450M checkpoint to establish first-divergence evidence quickly.",
+      "checkpoints": [
+        "waveform after deterministic dither and preemphasis",
+        "power spectrum, log-mel, normalized features, masks",
+        "each subsampling stage and projection",
+        "encoder block 0 after every norm, projection, Q/K norm, RoPE, attention, convolution, SwiGLU, and residual",
+        "encoder layers 8 and 18 plus final norm",
+        "encoder bridge",
+        "decoder block 0 self-attention, cross-attention, SwiGLU, residuals",
+        "forced-history logits at every generated step",
+        "CTC logits and boundary logits"
+      ],
+      "exit": "No unexplained first divergence remains on the pinned short fixtures."
+    },
+    {
+      "id": "G8_nano_e2e",
+      "purpose": "Prove a complete native trajectory before spending time on the 2B checkpoint.",
+      "cases": ["English speech", "silence", "short clip with explicit language", "automatic language on >=4 seconds", "verbatim mode", "clean mode", "80 ms timestamps", "10 ms timestamps"],
+      "evidence": ["forced-history numerical report", "free-running token trajectory", "actual CKE transcript", "runtime and loaded-library hashes", "finite checks and peak RSS"],
+      "exit": "Nano produces the pinned transcripts and timestamp outputs within declared exactness or tolerance."
+    },
+    {
+      "id": "G9_2b_e2e",
+      "purpose": "Promote the acceptance target after Nano proves the composition.",
+      "work": [
+        "Convert the pinned 2B checkpoint.",
+        "Repeat first-block, retained-layer, decoder, logits, and alignment X-Ray checks.",
+        "Run forced-history and free-running short trajectories twice.",
+        "Verify actual loaded engine, bundle, tokenizer, and oracle identities."
+      ],
+      "exit": "The 2B model completes deterministic short-audio native CKE transcription and timestamping."
+    },
+    {
+      "id": "G10_capability_matrix",
+      "purpose": "Validate released controls independently.",
+      "cases": [
+        "14 explicit languages using public model fixtures",
+        "automatic language behavior above and below 4 seconds",
+        "verbatim versus clean transcript modes",
+        "silence and non-speech",
+        "forced alignment with aligned and intentionally unalignable words",
+        "padding and batch-composition invariance"
+      ],
+      "exit": "Each capability is passed, failed, unsupported, skipped for resources, or not tested with evidence."
+    },
+    {
+      "id": "G11_long_audio_and_production",
+      "purpose": "Move from a model demo to the retained transcription workflow.",
+      "work": [
+        "Match the released 35-second maximum and five-second quiet-boundary search policy.",
+        "Verify complete source coverage, chunk reassembly, monotonic word times, and no dropped or duplicated boundary speech.",
+        "Run two five-minute trajectories and the retained 42-minute recording.",
+        "Measure frontend, encoder, decoder, alignment, scheduling, memory, and real-time factor separately.",
+        "Test session reset, repeatability, and concurrent-session isolation.",
+        "Expose the model through the shared CKE audio front door only after these gates pass."
+      ],
+      "exit": "The 2B model has reproducible production-length evidence and an honest supported envelope."
+    }
+  ],
+  "pull_request_boundaries": [
+    {"pr": 1, "scope": "Pinned intake, tensor/operation inventory, strict header validator, bring-up plan, and HTML status page."},
+    {"pr": 2, "scope": "Provider numerical variants and small component oracles; no full-model claim."},
+    {"pr": 3, "scope": "Four circuits, strict safetensors-to-BUMP conversion, lowering, generated C compile/link, and allocation contracts."},
+    {"pr": 4, "scope": "Nano X-Ray, forced-history parity, free-running E2E, and structured evidence."},
+    {"pr": 5, "scope": "2B X-Ray/E2E plus 80 ms and 10 ms timestamp certification."},
+    {"pr": 6, "scope": "Language/mode matrix, long audio, shared CLI, performance evidence, and final support documentation."}
+  ]
+}

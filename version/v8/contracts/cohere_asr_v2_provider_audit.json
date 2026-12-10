@@ -1,0 +1,187 @@
+{
+  "schema": "cke.cohere_asr_v2.provider_audit.v1",
+  "status": "native_provider_composition_verified_promotion_gaps_open",
+  "scope": "Initial static provider-contract audit plus retained implementation evidence for pinned Cohere Transcribe 2 and Transcribe 2 Nano. A matching symbol is not numerical certification.",
+  "implementation_followup": {
+    "verified_paths": [
+      "processor-configured deterministic dither, preemphasis, STFT, FP32 Slaney mel, log and normalization",
+      "three-stage BF16 Conv2D subsampler",
+      "Nano and 2B encoder, bridge, cached decoder and tied logits",
+      "CTC timestamp projection and masked 10 ms boundary composition",
+      "bounded 35-second quiet-boundary chunking over retained five-minute and 42-minute audio"
+    ],
+    "numerical_evidence": {
+      "short_audio": "Nano and 2B token trajectories and transcripts exact on the pinned LibriSpeech fixture; Nano word timestamps exact",
+      "multilingual_nano": "28/28 token, transcript and word sequences exact; 26/28 strict cases because German timestamps differ by 10 ms",
+      "multilingual_2b": "20/28 strict cases, 24/28 token trajectories exact and 27/28 word sequences exact",
+      "first_material_2b_divergence": "encoder layer 0 attention output after bit-identical frontend and subsampler"
+    },
+    "allocation_boundary": "Selected CKE providers take caller-owned tensor workspace and add no explicit per-call heap allocation. oneDNN primitive and memory-object creation remains an external-library allocation risk and is not certified allocation-free.",
+    "execution_boundary": "Evidence is from Python orchestration over native providers. Generated-C model-host lowering remains incomplete."
+  },
+  "reference": {
+    "transformers_revision": "77033c98d2634dbf7dc48e982c780e12e42f8fd7",
+    "modeling_sha256": "220a344c940f7adc8ee9195f7728d3c310fb084f7f24d41b88b8000e09193865",
+    "attention_reference": "BF16 Q/K/V matmul, FP32 softmax, cast probabilities to query dtype, then BF16 probability/value matmul",
+    "rmsnorm_reference": "cast input to FP32, pow(2).mean, rsqrt, cast normalized values to input dtype, then multiply by weight",
+    "qk_order": "projection, per-head RMSNorm, RoPE, attention scaling",
+    "encoder_block_order": "0.5*macaron FFN residual, bidirectional attention residual, convolution residual, 0.5*macaron FFN residual",
+    "decoder_block_order": "causal GQA residual, full-head cross-attention residual, SwiGLU FFN residual"
+  },
+  "classification": {
+    "verified_reuse": "The declared provider contract matches the pinned operation and already has relevant numerical evidence; model-shape X-Ray remains required.",
+    "needs_model_oracle": "A plausible provider exists, but dtype, shape, reduction, masking, layout, or cast-boundary evidence is insufficient for this model.",
+    "new_contract": "No existing provider exposes the pinned operation contract.",
+    "host_orchestration": "This belongs outside generated production compute kernels for the initial bring-up."
+  },
+  "memory_policy": {
+    "production_compute": "No malloc, calloc, realloc, aligned allocation, free, alloca, unbounded VLA, or mutable global scratch in a new selected provider or reachable CKE helper.",
+    "workspace": "Temporary tensor memory is planner-declared, caller-owned scratch with checked byte formulas, alignment, capacity, lifetime, and worker ownership.",
+    "external_libraries": "Caller-owned tensor scratch does not prove an external library is allocation-free. Record loaded libraries and measure repeated calls after preparation.",
+    "persistent_state": "Prepared library objects, cross-attention K/V, self-attention K/V, and reusable tables belong to model/session initialization or explicit session state."
+  },
+  "operations": [
+    {
+      "id": "frontend.preemphasis",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["audio_preemphasis_f32.json"],
+      "reason": "The FP32 previous-sample contract is structurally suitable; exact boundary handling must match the pinned 0.97 preemphasis reference."
+    },
+    {
+      "id": "frontend.length_seeded_dither",
+      "classification": "new_contract",
+      "candidate_maps": [],
+      "reason": "Existing noise kernels do not declare the released deterministic audio-length seed and random-number contract."
+    },
+    {
+      "id": "frontend.stft_power_mel_log_normalize",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["audio_stft_power_centered_model_window_f32.json", "audio_log_mel_time_major_model_filter_f32.json", "audio_feature_normalize_per_feature_f32.json"],
+      "reason": "The stages exist, but window centering, mel table, log epsilon, padding mask, and normalization statistics must match the pinned feature extractor."
+    },
+    {
+      "id": "encoder.three_stage_conv2d_subsampling",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["audio_conv2d_whc_grouped_f32.json", "audio_fastconformer_subsampling_f32.json"],
+      "reason": "Reusable FP32 composition exists. The released model stores BF16 weights/activations and masks after every convolution, so cast and mask boundaries require X-Ray evidence."
+    },
+    {
+      "id": "shared.linear_bf16",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage.json"],
+      "reason": "The workspace ABI avoids CKE tensor heap allocation and matches BF16 storage, but creates external-library objects per invocation. Shape/thread exactness and repeated-call allocation behavior must be measured."
+    },
+    {
+      "id": "shared.rmsnorm",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["rmsnorm_forward_pytorch_bf16_storage.json"],
+      "reason": "The cast order matches the pinned reference. New row widths 768, 1024, 1280, 96, 128, and 160 require model-shape evidence because the reduction cascade is width-sensitive."
+    },
+    {
+      "id": "shared.per_head_qk_rmsnorm",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["qk_norm_forward_pytorch_bf16_storage.json"],
+      "reason": "Self-attention can reuse the joint ABI after shape validation. Cross-attention has unequal query and key sequence lengths and therefore needs independent row-normalization calls or an extended ABI."
+    },
+    {
+      "id": "shared.silu_swiglu",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["swiglu_forward_pytorch_bf16_storage.json"],
+      "reason": "The provider declares PyTorch BF16 SiLU and product storage but requires AVX-512/SLEEF and has not been certified at Transcribe 2 widths."
+    },
+    {
+      "id": "shared.residual_add",
+      "classification": "verified_reuse",
+      "candidate_maps": ["ck_residual_add_token_major_bf16_storage.json"],
+      "reason": "The BF16-input, FP32-add, BF16-output contract matches ordinary residual branches. Macaron branches additionally need an ordered 0.5 scale before addition."
+    },
+    {
+      "id": "shared.rope_split_half",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["rope_split_tables_bf16_checked.json"],
+      "reason": "The split-half rotation layout matches, but cosine/sine construction and the two independently rounded products plus add must be compared at head dimensions 96, 128, and 160."
+    },
+    {
+      "id": "encoder.bidirectional_attention",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace.json"],
+      "rejected_maps": [
+        {"map": "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage.json", "reason": "It is constrained to head dimension 72; Transcribe 2 requires 96 or 160."},
+        {"map": "attention_forward_full_head_major_gqa_sdpa_bf16_storage.json", "reason": "Its implementation allocates the transposed-V buffer inside each call and assumes equal query/source lengths."}
+      ],
+      "reason": "The new caller-workspace provider supports both required head dimensions and independent extents, but its BF16 probability/FP32 accumulation schedule still needs pinned model X-Ray evidence."
+    },
+    {
+      "id": "encoder.macaron_half_residual",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["audio_scaled_residual_add_f32.json", "scale_scalar_f32_bf16_checked.json", "ck_residual_add_token_major_bf16_storage.json"],
+      "reason": "The operation is composable, but the exact ordering and BF16 storage point for residual + 0.5*FFN must be frozen by an intermediate oracle."
+    },
+    {
+      "id": "encoder.convolution_module",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["audio_glu_split_channel_major_f32.json", "audio_conv1d_depthwise_channel_major_f32_checked.json", "audio_batch_norm_inference_channel_major_f32.json"],
+      "reason": "GLU, depthwise Conv1D, inference BatchNorm, SiLU, and pointwise projections exist. Current audio providers are FP32 and must not be presented as BF16 PyTorch parity without component X-Ray comparisons."
+    },
+    {
+      "id": "decoder.causal_gqa_prefill",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract.json"],
+      "reason": "The 8-query/4-KV-head cache structure fits. Provider reduction selection, mask convention, RoPE-before-cache order, and head dimension 128 require forced-history evidence."
+    },
+    {
+      "id": "decoder.causal_gqa_decode",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract.json"],
+      "reason": "The cache ABI fits structurally. Validate cache capacity greater than live length, multi-KV-head strides, reset/reuse, and forced-history logits."
+    },
+    {
+      "id": "decoder.cross_attention",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace.json"],
+      "reason": "The new ABI supports target length distinct from encoder source length. Circuit lowering must still prepare immutable per-layer K/V session caches and model X-Ray must certify its arithmetic."
+    },
+    {
+      "id": "decoder.tied_embedding_lm_head",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["embedding_forward_bf16_fp32.json", "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage.json"],
+      "reason": "Import must preserve a single shared tensor identity while lowering exposes embedding lookup and transposed output projection consumers."
+    },
+    {
+      "id": "alignment.word_timestamp_ctc_projection",
+      "classification": "needs_model_oracle",
+      "candidate_maps": ["audio_conv1d_checked_channel_major_f32.json"],
+      "reason": "A kernel-size-1 projection is available, but it reads the pre-final-norm output of encoder layer 8 and requires BF16 projection/logit evidence."
+    },
+    {
+      "id": "alignment.word_boundary_projector_and_dilated_stack",
+      "classification": "new_contract",
+      "candidate_maps": ["audio_conv1d_dilated_checked_channel_major_f32.json"],
+      "reason": "Dilated Conv1D exists, but masked single-group normalization over channel and time, encoder/subframe expansion, mel projection, mask propagation, and BF16 cast boundaries are not declared as one valid composition."
+    },
+    {
+      "id": "alignment.dynamic_programming",
+      "classification": "host_orchestration",
+      "candidate_maps": [],
+      "reason": "CTC/log-sigmoid alignment and word-boundary decoding should remain pinned host orchestration until native logits are certified."
+    },
+    {
+      "id": "long_audio.quiet_boundary_chunking",
+      "classification": "host_orchestration",
+      "candidate_maps": [],
+      "reason": "Reuse the bounded long-audio runner only after short native parity; certify the released 35-second maximum and 5-second quiet-boundary search independently."
+    }
+  ],
+  "blocking_gaps_before_native_e2e": [
+    "No blockers remain for the retained Python-hosted native-provider E2E path."
+  ],
+  "blocking_gaps_before_generated_host_promotion": [
+    "Declarative activation buffers, state lifetimes and generated calls for encoder, decoder and alignment.",
+    "Prepared oneDNN execution objects or measured repeated-call allocation behavior through the selected call chain.",
+    "Automatic-language, silence/non-speech, reset/reuse and concurrent-session certification.",
+    "Resolution or explicitly bounded acceptance of the retained 2B attention/timestamp mismatches."
+  ],
+  "non_blocking_for_transcript_first_milestone": [
+    "Performance optimization and quantization."
+  ]
+}

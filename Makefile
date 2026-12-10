@@ -1408,6 +1408,13 @@ test-audio: $(LIB_AUDIO) $(LIB_ATTENTION) $(LIB_GELU)
 	$(MAKE) --no-print-directory test-audio-v8-contracts
 
 test-audio-v8-contracts:
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_intake.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_conversion.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_frontend.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_subsampling.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_encoder_block.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_decoder.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_audio_transcription_quality_harness.py
 	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_audio_contract -v
 	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_audio_encoder_contract -v
 	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_cohere_transcribe_model_contract -v
@@ -1609,6 +1616,28 @@ test-cohere-transcribe-generated-long-audio-auto:
 			--timeout "$${CK_COHERE_GENERATED_LONG_TIMEOUT:-7200}" \
 			$$profile_arg \
 			--output "$$output_dir/certification.json"; \
+	fi
+
+.PHONY: test-cohere-asr-v2-generated-e2e-auto
+test-cohere-asr-v2-generated-e2e-auto:
+	@if [ -z "$$CK_COHERE_ASR_V2_RUNTIME" ] || \
+	    [ -z "$$CK_COHERE_ASR_V2_AUDIO" ] || \
+	    [ -z "$$CK_COHERE_ASR_V2_FIXTURE" ] || \
+	    [ -z "$$CK_COHERE_ASR_V2_FRONTEND_FIXTURE" ] || \
+	    [ -z "$$CK_COHERE_ASR_V2_TOKENIZER" ]; then \
+		echo "SKIP: set CK_COHERE_ASR_V2_RUNTIME, CK_COHERE_ASR_V2_AUDIO, CK_COHERE_ASR_V2_FIXTURE, CK_COHERE_ASR_V2_FRONTEND_FIXTURE, and CK_COHERE_ASR_V2_TOKENIZER"; \
+	else \
+		output="$${CK_COHERE_ASR_V2_E2E_REPORT:-build/cohere-asr-v2-generated-e2e.json}"; \
+		mkdir -p "$$(dirname "$$output")"; \
+		$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/run_cohere_asr_v2_generated_e2e_v8.py \
+			--runtime-dir "$$CK_COHERE_ASR_V2_RUNTIME" \
+			--weights "$$CK_COHERE_ASR_V2_RUNTIME/weights.bump" \
+			--manifest-map "$$CK_COHERE_ASR_V2_RUNTIME/weights_manifest.map" \
+			--wav "$$CK_COHERE_ASR_V2_AUDIO" \
+			--fixture "$$CK_COHERE_ASR_V2_FIXTURE" \
+			--frontend-fixture "$$CK_COHERE_ASR_V2_FRONTEND_FIXTURE" \
+			--tokenizer "$$CK_COHERE_ASR_V2_TOKENIZER" \
+			--output "$$output"; \
 	fi
 
 # Policy:
@@ -5294,6 +5323,7 @@ clean:
 # Source files for CK parity library
 PARITY_SRCS := src/ck_parity_api.c \
                src/ckernel_strict.c \
+               src/cpu_features.c \
                src/ck_threadpool.c \
                src/kernels/dequant_kernels.c \
                src/kernels/gemm_kernels_q4k_q8k.c \
@@ -5310,6 +5340,11 @@ PARITY_SRCS := src/ck_parity_api.c \
                src/kernels/gemm_kernels_q8_0.c \
                src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
                src/kernels/gemm_kernels_bf16.c \
+               src/kernels/audio_kernels.c \
+               src/kernels/qk_norm_kernels.c \
+               src/kernels/layernorm_kernels.c \
+               src/kernels/gemm_kernels.c \
+               src/kernels/gemm_microkernel.c \
                src/kernels/gemm_batch_int8.c \
                src/kernels/quantize_row_q8_k_sse.c \
                src/kernels/quantize_row_q8_k_avx.c \

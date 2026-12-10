@@ -1,0 +1,109 @@
+{
+  "evidence": {
+    "nano_42m_cke": {
+      "bytes": 2175491,
+      "sha256": "138a41f3f000ac455a2a9e2869197a2920332a5b4bd53f107f43f18fd2572411"
+    },
+    "nano_42m_official": {
+      "bytes": 227876,
+      "sha256": "e4b2af325621a2f739cba8d9296a73e4f0c22e64a6cadf43640ab210eb9d5711"
+    },
+    "nano_5m_cke": {
+      "bytes": 718057,
+      "sha256": "cac383360a01ac06711ec56f7fe297f4822c9364c4c5eb574928324aaecd1746"
+    },
+    "nano_5m_official": {
+      "bytes": 24478,
+      "sha256": "1d023e87f80779a8f8e2eb1dbc44ea2d404d7f5c303d19cfa0385ba649ccd551"
+    },
+    "parakeet_42m": {
+      "bytes": 40805,
+      "sha256": "42b10043d2c173e95afcb7b709cf9d3a36fa9faad08ae82608f7510147808072"
+    },
+    "two_b_5m_cke": {
+      "bytes": 704252,
+      "sha256": "79b436a2ca44e465f1949e555956df40b390161840b349653b672e8c542cd29c"
+    },
+    "two_b_5m_official": {
+      "bytes": 23447,
+      "sha256": "26746d7234e8e4161c5bb2ef95e534b2a15058081a8967b349344629fed61edc"
+    }
+  },
+  "historical_parakeet_42min": {
+    "audio_seconds": 2542.0,
+    "cohere_nano_speedup": 6.327252474018966,
+    "qualification": "same host and audio hash; historical CKE revision and different model/window policy",
+    "rtf": 0.34694950786782064,
+    "seconds": 881.945649,
+    "source_revision": "87b49720d923f56abd6607c0ad834c837a373cac"
+  },
+  "method": {
+    "cke_chunk_scheduling": "sequential",
+    "cke_timing": "waveform load through transcript and word alignment; model mapping included but page-cache warm",
+    "host": "cke-amd-zen5-01",
+    "official_chunk_scheduling": "processor batch",
+    "official_timing": "warm preprocessing plus generate plus alignment wrapper; model load excluded",
+    "threads": 16,
+    "warning": "Scheduling differs; ratios characterize current end-to-end implementations, not isolated kernel throughput."
+  },
+  "nano_42min": {
+    "agreement": {
+      "cke_transcript_sha256": "caf56f59d4b0153b8f8340a568bbcfa8f12a4e318a5d82c21dedbcc29c5c34f4",
+      "cke_words": 7430,
+      "exact_text": false,
+      "kind": "agreement_with_official_output_not_ground_truth_wer",
+      "normalized_words_exact": false,
+      "official_transcript_sha256": "585fa6f9bbab1f4fa2756f8b8a6eb44a3363d79b58f3fc8185fa1f1b83112fd8",
+      "official_words": 7428,
+      "word_edit_distance": 9,
+      "word_edit_rate": 0.0012116316639741518
+    },
+    "audio_seconds": 2542.0,
+    "cke_over_official": 3.1130917234639854,
+    "cke_rtf": 0.05483414946573865,
+    "cke_seconds": 139.38840794190764,
+    "official_rtf": 0.017614048777439762,
+    "official_seconds": 44.77491199225187
+  },
+  "nano_5min": {
+    "agreement": {
+      "cke_transcript_sha256": "3588e2e8535932f2b6348b4c65c7565a69675910e17f280b0f1221b7e78aeda9",
+      "cke_words": 717,
+      "exact_text": false,
+      "kind": "agreement_with_official_output_not_ground_truth_wer",
+      "normalized_words_exact": true,
+      "official_transcript_sha256": "6ddd0cc04ca9546a883618a36149b0ca4871c425d9de7d7cd2dd79eefc9e71e8",
+      "official_words": 717,
+      "word_edit_distance": 0,
+      "word_edit_rate": 0.0
+    },
+    "audio_seconds": 300.0,
+    "cke_over_official": 4.280088074990405,
+    "cke_rtf": 0.06672231900660942,
+    "cke_seconds": 20.016695701982826,
+    "official_rtf": 0.015589006075945993,
+    "official_seconds": 4.676701822783798
+  },
+  "privacy": "transcripts omitted; only hashes and normalized agreement counts are published",
+  "schema": "cke.cohere_asr_v2.performance_comparison.v1",
+  "status": "pass",
+  "two_b_5min": {
+    "agreement": {
+      "cke_transcript_sha256": "6eb6d191ad765a767fb62a821d065958cb8bbf388f0797f56ee8cc59afc571cd",
+      "cke_words": 716,
+      "exact_text": false,
+      "kind": "agreement_with_official_output_not_ground_truth_wer",
+      "normalized_words_exact": false,
+      "official_transcript_sha256": "8a3604e92665efca839e142e2d643777ae4d212d2c3d6276521ec6ea3aaf7dad",
+      "official_words": 716,
+      "word_edit_distance": 1,
+      "word_edit_rate": 0.0013966480446927375
+    },
+    "audio_seconds": 300.0,
+    "cke_over_official": 3.6367893878171613,
+    "cke_rtf": 0.1396798238530755,
+    "cke_seconds": 41.90394715592265,
+    "official_rtf": 0.038407454751431945,
+    "official_seconds": 11.522236425429583
+  }
+}

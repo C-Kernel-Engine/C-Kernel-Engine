@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 716,
+      "total": 729,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -26,6 +26,8 @@
         "assistant_layer_scale": 1,
         "attention": 40,
         "attention_causal_bounded": 1,
+        "attention_cross": 1,
+        "attention_cross_pytorch_eager_bf16_storage": 1,
         "attention_cross_token_major_checked": 4,
         "attention_decode_append_checked": 2,
         "attention_full_token_major_checked": 2,
@@ -41,6 +43,7 @@
         "attn_gate_softplus_mul": 1,
         "audio_adain_instance_norm": 1,
         "audio_adaptive_layer_norm": 1,
+        "audio_apply_frame_mask": 1,
         "audio_argmax": 1,
         "audio_batch_norm": 1,
         "audio_concat_channels_checked": 1,
@@ -52,10 +55,12 @@
         "audio_conv_transpose1d_dense_checked": 1,
         "audio_conv_transpose1d_dense_crop_right_checked": 1,
         "audio_conv_transpose1d_depthwise_checked": 1,
+        "audio_dither": 1,
         "audio_duration_expand": 2,
         "audio_duration_logits_to_frames": 1,
-        "audio_fastconformer_block": 1,
-        "audio_fastconformer_subsampling": 1,
+        "audio_encoder_finalize": 1,
+        "audio_fastconformer_block": 2,
+        "audio_fastconformer_subsampling": 2,
         "audio_feature_normalize": 1,
         "audio_feature_window": 1,
         "audio_glu": 1,
@@ -65,11 +70,12 @@
         "audio_istft_mag_phase": 1,
         "audio_log_mel": 4,
         "audio_lstm": 3,
+        "audio_masked_group_norm": 1,
         "audio_mel_filters": 1,
         "audio_noise_counter_gaussian": 1,
         "audio_pad_or_truncate": 1,
         "audio_pcm_decode": 1,
-        "audio_preemphasis": 1,
+        "audio_preemphasis": 2,
         "audio_reflect_pad1d_left_checked": 1,
         "audio_relative_attention": 1,
         "audio_relative_position": 1,
@@ -85,6 +91,10 @@
         "audio_stft": 4,
         "audio_stft_mag_phase_checked": 1,
         "audio_stft_tables": 2,
+        "audio_subframe_expand": 1,
+        "audio_torch_cpu_randn": 1,
+        "audio_transformer_decoder_block": 1,
+        "audio_transformer_decoder_finalize": 1,
         "audio_upsample_linear_checked": 1,
         "audio_upsample_nearest_checked": 1,
         "audio_wav_decode": 1,
@@ -13200,6 +13210,511 @@
       "_source_file": "attention_forward_causal_head_major_shared_kv_sliding_gemma4.json"
     },
     {
+      "id": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+      "op": "attention_cross_pytorch_eager_bf16_storage",
+      "variant": "head_major_gqa_pytorch_eager_bf16_storage_onednn_workspace",
+      "physical_contract_version": 1,
+      "operation_interface": "attention.cross.head_major.gqa.pytorch_eager_bf16_storage.workspace.v1",
+      "mode": "prefill_decode_cross_attention",
+      "quant": {
+        "activations": "bf16_values_in_fp32",
+        "weights": "none",
+        "output": "bf16_values_in_fp32"
+      },
+      "dims": [
+        "H",
+        "KV",
+        "Q",
+        "S",
+        "D",
+        "A"
+      ],
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "layout": "head_major_contiguous",
+          "shape": [
+            "H",
+            "Q",
+            "A"
+          ],
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "layout": "head_major_strided",
+          "shape": [
+            "KV",
+            "S",
+            "A"
+          ],
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "layout": "head_major_strided",
+          "shape": [
+            "KV",
+            "S",
+            "A"
+          ],
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "layout": "head_major_contiguous",
+          "shape": [
+            "H",
+            "Q",
+            "A"
+          ],
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "u8",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "size_resolution": "required",
+          "size_bytes": "384 + 4 * S * D + 4 * Q * D + 8 * Q * S",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "Conservative planner bound for aligned BF16 K/V, GEMM input/output, and FP32 score storage."
+        }
+      ],
+      "constraints": {
+        "external_runtime": "onednn_3_12_openmp_and_sleef_expf16_u10",
+        "notes": "H must be divisible by KV; A >= D; the K/V stride must cover S. The C provider performs no explicit heap allocation, but oneDNN primitive construction may allocate internally per call."
+      },
+      "parallelization": {
+        "supported": [
+          "serial_heads_with_onednn_internal_threads"
+        ],
+        "preferred": {
+          "prefill": "serial_heads_with_onednn_internal_threads",
+          "decode": "serial_heads_with_onednn_internal_threads"
+        }
+      },
+      "impl": {
+        "function": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+        "c_declaration": "int attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, void *workspace, size_t workspace_bytes);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/kernels/softmax_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx512_bf16_onednn_3_12_sleef",
+            "requires": [
+              "avx512f",
+              "avx512_bf16"
+            ],
+            "compile_flags": [
+              "-DUSE_ONEDNN"
+            ]
+          }
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "attention_cross_pytorch_eager_bf16_storage_onednn_3_12",
+          "status": "observed",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "openmp",
+              "work_partition": [
+                "serial",
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "internal_threaded"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float*",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float*",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float*",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float*",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:H"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:KV"
+          },
+          {
+            "name": "q_tokens",
+            "source": "dim:Q"
+          },
+          {
+            "name": "kv_tokens",
+            "source": "dim:S"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:D"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:A"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "dim:kv_stride_tokens"
+          },
+          {
+            "name": "workspace",
+            "cast": "void*",
+            "source": "scratch:workspace"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          }
+        ]
+      },
+      "notes": "Selected by Cohere ASR v2 X-Ray and E2E composition. Caller-owned tensor scratch does not establish allocation-free external-library execution. Nano multilingual trajectories are token-exact; 2B retains documented near-boundary and Chinese numerical mismatches.",
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_attention.py"
+        ],
+        "evidence": [
+          "version/v8/reports/cohere_asr_v2_nano_multilingual_bf16_20261210.json",
+          "version/v8/reports/cohere_asr_v2_2b_multilingual_bf16_20261210.json"
+        ]
+      },
+      "name": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+      "_source_file": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace.json"
+    },
+    {
+      "id": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+      "op": "attention_cross",
+      "variant": "full_cross_sdpa_bf16_tiled512_bf16_output_workspace",
+      "physical_contract_version": 1,
+      "operation_interface": "attention.cross.head_major.gqa.bf16_storage.workspace.v1",
+      "mode": "prefill_decode_cross_attention",
+      "quant": {
+        "activations": "bf16_values_in_fp32",
+        "weights": "none",
+        "output": "bf16_values_in_fp32"
+      },
+      "dims": {
+        "H": "query_heads",
+        "KV": "key_value_heads",
+        "Q": "query_tokens",
+        "S": "source_tokens",
+        "D": "head_dim",
+        "A": "aligned_head_dim"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "layout": "head_major_contiguous",
+          "shape": [
+            "H",
+            "Q",
+            "A"
+          ],
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "layout": "head_major_contiguous",
+          "shape": [
+            "KV",
+            "S",
+            "A"
+          ],
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "layout": "head_major_contiguous",
+          "shape": [
+            "KV",
+            "S",
+            "A"
+          ],
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "layout": "head_major_contiguous",
+          "shape": [
+            "H",
+            "Q",
+            "A"
+          ],
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "v_transpose",
+          "dtype": "fp32",
+          "shape": [
+            "D",
+            "S"
+          ],
+          "size_bytes": "4 * D * S",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "consumption": "required"
+        },
+        {
+          "name": "score_probability_tiles",
+          "dtype": "fp32",
+          "shape": [
+            2,
+            512
+          ],
+          "size_bytes": 4096,
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "consumption": "required"
+        }
+      ],
+      "constraints": {
+        "notes": "Q and S are independent, H must be divisible by KV, A must be at least D, and the K/V stride must cover S. This serial provider owns no heap memory."
+      },
+      "parallelization": {
+        "supported": [
+          "serial"
+        ],
+        "preferred": {
+          "prefill": "serial",
+          "decode": "serial"
+        }
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float*",
+            "source": "scratch:q_scratch",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float*",
+            "source": "runtime:cross_k_layer",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float*",
+            "source": "runtime:cross_v_layer",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float*",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "q_tokens",
+            "source": "runtime:seq_len"
+          },
+          {
+            "name": "kv_tokens",
+            "source": "runtime:encoder_seq_len"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "runtime:encoder_cache_capacity"
+          },
+          {
+            "name": "v_transpose",
+            "cast": "float*",
+            "source": "scratch:v_transpose"
+          },
+          {
+            "name": "v_transpose_bytes",
+            "source": "scratch_size:v_transpose"
+          },
+          {
+            "name": "score_probability_tiles",
+            "cast": "float*",
+            "source": "scratch:score_probability_tiles"
+          },
+          {
+            "name": "score_probability_tiles_bytes",
+            "source": "scratch_size:score_probability_tiles"
+          }
+        ]
+      },
+      "impl": {
+        "function": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+        "c_declaration": "int attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float *v_transpose, size_t v_transpose_bytes, float *score_probability_tiles, size_t score_probability_tiles_bytes);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "portable_contract_reference",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "attention_cross_bf16_tiled512_probability_bf16_output",
+          "function": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "status": "observed",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "ascending_chunk",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "notes": "Allocation-free CKE tensor path for unequal-length bidirectional/cross attention. Numerical promotion requires pinned Cohere ASR v2 component evidence.",
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_attention.py"
+        ]
+      },
+      "name": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+      "_source_file": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace.json"
+    },
+    {
       "id": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
       "op": "attention",
       "variant": "decode_head_major_gqa_bf16cache_pytorch",
@@ -22714,6 +23229,161 @@
       "_source_file": "audio_adaptive_layer_norm_f32.json"
     },
     {
+      "id": "audio_apply_frame_mask_channel_major_f32",
+      "op": "audio_apply_frame_mask",
+      "operation_interface": "audio.frame_mask.channel_major.fp32.v1",
+      "variant": "copy_valid_zero_invalid",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_apply_frame_mask_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T"
+          ],
+          "layout": "channel_major",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "frame_mask",
+          "dtype": "u8",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T"
+          ],
+          "layout": "channel_major",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "channels",
+        "frames"
+      ],
+      "impl": {
+        "function": "audio_apply_frame_mask_channel_major_f32",
+        "c_declaration": "int audio_apply_frame_mask_channel_major_f32(const float *input, const uint8_t *frame_mask, float *output, int channels, int frames);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_apply_frame_mask_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_apply_frame_mask_channel_major_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "frame_mask",
+            "source": "activation:frame_mask",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:frame_mask"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Input and output may alias. No heap or scratch."
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned Cohere ASR v2 Nano boundary-head X-Ray"
+      },
+      "name": "audio_apply_frame_mask_channel_major_f32",
+      "_source_file": "audio_apply_frame_mask_channel_major_f32.json"
+    },
+    {
       "id": "audio_argmax_first_f32",
       "op": "audio_argmax",
       "operation_interface": "audio.argmax.first_index.fp32.v1",
@@ -28504,6 +29174,188 @@
       "_source_file": "audio_conv_transpose1d_depthwise_channel_major_f32_checked.json"
     },
     {
+      "id": "audio_dither_pytorch_f32",
+      "op": "audio_dither",
+      "operation_interface": "audio.dither.separate_mul_add.fp32.v1",
+      "variant": "pytorch_separately_rounded_scale_then_add_fp32",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_dither_pytorch_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N_frames"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "noise",
+          "dtype": "fp32",
+          "shape": [
+            "N_frames"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N_frames"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "frames",
+        "dither_scale"
+      ],
+      "impl": {
+        "function": "audio_dither_pytorch_f32",
+        "c_declaration": "int audio_dither_pytorch_f32(const float *input, const float *noise, float *output, int frames, float scale);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_dither_pytorch_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_dither_pytorch_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "noise",
+            "source": "activation:noise",
+            "cast": "const float*",
+            "ports": [
+              "input:noise"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "scale",
+            "source": "dim:dither_scale"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N_frames": "frames"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "frames",
+            "rows": 1,
+            "width": "frames",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "noise",
+            "elements": "frames",
+            "rows": 1,
+            "width": "frames",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "frames",
+            "rows": 1,
+            "width": "frames",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Input, noise and output must not alias. Compiler contraction is disabled for this function so FP32 noise*scale rounds before the FP32 add. No heap or scratch."
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned PyTorch Cohere frontend fixture and adversarial one-ULP FMA cases"
+      },
+      "name": "audio_dither_pytorch_f32",
+      "_source_file": "audio_dither_pytorch_f32.json"
+    },
+    {
       "id": "audio_duration_expand_channel_major_f32",
       "op": "audio_duration_expand",
       "operation_interface": "audio.duration_expand.channel_major.valid_extent.fp32.v1",
@@ -29149,6 +30001,250 @@
       "notes": "Caller-owned nonaliasing buffers. Inference only. The checked ABI binds valid tokens independently of logits/duration capacities. The first fixed-utterance circuit declares speed in config; a per-request speed setting requires a separate generic scalar-entry binding. Expanded-frames output is a named runtime valid length, not an allocation.",
       "name": "audio_duration_logits_to_frames_f32",
       "_source_file": "audio_duration_logits_to_frames_f32.json"
+    },
+    {
+      "id": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+      "op": "audio_encoder_finalize",
+      "operation_interface": "audio_encoder_finalize.rmsnorm_projection.pytorch_bf16_storage.v1",
+      "physical_contract_version": 1,
+      "variant": "rmsnorm_then_onednn_3_12_bf16_projection",
+      "selection": {
+        "status": "candidate",
+        "priority": 220,
+        "equivalence_group": "audio_encoder_finalize_pytorch_bf16_storage",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "frames",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "projection_weight",
+          "dtype": "bf16",
+          "shape": [
+            "output_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "frames",
+            "output_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "uint8",
+          "shape": [
+            "workspace_bytes"
+          ],
+          "size_bytes": "audio_encoder_finalize_workspace_bytes",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "workspace_bytes",
+        "frames",
+        "hidden_size",
+        "output_size",
+        "rms_norm_epsilon"
+      ],
+      "constraints": {
+        "external_runtime": "onednn_3_12_openmp",
+        "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22"
+      },
+      "impl": {
+        "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+        "c_declaration": "int audio_encoder_finalize_pytorch_bf16_storage_workspace(const float *input, const void *norm_weight, const void *projection_weight, float *output, void *workspace, size_t workspace_bytes, int frames, int hidden_size, int output_size, float rms_norm_epsilon);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/kernels/rmsnorm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx512_bf16_onednn_3_12",
+            "requires": [
+              "avx512f",
+              "avx512_bf16"
+            ],
+            "compile_flags": [
+              "-DUSE_ONEDNN"
+            ]
+          }
+        ]
+      },
+      "composition": [
+        {
+          "provider_id": "rmsnorm_forward_pytorch_bf16_storage",
+          "role": "encoder_final_norm"
+        },
+        {
+          "provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+          "role": "encoder_bridge"
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_encoder_finalize_pytorch_bf16_storage_onednn_3_12",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "openmp",
+              "work_partition": [
+                "serial",
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "internal_threaded"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "norm_weight",
+            "source": "weight:norm_weight",
+            "ports": [
+              "weight:norm_weight"
+            ]
+          },
+          {
+            "name": "projection_weight",
+            "source": "weight:projection_weight",
+            "ports": [
+              "weight:projection_weight"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "output_size",
+            "source": "dim:output_size"
+          },
+          {
+            "name": "rms_norm_epsilon",
+            "source": "dim:rms_norm_epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_encoder_block.py",
+          "tests/test_v8_kernel_call_abi.py"
+        ],
+        "oracle": "Pinned Nano LibriSpeech complete generated encoder output is bit-exact",
+        "reports": [
+          "version/v8/reports/cohere_asr_v2_nano_generated_encoder_20261210.json"
+        ]
+      },
+      "notes": "Consumes source-native BF16 final-norm and bridge tensors. All tensor scratch is caller-owned and capacity checked. No explicit heap allocation occurs in the compound provider; oneDNN object creation remains outside that claim.",
+      "name": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+      "_source_file": "audio_encoder_finalize_pytorch_bf16_storage_workspace.json"
     },
     {
       "id": "audio_fastconformer_block_f32",
@@ -30123,6 +31219,864 @@
       "_source_file": "audio_fastconformer_block_f32.json"
     },
     {
+      "id": "audio_fastconformer_block_pytorch_bf16_storage_workspace",
+      "op": "audio_fastconformer_block",
+      "operation_interface": "audio_fastconformer_block.cohere_asr_v2_pytorch_bf16_storage.v1",
+      "physical_contract_version": 1,
+      "variant": "pre_rmsnorm_macaron_qk_norm_rope_conv_hybrid_workspace_bf16_storage",
+      "selection": {
+        "status": "candidate",
+        "priority": 230,
+        "equivalence_group": "audio_fastconformer_block_cohere_asr_v2_pytorch_bf16_storage",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "frames",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "ff1_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff1_gate_weight",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff1_gate_bias",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff1_up_weight",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff1_up_bias",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff1_down_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "intermediate_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff1_down_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "attn_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "q_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "k_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "v_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "q_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "k_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "attn_out_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "attn_out_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_pw1_weight",
+          "dtype": "bf16",
+          "shape": [
+            "2*hidden_size",
+            "hidden_size",
+            1
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_pw1_bias",
+          "dtype": "bf16",
+          "shape": [
+            "2*hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_dw_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            1,
+            "conv_kernel_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_dw_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_bn_mean",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_bn_variance",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_bn_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_bn_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_pw2_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size",
+            1
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_pw2_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_gate_weight",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_gate_bias",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_up_weight",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size",
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_up_bias",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_down_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "intermediate_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ff2_down_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "frames",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "may_alias": [
+            "input:input"
+          ]
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "uint8",
+          "shape": [
+            "workspace_bytes"
+          ],
+          "size_bytes": "audio_fastconformer_block_workspace_bytes",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "workspace_bytes",
+        "frames",
+        "hidden_size",
+        "intermediate_size",
+        "heads",
+        "head_dim",
+        "conv_kernel_size",
+        "rms_norm_epsilon",
+        "batch_norm_epsilon"
+      ],
+      "constraints": {
+        "external_runtime": "onednn_3_12_openmp_and_sleef",
+        "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22",
+        "heads_times_head_dim_equals_hidden_size": true,
+        "conv_kernel_size_odd": true
+      },
+      "impl": {
+        "function": "audio_fastconformer_block_pytorch_bf16_storage_workspace",
+        "c_declaration": "int audio_fastconformer_block_pytorch_bf16_storage_workspace(const float *input, const void *ff1_norm_weight, const void *ff1_gate_weight, const void *ff1_gate_bias, const void *ff1_up_weight, const void *ff1_up_bias, const void *ff1_down_weight, const void *ff1_down_bias, const void *attn_norm_weight, const void *q_weight, const void *k_weight, const void *v_weight, const void *q_norm_weight, const void *k_norm_weight, const void *attn_out_weight, const void *attn_out_bias, const void *conv_norm_weight, const void *conv_pw1_weight, const void *conv_pw1_bias, const void *conv_dw_weight, const void *conv_dw_bias, const void *conv_bn_mean, const void *conv_bn_variance, const void *conv_bn_weight, const void *conv_bn_bias, const void *conv_pw2_weight, const void *conv_pw2_bias, const void *ff2_norm_weight, const void *ff2_gate_weight, const void *ff2_gate_bias, const void *ff2_up_weight, const void *ff2_up_bias, const void *ff2_down_weight, const void *ff2_down_bias, float *output, void *workspace, size_t workspace_bytes, int frames, int hidden_size, int intermediate_size, int heads, int head_dim, int conv_kernel_size, float rms_norm_epsilon, float batch_norm_epsilon);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/kernels/attention_kernels.c",
+          "src/kernels/audio_kernels.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/qk_norm_kernels.c",
+          "src/kernels/rope_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "src/kernels/recurrent_gate_kernels.c",
+          "src/kernels/add_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "avx512_bf16_onednn_3_12_sleef",
+            "requires": [
+              "avx512f",
+              "avx512_bf16"
+            ],
+            "compile_flags": [
+              "-DUSE_ONEDNN"
+            ]
+          }
+        ]
+      },
+      "composition": [
+        {
+          "provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+          "role": "linear_projections"
+        },
+        {
+          "provider_id": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+          "role": "bidirectional_attention"
+        },
+        {
+          "provider_id": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace",
+          "role": "convolution_module"
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_fastconformer_block_cohere_asr_v2_pytorch_bf16_storage_onednn_3_12",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "audio_fastconformer_block_pytorch_bf16_storage_workspace",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "openmp",
+              "work_partition": [
+                "serial",
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "internal_threaded"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "ff1_norm_weight",
+            "source": "weight:ff1_norm_weight",
+            "ports": [
+              "weight:ff1_norm_weight"
+            ]
+          },
+          {
+            "name": "ff1_gate_weight",
+            "source": "weight:ff1_gate_weight",
+            "ports": [
+              "weight:ff1_gate_weight"
+            ]
+          },
+          {
+            "name": "ff1_gate_bias",
+            "source": "weight:ff1_gate_bias",
+            "ports": [
+              "weight:ff1_gate_bias"
+            ]
+          },
+          {
+            "name": "ff1_up_weight",
+            "source": "weight:ff1_up_weight",
+            "ports": [
+              "weight:ff1_up_weight"
+            ]
+          },
+          {
+            "name": "ff1_up_bias",
+            "source": "weight:ff1_up_bias",
+            "ports": [
+              "weight:ff1_up_bias"
+            ]
+          },
+          {
+            "name": "ff1_down_weight",
+            "source": "weight:ff1_down_weight",
+            "ports": [
+              "weight:ff1_down_weight"
+            ]
+          },
+          {
+            "name": "ff1_down_bias",
+            "source": "weight:ff1_down_bias",
+            "ports": [
+              "weight:ff1_down_bias"
+            ]
+          },
+          {
+            "name": "attn_norm_weight",
+            "source": "weight:attn_norm_weight",
+            "ports": [
+              "weight:attn_norm_weight"
+            ]
+          },
+          {
+            "name": "q_weight",
+            "source": "weight:q_weight",
+            "ports": [
+              "weight:q_weight"
+            ]
+          },
+          {
+            "name": "k_weight",
+            "source": "weight:k_weight",
+            "ports": [
+              "weight:k_weight"
+            ]
+          },
+          {
+            "name": "v_weight",
+            "source": "weight:v_weight",
+            "ports": [
+              "weight:v_weight"
+            ]
+          },
+          {
+            "name": "q_norm_weight",
+            "source": "weight:q_norm_weight",
+            "ports": [
+              "weight:q_norm_weight"
+            ]
+          },
+          {
+            "name": "k_norm_weight",
+            "source": "weight:k_norm_weight",
+            "ports": [
+              "weight:k_norm_weight"
+            ]
+          },
+          {
+            "name": "attn_out_weight",
+            "source": "weight:attn_out_weight",
+            "ports": [
+              "weight:attn_out_weight"
+            ]
+          },
+          {
+            "name": "attn_out_bias",
+            "source": "weight:attn_out_bias",
+            "ports": [
+              "weight:attn_out_bias"
+            ]
+          },
+          {
+            "name": "conv_norm_weight",
+            "source": "weight:conv_norm_weight",
+            "ports": [
+              "weight:conv_norm_weight"
+            ]
+          },
+          {
+            "name": "conv_pw1_weight",
+            "source": "weight:conv_pw1_weight",
+            "ports": [
+              "weight:conv_pw1_weight"
+            ]
+          },
+          {
+            "name": "conv_pw1_bias",
+            "source": "weight:conv_pw1_bias",
+            "ports": [
+              "weight:conv_pw1_bias"
+            ]
+          },
+          {
+            "name": "conv_dw_weight",
+            "source": "weight:conv_dw_weight",
+            "ports": [
+              "weight:conv_dw_weight"
+            ]
+          },
+          {
+            "name": "conv_dw_bias",
+            "source": "weight:conv_dw_bias",
+            "ports": [
+              "weight:conv_dw_bias"
+            ]
+          },
+          {
+            "name": "conv_bn_mean",
+            "source": "weight:conv_bn_mean",
+            "ports": [
+              "weight:conv_bn_mean"
+            ]
+          },
+          {
+            "name": "conv_bn_variance",
+            "source": "weight:conv_bn_variance",
+            "ports": [
+              "weight:conv_bn_variance"
+            ]
+          },
+          {
+            "name": "conv_bn_weight",
+            "source": "weight:conv_bn_weight",
+            "ports": [
+              "weight:conv_bn_weight"
+            ]
+          },
+          {
+            "name": "conv_bn_bias",
+            "source": "weight:conv_bn_bias",
+            "ports": [
+              "weight:conv_bn_bias"
+            ]
+          },
+          {
+            "name": "conv_pw2_weight",
+            "source": "weight:conv_pw2_weight",
+            "ports": [
+              "weight:conv_pw2_weight"
+            ]
+          },
+          {
+            "name": "conv_pw2_bias",
+            "source": "weight:conv_pw2_bias",
+            "ports": [
+              "weight:conv_pw2_bias"
+            ]
+          },
+          {
+            "name": "ff2_norm_weight",
+            "source": "weight:ff2_norm_weight",
+            "ports": [
+              "weight:ff2_norm_weight"
+            ]
+          },
+          {
+            "name": "ff2_gate_weight",
+            "source": "weight:ff2_gate_weight",
+            "ports": [
+              "weight:ff2_gate_weight"
+            ]
+          },
+          {
+            "name": "ff2_gate_bias",
+            "source": "weight:ff2_gate_bias",
+            "ports": [
+              "weight:ff2_gate_bias"
+            ]
+          },
+          {
+            "name": "ff2_up_weight",
+            "source": "weight:ff2_up_weight",
+            "ports": [
+              "weight:ff2_up_weight"
+            ]
+          },
+          {
+            "name": "ff2_up_bias",
+            "source": "weight:ff2_up_bias",
+            "ports": [
+              "weight:ff2_up_bias"
+            ]
+          },
+          {
+            "name": "ff2_down_weight",
+            "source": "weight:ff2_down_weight",
+            "ports": [
+              "weight:ff2_down_weight"
+            ]
+          },
+          {
+            "name": "ff2_down_bias",
+            "source": "weight:ff2_down_bias",
+            "ports": [
+              "weight:ff2_down_bias"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "intermediate_size",
+            "source": "dim:intermediate_size"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "conv_kernel_size",
+            "source": "dim:conv_kernel_size"
+          },
+          {
+            "name": "rms_norm_epsilon",
+            "source": "dim:rms_norm_epsilon"
+          },
+          {
+            "name": "batch_norm_epsilon",
+            "source": "dim:batch_norm_epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_encoder_block.py",
+          "tests/test_v8_kernel_call_abi.py"
+        ],
+        "oracle": "Pinned Cohere Transcribe 2 Nano LibriSpeech: all 24 blocks, final norm, and bridge bit-exact on Ryzen",
+        "reports": [
+          "version/v8/reports/cohere_asr_v2_nano_generated_encoder_blocks_20261210.json",
+          "version/v8/reports/cohere_asr_v2_nano_generated_encoder_20261210.json"
+        ],
+        "real_shapes": [
+          "Nano: T=93,H=768,I=2304,heads=8,head_dim=96",
+          "2B: H=1280,I=3840,heads=8,head_dim=160"
+        ]
+      },
+      "notes": "Consumes all 33 source tensors in BF16 storage and widens only vector parameters into caller-owned scratch. Convolution uses direct depthwise and caller-workspace im2col paths through the existing BF16 GEMM helper. No explicit heap allocation or new external-library object-creation site occurs in this provider. The selected GEMM helper still constructs oneDNN 3.12 objects per call under a global mutex; external-library allocation freedom is not claimed. Full attention scratch is quadratic in frames and is bounded by the model's 35-second clip contract.",
+      "name": "audio_fastconformer_block_pytorch_bf16_storage_workspace",
+      "_source_file": "audio_fastconformer_block_pytorch_bf16_storage_workspace.json"
+    },
+    {
       "id": "audio_fastconformer_subsampling_f32",
       "op": "audio_fastconformer_subsampling",
       "operation_interface": "audio_fastconformer_subsampling.three_stride2.fp32.v1",
@@ -30570,6 +32524,476 @@
       "_source_file": "audio_fastconformer_subsampling_f32.json"
     },
     {
+      "id": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
+      "op": "audio_fastconformer_subsampling",
+      "operation_interface": "audio_fastconformer_subsampling.three_stride2.pytorch_bf16_storage.v1",
+      "physical_contract_version": 1,
+      "variant": "three_stride2_depthwise_pointwise_silu_hybrid_workspace_bf16_storage",
+      "selection": {
+        "status": "candidate",
+        "priority": 220,
+        "equivalence_group": "audio_fastconformer_subsampling_pytorch_bf16_storage",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "features",
+          "dtype": "fp32",
+          "shape": [
+            "feature_frames",
+            "feature_channels"
+          ],
+          "layout": "time_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "conv0_weight",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels",
+            1,
+            3,
+            3
+          ],
+          "layout": "output_input_height_width_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "conv0_bias",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "depthwise1_weight",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels",
+            1,
+            3,
+            3
+          ],
+          "layout": "output_input_height_width_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "depthwise1_bias",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "pointwise1_weight",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels",
+            "conv_channels",
+            1,
+            1
+          ],
+          "layout": "output_input_height_width_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "pointwise1_bias",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "depthwise2_weight",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels",
+            1,
+            3,
+            3
+          ],
+          "layout": "output_input_height_width_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "depthwise2_bias",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "pointwise2_weight",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels",
+            "conv_channels",
+            1,
+            1
+          ],
+          "layout": "output_input_height_width_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "pointwise2_bias",
+          "dtype": "bf16",
+          "shape": [
+            "conv_channels"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "linear_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "flattened_width"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "linear_bias",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "output_frames",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "uint8",
+          "shape": [
+            "workspace_bytes"
+          ],
+          "size_bytes": "audio_subsampling_workspace_bytes",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "workspace_bytes",
+        "feature_frames",
+        "live_frames",
+        "feature_channels",
+        "conv_channels",
+        "hidden_size",
+        "kernel_size",
+        "stride",
+        "output_capacity_frames"
+      ],
+      "constraints": {
+        "external_runtime": "onednn_3_12_openmp_and_sleef",
+        "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22"
+      },
+      "impl": {
+        "function": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
+        "c_declaration": "int audio_fastconformer_subsampling_pytorch_bf16_storage_workspace(const float *features, const void *conv0_weight, const void *conv0_bias, const void *depthwise1_weight, const void *depthwise1_bias, const void *pointwise1_weight, const void *pointwise1_bias, const void *depthwise2_weight, const void *depthwise2_bias, const void *pointwise2_weight, const void *pointwise2_bias, const void *linear_weight, const void *linear_bias, float *output, void *workspace, size_t workspace_bytes, int feature_frames, int live_frames, int feature_channels, int conv_channels, int hidden_size, int kernel_size, int stride, int output_capacity_frames, int *output_frames);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/kernels/recurrent_gate_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx512_bf16_onednn_3_12_sleef",
+            "requires": [
+              "avx512f",
+              "avx512_bf16"
+            ],
+            "compile_flags": [
+              "-DUSE_ONEDNN"
+            ]
+          }
+        ]
+      },
+      "composition": [
+        {
+          "provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+          "role": "output_projection",
+          "function": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace"
+        },
+        {
+          "provider_id": "recurrent_silu_forward_pytorch_bf16_storage",
+          "role": "activation",
+          "function": "recurrent_silu_forward_pytorch_bf16_storage"
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_fastconformer_subsampling_pytorch_bf16_storage_onednn_3_12",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "openmp",
+              "work_partition": [
+                "serial",
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "internal_threaded"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "features",
+            "source": "activation:features",
+            "cast": "const float*",
+            "ports": [
+              "input:features"
+            ]
+          },
+          {
+            "name": "conv0_weight",
+            "source": "weight:conv0_weight",
+            "ports": [
+              "weight:conv0_weight"
+            ]
+          },
+          {
+            "name": "conv0_bias",
+            "source": "weight:conv0_bias",
+            "ports": [
+              "weight:conv0_bias"
+            ]
+          },
+          {
+            "name": "depthwise1_weight",
+            "source": "weight:depthwise1_weight",
+            "ports": [
+              "weight:depthwise1_weight"
+            ]
+          },
+          {
+            "name": "depthwise1_bias",
+            "source": "weight:depthwise1_bias",
+            "ports": [
+              "weight:depthwise1_bias"
+            ]
+          },
+          {
+            "name": "pointwise1_weight",
+            "source": "weight:pointwise1_weight",
+            "ports": [
+              "weight:pointwise1_weight"
+            ]
+          },
+          {
+            "name": "pointwise1_bias",
+            "source": "weight:pointwise1_bias",
+            "ports": [
+              "weight:pointwise1_bias"
+            ]
+          },
+          {
+            "name": "depthwise2_weight",
+            "source": "weight:depthwise2_weight",
+            "ports": [
+              "weight:depthwise2_weight"
+            ]
+          },
+          {
+            "name": "depthwise2_bias",
+            "source": "weight:depthwise2_bias",
+            "ports": [
+              "weight:depthwise2_bias"
+            ]
+          },
+          {
+            "name": "pointwise2_weight",
+            "source": "weight:pointwise2_weight",
+            "ports": [
+              "weight:pointwise2_weight"
+            ]
+          },
+          {
+            "name": "pointwise2_bias",
+            "source": "weight:pointwise2_bias",
+            "ports": [
+              "weight:pointwise2_bias"
+            ]
+          },
+          {
+            "name": "linear_weight",
+            "source": "weight:linear_weight",
+            "ports": [
+              "weight:linear_weight"
+            ]
+          },
+          {
+            "name": "linear_bias",
+            "source": "weight:linear_bias",
+            "ports": [
+              "weight:linear_bias"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          },
+          {
+            "name": "feature_frames",
+            "source": "dim:feature_frames"
+          },
+          {
+            "name": "live_frames",
+            "source": "dim:live_frames"
+          },
+          {
+            "name": "feature_channels",
+            "source": "dim:feature_channels"
+          },
+          {
+            "name": "conv_channels",
+            "source": "dim:conv_channels"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "stride",
+            "source": "dim:stride"
+          },
+          {
+            "name": "output_capacity_frames",
+            "source": "dim:output_capacity_frames"
+          },
+          {
+            "name": "output_frames",
+            "source": "runtime:audio_subsampling_output_frames",
+            "cast": "int*"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_subsampling.py",
+          "tests/test_v8_kernel_call_abi.py"
+        ],
+        "oracle": "Pinned Cohere Transcribe 2 Nano LibriSpeech subsampler output: 71,424 FP32 values bit-exact on Ryzen",
+        "reports": [
+          "version/v8/reports/cohere_asr_v2_nano_generated_subsampling_20261210.json"
+        ],
+        "real_shapes": [
+          "Nano: T=744,C=128,H=768",
+          "Nano/2B max clip: T=3501,C=128"
+        ]
+      },
+      "notes": "Consumes source-native BF16 matrices and biases. Convolution tensor scratch is caller-owned and bounds checked; depthwise convolution is direct and ungrouped convolution uses im2col plus the existing BF16 GEMM helper. This provider adds no external-library object-creation sites. The selected GEMM helper still constructs oneDNN 3.12 objects per call under a global mutex, so external-library allocation freedom is not claimed.",
+      "name": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
+      "_source_file": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace.json"
+    },
+    {
       "id": "audio_feature_normalize_per_feature_f32",
       "op": "audio_feature_normalize",
       "operation_interface": "audio_feature_normalize.time_major.sample_variance.fp32.v1",
@@ -30694,8 +33118,10 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_audio_encoder.py"
-        ]
+          "unittest/test_audio_encoder.py",
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned Cohere ASR v2 PyTorch frontend; the near-zero-variance silence mismatch is retained explicitly"
       },
       "name": "audio_feature_normalize_per_feature_f32",
       "_source_file": "audio_feature_normalize_per_feature_f32.json"
@@ -33640,6 +36066,205 @@
       "_source_file": "audio_lstm_step_out_of_place_f32.json"
     },
     {
+      "id": "audio_masked_group_norm_channel_major_f32",
+      "op": "audio_masked_group_norm",
+      "operation_interface": "audio.masked_group_norm.channel_major.fp32.v1",
+      "variant": "one_group_population_variance_masked_channel_affine",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_masked_group_norm_pytorch_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T"
+          ],
+          "layout": "channel_major",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "frame_mask",
+          "dtype": "u8",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T"
+          ],
+          "layout": "channel_major",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "channels",
+        "frames",
+        "epsilon"
+      ],
+      "impl": {
+        "function": "audio_masked_group_norm_channel_major_f32",
+        "c_declaration": "int audio_masked_group_norm_channel_major_f32(const float *input, const uint8_t *frame_mask, const float *weight, const float *bias, float *output, int channels, int frames, float epsilon);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_masked_group_norm_pytorch_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_masked_group_norm_channel_major_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "frame_mask",
+            "source": "activation:frame_mask",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:frame_mask"
+            ]
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const float*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "epsilon",
+            "source": "dim:epsilon"
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "One group across channels and valid frames. Input and output must not alias. No heap or scratch."
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned Cohere ASR v2 Nano boundary-head X-Ray"
+      },
+      "name": "audio_masked_group_norm_channel_major_f32",
+      "_source_file": "audio_masked_group_norm_channel_major_f32.json"
+    },
+    {
       "id": "audio_noise_counter_gaussian_f32",
       "op": "audio_noise_counter_gaussian",
       "operation_interface": "audio.noise.counter_gaussian.fp32.v1",
@@ -34121,6 +36746,161 @@
       },
       "name": "audio_preemphasis_f32",
       "_source_file": "audio_preemphasis_f32.json"
+    },
+    {
+      "id": "audio_preemphasis_pytorch_f32",
+      "op": "audio_preemphasis",
+      "operation_interface": "audio_preemphasis.fp32.pytorch_separate_mul_sub.v1",
+      "variant": "first_sample_identity_previous_sample_separate_mul_sub_fp32",
+      "selection": {
+        "status": "candidate",
+        "priority": 110,
+        "equivalence_group": "audio_preemphasis_pytorch_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N_frames"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N_frames"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "frames",
+        "preemphasis_coefficient"
+      ],
+      "impl": {
+        "function": "audio_preemphasis_pytorch_f32",
+        "c_declaration": "int audio_preemphasis_pytorch_f32(const float *input, float *output, int frames, float coefficient);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_preemphasis_pytorch_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_preemphasis_pytorch_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "coefficient",
+            "source": "dim:preemphasis_coefficient"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N_frames": "frames"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "frames",
+            "rows": 1,
+            "width": "frames",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "frames",
+            "rows": 1,
+            "width": "frames",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Input and output must not alias. Compiler contraction is disabled so coefficient*previous rounds before subtraction. No heap or scratch."
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned PyTorch Cohere frontend stage compared bitwise on Ryzen"
+      },
+      "name": "audio_preemphasis_pytorch_f32",
+      "_source_file": "audio_preemphasis_pytorch_f32.json"
     },
     {
       "id": "audio_reflect_pad1d_left_channel_major_f32_checked",
@@ -37758,6 +40538,173 @@
       "_source_file": "audio_stft_precompute_tables_fp64_phase_f32.json"
     },
     {
+      "id": "audio_subframe_expand_add_f32",
+      "op": "audio_subframe_expand",
+      "operation_interface": "audio.subframe_expand_add.fp32.v1",
+      "variant": "token_major_plus_subframe_to_channel_major",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_subframe_expand_add_pytorch_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "token_major",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "C"
+          ],
+          "layout": "token_major",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "subframe_embeddings",
+          "dtype": "fp32",
+          "shape": [
+            "S",
+            "C"
+          ],
+          "layout": "row_major",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "channel_major",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "T"
+          ],
+          "layout": "channel_major",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "channels",
+        "subframes",
+        "output_frames"
+      ],
+      "impl": {
+        "function": "audio_subframe_expand_add_f32",
+        "c_declaration": "int audio_subframe_expand_add_f32(const float *token_major, const float *subframe_embeddings, float *channel_major, int tokens, int channels, int subframes, int output_frames);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_subframe_expand_add_pytorch_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_subframe_expand_add_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "token_major",
+            "source": "activation:token_major",
+            "cast": "const float*",
+            "ports": [
+              "input:token_major"
+            ]
+          },
+          {
+            "name": "subframe_embeddings",
+            "source": "weight:subframe_embeddings",
+            "cast": "const float*",
+            "ports": [
+              "weight:subframe_embeddings"
+            ]
+          },
+          {
+            "name": "channel_major",
+            "source": "output:channel_major",
+            "cast": "float*",
+            "ports": [
+              "output:channel_major"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "subframes",
+            "source": "dim:subframes"
+          },
+          {
+            "name": "output_frames",
+            "source": "dim:output_frames"
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Expanded frames beyond tokens*subframes are zero-filled. No aliasing, heap, or scratch."
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned Cohere ASR v2 Nano boundary projector X-Ray"
+      },
+      "name": "audio_subframe_expand_add_f32",
+      "_source_file": "audio_subframe_expand_add_f32.json"
+    },
+    {
       "id": "audio_text_embedding_channel_major_f32",
       "op": "embedding_lookup_checked",
       "operation_interface": "embedding.checked_channel_major.fp32.v1",
@@ -38212,6 +41159,992 @@
       "notes": "Checked exact token-major lookup. The output and padding remain unchanged on rejection; no hidden allocation or backward support.",
       "name": "audio_text_embedding_token_major_f32",
       "_source_file": "audio_text_embedding_token_major_f32.json"
+    },
+    {
+      "id": "audio_torch_cpu_randn_f32",
+      "op": "audio_torch_cpu_randn",
+      "operation_interface": "audio.random.pytorch_cpu_mt19937_normal.fp32.v1",
+      "variant": "pytorch_cpu_mt19937_avx2_normal_fill16_fp32",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_torch_cpu_randn_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N_frames"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "frames",
+        "dither_seed"
+      ],
+      "impl": {
+        "function": "audio_torch_cpu_randn_f32",
+        "c_declaration": "int audio_torch_cpu_randn_f32(float *output, int frames, uint64_t seed);",
+        "sources": [
+          "src/kernels/audio_kernels.c",
+          "src/kernels/pytorch_avx_mathfun_f32.h"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_torch_cpu_randn_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_torch_cpu_randn_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "seed",
+            "source": "dim:dither_seed"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N_frames": "frames"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "output",
+            "elements": "frames",
+            "rows": 1,
+            "width": "frames",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Requires AVX2 and FMA. frames must be at least 16. Reproduces the pinned PyTorch contiguous FP32 CPU normal_fill path, including the recomputed final 16 values. Fixed 624-word MT19937 state is call-local stack state; no heap or shared mutable state."
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ],
+        "oracle": "Pinned PyTorch Cohere frontend fixture: 118960 FP32 values compared by SHA-256 and direct Ryzen bit comparison"
+      },
+      "name": "audio_torch_cpu_randn_f32",
+      "_source_file": "audio_torch_cpu_randn_f32.json"
+    },
+    {
+      "id": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+      "op": "audio_transformer_decoder_block",
+      "operation_interface": "audio_transformer_decoder_block.prenorm_self_cross_swiglu.pytorch_bf16_storage.v1",
+      "physical_contract_version": 1,
+      "variant": "cohere_asr_v2_onednn_3_12_full_history",
+      "selection": {
+        "status": "candidate",
+        "priority": 230,
+        "equivalence_group": "audio_transformer_decoder_block_pytorch_bf16_storage",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "encoder",
+          "dtype": "fp32",
+          "shape": [
+            "encoder_frames",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "self_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "self_q_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "self_k_weight",
+          "dtype": "bf16",
+          "shape": [
+            "kv_heads*head_dim",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "self_v_weight",
+          "dtype": "bf16",
+          "shape": [
+            "kv_heads*head_dim",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "self_q_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "self_k_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "self_out_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_q_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_k_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_v_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_q_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_k_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "cross_out_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ffn_norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ffn_gate_weight",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ffn_up_weight",
+          "dtype": "bf16",
+          "shape": [
+            "intermediate_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ffn_down_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size",
+            "intermediate_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "may_alias": [
+            "input:input"
+          ]
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "uint8",
+          "shape": [
+            "workspace_bytes"
+          ],
+          "size_bytes": "audio_transformer_decoder_block_workspace_bytes",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "workspace_bytes",
+        "tokens",
+        "encoder_frames",
+        "hidden_size",
+        "intermediate_size",
+        "heads",
+        "kv_heads",
+        "head_dim",
+        "rms_norm_epsilon",
+        "rope_theta",
+        "position_offset"
+      ],
+      "constraints": {
+        "external_runtime": "onednn_3_12_openmp",
+        "history_policy": "full_causal_history_recomputation",
+        "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22"
+      },
+      "impl": {
+        "function": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+        "c_declaration": "int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/kernels/attention_kernels.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/qk_norm_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "src/kernels/add_kernels_bf16.c",
+          "src/kernels/rope_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx512_bf16_onednn_3_12",
+            "requires": [
+              "avx512f",
+              "avx512_bf16"
+            ],
+            "compile_flags": [
+              "-DUSE_ONEDNN"
+            ]
+          }
+        ]
+      },
+      "composition": [
+        {
+          "provider_id": "rmsnorm_forward_pytorch_bf16_storage",
+          "role": "pre_norms"
+        },
+        {
+          "provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+          "role": "linear_projections"
+        },
+        {
+          "provider_id": "attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+          "role": "causal_self_attention"
+        },
+        {
+          "provider_id": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+          "role": "encoder_cross_attention"
+        },
+        {
+          "provider_id": "swiglu_forward_pytorch_bf16_storage",
+          "role": "feed_forward_activation"
+        },
+        {
+          "provider_id": "ck_residual_add_token_major_bf16_storage",
+          "role": "residual_storage_boundaries"
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_transformer_decoder_block_cohere_asr_v2_pytorch_bf16_storage_onednn_3_12",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "openmp",
+              "work_partition": [
+                "serial",
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "internal_threaded"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "encoder",
+            "source": "activation:encoder",
+            "cast": "const float*",
+            "ports": [
+              "input:encoder"
+            ]
+          },
+          {
+            "name": "self_norm_weight",
+            "source": "weight:self_norm_weight",
+            "ports": [
+              "weight:self_norm_weight"
+            ]
+          },
+          {
+            "name": "self_q_weight",
+            "source": "weight:self_q_weight",
+            "ports": [
+              "weight:self_q_weight"
+            ]
+          },
+          {
+            "name": "self_k_weight",
+            "source": "weight:self_k_weight",
+            "ports": [
+              "weight:self_k_weight"
+            ]
+          },
+          {
+            "name": "self_v_weight",
+            "source": "weight:self_v_weight",
+            "ports": [
+              "weight:self_v_weight"
+            ]
+          },
+          {
+            "name": "self_q_norm_weight",
+            "source": "weight:self_q_norm_weight",
+            "ports": [
+              "weight:self_q_norm_weight"
+            ]
+          },
+          {
+            "name": "self_k_norm_weight",
+            "source": "weight:self_k_norm_weight",
+            "ports": [
+              "weight:self_k_norm_weight"
+            ]
+          },
+          {
+            "name": "self_out_weight",
+            "source": "weight:self_out_weight",
+            "ports": [
+              "weight:self_out_weight"
+            ]
+          },
+          {
+            "name": "cross_norm_weight",
+            "source": "weight:cross_norm_weight",
+            "ports": [
+              "weight:cross_norm_weight"
+            ]
+          },
+          {
+            "name": "cross_q_weight",
+            "source": "weight:cross_q_weight",
+            "ports": [
+              "weight:cross_q_weight"
+            ]
+          },
+          {
+            "name": "cross_k_weight",
+            "source": "weight:cross_k_weight",
+            "ports": [
+              "weight:cross_k_weight"
+            ]
+          },
+          {
+            "name": "cross_v_weight",
+            "source": "weight:cross_v_weight",
+            "ports": [
+              "weight:cross_v_weight"
+            ]
+          },
+          {
+            "name": "cross_q_norm_weight",
+            "source": "weight:cross_q_norm_weight",
+            "ports": [
+              "weight:cross_q_norm_weight"
+            ]
+          },
+          {
+            "name": "cross_k_norm_weight",
+            "source": "weight:cross_k_norm_weight",
+            "ports": [
+              "weight:cross_k_norm_weight"
+            ]
+          },
+          {
+            "name": "cross_out_weight",
+            "source": "weight:cross_out_weight",
+            "ports": [
+              "weight:cross_out_weight"
+            ]
+          },
+          {
+            "name": "ffn_norm_weight",
+            "source": "weight:ffn_norm_weight",
+            "ports": [
+              "weight:ffn_norm_weight"
+            ]
+          },
+          {
+            "name": "ffn_gate_weight",
+            "source": "weight:ffn_gate_weight",
+            "ports": [
+              "weight:ffn_gate_weight"
+            ]
+          },
+          {
+            "name": "ffn_up_weight",
+            "source": "weight:ffn_up_weight",
+            "ports": [
+              "weight:ffn_up_weight"
+            ]
+          },
+          {
+            "name": "ffn_down_weight",
+            "source": "weight:ffn_down_weight",
+            "ports": [
+              "weight:ffn_down_weight"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "encoder_frames",
+            "source": "dim:encoder_frames"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "intermediate_size",
+            "source": "dim:intermediate_size"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "kv_heads",
+            "source": "dim:kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "rms_norm_epsilon",
+            "source": "dim:rms_norm_epsilon"
+          },
+          {
+            "name": "rope_theta",
+            "source": "dim:rope_theta"
+          },
+          {
+            "name": "position_offset",
+            "source": "dim:position_offset"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_decoder.py",
+          "tests/test_v8_kernel_call_abi.py"
+        ],
+        "oracle": "Pinned Nano LibriSpeech forced history: all four decoder blocks and logits bit-exact"
+      },
+      "notes": "Consumes all 18 block tensors in source-native BF16. Tensor scratch is caller-owned and capacity checked; no explicit heap allocation occurs in this provider or selected tensor helpers. oneDNN object creation remains outside that claim. The initial generated schedule deliberately recomputes bounded causal history; incremental cache optimization is a separate numerically gated provider.",
+      "name": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+      "_source_file": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace.json"
+    },
+    {
+      "id": "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace",
+      "op": "audio_transformer_decoder_finalize",
+      "operation_interface": "audio_transformer_decoder_finalize.rmsnorm_tied_head.pytorch_bf16_storage.v1",
+      "physical_contract_version": 1,
+      "variant": "rmsnorm_then_onednn_3_12_bf16_tied_head",
+      "selection": {
+        "status": "candidate",
+        "priority": 220,
+        "equivalence_group": "audio_transformer_decoder_finalize_pytorch_bf16_storage",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "hidden_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "norm_weight",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_size"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "lm_head_weight",
+          "dtype": "bf16",
+          "shape": [
+            "vocab_size",
+            "hidden_size"
+          ],
+          "layout": "output_input_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "token_major_contiguous_bf16_values",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "uint8",
+          "shape": [
+            "workspace_bytes"
+          ],
+          "size_bytes": "audio_transformer_decoder_finalize_workspace_bytes",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "workspace_bytes",
+        "tokens",
+        "hidden_size",
+        "vocab_size",
+        "rms_norm_epsilon"
+      ],
+      "constraints": {
+        "external_runtime": "onednn_3_12_openmp",
+        "implementation_reuse": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+        "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22"
+      },
+      "impl": {
+        "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+        "c_declaration": "int audio_encoder_finalize_pytorch_bf16_storage_workspace(const float *input, const void *norm_weight, const void *projection_weight, float *output, void *workspace, size_t workspace_bytes, int frames, int hidden_size, int output_size, float rms_norm_epsilon);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/kernels/rmsnorm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "avx512_bf16_onednn_3_12",
+            "requires": [
+              "avx512f",
+              "avx512_bf16"
+            ],
+            "compile_flags": [
+              "-DUSE_ONEDNN"
+            ]
+          }
+        ]
+      },
+      "composition": [
+        {
+          "provider_id": "rmsnorm_forward_pytorch_bf16_storage",
+          "role": "decoder_final_norm"
+        },
+        {
+          "provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+          "role": "tied_lm_head"
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_transformer_decoder_finalize_pytorch_bf16_storage_onednn_3_12",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "openmp",
+              "work_partition": [
+                "serial",
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "internal_threaded"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": true,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "norm_weight",
+            "source": "weight:norm_weight",
+            "ports": [
+              "weight:norm_weight"
+            ]
+          },
+          {
+            "name": "projection_weight",
+            "source": "weight:lm_head_weight",
+            "ports": [
+              "weight:lm_head_weight"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:logits",
+            "cast": "float*",
+            "ports": [
+              "output:logits"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          },
+          {
+            "name": "frames",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "output_size",
+            "source": "dim:vocab_size"
+          },
+          {
+            "name": "rms_norm_epsilon",
+            "source": "dim:rms_norm_epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_decoder.py",
+          "tests/test_v8_kernel_call_abi.py"
+        ],
+        "oracle": "Pinned Nano LibriSpeech forced-history final logits are bit-exact"
+      },
+      "notes": "Declarative decoder-semantic alias of the checked RMSNorm-plus-BF16-projection implementation. All tensor scratch is caller-owned and capacity checked. No explicit heap allocation occurs in the implementation; oneDNN object creation remains outside that claim.",
+      "name": "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace",
+      "_source_file": "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace.json"
     },
     {
       "id": "audio_transpose_channel_to_token_f32",

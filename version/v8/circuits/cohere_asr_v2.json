@@ -1,0 +1,484 @@
+{
+  "version": 2,
+  "name": "cohere_asr_v2",
+  "family": "audio_encoder_decoder",
+  "status": "native_kernel_composition_generated_host_lowering_in_progress",
+  "flags": {
+    "activation": "swiglu_silu",
+    "normalization": "rmsnorm_batchnorm_masked_groupnorm",
+    "feature_layout": "time_major",
+    "encoder_layout": "token_major",
+    "decoder": "causal_gqa_cross_attention",
+    "alignment": "ctc_80ms_boundary_10ms"
+  },
+  "contract": {
+    "source": {
+      "architecture": "CohereAsrV2ForConditionalGeneration",
+      "model_type": "cohere_asr_v2",
+      "reference_revision": "77033c98d2634dbf7dc48e982c780e12e42f8fd7",
+      "storage_dtype": "bf16"
+    },
+    "components": [
+      "cohere_asr_v2_frontend",
+      "cohere_asr_v2_encoder",
+      "cohere_asr_v2_decoder",
+      "cohere_asr_v2_alignment"
+    ],
+    "audio_frontend": {
+      "input_modality": "wav_bytes",
+      "sample_encoding": "pcm_s16_le",
+      "sample_rate": 16000,
+      "preemphasis": 0.97,
+      "dither": 0.00001,
+      "dither_seed": "audio_length",
+      "n_fft": 512,
+      "window_length": 400,
+      "hop_length": 160,
+      "mel_bins": 128,
+      "max_clip_seconds": 35,
+      "quiet_boundary_search_seconds": 5,
+      "output": "normalized_log_mel"
+    },
+    "encoder": {
+      "subsampling": "three_stride2_depthwise_conv2d",
+      "subsampling_factor": 8,
+      "block": "pre_rmsnorm_macaron_fastconformer",
+      "macaron_residual_scale": 0.5,
+      "attention": "bidirectional_full_head_qk_norm_rope",
+      "qk_order": ["projection", "per_head_rmsnorm", "rope", "attention_scale"],
+      "convolution": "pointwise_glu_depthwise_batchnorm_silu_pointwise",
+      "intermediate_taps": {
+        "word_timestamp": "layer_8_before_final_norm",
+        "word_boundary_config_key": "audio_word_boundary_layer"
+      }
+    },
+    "audio_encoder": {
+      "stem": "three_stride2_depthwise_pointwise_conv2d_pytorch_bf16_storage",
+      "blocks": "model_config:num_hidden_layers",
+      "width": "model_config:hidden_size",
+      "heads": "model_config:num_attention_heads",
+      "head_dimension": "model_config:hidden_size/num_attention_heads",
+      "subsampling_factor": 8,
+      "position_encoding": "split_half_rope",
+      "attention": "bidirectional_full_qk_norm",
+      "convolution": "pointwise_glu_depthwise_batchnorm_silu_pointwise",
+      "macaron_feed_forward_scale": 0.5
+    },
+    "decoder": {
+      "width": 1024,
+      "self_attention": "causal_8q_4kv_qk_norm_rope",
+      "self_kv_cache": "session_owned_layer_major_bf16",
+      "cross_attention": "full_8q_8kv_qk_norm_no_rope",
+      "cross_kv_cache": "prepared_once_session_owned_immutable",
+      "cross_query_and_source_extents": "independent",
+      "ffn": "pre_rmsnorm_swiglu",
+      "lm_head": "tied_token_embedding"
+    },
+    "alignment": {
+      "word_timestamp": "encoder_layer_8_ctc_80ms",
+      "word_boundary": "encoder_layer_configured_masked_groupnorm_dilated_conv_10ms",
+      "dynamic_programming": "host_orchestration"
+    },
+    "runtime_invariants": {
+      "production_kernel_heap_allocation": false,
+      "temporary_tensor_memory": "planner_declared_caller_owned_scratch",
+      "persistent_state": "model_or_session_owned",
+      "insufficient_workspace": "explicit_failure",
+      "cross_attention_rope": false,
+      "encoder_taps_before_final_norm": true
+    },
+    "weight_policy": {
+      "ignore": [
+        {"pattern": "encoder.*", "reason": "frontend_component_excludes_encoder_weights", "when": {"config_key": "artifact_scope", "equals": "audio_frontend"}},
+        {"pattern": "transf_decoder.*", "reason": "frontend_component_excludes_decoder_weights", "when": {"config_key": "artifact_scope", "equals": "audio_frontend"}},
+        {"pattern": "aux_ctc.*", "reason": "frontend_component_excludes_alignment_weights", "when": {"config_key": "artifact_scope", "equals": "audio_frontend"}},
+        {"pattern": "preprocessor.*", "reason": "The pinned processor constructs its FP32 Slaney filterbank at runtime", "when": {"config_key": "artifact_scope", "equals": "audio_frontend"}},
+        {"pattern": "preprocessor.*", "reason": "subsampling_component_excludes_runtime_frontend_assets", "when": {"config_key": "artifact_scope", "equals": "audio_subsampling"}},
+        {"pattern": "encoder.layers.*", "reason": "subsampling_component_excludes_encoder_blocks", "when": {"config_key": "artifact_scope", "equals": "audio_subsampling"}},
+        {"pattern": "encoder.final_norm.*", "reason": "subsampling_component_excludes_encoder_final_norm", "when": {"config_key": "artifact_scope", "equals": "audio_subsampling"}},
+        {"pattern": "transf_decoder.*", "reason": "subsampling_component_excludes_decoder", "when": {"config_key": "artifact_scope", "equals": "audio_subsampling"}},
+        {"pattern": "aux_ctc.*", "reason": "subsampling_component_excludes_alignment_heads", "when": {"config_key": "artifact_scope", "equals": "audio_subsampling"}},
+        {"pattern": "preprocessor.*", "reason": "encoder_block_component_excludes_runtime_frontend_assets", "when": {"config_key": "artifact_scope", "equals": "audio_encoder_block"}},
+        {"pattern": "encoder.pre_encode.*", "reason": "encoder_block_component_starts_after_subsampling", "when": {"config_key": "artifact_scope", "equals": "audio_encoder_block"}},
+        {"pattern": "encoder.final_norm.*", "reason": "encoder_block_component_stops_before_final_norm", "when": {"config_key": "artifact_scope", "equals": "audio_encoder_block"}},
+        {"pattern": "transf_decoder.*", "reason": "encoder_block_component_excludes_decoder", "when": {"config_key": "artifact_scope", "equals": "audio_encoder_block"}},
+        {"pattern": "aux_ctc.*", "reason": "encoder_block_component_excludes_alignment_heads", "when": {"config_key": "artifact_scope", "equals": "audio_encoder_block"}},
+        {"pattern": "preprocessor.*", "reason": "encoder_component_excludes_runtime_frontend_assets", "when": {"config_key": "artifact_scope", "equals": "audio_encoder"}},
+        {"pattern": "transf_decoder._decoder.layers.*", "reason": "encoder_component_excludes_decoder_blocks", "when": {"config_key": "artifact_scope", "equals": "audio_encoder"}},
+        {"pattern": "transf_decoder._decoder.embedding.*", "reason": "encoder_component_excludes_decoder_embedding", "when": {"config_key": "artifact_scope", "equals": "audio_encoder"}},
+        {"pattern": "transf_decoder._decoder.final_norm.*", "reason": "encoder_component_excludes_decoder_final_norm", "when": {"config_key": "artifact_scope", "equals": "audio_encoder"}},
+        {"pattern": "aux_ctc.*", "reason": "encoder_component_excludes_alignment_heads", "when": {"config_key": "artifact_scope", "equals": "audio_encoder"}},
+        {"pattern": "preprocessor.*", "reason": "decoder_component_excludes_runtime_frontend_assets", "when": {"config_key": "artifact_scope", "equals": "audio_decoder"}},
+        {"pattern": "encoder.*", "reason": "decoder_component_accepts_precomputed_encoder_bridge", "when": {"config_key": "artifact_scope", "equals": "audio_decoder"}},
+        {"pattern": "transf_decoder._decoder.encoder_bridge.*", "reason": "decoder_component_accepts_precomputed_encoder_bridge", "when": {"config_key": "artifact_scope", "equals": "audio_decoder"}},
+        {"pattern": "aux_ctc.*", "reason": "decoder_component_excludes_alignment_heads", "when": {"config_key": "artifact_scope", "equals": "audio_decoder"}},
+        {"pattern": "preprocessor.*", "reason": "generated_transcription_constructs_frontend_tables_at_runtime", "when": {"config_key": "artifact_scope", "equals": "audio_transcription"}},
+        {"pattern": "aux_ctc.*", "reason": "generated_transcription_scope_excludes_host_orchestrated_alignment_heads", "when": {"config_key": "artifact_scope", "equals": "audio_transcription"}}
+      ]
+    }
+  },
+  "kernels": {
+    "audio_wav_decode": "audio_wav_decode_memory_pcm16_mono_window_f32",
+    "audio_torch_cpu_randn": "audio_torch_cpu_randn_f32",
+    "audio_dither": "audio_dither_pytorch_f32",
+    "audio_preemphasis": "audio_preemphasis_pytorch_f32",
+    "audio_mel_filters": "audio_whisper_mel_filters_slaney_f32",
+    "audio_hann_window": "audio_hann_window_f32",
+    "audio_stft_tables": "audio_stft_precompute_tables_fp64_phase_f32",
+    "audio_stft": "audio_stft_power_centered_window_f32",
+    "audio_log_mel": "audio_log_mel_time_major_f32",
+    "audio_feature_normalize": "audio_feature_normalize_per_feature_f32",
+    "audio_fastconformer_subsampling": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
+    "audio_fastconformer_block": "audio_fastconformer_block_pytorch_bf16_storage_workspace",
+    "audio_encoder_finalize": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+    "embedding": "embedding_forward_bf16_fp32",
+    "audio_transformer_decoder_block": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+    "audio_transformer_decoder_finalize": "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace",
+    "rmsnorm": "rmsnorm_forward_pytorch_bf16_storage",
+    "qk_norm": "qk_norm_forward_pytorch_bf16_storage",
+    "rope_qk": "rope_split_tables_bf16_checked",
+    "full_attention": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+    "causal_attention_prefill": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+    "causal_attention_decode": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+    "linear": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+    "swiglu": "swiglu_forward_pytorch_bf16_storage",
+    "residual_add": "ck_residual_add_token_major_bf16_storage",
+    "conformer_glu": "audio_glu_split_channel_major_f32",
+    "conformer_depthwise_conv": "audio_conv1d_depthwise_channel_major_f32_checked",
+    "conformer_batch_norm": "audio_batch_norm_inference_channel_major_f32",
+    "boundary_dilated_conv": "audio_conv1d_dilated_checked_channel_major_f32",
+    "boundary_masked_group_norm": "audio_masked_group_norm_channel_major_f32",
+    "boundary_subframe_expand": "audio_subframe_expand_add_f32",
+    "boundary_frame_mask": "audio_apply_frame_mask_channel_major_f32"
+  },
+  "activation_buffers": {
+    "audio_samples": {"shape": [{"config": "audio_max_source_frames"}]},
+    "audio_dither_noise": {"shape": [{"config": "audio_max_source_frames"}]},
+    "audio_dithered": {"shape": [{"config": "audio_max_source_frames"}]},
+    "audio_preemphasized": {"shape": [{"config": "audio_max_source_frames"}]},
+    "audio_window": {"shape": [{"config": "audio_window_length"}]},
+    "audio_table_window": {"shape": [{"config": "audio_n_fft"}]},
+    "audio_cos_table": {"shape": [{"config": "audio_power_bins"}, {"config": "audio_n_fft"}]},
+    "audio_sin_table": {"shape": [{"config": "audio_power_bins"}, {"config": "audio_n_fft"}]},
+    "audio_power": {"shape": [{"config": "audio_feature_frames"}, {"config": "audio_power_bins"}]},
+    "audio_mel_filters": {"shape": [{"config": "audio_feature_channels"}, {"config": "audio_power_bins"}]},
+    "audio_features": {"shape": [{"config": "audio_feature_frames"}, {"config": "audio_feature_channels"}]},
+    "audio_features_normalized": {"shape": [{"config": "audio_feature_frames"}, {"config": "audio_feature_channels"}]},
+    "audio_encoder_tokens": {"shape": [{"config": "audio_subsampling_output_frames"}, {"config": "hidden_size"}]},
+    "audio_encoder_output": {"shape": [{"config": "audio_subsampling_output_frames"}, {"config": "audio_encoder_projection_size"}]},
+    "audio_decoder_token_ids": {"shape": [{"config": "audio_decoder_token_capacity"}]},
+    "audio_decoder_encoder": {"shape": [{"config": "audio_subsampling_output_frames"}, {"config": "decoder_hidden_size"}]},
+    "audio_decoder_hidden": {"shape": [{"config": "audio_decoder_token_capacity"}, {"config": "decoder_hidden_size"}]},
+    "audio_decoder_logits": {"shape": [{"config": "audio_decoder_token_capacity"}, {"config": "vocab_size"}]}
+  },
+  "activation_bindings": {
+    "audio_samples": "audio_samples",
+    "audio_dither_noise": "audio_dither_noise",
+    "audio_dithered": "audio_dithered",
+    "audio_preemphasized": "audio_preemphasized",
+    "audio_window": "audio_window",
+    "audio_table_window": "audio_table_window",
+    "audio_cos_table": "audio_cos_table",
+    "audio_sin_table": "audio_sin_table",
+    "audio_power": "audio_power",
+    "audio_mel_filters": "audio_mel_filters",
+    "audio_features": "audio_features",
+    "audio_features_normalized": "audio_features_normalized",
+    "audio_encoder_tokens": "audio_encoder_tokens",
+    "audio_encoder_output": "encoder_memory",
+    "audio_decoder_token_ids": "audio_decoder_token_ids",
+    "audio_decoder_encoder": "audio_decoder_encoder",
+    "audio_decoder_hidden": "audio_decoder_hidden",
+    "audio_decoder_logits": "audio_decoder_logits"
+  },
+  "block_configs": {
+    "frontend": {"artifact_scope": "audio_frontend", "audio_activation_profile": "circuit_declared", "audio_dither_seed": 560000, "audio_log_epsilon": 5.960464477539063e-8, "audio_normalization_epsilon": 1e-5}
+  },
+  "sequence": ["frontend", "encoder", "decoder", "alignment"],
+  "block_types": {
+    "frontend": {
+      "status": "generated_lowering_under_validation",
+      "when": {"config_key": "artifact_scope", "not_equals": "audio_decoder"},
+      "sequence": ["header"],
+      "header": [
+        {"id": "wav_decode", "op": "audio_wav_decode", "params": {"mono_capacity_from_config": "audio_max_source_frames"}},
+        {
+          "id": "dither_noise", "op": "audio_torch_cpu_randn",
+          "params": {"frames_from_config": "audio_max_source_frames", "dither_seed_from_config": "audio_dither_seed"},
+          "graph_slots": {"outputs": {"output": "audio_dither_noise"}}
+        },
+        {
+          "id": "dither", "op": "audio_dither",
+          "params": {"frames_from_config": "audio_max_source_frames", "dither_scale_from_config": "audio_dither"},
+          "graph_slots": {"inputs": {"input": "audio_samples", "noise": "audio_dither_noise"}, "outputs": {"output": "audio_dithered"}}
+        },
+        {
+          "id": "preemphasis", "op": "audio_preemphasis",
+          "params": {"frames_from_config": "audio_max_source_frames", "preemphasis_coefficient_from_config": "audio_preemphasis_coefficient"},
+          "graph_slots": {"inputs": {"input": "audio_dithered"}, "outputs": {"output": "audio_preemphasized"}}
+        },
+        {
+          "id": "hann_window", "op": "audio_hann_window",
+          "params": {"frames_from_config": "audio_window_length", "periodic": 0},
+          "graph_slots": {"outputs": {"window": "audio_window"}}
+        },
+        {
+          "id": "stft_tables", "op": "audio_stft_tables",
+          "params": {"n_fft_from_config": "audio_n_fft"},
+          "graph_slots": {"outputs": {"window": "audio_table_window", "cos_table": "audio_cos_table", "sin_table": "audio_sin_table"}}
+        },
+        {
+          "id": "stft", "op": "audio_stft",
+          "params": {"n_samples_from_config": "audio_max_source_frames", "window_length_from_config": "audio_window_length", "n_fft_from_config": "audio_n_fft", "hop_length_from_config": "audio_hop_length", "reflect_padding": 0, "n_frames_from_config": "audio_feature_frames"},
+          "graph_slots": {"inputs": {"samples": "audio_preemphasized", "window": "audio_window", "cos_table": "audio_cos_table", "sin_table": "audio_sin_table"}, "outputs": {"power": "audio_power"}}
+        },
+        {
+          "id": "mel_filters", "op": "audio_mel_filters",
+          "params": {"sample_rate_from_config": "audio_sample_rate", "n_fft_from_config": "audio_n_fft", "n_mels_from_config": "audio_feature_channels"},
+          "graph_slots": {"outputs": {"mel_filters": "audio_mel_filters"}}
+        },
+        {
+          "id": "log_mel", "op": "audio_log_mel",
+          "params": {"frames_from_config": "audio_feature_frames", "bins_from_config": "audio_power_bins", "channels_from_config": "audio_feature_channels", "log_epsilon_from_config": "audio_log_epsilon"},
+          "graph_slots": {"inputs": {"power": "audio_power", "mel_filters": "audio_mel_filters"}, "outputs": {"log_mel": "audio_features"}}
+        },
+        {
+          "id": "normalize", "op": "audio_feature_normalize",
+          "params": {"channels_from_config": "audio_feature_channels", "frames_from_config": "audio_feature_frames", "normalization_epsilon_from_config": "audio_normalization_epsilon"},
+          "graph_slots": {"inputs": {"input": "audio_features"}, "outputs": {"output": "audio_features_normalized"}}
+        }
+      ],
+      "declared_sequence": ["wav_decode", "dither", "preemphasis", "stft", "log_mel", "normalize"]
+    },
+    "encoder": {
+      "status": "python_hosted_native_provider_path_verified_generated_lowering_in_progress",
+      "when": {"config_key": "artifact_scope", "not_equals": "audio_decoder"},
+      "sequence": ["subsampling", "body", "footer"],
+      "subsampling": [
+        {
+          "id": "fastconformer_subsampling",
+          "op": "audio_fastconformer_subsampling",
+          "params": {
+            "workspace_bytes_from_config": "audio_subsampling_workspace_bytes",
+            "feature_frames_from_config": "audio_feature_frames",
+            "live_frames_from_config": "audio_feature_live_frames",
+            "feature_channels_from_config": "audio_feature_channels",
+            "conv_channels_from_config": "audio_subsampling_conv_channels",
+            "hidden_size_from_config": "hidden_size",
+            "kernel_size_from_config": "audio_subsampling_kernel_size",
+            "stride_from_config": "audio_subsampling_stride",
+            "output_capacity_frames_from_config": "audio_subsampling_output_frames"
+          },
+          "graph_slots": {
+            "inputs": {"features": "audio_features_normalized"},
+            "outputs": {"output": "audio_encoder_tokens"}
+          },
+          "weight_refs": {
+            "conv0_weight": "encoder.pre_encode.conv.0.weight",
+            "conv0_bias": "encoder.pre_encode.conv.0.bias",
+            "depthwise1_weight": "encoder.pre_encode.conv.2.weight",
+            "depthwise1_bias": "encoder.pre_encode.conv.2.bias",
+            "pointwise1_weight": "encoder.pre_encode.conv.3.weight",
+            "pointwise1_bias": "encoder.pre_encode.conv.3.bias",
+            "depthwise2_weight": "encoder.pre_encode.conv.5.weight",
+            "depthwise2_bias": "encoder.pre_encode.conv.5.bias",
+            "pointwise2_weight": "encoder.pre_encode.conv.6.weight",
+            "pointwise2_bias": "encoder.pre_encode.conv.6.bias",
+            "linear_weight": "encoder.pre_encode.out.weight",
+            "linear_bias": "encoder.pre_encode.out.bias"
+          }
+        }
+      ],
+      "body": {
+        "ops": [
+          {
+            "id": "fastconformer_block",
+            "op": "audio_fastconformer_block",
+            "params": {
+              "workspace_bytes_from_config": "audio_fastconformer_block_workspace_bytes",
+              "frames_from_config": "audio_subsampling_output_frames",
+              "hidden_size_from_config": "hidden_size",
+              "intermediate_size_from_config": "intermediate_size",
+              "heads_from_config": "num_heads",
+              "head_dim_from_config": "head_dim",
+              "conv_kernel_size_from_config": "audio_fastconformer_conv_kernel_size",
+              "rms_norm_epsilon_from_config": "rms_norm_eps",
+              "batch_norm_epsilon": 0.00001
+            },
+            "graph_slots": {
+              "inputs": {"input": "audio_encoder_tokens"},
+              "outputs": {"output": "audio_encoder_tokens"}
+            },
+            "weight_refs": {
+              "ff1_norm_weight": "encoder.layers.{L}.norm_feed_forward1.weight",
+              "ff1_gate_weight": "encoder.layers.{L}.feed_forward1.gate_proj.weight",
+              "ff1_gate_bias": "encoder.layers.{L}.feed_forward1.gate_proj.bias",
+              "ff1_up_weight": "encoder.layers.{L}.feed_forward1.up_proj.weight",
+              "ff1_up_bias": "encoder.layers.{L}.feed_forward1.up_proj.bias",
+              "ff1_down_weight": "encoder.layers.{L}.feed_forward1.down_proj.weight",
+              "ff1_down_bias": "encoder.layers.{L}.feed_forward1.down_proj.bias",
+              "attn_norm_weight": "encoder.layers.{L}.norm_self_att.weight",
+              "q_weight": "encoder.layers.{L}.self_attn.linear_q.weight",
+              "k_weight": "encoder.layers.{L}.self_attn.linear_k.weight",
+              "v_weight": "encoder.layers.{L}.self_attn.linear_v.weight",
+              "q_norm_weight": "encoder.layers.{L}.self_attn.q_norm.weight",
+              "k_norm_weight": "encoder.layers.{L}.self_attn.k_norm.weight",
+              "attn_out_weight": "encoder.layers.{L}.self_attn.linear_out.weight",
+              "attn_out_bias": "encoder.layers.{L}.self_attn.linear_out.bias",
+              "conv_norm_weight": "encoder.layers.{L}.norm_conv.weight",
+              "conv_pw1_weight": "encoder.layers.{L}.conv.pointwise_conv1.weight",
+              "conv_pw1_bias": "encoder.layers.{L}.conv.pointwise_conv1.bias",
+              "conv_dw_weight": "encoder.layers.{L}.conv.depthwise_conv.weight",
+              "conv_dw_bias": "encoder.layers.{L}.conv.depthwise_conv.bias",
+              "conv_bn_mean": "encoder.layers.{L}.conv.batch_norm.running_mean",
+              "conv_bn_variance": "encoder.layers.{L}.conv.batch_norm.running_var",
+              "conv_bn_weight": "encoder.layers.{L}.conv.batch_norm.weight",
+              "conv_bn_bias": "encoder.layers.{L}.conv.batch_norm.bias",
+              "conv_pw2_weight": "encoder.layers.{L}.conv.pointwise_conv2.weight",
+              "conv_pw2_bias": "encoder.layers.{L}.conv.pointwise_conv2.bias",
+              "ff2_norm_weight": "encoder.layers.{L}.norm_feed_forward2.weight",
+              "ff2_gate_weight": "encoder.layers.{L}.feed_forward2.gate_proj.weight",
+              "ff2_gate_bias": "encoder.layers.{L}.feed_forward2.gate_proj.bias",
+              "ff2_up_weight": "encoder.layers.{L}.feed_forward2.up_proj.weight",
+              "ff2_up_bias": "encoder.layers.{L}.feed_forward2.up_proj.bias",
+              "ff2_down_weight": "encoder.layers.{L}.feed_forward2.down_proj.weight",
+              "ff2_down_bias": "encoder.layers.{L}.feed_forward2.down_proj.bias"
+            }
+          }
+        ],
+        "declared_sequence": [
+          "subsampling", "ffn1", "bidirectional_attention",
+          "convolution", "ffn2", "final_norm"
+        ]
+      },
+      "footer": [
+        {
+          "id": "encoder_finalize",
+          "op": "audio_encoder_finalize",
+          "when": {"config_key": "artifact_scope", "in": ["audio_encoder", "audio_transcription"]},
+          "params": {
+            "workspace_bytes_from_config": "audio_encoder_finalize_workspace_bytes",
+            "frames_from_config": "audio_subsampling_output_frames",
+            "hidden_size_from_config": "hidden_size",
+            "output_size_from_config": "audio_encoder_projection_size",
+            "rms_norm_epsilon_from_config": "rms_norm_eps"
+          },
+          "graph_slots": {
+            "inputs": {"input": "audio_encoder_tokens"},
+            "outputs": {"output": "audio_encoder_output"}
+          },
+          "weight_refs": {
+            "norm_weight": "encoder.final_norm.weight",
+            "projection_weight": "transf_decoder._decoder.encoder_bridge.weight"
+          }
+        }
+      ]
+    },
+    "decoder": {
+      "status": "compound_provider_bit_exact_generated_lowering_in_progress",
+      "when": {"config_key": "artifact_scope", "in": ["audio_decoder", "audio_transcription"]},
+      "layers_from_config": "decoder_num_layers",
+      "sequence": ["header", "body", "footer"],
+      "header": [
+        {
+          "id": "decoder_embedding",
+          "op": "embedding",
+          "when": {"config_key": "artifact_scope", "in": ["audio_decoder", "audio_transcription"]},
+          "params": {
+            "seq_len_from_config": "audio_decoder_token_capacity",
+            "vocab_size_from_config": "vocab_size",
+            "embed_dim_from_config": "decoder_hidden_size"
+          },
+          "graph_slots": {
+            "inputs": {"tokens": "audio_decoder_token_ids"},
+            "outputs": {"output": "audio_decoder_hidden"}
+          },
+          "weight_refs": {
+            "token_emb": "transf_decoder._decoder.embedding.token_embedding.weight"
+          }
+        }
+      ],
+      "body": {
+        "ops": [
+          {
+            "id": "decoder_block",
+            "op": "audio_transformer_decoder_block",
+            "when": {"config_key": "artifact_scope", "in": ["audio_decoder", "audio_transcription"]},
+            "params": {
+              "workspace_bytes_from_config": "audio_transformer_decoder_block_workspace_bytes",
+              "tokens_from_config": "audio_decoder_token_capacity",
+              "encoder_frames_from_config": "audio_subsampling_output_frames",
+              "hidden_size_from_config": "decoder_hidden_size",
+              "intermediate_size_from_config": "decoder_intermediate_size",
+              "heads_from_config": "decoder_num_heads",
+              "kv_heads_from_config": "decoder_num_kv_heads",
+              "head_dim_from_config": "decoder_head_dim",
+              "rms_norm_epsilon_from_config": "rms_norm_eps",
+              "rope_theta_from_config": "decoder_rope_theta",
+              "position_offset": 0
+            },
+            "graph_slots": {
+              "inputs": {"input": "audio_decoder_hidden", "encoder": "audio_decoder_encoder"},
+              "outputs": {"output": "audio_decoder_hidden"}
+            },
+            "weight_refs": {
+              "self_norm_weight": "transf_decoder._decoder.layers.{L}.self_norm.weight",
+              "self_q_weight": "transf_decoder._decoder.layers.{L}.self_attention.q_proj.weight",
+              "self_k_weight": "transf_decoder._decoder.layers.{L}.self_attention.k_proj.weight",
+              "self_v_weight": "transf_decoder._decoder.layers.{L}.self_attention.v_proj.weight",
+              "self_q_norm_weight": "transf_decoder._decoder.layers.{L}.self_attention.q_norm.weight",
+              "self_k_norm_weight": "transf_decoder._decoder.layers.{L}.self_attention.k_norm.weight",
+              "self_out_weight": "transf_decoder._decoder.layers.{L}.self_attention.o_proj.weight",
+              "cross_norm_weight": "transf_decoder._decoder.layers.{L}.cross_norm.weight",
+              "cross_q_weight": "transf_decoder._decoder.layers.{L}.cross_attention.q_proj.weight",
+              "cross_k_weight": "transf_decoder._decoder.layers.{L}.cross_attention.k_proj.weight",
+              "cross_v_weight": "transf_decoder._decoder.layers.{L}.cross_attention.v_proj.weight",
+              "cross_q_norm_weight": "transf_decoder._decoder.layers.{L}.cross_attention.q_norm.weight",
+              "cross_k_norm_weight": "transf_decoder._decoder.layers.{L}.cross_attention.k_norm.weight",
+              "cross_out_weight": "transf_decoder._decoder.layers.{L}.cross_attention.o_proj.weight",
+              "ffn_norm_weight": "transf_decoder._decoder.layers.{L}.ffn_norm.weight",
+              "ffn_gate_weight": "transf_decoder._decoder.layers.{L}.ffn.gate_proj.weight",
+              "ffn_up_weight": "transf_decoder._decoder.layers.{L}.ffn.up_proj.weight",
+              "ffn_down_weight": "transf_decoder._decoder.layers.{L}.ffn.down_proj.weight"
+            }
+          }
+        ]
+      },
+      "footer": [
+        {
+          "id": "decoder_finalize",
+          "op": "audio_transformer_decoder_finalize",
+          "when": {"config_key": "artifact_scope", "in": ["audio_decoder", "audio_transcription"]},
+          "params": {
+            "workspace_bytes_from_config": "audio_transformer_decoder_finalize_workspace_bytes",
+            "tokens_from_config": "audio_decoder_token_capacity",
+            "hidden_size_from_config": "decoder_hidden_size",
+            "vocab_size_from_config": "vocab_size",
+            "rms_norm_epsilon_from_config": "rms_norm_eps"
+          },
+          "graph_slots": {
+            "inputs": {"input": "audio_decoder_hidden"},
+            "outputs": {"logits": "audio_decoder_logits"}
+          },
+          "weight_refs": {
+            "norm_weight": "transf_decoder._decoder.final_norm.weight",
+            "lm_head_weight": "transf_decoder._decoder.embedding.token_embedding.weight"
+          }
+        }
+      ],
+      "declared_sequence": [
+        "embedding", "causal_self_attention", "cross_attention", "ffn",
+        "final_norm", "tied_lm_head"
+      ]
+    },
+    "alignment": {
+      "status": "native_projection_and_dependency_light_host_dp_verified",
+      "sequence": ["header"],
+      "header": [],
+      "declared_sequence": [
+        "word_timestamp_ctc", "word_boundary_projector",
+        "word_boundary_blocks", "classifier"
+      ]
+    }
+  }
+}

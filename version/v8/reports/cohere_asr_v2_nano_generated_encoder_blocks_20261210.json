@@ -1,0 +1,87 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_encoder_blocks_certification.v1",
+  "status": "pass",
+  "scope": "generated_c_24_block_encoder_seeded_from_pinned_subsampler_output",
+  "checks": {
+    "init_success": true,
+    "all_primary_calls_succeed": true,
+    "all_repeat_calls_succeed": true,
+    "all_24_primary_layers_bit_exact": true,
+    "all_24_repeat_layers_bit_exact": true,
+    "unaligned_workspace_bit_exact": true,
+    "exact_input_output_alias_bit_exact": true,
+    "undersized_workspace_rejected": true,
+    "undersized_output_unchanged": true,
+    "null_workspace_rejected": true
+  },
+  "statuses": {
+    "init": 0,
+    "primary": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "repeat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "unaligned": 0,
+    "in_place": 0,
+    "undersized": -3,
+    "null": -1
+  },
+  "numerical": {
+    "primary_layers": [
+      {"layer": 0, "bit_exact": true, "different_values": 0},
+      {"layer": 1, "bit_exact": true, "different_values": 0},
+      {"layer": 2, "bit_exact": true, "different_values": 0},
+      {"layer": 3, "bit_exact": true, "different_values": 0},
+      {"layer": 4, "bit_exact": true, "different_values": 0},
+      {"layer": 5, "bit_exact": true, "different_values": 0},
+      {"layer": 6, "bit_exact": true, "different_values": 0},
+      {"layer": 7, "bit_exact": true, "different_values": 0},
+      {"layer": 8, "bit_exact": true, "different_values": 0},
+      {"layer": 9, "bit_exact": true, "different_values": 0},
+      {"layer": 10, "bit_exact": true, "different_values": 0},
+      {"layer": 11, "bit_exact": true, "different_values": 0},
+      {"layer": 12, "bit_exact": true, "different_values": 0},
+      {"layer": 13, "bit_exact": true, "different_values": 0},
+      {"layer": 14, "bit_exact": true, "different_values": 0},
+      {"layer": 15, "bit_exact": true, "different_values": 0},
+      {"layer": 16, "bit_exact": true, "different_values": 0},
+      {"layer": 17, "bit_exact": true, "different_values": 0},
+      {"layer": 18, "bit_exact": true, "different_values": 0},
+      {"layer": 19, "bit_exact": true, "different_values": 0},
+      {"layer": 20, "bit_exact": true, "different_values": 0},
+      {"layer": 21, "bit_exact": true, "different_values": 0},
+      {"layer": 22, "bit_exact": true, "different_values": 0},
+      {"layer": 23, "bit_exact": true, "different_values": 0}
+    ],
+    "repeat_all_24_layers_bit_exact": true,
+    "unaligned_workspace": {"bit_exact": true, "different_values": 0},
+    "exact_input_output_alias": {"bit_exact": true, "different_values": 0}
+  },
+  "execution": {
+    "primary_seconds": 1.222326931077987,
+    "repeat_seconds": 0.14392601512372494,
+    "frames": 93,
+    "hidden_size": 768,
+    "layers": 24,
+    "workspace_bytes": 11772992,
+    "timing_classification": "diagnostic_not_final_benchmark"
+  },
+  "identity": {
+    "weights_sha256": "5677e743a903007f68cf7c807720b8e476bd5304e4e686d3c5c13ee4081ca7bf",
+    "manifest_map_sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781",
+    "fixture_sha256": "ca56ac05e5d92feb7feea6868de23c9a5e28fa008961b620b74eea28a451f294",
+    "build_manifest_sha256": "78878b79d89b17c497247c2f83f64cffe566a8cbbb9153d34e23051834857a30",
+    "model_library_sha256": "caa31dbd19734f203d3a8e1de95db906bfaff02e1d35baeef3d3c8f233c16364",
+    "engine_library_sha256": "95935635391135800e800dcf34ad322659c14068a9cd08729362e8d19dfb9f38"
+  },
+  "allocation_claim": {
+    "tensor_scratch": "caller_owned_and_capacity_checked",
+    "production_kernel_explicit_heap_calls": "none_in_compound_provider",
+    "external_library_execution": "oneDNN object creation may allocate and remains outside this claim"
+  },
+  "claim_boundary": {
+    "frontend": "separately_certified",
+    "subsampling": "separately_certified",
+    "encoder_blocks": "certified_pinned_nano_short_fixture_all_24_layers",
+    "encoder_final_norm_and_bridge": "not_generated_by_this_bundle",
+    "decoder": "not_generated_by_this_bundle",
+    "alignment": "not_generated_by_this_bundle"
+  }
+}

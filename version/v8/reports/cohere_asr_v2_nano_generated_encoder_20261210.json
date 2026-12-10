@@ -1,0 +1,90 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_encoder_certification.v1",
+  "status": "pass",
+  "scope": "generated_c_subsampling_24_blocks_final_norm_encoder_bridge",
+  "checks": {
+    "init_success": true,
+    "primary_call_succeeds": true,
+    "repeat_call_succeeds": true,
+    "unaligned_workspace_call_succeeds": true,
+    "output_frame_count_exact": true,
+    "primary_output_bit_exact": true,
+    "repeat_output_bit_exact": true,
+    "unaligned_workspace_output_bit_exact": true,
+    "undersized_workspace_rejected": true,
+    "undersized_output_unchanged": true,
+    "null_workspace_rejected": true
+  },
+  "statuses": {
+    "init": 0,
+    "primary": 0,
+    "repeat": 0,
+    "unaligned": 0,
+    "undersized": -2,
+    "null": -1
+  },
+  "frames": {
+    "primary": 93,
+    "repeat": 93,
+    "unaligned": 93
+  },
+  "numerical": {
+    "primary": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": true,
+      "different_values": 0,
+      "max_abs": 0.0,
+      "rmse": 0.0
+    },
+    "repeat": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": true,
+      "different_values": 0,
+      "max_abs": 0.0,
+      "rmse": 0.0
+    },
+    "unaligned": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": true,
+      "different_values": 0,
+      "max_abs": 0.0,
+      "rmse": 0.0
+    }
+  },
+  "execution": {
+    "primary_seconds": 0.32802021689713,
+    "repeat_seconds": 0.24267632188275456,
+    "unaligned_seconds": 0.15902745304629207,
+    "feature_frames": 744,
+    "live_feature_frames": 743,
+    "encoder_frames": 93,
+    "decoder_width": 1024,
+    "workspace_bytes": 269996352,
+    "timing_classification": "diagnostic_not_final_benchmark"
+  },
+  "identity": {
+    "weights_bytes": 912590015,
+    "weights_sha256": "95e6740fca6b209afef3641d630c8f3b95e5fa252f174c0c5e4bafb492814b41",
+    "manifest_map_bytes": 98351,
+    "manifest_map_sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781",
+    "fixture_bytes": 395700748,
+    "fixture_sha256": "ca56ac05e5d92feb7feea6868de23c9a5e28fa008961b620b74eea28a451f294",
+    "build_manifest_sha256": "6fede720ad7fd17a996c231564e7f15d3d3926060e13290cfd84b67973df418c",
+    "model_library_sha256": "fb15d75e6ba6202e1c3cb68889ff7d34deb9af04c3a99ba0db76e95bc4797f17",
+    "engine_library_sha256": "6b7f70160ff0d0c7c75a485c1dfee8f13b39b388e04ec9756f83c3f77cb553a1"
+  },
+  "allocation_claim": {
+    "tensor_scratch": "caller_owned_and_capacity_checked",
+    "production_kernel_explicit_heap_calls": "none_in_generated_encoder_compound_providers",
+    "external_library_execution": "oneDNN object creation may allocate and remains outside this claim"
+  },
+  "claim_boundary": {
+    "frontend": "separately_certified",
+    "encoder": "certified_pinned_nano_short_fixture_complete_path",
+    "decoder": "not_generated_by_this_bundle",
+    "alignment": "not_generated_by_this_bundle"
+  }
+}

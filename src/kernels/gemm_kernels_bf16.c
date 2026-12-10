@@ -24,6 +24,8 @@
  */
 
 #include <alloca.h>
+#include <limits.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,6 +57,7 @@ static void ck_pytorch_brgemm_fault(const char *message, int M, int N, int K)
 #endif
 
 #include "bf16_utils.h"
+#include "ckernel_audio.h"
 #include "ckernel_engine.h"
 #include "ck_threadpool.h"
 
@@ -1710,6 +1713,1256 @@ void gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
         A, B, bias, C, M, N, K,
         input_bf16, input_bf16_bytes, output_bf16, output_bf16_bytes,
         bias_bf16, bias_bf16_bytes);
+}
+
+
+static size_t ck_audio_conv_align64(size_t value)
+{
+    if (value > SIZE_MAX - 63u) return SIZE_MAX;
+    return (value + 63u) & ~(size_t)63u;
+}
+
+static int ck_audio_conv_workspace_add(size_t *cursor, size_t count,
+                                       size_t width)
+{
+    if (!cursor || (width && count > SIZE_MAX / width) ||
+        *cursor > SIZE_MAX - 63u) return 0;
+    const size_t aligned = ck_audio_conv_align64(*cursor);
+    const size_t bytes = count * width;
+    if (aligned == SIZE_MAX || bytes > SIZE_MAX - aligned) return 0;
+    *cursor = aligned + bytes;
+    return 1;
+}
+
+static int ck_audio_conv_geometry(
+    int input_channels, int output_channels,
+    int input_height, int input_width,
+    int kernel_height, int kernel_width,
+    int stride_height, int stride_width,
+    int padding_height, int padding_width, int groups,
+    int output_height, int output_width)
+{
+    if (input_channels <= 0 || output_channels <= 0 || input_height <= 0 ||
+        input_width <= 0 || kernel_height <= 0 || kernel_width <= 0 ||
+        stride_height <= 0 || stride_width <= 0 || padding_height < 0 ||
+        padding_width < 0 || groups <= 0 || output_height <= 0 ||
+        output_width <= 0 || input_channels % groups != 0 ||
+        output_channels % groups != 0) return 0;
+    const int64_t expected_height =
+        ((int64_t)input_height + 2 * (int64_t)padding_height - kernel_height) /
+            stride_height + 1;
+    const int64_t expected_width =
+        ((int64_t)input_width + 2 * (int64_t)padding_width - kernel_width) /
+            stride_width + 1;
+    return expected_height == output_height && expected_width == output_width;
+}
+
+static size_t ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+    int input_channels, int output_channels,
+    int input_height, int input_width,
+    int kernel_height, int kernel_width,
+    int stride_height, int stride_width,
+    int padding_height, int padding_width, int groups,
+    int output_height, int output_width)
+{
+    if (!ck_audio_conv_geometry(
+            input_channels, output_channels, input_height, input_width,
+            kernel_height, kernel_width, stride_height, stride_width,
+            padding_height, padding_width, groups, output_height,
+            output_width)) return 0;
+    if (groups == input_channels && output_channels == input_channels) return 64u;
+    if (groups != 1) return 0;
+    const size_t rows = (size_t)output_height * (size_t)output_width;
+    const size_t columns = (size_t)input_channels * (size_t)kernel_height *
+        (size_t)kernel_width;
+    size_t cursor = 63u;
+    if (!ck_audio_conv_workspace_add(&cursor, rows * columns, sizeof(float)) ||
+        !ck_audio_conv_workspace_add(
+            &cursor, rows * (size_t)output_channels, sizeof(float)) ||
+        !ck_audio_conv_workspace_add(&cursor, rows * columns, sizeof(uint16_t)) ||
+        !ck_audio_conv_workspace_add(
+            &cursor, rows * (size_t)output_channels, sizeof(uint16_t)) ||
+        !ck_audio_conv_workspace_add(
+            &cursor, (size_t)output_channels, sizeof(uint16_t))) return 0;
+    return cursor;
+}
+
+static int ck_audio_conv_take(unsigned char *base, size_t capacity,
+                              size_t *cursor, size_t bytes, void **result)
+{
+    if (!base || !cursor || !result || *cursor > capacity ||
+        (uintptr_t)base > UINTPTR_MAX - *cursor) return 0;
+    const uintptr_t current = (uintptr_t)base + *cursor;
+    if (current > UINTPTR_MAX - 63u) return 0;
+    const uintptr_t aligned_address = (current + 63u) & ~(uintptr_t)63u;
+    if (aligned_address < (uintptr_t)base) return 0;
+    const size_t aligned = (size_t)(aligned_address - (uintptr_t)base);
+    if (aligned > capacity || bytes > capacity - aligned) return 0;
+    *result = base + aligned;
+    *cursor = aligned + bytes;
+    return 1;
+}
+
+static int ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace(
+    const float *input, const void *weights, const float *bias, float *output,
+    int input_channels, int output_channels,
+    int input_height, int input_width,
+    int kernel_height, int kernel_width,
+    int stride_height, int stride_width,
+    int padding_height, int padding_width, int groups,
+    int output_height, int output_width,
+    void *workspace, size_t workspace_bytes)
+{
+    if (!input || !weights || !bias || !output || !workspace ||
+        !ck_audio_conv_geometry(
+            input_channels, output_channels, input_height, input_width,
+            kernel_height, kernel_width, stride_height, stride_width,
+            padding_height, padding_width, groups, output_height,
+            output_width)) return -1;
+    const size_t required =
+        ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+            input_channels, output_channels, input_height, input_width,
+            kernel_height, kernel_width, stride_height, stride_width,
+            padding_height, padding_width, groups, output_height,
+            output_width);
+    if (!required || workspace_bytes < required) return -3;
+    const uint16_t *weight_bf16 = (const uint16_t *)weights;
+    if (groups == input_channels && output_channels == input_channels) {
+        for (int channel = 0; channel < output_channels; ++channel) {
+            const float rounded_bias = bf16_to_float(float_to_bf16(bias[channel]));
+            for (int oh = 0; oh < output_height; ++oh) {
+                for (int ow = 0; ow < output_width; ++ow) {
+                    float sum = rounded_bias;
+                    for (int kh = 0; kh < kernel_height; ++kh) {
+                        const int ih = oh * stride_height + kh - padding_height;
+                        if (ih < 0 || ih >= input_height) continue;
+                        for (int kw = 0; kw < kernel_width; ++kw) {
+                            const int iw = ow * stride_width + kw - padding_width;
+                            if (iw < 0 || iw >= input_width) continue;
+                            const size_t input_index =
+                                ((size_t)channel * (size_t)input_height +
+                                 (size_t)ih) * (size_t)input_width + (size_t)iw;
+                            const size_t weight_index =
+                                ((size_t)channel * (size_t)kernel_height +
+                                 (size_t)kh) * (size_t)kernel_width + (size_t)kw;
+                            const float value = bf16_to_float(
+                                float_to_bf16(input[input_index]));
+                            sum = fmaf(value, bf16_to_float(weight_bf16[weight_index]), sum);
+                        }
+                    }
+                    const size_t output_index =
+                        ((size_t)channel * (size_t)output_height + (size_t)oh) *
+                            (size_t)output_width + (size_t)ow;
+                    output[output_index] = bf16_to_float(float_to_bf16(sum));
+                }
+            }
+        }
+        return 0;
+    }
+    if (groups != 1) return -2;
+    const size_t rows = (size_t)output_height * (size_t)output_width;
+    const size_t columns = (size_t)input_channels * (size_t)kernel_height *
+        (size_t)kernel_width;
+    unsigned char *base = (unsigned char *)workspace;
+    size_t cursor = 0;
+    void *columns_raw = NULL, *token_output_raw = NULL;
+    void *input_bf16_raw = NULL, *output_bf16_raw = NULL, *bias_bf16_raw = NULL;
+    if (!ck_audio_conv_take(base, workspace_bytes, &cursor,
+            rows * columns * sizeof(float), &columns_raw) ||
+        !ck_audio_conv_take(base, workspace_bytes, &cursor,
+            rows * (size_t)output_channels * sizeof(float), &token_output_raw) ||
+        !ck_audio_conv_take(base, workspace_bytes, &cursor,
+            rows * columns * sizeof(uint16_t), &input_bf16_raw) ||
+        !ck_audio_conv_take(base, workspace_bytes, &cursor,
+            rows * (size_t)output_channels * sizeof(uint16_t), &output_bf16_raw) ||
+        !ck_audio_conv_take(base, workspace_bytes, &cursor,
+            (size_t)output_channels * sizeof(uint16_t), &bias_bf16_raw)) return -3;
+    float *columns_buffer = (float *)columns_raw;
+    float *token_output = (float *)token_output_raw;
+    for (int oh = 0; oh < output_height; ++oh) {
+        for (int ow = 0; ow < output_width; ++ow) {
+            float *row = columns_buffer +
+                ((size_t)oh * (size_t)output_width + (size_t)ow) * columns;
+            size_t column = 0;
+            for (int channel = 0; channel < input_channels; ++channel) {
+                for (int kh = 0; kh < kernel_height; ++kh) {
+                    const int ih = oh * stride_height + kh - padding_height;
+                    for (int kw = 0; kw < kernel_width; ++kw, ++column) {
+                        const int iw = ow * stride_width + kw - padding_width;
+                        row[column] = (ih < 0 || ih >= input_height ||
+                                       iw < 0 || iw >= input_width) ? 0.0f :
+                            input[((size_t)channel * (size_t)input_height +
+                                   (size_t)ih) * (size_t)input_width + (size_t)iw];
+                    }
+                }
+            }
+        }
+    }
+    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+        columns_buffer, weights, bias, token_output,
+        (int)rows, output_channels, (int)columns,
+        (uint16_t *)input_bf16_raw, rows * columns * sizeof(uint16_t),
+        (uint16_t *)output_bf16_raw,
+        rows * (size_t)output_channels * sizeof(uint16_t),
+        (uint16_t *)bias_bf16_raw,
+        (size_t)output_channels * sizeof(uint16_t));
+    for (size_t row = 0; row < rows; ++row) {
+        for (int channel = 0; channel < output_channels; ++channel) {
+            output[(size_t)channel * rows + row] =
+                token_output[row * (size_t)output_channels + (size_t)channel];
+        }
+    }
+    return 0;
+}
+
+size_t audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+    int input_channels, int output_channels, int input_frames,
+    int kernel_size, int stride, int padding, int groups,
+    int output_frames)
+{
+    return ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        input_channels, output_channels, 1, input_frames, 1, kernel_size,
+        1, stride, 0, padding, groups, 1, output_frames);
+}
+
+int audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace(
+    const float *input, const void *weights, const float *bias, float *output,
+    int input_channels, int output_channels, int input_frames,
+    int kernel_size, int stride, int padding, int groups,
+    int output_frames, void *workspace, size_t workspace_bytes)
+{
+    return ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace(
+        input, weights, bias, output, input_channels, output_channels,
+        1, input_frames, 1, kernel_size, 1, stride, 0, padding, groups,
+        1, output_frames, workspace, workspace_bytes);
+}
+
+size_t audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+    int input_channels, int output_channels,
+    int input_height, int input_width,
+    int kernel_height, int kernel_width,
+    int stride_height, int stride_width,
+    int padding_height, int padding_width, int groups,
+    int output_height, int output_width)
+{
+    return ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        input_channels, output_channels, input_height, input_width,
+        kernel_height, kernel_width, stride_height, stride_width,
+        padding_height, padding_width, groups, output_height, output_width);
+}
+
+int audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace(
+    const float *input, const void *weights, const float *bias, float *output,
+    int input_channels, int output_channels,
+    int input_height, int input_width,
+    int kernel_height, int kernel_width,
+    int stride_height, int stride_width,
+    int padding_height, int padding_width, int groups,
+    int output_height, int output_width,
+    void *workspace, size_t workspace_bytes)
+{
+    return ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace(
+        input, weights, bias, output, input_channels, output_channels,
+        input_height, input_width, kernel_height, kernel_width,
+        stride_height, stride_width, padding_height, padding_width, groups,
+        output_height, output_width, workspace, workspace_bytes);
+}
+
+void recurrent_silu_forward_pytorch_bf16_storage(
+    const float *x, float *out, int rows, int dim);
+
+static int ck_fastconformer_subsampling_extent(
+    int input, int kernel, int stride, int padding)
+{
+    if (input <= 0 || kernel <= 0 || stride <= 0 || padding < 0) return 0;
+    const int64_t numerator =
+        (int64_t)input + 2 * (int64_t)padding - (int64_t)kernel;
+    if (numerator < 0) return 0;
+    const int64_t output = numerator / stride + 1;
+    return output > 0 && output <= INT32_MAX ? (int)output : 0;
+}
+
+static int ck_fastconformer_workspace_take(
+    size_t *cursor, size_t bytes, size_t capacity, void **result,
+    unsigned char *base)
+{
+    if (!cursor || !result || !base || *cursor > capacity) return 0;
+    const uintptr_t address = (uintptr_t)base;
+    if (address > UINTPTR_MAX - *cursor) return 0;
+    const uintptr_t current = address + *cursor;
+    if (current > UINTPTR_MAX - 63u) return 0;
+    const uintptr_t aligned_address = (current + 63u) & ~(uintptr_t)63u;
+    if (aligned_address < address) return 0;
+    const size_t aligned = (size_t)(aligned_address - address);
+    if (aligned > capacity || bytes > capacity - aligned) return 0;
+    *result = base + aligned;
+    *cursor = aligned + bytes;
+    return 1;
+}
+
+static int ck_fastconformer_size_product(
+    size_t left, size_t right, size_t *result)
+{
+    if (!result || (right != 0 && left > SIZE_MAX / right)) return 0;
+    *result = left * right;
+    return 1;
+}
+
+size_t audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes(
+    int feature_frames, int feature_channels, int conv_channels,
+    int hidden_size, int kernel_size, int stride)
+{
+    if (feature_frames <= 0 || feature_channels <= 0 || conv_channels <= 0 ||
+        hidden_size <= 0 || kernel_size <= 0 || stride <= 0) return 0;
+    const int h0 = ck_fastconformer_subsampling_extent(
+        feature_frames, kernel_size, stride, 1);
+    const int w0 = ck_fastconformer_subsampling_extent(
+        feature_channels, kernel_size, stride, 1);
+    const int h1 = ck_fastconformer_subsampling_extent(h0, kernel_size, stride, 1);
+    const int w1 = ck_fastconformer_subsampling_extent(w0, kernel_size, stride, 1);
+    const int h2 = ck_fastconformer_subsampling_extent(h1, kernel_size, stride, 1);
+    const int w2 = ck_fastconformer_subsampling_extent(w1, kernel_size, stride, 1);
+    if (!h0 || !w0 || !h1 || !w1 || !h2 || !w2) return 0;
+    size_t stage_elements = 0, flat_elements = 0, output_elements = 0;
+    size_t bias_elements = 0;
+    if (!ck_fastconformer_size_product(
+            (size_t)conv_channels, (size_t)h0, &stage_elements) ||
+        !ck_fastconformer_size_product(
+            stage_elements, (size_t)w0, &stage_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)conv_channels, (size_t)w2, &flat_elements) ||
+        !ck_fastconformer_size_product(
+            flat_elements, (size_t)h2, &flat_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)h2, (size_t)hidden_size, &output_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)conv_channels, 5u, &bias_elements) ||
+        bias_elements > SIZE_MAX - (size_t)hidden_size) return 0;
+    bias_elements += (size_t)hidden_size;
+    if (stage_elements > SIZE_MAX / sizeof(float) ||
+        flat_elements > SIZE_MAX / sizeof(uint16_t) ||
+        output_elements > SIZE_MAX / sizeof(uint16_t) ||
+        bias_elements > SIZE_MAX / sizeof(float)) return 0;
+
+    const size_t conv0 = audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        1, conv_channels, feature_frames, feature_channels,
+        kernel_size, kernel_size, stride, stride, 1, 1, 1, h0, w0);
+    const size_t conv2 = audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        conv_channels, conv_channels, h0, w0,
+        kernel_size, kernel_size, stride, stride, 1, 1,
+        conv_channels, h1, w1);
+    const size_t conv3 = audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        conv_channels, conv_channels, h1, w1,
+        1, 1, 1, 1, 0, 0, 1, h1, w1);
+    const size_t conv5 = audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        conv_channels, conv_channels, h1, w1,
+        kernel_size, kernel_size, stride, stride, 1, 1,
+        conv_channels, h2, w2);
+    const size_t conv6 = audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        conv_channels, conv_channels, h2, w2,
+        1, 1, 1, 1, 0, 0, 1, h2, w2);
+    size_t conv_workspace = conv0;
+    if (conv2 > conv_workspace) conv_workspace = conv2;
+    if (conv3 > conv_workspace) conv_workspace = conv3;
+    if (conv5 > conv_workspace) conv_workspace = conv5;
+    if (conv6 > conv_workspace) conv_workspace = conv6;
+    if (!conv_workspace) return 0;
+
+    size_t total = 63u;
+#define CK_FASTCONFORMER_ADD(count, width) do { \
+    if ((count) > SIZE_MAX / (width)) return 0; \
+    const size_t ck_bytes = (count) * (width); \
+    if (total > SIZE_MAX - 63u) return 0; \
+    total = (total + 63u) & ~(size_t)63u; \
+    if (ck_bytes > SIZE_MAX - total) return 0; \
+    total += ck_bytes; \
+} while (0)
+    CK_FASTCONFORMER_ADD(stage_elements, sizeof(float));
+    CK_FASTCONFORMER_ADD(stage_elements, sizeof(float));
+    CK_FASTCONFORMER_ADD(conv_workspace, 1u);
+    CK_FASTCONFORMER_ADD(flat_elements, sizeof(uint16_t));
+    CK_FASTCONFORMER_ADD(output_elements, sizeof(uint16_t));
+    CK_FASTCONFORMER_ADD((size_t)hidden_size, sizeof(uint16_t));
+    CK_FASTCONFORMER_ADD(bias_elements, sizeof(float));
+#undef CK_FASTCONFORMER_ADD
+    return total;
+}
+
+int audio_fastconformer_subsampling_pytorch_bf16_storage_workspace(
+    const float *features,
+    const void *conv0_weight, const void *conv0_bias,
+    const void *depthwise1_weight, const void *depthwise1_bias,
+    const void *pointwise1_weight, const void *pointwise1_bias,
+    const void *depthwise2_weight, const void *depthwise2_bias,
+    const void *pointwise2_weight, const void *pointwise2_bias,
+    const void *linear_weight, const void *linear_bias,
+    float *output, void *workspace, size_t workspace_bytes,
+    int feature_frames, int live_frames, int feature_channels,
+    int conv_channels, int hidden_size, int kernel_size, int stride,
+    int output_capacity_frames, int *output_frames)
+{
+    if (!features || !conv0_weight || !conv0_bias || !depthwise1_weight ||
+        !depthwise1_bias || !pointwise1_weight || !pointwise1_bias ||
+        !depthwise2_weight || !depthwise2_bias || !pointwise2_weight ||
+        !pointwise2_bias || !linear_weight || !linear_bias || !output ||
+        !workspace || feature_frames <= 0 || live_frames <= 0 ||
+        live_frames > feature_frames || feature_channels <= 0 ||
+        conv_channels <= 0 || hidden_size <= 0 || kernel_size <= 0 ||
+        stride <= 0 || output_capacity_frames <= 0) return -1;
+    const int h0 = ck_fastconformer_subsampling_extent(
+        feature_frames, kernel_size, stride, 1);
+    const int w0 = ck_fastconformer_subsampling_extent(
+        feature_channels, kernel_size, stride, 1);
+    const int h1 = ck_fastconformer_subsampling_extent(h0, kernel_size, stride, 1);
+    const int w1 = ck_fastconformer_subsampling_extent(w0, kernel_size, stride, 1);
+    const int h2 = ck_fastconformer_subsampling_extent(h1, kernel_size, stride, 1);
+    const int w2 = ck_fastconformer_subsampling_extent(w1, kernel_size, stride, 1);
+    const int live0 = ck_fastconformer_subsampling_extent(
+        live_frames, kernel_size, stride, 1);
+    const int live1 = ck_fastconformer_subsampling_extent(live0, kernel_size, stride, 1);
+    const int live2 = ck_fastconformer_subsampling_extent(live1, kernel_size, stride, 1);
+    if (!h0 || !w0 || !h1 || !w1 || !h2 || !w2 || !live2 ||
+        output_capacity_frames < h2) return -2;
+    const size_t required =
+        audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes(
+            feature_frames, feature_channels, conv_channels, hidden_size,
+            kernel_size, stride);
+    if (!required || workspace_bytes < required) return -3;
+
+    size_t stage_elements = 0, flat_elements = 0, output_elements = 0;
+    size_t bias_elements = 0;
+    if (!ck_fastconformer_size_product(
+            (size_t)conv_channels, (size_t)h0, &stage_elements) ||
+        !ck_fastconformer_size_product(
+            stage_elements, (size_t)w0, &stage_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)h2, (size_t)conv_channels, &flat_elements) ||
+        !ck_fastconformer_size_product(
+            flat_elements, (size_t)w2, &flat_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)h2, (size_t)hidden_size, &output_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)conv_channels, 5u, &bias_elements) ||
+        bias_elements > SIZE_MAX - (size_t)hidden_size) return -2;
+    bias_elements += (size_t)hidden_size;
+    size_t conv_workspace_bytes = 0;
+#define CK_FASTCONFORMER_MAX_WORKSPACE(call) do { \
+    const size_t ck_size = (call); \
+    if (ck_size > conv_workspace_bytes) conv_workspace_bytes = ck_size; \
+} while (0)
+    CK_FASTCONFORMER_MAX_WORKSPACE(audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(1, conv_channels, feature_frames, feature_channels, kernel_size, kernel_size, stride, stride, 1, 1, 1, h0, w0));
+    CK_FASTCONFORMER_MAX_WORKSPACE(audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(conv_channels, conv_channels, h0, w0, kernel_size, kernel_size, stride, stride, 1, 1, conv_channels, h1, w1));
+    CK_FASTCONFORMER_MAX_WORKSPACE(audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(conv_channels, conv_channels, h1, w1, 1, 1, 1, 1, 0, 0, 1, h1, w1));
+    CK_FASTCONFORMER_MAX_WORKSPACE(audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(conv_channels, conv_channels, h1, w1, kernel_size, kernel_size, stride, stride, 1, 1, conv_channels, h2, w2));
+    CK_FASTCONFORMER_MAX_WORKSPACE(audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(conv_channels, conv_channels, h2, w2, 1, 1, 1, 1, 0, 0, 1, h2, w2));
+#undef CK_FASTCONFORMER_MAX_WORKSPACE
+
+    unsigned char *base = (unsigned char *)workspace;
+    size_t cursor = 0;
+    void *stage_a_raw = NULL, *stage_b_raw = NULL, *conv_raw = NULL;
+    void *gemm_input_raw = NULL, *gemm_output_raw = NULL, *gemm_bias_raw = NULL;
+    void *bias_raw = NULL;
+    if (!ck_fastconformer_workspace_take(&cursor, stage_elements * sizeof(float), workspace_bytes, &stage_a_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, stage_elements * sizeof(float), workspace_bytes, &stage_b_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, conv_workspace_bytes, workspace_bytes, &conv_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, flat_elements * sizeof(uint16_t), workspace_bytes, &gemm_input_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, output_elements * sizeof(uint16_t), workspace_bytes, &gemm_output_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, (size_t)hidden_size * sizeof(uint16_t), workspace_bytes, &gemm_bias_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, bias_elements * sizeof(float), workspace_bytes, &bias_raw, base)) return -3;
+    float *stage_a = (float *)stage_a_raw;
+    float *stage_b = (float *)stage_b_raw;
+    float *bias_f32 = (float *)bias_raw;
+    float *conv0_bias_f32 = bias_f32;
+    float *depthwise1_bias_f32 = conv0_bias_f32 + conv_channels;
+    float *pointwise1_bias_f32 = depthwise1_bias_f32 + conv_channels;
+    float *depthwise2_bias_f32 = pointwise1_bias_f32 + conv_channels;
+    float *pointwise2_bias_f32 = depthwise2_bias_f32 + conv_channels;
+    float *linear_bias_f32 = pointwise2_bias_f32 + conv_channels;
+    const uint16_t *bias_sources[] = {
+        (const uint16_t *)conv0_bias,
+        (const uint16_t *)depthwise1_bias,
+        (const uint16_t *)pointwise1_bias,
+        (const uint16_t *)depthwise2_bias,
+        (const uint16_t *)pointwise2_bias,
+    };
+    float *bias_destinations[] = {
+        conv0_bias_f32, depthwise1_bias_f32, pointwise1_bias_f32,
+        depthwise2_bias_f32, pointwise2_bias_f32,
+    };
+    for (size_t tensor = 0; tensor < 5u; ++tensor) {
+        for (int channel = 0; channel < conv_channels; ++channel) {
+            bias_destinations[tensor][channel] =
+                bf16_to_float(bias_sources[tensor][channel]);
+        }
+    }
+    for (int channel = 0; channel < hidden_size; ++channel) {
+        linear_bias_f32[channel] =
+            bf16_to_float(((const uint16_t *)linear_bias)[channel]);
+    }
+
+#define CK_FASTCONFORMER_CONV(input, weight, bias, result, ic, oc, ih, iw, kh, kw, sh, sw, ph, pw, groups, oh, ow) \
+    audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace((input), (weight), (bias), (result), (ic), (oc), (ih), (iw), (kh), (kw), (sh), (sw), (ph), (pw), (groups), (oh), (ow), conv_raw, conv_workspace_bytes)
+    if (CK_FASTCONFORMER_CONV(features, conv0_weight, conv0_bias_f32, stage_a, 1, conv_channels, feature_frames, feature_channels, kernel_size, kernel_size, stride, stride, 1, 1, 1, h0, w0) != 0) return -4;
+    recurrent_silu_forward_pytorch_bf16_storage(stage_a, stage_b, 1, (int)((size_t)conv_channels * h0 * w0));
+    if (CK_FASTCONFORMER_CONV(stage_b, depthwise1_weight, depthwise1_bias_f32, stage_a, conv_channels, conv_channels, h0, w0, kernel_size, kernel_size, stride, stride, 1, 1, conv_channels, h1, w1) != 0) return -5;
+    if (CK_FASTCONFORMER_CONV(stage_a, pointwise1_weight, pointwise1_bias_f32, stage_b, conv_channels, conv_channels, h1, w1, 1, 1, 1, 1, 0, 0, 1, h1, w1) != 0) return -6;
+    recurrent_silu_forward_pytorch_bf16_storage(stage_b, stage_a, 1, (int)((size_t)conv_channels * h1 * w1));
+    if (CK_FASTCONFORMER_CONV(stage_a, depthwise2_weight, depthwise2_bias_f32, stage_b, conv_channels, conv_channels, h1, w1, kernel_size, kernel_size, stride, stride, 1, 1, conv_channels, h2, w2) != 0) return -7;
+    if (CK_FASTCONFORMER_CONV(stage_b, pointwise2_weight, pointwise2_bias_f32, stage_a, conv_channels, conv_channels, h2, w2, 1, 1, 1, 1, 0, 0, 1, h2, w2) != 0) return -8;
+    recurrent_silu_forward_pytorch_bf16_storage(stage_a, stage_b, 1, (int)((size_t)conv_channels * h2 * w2));
+#undef CK_FASTCONFORMER_CONV
+
+    for (int frame = 0; frame < h2; ++frame) {
+        float *row = stage_a + (size_t)frame * (size_t)conv_channels * (size_t)w2;
+        for (int channel = 0; channel < conv_channels; ++channel) {
+            const float *source = stage_b +
+                ((size_t)channel * (size_t)h2 + (size_t)frame) * (size_t)w2;
+            memcpy(row + (size_t)channel * (size_t)w2, source,
+                   (size_t)w2 * sizeof(float));
+        }
+    }
+    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+        stage_a, linear_weight, linear_bias_f32, output,
+        h2, hidden_size, conv_channels * w2,
+        (uint16_t *)gemm_input_raw, flat_elements * sizeof(uint16_t),
+        (uint16_t *)gemm_output_raw, output_elements * sizeof(uint16_t),
+        (uint16_t *)gemm_bias_raw, (size_t)hidden_size * sizeof(uint16_t));
+    for (int frame = live2; frame < h2; ++frame) {
+        memset(output + (size_t)frame * (size_t)hidden_size, 0,
+               (size_t)hidden_size * sizeof(float));
+    }
+    if (output_frames) *output_frames = live2;
+    return 0;
+}
+
+static int ck_fastconformer_workspace_accumulate(
+    size_t *cursor, size_t elements, size_t element_size)
+{
+    size_t bytes = 0;
+    if (!cursor ||
+        !ck_fastconformer_size_product(elements, element_size, &bytes) ||
+        *cursor > SIZE_MAX - 63u) return 0;
+    *cursor = (*cursor + 63u) & ~(size_t)63u;
+    if (bytes > SIZE_MAX - *cursor) return 0;
+    *cursor += bytes;
+    return 1;
+}
+
+size_t audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(
+    int frames, int hidden_size, int intermediate_size, int heads,
+    int head_dim, int conv_kernel_size)
+{
+    if (frames <= 0 || hidden_size <= 0 || intermediate_size <= 0 ||
+        heads <= 0 || head_dim <= 0 || conv_kernel_size <= 0 ||
+        (conv_kernel_size & 1) == 0 || heads > INT_MAX / head_dim ||
+        heads * head_dim != hidden_size) return 0;
+    size_t token_elements = 0, ff_elements = 0;
+    if (!ck_fastconformer_size_product(
+            (size_t)frames, (size_t)hidden_size, &token_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)frames, (size_t)intermediate_size, &ff_elements)) return 0;
+    const size_t max_gemm_elements =
+        token_elements > ff_elements ? token_elements : ff_elements;
+    const size_t max_bias_elements =
+        (size_t)(hidden_size > intermediate_size
+                     ? hidden_size : intermediate_size);
+    size_t parameter_elements = 0;
+    if (!ck_fastconformer_size_product((size_t)hidden_size, 15u,
+                                       &parameter_elements) ||
+        (size_t)intermediate_size >
+            (SIZE_MAX - parameter_elements) / 4u) return 0;
+    parameter_elements += 4u * (size_t)intermediate_size;
+    if ((size_t)head_dim > (SIZE_MAX - parameter_elements) / 2u) return 0;
+    parameter_elements += 2u * (size_t)head_dim;
+
+    const size_t attention_bytes =
+        attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+            frames, frames, head_dim);
+    const size_t conv_pw1_bytes =
+        audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+            hidden_size, 2 * hidden_size, frames, 1, 1, 0, 1, frames);
+    const size_t conv_dw_bytes =
+        audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+            hidden_size, hidden_size, frames, conv_kernel_size, 1,
+            conv_kernel_size / 2, hidden_size, frames);
+    const size_t conv_pw2_bytes =
+        audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+            hidden_size, hidden_size, frames, 1, 1, 0, 1, frames);
+    size_t conv_bytes = conv_pw1_bytes;
+    if (conv_dw_bytes > conv_bytes) conv_bytes = conv_dw_bytes;
+    if (conv_pw2_bytes > conv_bytes) conv_bytes = conv_pw2_bytes;
+    if (attention_bytes == 0 || conv_bytes == 0) return 0;
+
+    /* Six token buffers, gate/up buffers, a packed [gate,up] buffer, reusable
+     * GEMM conversion buffers, external-provider scratch, and widened BF16
+     * vector parameters.  Start with one alignment quantum so the returned
+     * size remains valid for an arbitrarily aligned caller base. */
+    size_t cursor = 63u;
+    for (int index = 0; index < 6; ++index) {
+        if (!ck_fastconformer_workspace_accumulate(
+                &cursor, token_elements, sizeof(float))) return 0;
+    }
+    if (!ck_fastconformer_workspace_accumulate(
+            &cursor, ff_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, ff_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, 2u * ff_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, max_gemm_elements, sizeof(uint16_t)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, max_gemm_elements, sizeof(uint16_t)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, max_bias_elements, sizeof(uint16_t)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, attention_bytes, 1u) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, conv_bytes, 1u) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, parameter_elements, sizeof(float))) return 0;
+    return cursor;
+}
+
+static void ck_fastconformer_expand_bf16_vector(
+    const void *source, float *destination, size_t elements)
+{
+    const uint16_t *values = (const uint16_t *)source;
+    for (size_t index = 0; index < elements; ++index) {
+        destination[index] = bf16_to_float(values[index]);
+    }
+}
+
+static void ck_fastconformer_transpose_token_to_head(
+    const float *source, float *destination, int frames, int heads,
+    int head_dim)
+{
+    for (int head = 0; head < heads; ++head) {
+        for (int frame = 0; frame < frames; ++frame) {
+            memcpy(destination +
+                       ((size_t)head * (size_t)frames + (size_t)frame) *
+                           (size_t)head_dim,
+                   source + (size_t)frame * (size_t)(heads * head_dim) +
+                       (size_t)head * (size_t)head_dim,
+                   (size_t)head_dim * sizeof(float));
+        }
+    }
+}
+
+static void ck_fastconformer_transpose_head_to_token(
+    const float *source, float *destination, int frames, int heads,
+    int head_dim)
+{
+    for (int frame = 0; frame < frames; ++frame) {
+        for (int head = 0; head < heads; ++head) {
+            memcpy(destination + (size_t)frame * (size_t)(heads * head_dim) +
+                       (size_t)head * (size_t)head_dim,
+                   source +
+                       ((size_t)head * (size_t)frames + (size_t)frame) *
+                           (size_t)head_dim,
+                   (size_t)head_dim * sizeof(float));
+        }
+    }
+}
+
+int audio_fastconformer_block_pytorch_bf16_storage_workspace(
+    const float *input,
+    const void *ff1_norm_weight,
+    const void *ff1_gate_weight, const void *ff1_gate_bias,
+    const void *ff1_up_weight, const void *ff1_up_bias,
+    const void *ff1_down_weight, const void *ff1_down_bias,
+    const void *attn_norm_weight,
+    const void *q_weight, const void *k_weight, const void *v_weight,
+    const void *q_norm_weight, const void *k_norm_weight,
+    const void *attn_out_weight, const void *attn_out_bias,
+    const void *conv_norm_weight,
+    const void *conv_pw1_weight, const void *conv_pw1_bias,
+    const void *conv_dw_weight, const void *conv_dw_bias,
+    const void *conv_bn_mean, const void *conv_bn_variance,
+    const void *conv_bn_weight, const void *conv_bn_bias,
+    const void *conv_pw2_weight, const void *conv_pw2_bias,
+    const void *ff2_norm_weight,
+    const void *ff2_gate_weight, const void *ff2_gate_bias,
+    const void *ff2_up_weight, const void *ff2_up_bias,
+    const void *ff2_down_weight, const void *ff2_down_bias,
+    float *output, void *workspace, size_t workspace_bytes,
+    int frames, int hidden_size, int intermediate_size, int heads,
+    int head_dim, int conv_kernel_size, float rms_norm_epsilon,
+    float batch_norm_epsilon)
+{
+    const void *required[] = {
+        input, ff1_norm_weight, ff1_gate_weight, ff1_gate_bias,
+        ff1_up_weight, ff1_up_bias, ff1_down_weight, ff1_down_bias,
+        attn_norm_weight, q_weight, k_weight, v_weight, q_norm_weight,
+        k_norm_weight, attn_out_weight, attn_out_bias, conv_norm_weight,
+        conv_pw1_weight, conv_pw1_bias, conv_dw_weight, conv_dw_bias,
+        conv_bn_mean, conv_bn_variance, conv_bn_weight, conv_bn_bias,
+        conv_pw2_weight, conv_pw2_bias, ff2_norm_weight, ff2_gate_weight,
+        ff2_gate_bias, ff2_up_weight, ff2_up_bias, ff2_down_weight,
+        ff2_down_bias, output, workspace,
+    };
+    for (size_t index = 0; index < sizeof(required) / sizeof(required[0]);
+         ++index) {
+        if (!required[index]) return -1;
+    }
+    if (!isfinite(rms_norm_epsilon) || rms_norm_epsilon <= 0.0f ||
+        !isfinite(batch_norm_epsilon) || batch_norm_epsilon <= 0.0f) return -2;
+    const size_t required_bytes =
+        audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(
+            frames, hidden_size, intermediate_size, heads, head_dim,
+            conv_kernel_size);
+    if (required_bytes == 0) return -2;
+    if (workspace_bytes < required_bytes) return -3;
+
+    const size_t token_elements = (size_t)frames * (size_t)hidden_size;
+    const size_t ff_elements = (size_t)frames * (size_t)intermediate_size;
+    const size_t max_gemm_elements =
+        token_elements > ff_elements ? token_elements : ff_elements;
+    const size_t max_bias_elements =
+        (size_t)(hidden_size > intermediate_size
+                     ? hidden_size : intermediate_size);
+    const size_t attention_bytes =
+        attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+            frames, frames, head_dim);
+    size_t conv_bytes =
+        audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+            hidden_size, 2 * hidden_size, frames, 1, 1, 0, 1, frames);
+#define CK_FC_MAX_CONV(call) do { const size_t value = (call); if (value > conv_bytes) conv_bytes = value; } while (0)
+    CK_FC_MAX_CONV(audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        hidden_size, hidden_size, frames, conv_kernel_size, 1,
+        conv_kernel_size / 2, hidden_size, frames));
+    CK_FC_MAX_CONV(audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(
+        hidden_size, hidden_size, frames, 1, 1, 0, 1, frames));
+#undef CK_FC_MAX_CONV
+
+    unsigned char *base = (unsigned char *)workspace;
+    size_t cursor = 0;
+    void *token_raw[6] = {0};
+    void *gate_raw = NULL, *up_raw = NULL, *packed_raw = NULL;
+    void *gemm_input_raw = NULL, *gemm_output_raw = NULL;
+    void *gemm_bias_raw = NULL, *attention_raw = NULL, *conv_raw = NULL;
+    void *parameters_raw = NULL;
+    for (int index = 0; index < 6; ++index) {
+        if (!ck_fastconformer_workspace_take(
+                &cursor, token_elements * sizeof(float), workspace_bytes,
+                &token_raw[index], base)) return -3;
+    }
+    if (!ck_fastconformer_workspace_take(&cursor, ff_elements * sizeof(float), workspace_bytes, &gate_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, ff_elements * sizeof(float), workspace_bytes, &up_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, 2u * ff_elements * sizeof(float), workspace_bytes, &packed_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, max_gemm_elements * sizeof(uint16_t), workspace_bytes, &gemm_input_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, max_gemm_elements * sizeof(uint16_t), workspace_bytes, &gemm_output_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, max_bias_elements * sizeof(uint16_t), workspace_bytes, &gemm_bias_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, attention_bytes, workspace_bytes, &attention_raw, base) ||
+        !ck_fastconformer_workspace_take(&cursor, conv_bytes, workspace_bytes, &conv_raw, base)) return -3;
+    size_t parameter_elements = 15u * (size_t)hidden_size +
+        4u * (size_t)intermediate_size + 2u * (size_t)head_dim;
+    if (!ck_fastconformer_workspace_take(
+            &cursor, parameter_elements * sizeof(float), workspace_bytes,
+            &parameters_raw, base)) return -3;
+
+    float *norm = (float *)token_raw[0];
+    float *temporary = (float *)token_raw[1];
+    float *q = (float *)token_raw[2];
+    float *k = (float *)token_raw[3];
+    float *v = (float *)token_raw[4];
+    float *stage = (float *)token_raw[5];
+    float *gate = (float *)gate_raw;
+    float *up = (float *)up_raw;
+    float *packed = (float *)packed_raw;
+    uint16_t *gemm_input = (uint16_t *)gemm_input_raw;
+    uint16_t *gemm_output = (uint16_t *)gemm_output_raw;
+    uint16_t *gemm_bias = (uint16_t *)gemm_bias_raw;
+    float *parameter = (float *)parameters_raw;
+#define CK_EXPAND(name, source, count) \
+    float *name = parameter; \
+    ck_fastconformer_expand_bf16_vector((source), name, (size_t)(count)); \
+    parameter += (size_t)(count)
+    CK_EXPAND(ff1_norm, ff1_norm_weight, hidden_size);
+    CK_EXPAND(ff1_gate_b, ff1_gate_bias, intermediate_size);
+    CK_EXPAND(ff1_up_b, ff1_up_bias, intermediate_size);
+    CK_EXPAND(ff1_down_b, ff1_down_bias, hidden_size);
+    CK_EXPAND(attn_norm, attn_norm_weight, hidden_size);
+    CK_EXPAND(q_norm, q_norm_weight, head_dim);
+    CK_EXPAND(k_norm, k_norm_weight, head_dim);
+    CK_EXPAND(attn_out_b, attn_out_bias, hidden_size);
+    CK_EXPAND(conv_norm, conv_norm_weight, hidden_size);
+    CK_EXPAND(conv_pw1_b, conv_pw1_bias, 2 * hidden_size);
+    CK_EXPAND(conv_dw_b, conv_dw_bias, hidden_size);
+    CK_EXPAND(conv_bn_m, conv_bn_mean, hidden_size);
+    CK_EXPAND(conv_bn_v, conv_bn_variance, hidden_size);
+    CK_EXPAND(conv_bn_w, conv_bn_weight, hidden_size);
+    CK_EXPAND(conv_bn_b, conv_bn_bias, hidden_size);
+    CK_EXPAND(conv_pw2_b, conv_pw2_bias, hidden_size);
+    CK_EXPAND(ff2_norm, ff2_norm_weight, hidden_size);
+    CK_EXPAND(ff2_gate_b, ff2_gate_bias, intermediate_size);
+    CK_EXPAND(ff2_up_b, ff2_up_bias, intermediate_size);
+    CK_EXPAND(ff2_down_b, ff2_down_bias, hidden_size);
+#undef CK_EXPAND
+
+#define CK_GEMM(a, weight, bias, c, m, n, kdim) \
+    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace( \
+        (a), (weight), (bias), (c), (m), (n), (kdim), gemm_input, \
+        max_gemm_elements * sizeof(uint16_t), gemm_output, \
+        max_gemm_elements * sizeof(uint16_t), gemm_bias, \
+        max_bias_elements * sizeof(uint16_t))
+#define CK_FF(residual, norm_weight, gate_weight, gate_bias, up_weight, up_bias, down_weight, down_bias) do { \
+    rmsnorm_forward_pytorch_bf16_storage((residual), (norm_weight), norm, NULL, frames, hidden_size, hidden_size, rms_norm_epsilon); \
+    CK_GEMM(norm, (gate_weight), (gate_bias), gate, frames, intermediate_size, hidden_size); \
+    CK_GEMM(norm, (up_weight), (up_bias), up, frames, intermediate_size, hidden_size); \
+    for (int ck_frame = 0; ck_frame < frames; ++ck_frame) { \
+        memcpy(packed + (size_t)ck_frame * (size_t)(2 * intermediate_size), gate + (size_t)ck_frame * (size_t)intermediate_size, (size_t)intermediate_size * sizeof(float)); \
+        memcpy(packed + (size_t)ck_frame * (size_t)(2 * intermediate_size) + (size_t)intermediate_size, up + (size_t)ck_frame * (size_t)intermediate_size, (size_t)intermediate_size * sizeof(float)); \
+    } \
+    swiglu_forward_pytorch_bf16_storage(packed, gate, frames, intermediate_size); \
+    CK_GEMM(gate, (down_weight), (down_bias), norm, frames, hidden_size, intermediate_size); \
+    for (size_t ck_index = 0; ck_index < token_elements; ++ck_index) norm[ck_index] = bf16_to_float(float_to_bf16(norm[ck_index] * 0.5f)); \
+    ck_residual_add_token_major_bf16_storage((residual), norm, (residual), frames, hidden_size); \
+} while (0)
+
+    memcpy(output, input, token_elements * sizeof(float));
+    CK_FF(output, ff1_norm, ff1_gate_weight, ff1_gate_b,
+          ff1_up_weight, ff1_up_b, ff1_down_weight, ff1_down_b);
+
+    rmsnorm_forward_pytorch_bf16_storage(
+        output, attn_norm, norm, NULL, frames, hidden_size, hidden_size,
+        rms_norm_epsilon);
+    CK_GEMM(norm, q_weight, NULL, temporary, frames, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, q, frames, heads, head_dim);
+    CK_GEMM(norm, k_weight, NULL, temporary, frames, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, k, frames, heads, head_dim);
+    CK_GEMM(norm, v_weight, NULL, temporary, frames, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, v, frames, heads, head_dim);
+    qk_norm_forward_pytorch_bf16_storage(
+        q, k, q_norm, k_norm, heads, heads, frames, head_dim,
+        rms_norm_epsilon);
+    rope_forward_qk_split_direct_muse_pytorch_bf16_storage(
+        q, k, NULL, 0, heads, heads, frames, head_dim, head_dim, 0,
+        head_dim, 10000.0f);
+    if (!attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+            q, k, v, stage, heads, heads, frames, frames, head_dim, head_dim,
+            frames, attention_raw, attention_bytes)) return -4;
+    ck_fastconformer_transpose_head_to_token(
+        stage, temporary, frames, heads, head_dim);
+    CK_GEMM(temporary, attn_out_weight, attn_out_b, norm,
+            frames, hidden_size, hidden_size);
+    ck_residual_add_token_major_bf16_storage(
+        output, norm, output, frames, hidden_size);
+
+    rmsnorm_forward_pytorch_bf16_storage(
+        output, conv_norm, norm, NULL, frames, hidden_size, hidden_size,
+        rms_norm_epsilon);
+    for (int frame = 0; frame < frames; ++frame) {
+        for (int channel = 0; channel < hidden_size; ++channel) {
+            temporary[(size_t)channel * (size_t)frames + (size_t)frame] =
+                norm[(size_t)frame * (size_t)hidden_size + (size_t)channel];
+        }
+    }
+    if (audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace(
+            temporary, conv_pw1_weight, conv_pw1_b, packed,
+            hidden_size, 2 * hidden_size, frames, 1, 1, 0, 1, frames,
+            conv_raw, conv_bytes) != 0 ||
+        audio_glu_split_channel_major_f32(
+            packed, q, hidden_size, frames) != 0) return -5;
+    for (size_t index = 0; index < token_elements; ++index) {
+        q[index] = bf16_to_float(float_to_bf16(q[index]));
+    }
+    if (audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace(
+            q, conv_dw_weight, conv_dw_b, k, hidden_size, hidden_size,
+            frames, conv_kernel_size, 1, conv_kernel_size / 2, hidden_size,
+            frames, conv_raw, conv_bytes) != 0 ||
+        audio_batch_norm_inference_channel_major_pytorch_bf16_storage(
+            k, conv_bn_m, conv_bn_v, conv_bn_w, conv_bn_b, v,
+            hidden_size, frames, batch_norm_epsilon) != 0) return -6;
+    recurrent_silu_forward_pytorch_bf16_storage(
+        v, k, hidden_size, frames);
+    if (audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace(
+            k, conv_pw2_weight, conv_pw2_b, q, hidden_size, hidden_size,
+            frames, 1, 1, 0, 1, frames, conv_raw, conv_bytes) != 0) return -7;
+    for (int frame = 0; frame < frames; ++frame) {
+        for (int channel = 0; channel < hidden_size; ++channel) {
+            norm[(size_t)frame * (size_t)hidden_size + (size_t)channel] =
+                q[(size_t)channel * (size_t)frames + (size_t)frame];
+        }
+    }
+    ck_residual_add_token_major_bf16_storage(
+        output, norm, output, frames, hidden_size);
+
+    CK_FF(output, ff2_norm, ff2_gate_weight, ff2_gate_b,
+          ff2_up_weight, ff2_up_b, ff2_down_weight, ff2_down_b);
+#undef CK_FF
+#undef CK_GEMM
+    return 0;
+}
+
+size_t audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
+    int frames, int hidden_size, int output_size)
+{
+    if (frames <= 0 || hidden_size <= 0 || output_size <= 0) return 0;
+    size_t input_elements = 0, output_elements = 0;
+    if (!ck_fastconformer_size_product(
+            (size_t)frames, (size_t)hidden_size, &input_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)frames, (size_t)output_size, &output_elements)) return 0;
+    size_t cursor = 63u;
+    if (!ck_fastconformer_workspace_accumulate(
+            &cursor, input_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, (size_t)hidden_size, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, input_elements, sizeof(uint16_t)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, output_elements, sizeof(uint16_t))) return 0;
+    return cursor;
+}
+
+int audio_encoder_finalize_pytorch_bf16_storage_workspace(
+    const float *input, const void *norm_weight,
+    const void *projection_weight, float *output,
+    void *workspace, size_t workspace_bytes,
+    int frames, int hidden_size, int output_size, float rms_norm_epsilon)
+{
+    if (!input || !norm_weight || !projection_weight || !output || !workspace) {
+        return -1;
+    }
+    if (!isfinite(rms_norm_epsilon) || rms_norm_epsilon <= 0.0f) return -2;
+    const size_t required =
+        audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
+            frames, hidden_size, output_size);
+    if (required == 0) return -2;
+    if (workspace_bytes < required) return -3;
+    const size_t input_elements = (size_t)frames * (size_t)hidden_size;
+    const size_t output_elements = (size_t)frames * (size_t)output_size;
+    unsigned char *base = (unsigned char *)workspace;
+    size_t cursor = 0;
+    void *normalized_raw = NULL, *gamma_raw = NULL;
+    void *gemm_input_raw = NULL, *gemm_output_raw = NULL;
+    if (!ck_fastconformer_workspace_take(
+            &cursor, input_elements * sizeof(float), workspace_bytes,
+            &normalized_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, (size_t)hidden_size * sizeof(float), workspace_bytes,
+            &gamma_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, input_elements * sizeof(uint16_t), workspace_bytes,
+            &gemm_input_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, output_elements * sizeof(uint16_t), workspace_bytes,
+            &gemm_output_raw, base)) return -3;
+    float *normalized = (float *)normalized_raw;
+    float *gamma = (float *)gamma_raw;
+    ck_fastconformer_expand_bf16_vector(
+        norm_weight, gamma, (size_t)hidden_size);
+    rmsnorm_forward_pytorch_bf16_storage(
+        input, gamma, normalized, NULL, frames, hidden_size, hidden_size,
+        rms_norm_epsilon);
+    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+        normalized, projection_weight, NULL, output,
+        frames, output_size, hidden_size,
+        (uint16_t *)gemm_input_raw, input_elements * sizeof(uint16_t),
+        (uint16_t *)gemm_output_raw, output_elements * sizeof(uint16_t),
+        NULL, 0);
+    return 0;
+}
+
+size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
+    int tokens, int encoder_frames, int hidden_size, int intermediate_size,
+    int heads, int kv_heads, int head_dim)
+{
+    if (tokens <= 0 || encoder_frames <= 0 || hidden_size <= 0 ||
+        intermediate_size <= 0 || heads <= 0 || kv_heads <= 0 ||
+        head_dim <= 0 || heads > INT_MAX / head_dim ||
+        kv_heads > INT_MAX / head_dim || heads * head_dim != hidden_size ||
+        heads % kv_heads != 0) return 0;
+    size_t token_elements = 0, encoder_elements = 0, ff_elements = 0;
+    size_t self_kv_elements = 0;
+    if (!ck_fastconformer_size_product(
+            (size_t)tokens, (size_t)hidden_size, &token_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)encoder_frames, (size_t)hidden_size, &encoder_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)tokens, (size_t)intermediate_size, &ff_elements) ||
+        !ck_fastconformer_size_product(
+            (size_t)tokens, (size_t)(kv_heads * head_dim),
+            &self_kv_elements)) return 0;
+    const size_t kv_elements =
+        self_kv_elements > encoder_elements ? self_kv_elements : encoder_elements;
+    size_t max_gemm_elements = token_elements;
+    if (encoder_elements > max_gemm_elements) max_gemm_elements = encoder_elements;
+    if (ff_elements > max_gemm_elements) max_gemm_elements = ff_elements;
+    const size_t self_attention_bytes =
+        attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+            tokens, tokens, head_dim);
+    const size_t cross_attention_bytes =
+        attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+            tokens, encoder_frames, head_dim);
+    const size_t attention_bytes = self_attention_bytes > cross_attention_bytes
+        ? self_attention_bytes : cross_attention_bytes;
+    if (attention_bytes == 0) return 0;
+    size_t parameter_elements = 0;
+    if (!ck_fastconformer_size_product(
+            (size_t)hidden_size, 3u, &parameter_elements) ||
+        (size_t)head_dim > (SIZE_MAX - parameter_elements) / 4u) return 0;
+    parameter_elements += 4u * (size_t)head_dim;
+
+    size_t cursor = 63u;
+    for (int index = 0; index < 5; ++index) {
+        if (!ck_fastconformer_workspace_accumulate(
+                &cursor, token_elements, sizeof(float))) return 0;
+    }
+    if (!ck_fastconformer_workspace_accumulate(
+            &cursor, kv_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, kv_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, kv_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, ff_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, ff_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, 2u * ff_elements, sizeof(float)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, max_gemm_elements, sizeof(uint16_t)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, max_gemm_elements, sizeof(uint16_t)) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, attention_bytes, 1u) ||
+        !ck_fastconformer_workspace_accumulate(
+            &cursor, parameter_elements, sizeof(float))) return 0;
+    return cursor;
+}
+
+int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
+    const float *input, const float *encoder,
+    const void *self_norm_weight,
+    const void *self_q_weight, const void *self_k_weight,
+    const void *self_v_weight, const void *self_q_norm_weight,
+    const void *self_k_norm_weight, const void *self_out_weight,
+    const void *cross_norm_weight,
+    const void *cross_q_weight, const void *cross_k_weight,
+    const void *cross_v_weight, const void *cross_q_norm_weight,
+    const void *cross_k_norm_weight, const void *cross_out_weight,
+    const void *ffn_norm_weight,
+    const void *ffn_gate_weight, const void *ffn_up_weight,
+    const void *ffn_down_weight,
+    float *output, void *workspace, size_t workspace_bytes,
+    int tokens, int encoder_frames, int hidden_size, int intermediate_size,
+    int heads, int kv_heads, int head_dim, float rms_norm_epsilon,
+    float rope_theta, int position_offset)
+{
+    const void *required[] = {
+        input, encoder, self_norm_weight, self_q_weight, self_k_weight,
+        self_v_weight, self_q_norm_weight, self_k_norm_weight,
+        self_out_weight, cross_norm_weight, cross_q_weight, cross_k_weight,
+        cross_v_weight, cross_q_norm_weight, cross_k_norm_weight,
+        cross_out_weight, ffn_norm_weight, ffn_gate_weight, ffn_up_weight,
+        ffn_down_weight, output, workspace,
+    };
+    for (size_t index = 0; index < sizeof(required) / sizeof(required[0]);
+         ++index) {
+        if (!required[index]) return -1;
+    }
+    if (!isfinite(rms_norm_epsilon) || rms_norm_epsilon <= 0.0f ||
+        !isfinite(rope_theta) || rope_theta <= 0.0f || position_offset < 0) {
+        return -2;
+    }
+    const size_t required_bytes =
+        audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
+            tokens, encoder_frames, hidden_size, intermediate_size,
+            heads, kv_heads, head_dim);
+    if (required_bytes == 0) return -2;
+    if (workspace_bytes < required_bytes) return -3;
+
+    const size_t token_elements = (size_t)tokens * (size_t)hidden_size;
+    const size_t encoder_elements =
+        (size_t)encoder_frames * (size_t)hidden_size;
+    const size_t ff_elements = (size_t)tokens * (size_t)intermediate_size;
+    const size_t self_kv_elements =
+        (size_t)tokens * (size_t)kv_heads * (size_t)head_dim;
+    const size_t kv_elements =
+        self_kv_elements > encoder_elements ? self_kv_elements : encoder_elements;
+    size_t max_gemm_elements = token_elements;
+    if (encoder_elements > max_gemm_elements) max_gemm_elements = encoder_elements;
+    if (ff_elements > max_gemm_elements) max_gemm_elements = ff_elements;
+    size_t attention_bytes =
+        attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+            tokens, tokens, head_dim);
+    const size_t cross_attention_bytes =
+        attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+            tokens, encoder_frames, head_dim);
+    if (cross_attention_bytes > attention_bytes) {
+        attention_bytes = cross_attention_bytes;
+    }
+
+    unsigned char *base = (unsigned char *)workspace;
+    size_t cursor = 0;
+    void *token_raw[5] = {0};
+    void *k_raw = NULL, *v_raw = NULL, *kv_temporary_raw = NULL;
+    void *gate_raw = NULL, *up_raw = NULL, *packed_raw = NULL;
+    void *gemm_input_raw = NULL, *gemm_output_raw = NULL;
+    void *attention_raw = NULL, *parameters_raw = NULL;
+    for (int index = 0; index < 5; ++index) {
+        if (!ck_fastconformer_workspace_take(
+                &cursor, token_elements * sizeof(float), workspace_bytes,
+                &token_raw[index], base)) return -3;
+    }
+    if (!ck_fastconformer_workspace_take(
+            &cursor, kv_elements * sizeof(float), workspace_bytes,
+            &k_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, kv_elements * sizeof(float), workspace_bytes,
+            &v_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, kv_elements * sizeof(float), workspace_bytes,
+            &kv_temporary_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, ff_elements * sizeof(float), workspace_bytes,
+            &gate_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, ff_elements * sizeof(float), workspace_bytes,
+            &up_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, 2u * ff_elements * sizeof(float), workspace_bytes,
+            &packed_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, max_gemm_elements * sizeof(uint16_t), workspace_bytes,
+            &gemm_input_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, max_gemm_elements * sizeof(uint16_t), workspace_bytes,
+            &gemm_output_raw, base) ||
+        !ck_fastconformer_workspace_take(
+            &cursor, attention_bytes, workspace_bytes,
+            &attention_raw, base)) return -3;
+    const size_t parameter_elements =
+        3u * (size_t)hidden_size + 4u * (size_t)head_dim;
+    if (!ck_fastconformer_workspace_take(
+            &cursor, parameter_elements * sizeof(float), workspace_bytes,
+            &parameters_raw, base)) return -3;
+
+    float *norm = (float *)token_raw[0];
+    float *temporary = (float *)token_raw[1];
+    float *q = (float *)token_raw[2];
+    float *stage = (float *)token_raw[3];
+    float *projected = (float *)token_raw[4];
+    float *k = (float *)k_raw;
+    float *v = (float *)v_raw;
+    float *kv_temporary = (float *)kv_temporary_raw;
+    float *gate = (float *)gate_raw;
+    float *up = (float *)up_raw;
+    float *packed = (float *)packed_raw;
+    uint16_t *gemm_input = (uint16_t *)gemm_input_raw;
+    uint16_t *gemm_output = (uint16_t *)gemm_output_raw;
+    float *parameter = (float *)parameters_raw;
+#define CK_DEC_EXPAND(name, source, count) \
+    float *name = parameter; \
+    ck_fastconformer_expand_bf16_vector((source), name, (size_t)(count)); \
+    parameter += (size_t)(count)
+    CK_DEC_EXPAND(self_norm, self_norm_weight, hidden_size);
+    CK_DEC_EXPAND(self_q_norm, self_q_norm_weight, head_dim);
+    CK_DEC_EXPAND(self_k_norm, self_k_norm_weight, head_dim);
+    CK_DEC_EXPAND(cross_norm, cross_norm_weight, hidden_size);
+    CK_DEC_EXPAND(cross_q_norm, cross_q_norm_weight, head_dim);
+    CK_DEC_EXPAND(cross_k_norm, cross_k_norm_weight, head_dim);
+    CK_DEC_EXPAND(ffn_norm, ffn_norm_weight, hidden_size);
+#undef CK_DEC_EXPAND
+
+#define CK_DEC_GEMM(a, weight, c, m, n, kdim) \
+    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace( \
+        (a), (weight), NULL, (c), (m), (n), (kdim), gemm_input, \
+        max_gemm_elements * sizeof(uint16_t), gemm_output, \
+        max_gemm_elements * sizeof(uint16_t), NULL, 0)
+
+    memcpy(output, input, token_elements * sizeof(float));
+    rmsnorm_forward_pytorch_bf16_storage(
+        output, self_norm, norm, NULL, tokens, hidden_size, hidden_size,
+        rms_norm_epsilon);
+    CK_DEC_GEMM(norm, self_q_weight, temporary,
+                tokens, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, q, tokens, heads, head_dim);
+    CK_DEC_GEMM(norm, self_k_weight, temporary,
+                tokens, kv_heads * head_dim, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, k, tokens, kv_heads, head_dim);
+    CK_DEC_GEMM(norm, self_v_weight, temporary,
+                tokens, kv_heads * head_dim, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, v, tokens, kv_heads, head_dim);
+    qk_norm_forward_pytorch_bf16_storage(
+        q, k, self_q_norm, self_k_norm, heads, kv_heads, tokens,
+        head_dim, rms_norm_epsilon);
+    rope_forward_qk_split_direct_muse_pytorch_bf16_storage(
+        q, k, NULL, 0, heads, kv_heads, tokens, head_dim, head_dim,
+        position_offset, head_dim, rope_theta);
+    if (!attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+            q, k, v, stage, heads, kv_heads, tokens, head_dim, head_dim,
+            attention_raw, attention_bytes)) return -4;
+    ck_fastconformer_transpose_head_to_token(
+        stage, temporary, tokens, heads, head_dim);
+    CK_DEC_GEMM(temporary, self_out_weight, projected,
+                tokens, hidden_size, hidden_size);
+    ck_residual_add_token_major_bf16_storage(
+        output, projected, output, tokens, hidden_size);
+
+    rmsnorm_forward_pytorch_bf16_storage(
+        output, cross_norm, norm, NULL, tokens, hidden_size, hidden_size,
+        rms_norm_epsilon);
+    CK_DEC_GEMM(norm, cross_q_weight, temporary,
+                tokens, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        temporary, q, tokens, heads, head_dim);
+    CK_DEC_GEMM(encoder, cross_k_weight, kv_temporary,
+                encoder_frames, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        kv_temporary, k, encoder_frames, heads, head_dim);
+    CK_DEC_GEMM(encoder, cross_v_weight, kv_temporary,
+                encoder_frames, hidden_size, hidden_size);
+    ck_fastconformer_transpose_token_to_head(
+        kv_temporary, v, encoder_frames, heads, head_dim);
+    rmsnorm_forward_pytorch_bf16_storage(
+        q, cross_q_norm, q, NULL, heads * tokens, head_dim, head_dim,
+        rms_norm_epsilon);
+    rmsnorm_forward_pytorch_bf16_storage(
+        k, cross_k_norm, k, NULL, heads * encoder_frames, head_dim,
+        head_dim, rms_norm_epsilon);
+    if (!attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+            q, k, v, stage, heads, heads, tokens, encoder_frames,
+            head_dim, head_dim, encoder_frames,
+            attention_raw, attention_bytes)) return -5;
+    ck_fastconformer_transpose_head_to_token(
+        stage, temporary, tokens, heads, head_dim);
+    CK_DEC_GEMM(temporary, cross_out_weight, projected,
+                tokens, hidden_size, hidden_size);
+    ck_residual_add_token_major_bf16_storage(
+        output, projected, output, tokens, hidden_size);
+
+    rmsnorm_forward_pytorch_bf16_storage(
+        output, ffn_norm, norm, NULL, tokens, hidden_size, hidden_size,
+        rms_norm_epsilon);
+    CK_DEC_GEMM(norm, ffn_gate_weight, gate,
+                tokens, intermediate_size, hidden_size);
+    CK_DEC_GEMM(norm, ffn_up_weight, up,
+                tokens, intermediate_size, hidden_size);
+    for (int token = 0; token < tokens; ++token) {
+        memcpy(packed + (size_t)token * (size_t)(2 * intermediate_size),
+               gate + (size_t)token * (size_t)intermediate_size,
+               (size_t)intermediate_size * sizeof(float));
+        memcpy(packed + (size_t)token * (size_t)(2 * intermediate_size) +
+                   (size_t)intermediate_size,
+               up + (size_t)token * (size_t)intermediate_size,
+               (size_t)intermediate_size * sizeof(float));
+    }
+    swiglu_forward_pytorch_bf16_storage(
+        packed, gate, tokens, intermediate_size);
+    CK_DEC_GEMM(gate, ffn_down_weight, projected,
+                tokens, hidden_size, intermediate_size);
+    ck_residual_add_token_major_bf16_storage(
+        output, projected, output, tokens, hidden_size);
+#undef CK_DEC_GEMM
+    return 0;
 }
 
 void patch_projection_bf16_pytorch_onednn_conv3d_storage(

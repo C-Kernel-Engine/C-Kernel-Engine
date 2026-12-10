@@ -1,0 +1,48 @@
+{
+  "id": "audio_dither_pytorch_f32",
+  "op": "audio_dither",
+  "operation_interface": "audio.dither.separate_mul_add.fp32.v1",
+  "variant": "pytorch_separately_rounded_scale_then_add_fp32",
+  "selection": {"status": "candidate", "priority": 100, "equivalence_group": "audio_dither_pytorch_fp32", "phases": ["prefill"]},
+  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "inputs": [
+    {"name": "input", "dtype": "fp32", "shape": ["N_frames"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"},
+    {"name": "noise", "dtype": "fp32", "shape": ["N_frames"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}
+  ],
+  "weights": [],
+  "outputs": [{"name": "output", "dtype": "fp32", "shape": ["N_frames"], "layout": "contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}],
+  "scratch": [],
+  "dims": ["frames", "dither_scale"],
+  "impl": {
+    "function": "audio_dither_pytorch_f32",
+    "c_declaration": "int audio_dither_pytorch_f32(const float *input, const float *noise, float *output, int frames, float scale);",
+    "sources": ["src/kernels/audio_kernels.c"]
+  },
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [{
+    "contract_id": "audio_dither_pytorch_fp32",
+    "status": "validated",
+    "phases": ["prefill"],
+    "function": "audio_dither_pytorch_f32",
+    "explicit_selector": true,
+    "implementation": {"isa_dispatch": "compile_time", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
+    "arithmetic": {"partial_accumulator": "none", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
+  }],
+  "call_abi": {"version": 1, "params": [
+    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
+    {"name": "noise", "source": "activation:noise", "cast": "const float*", "ports": ["input:noise"]},
+    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
+    {"name": "frames", "source": "dim:frames"},
+    {"name": "scale", "source": "dim:dither_scale"}
+  ]},
+  "call_constant_contract": {
+    "shape_symbols": {"N_frames": "frames"},
+    "buffer_spans": [
+      {"pointer": "input", "elements": "frames", "rows": 1, "width": "frames", "element_bytes": 4},
+      {"pointer": "noise", "elements": "frames", "rows": 1, "width": "frames", "element_bytes": 4},
+      {"pointer": "output", "elements": "frames", "rows": 1, "width": "frames", "element_bytes": 4}
+    ]
+  },
+  "constraints": {"notes": "Input, noise and output must not alias. Compiler contraction is disabled for this function so FP32 noise*scale rounds before the FP32 add. No heap or scratch."},
+  "tests": {"unit": ["tests/test_v8_cohere_asr_v2_frontend.py"], "oracle": "Pinned PyTorch Cohere frontend fixture and adversarial one-ULP FMA cases"}
+}

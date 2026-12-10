@@ -95,6 +95,26 @@ int audio_preemphasis_f32(
     int frames,
     float coefficient);
 
+/* PyTorch TensorIterator-compatible FP32 pre-emphasis. Multiplication and
+ * subtraction are separate rounding boundaries (no FMA contraction). */
+int audio_preemphasis_pytorch_f32(
+    const float *input,
+    float *output,
+    int frames,
+    float coefficient);
+
+/* Reproduce torch.Generator(device="cpu").manual_seed(seed) followed by
+ * torch.randn(frames, dtype=torch.float32) on the pinned AVX2 CPU path. */
+int audio_torch_cpu_randn_f32(float *output, int frames, uint64_t seed);
+
+/* Apply the reference frontend's separately rounded noise scale and add. */
+int audio_dither_pytorch_f32(
+    const float *input,
+    const float *noise,
+    float *output,
+    int frames,
+    float scale);
+
 int audio_feature_normalize_per_feature_f32(
     const float *input,
     float *output,
@@ -102,12 +122,49 @@ int audio_feature_normalize_per_feature_f32(
     int frames,
     float epsilon);
 
+int audio_masked_group_norm_channel_major_f32(
+    const float *input,
+    const uint8_t *frame_mask,
+    const float *weight,
+    const float *bias,
+    float *output,
+    int channels,
+    int frames,
+    float epsilon);
+
+int audio_subframe_expand_add_f32(
+    const float *token_major,
+    const float *subframe_embeddings,
+    float *channel_major,
+    int tokens,
+    int channels,
+    int subframes,
+    int output_frames);
+
+int audio_apply_frame_mask_channel_major_f32(
+    const float *input,
+    const uint8_t *frame_mask,
+    float *output,
+    int channels,
+    int frames);
+
 int audio_relative_sinusoidal_position_f32(
     float *output,
     int frames,
     int channels);
 
 int audio_batch_norm_inference_channel_major_f32(
+    const float *input,
+    const float *running_mean,
+    const float *running_variance,
+    const float *weight,
+    const float *bias,
+    float *output,
+    int channels,
+    int frames,
+    float epsilon);
+
+int audio_batch_norm_inference_channel_major_pytorch_bf16_storage(
     const float *input,
     const float *running_mean,
     const float *running_variance,
@@ -191,6 +248,12 @@ int audio_adain_instance_norm_f32(
     size_t channels, size_t frames, float epsilon);
 
 int audio_stft_precompute_tables_f32(
+    int n_fft,
+    float *window,
+    float *cos_table,
+    float *sin_table);
+
+int audio_stft_precompute_tables_fp64_phase_f32(
     int n_fft,
     float *window,
     float *cos_table,
@@ -326,6 +389,41 @@ int audio_fastconformer_subsampling_f32(
     int output_capacity_frames,
     int *output_frames);
 
+size_t audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes(
+    int feature_frames,
+    int feature_channels,
+    int conv_channels,
+    int hidden_size,
+    int kernel_size,
+    int stride);
+
+int audio_fastconformer_subsampling_pytorch_bf16_storage_workspace(
+    const float *features,
+    const void *conv0_weight,
+    const void *conv0_bias,
+    const void *depthwise1_weight,
+    const void *depthwise1_bias,
+    const void *pointwise1_weight,
+    const void *pointwise1_bias,
+    const void *depthwise2_weight,
+    const void *depthwise2_bias,
+    const void *pointwise2_weight,
+    const void *pointwise2_bias,
+    const void *linear_weight,
+    const void *linear_bias,
+    float *output,
+    void *workspace,
+    size_t workspace_bytes,
+    int feature_frames,
+    int live_frames,
+    int feature_channels,
+    int conv_channels,
+    int hidden_size,
+    int kernel_size,
+    int stride,
+    int output_capacity_frames,
+    int *output_frames);
+
 /*
  * Returns the recommended workspace for the configured CK thread pool. The
  * block also accepts the compatible minimum allocation with one score row per
@@ -390,6 +488,127 @@ int audio_fastconformer_block_f32(
     int conv_kernel_size,
     float layer_norm_epsilon,
     float batch_norm_epsilon);
+
+/* Cohere Transcribe 2 / Nano FastConformer block.  All model tensors use
+ * source-native BF16 storage.  Temporary tensors and widened vector
+ * parameters are supplied through caller-owned workspace. */
+size_t audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(
+    int frames,
+    int hidden_size,
+    int intermediate_size,
+    int heads,
+    int head_dim,
+    int conv_kernel_size);
+
+int audio_fastconformer_block_pytorch_bf16_storage_workspace(
+    const float *input,
+    const void *ff1_norm_weight,
+    const void *ff1_gate_weight,
+    const void *ff1_gate_bias,
+    const void *ff1_up_weight,
+    const void *ff1_up_bias,
+    const void *ff1_down_weight,
+    const void *ff1_down_bias,
+    const void *attn_norm_weight,
+    const void *q_weight,
+    const void *k_weight,
+    const void *v_weight,
+    const void *q_norm_weight,
+    const void *k_norm_weight,
+    const void *attn_out_weight,
+    const void *attn_out_bias,
+    const void *conv_norm_weight,
+    const void *conv_pw1_weight,
+    const void *conv_pw1_bias,
+    const void *conv_dw_weight,
+    const void *conv_dw_bias,
+    const void *conv_bn_mean,
+    const void *conv_bn_variance,
+    const void *conv_bn_weight,
+    const void *conv_bn_bias,
+    const void *conv_pw2_weight,
+    const void *conv_pw2_bias,
+    const void *ff2_norm_weight,
+    const void *ff2_gate_weight,
+    const void *ff2_gate_bias,
+    const void *ff2_up_weight,
+    const void *ff2_up_bias,
+    const void *ff2_down_weight,
+    const void *ff2_down_bias,
+    float *output,
+    void *workspace,
+    size_t workspace_bytes,
+    int frames,
+    int hidden_size,
+    int intermediate_size,
+    int heads,
+    int head_dim,
+    int conv_kernel_size,
+    float rms_norm_epsilon,
+    float batch_norm_epsilon);
+
+size_t audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
+    int frames, int hidden_size, int output_size);
+
+int audio_encoder_finalize_pytorch_bf16_storage_workspace(
+    const float *input,
+    const void *norm_weight,
+    const void *projection_weight,
+    float *output,
+    void *workspace,
+    size_t workspace_bytes,
+    int frames,
+    int hidden_size,
+    int output_size,
+    float rms_norm_epsilon);
+
+/* Cohere ASR v2 pre-norm decoder block. The provider consumes source-native
+ * BF16 weights and uses caller-owned workspace for every intermediate tensor.
+ * It implements full causal self-attention and full encoder cross-attention;
+ * cache ownership and incremental scheduling remain orchestration concerns. */
+size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
+    int tokens,
+    int encoder_frames,
+    int hidden_size,
+    int intermediate_size,
+    int heads,
+    int kv_heads,
+    int head_dim);
+
+int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
+    const float *input,
+    const float *encoder,
+    const void *self_norm_weight,
+    const void *self_q_weight,
+    const void *self_k_weight,
+    const void *self_v_weight,
+    const void *self_q_norm_weight,
+    const void *self_k_norm_weight,
+    const void *self_out_weight,
+    const void *cross_norm_weight,
+    const void *cross_q_weight,
+    const void *cross_k_weight,
+    const void *cross_v_weight,
+    const void *cross_q_norm_weight,
+    const void *cross_k_norm_weight,
+    const void *cross_out_weight,
+    const void *ffn_norm_weight,
+    const void *ffn_gate_weight,
+    const void *ffn_up_weight,
+    const void *ffn_down_weight,
+    float *output,
+    void *workspace,
+    size_t workspace_bytes,
+    int tokens,
+    int encoder_frames,
+    int hidden_size,
+    int intermediate_size,
+    int heads,
+    int kv_heads,
+    int head_dim,
+    float rms_norm_epsilon,
+    float rope_theta,
+    int position_offset);
 
 int audio_glu_split_channel_major_f32(
     const float *input,

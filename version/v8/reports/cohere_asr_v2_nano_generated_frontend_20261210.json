@@ -1,0 +1,49 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_frontend_certification.v1",
+  "status": "pass",
+  "scope": "generated_c_frontend_only",
+  "checks": {
+    "init_success": true,
+    "run_success": true,
+    "shape_exact": true,
+    "finite": true,
+    "rmse_within_5e_4": true,
+    "max_abs_within_5e_2": true,
+    "padding_row_exact_zero": true
+  },
+  "numerical": {
+    "rmse": 0.0000026027403237094404,
+    "rmse_tolerance": 0.0005,
+    "max_abs": 0.00015556812286376953,
+    "max_abs_tolerance": 0.05
+  },
+  "execution": {
+    "elapsed_seconds": 0.06564283464103937,
+    "produced_frames": 744,
+    "shape": [744, 128],
+    "wav": {
+      "sample_rate": 16000,
+      "channels": 1,
+      "bits_per_sample": 16,
+      "frames": 118960
+    }
+  },
+  "identity": {
+    "generated_c_sha256": "10cdd636746fa95f1a11a8c885f720eaf9f5cb8443c8ada395e64e0c032cda38",
+    "model_library_sha256": "7d124a4545268c600180d7d4af7c163d0540b441df3783776044220e73270ead",
+    "engine_library_sha256": "29f83b5bb14cd2836cb661138ff8c38e54e057cc668ea53496fabf85132832c7",
+    "call_ir_sha256": "172dfffdb917b873c850afb0a936be47e5a5fdf6360cba1bb27ae2ef218f33d3",
+    "weights_sha256": "86a012c779af160e4d382abdc69f43e4ccebf4bf567fae03e4473724e59a5607",
+    "wav_sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150",
+    "fixture_sha256": "6f56b7e5bcf7f33772c8d227cdd1674114b58a135cd283af4ca5fc9f70f19e9d",
+    "build_manifest_sha256": "22623ddf5f53701082ae6ccdad2737dc1ebfc3a914de119fd31937598eccaf82"
+  },
+  "claim_boundary": {
+    "frontend": "certified_pinned_16khz_pcm16_mono_short_fixture",
+    "subsampling": "not_generated",
+    "encoder": "not_generated",
+    "decoder": "not_generated",
+    "alignment": "not_generated",
+    "standalone_transcription": "python_hosted_native_composition_only"
+  }
+}

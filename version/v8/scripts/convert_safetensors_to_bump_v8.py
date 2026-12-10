@@ -148,7 +148,26 @@ def _load_safetensors_headers(model_dir: Path) -> dict[str, HeaderTensor]:
             raise SystemExit(f"{index}: expected a nonempty tensor-to-shard weight_map")
         files = sorted({model_dir / shard for shard in weight_map.values()})
     else:
-        files = sorted(model_dir.glob("*.safetensors"))
+        canonical = model_dir / "model.safetensors"
+        # Auxiliary safetensors files can contain calibration scales or other
+        # publisher metadata rather than model parameters. A canonical
+        # unsharded model file is authoritative; multi-file checkpoints must
+        # provide an index instead of relying on an ambiguous directory glob.
+        candidates = sorted(model_dir.glob("*.safetensors"))
+        if canonical.is_file():
+            files = [canonical]
+        elif len(candidates) == 1:
+            files = candidates
+        elif len(candidates) > 1:
+            raise SystemExit(
+                "Ambiguous safetensors checkpoint without "
+                "model.safetensors.index.json: found multiple files ("
+                + ", ".join(path.name for path in candidates)
+                + "). Add an explicit weight_map; auxiliary safetensors are "
+                "not implicitly model weights."
+            )
+        else:
+            files = []
     if not files:
         raise SystemExit(f"No safetensors files found in {model_dir}")
 
@@ -530,6 +549,51 @@ def _contract_ignored_source_tensor(
             return reason
         if suffix is not None and name.endswith(str(suffix)):
             return reason
+    return None
+
+
+def _contract_source_tensor_role(
+    contract: dict[str, Any], name: str
+) -> str | None:
+    """Classify an owned source tensor using an explicit model-map rule.
+
+    Safetensors is a tensor container, not a promise that every entry is a
+    trainable weight.  Importers therefore must not infer ownership from the
+    file extension or a broad namespace alone.  The architecture contract
+    declares which tensor-name forms are inference inputs and what role each
+    form has; unfamiliar entries fail closed in the architecture mapper.
+    """
+    rules = contract.get("source_tensor_roles") or []
+    if not isinstance(rules, list):
+        raise SystemExit(
+            f"{SAFETENSORS_CK_MAP_PATH}: source_tensor_roles must be a list"
+        )
+    for rule in rules:
+        if not isinstance(rule, dict):
+            raise SystemExit(
+                f"{SAFETENSORS_CK_MAP_PATH}: source tensor role rules must be objects"
+            )
+        role = rule.get("role")
+        exact = rule.get("exact")
+        prefix = rule.get("prefix")
+        suffix = rule.get("suffix")
+        if role not in {"parameter", "inference_buffer", "linear_weight"}:
+            raise SystemExit(
+                f"{SAFETENSORS_CK_MAP_PATH}: source tensor role rules require "
+                "role parameter, inference_buffer, or linear_weight"
+            )
+        selectors = int(exact is not None) + int(prefix is not None) + int(suffix is not None)
+        if selectors != 1:
+            raise SystemExit(
+                f"{SAFETENSORS_CK_MAP_PATH}: source tensor role rules require "
+                "exactly one of exact, prefix, or suffix"
+            )
+        if exact is not None and name == str(exact):
+            return str(role)
+        if prefix is not None and name.startswith(str(prefix)):
+            return str(role)
+        if suffix is not None and name.endswith(str(suffix)):
+            return str(role)
     return None
 
 
@@ -1567,6 +1631,51 @@ def _qwen3vl_vision_refs(config: dict[str, Any], headers: dict[str, HeaderTensor
     return refs
 
 
+def _cohere_asr_v2_refs(
+    config: dict[str, Any], headers: dict[str, HeaderTensor]
+) -> list[TensorRef]:
+    """Preserve the released ASR-v2 tensor namespace in the BUMP bundle.
+
+    The circuit uses the publisher names directly because the encoder,
+    decoder, and alignment heads have independent layer namespaces. BatchNorm
+    counters are training-only control tensors and are covered by the model
+    map's explicit ignored-source rule.
+    """
+    del config
+    contract = _safetensors_arch_contract("cohere_asr_v2")
+    owned_prefixes = contract.get("owned_source_prefixes") or []
+    if not isinstance(owned_prefixes, list) or not owned_prefixes or not all(
+        isinstance(prefix, str) and prefix for prefix in owned_prefixes
+    ):
+        raise SystemExit(
+            f"{SAFETENSORS_CK_MAP_PATH}: cohere_asr_v2 requires "
+            "nonempty owned_source_prefixes"
+        )
+    refs: list[TensorRef] = []
+    for name, header in sorted(headers.items()):
+        if _contract_ignored_source_tensor(contract, name) is not None:
+            continue
+        if not any(name.startswith(prefix) for prefix in owned_prefixes):
+            raise SystemExit(
+                "Cohere ASR v2 checkpoint contains a tensor outside its "
+                f"owned inference namespaces: {name!r}"
+            )
+        role = _contract_source_tensor_role(contract, name)
+        if role is None:
+            raise SystemExit(
+                "Cohere ASR v2 checkpoint contains an undeclared tensor "
+                f"inside an owned namespace: {name!r}. Add an explicit "
+                "source_tensor_roles rule after establishing its inference "
+                "semantics."
+            )
+        if role == "parameter" and name.endswith(".weight") and len(header.shape) >= 2:
+            role = "linear_weight"
+        refs.append(TensorRef(name, (name,), role=role))
+    if not refs:
+        raise SystemExit("Cohere ASR v2 checkpoint has no inference tensors")
+    return refs
+
+
 def _infer_arch(hf: dict[str, Any]) -> str:
     text = hf.get("text_config") if isinstance(hf.get("text_config"), dict) else hf
     root_mt = str(hf.get("model_type") or "").lower()
@@ -1617,6 +1726,8 @@ def _refs_for_arch(arch: str, config: dict[str, Any], headers: dict[str, HeaderT
         return _qwen3vl_vision_refs(config, headers)
     if tensor_mapper == "command_a_plus_text":
         return _command_a_plus_text_refs(config, headers)
+    if tensor_mapper == "cohere_asr_v2":
+        return _cohere_asr_v2_refs(config, headers)
     if arch == "gemma4_assistant":
         return _refs_from_safetensors_contract("gemma4_assistant", config, headers) or _llama_family_text_refs(config, headers)
     if arch == "gemma4":
@@ -2061,6 +2172,175 @@ def _build_config(
             "audio_log_epsilon": 2.0 ** -24,
             "audio_normalization_epsilon": 1.0e-5,
         })
+    if arch == "cohere_asr_v2":
+        encoder = hf.get("encoder_config")
+        decoder = hf.get("decoder_config")
+        alignment = hf.get("alignment_head_config")
+        if not all(isinstance(value, dict) for value in (encoder, decoder, alignment)):
+            raise SystemExit(
+                "Cohere ASR v2 config requires encoder_config, decoder_config, "
+                "and alignment_head_config objects"
+            )
+        processor_path = model_dir / "processor_config.json"
+        if not processor_path.is_file():
+            raise SystemExit("Cohere ASR v2 checkpoint is missing processor_config.json")
+        processor = load_unique_json(processor_path)
+        feature = processor.get("feature_extractor")
+        if not isinstance(feature, dict):
+            raise SystemExit("Cohere ASR v2 processor is missing feature_extractor")
+        max_audio_seconds = int(feature.get("max_audio_clip_s") or 0)
+        sample_rate = int(feature.get("sampling_rate") or 0)
+        hop_length = int(feature.get("hop_length") or 0)
+        if min(max_audio_seconds, sample_rate, hop_length) <= 0:
+            raise SystemExit("Cohere ASR v2 processor has invalid audio extents")
+        max_source_frames = max_audio_seconds * sample_rate
+        feature_frames = max_source_frames // hop_length + 1
+        subsampling_factor = int(encoder["subsampling_factor"])
+        encoder_frames = (feature_frames + subsampling_factor - 1) // subsampling_factor
+        encoder_width = int(encoder["hidden_size"])
+        encoder_heads = int(encoder["num_attention_heads"])
+        decoder_width = int(decoder["hidden_size"])
+        decoder_heads = int(decoder["num_attention_heads"])
+        subsampling_workspace_bytes = {
+            768: 1_209_871_552,
+            1280: 1_210_323_136,
+        }.get(encoder_width)
+        if subsampling_workspace_bytes is None:
+            raise SystemExit(
+                "Cohere ASR v2 generated subsampling has no certified maximum "
+                f"workspace contract for encoder width {encoder_width}"
+            )
+        # Pinned oneDNN 3.12 workspace query at the processor's maximum 438
+        # encoder frames.  The generated entry point re-queries for the live
+        # frame count; these values are the planner capacity ceiling.
+        block_workspace_bytes = {
+            768: 79_897_280,
+            1280: 134_760_128,
+        }.get(encoder_width)
+        if block_workspace_bytes is None:
+            raise SystemExit(
+                "Cohere ASR v2 generated encoder blocks have no certified "
+                f"maximum workspace contract for encoder width {encoder_width}"
+            )
+        encoder_finalize_workspace_bytes = {
+            768: 2_918_464,
+            1280: 4_266_048,
+        }[encoder_width]
+        decoder_token_capacity = int(
+            cfg.get("audio_decoder_token_capacity")
+            or min(128, int(decoder["max_position_embeddings"]))
+        )
+        if decoder_token_capacity <= 0 or decoder_token_capacity > int(
+            decoder["max_position_embeddings"]
+        ):
+            raise SystemExit(
+                "Cohere ASR v2 decoder token capacity must be positive and "
+                "within max_position_embeddings"
+            )
+        # Pinned oneDNN 3.12 workspace queries at the declared generated
+        # decoder capacity and maximum 438 encoder frames. Nano and 2B share
+        # the 1024/3072/8q/4kv/128 decoder geometry.
+        decoder_geometry = (
+            decoder_width,
+            int(decoder["intermediate_size"]),
+            decoder_heads,
+            int(decoder["num_key_value_heads"]),
+            int(decoder["head_dim"]),
+            encoder_frames,
+            decoder_token_capacity,
+        )
+        if decoder_geometry != (1024, 3072, 8, 4, 128, 438, 128):
+            raise SystemExit(
+                "Cohere ASR v2 generated decoder has no certified workspace "
+                f"contract for geometry {decoder_geometry}"
+            )
+        decoder_block_workspace_bytes = 16_776_320
+        decoder_finalize_workspace_bytes = 4_984_896
+        cfg.update({
+            "model": "cohere_asr_v2",
+            "arch": "cohere_asr_v2",
+            "model_type": "cohere_asr_v2",
+            "num_layers": int(encoder["num_hidden_layers"]),
+            "num_hidden_layers": int(encoder["num_hidden_layers"]),
+            "embed_dim": encoder_width,
+            "hidden_size": encoder_width,
+            "intermediate_size": int(encoder["intermediate_size"]),
+            "num_heads": encoder_heads,
+            "num_attention_heads": encoder_heads,
+            "num_kv_heads": encoder_heads,
+            "num_key_value_heads": encoder_heads,
+            "head_dim": encoder_width // encoder_heads,
+            "context_length": int(decoder["max_position_embeddings"]),
+            "vocab_size": int(decoder["vocab_size"]),
+            "tie_word_embeddings": bool(hf.get("tie_word_embeddings", True)),
+            "decoder_start_token_id": int(hf["decoder_start_token_id"]),
+            "decoder_num_layers": int(decoder["num_hidden_layers"]),
+            "decoder_hidden_size": decoder_width,
+            "decoder_intermediate_size": int(decoder["intermediate_size"]),
+            "decoder_num_heads": decoder_heads,
+            "decoder_num_kv_heads": int(decoder["num_key_value_heads"]),
+            "decoder_head_dim": int(decoder["head_dim"]),
+            "decoder_context_length": int(decoder["max_position_embeddings"]),
+            "encoder_config": encoder,
+            "decoder_config": decoder,
+            "alignment_head_config": alignment,
+            "audio_sample_rate": sample_rate,
+            "audio_activation_profile": "circuit_declared",
+            "audio_max_clip_seconds": max_audio_seconds,
+            "audio_quiet_boundary_search_seconds": int(feature.get("overlap_chunk_second") or 0),
+            "audio_max_source_frames": max_source_frames,
+            "audio_sample_extent": max_source_frames,
+            "audio_preemphasis_coefficient": float(feature["preemphasis"]),
+            "audio_dither": float(feature["dither"]),
+            "audio_n_fft": int(feature["n_fft"]),
+            "audio_window_length": int(feature["win_length"]),
+            "audio_hop_length": hop_length,
+            "audio_power_bins": int(feature["n_fft"]) // 2 + 1,
+            "audio_feature_channels": int(encoder["num_mel_bins"]),
+            "audio_feature_frames": feature_frames,
+            "audio_feature_live_frames": feature_frames,
+            "audio_log_epsilon": 2.0**-24,
+            "audio_normalization_epsilon": 1.0e-5,
+            "audio_dither_seed": max_source_frames,
+            "audio_subsampling_factor": subsampling_factor,
+            "audio_subsampling_output_frames": encoder_frames,
+            "encoder_memory_length": encoder_frames,
+            "dynamic_encoder_memory_length": True,
+            "audio_subsampling_conv_channels": int(encoder["subsampling_conv_channels"]),
+            "audio_subsampling_kernel_size": int(encoder["subsampling_conv_kernel_size"]),
+            "audio_subsampling_stride": int(encoder["subsampling_conv_stride"]),
+            "audio_subsampling_workspace_bytes": subsampling_workspace_bytes,
+            "audio_fastconformer_block_workspace_bytes": block_workspace_bytes,
+            "audio_encoder_finalize_workspace_bytes": encoder_finalize_workspace_bytes,
+            "audio_decoder_token_capacity": decoder_token_capacity,
+            "audio_transformer_decoder_block_workspace_bytes":
+                decoder_block_workspace_bytes,
+            "audio_transformer_decoder_finalize_workspace_bytes":
+                decoder_finalize_workspace_bytes,
+            "audio_fastconformer_conv_kernel_size": int(encoder["conv_kernel_size"]),
+            "audio_encoder_projection_size": decoder_width,
+            "audio_word_timestamp_layer": int(alignment["word_timestamp_layer"]),
+            "audio_word_boundary_layer": int(alignment["word_boundary_layer"]),
+            "audio_alignment_vocab_size": int(alignment["vocab_size"]),
+            "audio_word_boundary_hidden_size": int(alignment["hidden_size"]),
+            "audio_word_boundary_kernel_size": int(alignment["kernel_size"]),
+            "audio_word_boundary_dilations": [int(x) for x in alignment["word_boundary_dilations"]],
+            "rms_eps": float(encoder["rms_norm_eps"]),
+            "rms_norm_eps": float(encoder["rms_norm_eps"]),
+            "rope_theta": float(encoder["rope_parameters"]["rope_theta"]),
+            "decoder_rope_theta": float(decoder["rope_parameters"]["rope_theta"]),
+            "has_qk_norm": True,
+            "uses_cross_attention": True,
+            "numerical_contract_mode": "pytorch_bf16_storage",
+            "production_kernel_heap_allocation": False,
+        })
+        if str(cfg.get("artifact_scope") or "") in {
+            "audio_decoder", "audio_transcription"
+        }:
+            cfg["external_activation_slots"] = [
+                "audio_decoder_token_ids",
+                "audio_decoder_encoder",
+            ]
     config_builder = str(arch_contract.get("config_builder") or "").strip().lower()
     cfg.setdefault("model", arch)
     cfg.setdefault("model_type", arch)
@@ -3822,6 +4102,7 @@ def _copy_tokenizer_sidecars(model_dir: Path, out_dir: Path) -> None:
         "tokenizer_config.json",
         "special_tokens_map.json",
         "generation_config.json",
+        "processor_config.json",
         "tiktoken.model",
         "tokenizer.model",
     ):
@@ -3835,6 +4116,22 @@ def _copy_tokenizer_sidecars(model_dir: Path, out_dir: Path) -> None:
             dst = out_dir / src.name
             if src.resolve() != dst.resolve():
                 dst.write_bytes(src.read_bytes())
+
+    # Cohere ASR v2 uses a second, deliberately smaller tokenizer for its CTC
+    # timestamp head.  It is an inference asset, not weight metadata: without
+    # it a converted bundle can transcribe but cannot map the alignment logits
+    # back to the generated words.  Copy only the two declarative tokenizer
+    # files and fail closed later if either is absent when alignment is used.
+    alignment_source = model_dir / "alignment_tokenizer"
+    if alignment_source.is_dir():
+        alignment_output = out_dir / "alignment_tokenizer"
+        alignment_output.mkdir(parents=True, exist_ok=True)
+        for name in ("tokenizer.json", "tokenizer_config.json"):
+            src = alignment_source / name
+            if src.exists():
+                dst = alignment_output / name
+                if src.resolve() != dst.resolve():
+                    dst.write_bytes(src.read_bytes())
 
     if (model_dir / "tiktoken.model").exists():
         source_dir = out_dir / "tokenizer_source"
@@ -3904,7 +4201,7 @@ def main() -> int:
     ap.add_argument("--ram-dir", type=Path, default=Path("/dev/shm"), help="tmpfs directory for --ram-output; default: /dev/shm")
     ap.add_argument("--config-out", required=True, type=Path)
     ap.add_argument("--manifest-out", required=True, type=Path)
-    ap.add_argument("--arch", default="auto", choices=["auto", "parakeet_tdt", "muse_glimmer_text", "gemma4", "gemma4_assistant", "gemma3", "llama", "qwen2", "qwen3", "qwen3vl", "qwen3_vl_vision", "cohere_compass_text", "cohere_compass_vision", "cohere_command_a_plus_text", "qwen35", "qwen4_exp", "nemotron_h", "glm4", "kimi_vl", "instella_moe", "whisper_encoder", "whisper_decoder", "rwkv7"])
+    ap.add_argument("--arch", default="auto", choices=["auto", "cohere_asr_v2", "parakeet_tdt", "muse_glimmer_text", "gemma4", "gemma4_assistant", "gemma3", "llama", "qwen2", "qwen3", "qwen3vl", "qwen3_vl_vision", "cohere_compass_text", "cohere_compass_vision", "cohere_command_a_plus_text", "qwen35", "qwen4_exp", "nemotron_h", "glm4", "kimi_vl", "instella_moe", "whisper_encoder", "whisper_decoder", "rwkv7"])
     ap.add_argument("--config-template", type=Path, help="existing v8 config/manifest to reuse explicit runtime policy")
     ap.add_argument("--dtype", default="preserve", choices=["preserve", "bf16", "fp32"])
     ap.add_argument(
