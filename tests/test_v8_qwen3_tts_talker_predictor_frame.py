@@ -12,20 +12,21 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_prompt_first_block import (
     FIXTURE, compile_entry, pinned_prompt_ids, view,
 )
 from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_plan
 from version.v8.tts.build_qwen3_tts_talker_predictor_frame_circuit import (
-    OUTPUT, bridge_plan, build_circuit,
+    bridge_plan, build_circuit,
 )
 
 
 class Qwen3TTSTalkerPredictorFrameTest(unittest.TestCase):
     def test_canonical_graph_and_independent_captures(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        verify_snapshot(graph, "qwen3_tts_talker_predictor_frame_bounded")
         self.assertEqual(bridge_plan(18), {"left_indices": [17, -1],
                                            "right_indices": [-1, 0]})
         bridge = graph["block_types"]["talker_predictor_bridge"]["body"]["ops"]

@@ -12,16 +12,17 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_prompt_first_block import (
     FIXTURE, compile_entry, pinned_prompt_ids, view,
 )
 from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
 from version.v8.tts.build_qwen3_tts_prompt_first_block_circuit import prompt_plan
 from version.v8.tts.build_qwen3_tts_talker_prefill_cache_circuit import (
-    OUTPUT as PREFILL_OUTPUT, build_circuit as prefill_circuit,
+    build_circuit as prefill_circuit,
 )
 from version.v8.tts.build_qwen3_tts_talker_decode_circuit import (
-    OUTPUT as DECODE_OUTPUT, build_circuit as decode_circuit,
+    build_circuit as decode_circuit,
 )
 
 CAPTURE = FIXTURE / "qwen3_tts_talker_continuation.npz"
@@ -38,10 +39,8 @@ class Qwen3TTSTalkerContinuationTest(unittest.TestCase):
         manifest = json.loads(MANIFEST.read_text())
         self.assertEqual(hashlib.sha256(CAPTURE.read_bytes()).hexdigest(),
                          manifest["npz_sha256"])
-        self.assertEqual(PREFILL_OUTPUT.read_text(),
-                         json.dumps(prefill_circuit(), indent=2) + "\n")
-        self.assertEqual(DECODE_OUTPUT.read_text(),
-                         json.dumps(decode_circuit(), indent=2) + "\n")
+        verify_snapshot(prefill_circuit(), "qwen3_tts_talker_prefill_cache_bounded")
+        verify_snapshot(decode_circuit(), "qwen3_tts_talker_decode_bounded")
         self.assertEqual(manifest["model_revision"],
                          "85e237c12c027371202489a0ec509ded67b5e4b5")
         with np.load(CAPTURE) as oracle:

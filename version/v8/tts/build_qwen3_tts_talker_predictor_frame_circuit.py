@@ -9,9 +9,7 @@ prompt row plan, and fixed bridge row plan; no model intermediate is supplied.
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
 from pathlib import Path
 
 if __package__:
@@ -29,7 +27,7 @@ else:
         build_circuit as predictor_frame,
     )
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_talker_predictor_frame_bounded.json"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_talker_predictor_frame_bounded_generated.json"
 PREDICTOR_PREFIX = "pred_"
 
 
@@ -157,17 +155,12 @@ def build_circuit(*, context_tokens: int = 7, talker_layers: int = 28,
     return graph
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("talker-predictor circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+def main():
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == "__main__":

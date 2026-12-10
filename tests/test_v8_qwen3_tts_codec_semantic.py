@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 sys.path.insert(0, str(ROOT / "version/v8/tts"))
 import build_ir_v8
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from build_qwen3_tts_codec_semantic_circuit import build_circuit
 from build_qwen3_tts_codec_rvq_circuit import build_circuit as build_rvq_circuit
 from build_qwen3_tts_codec_preconv_circuit import build_circuit as build_preconv_circuit
@@ -340,14 +341,12 @@ class Qwen3TTSCodecSemanticTest(unittest.TestCase):
             self.assertTrue(np.isfinite(values["semantic_projected"]).all())
 
     def test_authored_circuit_is_current(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_semantic_bounded.json"
-        self.assertEqual(json.loads(path.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "qwen3_tts_codec_semantic_bounded")
         with self.assertRaises(ValueError):
             build_circuit(frames=0)
         with self.assertRaises(ValueError):
             build_circuit(frames=4097)
-        rvq_path = ROOT / "version/v8/circuits/qwen3_tts_codec_rvq_bounded.json"
-        self.assertEqual(json.loads(rvq_path.read_text()), build_rvq_circuit())
+        verify_snapshot(build_rvq_circuit(), "qwen3_tts_codec_rvq_bounded")
         with self.assertRaises(ValueError):
             build_rvq_circuit(acoustic_codebooks=0)
 

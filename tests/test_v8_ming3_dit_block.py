@@ -3,6 +3,7 @@ import ctypes,json
 from pathlib import Path
 import tempfile,unittest
 import numpy as np
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from version.v8.tts.build_ming3_dit_block_circuit import build_circuit,weight_shapes,OUTPUT
 from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
 ROOT=Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ def reference(x,cos,sin,w,heads):
 
 class MingDiTTests(unittest.TestCase):
     def test_freshness_bounds(self):
-        self.assertEqual(json.loads(OUTPUT.read_text()),build_circuit())
+        verify_snapshot(build_circuit(), "ming3_tts_dit_block_fp32_bounded")
         for kwargs in ({'tokens':0},{'width':7},{'heads':0},{'tokens':True},{'mult':9}):
             with self.assertRaises(ValueError):build_circuit(**kwargs)
     def test_nonzero_generated_composition_and_corruption(self):

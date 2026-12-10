@@ -13,14 +13,15 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_code_predictor_prefill import _arena, CAPTURE, MANIFEST
 from tests.test_v8_qwen3_tts_prompt_first_block import compile_entry, view
 from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
 from version.v8.tts.build_qwen3_tts_predictor_feedback_circuit import (
-    OUTPUT, build_circuit,
+    build_circuit,
 )
 from version.v8.tts.build_qwen3_tts_predictor_full_frame_circuit import (
-    OUTPUT as FULL_OUTPUT, build_circuit as full_frame_circuit,
+    build_circuit as full_frame_circuit,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -121,7 +122,7 @@ class Qwen3TTSPredictorFeedbackTest(unittest.TestCase):
         manifest = json.loads(MANIFEST.read_text())
         self.assertEqual(hashlib.sha256(CAPTURE.read_bytes()).hexdigest(),
                          manifest["npz_sha256"])
-        self.assertEqual(OUTPUT.read_text(), json.dumps(build_circuit(), indent=2) + "\n")
+        verify_snapshot(build_circuit(), "qwen3_tts_predictor_first_feedback_bounded")
         graph = build_circuit()
         self.assertEqual(len(weight_shapes(graph)), 59)
         ops = [op for block in graph["block_types"].values()
@@ -137,8 +138,7 @@ class Qwen3TTSPredictorFeedbackTest(unittest.TestCase):
         first_decode = graph["block_types"]["feedback_first_block"]["body"]["ops"]
         self.assertEqual(first_decode[0]["graph_slots"]["inputs"]["input"],
                          "feedback_embedding")
-        self.assertEqual(FULL_OUTPUT.read_text(),
-                         json.dumps(full_frame_circuit(), indent=2) + "\n")
+        verify_snapshot(full_frame_circuit(), "qwen3_tts_predictor_full_frame_bounded")
         self.assertEqual(len(weight_shapes(full_frame_circuit())), 85)
 
     def test_asset_free_generated_feedback_routes_different_ids(self):

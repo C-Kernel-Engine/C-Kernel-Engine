@@ -5,11 +5,11 @@ This establishes graph composition against an FP32 reference. It does not claim
 publisher BF16 storage equivalence, a full DiT, or native speech generation.
 """
 from __future__ import annotations
-import argparse,json,sys
+import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[3];sys.path.insert(0,str(ROOT))
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
-OUTPUT=ROOT/'version/v8/circuits/ming3_tts_dit_block_fp32_bounded.json'
+OUTPUT = ROOT / "version/v8/circuits/generated/ming3_tts_dit_block_fp32_bounded_generated.json"
 
 def build_circuit(tokens=3,width=1024,heads=16,mult=4):
     if any(type(v) is not int for v in (tokens,width,heads,mult)) or not 1<=tokens<=128 or not 1<=heads<=64 or not 2<=width<=2048 or width%heads or (width//heads)%2 or not 1<=mult<=8:
@@ -75,8 +75,11 @@ def build_circuit(tokens=3,width=1024,heads=16,mult=4):
 from version.v8.scripts.checked_circuit_authoring_v8 import declared_f32_weight_shapes as weight_shapes
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=OUTPUT);p.add_argument('--check',action='store_true');a=p.parse_args();content=json.dumps(build_circuit(),indent=2)+'\n'
-    if a.check:
-        if a.output.read_text()!=content:raise SystemExit('Ming block circuit stale')
-    else:a.output.write_text(content)
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
+
+
 if __name__=='__main__':main()
