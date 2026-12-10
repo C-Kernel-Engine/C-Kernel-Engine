@@ -1,0 +1,225 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_waveform_e2e.v1",
+  "status": "pass",
+  "scope": "one_generated_library_wav_frontend_encoder_decoder_greedy",
+  "checks": {
+    "init_success": true,
+    "frontend_success": true,
+    "frontend_frames_exact": true,
+    "frontend_within_contract": true,
+    "encoder_success": true,
+    "encoder_frames_exact": true,
+    "decoder_success": true,
+    "greedy_trajectory_exact": true,
+    "eos_reached": true,
+    "transcript_nonempty": true,
+    "encoder_bridge_finite": true
+  },
+  "statuses": {
+    "init": 0,
+    "frontend": 0,
+    "encoder": 0,
+    "decoder": 0
+  },
+  "numerical": {
+    "frontend": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": false,
+      "max_abs": 0.00015556812286376953,
+      "rmse": 0.0000026027403068354235
+    },
+    "encoder_bridge": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": false,
+      "max_abs": 0.09375,
+      "rmse": 0.011999378668202448
+    },
+    "contract": {
+      "frontend_max_abs": 0.05,
+      "frontend_rmse": 0.0005,
+      "full_pipeline_token_trajectory": "exact"
+    }
+  },
+  "tokens": {
+    "prompt": [
+      13764,
+      7,
+      4,
+      5,
+      221,
+      62
+    ],
+    "actual": [
+      13764,
+      7,
+      4,
+      5,
+      221,
+      62,
+      2178,
+      13784,
+      563,
+      792,
+      13789,
+      13767,
+      4394,
+      546,
+      939,
+      593,
+      993,
+      916,
+      6175,
+      10672,
+      632,
+      1340,
+      13765,
+      877,
+      13784,
+      9504,
+      2102,
+      858,
+      3057,
+      13785,
+      884,
+      580,
+      4773,
+      935,
+      746,
+      527,
+      1916,
+      2239,
+      4341,
+      13785,
+      3
+    ],
+    "expected": [
+      13764,
+      7,
+      4,
+      5,
+      221,
+      62,
+      2178,
+      13784,
+      563,
+      792,
+      13789,
+      13767,
+      4394,
+      546,
+      939,
+      593,
+      993,
+      916,
+      6175,
+      10672,
+      632,
+      1340,
+      13765,
+      877,
+      13784,
+      9504,
+      2102,
+      858,
+      3057,
+      13785,
+      884,
+      580,
+      4773,
+      935,
+      746,
+      527,
+      1916,
+      2239,
+      4341,
+      13785,
+      3
+    ],
+    "first_divergence": null
+  },
+  "transcript": "Well, I don't wish to see it any more,\" observed Phoebe, turning away her eyes. It is certainly very like the old portrait.",
+  "timing": {
+    "frontend_seconds": 0.06716170301660895,
+    "encoder_seconds": 1.465434170793742,
+    "decoder_seconds": 0.5372055917978287,
+    "wall_seconds": 2.0698014656081796,
+    "audio_seconds": 7.435,
+    "classification": "single_run_inference_excludes_weight_loading_and_hashing",
+    "real_time_factor": 0.27838620922773094
+  },
+  "audio": {
+    "bytes": 237964,
+    "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+  },
+  "runtime": {
+    "weights": {
+      "bytes": 4295191295,
+      "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+    },
+    "manifest_map": {
+      "bytes": 191607,
+      "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+    },
+    "generated_c": {
+      "bytes": 345361,
+      "sha256": "3117be62ee970b6d1a8c85b1157e299da3e890fdd953cb73c7ccddeb3226a8b4"
+    },
+    "loaded_libraries": {
+      "model_library": {
+        "bytes": 81648,
+        "sha256": "f38f2a5169cbb81c0f10cdf6558dc4d2e32c36865262459977eb1573faa51db2"
+      },
+      "engine_library": {
+        "bytes": 2402960,
+        "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      }
+    }
+  },
+  "reference": {
+    "complete": {
+      "bytes": 138853100,
+      "sha256": "14c569b6ecfc08538783695b5cecf532da44e477232cd95a5572228e9cd5ae69"
+    },
+    "frontend": {
+      "bytes": 6245236,
+      "sha256": "6f56b7e5bcf7f33772c8d227cdd1674114b58a135cd283af4ca5fc9f70f19e9d"
+    }
+  },
+  "harness_contract": {
+    "transcript_field": "transcript",
+    "audio_seconds_field": "timing.audio_seconds",
+    "wall_seconds_field": "timing.wall_seconds",
+    "quality_review": "external_audio_comparison_lane"
+  },
+  "limitations": [
+    "The generated decoder recomputes full causal history per token",
+    "Word alignment heads remain host-orchestrated and are not part of this generated library",
+    "This report certifies one pinned short English fixture; quality is a separate lane"
+  ],
+  "provenance": {
+    "source_revision": "8efe5d0750ef0b98dd7a0c23e5e2907254a7d98b",
+    "host": "cke-amd-zen5-01",
+    "checkpoint": "CohereLabs/cohere-transcribe-2.0",
+    "checkpoint_revision": "48365bd792a8542f8a833ee468c261106a9dc80d",
+    "encoder_blocks": 48,
+    "decoder_blocks": 8,
+    "lowered_calls": 70,
+    "conversion": {
+      "source_tensors": 1827,
+      "consumed": 1779,
+      "ignored": 48,
+      "unmapped": 0,
+      "generated_and_cached_weight_entries_identical": true
+    },
+    "threads": 16,
+    "onednn": "3.12.0",
+    "sleef_container_sha256": "86dc349b8c8b7b7cebd537f829002ba716c9b7e2a4ce3555b22b0f4f018c9b49",
+    "frontend_reference": "shared Nano and 2B processor configuration, same pinned WAV"
+  }
+}
