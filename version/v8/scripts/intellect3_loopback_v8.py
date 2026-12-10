@@ -52,6 +52,10 @@ def make_app(chat, capacity, get_rows):
 
                 result = generate_request(chat, prepared, capacity, request.max_new_tokens, get_rows,
                                           should_cancel=cancelled.is_set, on_token=on_token)
+                if result["finish_reason"] == "cancelled":
+                    logging.getLogger("uvicorn.error").info(
+                        "INTELLECT-3 request cancelled after %d consumed positions",
+                        result["consumed_positions"])
             except Exception:
                 logging.getLogger(__name__).exception("direct-mapped generation failed")
                 outcome = ("error", {"error": "generated execution failed"})
