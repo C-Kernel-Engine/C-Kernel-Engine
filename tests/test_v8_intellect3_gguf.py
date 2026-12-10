@@ -1,6 +1,7 @@
 """Packed source import and complete generated token-to-logit execution."""
 
 import ctypes
+from contextlib import contextmanager
 from functools import partial
 import hashlib
 import io
@@ -9,6 +10,7 @@ import mmap
 import os
 from pathlib import Path
 import socket
+import sys
 import threading
 import time
 from dataclasses import replace
@@ -26,6 +28,7 @@ from version.v8.scripts.intellect3_gguf_v8 import (
     bind_entries, build_plan, direct_shard_plan, mapped_shards, materialize, read_sources, token_logits,
 )
 from version.v8.scripts.intellect3_chat_v8 import PublisherChat, generate_request
+from version.v8.scripts import intellect3_chat_v8, intellect3_gguf_v8
 
 
 class TestChatTokens:
@@ -57,6 +60,49 @@ def test_text_budget_and_stops(stop):
     assert result["stop_token_id"] == stop
     assert result["generated_ids"] == ([7, 8, 9] if stop is None else [7])
     assert len(calls) == (4 if stop is None else 3)
+
+
+def test_direct_text_cli_uses_a_single_resident_mapping(tmp_path, monkeypatch, capsys):
+    one, two = tmp_path / "one.gguf", tmp_path / "two.gguf"
+    one.touch()
+    two.touch()
+    maps, calls = [], []
+    plan = {"entries": [], "template": {}, "config": {"vocab_size": 17}}
+
+    class Chat(TestChatTokens):
+        def __init__(self, _assets, _metadata):
+            pass
+
+        def prepare(self, prompt):
+            return prompt, [int(prompt)]
+
+    @contextmanager
+    def mapped(*_args):
+        maps.append(object())
+        yield maps[-1]
+
+    def rows(_run, arena, _layout, _vocab, _expert_count, ids, *, greedy_steps):
+        calls.append((arena, ids, greedy_steps))
+        yield np.arange(17, dtype=np.float32)
+
+    monkeypatch.setattr(intellect3_chat_v8, "PublisherChat", Chat)
+    monkeypatch.setattr(intellect3_gguf_v8, "read_sources", lambda *a, **k: ({}, {}))
+    monkeypatch.setattr(intellect3_gguf_v8, "build_plan", lambda *_: (plan, []))
+    monkeypatch.setattr(intellect3_gguf_v8, "direct_shard_plan", lambda *_: (plan, ()))
+    monkeypatch.setattr(intellect3_gguf_v8, "compile_native_graph", lambda *a, **k: (None,) * 5)
+    monkeypatch.setattr(intellect3_gguf_v8, "mapped_shards", mapped)
+    monkeypatch.setattr(intellect3_gguf_v8, "token_logits", rows)
+    monkeypatch.setattr(sys, "argv", [
+        "reader", str(one), str(two), "--build-dir", str(tmp_path / "build"),
+        "--direct-map", "--chat-assets", str(tmp_path), "--capacity", "4",
+        "--max-new-tokens", "1", "--prompt", "2", "--prompt", "3", "--prompt", "2",
+    ])
+    intellect3_gguf_v8.main()
+    reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()][1:]
+    assert len(maps) == 1
+    assert calls == [(maps[0], [2], 0), (maps[0], [3], 0), (maps[0], [2], 0)]
+    assert [r["prompt_ids"] for r in reports] == [[2], [3], [2]]
+    assert all(r["finish_reason"] == "stop" and r["stop_token_id"] == 16 for r in reports)
 
 
 @pytest.mark.parametrize("cancel_after", [0, 1, 2, 3])

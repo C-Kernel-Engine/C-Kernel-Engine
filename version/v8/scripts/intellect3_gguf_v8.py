@@ -311,12 +311,12 @@ def main():
             layout, _, _, library, run = compile_native_graph(
                 folder, plan, plan["template"], runtime_sources=support, extra_exports=exports)
         if args.materialize:
-            partial, final = folder / "arena.partial", folder / "arena.bin"
+            staging, final = folder / "arena.partial", folder / "arena.bin"
             try:
-                materialize(partial, layout, streams, sources)
-                partial.rename(final)
+                materialize(staging, layout, streams, sources)
+                staging.rename(final)
             finally:
-                partial.unlink(missing_ok=True)
+                staging.unlink(missing_ok=True)
         if args.chat_assets:
             with mapped_shards(library, layout, plan, streams, spans) as arena:
                 rows = partial(token_logits, run, arena, layout, plan["config"]["vocab_size"],
