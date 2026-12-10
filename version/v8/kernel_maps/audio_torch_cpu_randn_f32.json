@@ -1,0 +1,39 @@
+{
+  "id": "audio_torch_cpu_randn_f32",
+  "op": "audio_torch_cpu_randn",
+  "operation_interface": "audio.random.pytorch_cpu_mt19937_normal.fp32.v1",
+  "variant": "pytorch_cpu_mt19937_avx2_normal_fill16_fp32",
+  "selection": {"status": "candidate", "priority": 100, "equivalence_group": "audio_torch_cpu_randn_fp32", "phases": ["prefill"]},
+  "quant": {"weight": "none", "activation": "none", "output": "fp32"},
+  "inputs": [],
+  "weights": [],
+  "outputs": [{"name": "output", "dtype": "fp32", "shape": ["N_frames"], "layout": "contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}],
+  "scratch": [],
+  "dims": ["frames", "dither_seed"],
+  "impl": {
+    "function": "audio_torch_cpu_randn_f32",
+    "c_declaration": "int audio_torch_cpu_randn_f32(float *output, int frames, uint64_t seed);",
+    "sources": ["src/kernels/audio_kernels.c", "src/kernels/pytorch_avx_mathfun_f32.h"]
+  },
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [{
+    "contract_id": "audio_torch_cpu_randn_fp32",
+    "status": "validated",
+    "phases": ["prefill"],
+    "function": "audio_torch_cpu_randn_f32",
+    "explicit_selector": true,
+    "implementation": {"isa_dispatch": "compile_time", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
+    "arithmetic": {"partial_accumulator": "none", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "serial"}
+  }],
+  "call_abi": {"version": 1, "params": [
+    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
+    {"name": "frames", "source": "dim:frames"},
+    {"name": "seed", "source": "dim:dither_seed"}
+  ]},
+  "call_constant_contract": {
+    "shape_symbols": {"N_frames": "frames"},
+    "buffer_spans": [{"pointer": "output", "elements": "frames", "rows": 1, "width": "frames", "element_bytes": 4}]
+  },
+  "constraints": {"notes": "Requires AVX2 and FMA. frames must be at least 16. Reproduces the pinned PyTorch contiguous FP32 CPU normal_fill path, including the recomputed final 16 values. Fixed 624-word MT19937 state is call-local stack state; no heap or shared mutable state."},
+  "tests": {"unit": ["tests/test_v8_cohere_asr_v2_frontend.py"], "oracle": "Pinned PyTorch Cohere frontend fixture: 118960 FP32 values compared by SHA-256 and direct Ryzen bit comparison"}
+}

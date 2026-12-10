@@ -1,0 +1,21 @@
+{
+  "id": "audio_apply_frame_mask_channel_major_f32", "op": "audio_apply_frame_mask", "operation_interface": "audio.frame_mask.channel_major.fp32.v1", "variant": "copy_valid_zero_invalid",
+  "selection": {"status": "candidate", "priority": 100, "equivalence_group": "audio_apply_frame_mask_fp32", "phases": ["prefill"]},
+  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "inputs": [
+    {"name": "input", "dtype": "fp32", "shape": ["C", "T"], "layout": "channel_major", "access": "read", "storage_class": "activation", "consumption": "required"},
+    {"name": "frame_mask", "dtype": "u8", "shape": ["T"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}
+  ],
+  "weights": [], "outputs": [{"name": "output", "dtype": "fp32", "shape": ["C", "T"], "layout": "channel_major", "access": "write", "storage_class": "activation", "consumption": "required"}], "scratch": [], "dims": ["channels", "frames"],
+  "impl": {"function": "audio_apply_frame_mask_channel_major_f32", "c_declaration": "int audio_apply_frame_mask_channel_major_f32(const float *input, const uint8_t *frame_mask, float *output, int channels, int frames);", "sources": ["src/kernels/audio_kernels.c"]},
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [{"contract_id": "audio_apply_frame_mask_fp32", "status": "validated", "phases": ["prefill"], "function": "audio_apply_frame_mask_channel_major_f32", "explicit_selector": true, "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}}, "arithmetic": {"partial_accumulator": "none", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}}],
+  "call_abi": {"version": 1, "params": [
+    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
+    {"name": "frame_mask", "source": "activation:frame_mask", "cast": "const uint8_t*", "ports": ["input:frame_mask"]},
+    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
+    {"name": "channels", "source": "dim:channels"}, {"name": "frames", "source": "dim:frames"}
+  ]},
+  "constraints": {"notes": "Input and output may alias. No heap or scratch."},
+  "tests": {"unit": ["tests/test_v8_cohere_asr_v2_frontend.py"], "oracle": "Pinned Cohere ASR v2 Nano boundary-head X-Ray"}
+}

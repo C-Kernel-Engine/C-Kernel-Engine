@@ -11,6 +11,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The production engine supplies this entry point from the v8 parallel
+ * prefill runtime.  The standalone parity library deliberately has no v8
+ * scheduler dependency, so keep its audio-kernel source closure complete by
+ * dispatching to the same serial production GEMM used below that layer. */
+void gemm_nt_f32_llama_production(
+    const float *A, const float *B, const float *bias, float *C,
+    int M, int N, int K);
+
+void gemm_nt_f32_llama_production_parallel_dispatch(
+    const float *A, const float *B, const float *bias, float *C,
+    int M, int N, int K)
+{
+    gemm_nt_f32_llama_production(A, B, bias, C, M, N, K);
+}
+
 /* External kernel function declarations */
 
 /* Dequantization kernels (from dequant_kernels.c) */

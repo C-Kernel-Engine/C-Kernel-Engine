@@ -1,0 +1,79 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_waveform_e2e.v1",
+  "status": "pass",
+  "scope": "one_generated_library_wav_frontend_encoder_decoder_greedy",
+  "checks": {
+    "init_success": true,
+    "frontend_success": true,
+    "frontend_frames_exact": true,
+    "frontend_within_contract": true,
+    "encoder_success": true,
+    "encoder_frames_exact": true,
+    "decoder_success": true,
+    "greedy_trajectory_exact": true,
+    "eos_reached": true,
+    "transcript_nonempty": true
+  },
+  "statuses": {"init": 0, "frontend": 0, "encoder": 0, "decoder": 0},
+  "numerical": {
+    "frontend": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": false,
+      "max_abs": 0.00015556812286376953,
+      "rmse": 2.6027403068354235e-06
+    },
+    "encoder_bridge": {
+      "shape_exact": true,
+      "finite": true,
+      "bit_exact": false,
+      "max_abs": 0.078125,
+      "rmse": 0.007221875846521835
+    },
+    "contract": {
+      "frontend_max_abs": 0.05,
+      "frontend_rmse": 0.0005,
+      "full_pipeline_token_trajectory": "exact"
+    }
+  },
+  "tokens": {
+    "prompt": [13764, 7, 4, 5, 221, 62],
+    "actual": [13764, 7, 4, 5, 221, 62, 2178, 13784, 563, 792, 13789, 13767, 4394, 546, 939, 593, 993, 916, 6175, 10672, 632, 1340, 13765, 877, 13784, 9504, 2102, 858, 3057, 13785, 884, 580, 4773, 935, 746, 527, 1916, 2239, 4341, 13785, 3],
+    "expected": [13764, 7, 4, 5, 221, 62, 2178, 13784, 563, 792, 13789, 13767, 4394, 546, 939, 593, 993, 916, 6175, 10672, 632, 1340, 13765, 877, 13784, 9504, 2102, 858, 3057, 13785, 884, 580, 4773, 935, 746, 527, 1916, 2239, 4341, 13785, 3],
+    "first_divergence": null
+  },
+  "timing": {
+    "frontend_seconds": 0.065712318290025,
+    "encoder_seconds": 0.21707882545888424,
+    "decoder_seconds": 0.43286922574043274,
+    "wall_seconds": 0.715660369489342,
+    "audio_seconds": 7.435,
+    "classification": "diagnostic_not_final_benchmark"
+  },
+  "harness_contract": {
+    "transcript_field": "transcript",
+    "audio_seconds_field": "timing.audio_seconds",
+    "wall_seconds_field": "timing.wall_seconds",
+    "quality_review": "external_audio_comparison_lane"
+  },
+  "limitations": [
+    "The generated decoder recomputes full causal history per token",
+    "Word alignment heads remain host-orchestrated and are not part of this generated library",
+    "This report certifies one pinned short English fixture; quality is a separate lane"
+  ],
+  "transcript": {
+    "sha256": "0206b633a6199aa9549707ffe9950ace1e48daea48e773fd16e767a2af57d731",
+    "words": 23
+  },
+  "identity": {
+    "audio_sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150",
+    "weights_sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280",
+    "manifest_map_sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781",
+    "generated_c_sha256": "47c452ab5e47cc056846ac889b54e2872d596af282b58ba2ac1f48f37e466e4c",
+    "model_library_sha256": "09aa01254a98551c66223f52ab13fbaace9b8bf605c59330b10909dda6b7b8c6",
+    "engine_library_sha256": "0fe2b3398eab6fe91a51da71a1d97404bb17380f06c0a786705e3b0079bf5c11",
+    "tokenizer_library_sha256": "b69521db219120ba0709908026c9bbad794639af82a31d11870323e5e076394b",
+    "complete_fixture_sha256": "ca56ac05e5d92feb7feea6868de23c9a5e28fa008961b620b74eea28a451f294",
+    "frontend_fixture_sha256": "6f56b7e5bcf7f33772c8d227cdd1674114b58a135cd283af4ca5fc9f70f19e9d"
+  }
+}

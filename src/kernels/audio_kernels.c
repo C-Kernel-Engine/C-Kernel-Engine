@@ -6,6 +6,8 @@
 #include "ckernel_audio.h"
 #include "ckernel_engine.h"
 #include "ck_threadpool.h"
+#include "bf16_utils.h"
+#include "pytorch_avx_mathfun_f32.h"
 
 #include <math.h>
 #include <limits.h>
@@ -397,6 +399,191 @@ int audio_preemphasis_f32(
     return 0;
 }
 
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+int audio_preemphasis_pytorch_f32(
+    const float *input,
+    float *output,
+    int frames,
+    float coefficient)
+{
+    if (input == NULL || output == NULL) return -1;
+    if (frames <= 0 || !isfinite(coefficient) || input == output) return -2;
+    output[0] = input[0];
+    int frame = 1;
+#if defined(__AVX512F__)
+    const __m512 coefficient_vector = _mm512_set1_ps(coefficient);
+    for (; frame + 16 <= frames; frame += 16) {
+        const __m512 current = _mm512_loadu_ps(input + frame);
+        const __m512 previous = _mm512_loadu_ps(input + frame - 1);
+        const __m512 product = _mm512_mul_ps(coefficient_vector, previous);
+        _mm512_storeu_ps(output + frame, _mm512_sub_ps(current, product));
+    }
+#elif defined(__AVX2__)
+    const __m256 coefficient_vector = _mm256_set1_ps(coefficient);
+    for (; frame + 8 <= frames; frame += 8) {
+        const __m256 current = _mm256_loadu_ps(input + frame);
+        const __m256 previous = _mm256_loadu_ps(input + frame - 1);
+        const __m256 product = _mm256_mul_ps(coefficient_vector, previous);
+        _mm256_storeu_ps(output + frame, _mm256_sub_ps(current, product));
+    }
+#endif
+    for (; frame < frames; ++frame) {
+        /* Volatile preserves the reference's separate FP32 multiply/store
+         * boundary even under the repository's aggressive optimization. */
+        volatile float product = coefficient * input[frame - 1];
+        output[frame] = input[frame] - product;
+    }
+    return 0;
+}
+
+#define CK_TORCH_MT_STATE_N 624
+#define CK_TORCH_MT_STATE_M 397
+#define CK_TORCH_MT_MATRIX_A UINT32_C(0x9908b0df)
+
+typedef struct {
+    int left;
+    uint32_t next;
+    uint32_t state[CK_TORCH_MT_STATE_N];
+} ck_torch_mt19937;
+
+static inline uint32_t ck_torch_mt_twist(uint32_t first, uint32_t second)
+{
+    const uint32_t mixed =
+        (first & UINT32_C(0x80000000)) | (second & UINT32_C(0x7fffffff));
+    return (mixed >> 1) ^ ((second & 1u) ? CK_TORCH_MT_MATRIX_A : 0u);
+}
+
+static void ck_torch_mt_next_state(ck_torch_mt19937 *generator)
+{
+    uint32_t *cursor = generator->state;
+    generator->left = CK_TORCH_MT_STATE_N;
+    generator->next = 0;
+    for (int remaining = CK_TORCH_MT_STATE_N - CK_TORCH_MT_STATE_M + 1;
+         --remaining; ++cursor) {
+        *cursor = cursor[CK_TORCH_MT_STATE_M] ^
+            ck_torch_mt_twist(cursor[0], cursor[1]);
+    }
+    for (int remaining = CK_TORCH_MT_STATE_M; --remaining; ++cursor) {
+        *cursor = cursor[CK_TORCH_MT_STATE_M - CK_TORCH_MT_STATE_N] ^
+            ck_torch_mt_twist(cursor[0], cursor[1]);
+    }
+    *cursor = cursor[CK_TORCH_MT_STATE_M - CK_TORCH_MT_STATE_N] ^
+        ck_torch_mt_twist(cursor[0], generator->state[0]);
+}
+
+static void ck_torch_mt_seed(ck_torch_mt19937 *generator, uint64_t seed)
+{
+    generator->state[0] = (uint32_t)seed;
+    for (uint32_t index = 1; index < CK_TORCH_MT_STATE_N; ++index) {
+        const uint32_t previous = generator->state[index - 1];
+        generator->state[index] = UINT32_C(1812433253) *
+            (previous ^ (previous >> 30)) + index;
+    }
+    generator->left = 1;
+    generator->next = 0;
+}
+
+static uint32_t ck_torch_mt_random(ck_torch_mt19937 *generator)
+{
+    if (--generator->left == 0) ck_torch_mt_next_state(generator);
+    uint32_t value = generator->state[generator->next++];
+    value ^= value >> 11;
+    value ^= (value << 7) & UINT32_C(0x9d2c5680);
+    value ^= (value << 15) & UINT32_C(0xefc60000);
+    value ^= value >> 18;
+    return value;
+}
+
+static float ck_torch_uniform_f32(ck_torch_mt19937 *generator)
+{
+    const uint32_t mantissa =
+        ck_torch_mt_random(generator) & UINT32_C(0x00ffffff);
+    return (float)mantissa * (1.0f / 16777216.0f);
+}
+
+#if defined(__AVX2__) && defined(__FMA__)
+static void ck_torch_normal_fill_16_f32(float *data)
+{
+    const __m256 one = _mm256_set1_ps(1.0f);
+    const __m256 minus_two = _mm256_set1_ps(-2.0f);
+    const __m256 two_pi = _mm256_set1_ps(
+        (float)(2.0f * 3.14159265358979323846));
+    const __m256 u1 = _mm256_sub_ps(one, _mm256_loadu_ps(data));
+    const __m256 u2 = _mm256_loadu_ps(data + 8);
+    const __m256 radius = _mm256_sqrt_ps(_mm256_mul_ps(
+        minus_two, ck_pytorch_log256_ps(u1)));
+    const __m256 theta = _mm256_mul_ps(two_pi, u2);
+    __m256 sine;
+    __m256 cosine;
+    ck_pytorch_sincos256_ps(theta, &sine, &cosine);
+    const __m256 zero = _mm256_setzero_ps();
+    _mm256_storeu_ps(data, _mm256_fmadd_ps(
+        _mm256_mul_ps(radius, cosine), one, zero));
+    _mm256_storeu_ps(data + 8, _mm256_fmadd_ps(
+        _mm256_mul_ps(radius, sine), one, zero));
+}
+#endif
+
+int audio_torch_cpu_randn_f32(float *output, int frames, uint64_t seed)
+{
+    if (output == NULL) return -1;
+    if (frames < 16) return -2;
+#if !defined(__AVX2__) || !defined(__FMA__)
+    (void)seed;
+    return -3;
+#else
+    ck_torch_mt19937 generator;
+    ck_torch_mt_seed(&generator, seed);
+    for (int index = 0; index < frames; ++index) {
+        output[index] = ck_torch_uniform_f32(&generator);
+    }
+    for (int index = 0; index < frames - 15; index += 16) {
+        ck_torch_normal_fill_16_f32(output + index);
+    }
+    if ((frames & 15) != 0) {
+        float *tail = output + frames - 16;
+        for (int index = 0; index < 16; ++index) {
+            tail[index] = ck_torch_uniform_f32(&generator);
+        }
+        ck_torch_normal_fill_16_f32(tail);
+    }
+    return 0;
+#endif
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+int audio_dither_pytorch_f32(
+    const float *input,
+    const float *noise,
+    float *output,
+    int frames,
+    float scale)
+{
+    if (input == NULL || noise == NULL || output == NULL) return -1;
+    if (frames <= 0 || !isfinite(scale) || output == input || output == noise) {
+        return -2;
+    }
+    int index = 0;
+#if defined(__AVX2__)
+    const __m256 scale_vector = _mm256_set1_ps(scale);
+    for (; index + 8 <= frames; index += 8) {
+        const __m256 scaled = _mm256_mul_ps(
+            _mm256_loadu_ps(noise + index), scale_vector);
+        _mm256_storeu_ps(output + index, _mm256_add_ps(
+            _mm256_loadu_ps(input + index), scaled));
+    }
+#endif
+    for (; index < frames; ++index) {
+        volatile float scaled = noise[index] * scale;
+        output[index] = input[index] + scaled;
+    }
+    return 0;
+}
+
 int audio_feature_normalize_per_feature_f32(
     const float *input,
     float *output,
@@ -434,6 +621,125 @@ int audio_feature_normalize_per_feature_f32(
             const size_t index = (size_t)frame * channels + channel;
             output[index] = (float)((double)input[index] - mean) *
                 inverse_standard_deviation;
+        }
+    }
+    return 0;
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+int audio_masked_group_norm_channel_major_f32(
+    const float *input,
+    const uint8_t *frame_mask,
+    const float *weight,
+    const float *bias,
+    float *output,
+    int channels,
+    int frames,
+    float epsilon)
+{
+    if (input == NULL || frame_mask == NULL || weight == NULL ||
+        bias == NULL || output == NULL) {
+        return -1;
+    }
+    if (channels <= 0 || frames <= 0 || !isfinite(epsilon) || epsilon < 0.0f ||
+        output == input) {
+        return -2;
+    }
+    size_t valid_elements = 0;
+    float sum = 0.0f;
+    for (int channel = 0; channel < channels; ++channel) {
+        const float *row = input + (size_t)channel * (size_t)frames;
+        for (int frame = 0; frame < frames; ++frame) {
+            if (frame_mask[frame] != 0) {
+                sum += row[frame];
+                ++valid_elements;
+            }
+        }
+    }
+    if (valid_elements == 0 || valid_elements > (size_t)INT_MAX) return -3;
+    const float mean = sum / (float)valid_elements;
+    float squared_sum = 0.0f;
+    for (int channel = 0; channel < channels; ++channel) {
+        const float *row = input + (size_t)channel * (size_t)frames;
+        for (int frame = 0; frame < frames; ++frame) {
+            if (frame_mask[frame] != 0) {
+                const float difference = row[frame] - mean;
+                squared_sum += difference * difference;
+            }
+        }
+    }
+    const float inverse_stddev = 1.0f / sqrtf(
+        squared_sum / (float)valid_elements + epsilon);
+    if (!isfinite(inverse_stddev)) return -4;
+    for (int channel = 0; channel < channels; ++channel) {
+        const float *input_row = input + (size_t)channel * (size_t)frames;
+        float *output_row = output + (size_t)channel * (size_t)frames;
+        for (int frame = 0; frame < frames; ++frame) {
+            if (frame_mask[frame] == 0) {
+                output_row[frame] = 0.0f;
+                continue;
+            }
+            const float normalized = (input_row[frame] - mean) * inverse_stddev;
+            const float scaled = normalized * weight[channel];
+            output_row[frame] = scaled + bias[channel];
+        }
+    }
+    return 0;
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+int audio_subframe_expand_add_f32(
+    const float *token_major,
+    const float *subframe_embeddings,
+    float *channel_major,
+    int tokens,
+    int channels,
+    int subframes,
+    int output_frames)
+{
+    if (token_major == NULL || subframe_embeddings == NULL ||
+        channel_major == NULL) {
+        return -1;
+    }
+    if (tokens <= 0 || channels <= 0 || subframes <= 0 || output_frames <= 0) {
+        return -2;
+    }
+    const int64_t expanded_frames = (int64_t)tokens * (int64_t)subframes;
+    for (int channel = 0; channel < channels; ++channel) {
+        float *output_row = channel_major + (size_t)channel * (size_t)output_frames;
+        for (int frame = 0; frame < output_frames; ++frame) {
+            if ((int64_t)frame >= expanded_frames) {
+                output_row[frame] = 0.0f;
+                continue;
+            }
+            const int token = frame / subframes;
+            const int subframe = frame % subframes;
+            output_row[frame] =
+                token_major[(size_t)token * (size_t)channels + (size_t)channel] +
+                subframe_embeddings[(size_t)subframe * (size_t)channels + (size_t)channel];
+        }
+    }
+    return 0;
+}
+
+int audio_apply_frame_mask_channel_major_f32(
+    const float *input,
+    const uint8_t *frame_mask,
+    float *output,
+    int channels,
+    int frames)
+{
+    if (input == NULL || frame_mask == NULL || output == NULL) return -1;
+    if (channels <= 0 || frames <= 0) return -2;
+    for (int channel = 0; channel < channels; ++channel) {
+        const float *input_row = input + (size_t)channel * (size_t)frames;
+        float *output_row = output + (size_t)channel * (size_t)frames;
+        for (int frame = 0; frame < frames; ++frame) {
+            output_row[frame] = frame_mask[frame] ? input_row[frame] : 0.0f;
         }
     }
     return 0;
@@ -499,6 +805,64 @@ int audio_batch_norm_inference_channel_major_f32(
         for (int frame = 0; frame < frames; ++frame) {
             const size_t index = (size_t)channel * frames + frame;
             output[index] = input[index] * scale + offset;
+        }
+    }
+    return 0;
+}
+
+int audio_batch_norm_inference_channel_major_pytorch_bf16_storage(
+    const float *input,
+    const float *running_mean,
+    const float *running_variance,
+    const float *weight,
+    const float *bias,
+    float *output,
+    int channels,
+    int frames,
+    float epsilon)
+{
+    if (input == NULL || running_mean == NULL || running_variance == NULL ||
+        weight == NULL || bias == NULL || output == NULL) {
+        return -1;
+    }
+    if (channels <= 0 || frames <= 0 || !isfinite(epsilon) || epsilon < 0.0f) {
+        return -2;
+    }
+    for (int channel = 0; channel < channels; ++channel) {
+        const float variance = running_variance[channel];
+        if (!isfinite(variance) || variance + epsilon <= 0.0f) return -3;
+        /* Match ATen's BF16 batch_norm_cpu_contiguous_impl: invstd is
+         * rounded before multiplication by weight, and vector lanes perform
+         * separate multiply/add operations rather than a fused FMA. */
+        const float invstd = 1.0f / sqrtf(variance + epsilon);
+        const float alpha = invstd * weight[channel];
+        const float beta = bias[channel] - running_mean[channel] * alpha;
+        const size_t base = (size_t)channel * (size_t)frames;
+        int frame = 0;
+        const int vector_end = frames - frames % 32;
+#if defined(__AVX512F__)
+        const __m512 alpha_vec = _mm512_set1_ps(alpha);
+        const __m512 beta_vec = _mm512_set1_ps(beta);
+        for (; frame < vector_end; frame += 32) {
+            const __m512 input0 = _mm512_loadu_ps(input + base + (size_t)frame);
+            const __m512 input1 = _mm512_loadu_ps(input + base + (size_t)frame + 16u);
+            _mm512_storeu_ps(
+                output + base + (size_t)frame,
+                _mm512_add_ps(_mm512_mul_ps(input0, alpha_vec), beta_vec));
+            _mm512_storeu_ps(
+                output + base + (size_t)frame + 16u,
+                _mm512_add_ps(_mm512_mul_ps(input1, alpha_vec), beta_vec));
+        }
+#else
+        (void)vector_end;
+#endif
+        for (; frame < frames; ++frame) {
+            output[base + (size_t)frame] =
+                input[base + (size_t)frame] * alpha + beta;
+        }
+        for (frame = 0; frame < frames; ++frame) {
+            const size_t index = base + (size_t)frame;
+            output[index] = bf16_to_float(float_to_bf16(output[index]));
         }
     }
     return 0;
@@ -665,8 +1029,18 @@ int audio_whisper_mel_filters_slaney_f32(
             const double lower = (hz - left) / (center - left);
             const double upper = (right - hz) / (right - center);
             const double triangle = fmax(0.0, fmin(lower, upper));
-            mel_filters[(size_t)mel * bins + bin] =
-                (float)(triangle * normalization);
+            /* transformers.audio_utils.mel_filter_bank casts the triangular
+             * matrix to float32 before applying Slaney normalization.  Keep
+             * that boundary: normalizing the FP64 triangle first changes a
+             * small number of output bits and can move a near-tie word
+             * boundary by one 10 ms frame. */
+            const float triangle_f32 = (float)triangle;
+            float value = (float)((double)triangle_f32 * normalization);
+            /* NumPy's maximum(0, minimum(down, up)) preserves the -0.0
+             * produced by -slopes at the lower endpoint.  The official
+             * processor retains that sign bit in its FP32 filter bank. */
+            if (mel == 0 && bin == 0) value = -0.0f;
+            mel_filters[(size_t)mel * bins + bin] = value;
         }
     }
     return 0;

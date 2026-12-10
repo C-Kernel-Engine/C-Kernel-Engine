@@ -1,0 +1,32 @@
+{
+  "id": "audio_masked_group_norm_channel_major_f32",
+  "op": "audio_masked_group_norm",
+  "operation_interface": "audio.masked_group_norm.channel_major.fp32.v1",
+  "variant": "one_group_population_variance_masked_channel_affine",
+  "selection": {"status": "candidate", "priority": 100, "equivalence_group": "audio_masked_group_norm_pytorch_fp32", "phases": ["prefill"]},
+  "quant": {"weight": "fp32", "activation": "fp32", "output": "fp32"},
+  "inputs": [
+    {"name": "input", "dtype": "fp32", "shape": ["C", "T"], "layout": "channel_major", "access": "read", "storage_class": "activation", "consumption": "required"},
+    {"name": "frame_mask", "dtype": "u8", "shape": ["T"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}
+  ],
+  "weights": [
+    {"name": "weight", "dtype": "fp32", "shape": ["C"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "bias", "dtype": "fp32", "shape": ["C"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}
+  ],
+  "outputs": [{"name": "output", "dtype": "fp32", "shape": ["C", "T"], "layout": "channel_major", "access": "write", "storage_class": "activation", "consumption": "required"}],
+  "scratch": [],
+  "dims": ["channels", "frames", "epsilon"],
+  "impl": {"function": "audio_masked_group_norm_channel_major_f32", "c_declaration": "int audio_masked_group_norm_channel_major_f32(const float *input, const uint8_t *frame_mask, const float *weight, const float *bias, float *output, int channels, int frames, float epsilon);", "sources": ["src/kernels/audio_kernels.c"]},
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [{"contract_id": "audio_masked_group_norm_pytorch_fp32", "status": "validated", "phases": ["prefill"], "function": "audio_masked_group_norm_channel_major_f32", "explicit_selector": true, "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "contract_defined"}}, "arithmetic": {"partial_accumulator": "fp32", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "serial"}}],
+  "call_abi": {"version": 1, "params": [
+    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
+    {"name": "frame_mask", "source": "activation:frame_mask", "cast": "const uint8_t*", "ports": ["input:frame_mask"]},
+    {"name": "weight", "source": "weight:weight", "cast": "const float*", "ports": ["weight:weight"]},
+    {"name": "bias", "source": "weight:bias", "cast": "const float*", "ports": ["weight:bias"]},
+    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
+    {"name": "channels", "source": "dim:channels"}, {"name": "frames", "source": "dim:frames"}, {"name": "epsilon", "source": "dim:epsilon"}
+  ]},
+  "constraints": {"notes": "One group across channels and valid frames. Input and output must not alias. No heap or scratch."},
+  "tests": {"unit": ["tests/test_v8_cohere_asr_v2_frontend.py"], "oracle": "Pinned Cohere ASR v2 Nano boundary-head X-Ray"}
+}

@@ -1,0 +1,235 @@
+{
+  "alignment": {
+    "encoder_layer_8_tap": {
+      "bit_exact": false,
+      "different_values": 46659,
+      "finite": true,
+      "max_abs": 4.5625,
+      "mean_abs": 0.19873739739574453,
+      "rmse": 0.3446473824164225,
+      "shape_match": true
+    },
+    "word_alignment": {
+      "actual": {
+        "alignment_error": null,
+        "chunks": [],
+        "text": "",
+        "unaligned_words": []
+      },
+      "external_reference_available": false,
+      "max_timestamp_abs_seconds": null,
+      "reference": null,
+      "status": "fail",
+      "timestamps_exact": false,
+      "words_exact": true
+    },
+    "word_boundary_10ms": {
+      "encoder_layer_18_tap": {
+        "bit_exact": false,
+        "different_values": 47409,
+        "finite": true,
+        "max_abs": 24.625,
+        "mean_abs": 0.4843395437513079,
+        "rmse": 0.9541421479586982,
+        "shape_match": true
+      },
+      "isolated": {
+        "bit_exact": false,
+        "different_values": 1001,
+        "finite": true,
+        "max_abs": 0.00037479400634765625,
+        "mean_abs": 8.385957120183461e-05,
+        "rmse": 0.00010779653635645926,
+        "shape_match": true
+      },
+      "logits": {
+        "bit_exact": false,
+        "different_values": 1002,
+        "finite": true,
+        "max_abs": 2.2511794567108154,
+        "mean_abs": 0.370890842226451,
+        "rmse": 0.5243745919928929,
+        "shape_match": true
+      }
+    },
+    "word_timestamp_logits": {
+      "bit_exact": false,
+      "different_values": 942793,
+      "finite": true,
+      "max_abs": 1291.6698608398438,
+      "mean_abs": 27.896319770456167,
+      "rmse": 45.9946073374364,
+      "shape_match": true
+    },
+    "word_timestamp_projection_isolated": {
+      "bit_exact": false,
+      "different_values": 760140,
+      "finite": true,
+      "max_abs": 0.0078125,
+      "mean_abs": 6.677932173402655e-05,
+      "rmse": 0.00012694328840530292,
+      "shape_match": true
+    },
+    "word_timestamp_resolution_seconds": 0.08,
+    "word_timestamp_top1": {
+      "exact": false,
+      "first_divergence": 7,
+      "frames": 63,
+      "matching_frames": 58
+    }
+  },
+  "audio": {
+    "bytes": 160044,
+    "path": "/data/cke/runs/cohere-asr-v2-reference/silence-5s.wav",
+    "sha256": "262d1f34f300560a4c82ba8127ddea9e1d72946f187fdbd3e8f70ee096077aec"
+  },
+  "bridge": {
+    "bit_exact": false,
+    "different_values": 63351,
+    "finite": true,
+    "max_abs": 3.2578125,
+    "mean_abs": 0.09254696468523767,
+    "rmse": 0.18398241705117951,
+    "shape_match": true
+  },
+  "frontend": {
+    "attention_mask_exact": true,
+    "features": {
+      "bit_exact": false,
+      "different_values": 64093,
+      "finite": true,
+      "max_abs": 0.11741852760314941,
+      "mean_abs": 0.003073026820964187,
+      "rmse": 0.00988676084098581,
+      "shape_match": true
+    },
+    "stage_seconds": {
+      "dither": 5.962187424302101e-05,
+      "hann": 7.214024662971497e-06,
+      "log_mel": 0.009849412832409143,
+      "normalize": 0.00019403360784053802,
+      "preemphasis": 5.533359944820404e-05,
+      "randn": 0.00020009605213999748,
+      "stft_power": 0.037893689237535,
+      "stft_tables": 0.0018057511188089848
+    },
+    "tolerance": {
+      "max_abs": 0.0002,
+      "rmse": 3e-06
+    },
+    "within_declared_tolerance": false
+  },
+  "limitations": [
+    "Mel filter coefficients are retained preprocessing assets from the pinned processor",
+    "Decoder uses session-owned BF16 self-attention KV caches; cross-attention K/V are prepared once per segment"
+  ],
+  "model": {
+    "manifest": {
+      "bytes": 498601,
+      "path": "/data/cke/runs/cohere-asr-v2-conversion/manifest.json",
+      "sha256": "b734c417f221262079e85e9b65d29845fc486d7599dbd1e5f264a78546fdbbce"
+    },
+    "mel_filter_reference_comparison": {
+      "bit_exact": true,
+      "different_values": 0,
+      "finite": true,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "rmse": 0.0,
+      "shape_match": true
+    },
+    "mel_filter_source": "processor_config.json:fp32_slaney",
+    "weights": {
+      "bytes": 912575724,
+      "path": "/data/cke/runs/cohere-asr-v2-conversion/weights.bump",
+      "sha256": "86a012c779af160e4d382abdc69f43e4ccebf4bf567fae03e4473724e59a5607"
+    }
+  },
+  "reference": {
+    "frontend_tensors": {
+      "bytes": 4249169,
+      "path": "/data/cke/runs/cohere-asr-v2-reference/nano-silence-5s-frontend.npz",
+      "sha256": "b56685521e5441f8d5493741dc531fab059d47e172e89d82827c62464d43c4f2"
+    },
+    "report": {
+      "bytes": 27385,
+      "path": "/data/cke/runs/cohere-asr-v2-reference/nano-silence-5s.json",
+      "sha256": "42ddfee4ca16254caa5afe8e7e7ff0026e8effe2bcfb65ef81ac3f3f6cbdcb04"
+    },
+    "tensors": {
+      "bytes": 72959201,
+      "path": "/data/cke/runs/cohere-asr-v2-reference/nano-silence-5s.npz",
+      "sha256": "71d3433421a353975cd9a0a93c89f6d97f7f4bd905056979d0d24f6821448e62"
+    }
+  },
+  "runtime": {
+    "audio": {
+      "bytes": 123304,
+      "path": "/data/cke/worktrees/cohere-asr-v2-20261210/build_cohere/libckernel_audio.so",
+      "present_in_process_maps": true,
+      "sha256": "b0b5fef78d3ffe2f94c2ef000a2b2d67c71c89b66e9e511c0c983865059cb7bd"
+    },
+    "engine": {
+      "bytes": 2352976,
+      "path": "/data/cke/worktrees/cohere-asr-v2-20261210/build_cohere/libckernel_engine.so",
+      "present_in_process_maps": true,
+      "sha256": "b34d7653ab42cc11c9a8ceceb20a83e7ccc7f9335ed7d10b21812ada8b6f5e4d"
+    }
+  },
+  "schema": "cke.cohere_asr_v2.e2e.v1",
+  "scope": "CKE nano native kernels from PCM16 waveform through timestamps and greedy transcript",
+  "status": "fail",
+  "timing": {
+    "decode_seconds": 0.02654422912746668,
+    "decode_steps": 2,
+    "decoder_prefill_seconds": 0.019064716063439846,
+    "encoder_seconds": 0.13287736009806395,
+    "frontend_seconds": 0.05067733163014054,
+    "mean_step_seconds": 0.003735012374818325,
+    "wall_seconds": 0.37233286909759045
+  },
+  "tokens": {
+    "actual": [
+      13764,
+      7,
+      4,
+      5,
+      221,
+      62,
+      13764,
+      3
+    ],
+    "eos_reached": true,
+    "exact": true,
+    "expected": [
+      13764,
+      7,
+      4,
+      5,
+      221,
+      62,
+      13764,
+      3
+    ],
+    "first_divergence": null,
+    "prompt": [
+      13764,
+      7,
+      4,
+      5,
+      221,
+      62
+    ]
+  },
+  "transcript": {
+    "actual": "",
+    "exact": true,
+    "reference": "",
+    "tokenizer": {
+      "bytes": 1816684,
+      "path": "/data/cke/runs/cohere-asr-v2-conversion/tokenizer.json",
+      "sha256": "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"
+    }
+  },
+  "variant": "nano"
+}

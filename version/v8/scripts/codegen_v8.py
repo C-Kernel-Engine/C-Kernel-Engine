@@ -63,10 +63,16 @@ _MODEL_ASSET_LOG_MEL_FRONTEND_OPS = {
     "audio_feature_normalize",
 }
 
+_OPTIONAL_DITHER_FRONTEND_OPS = {
+    "audio_torch_cpu_randn",
+    "audio_dither",
+}
+
 _AUDIO_FRONTEND_OPS = (
     _WHISPER_AUDIO_FRONTEND_OPS
     | _NORMALIZED_LOG_MEL_FRONTEND_OPS
     | _MODEL_ASSET_LOG_MEL_FRONTEND_OPS
+    | _OPTIONAL_DITHER_FRONTEND_OPS
 )
 _AUDIO_SUBSAMPLING_OPS = {"audio_fastconformer_subsampling"}
 _AUDIO_FASTCONFORMER_BLOCK_OPS = {
@@ -74,6 +80,9 @@ _AUDIO_FASTCONFORMER_BLOCK_OPS = {
     "audio_fastconformer_block",
 }
 _AUDIO_ENCODER_PROJECTION_OPS = {"audio_encoder_projection"}
+_AUDIO_ENCODER_FINALIZE_OPS = {"audio_encoder_finalize"}
+_AUDIO_DECODER_BLOCK_OPS = {"audio_transformer_decoder_block"}
+_AUDIO_DECODER_FINALIZE_OPS = {"audio_transformer_decoder_finalize"}
 _AUDIO_TDT_OPS = {
     "audio_tdt_embedding",
     "audio_tdt_lstm",
@@ -637,6 +646,12 @@ def _emit_normalized_log_mel_entrypoint(
             f"normalized log-Mel {frontend_asset_policy} frontend missing ops: "
             + ", ".join(missing)
         )
+    dither_ops = _OPTIONAL_DITHER_FRONTEND_OPS & set(by_op)
+    if dither_ops and dither_ops != _OPTIONAL_DITHER_FRONTEND_OPS:
+        raise RuntimeError(
+            "normalized log-Mel frontend must declare both random-noise and "
+            "dither operations"
+        )
     calls = {name: _audio_call_expression(by_op[name]) for name in required}
     prepare_window = (
         f'if ({calls["audio_hann_window"]} != 0) return -7;'
@@ -652,6 +667,23 @@ def _emit_normalized_log_mel_entrypoint(
         by_op["audio_preemphasis"],
         source_overrides={"dim:frames": "audio_source_frames"},
     )
+    dither = ""
+    if dither_ops:
+        random_noise = _audio_call_expression(
+            by_op["audio_torch_cpu_randn"],
+            source_overrides={
+                "dim:frames": "audio_source_frames",
+                "dim:dither_seed": "audio_source_frames",
+            },
+        )
+        apply_dither = _audio_call_expression(
+            by_op["audio_dither"],
+            source_overrides={"dim:frames": "audio_source_frames"},
+        )
+        dither = (
+            f"if ({random_noise} != 0) return -14;\n"
+            f"    if ({apply_dither} != 0) return -15;"
+        )
     stft = _audio_call_expression(
         by_op["audio_stft"],
         source_overrides={
@@ -705,6 +737,7 @@ CK_EXPORT int ck_model_prepare_audio_wav_features(
     const int audio_window_start_frame = 0;
     const int audio_source_frames = {calls["audio_wav_decode"]};
     if (audio_source_frames != audio_wav_info->frames) return -5;
+    {dither}
     if ({preemphasis} != 0) return -6;
     {prepare_window}
     if ({calls["audio_stft_tables"]} != 0) return -8;
@@ -752,27 +785,44 @@ def _emit_audio_subsampling_entrypoint(
     max_feature_frames = int(config.get("audio_feature_frames", 0) or 0)
     feature_channels = int(config.get("audio_feature_channels", 0) or 0)
     conv_channels = int(config.get("audio_subsampling_conv_channels", 0) or 0)
+    hidden_size = int(config.get("hidden_size", 0) or 0)
     kernel_size = int(config.get("audio_subsampling_kernel_size", 0) or 0)
     stride = int(config.get("audio_subsampling_stride", 0) or 0)
     if min(
         max_feature_frames,
         feature_channels,
         conv_channels,
+        hidden_size,
         kernel_size,
         stride,
     ) <= 0:
         raise RuntimeError(
             "generated audio subsampling requires explicit positive geometry"
         )
+    provider_function = str(matches[0].get("function", "") or "")
+    if provider_function == "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace":
+        workspace_query = (
+            "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes(\n"
+            "        audio_feature_frames,\n"
+            f"        {feature_channels},\n"
+            f"        {conv_channels},\n"
+            f"        {hidden_size},\n"
+            f"        {kernel_size},\n"
+            f"        {stride})"
+        )
+    else:
+        workspace_query = (
+            "audio_fastconformer_subsampling_workspace_bytes(\n"
+            "        audio_feature_frames,\n"
+            f"        {feature_channels},\n"
+            f"        {conv_channels},\n"
+            f"        {kernel_size},\n"
+            f"        {stride})"
+        )
     return f"""
 CK_EXPORT size_t ck_model_audio_subsampling_workspace_bytes(
     int audio_feature_frames) {{
-    return audio_fastconformer_subsampling_workspace_bytes(
-        audio_feature_frames,
-        {feature_channels},
-        {conv_channels},
-        {kernel_size},
-        {stride});
+    return {workspace_query};
 }}
 
 CK_EXPORT int ck_model_run_audio_subsampling(
@@ -822,6 +872,27 @@ def _emit_audio_fastconformer_block_entrypoint(
         raise RuntimeError(
             "generated FastConformer block requires explicit positive geometry"
         )
+    provider_functions = {
+        str(op.get("function") or op.get("impl", {}).get("function") or "")
+        for op in matches
+    }
+    if len(provider_functions) != 1:
+        raise RuntimeError(
+            "generated FastConformer blocks require one provider function"
+        )
+    provider_function = next(iter(provider_functions))
+    uses_asr_v2_bf16 = (
+        provider_function ==
+        "audio_fastconformer_block_pytorch_bf16_storage_workspace"
+    )
+    head_dim = int(config.get("head_dim", 0) or 0)
+    conv_kernel_size = int(
+        config.get("audio_fastconformer_conv_kernel_size", 0) or 0
+    )
+    if uses_asr_v2_bf16 and min(head_dim, conv_kernel_size) <= 0:
+        raise RuntimeError(
+            "generated BF16 FastConformer block requires head/kernel geometry"
+        )
     cases = []
     for op in matches:
         layer = int(op["layer"])
@@ -841,8 +912,7 @@ def _emit_audio_fastconformer_block_entrypoint(
     return f"""
 CK_EXPORT size_t ck_model_audio_fastconformer_block_workspace_bytes(
     int frames) {{
-    return audio_fastconformer_block_workspace_bytes(
-        frames, {hidden_size}, {intermediate_size}, {heads});
+    return {f'audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(frames, {hidden_size}, {intermediate_size}, {heads}, {head_dim}, {conv_kernel_size})' if uses_asr_v2_bf16 else f'audio_fastconformer_block_workspace_bytes(frames, {hidden_size}, {intermediate_size}, {heads})'};
 }}
 
 CK_EXPORT int ck_model_run_audio_fastconformer_block(
@@ -853,7 +923,7 @@ CK_EXPORT int ck_model_run_audio_fastconformer_block(
     float *output,
     void *workspace,
     size_t workspace_bytes) {{
-    if (!g_model || !input || !relative_positions || !output || !workspace ||
+    if (!g_model || !input || {'' if uses_asr_v2_bf16 else '!relative_positions || '}!output || !workspace ||
         layer < 0 || layer >= {len(matches)} || frames <= 0 ||
         frames > {max_frames}) return -1;
     CKModel *model = g_model;
@@ -953,6 +1023,56 @@ CK_EXPORT int ck_model_run_audio_encoder_projection(
 """
 
 
+def _emit_audio_encoder_finalize_entrypoint(
+    ops: list[Dict[str, Any]],
+    config: Dict[str, Any],
+) -> str:
+    matches = [
+        op for op in ops if str(op.get("op", "")) == "audio_encoder_finalize"
+    ]
+    if not matches:
+        return ""
+    if len(matches) != 1:
+        raise RuntimeError(
+            "generated audio encoder finalize requires exactly one resolved operation"
+        )
+    max_frames = int(config.get("audio_subsampling_output_frames", 0) or 0)
+    hidden_size = int(config.get("hidden_size", 0) or 0)
+    output_size = int(config.get("audio_encoder_projection_size", 0) or 0)
+    if min(max_frames, hidden_size, output_size) <= 0:
+        raise RuntimeError(
+            "generated audio encoder finalize requires explicit positive geometry"
+        )
+    call = _audio_call_expression(
+        matches[0],
+        source_overrides={
+            "activation:input": "input",
+            "output:output": "output",
+            "scratch:workspace": "workspace",
+            "scratch_size:workspace": "workspace_bytes",
+            "dim:frames": "frames",
+        },
+    )
+    return f"""
+CK_EXPORT size_t ck_model_audio_encoder_finalize_workspace_bytes(int frames) {{
+    return audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
+        frames, {hidden_size}, {output_size});
+}}
+
+CK_EXPORT int ck_model_run_audio_encoder_finalize(
+    const float *input,
+    int frames,
+    float *output,
+    void *workspace,
+    size_t workspace_bytes) {{
+    if (!g_model || !input || !output || !workspace || frames <= 0 ||
+        frames > {max_frames}) return -1;
+    CKModel *model = g_model;
+    return {call};
+}}
+"""
+
+
 def _emit_audio_encoder_entrypoint(
     ops: list[Dict[str, Any]],
     config: Dict[str, Any],
@@ -963,26 +1083,42 @@ def _emit_audio_encoder_entrypoint(
             _AUDIO_SUBSAMPLING_OPS
             | _AUDIO_FASTCONFORMER_BLOCK_OPS
             | _AUDIO_ENCODER_PROJECTION_OPS
+            | _AUDIO_ENCODER_FINALIZE_OPS
         )
     ]
     if not selected:
         return ""
     operation_names = [str(op.get("op", "")) for op in selected]
-    if "audio_encoder_projection" not in operation_names:
+    has_projection = "audio_encoder_projection" in operation_names
+    has_finalize = "audio_encoder_finalize" in operation_names
+    if not has_projection and not has_finalize:
         return ""
+    if has_projection == has_finalize:
+        raise RuntimeError(
+            "generated audio encoder requires exactly one terminal projection "
+            "or final-norm/projection operation"
+        )
     block_count = operation_names.count("audio_fastconformer_block")
-    expected = [
-        "audio_fastconformer_subsampling",
-        "audio_relative_position",
-        *(["audio_fastconformer_block"] * block_count),
-        "audio_encoder_projection",
-    ]
+    if has_finalize:
+        expected = [
+            "audio_fastconformer_subsampling",
+            *(["audio_fastconformer_block"] * block_count),
+            "audio_encoder_finalize",
+        ]
+        blocks = selected[1:-1]
+    else:
+        expected = [
+            "audio_fastconformer_subsampling",
+            "audio_relative_position",
+            *(["audio_fastconformer_block"] * block_count),
+            "audio_encoder_projection",
+        ]
+        blocks = selected[2:-1]
     if operation_names != expected:
         raise RuntimeError(
-            "generated audio encoder requires the resolved sequence "
-            "subsampling -> relative position -> contiguous blocks -> projection"
+            "generated audio encoder operation sequence does not match its "
+            "declared architecture"
         )
-    blocks = selected[2:-1]
     layers = [int(op.get("layer", -1)) for op in blocks]
     if not blocks or layers != list(range(len(blocks))):
         raise RuntimeError(
@@ -1006,14 +1142,58 @@ def _emit_audio_encoder_entrypoint(
     current = "hidden_a"
     other = "hidden_b"
     for layer in layers:
+        relative_argument = "NULL" if has_finalize else "relative_positions"
         block_calls.append(
             f"""    status = ck_model_run_audio_fastconformer_block(
-        {layer}, {current}, relative_positions, encoded_frames, {other},
+        {layer}, {current}, {relative_argument}, encoded_frames, {other},
         block_workspace, block_workspace_bytes);
     if (status != 0) return -{20 + layer};"""
         )
         current, other = other, current
     block_schedule = "\n".join(block_calls)
+
+    relative_size_declaration = ""
+    relative_workspace_reserve = ""
+    relative_runtime_declarations = ""
+    relative_runtime_bindings = ""
+    relative_prepare = ""
+    if not has_finalize:
+        relative_size_declaration = f"""
+    const size_t relative_bytes =
+        (size_t)(2 * output_capacity_frames - 1) * (size_t){hidden_size} * sizeof(float);"""
+        relative_workspace_reserve = """
+        ck_audio_encoder_reserve(&offset, relative_bytes, &start) != 0 ||"""
+        relative_runtime_declarations = ", relative_start"
+        relative_runtime_bindings = """
+    float *relative_positions = (float*)(base + relative_start);"""
+        relative_prepare = """
+    const size_t relative_elements =
+        ck_model_audio_relative_position_elements(encoded_frames);
+    if (relative_elements == 0 ||
+        relative_elements > relative_bytes / sizeof(float)) return -6;
+    status = ck_model_prepare_audio_relative_positions(
+        encoded_frames, relative_positions, relative_elements);
+    if (status != 0) return -7;"""
+
+    terminal_size_declaration = ""
+    terminal_workspace_reserve = ""
+    terminal_runtime_declarations = ""
+    terminal_runtime_bindings = ""
+    if has_finalize:
+        terminal_size_declaration = """
+    const size_t terminal_workspace_bytes =
+        ck_model_audio_encoder_finalize_workspace_bytes(output_capacity_frames);"""
+        terminal_workspace_reserve = """
+        ck_audio_encoder_reserve(&offset, terminal_workspace_bytes, &start) != 0 ||"""
+        terminal_runtime_declarations = ", terminal_start"
+        terminal_runtime_bindings = """
+    void *terminal_workspace = base + terminal_start;"""
+        terminal_call = f"""    status = ck_model_run_audio_encoder_finalize(
+        {current}, encoded_frames, encoder_output,
+        terminal_workspace, terminal_workspace_bytes);"""
+    else:
+        terminal_call = f"""    status = ck_model_run_audio_encoder_projection(
+        {current}, encoded_frames, encoder_output);"""
 
     return f"""
 static int ck_audio_encoder_reserve(
@@ -1043,19 +1223,20 @@ CK_EXPORT size_t ck_model_audio_encoder_workspace_bytes(
         output_capacity_frames <= 0 || output_capacity_frames > {max_encoder_frames}) return 0;
     const size_t hidden_bytes =
         (size_t)output_capacity_frames * (size_t){hidden_size} * sizeof(float);
-    const size_t relative_bytes =
-        (size_t)(2 * output_capacity_frames - 1) * (size_t){hidden_size} * sizeof(float);
+{relative_size_declaration}
     const size_t subsampling_bytes =
         ck_model_audio_subsampling_workspace_bytes(audio_feature_frames);
     const size_t block_bytes =
         ck_model_audio_fastconformer_block_workspace_bytes(output_capacity_frames);
-    if (subsampling_bytes == 0 || block_bytes == 0) return 0;
+{terminal_size_declaration}
+    if (subsampling_bytes == 0 || block_bytes == 0{(' || terminal_workspace_bytes == 0' if has_finalize else '')}) return 0;
     size_t offset = 0, start = 0;
     if (ck_audio_encoder_reserve(&offset, subsampling_bytes, &start) != 0 ||
         ck_audio_encoder_reserve(&offset, hidden_bytes, &start) != 0 ||
         ck_audio_encoder_reserve(&offset, hidden_bytes, &start) != 0 ||
-        ck_audio_encoder_reserve(&offset, relative_bytes, &start) != 0 ||
+{relative_workspace_reserve}
         ck_audio_encoder_reserve(&offset, block_bytes, &start) != 0) return 0;
+{('    if (ck_audio_encoder_reserve(&offset, terminal_workspace_bytes, &start) != 0) return 0;' if has_finalize else '')}
     return offset;
 }}
 
@@ -1080,26 +1261,28 @@ CK_EXPORT int ck_model_run_audio_encoder(
     if (required == 0 || workspace_bytes < required) return -2;
     const size_t hidden_bytes =
         (size_t)output_capacity_frames * (size_t){hidden_size} * sizeof(float);
-    const size_t relative_bytes =
-        (size_t)(2 * output_capacity_frames - 1) * (size_t){hidden_size} * sizeof(float);
+{relative_size_declaration}
     const size_t subsampling_bytes =
         ck_model_audio_subsampling_workspace_bytes(audio_feature_frames);
     const size_t block_workspace_bytes =
         ck_model_audio_fastconformer_block_workspace_bytes(output_capacity_frames);
+{terminal_size_declaration}
     uint8_t *base = (uint8_t*)workspace;
     size_t offset = 0;
-    size_t subsampling_start, hidden_a_start, hidden_b_start, relative_start, block_start;
+    size_t subsampling_start, hidden_a_start, hidden_b_start{relative_runtime_declarations}, block_start{terminal_runtime_declarations};
     if (ck_audio_encoder_reserve(&offset, subsampling_bytes, &subsampling_start) != 0 ||
         ck_audio_encoder_reserve(&offset, hidden_bytes, &hidden_a_start) != 0 ||
         ck_audio_encoder_reserve(&offset, hidden_bytes, &hidden_b_start) != 0 ||
-        ck_audio_encoder_reserve(&offset, relative_bytes, &relative_start) != 0 ||
+{('        ck_audio_encoder_reserve(&offset, relative_bytes, &relative_start) != 0 ||' if not has_finalize else '')}
         ck_audio_encoder_reserve(&offset, block_workspace_bytes, &block_start) != 0 ||
+{('        ck_audio_encoder_reserve(&offset, terminal_workspace_bytes, &terminal_start) != 0 ||' if has_finalize else '')}
         offset > workspace_bytes) return -3;
     void *subsampling_workspace = base + subsampling_start;
     float *hidden_a = (float*)(base + hidden_a_start);
     float *hidden_b = (float*)(base + hidden_b_start);
-    float *relative_positions = (float*)(base + relative_start);
+{relative_runtime_bindings}
     void *block_workspace = base + block_start;
+{terminal_runtime_bindings}
     int encoded_frames = 0;
     int status = ck_model_run_audio_subsampling(
         audio_features, audio_feature_frames, audio_feature_live_frames,
@@ -1107,18 +1290,200 @@ CK_EXPORT int ck_model_run_audio_encoder(
         subsampling_workspace, subsampling_bytes);
     if (status != 0) return -4;
     if (encoded_frames <= 0 || encoded_frames > output_capacity_frames) return -5;
-    const size_t relative_elements =
-        ck_model_audio_relative_position_elements(encoded_frames);
-    if (relative_elements == 0 ||
-        relative_elements > relative_bytes / sizeof(float)) return -6;
-    status = ck_model_prepare_audio_relative_positions(
-        encoded_frames, relative_positions, relative_elements);
-    if (status != 0) return -7;
+{relative_prepare}
 {block_schedule}
-    status = ck_model_run_audio_encoder_projection(
-        {current}, encoded_frames, encoder_output);
+{terminal_call}
     if (status != 0) return -50;
     *output_frames = encoded_frames;
+    return 0;
+}}
+"""
+
+
+def _emit_audio_decoder_entrypoint(
+    ops: list[Dict[str, Any]],
+    config: Dict[str, Any],
+) -> str:
+    selected = [
+        op for op in ops
+        if str(op.get("template_op_id", "")) == "decoder_embedding"
+        or str(op.get("op", "")) in (
+            _AUDIO_DECODER_BLOCK_OPS | _AUDIO_DECODER_FINALIZE_OPS
+        )
+    ]
+    if not selected:
+        return ""
+    operation_names = [str(op.get("op", "")) for op in selected]
+    block_count = operation_names.count("audio_transformer_decoder_block")
+    expected = [
+        "embedding",
+        *(["audio_transformer_decoder_block"] * block_count),
+        "audio_transformer_decoder_finalize",
+    ]
+    if operation_names != expected:
+        raise RuntimeError(
+            "generated audio decoder requires embedding -> contiguous blocks "
+            "-> final norm/tied head"
+        )
+    blocks = selected[1:-1]
+    layers = [int(op.get("layer", -1)) for op in blocks]
+    configured_layers = int(config.get("decoder_num_layers", 0) or 0)
+    if (
+        not blocks
+        or layers != list(range(len(blocks)))
+        or len(blocks) != configured_layers
+    ):
+        raise RuntimeError(
+            "generated audio decoder requires every contiguous zero-based block"
+        )
+    token_capacity = int(config.get("audio_decoder_token_capacity", 0) or 0)
+    encoder_capacity = int(config.get("audio_subsampling_output_frames", 0) or 0)
+    hidden_size = int(config.get("decoder_hidden_size", 0) or 0)
+    intermediate_size = int(config.get("decoder_intermediate_size", 0) or 0)
+    heads = int(config.get("decoder_num_heads", 0) or 0)
+    kv_heads = int(config.get("decoder_num_kv_heads", 0) or 0)
+    head_dim = int(config.get("decoder_head_dim", 0) or 0)
+    vocab_size = int(config.get("vocab_size", 0) or 0)
+    if min(
+        token_capacity, encoder_capacity, hidden_size, intermediate_size,
+        heads, kv_heads, head_dim, vocab_size,
+    ) <= 0:
+        raise RuntimeError(
+            "generated audio decoder requires explicit positive geometry"
+        )
+
+    embedding_call = _audio_call_expression(
+        selected[0],
+        source_overrides={
+            "activation:tokens": "tokens",
+            "output:output": "hidden_a",
+            "dim:seq_len": "token_count",
+        },
+    )
+    block_calls = []
+    current = "hidden_a"
+    other = "hidden_b"
+    for op, layer in zip(blocks, layers):
+        call = _audio_call_expression(
+            op,
+            source_overrides={
+                "activation:input": current,
+                "activation:encoder": "encoder",
+                "output:output": other,
+                "scratch:workspace": "block_workspace",
+                "scratch_size:workspace": "block_workspace_bytes",
+                "dim:tokens": "token_count",
+                "dim:encoder_frames": "encoder_frames",
+                "dim:position_offset": "0",
+            },
+        )
+        block_calls.append(
+            f"""    status = {call};
+    if (status != 0) return -{20 + layer};"""
+        )
+        current, other = other, current
+    block_schedule = "\n".join(block_calls)
+    final_call = _audio_call_expression(
+        selected[-1],
+        source_overrides={
+            "activation:input": current,
+            "output:logits": "logits",
+            "scratch:workspace": "final_workspace",
+            "scratch_size:workspace": "final_workspace_bytes",
+            "dim:tokens": "token_count",
+        },
+    )
+
+    return f"""
+static int ck_audio_decoder_reserve(
+    size_t *offset, size_t bytes, size_t *start) {{
+    if (!offset || !start || *offset > SIZE_MAX - 63u) return -1;
+    const size_t aligned = (*offset + 63u) & ~(size_t)63u;
+    if (aligned > SIZE_MAX - bytes) return -1;
+    *start = aligned;
+    *offset = aligned + bytes;
+    return 0;
+}}
+
+CK_EXPORT int ck_model_audio_decoder_token_capacity(void) {{
+    return {token_capacity};
+}}
+CK_EXPORT int ck_model_audio_decoder_encoder_frame_capacity(void) {{
+    return {encoder_capacity};
+}}
+CK_EXPORT int ck_model_audio_decoder_vocab_size(void) {{
+    return {vocab_size};
+}}
+
+CK_EXPORT size_t ck_model_audio_decoder_workspace_bytes(
+    int token_count, int encoder_frames) {{
+    if (token_count <= 0 || token_count > {token_capacity} ||
+        encoder_frames <= 0 || encoder_frames > {encoder_capacity}) return 0;
+    if ((size_t)token_count > SIZE_MAX / (size_t){hidden_size} /
+            sizeof(float)) return 0;
+    const size_t hidden_bytes =
+        (size_t)token_count * (size_t){hidden_size} * sizeof(float);
+    const size_t block_bytes =
+        audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
+            token_count, encoder_frames, {hidden_size}, {intermediate_size},
+            {heads}, {kv_heads}, {head_dim});
+    const size_t final_bytes =
+        audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
+            token_count, {hidden_size}, {vocab_size});
+    if (block_bytes == 0 || final_bytes == 0) return 0;
+    size_t offset = 0, start = 0;
+    if (ck_audio_decoder_reserve(&offset, hidden_bytes, &start) != 0 ||
+        ck_audio_decoder_reserve(&offset, hidden_bytes, &start) != 0 ||
+        ck_audio_decoder_reserve(&offset, block_bytes, &start) != 0 ||
+        ck_audio_decoder_reserve(&offset, final_bytes, &start) != 0) return 0;
+    return offset;
+}}
+
+CK_EXPORT int ck_model_run_audio_decoder(
+    const int32_t *tokens,
+    int token_count,
+    const float *encoder,
+    int encoder_frames,
+    float *logits,
+    int logits_token_capacity,
+    void *workspace,
+    size_t workspace_bytes) {{
+    if (!g_model || !tokens || !encoder || !logits || !workspace ||
+        token_count <= 0 || token_count > {token_capacity} ||
+        encoder_frames <= 0 || encoder_frames > {encoder_capacity} ||
+        logits_token_capacity < token_count) return -1;
+    const size_t required = ck_model_audio_decoder_workspace_bytes(
+        token_count, encoder_frames);
+    if (required == 0 || workspace_bytes < required) return -2;
+    const size_t hidden_bytes =
+        (size_t)token_count * (size_t){hidden_size} * sizeof(float);
+    const size_t block_workspace_bytes =
+        audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
+            token_count, encoder_frames, {hidden_size}, {intermediate_size},
+            {heads}, {kv_heads}, {head_dim});
+    const size_t final_workspace_bytes =
+        audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
+            token_count, {hidden_size}, {vocab_size});
+    uint8_t *base = (uint8_t*)workspace;
+    size_t offset = 0;
+    size_t hidden_a_start, hidden_b_start, block_start, final_start;
+    if (ck_audio_decoder_reserve(&offset, hidden_bytes, &hidden_a_start) != 0 ||
+        ck_audio_decoder_reserve(&offset, hidden_bytes, &hidden_b_start) != 0 ||
+        ck_audio_decoder_reserve(
+            &offset, block_workspace_bytes, &block_start) != 0 ||
+        ck_audio_decoder_reserve(
+            &offset, final_workspace_bytes, &final_start) != 0 ||
+        offset > workspace_bytes) return -3;
+    float *hidden_a = (float*)(base + hidden_a_start);
+    float *hidden_b = (float*)(base + hidden_b_start);
+    void *block_workspace = base + block_start;
+    void *final_workspace = base + final_start;
+    CKModel *model = g_model;
+    {embedding_call};
+    int status = 0;
+{block_schedule}
+    status = {final_call};
+    if (status != 0) return -50;
     return 0;
 }}
 """
@@ -2518,7 +2883,9 @@ def _inject_prefill_multimodal_bridge(
             "audio_subsampling",
             "audio_encoder_block",
             "audio_encoder",
+            "audio_decoder",
             "audio_transducer",
+            "audio_transcription",
         }
     ):
         return code
@@ -2534,6 +2901,9 @@ def _inject_prefill_multimodal_bridge(
             | _AUDIO_SUBSAMPLING_OPS
             | _AUDIO_FASTCONFORMER_BLOCK_OPS
             | _AUDIO_ENCODER_PROJECTION_OPS
+            | _AUDIO_ENCODER_FINALIZE_OPS
+            | _AUDIO_DECODER_BLOCK_OPS
+            | _AUDIO_DECODER_FINALIZE_OPS
             | _AUDIO_TDT_OPS
         )
     ]
@@ -2544,7 +2914,9 @@ def _inject_prefill_multimodal_bridge(
         "audio_subsampling",
         "audio_encoder_block",
         "audio_encoder",
+        "audio_decoder",
         "audio_transducer",
+        "audio_transcription",
     }:
         embedded_prefill = codegen_prefill_v8.emit_prefill_from_embedded_function(
             encoder_ops,
@@ -2564,7 +2936,11 @@ def _inject_prefill_multimodal_bridge(
     audio_encoder_projection_entrypoint = (
         _emit_audio_encoder_projection_entrypoint(ops, config)
     )
+    audio_encoder_finalize_entrypoint = (
+        _emit_audio_encoder_finalize_entrypoint(ops, config)
+    )
     audio_encoder_entrypoint = _emit_audio_encoder_entrypoint(ops, config)
+    audio_decoder_entrypoint = _emit_audio_decoder_entrypoint(ops, config)
     audio_tdt_entrypoint = _emit_audio_tdt_entrypoint(ops, config)
     if (
         not embedded_prefill
@@ -2574,7 +2950,9 @@ def _inject_prefill_multimodal_bridge(
         and not audio_relative_position_entrypoint
         and not audio_fastconformer_block_entrypoint
         and not audio_encoder_projection_entrypoint
+        and not audio_encoder_finalize_entrypoint
         and not audio_encoder_entrypoint
+        and not audio_decoder_entrypoint
         and not audio_tdt_entrypoint
     ):
         return code
@@ -2613,8 +2991,12 @@ CK_EXPORT int ck_model_run_encoder(void) {{
         extra_parts.append(audio_fastconformer_block_entrypoint)
     if audio_encoder_projection_entrypoint:
         extra_parts.append(audio_encoder_projection_entrypoint)
+    if audio_encoder_finalize_entrypoint:
+        extra_parts.append(audio_encoder_finalize_entrypoint)
     if audio_encoder_entrypoint:
         extra_parts.append(audio_encoder_entrypoint)
+    if audio_decoder_entrypoint:
+        extra_parts.append(audio_decoder_entrypoint)
     if audio_tdt_entrypoint:
         extra_parts.append(audio_tdt_entrypoint)
     if bridge_api:
@@ -2804,7 +3186,9 @@ def main(argv: list[str] | None = None) -> int:
             "audio_subsampling",
             "audio_encoder_block",
             "audio_encoder",
+            "audio_decoder",
             "audio_transducer",
+            "audio_transcription",
         }:
             core_ir_obj = dict(ir_obj)
             core_ir_obj["operations"] = [
@@ -2816,6 +3200,9 @@ def main(argv: list[str] | None = None) -> int:
                     | _AUDIO_SUBSAMPLING_OPS
                     | _AUDIO_FASTCONFORMER_BLOCK_OPS
                     | _AUDIO_ENCODER_PROJECTION_OPS
+                    | _AUDIO_ENCODER_FINALIZE_OPS
+                    | _AUDIO_DECODER_BLOCK_OPS
+                    | _AUDIO_DECODER_FINALIZE_OPS
                     | _AUDIO_TDT_OPS
                 )
             ]
@@ -2913,7 +3300,9 @@ def main(argv: list[str] | None = None) -> int:
             "audio_subsampling",
             "audio_encoder_block",
             "audio_encoder",
+            "audio_decoder",
             "audio_transducer",
+            "audio_transcription",
         }:
             # Component artifacts use dedicated native entry points even when
             # their primary layout is decode-shaped for the shared emitter.

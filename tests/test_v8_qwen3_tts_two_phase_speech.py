@@ -19,8 +19,9 @@ from tests.test_v8_qwen3_tts_talker_prefill import weight_shapes
 from tests.test_v8_qwen3_tts_second_generated_frame import (
     prepare_inputs,
 )
+from tests.v8_qwen3_tts_snapshot import assert_diagnostic_snapshot
 from version.v8.tts.build_qwen3_tts_second_generated_frame_circuit import (
-    OUTPUT, build_circuit,
+    SNAPSHOT_SHA256, build_circuit,
 )
 
 SOURCES = ("src/kernels/select_next_id_checked.c",
@@ -137,7 +138,7 @@ class Qwen3TTSTwoPhaseSpeechTest(unittest.TestCase):
 
     def test_canonical_graph_and_capture_integrity(self):
         graph = build_circuit()
-        self.assertEqual(OUTPUT.read_text(), json.dumps(graph, indent=2) + "\n")
+        assert_diagnostic_snapshot(self, graph, SNAPSHOT_SHA256)
         manifest = json.loads((FIXTURE / "qwen3_tts_talker_continuation.json").read_text())
         capture = FIXTURE / "qwen3_tts_talker_continuation.npz"
         self.assertEqual(hashlib.sha256(capture.read_bytes()).hexdigest(),

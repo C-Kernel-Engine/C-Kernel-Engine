@@ -1,0 +1,62 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_subsampling_certification.v1",
+  "status": "pass",
+  "scope": "generated_c_subsampling_from_pinned_reference_features",
+  "checks": {
+    "init_success": true,
+    "run_success": true,
+    "repeat_success": true,
+    "unaligned_workspace_success": true,
+    "undersized_workspace_rejected": true,
+    "null_workspace_rejected": true,
+    "undersized_output_unchanged": true,
+    "output_frames_exact": true,
+    "repeat_frames_exact": true,
+    "unaligned_frames_exact": true,
+    "output_bit_exact": true,
+    "repeat_bit_exact": true,
+    "unaligned_bit_exact": true
+  },
+  "statuses": {
+    "init": 0,
+    "run": 0,
+    "repeat": 0,
+    "unaligned": 0,
+    "undersized": -3,
+    "null": -1
+  },
+  "numerical": {
+    "primary": {"shape_exact": true, "finite": true, "bit_exact": true, "different_values": 0, "max_abs": 0.0, "rmse": 0.0},
+    "repeat": {"shape_exact": true, "finite": true, "bit_exact": true, "different_values": 0, "max_abs": 0.0, "rmse": 0.0},
+    "unaligned_workspace": {"shape_exact": true, "finite": true, "bit_exact": true, "different_values": 0, "max_abs": 0.0, "rmse": 0.0}
+  },
+  "execution": {
+    "elapsed_seconds": 0.17882613884285092,
+    "feature_frames": 744,
+    "live_feature_frames": 743,
+    "subsampling_frames": 93,
+    "workspace_bytes": 257029824
+  },
+  "identity": {
+    "weights_sha256": "236c72b4f23d9443a5ca509731a1d9bdcffbe55293ac9cf10e523cce901df92c",
+    "manifest_map_sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781",
+    "fixture_sha256": "ca56ac05e5d92feb7feea6868de23c9a5e28fa008961b620b74eea28a451f294",
+    "build_manifest_sha256": "622f716f2ec020ddb7f23a6cd9db97d7df79103381178413a9b53a82fbbf6b8e",
+    "model_library_sha256": "d4ed1db43663892a121fc8e4ddf8e9d04fcfae8b477f9daf9d953b29c93eb423",
+    "engine_library_sha256": "bfc1fbe957c7aaa3a119cb8c9e6072d1afefd7779440e39fafc7af7d46692324",
+    "tokenizer_library_sha256": "b69521db219120ba0709908026c9bbad794639af82a31d11870323e5e076394b"
+  },
+  "allocation_claim": {
+    "tensor_scratch": "caller_owned_and_capacity_checked",
+    "production_kernel_explicit_heap_calls": "none_in_compound_provider",
+    "external_library_execution": "oneDNN object creation may allocate and remains outside this claim"
+  },
+  "claim_boundary": {
+    "frontend": "separately_certified",
+    "subsampling": "certified_pinned_nano_short_fixture",
+    "encoder_blocks": "not_generated_by_this_bundle",
+    "decoder": "not_generated_by_this_bundle",
+    "alignment": "not_generated_by_this_bundle",
+    "standalone_transcription": "python_hosted_native_composition_only"
+  }
+}

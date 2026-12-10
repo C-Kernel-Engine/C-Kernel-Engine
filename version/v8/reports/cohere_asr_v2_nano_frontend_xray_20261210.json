@@ -1,0 +1,146 @@
+{
+  "geometry": {
+    "bins": 257,
+    "channels": 128,
+    "frames": 744,
+    "samples": 118960,
+    "valid_frames": 743
+  },
+  "reference_report": {
+    "bytes": 2670,
+    "path": "/data/cke/runs/cohere-asr-v2-reference/nano-librispeech-frontend-xray.json",
+    "sha256": "c27308ff972177941b4bd82404c3dd9a9d52e510729910b7f2ea1012b3b06d0a"
+  },
+  "reference_tensors": {
+    "bytes": 6245236,
+    "path": "/data/cke/runs/cohere-asr-v2-reference/nano-librispeech-frontend-xray.npz",
+    "sha256": "6f56b7e5bcf7f33772c8d227cdd1674114b58a135cd283af4ca5fc9f70f19e9d"
+  },
+  "runtime": {
+    "bytes": 119472,
+    "path": "/data/cke/worktrees/cohere-asr-v2-20261210/build_cohere/libckernel_audio.so",
+    "sha256": "534e30f852b8179674aaea37f7ca512ce537322981f0990b0408f3747008841d"
+  },
+  "schema": "cke.cohere_asr_v2.frontend_xray.v1",
+  "scope": "Stage-isolated CKE frontend providers against pinned PyTorch CPU tensors.",
+  "stages": {
+    "dither": {
+      "bit_exact": true,
+      "elements": 118960,
+      "finite": true,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "mismatch_elements": 0,
+      "shape_match": true
+    },
+    "dither_noise": {
+      "bit_exact": true,
+      "elements": 118960,
+      "finite": true,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "mismatch_elements": 0,
+      "shape_match": true
+    },
+    "feature_normalize_isolated": {
+      "bit_exact": false,
+      "elements": 95232,
+      "finite": true,
+      "first_mismatch": {
+        "cke_bits": 3216315368,
+        "cke_value": -1.4146699905395508,
+        "index": [
+          0,
+          0
+        ],
+        "reference_bits": 3216315367,
+        "reference_value": -1.4146698713302612
+      },
+      "max_abs": 3.337860107421875e-06,
+      "mean_abs": 2.0520301208786085e-07,
+      "mismatch_elements": 77131,
+      "shape_match": true
+    },
+    "hann_window": {
+      "bit_exact": false,
+      "elements": 400,
+      "finite": true,
+      "first_mismatch": {
+        "cke_bits": 948044395,
+        "cke_value": 6.199333438416943e-05,
+        "index": [
+          1
+        ],
+        "reference_bits": 948043776,
+        "reference_value": 6.198883056640625e-05
+      },
+      "max_abs": 1.7881393432617188e-07,
+      "mean_abs": 3.7922109186183664e-08,
+      "mismatch_elements": 275,
+      "shape_match": true
+    },
+    "log_mel_isolated": {
+      "bit_exact": false,
+      "elements": 95232,
+      "finite": true,
+      "first_mismatch": {
+        "cke_bits": 3246585517,
+        "cke_value": -16.370447158813477,
+        "index": [
+          1,
+          37
+        ],
+        "reference_bits": 3246585516,
+        "reference_value": -16.370445251464844
+      },
+      "max_abs": 1.9073486328125e-06,
+      "mean_abs": 7.01277136241877e-09,
+      "mismatch_elements": 886,
+      "shape_match": true
+    },
+    "preemphasis_isolated": {
+      "bit_exact": true,
+      "elements": 118960,
+      "finite": true,
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "mismatch_elements": 0,
+      "shape_match": true
+    },
+    "stft_power_isolated": {
+      "bit_exact": false,
+      "elements": 191208,
+      "finite": true,
+      "first_mismatch": {
+        "cke_bits": 889092036,
+        "cke_value": 4.7398327751579927e-07,
+        "index": [
+          0,
+          0
+        ],
+        "reference_bits": 889092042,
+        "reference_value": 4.7398344804605586e-07
+      },
+      "max_abs": 3.4332275390625e-05,
+      "mean_abs": 2.5379884228572078e-08,
+      "mismatch_elements": 184311,
+      "shape_match": true
+    }
+  },
+  "status": "numerical_mismatch",
+  "summary": {
+    "all_compared_outputs_finite": true,
+    "bit_exact_stages": [
+      "dither_noise",
+      "dither",
+      "preemphasis_isolated"
+    ],
+    "mismatched_stages": [
+      "hann_window",
+      "stft_power_isolated",
+      "log_mel_isolated",
+      "feature_normalize_isolated"
+    ],
+    "unsupported_stages": []
+  }
+}

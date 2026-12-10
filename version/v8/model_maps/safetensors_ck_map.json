@@ -1477,6 +1477,84 @@
       ],
       "notes": "Identity-name FP32 mapping for the complete Parakeet TDT encoder, prediction network, and joint network. BatchNorm training counters are explicitly excluded."
     },
+    "cohere_asr_v2": {
+      "template": "cohere_asr_v2",
+      "family": "audio_encoder_decoder",
+      "aliases": [
+        "cohere_asr_v2",
+        "CohereAsrV2ForConditionalGeneration"
+      ],
+      "status": "strict_bf16_conversion_and_circuit_bringup",
+      "tensor_mapper": "cohere_asr_v2",
+      "config_builder": "cohere_asr_v2",
+      "config": {
+        "model": "cohere_asr_v2",
+        "arch": "cohere_asr_v2",
+        "model_type": "cohere_asr_v2",
+        "artifact_scope": "audio_transcription",
+        "feature_layout": "time_major",
+        "encoder_layout": "token_major",
+        "attention_variant": "rope_qk_norm_bidirectional_encoder_causal_gqa_decoder",
+        "prefill_policy": "audio_encoder_then_cross_attention_decode",
+        "dtype": "bf16",
+        "prefer_q8_activation": false
+      },
+      "ignored_source_tensors": [
+        {
+          "suffix": ".num_batches_tracked",
+          "reason": "inference_batch_norm_uses_running_statistics_only"
+        }
+      ],
+      "owned_source_prefixes": [
+        "preprocessor.",
+        "encoder.",
+        "transf_decoder.",
+        "aux_ctc."
+      ],
+      "source_tensor_roles": [
+        {
+          "exact": "preprocessor.featurizer.fb",
+          "role": "inference_buffer"
+        },
+        {
+          "exact": "preprocessor.featurizer.window",
+          "role": "inference_buffer"
+        },
+        {
+          "suffix": ".running_mean",
+          "role": "inference_buffer"
+        },
+        {
+          "suffix": ".running_var",
+          "role": "inference_buffer"
+        },
+        {
+          "exact": "aux_ctc.boundary_head.sub",
+          "role": "parameter"
+        },
+        {
+          "suffix": ".weight",
+          "role": "parameter"
+        },
+        {
+          "suffix": ".bias",
+          "role": "parameter"
+        }
+      ],
+      "required_tensor_families": [
+        "preprocessor.featurizer.fb",
+        "encoder.pre_encode.conv.0.weight",
+        "encoder.layers.{L}.self_attn.linear_q.weight",
+        "encoder.layers.{L}.conv.depthwise_conv.weight",
+        "transf_decoder._decoder.encoder_bridge.weight",
+        "transf_decoder._decoder.layers.{L}.self_attention.q_proj.weight",
+        "transf_decoder._decoder.layers.{L}.cross_attention.k_proj.weight",
+        "transf_decoder._decoder.embedding.token_embedding.weight",
+        "aux_ctc.heads.8.weight",
+        "aux_ctc.boundary_head.classifier.weight"
+      ],
+      "notes": "Strict identity-name BF16 mapping for the released Transcribe 2 encoder, decoder, and alignment heads. Training-only BatchNorm counters are the only ignored source tensors."
+    },
     "rwkv7": {
       "template": "rwkv7",
       "family": "rwkv7",

@@ -1,0 +1,61 @@
+{
+  "id": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+  "op": "audio_encoder_finalize",
+  "operation_interface": "audio_encoder_finalize.rmsnorm_projection.pytorch_bf16_storage.v1",
+  "physical_contract_version": 1,
+  "variant": "rmsnorm_then_onednn_3_12_bf16_projection",
+  "selection": {"status": "candidate", "priority": 220, "equivalence_group": "audio_encoder_finalize_pytorch_bf16_storage", "phases": ["prefill", "decode"]},
+  "quant": {"weight": "bf16", "activation": "fp32", "output": "bf16"},
+  "inputs": [
+    {"name": "input", "dtype": "fp32", "shape": ["frames", "hidden_size"], "layout": "token_major_contiguous_bf16_values", "access": "read", "storage_class": "activation", "consumption": "required"}
+  ],
+  "weights": [
+    {"name": "norm_weight", "dtype": "bf16", "shape": ["hidden_size"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "projection_weight", "dtype": "bf16", "shape": ["output_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}
+  ],
+  "outputs": [
+    {"name": "output", "dtype": "fp32", "shape": ["frames", "output_size"], "layout": "token_major_contiguous_bf16_values", "access": "write", "storage_class": "activation", "consumption": "required"}
+  ],
+  "scratch": [
+    {"name": "workspace", "dtype": "uint8", "shape": ["workspace_bytes"], "size_bytes": "audio_encoder_finalize_workspace_bytes", "size_resolution": "required", "lifetime": "kernel_call", "alignment": 64, "layout": "contiguous", "access": "read_write", "storage_class": "scratch", "consumption": "required"}
+  ],
+  "dims": ["workspace_bytes", "frames", "hidden_size", "output_size", "rms_norm_epsilon"],
+  "constraints": {"external_runtime": "onednn_3_12_openmp", "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22"},
+  "impl": {
+    "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+    "c_declaration": "int audio_encoder_finalize_pytorch_bf16_storage_workspace(const float *input, const void *norm_weight, const void *projection_weight, float *output, void *workspace, size_t workspace_bytes, int frames, int hidden_size, int output_size, float rms_norm_epsilon);",
+    "sources": ["src/kernels/gemm_kernels_bf16.c", "src/kernels/rmsnorm_kernels.c"],
+    "variants": [{"name": "avx512_bf16_onednn_3_12", "requires": ["avx512f", "avx512_bf16"], "compile_flags": ["-DUSE_ONEDNN"]}]
+  },
+  "composition": [
+    {"provider_id": "rmsnorm_forward_pytorch_bf16_storage", "role": "encoder_final_norm"},
+    {"provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage", "role": "encoder_bridge"}
+  ],
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [{
+    "contract_id": "audio_encoder_finalize_pytorch_bf16_storage_onednn_3_12",
+    "status": "validated", "phases": ["prefill", "decode"],
+    "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+    "explicit_selector": true,
+    "implementation": {"isa_dispatch": "compile_time", "threading": {"runtime": "openmp", "work_partition": ["serial", "output_tiles"], "dispatch": ["inline", "internal_threaded"], "reduction_order_effect": "contract_defined"}},
+    "arithmetic": {"partial_accumulator": "fp32", "merge_order": "implementation_defined", "deterministic": true, "thread_count_changes_arithmetic_order": true, "split_strategy": "independent_outputs"}
+  }],
+  "call_abi": {"version": 1, "params": [
+    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
+    {"name": "norm_weight", "source": "weight:norm_weight", "ports": ["weight:norm_weight"]},
+    {"name": "projection_weight", "source": "weight:projection_weight", "ports": ["weight:projection_weight"]},
+    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
+    {"name": "workspace", "source": "scratch:workspace", "cast": "void*"},
+    {"name": "workspace_bytes", "source": "scratch_size:workspace"},
+    {"name": "frames", "source": "dim:frames"},
+    {"name": "hidden_size", "source": "dim:hidden_size"},
+    {"name": "output_size", "source": "dim:output_size"},
+    {"name": "rms_norm_epsilon", "source": "dim:rms_norm_epsilon"}
+  ]},
+  "tests": {
+    "unit": ["tests/test_v8_cohere_asr_v2_encoder_block.py", "tests/test_v8_kernel_call_abi.py"],
+    "oracle": "Pinned Nano LibriSpeech complete generated encoder output is bit-exact",
+    "reports": ["version/v8/reports/cohere_asr_v2_nano_generated_encoder_20261210.json"]
+  },
+  "notes": "Consumes source-native BF16 final-norm and bridge tensors. All tensor scratch is caller-owned and capacity checked. No explicit heap allocation occurs in the compound provider; oneDNN object creation remains outside that claim."
+}

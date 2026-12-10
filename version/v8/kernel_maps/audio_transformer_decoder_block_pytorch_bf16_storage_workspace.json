@@ -1,0 +1,114 @@
+{
+  "id": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+  "op": "audio_transformer_decoder_block",
+  "operation_interface": "audio_transformer_decoder_block.prenorm_self_cross_swiglu.pytorch_bf16_storage.v1",
+  "physical_contract_version": 1,
+  "variant": "cohere_asr_v2_onednn_3_12_full_history",
+  "selection": {
+    "status": "candidate",
+    "priority": 230,
+    "equivalence_group": "audio_transformer_decoder_block_pytorch_bf16_storage",
+    "phases": ["prefill", "decode"]
+  },
+  "quant": {"weight": "bf16", "activation": "fp32", "output": "bf16"},
+  "inputs": [
+    {"name": "input", "dtype": "fp32", "shape": ["tokens", "hidden_size"], "layout": "token_major_contiguous_bf16_values", "access": "read", "storage_class": "activation", "consumption": "required"},
+    {"name": "encoder", "dtype": "fp32", "shape": ["encoder_frames", "hidden_size"], "layout": "token_major_contiguous_bf16_values", "access": "read", "storage_class": "activation", "consumption": "required"}
+  ],
+  "weights": [
+    {"name": "self_norm_weight", "dtype": "bf16", "shape": ["hidden_size"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "self_q_weight", "dtype": "bf16", "shape": ["hidden_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "self_k_weight", "dtype": "bf16", "shape": ["kv_heads*head_dim", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "self_v_weight", "dtype": "bf16", "shape": ["kv_heads*head_dim", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "self_q_norm_weight", "dtype": "bf16", "shape": ["head_dim"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "self_k_norm_weight", "dtype": "bf16", "shape": ["head_dim"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "self_out_weight", "dtype": "bf16", "shape": ["hidden_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_norm_weight", "dtype": "bf16", "shape": ["hidden_size"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_q_weight", "dtype": "bf16", "shape": ["hidden_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_k_weight", "dtype": "bf16", "shape": ["hidden_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_v_weight", "dtype": "bf16", "shape": ["hidden_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_q_norm_weight", "dtype": "bf16", "shape": ["head_dim"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_k_norm_weight", "dtype": "bf16", "shape": ["head_dim"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "cross_out_weight", "dtype": "bf16", "shape": ["hidden_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "ffn_norm_weight", "dtype": "bf16", "shape": ["hidden_size"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "ffn_gate_weight", "dtype": "bf16", "shape": ["intermediate_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "ffn_up_weight", "dtype": "bf16", "shape": ["intermediate_size", "hidden_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"},
+    {"name": "ffn_down_weight", "dtype": "bf16", "shape": ["hidden_size", "intermediate_size"], "layout": "output_input_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}
+  ],
+  "outputs": [
+    {"name": "output", "dtype": "fp32", "shape": ["tokens", "hidden_size"], "layout": "token_major_contiguous_bf16_values", "access": "write", "storage_class": "activation", "consumption": "required", "may_alias": ["input:input"]}
+  ],
+  "scratch": [
+    {"name": "workspace", "dtype": "uint8", "shape": ["workspace_bytes"], "size_bytes": "audio_transformer_decoder_block_workspace_bytes", "size_resolution": "required", "lifetime": "kernel_call", "alignment": 64, "layout": "contiguous", "access": "read_write", "storage_class": "scratch", "consumption": "required"}
+  ],
+  "dims": ["workspace_bytes", "tokens", "encoder_frames", "hidden_size", "intermediate_size", "heads", "kv_heads", "head_dim", "rms_norm_epsilon", "rope_theta", "position_offset"],
+  "constraints": {
+    "external_runtime": "onednn_3_12_openmp",
+    "history_policy": "full_causal_history_recomputation",
+    "source_hash": "80afa71049cd69a3df32adcccb623b12cd7baa22"
+  },
+  "impl": {
+    "function": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+    "c_declaration": "int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset);",
+    "sources": ["src/kernels/gemm_kernels_bf16.c", "src/kernels/attention_kernels.c", "src/kernels/rmsnorm_kernels.c", "src/kernels/qk_norm_kernels.c", "src/kernels/swiglu_kernels.c", "src/kernels/add_kernels_bf16.c", "src/kernels/rope_kernels.c"],
+    "variants": [{"name": "avx512_bf16_onednn_3_12", "requires": ["avx512f", "avx512_bf16"], "compile_flags": ["-DUSE_ONEDNN"]}]
+  },
+  "composition": [
+    {"provider_id": "rmsnorm_forward_pytorch_bf16_storage", "role": "pre_norms"},
+    {"provider_id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage", "role": "linear_projections"},
+    {"provider_id": "attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace", "role": "causal_self_attention"},
+    {"provider_id": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace", "role": "encoder_cross_attention"},
+    {"provider_id": "swiglu_forward_pytorch_bf16_storage", "role": "feed_forward_activation"},
+    {"provider_id": "ck_residual_add_token_major_bf16_storage", "role": "residual_storage_boundaries"}
+  ],
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [{
+    "contract_id": "audio_transformer_decoder_block_cohere_asr_v2_pytorch_bf16_storage_onednn_3_12",
+    "status": "validated",
+    "phases": ["prefill", "decode"],
+    "function": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+    "explicit_selector": true,
+    "implementation": {"isa_dispatch": "compile_time", "threading": {"runtime": "openmp", "work_partition": ["serial", "output_tiles"], "dispatch": ["inline", "internal_threaded"], "reduction_order_effect": "contract_defined"}},
+    "arithmetic": {"partial_accumulator": "fp32", "merge_order": "implementation_defined", "deterministic": true, "thread_count_changes_arithmetic_order": true, "split_strategy": "independent_outputs"}
+  }],
+  "call_abi": {"version": 1, "params": [
+    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
+    {"name": "encoder", "source": "activation:encoder", "cast": "const float*", "ports": ["input:encoder"]},
+    {"name": "self_norm_weight", "source": "weight:self_norm_weight", "ports": ["weight:self_norm_weight"]},
+    {"name": "self_q_weight", "source": "weight:self_q_weight", "ports": ["weight:self_q_weight"]},
+    {"name": "self_k_weight", "source": "weight:self_k_weight", "ports": ["weight:self_k_weight"]},
+    {"name": "self_v_weight", "source": "weight:self_v_weight", "ports": ["weight:self_v_weight"]},
+    {"name": "self_q_norm_weight", "source": "weight:self_q_norm_weight", "ports": ["weight:self_q_norm_weight"]},
+    {"name": "self_k_norm_weight", "source": "weight:self_k_norm_weight", "ports": ["weight:self_k_norm_weight"]},
+    {"name": "self_out_weight", "source": "weight:self_out_weight", "ports": ["weight:self_out_weight"]},
+    {"name": "cross_norm_weight", "source": "weight:cross_norm_weight", "ports": ["weight:cross_norm_weight"]},
+    {"name": "cross_q_weight", "source": "weight:cross_q_weight", "ports": ["weight:cross_q_weight"]},
+    {"name": "cross_k_weight", "source": "weight:cross_k_weight", "ports": ["weight:cross_k_weight"]},
+    {"name": "cross_v_weight", "source": "weight:cross_v_weight", "ports": ["weight:cross_v_weight"]},
+    {"name": "cross_q_norm_weight", "source": "weight:cross_q_norm_weight", "ports": ["weight:cross_q_norm_weight"]},
+    {"name": "cross_k_norm_weight", "source": "weight:cross_k_norm_weight", "ports": ["weight:cross_k_norm_weight"]},
+    {"name": "cross_out_weight", "source": "weight:cross_out_weight", "ports": ["weight:cross_out_weight"]},
+    {"name": "ffn_norm_weight", "source": "weight:ffn_norm_weight", "ports": ["weight:ffn_norm_weight"]},
+    {"name": "ffn_gate_weight", "source": "weight:ffn_gate_weight", "ports": ["weight:ffn_gate_weight"]},
+    {"name": "ffn_up_weight", "source": "weight:ffn_up_weight", "ports": ["weight:ffn_up_weight"]},
+    {"name": "ffn_down_weight", "source": "weight:ffn_down_weight", "ports": ["weight:ffn_down_weight"]},
+    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
+    {"name": "workspace", "source": "scratch:workspace", "cast": "void*"},
+    {"name": "workspace_bytes", "source": "scratch_size:workspace"},
+    {"name": "tokens", "source": "dim:tokens"},
+    {"name": "encoder_frames", "source": "dim:encoder_frames"},
+    {"name": "hidden_size", "source": "dim:hidden_size"},
+    {"name": "intermediate_size", "source": "dim:intermediate_size"},
+    {"name": "heads", "source": "dim:heads"},
+    {"name": "kv_heads", "source": "dim:kv_heads"},
+    {"name": "head_dim", "source": "dim:head_dim"},
+    {"name": "rms_norm_epsilon", "source": "dim:rms_norm_epsilon"},
+    {"name": "rope_theta", "source": "dim:rope_theta"},
+    {"name": "position_offset", "source": "dim:position_offset"}
+  ]},
+  "tests": {
+    "unit": ["tests/test_v8_cohere_asr_v2_decoder.py", "tests/test_v8_kernel_call_abi.py"],
+    "oracle": "Pinned Nano LibriSpeech forced history: all four decoder blocks and logits bit-exact"
+  },
+  "notes": "Consumes all 18 block tensors in source-native BF16. Tensor scratch is caller-owned and capacity checked; no explicit heap allocation occurs in this provider or selected tensor helpers. oneDNN object creation remains outside that claim. The initial generated schedule deliberately recomputes bounded causal history; incremental cache optimization is a separate numerically gated provider."
+}

@@ -4333,7 +4333,7 @@ def test_gemma4_per_layer_gqa_geometry_survives_import_and_lowering():
 
 
 @pytest.mark.parametrize("case", [
-    "valid_tied", "unindexed_duplicate", "indexed_duplicate", "wrong_shard",
+    "valid_tied", "unindexed_multiple", "indexed_duplicate", "wrong_shard",
     "missing_tensor", "extra_tensor", "missing_shard", "duplicate_index_key",
 ])
 def test_checkpoint_shard_inventory(tmp_path, case):
@@ -4345,7 +4345,7 @@ def test_checkpoint_shard_inventory(tmp_path, case):
     weight = np.arange(4, dtype=np.float32)
     save_file({"embedding": weight}, tmp_path / first)
     other = {"norm": weight}
-    if case in {"unindexed_duplicate", "indexed_duplicate"}:
+    if case in {"unindexed_multiple", "indexed_duplicate"}:
         other["embedding"] = weight
     if case == "extra_tensor":
         other["router"] = weight
@@ -4357,12 +4357,12 @@ def test_checkpoint_shard_inventory(tmp_path, case):
     if case == "missing_shard":
         (tmp_path / second).unlink()
     index = tmp_path / "model.safetensors.index.json"
-    if case != "unindexed_duplicate":
+    if case != "unindexed_multiple":
         index.write_text(json.dumps({"weight_map": weight_map}))
     if case == "duplicate_index_key":
         index.write_text('{"weight_map":{"embedding":"part1.safetensors","embedding":"part2.safetensors"}}')
     errors = {
-        "unindexed_duplicate": "Duplicate tensor 'embedding'.*part1.*part2",
+        "unindexed_multiple": "Ambiguous safetensors checkpoint.*part1.*part2.*explicit weight_map",
         "indexed_duplicate": "Duplicate tensor 'embedding'.*part1.*part2",
         "wrong_shard": "tensor 'embedding' assigned to part2.*found in .*part1",
         "missing_tensor": "tensor 'router' missing from part2",

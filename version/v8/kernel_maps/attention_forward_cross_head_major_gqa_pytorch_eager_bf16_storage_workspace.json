@@ -1,0 +1,148 @@
+{
+  "id": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+  "op": "attention_cross_pytorch_eager_bf16_storage",
+  "variant": "head_major_gqa_pytorch_eager_bf16_storage_onednn_workspace",
+  "physical_contract_version": 1,
+  "operation_interface": "attention.cross.head_major.gqa.pytorch_eager_bf16_storage.workspace.v1",
+  "mode": "prefill_decode_cross_attention",
+  "quant": {
+    "activations": "bf16_values_in_fp32",
+    "weights": "none",
+    "output": "bf16_values_in_fp32"
+  },
+  "dims": ["H", "KV", "Q", "S", "D", "A"],
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "layout": "head_major_contiguous",
+      "shape": ["H", "Q", "A"],
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "layout": "head_major_strided",
+      "shape": ["KV", "S", "A"],
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "layout": "head_major_strided",
+      "shape": ["KV", "S", "A"],
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "layout": "head_major_contiguous",
+      "shape": ["H", "Q", "A"],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "workspace",
+      "dtype": "u8",
+      "alignment": 64,
+      "lifetime": "kernel_call",
+      "size_resolution": "required",
+      "size_bytes": "384 + 4 * S * D + 4 * Q * D + 8 * Q * S",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Conservative planner bound for aligned BF16 K/V, GEMM input/output, and FP32 score storage."
+    }
+  ],
+  "constraints": {
+    "external_runtime": "onednn_3_12_openmp_and_sleef_expf16_u10",
+    "notes": "H must be divisible by KV; A >= D; the K/V stride must cover S. The C provider performs no explicit heap allocation, but oneDNN primitive construction may allocate internally per call."
+  },
+  "parallelization": {
+    "supported": ["serial_heads_with_onednn_internal_threads"],
+    "preferred": {
+      "prefill": "serial_heads_with_onednn_internal_threads",
+      "decode": "serial_heads_with_onednn_internal_threads"
+    }
+  },
+  "impl": {
+    "function": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+    "c_declaration": "int attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, void *workspace, size_t workspace_bytes);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/kernels/softmax_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "avx512_bf16_onednn_3_12_sleef",
+        "requires": ["avx512f", "avx512_bf16"],
+        "compile_flags": ["-DUSE_ONEDNN"]
+      }
+    ]
+  },
+  "modes": {"inference": true, "training": false, "backward": false},
+  "numerical_capabilities": [
+    {
+      "contract_id": "attention_cross_pytorch_eager_bf16_storage_onednn_3_12",
+      "status": "observed",
+      "phases": ["prefill", "decode"],
+      "function": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "openmp",
+          "work_partition": ["serial", "output_tiles"],
+          "dispatch": ["inline", "internal_threaded"],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "implementation_defined",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": true,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {"name": "q", "cast": "const float*", "source": "activation:q", "ports": ["input:q"]},
+      {"name": "k", "cast": "const float*", "source": "activation:k", "ports": ["input:k"]},
+      {"name": "v", "cast": "const float*", "source": "activation:v", "ports": ["input:v"]},
+      {"name": "output", "cast": "float*", "source": "output:output", "ports": ["output:output"]},
+      {"name": "num_heads", "source": "dim:H"},
+      {"name": "num_kv_heads", "source": "dim:KV"},
+      {"name": "q_tokens", "source": "dim:Q"},
+      {"name": "kv_tokens", "source": "dim:S"},
+      {"name": "head_dim", "source": "dim:D"},
+      {"name": "aligned_head_dim", "source": "dim:A"},
+      {"name": "kv_stride_tokens", "source": "dim:kv_stride_tokens"},
+      {"name": "workspace", "cast": "void*", "source": "scratch:workspace"},
+      {"name": "workspace_bytes", "source": "scratch_size:workspace"}
+    ]
+  },
+  "notes": "Selected by Cohere ASR v2 X-Ray and E2E composition. Caller-owned tensor scratch does not establish allocation-free external-library execution. Nano multilingual trajectories are token-exact; 2B retains documented near-boundary and Chinese numerical mismatches.",
+  "tests": {
+    "unit": ["tests/test_v8_cohere_asr_v2_attention.py"],
+    "evidence": [
+      "version/v8/reports/cohere_asr_v2_nano_multilingual_bf16_20261210.json",
+      "version/v8/reports/cohere_asr_v2_2b_multilingual_bf16_20261210.json"
+    ]
+  }
+}

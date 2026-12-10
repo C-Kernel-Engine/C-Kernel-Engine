@@ -1,0 +1,62 @@
+{
+  "id": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+  "op": "attention_cross",
+  "variant": "full_cross_sdpa_bf16_tiled512_bf16_output_workspace",
+  "physical_contract_version": 1,
+  "operation_interface": "attention.cross.head_major.gqa.bf16_storage.workspace.v1",
+  "mode": "prefill_decode_cross_attention",
+  "quant": {"activations": "bf16_values_in_fp32", "weights": "none", "output": "bf16_values_in_fp32"},
+  "dims": {"H": "query_heads", "KV": "key_value_heads", "Q": "query_tokens", "S": "source_tokens", "D": "head_dim", "A": "aligned_head_dim"},
+  "inputs": [
+    {"name": "q", "dtype": "fp32", "layout": "head_major_contiguous", "shape": ["H", "Q", "A"], "access": "read", "storage_class": "scratch", "consumption": "required"},
+    {"name": "k", "dtype": "fp32", "layout": "head_major_contiguous", "shape": ["KV", "S", "A"], "access": "read", "storage_class": "state", "consumption": "required"},
+    {"name": "v", "dtype": "fp32", "layout": "head_major_contiguous", "shape": ["KV", "S", "A"], "access": "read", "storage_class": "state", "consumption": "required"}
+  ],
+  "weights": [],
+  "outputs": [{"name": "out", "dtype": "fp32", "layout": "head_major_contiguous", "shape": ["H", "Q", "A"], "access": "write", "storage_class": "activation", "consumption": "required"}],
+  "scratch": [
+    {"name": "v_transpose", "dtype": "fp32", "shape": ["D", "S"], "size_bytes": "4 * D * S", "alignment": 64, "lifetime": "kernel_call", "consumption": "required"},
+    {"name": "score_probability_tiles", "dtype": "fp32", "shape": [2, 512], "size_bytes": 4096, "alignment": 64, "lifetime": "kernel_call", "consumption": "required"}
+  ],
+  "constraints": {
+    "notes": "Q and S are independent, H must be divisible by KV, A must be at least D, and the K/V stride must cover S. This serial provider owns no heap memory."
+  },
+  "parallelization": {"supported": ["serial"], "preferred": {"prefill": "serial", "decode": "serial"}},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {"name": "q", "cast": "const float*", "source": "scratch:q_scratch", "ports": ["input:q"]},
+      {"name": "k", "cast": "const float*", "source": "runtime:cross_k_layer", "ports": ["input:k"]},
+      {"name": "v", "cast": "const float*", "source": "runtime:cross_v_layer", "ports": ["input:v"]},
+      {"name": "output", "cast": "float*", "source": "output:out", "ports": ["output:out"]},
+      {"name": "num_heads", "source": "dim:num_heads"},
+      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
+      {"name": "q_tokens", "source": "runtime:seq_len"},
+      {"name": "kv_tokens", "source": "runtime:encoder_seq_len"},
+      {"name": "head_dim", "source": "dim:head_dim"},
+      {"name": "aligned_head_dim", "source": "dim:head_dim"},
+      {"name": "kv_stride_tokens", "source": "runtime:encoder_cache_capacity"},
+      {"name": "v_transpose", "cast": "float*", "source": "scratch:v_transpose"},
+      {"name": "v_transpose_bytes", "source": "scratch_size:v_transpose"},
+      {"name": "score_probability_tiles", "cast": "float*", "source": "scratch:score_probability_tiles"},
+      {"name": "score_probability_tiles_bytes", "source": "scratch_size:score_probability_tiles"}
+    ]
+  },
+  "impl": {
+    "function": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+    "c_declaration": "int attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float *v_transpose, size_t v_transpose_bytes, float *score_probability_tiles, size_t score_probability_tiles_bytes);",
+    "sources": ["src/kernels/attention_kernels.c", "src/kernels/softmax_kernels.c"],
+    "variants": [{"name": "portable_contract_reference", "requires": [], "compile_flags": []}]
+  },
+  "numerical_capabilities": [{
+    "contract_id": "attention_cross_bf16_tiled512_probability_bf16_output",
+    "function": "attention_forward_cross_head_major_gqa_sdpa_bf16_storage_workspace",
+    "phases": ["prefill", "decode"],
+    "status": "observed",
+    "explicit_selector": true,
+    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
+    "arithmetic": {"partial_accumulator": "fp32", "merge_order": "ascending_chunk", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "serial"}
+  }],
+  "notes": "Allocation-free CKE tensor path for unequal-length bidirectional/cross attention. Numerical promotion requires pinned Cohere ASR v2 component evidence.",
+  "tests": {"unit": ["tests/test_v8_cohere_asr_v2_attention.py"]}
+}

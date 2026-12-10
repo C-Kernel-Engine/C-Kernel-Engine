@@ -1875,6 +1875,72 @@
       "position_transform": null,
       "description": "Preserves the first sample and applies y[t] = x[t] - coefficient*x[t-1] in ascending time order, including safe in-place evaluation."
     },
+    "audio_torch_cpu_randn_fp32": {
+      "operator_family": "audio_torch_cpu_randn",
+      "status": "validated",
+      "storage": {"input": "uint64", "weight": "none", "output": "fp32"},
+      "compute": {"input": "uint64", "weight": "none", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "pytorch_cpu_mt19937_low24_uniform_then_avx2_box_muller_normal_fill16"},
+      "rounding": {"mode": "rne", "points": ["weighted_product", "logarithm", "sine", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Reproduces the pinned PyTorch contiguous FP32 CPU normal-fill path for counts of at least 16, including MT19937 tempering, low-24-bit uniform conversion, AVX2 approximate log/sincos, and final-16 recomputation."
+    },
+    "audio_dither_pytorch_fp32": {
+      "operator_family": "audio_dither",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "separately_rounded_noise_times_scale_then_waveform_add"},
+      "rounding": {"mode": "rne", "points": ["weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Scales caller-owned FP32 Gaussian noise with one FP32 rounding boundary before adding it to the FP32 waveform. FMA contraction is forbidden."
+    },
+    "audio_preemphasis_pytorch_fp32": {
+      "operator_family": "audio_preemphasis",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "first_sample_identity_then_separately_rounded_coefficient_previous_product_then_subtract"},
+      "rounding": {"mode": "rne", "points": ["weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Matches the pinned PyTorch Cohere frontend by preserving the first sample and rounding coefficient*x[t-1] to FP32 before subtraction. Input and output do not alias."
+    },
+    "audio_masked_group_norm_pytorch_fp32": {
+      "operator_family": "audio_masked_group_norm",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "channel_major_ascending_valid_frame_mean_then_population_variance_then_affine"},
+      "rounding": {"mode": "rne", "points": ["reduction_update", "output_divide", "normalization_scale", "affine_normalization", "output_store"]},
+      "reduction": {"kind": "composite", "order": "ascending_index", "partial_accumulator": "fp32", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "One-group masked normalization over all channels and valid frames with population variance, channel affine parameters, and zeroed invalid frames."
+    },
+    "audio_subframe_expand_add_pytorch_fp32": {
+      "operator_family": "audio_subframe_expand",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "channel_major_frames_token_projection_plus_subframe_embedding"},
+      "rounding": {"mode": "rne", "points": ["input_load", "pointwise_sum", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Expands token-major projections by the subframe axis, adds learned subframe embeddings, writes channel-major output, and zero-fills the tail."
+    },
+    "audio_apply_frame_mask_fp32": {
+      "operator_family": "audio_apply_frame_mask",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "channel_major_frame_mask_select"},
+      "rounding": {"mode": "none", "points": ["input_load", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Copies valid channel-major frames bitwise and writes positive zero to invalid frames."
+    },
     "audio_feature_normalize_per_feature_sample_variance_fp32": {
       "operator_family": "audio_feature_normalize",
       "status": "validated",
@@ -2028,6 +2094,61 @@
       "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Reusable FastConformer stem with three stride-2 grouped Conv2D reductions, two intervening pointwise Conv2D stages, live-frame zeroing after every stage, ReLU at declared boundaries, token-major flattening, and CKE's shared production FP32 GEMM projection."
+    },
+    "audio_fastconformer_subsampling_pytorch_bf16_storage_onednn_3_12": {
+      "operator_family": "audio_fastconformer_subsampling",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "bf16", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "onednn_3_12_bf16_conv0_then_bf16_silu_then_depthwise_conv2_then_pointwise_conv3_then_bf16_silu_then_depthwise_conv5_then_pointwise_conv6_then_bf16_silu_then_token_major_flatten_then_onednn_3_12_bf16_brgemm"},
+      "rounding": {"mode": "rne", "points": ["input_load", "weighted_product", "reduction_update", "activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "implementation_defined"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": true},
+      "position_transform": null,
+      "description": "PyTorch-compatible BF16 FastConformer stem using pinned oneDNN 3.12 Conv2D and BRGEMM storage boundaries, SLEEF-backed PyTorch SiLU at conv indices 0, 3, and 6, source-native BF16 biases, token-major flattening, caller-owned tensor scratch, and exact live-tail zeroing. The pinned Nano LibriSpeech component replay is bit-exact across 71,424 output values; oneDNN object creation remains outside the allocation-free tensor-scratch claim."
+    },
+    "audio_fastconformer_block_cohere_asr_v2_pytorch_bf16_storage_onednn_3_12": {
+      "operator_family": "audio_fastconformer_block",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "bf16", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "pre_rmsnorm_then_macaron_swiglu_half_residual_then_qkv_qk_norm_split_half_rope_bidirectional_attention_output_residual_then_pointwise_glu_depthwise_batchnorm_silu_pointwise_residual_then_macaron_swiglu_half_residual"},
+      "rounding": {"mode": "rne", "points": ["input_load", "weighted_product", "reduction_update", "norm_sqrt", "normalization_scale", "activation_intermediate_store", "softmax_probability_store", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "implementation_defined"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": true},
+      "position_transform": null,
+      "description": "Cohere ASR v2 pre-RMSNorm macaron FastConformer block. All 33 source tensors remain BF16; only vector parameters are widened into caller-owned scratch. The pinned Nano LibriSpeech replay is bit-exact for every output of all 24 sequential blocks, final encoder RMSNorm, and encoder bridge. The tensor path adds no explicit heap allocation, while pinned oneDNN object creation remains outside that claim."
+    },
+    "audio_encoder_finalize_pytorch_bf16_storage_onednn_3_12": {
+      "operator_family": "audio_encoder_finalize",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "bf16", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "pytorch_bf16_rmsnorm_then_onednn_3_12_bf16_brgemm_encoder_bridge"},
+      "rounding": {"mode": "rne", "points": ["input_load", "weighted_product", "reduction_update", "norm_sqrt", "normalization_scale", "activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "implementation_defined"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": true},
+      "position_transform": null,
+      "description": "Cohere ASR v2 final encoder RMSNorm followed by the decoder-width encoder bridge. Source weights remain BF16 and tensor scratch is caller owned. The pinned Nano LibriSpeech component replay is bit-exact; oneDNN object creation remains outside the allocation-free tensor-scratch claim."
+    },
+    "audio_transformer_decoder_block_cohere_asr_v2_pytorch_bf16_storage_onednn_3_12": {
+      "operator_family": "audio_transformer_decoder_block",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "bf16", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "self_prenorm_qkv_qk_norm_split_half_rope_causal_attention_projection_residual_then_cross_prenorm_qkv_qk_norm_full_attention_projection_residual_then_ffn_prenorm_swiglu_projection_residual"},
+      "rounding": {"mode": "rne", "points": ["input_load", "weighted_product", "reduction_update", "norm_sqrt", "normalization_scale", "activation_intermediate_store", "softmax_probability_store", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "implementation_defined"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": true},
+      "position_transform": null,
+      "description": "Cohere ASR v2 pre-norm decoder block with grouped-query causal self-attention, full encoder cross-attention, SwiGLU FFN, and BF16 storage boundaries. All 18 source tensors remain BF16 and tensor scratch is caller owned. The pinned Nano six-token forced-history replay is bit-exact across all four blocks and final logits; oneDNN object creation remains outside the allocation-free tensor-scratch claim."
+    },
+    "audio_transformer_decoder_finalize_pytorch_bf16_storage_onednn_3_12": {
+      "operator_family": "audio_transformer_decoder_finalize",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "bf16", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "pytorch_bf16_rmsnorm_then_onednn_3_12_bf16_tied_lm_head"},
+      "rounding": {"mode": "rne", "points": ["input_load", "weighted_product", "reduction_update", "norm_sqrt", "normalization_scale", "activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "implementation_defined"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": true},
+      "position_transform": null,
+      "description": "Cohere ASR v2 decoder final RMSNorm followed by the tied BF16 token-embedding projection. Reuses the checked RMSNorm-plus-projection implementation with decoder geometry. The pinned Nano forced-history logits are bit-exact; oneDNN object creation remains outside the allocation-free tensor-scratch claim."
     },
     "audio_fastconformer_block_macaron_relative_conv_fp32": {
       "operator_family": "audio_fastconformer_block",
@@ -5580,6 +5701,28 @@
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Checked ordered group-count expansion to exact row and owner indices. Invalid counts or capacities reject before either output is written."
+    },
+    "attention_cross_bf16_tiled512_probability_bf16_output": {
+      "operator_family": "attention",
+      "status": "observed",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "none", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "ascending_head_query_512_key_tile_key_and_channel"},
+      "rounding": {"mode": "rne", "points": ["input_load", "softmax_probability_store", "output_store"]},
+      "reduction": {"kind": "sum", "order": "ascending_index", "partial_accumulator": "fp32", "merge_order": "ascending_chunk"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Observed unequal-length head-major grouped-query attention contract. Q/K/V values are BF16-rounded in FP32 containers; scores and online-softmax state reduce in FP32 over ascending 512-key tiles, probabilities are BF16-rounded, and normalized outputs are BF16-rounded. Promotion requires pinned Cohere ASR v2 model-oracle evidence."
+    },
+    "attention_cross_pytorch_eager_bf16_storage_onednn_3_12": {
+      "operator_family": "attention",
+      "status": "observed",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "bf16", "weight": "none", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "ascending_head_then_onednn_3_12_qk_brgemm_then_row_softmax_then_onednn_3_12_pv_brgemm"},
+      "rounding": {"mode": "rne", "points": ["input_load", "activation_intermediate_store", "softmax_probability_store", "output_store"]},
+      "reduction": {"kind": "composite", "order": "contract_defined_chunks", "partial_accumulator": "fp32", "merge_order": "implementation_defined"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": true},
+      "position_transform": null,
+      "description": "Observed Cohere ASR v2 unequal-length head-major grouped-query attention path. Q, K, and V enter oneDNN 3.12 BRGEMM as BF16 storage; scaled QK scores and softmax probabilities are BF16-rounded at the pinned PyTorch eager boundaries before the BF16-storage PV BRGEMM. Heads execute serially while oneDNN may partition output tiles internally. Caller-owned tensor scratch does not cover oneDNN object allocation."
     },
     "attention_cross_token_major_scalar_fp64_dot_fp32_scores_fp64_softmax": {
       "operator_family": "attention",

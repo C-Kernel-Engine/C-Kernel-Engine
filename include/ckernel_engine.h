@@ -577,6 +577,18 @@ void patch_projection_image_bf16_native_storage(
     int patch_size, int out_channels, int merge_size);
 int ck_gemm_bf16_amx_available(void);
 float ck_attention_pytorch_sdpa_scale_f32(int head_dim);
+size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
+    int q_tokens, int kv_tokens, int head_dim);
+int attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int q_tokens, int kv_tokens,
+    int head_dim, int aligned_head_dim, int kv_stride_tokens,
+    void *workspace, size_t workspace_bytes);
+int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int tokens,
+    int head_dim, int aligned_head_dim,
+    void *workspace, size_t workspace_bytes);
 void attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage(
     const float *q, const float *k, const float *v, float *output,
     int num_heads, int num_kv_heads, int num_tokens,
