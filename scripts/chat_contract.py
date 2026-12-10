@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -126,6 +127,7 @@ def normalize_chat_contract(contract: Any) -> Optional[dict[str, Any]]:
     out.setdefault("name", "")
     out.setdefault("raw_prompt_allowed", False)
     out.setdefault("conversation_prefix", "")
+    out.setdefault("conversation_prefix_by_thinking_mode", {})
     out.setdefault("turn_prefix", "")
     out.setdefault("turn_suffix", "")
     out.setdefault("turn_prefix_by_role", {})
@@ -150,6 +152,7 @@ def normalize_chat_contract(contract: Any) -> Optional[dict[str, Any]]:
     if not isinstance(role_labels, dict):
         out["role_labels"] = {}
     for dict_key in (
+        "conversation_prefix_by_thinking_mode",
         "assistant_generation_prefix_by_thinking_mode",
         "last_user_prefix_by_thinking_mode",
         "turn_prefix_by_role",
@@ -300,11 +303,15 @@ def build_chat_contract(
     if isinstance(template_data, dict):
         template_name = str(template_data.get("name") or "")
 
-    declared_contract = normalize_chat_contract(
-        (template_data or {}).get("contract", {}).get("chat_contract")
-        if isinstance(template_data, dict)
-        else None
-    )
+    declarations = (template_data or {}).get("contract", {}) if isinstance(template_data, dict) else {}
+    declared_contract = normalize_chat_contract(declarations.get("chat_contract"))
+    if declared_contract is not None and chat_template:
+        digest = hashlib.sha256(chat_template.encode("utf-8")).hexdigest()
+        overrides = declarations.get("chat_contract_by_template_sha256", {}).get(digest)
+        if overrides is not None:
+            if not isinstance(overrides, dict):
+                raise ValueError(f"invalid chat contract override for template SHA-256 {digest}")
+            declared_contract = normalize_chat_contract({**declared_contract, **overrides})
     contract = declared_contract
 
     explicit_name = _infer_explicit_contract_name(

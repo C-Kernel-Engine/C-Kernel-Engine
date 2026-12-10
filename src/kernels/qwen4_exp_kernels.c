@@ -355,7 +355,9 @@ static void qwen4_ple_gate_conv_inject_impl(
                             ((const uint16_t *)conv_weight)[weight_index])
                         : qwen4_bf16_load(
                             ((const uint16_t *)conv_weight) + weight_index);
-                    volatile float product = source * weight;
+                    const float operand = llama_fp32_arithmetic && !conv_weight_is_fp16
+                        ? qwen4_bf16_round(source) : source;
+                    volatile float product = operand * weight;
                     sum = sum + product;
                 }
                 conv_tile[lane] = llama_fp32_arithmetic
@@ -448,6 +450,23 @@ void qwen4_ple_gate_conv_inject_llama_fp16(
         key_norm_scratch, query_norm_scratch, gated_scratch, conv_norm_scratch,
         conv_state_in, conv_state_out, rows, streams, hidden_dim, kernel_size,
         dilation, eps, 1, 1);
+}
+
+void qwen4_ple_gate_conv_inject_llama_bf16(
+    const float *hyper_input, const float *key_projected,
+    const float *value_projected, const float *norm_key_weight,
+    const float *norm_query_weight, const float *norm_conv_weight,
+    const uint16_t *conv_weight, float *hyper_output,
+    float *key_norm_scratch, float *query_norm_scratch, float *gated_scratch,
+    float *conv_norm_scratch, const float *conv_state_in,
+    float *conv_state_out, int rows, int streams, int hidden_dim,
+    int kernel_size, int dilation, float eps) {
+    qwen4_ple_gate_conv_inject_impl(
+        hyper_input, key_projected, value_projected, norm_key_weight,
+        norm_query_weight, norm_conv_weight, conv_weight, hyper_output,
+        key_norm_scratch, query_norm_scratch, gated_scratch, conv_norm_scratch,
+        conv_state_in, conv_state_out, rows, streams, hidden_dim, kernel_size,
+        dilation, eps, 0, 1);
 }
 
 static void qwen4_shared_head_rmsnorm(const float *input,

@@ -42,7 +42,7 @@ def _assert_qwen3vl_reference_rotary_keeps_fp32(torch: object) -> None:
 
     cfg = Qwen3VLVisionConfig(
         depth=1,
-        hidden_size=8,
+        hidden_size=32,
         intermediate_size=12,
         num_heads=2,
         out_hidden_size=8,
@@ -53,11 +53,21 @@ def _assert_qwen3vl_reference_rotary_keeps_fp32(torch: object) -> None:
         deepstack_visual_indexes=[],
     )
     model = Qwen3VLVisionModel(cfg)
-    inv_freq_fp32 = model.rotary_pos_emb.inv_freq.detach().clone().float()
-    model.to(dtype=torch.bfloat16)
-    model.rotary_pos_emb.register_buffer("inv_freq", inv_freq_fp32, persistent=False)
-    if model.rotary_pos_emb.inv_freq.dtype is not torch.float32:
-        raise AssertionError("Qwen3-VL BF16 reference must keep rotary inv_freq in FP32")
+    from compare_qwen3vl_bf16_vision_hidden_v8 import _convert_visual_model_to_bf16
+
+    expected = {
+        name: value.detach().clone() for name, value in model.named_buffers()
+        if name.rsplit(".", 1)[-1] in {"inv_freq", "original_inv_freq"}
+    }
+    if not any(name.endswith(".inv_freq") for name in expected):
+        raise AssertionError("Qwen3-VL vision reference is missing its rotary frequencies")
+    _convert_visual_model_to_bf16(model)
+    for name, original in expected.items():
+        actual = model.get_buffer(name)
+        if actual.dtype != torch.float32 or not torch.equal(actual, original):
+            raise AssertionError(f"BF16 reference changed FP32 rotary frequencies: {name}")
+    if next(model.parameters()).dtype != torch.bfloat16:
+        raise AssertionError("Qwen3-VL vision reference weights must use BF16")
 
 
 def _assert_qwen3vl_vision_mrope_kernel() -> None:

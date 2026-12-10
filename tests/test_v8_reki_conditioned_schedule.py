@@ -232,6 +232,13 @@ def test_generated_reki_conditioning(tmp_path, case, request):
            "cached_oracle_median_seconds": median(oracle_times), **backbone_timing})
     tolerance = 0.01 if released else 2e-5
     assert max(errors) <= tolerance
+    if case == "connected":
+        from tests.reki_native_backbone import replay_in_native_process
+
+        standalone = replay_in_native_process(
+            capture_path, Path(vision_bundle), Path(decoder_bundle), tmp_path, arena, checkpoints,
+        )
+        np.testing.assert_array_equal(standalone, np.stack([view(name) for name in checkpoints]))
     baseline = view(checkpoints[-1]).copy()
     view("conditioning.state", np.uint16)[:] = bits(-original_state, torch)
     assert run(arena, len(arena)) == 0

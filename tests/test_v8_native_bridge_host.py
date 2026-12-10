@@ -4570,7 +4570,7 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 run_cmd.assert_not_called()
 
             initial = json.loads(stamp_path.read_text(encoding="utf-8"))
-            self.assertEqual(initial["version"], 4)
+            self.assertEqual(initial["version"], 5)
             self.assertEqual(initial["runtime_dependency"]["runpath"], "$ORIGIN")
             self.assertEqual(initial["tokenizer_dependency"]["sha256"],
                 hashlib.sha256((BUILD_DIR / "libckernel_tokenizer.so").read_bytes()).hexdigest())

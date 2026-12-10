@@ -63,6 +63,7 @@ static int ck_q8_0_q8_0_debug_ref(void)
     return cached;
 }
 
+#if defined(__AVX512F__)
 static int ck_q8_0_fp32_m4n4_enabled(void)
 {
     static int cached = -1;
@@ -71,6 +72,7 @@ static int ck_q8_0_fp32_m4n4_enabled(void)
     }
     return cached;
 }
+#endif
 
 static inline int ck_nearest_int_q8_0(float fval) {
     /* Match llama.cpp's deterministic nearest-even helper. */
