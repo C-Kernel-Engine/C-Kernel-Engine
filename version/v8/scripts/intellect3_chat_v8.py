@@ -53,7 +53,8 @@ class PublisherChat:
         return self.tokenizer.decode(ids, skip_special_tokens=False)
 
 
-def generate_request(chat, prepared, capacity, budget, get_rows):
+def generate_request(chat, prepared, capacity, budget, get_rows, *,
+                     should_cancel=None, on_token=None):
     """Start at position zero; generated attention overwrites the live cache prefix."""
     rendered, prompt_ids = prepared
     if not prompt_ids or budget < 1 or len(prompt_ids) + budget - 1 > capacity:
@@ -61,22 +62,38 @@ def generate_request(chat, prepared, capacity, budget, get_rows):
     before = resource.getrusage(resource.RUSAGE_SELF)
     started = time.perf_counter()
     ids = []
+    consumed = 0
     reason = "length"
     stop_token = None
     rows = get_rows(prompt_ids, greedy_steps=budget - 1)
     try:
         for _ in prompt_ids:
-            row = next(rows)
-        prefill = time.perf_counter() - started
-        for index in range(budget):
-            token = int(row.argmax())
-            if token in chat.stop_ids:
-                reason = "stop"
-                stop_token = token
+            if should_cancel is not None and should_cancel():
                 break
-            ids.append(token)
-            if index + 1 < budget:
-                row = next(rows)
+            row = next(rows)
+            consumed += 1
+        prefill = time.perf_counter() - started
+        if consumed < len(prompt_ids):
+            reason = "cancelled"
+        else:
+            for index in range(budget):
+                if should_cancel is not None and should_cancel():
+                    reason = "cancelled"
+                    break
+                if index:
+                    row = next(rows)
+                    consumed += 1
+                    if should_cancel is not None and should_cancel():
+                        reason = "cancelled"
+                        break
+                token = int(row.argmax())
+                if token in chat.stop_ids:
+                    reason = "stop"
+                    stop_token = token
+                    break
+                ids.append(token)
+                if on_token is not None:
+                    on_token(token)
     finally:
         rows.close()
     elapsed = time.perf_counter() - started
@@ -85,6 +102,7 @@ def generate_request(chat, prepared, capacity, budget, get_rows):
         "text": chat.decode(ids), "rendered_prompt": rendered, "prompt_ids": prompt_ids,
         "generated_ids": ids,
         "finish_reason": reason, "stop_token_id": stop_token, "context_capacity": capacity,
+        "consumed_positions": consumed,
         "prefill_seconds": prefill, "decode_seconds": elapsed - prefill, "elapsed_seconds": elapsed,
         "peak_rss_kib": after.ru_maxrss, "minor_faults": after.ru_minflt - before.ru_minflt,
         "major_faults": after.ru_majflt - before.ru_majflt,

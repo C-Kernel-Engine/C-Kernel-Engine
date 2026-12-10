@@ -4,9 +4,13 @@ import ctypes
 from functools import partial
 import hashlib
 import io
+import json
 import mmap
 import os
 from pathlib import Path
+import socket
+import threading
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -53,6 +57,115 @@ def test_text_budget_and_stops(stop):
     assert result["stop_token_id"] == stop
     assert result["generated_ids"] == ([7, 8, 9] if stop is None else [7])
     assert len(calls) == (4 if stop is None else 3)
+
+
+@pytest.mark.parametrize("cancel_after", [0, 1, 2, 3])
+def test_cancel_between_native_calls(cancel_after):
+    calls, emitted, closed = [], [], []
+
+    def rows(ids, *, greedy_steps):
+        try:
+            for position in range(len(ids) + greedy_steps):
+                calls.append(position)
+                yield np.array([0, 1], np.float32)
+        finally:
+            closed.append(True)
+
+    reply = generate_request(
+        TestChatTokens(), ("rendered", [2, 3]), 4, 3, rows,
+        should_cancel=lambda: len(calls) >= cancel_after, on_token=emitted.append,
+    )
+    assert reply["finish_reason"] == "cancelled"
+    assert reply["stop_token_id"] is None
+    assert reply["consumed_positions"] == cancel_after
+    assert len(calls) == cancel_after
+    assert bool(closed) == (cancel_after > 0)
+    assert emitted == reply["generated_ids"] == ([1] if cancel_after == 3 else [])
+
+
+def test_loopback_disconnect_and_recovery():
+    uvicorn = pytest.importorskip("uvicorn")
+    httpx = pytest.importorskip("httpx")
+    pytest.importorskip("fastapi")
+    tokenizers = pytest.importorskip("tokenizers")
+    from version.v8.scripts.intellect3_loopback_v8 import make_app
+
+    class Chat:
+        tokenizer = tokenizers.Tokenizer(tokenizers.models.WordLevel({"OK": 0, "YES": 1, "stop": 2}))
+        stop_ids = frozenset({2})
+
+        def prepare(self, prompt):
+            return prompt, [int(prompt == "B")]
+
+        def decode(self, ids):
+            return self.tokenizer.decode(ids)
+
+    calls = []
+    closed = threading.Event()
+    in_native_call = threading.Event()
+    release_native = threading.Event()
+
+    def rows(ids, *, greedy_steps):
+        calls.append([])
+        run = calls[-1]
+        try:
+            for index in range(len(ids) + greedy_steps):
+                if index == 1 and ids[0] == 1:
+                    in_native_call.set()
+                    assert release_native.wait(timeout=5)
+                elif index:
+                    time.sleep(0.05)
+                run.append(index)
+                scores = np.zeros(3)
+                scores[2 if index and ids[0] == 0 else ids[0]] = 1
+                yield scores
+        finally:
+            closed.set()
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        base = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        server = uvicorn.Server(uvicorn.Config(make_app(Chat(), 32, rows), log_level="error"))
+        runner = threading.Thread(target=server.run, kwargs={"sockets": [sock]})
+        runner.start()
+        try:
+            deadline = time.monotonic() + 5
+            while not server.started and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert server.started
+            with httpx.Client(base_url=base, timeout=5) as client:
+                first = client.post("/generate", json={"prompt": "A", "max_new_tokens": 8})
+                assert first.status_code == 200 and "text/event-stream" in first.headers["content-type"]
+                first_events = [json.loads(line[6:]) for line in first.text.splitlines()
+                                if line.startswith("data: ")]
+                assert first_events[0] == {"id": 0, "text": "OK"}
+                assert first_events[-1]["stop_token_id"] == 2
+                closed.clear()
+                with client.stream("POST", "/generate", json={"prompt": "B", "max_new_tokens": 32}) as r:
+                    assert next(r.iter_lines()) == "event: token"
+                    assert in_native_call.wait(timeout=3)
+                    busy = httpx.post(base + "/generate", json={"prompt": "A", "max_new_tokens": 8})
+                    assert busy.status_code == 409
+                release_native.set()
+                assert closed.wait(timeout=3)
+                assert 1 <= len(calls[1]) < 32
+                for _ in range(20):
+                    repeated = client.post("/generate", json={"prompt": "A", "max_new_tokens": 8})
+                    if repeated.status_code != 409:
+                        break
+                    time.sleep(0.02)
+                assert repeated.status_code == 200
+                repeated_result = json.loads([line[6:] for line in repeated.text.splitlines()
+                                              if line.startswith("data: ")][-1])
+                assert repeated_result["text"] == "OK"
+                assert repeated_result["generated_ids"] == first_events[-1]["generated_ids"]
+                assert repeated_result["stop_token_id"] == 2
+                assert client.post("/generate", json={"prompt": "A", "max_new_tokens": 33}).status_code == 422
+        finally:
+            release_native.set()
+            server.should_exit = True
+            runner.join(timeout=5)
+            assert not runner.is_alive()
 
 
 def test_publisher_prompt_matches_transformers():
@@ -251,6 +364,11 @@ def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path):
             chat.stop_ids = frozenset()
             other = generate_request(chat, ("B", [1, 4, 6]), 4, 2, rows)
             assert other["finish_reason"] == "length"
+            emitted = []
+            cancelled = generate_request(chat, ("B", [1, 4, 6]), 4, 2, rows,
+                                         on_token=emitted.append, should_cancel=lambda: bool(emitted))
+            assert cancelled["finish_reason"] == "cancelled"
+            assert len(emitted) == 1 and cancelled["consumed_positions"] == 3
             chat.stop_ids = frozenset({first["stop_token_id"]})
             repeated = generate_request(chat, ("A", [2, 11]), 4, 3, rows)
             for key in ("prompt_ids", "generated_ids", "finish_reason", "stop_token_id"):
