@@ -1,0 +1,42 @@
+{
+  "checkpoint": "bartowski/PrimeIntellect_INTELLECT-3-GGUF",
+  "revision": "1827cd1b39b3f3ced9319c94079d71bad75ee8c3",
+  "variant": "Q3_K_XL",
+  "source": {
+    "shard_bytes": [39937505568, 14853442304],
+    "header_range": "HTTP bytes 0-10485759 of each shard, named shard1.header and shard2.header",
+    "header_sha256": [
+      "22e98003476a5579cfa95feb37baea6339cde1570b9f9f8f2ebc1b851fedea56",
+      "995cf20d51e77295aaffe6c8a28f173eb0d7fa70e3ea04587d4c0bb84a7da556"
+    ],
+    "total_tensors_bound": 780,
+    "packed_weight_bytes": 54781585920
+  },
+  "released_model_compile": {
+    "status": "PASS",
+    "checked_native_calls": 1011,
+    "blocks": 46,
+    "vocabulary": 151552,
+    "capacity": 4,
+    "arena_bytes": 54811203712,
+    "generated_source_sha256": "3aa7c0173661822933e13b77e226084af736cd11f3418cf4a5b9c38717d8115c",
+    "routed_and_shared_variants": {
+      "Q5_1 down / Q8_0 shared": 22,
+      "IQ4_NL down / Q5_K shared gate-up / Q5_1 shared down": 23
+    }
+  },
+  "synthetic_native_run": {
+    "status": "PASS",
+    "blocks": 46,
+    "vocabulary": 17,
+    "inputs": [2, 11],
+    "argmax_matches_reference": [5, 13],
+    "max_abs_logit_error": [1.13248825e-6, 1.84774399e-6],
+    "arena_loaded_from_two_synthetic_shards": true
+  },
+  "released_payload_materialization_and_execution": "NOT_TESTED",
+  "released_generation_and_runtime_performance": "NOT_TESTED",
+  "verify": "CK_INTELLECT3_GGUF_HEADERS=/path/to/headers python -m pytest -q tests/test_v8_intellect3_gguf.py",
+  "run_after_staging_full_shards": "python -m version.v8.scripts.intellect3_gguf_v8 /path/to/shard1.gguf /path/to/shard2.gguf --build-dir /data/new-intellect3-build --materialize --capacity 4 --token-id 1",
+  "resource_note": "Import requires approximately 54.8 GB of extra disk space in addition to the source shards. Execution uses mapped storage, not a dense FP32 load. Performance of a cold file-backed run is not a matched resident-runtime benchmark."
+}
