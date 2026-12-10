@@ -13,13 +13,14 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_checked_op_constants import write_synthetic_weights
 from tests.test_v8_token_span_mean_checked import sequential_fp64_span_mean
 from tests.v8_checked_graph_test_support import compile_native_graph
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/decision"))
-from build_clef_flash_head_ingress_circuit import OUTPUT, build_circuit  # noqa: E402
+from build_clef_flash_head_ingress_circuit import build_circuit  # noqa: E402
 
 
 def weights_for(channels, width, vocabulary, *, seed=271):
@@ -84,8 +85,7 @@ def compile_case(folder, graph, weights, *, enclosing_epsilon=1e-5,
 
 class ClefFlashHeadIngressTest(unittest.TestCase):
     def test_committed_circuit_regenerates(self):
-        self.assertEqual(OUTPUT.read_text(),
-                         json.dumps(build_circuit(), indent=2) + "\n")
+        verify_snapshot(build_circuit(), "clef_flash_head_ingress_bounded")
 
     def test_final_valid_row_kernel_boundaries(self):
         graph = build_circuit(channels=8, width=4, vocabulary=16)

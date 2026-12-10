@@ -8,9 +8,7 @@ and KV appends are scheduled by this circuit and executed by generated C.
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
 from pathlib import Path
 
 if __package__:
@@ -22,7 +20,7 @@ else:
     from build_qwen3_tts_code_predictor_decode_circuit import build_circuit as decode
     from build_qwen3_tts_talker_prefill_circuit import ROOT
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_predictor_full_frame_bounded.json"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_predictor_full_frame_bounded_generated.json"
 VOCAB, HIDDEN = 2048, 1024
 
 
@@ -162,17 +160,12 @@ def build_circuit(*, continuation_steps: int = 14) -> dict:
     return graph
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("predictor full-frame circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+def main():
+    import sys
+    sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+    from export_diagnostic_circuit_v8 import emit_snapshot
+
+    emit_snapshot(build_circuit, OUTPUT, __doc__)
 
 
 if __name__ == "__main__":

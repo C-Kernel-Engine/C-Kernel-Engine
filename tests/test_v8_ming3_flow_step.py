@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import numpy as np
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from version.v8.tts.build_ming3_flow_step_circuit import build_circuit, OUTPUT
 from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
 
@@ -43,7 +44,7 @@ def reference(x, p, q, noise, cfg, dt, amplitude):
 
 class MingFlowStepTests(unittest.TestCase):
     def test_authoring_bounds_and_checked_in_circuit(self):
-        self.assertEqual(json.loads(OUTPUT.read_text()), build_circuit())
+        verify_snapshot(build_circuit(), "ming3_tts_flow_step_bounded")
         for value in (0, -1, True, 1.5, 65537):
             with self.subTest(value=value), self.assertRaises(ValueError): build_circuit(value)
         self.assertFalse(build_circuit()['contract']['runtime_invariants']['complete_synthesis'])

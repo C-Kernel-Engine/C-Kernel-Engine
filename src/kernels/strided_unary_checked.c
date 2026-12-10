@@ -243,3 +243,40 @@ int multiply_add_rows_f32_checked(
     }
     return 0;
 }
+
+static float multiply_add_channel(float input, float factor, float addend, float factor_offset)
+{
+    const float scale = factor + factor_offset;
+    const volatile float product = input * scale;
+    return product + addend;
+}
+
+/* Apply the same dynamic scale and addend vectors to every row. */
+int multiply_add_channels_f32_checked(
+    const float *input, size_t input_elements, const float *factor, size_t factor_elements,
+    const float *addend, size_t addend_elements, float *output, size_t output_elements,
+    size_t rows, size_t channels, float factor_offset)
+{
+    size_t count;
+    if (!ck_checked_span(rows, channels, channels, &count) || input_elements < count ||
+        factor_elements < channels || addend_elements < channels || output_elements < count)
+        return -2;
+    if (!isfinite(factor_offset) || !ck_checked_region(input, count) ||
+        !ck_checked_region(factor, channels) || !ck_checked_region(addend, channels) ||
+        !ck_checked_region(output, count) || ck_checked_overlap(output, count, input, count) ||
+        ck_checked_overlap(output, count, factor, channels) ||
+        ck_checked_overlap(output, count, addend, channels))
+        return -1;
+
+    for (size_t row = 0; row < rows; ++row)
+        for (size_t channel = 0; channel < channels; ++channel)
+            if (!isfinite(multiply_add_channel(input[row * channels + channel], factor[channel],
+                                               addend[channel], factor_offset)))
+                return -3;
+    for (size_t row = 0; row < rows; ++row)
+        for (size_t channel = 0; channel < channels; ++channel) {
+            const size_t index = row * channels + channel;
+            output[index] = multiply_add_channel(input[index], factor[channel], addend[channel], factor_offset);
+        }
+    return 0;
+}

@@ -980,6 +980,10 @@ TEST_SUITES = {
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
     ),
+    "lingbot_action_layer": TestSuite(
+        "Generated LingBot VLA FP32 Cached Action Layer", "inference",
+        ROOT / "tests" / "test_v8_lingbot_action_layer.py", pytest=True,
+    ),
     "lingbot_routed_mlp": TestSuite(
         "Generated LingBot VLA FP32 Routed and Shared Expert", "inference",
         ROOT / "tests" / "test_v8_lingbot_routed_mlp.py", pytest=True,
@@ -1418,7 +1422,7 @@ TEST_SUITES = {
         timeout_sec=360,
     ),
     "tts_attention_decode_append_checked": TestSuite(
-        "Checked GQA Decode and KV Append", "kernels",
+        "Generated GQA Projections, Partial RoPE and KV Continuation", "kernels",
         ROOT / "tests" / "test_v8_attention_decode_append_checked.py", pytest=True,
     ),
     "tts_qwen3_customvoice_codec_semantic": TestSuite(
@@ -1551,6 +1555,18 @@ TEST_SUITES = {
     "intellect3_routed_mlp": TestSuite(
         "INTELLECT-3 Generated Routed and Shared MLP", "inference",
         ROOT / "tests" / "test_v8_intellect3_routed_mlp.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect3_decoder_block": TestSuite(
+        "INTELLECT-3 Generated Decoder Block and KV Continuation", "inference",
+        ROOT / "tests" / "test_v8_intellect3_decoder_block.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect3_decoder_pair": TestSuite(
+        "INTELLECT-3 Generated Dense and Routed Blocks", "inference",
+        ROOT / "tests" / "test_v8_intellect3_decoder_pair.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect3_token_logits": TestSuite(
+        "INTELLECT-3 Generated 46-Layer Token-to-Logits", "inference",
+        ROOT / "tests" / "test_v8_intellect3_gguf.py", pytest=True, timeout_sec=240,
     ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",

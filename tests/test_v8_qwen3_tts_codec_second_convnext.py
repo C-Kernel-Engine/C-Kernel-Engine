@@ -10,6 +10,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_codec_semantic import MODEL, generated_entry, view
 from tests.test_v8_qwen3_tts_codec_preconv import fill_ids
 from tests.test_v8_qwen3_tts_codec_attention import synthetic_weights
@@ -46,9 +47,8 @@ def add_synthetic_second_weights(arrays):
 
 class Qwen3TTSCodecSecondConvNeXtTest(unittest.TestCase):
     def test_authored_circuit_and_fixture_integrity(self):
-        path = ROOT / "version/v8/circuits/qwen3_tts_codec_second_convnext_bounded.json"
         graph = build_circuit()
-        self.assertEqual(json.loads(path.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_codec_second_convnext_bounded")
         ops = graph["block_types"]["codec_semantic"]["body"]["ops"]
         self.assertEqual(tuple(op["id"] for op in ops[-10:]),
                          tuple("second_" + name for name in FIRST_OPS))

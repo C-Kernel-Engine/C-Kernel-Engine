@@ -196,6 +196,27 @@ typedef struct {
 } block_q4_K;
 /* Total: 144 bytes per 256 weights */
 
+typedef struct {
+    ck_half d;
+    ck_half dmin;
+    uint8_t scales[K_SCALE_SIZE];
+    uint8_t qh[QK_K / 8];
+    uint8_t qs[QK_K / 2];
+} block_q5_K;
+
+#if defined(__cplusplus)
+static_assert(sizeof(block_q5_K) == 176, "block_q5_K ABI size changed");
+#else
+_Static_assert(sizeof(block_q5_K) == 176, "block_q5_K ABI size changed");
+#endif
+
+static inline uint8_t q5_k_quant_value(const block_q5_K *block, int subblock, int i)
+{
+    const uint8_t pair = block->qs[(subblock / 2) * 32 + i];
+    const uint8_t low = (subblock & 1) ? (pair >> 4) : (pair & 15);
+    return low | ((block->qh[i] & (1u << subblock)) ? 16u : 0u);
+}
+
 /* ============================================================================
  * Q6_K: K-Quant 6-bit (per-16 scales)
  * - 256 weights per block

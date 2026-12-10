@@ -2,6 +2,7 @@
 import json,tempfile,unittest
 from pathlib import Path
 import numpy as np
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from version.v8.tts.build_ming3_dit_circuit import build_circuit,constant_weights,OUTPUT
 from version.v8.tts.build_ming3_dit_block_circuit import weight_shapes
 from version.v8.tts.replay_ming3_dit_block import compile_block
@@ -25,7 +26,7 @@ def reference(inputs,w,depth,heads):
     return linear(norm,'final_layer.linear')
 
 class MingDiTTests(unittest.TestCase):
-    def test_freshness(self):self.assertEqual(json.loads(OUTPUT.read_text()),build_circuit())
+    def test_freshness(self):verify_snapshot(build_circuit(), "ming3_tts_dit_fp32_bounded")
     def test_nonzero_layers_conditioning_rejection_and_repeat(self):
         rng=np.random.default_rng(731)
         for depth in (1,2,8):

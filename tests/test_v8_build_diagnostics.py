@@ -117,7 +117,14 @@ def test_projection_axes_fail_with_tensor_and_layer_before_emission(tmp_path: Pa
     Draft202012Validator(json.loads(DIAGNOSTIC_SCHEMA.read_text())).validate(diagnostic)
     fault = diagnostic["failure"]
     assert fault["code"] == "CKE-V8-ATTENTION-GEOMETRY"
-    assert fault["location"] == {"layer": 14, "operation": "k_proj", "tensor": tensor["name"], "port": "wk"}
+    assert fault["location"] == {
+        "layer": 14,
+        "operation": "k_proj",
+        "tensor": tensor["name"],
+        "port": "wk",
+        "phase": "prefill",
+        "source_tensor": "blk.14.attn_k.weight",
+    }
     assert fault["expected"]["shape"] == [1024, 4480]
     assert fault["observed"]["shape"] == [4480, 1024]
     assert not (tmp_path / "lowered_prefill_call.json").exists()

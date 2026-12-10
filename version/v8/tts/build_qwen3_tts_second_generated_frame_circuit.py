@@ -7,12 +7,10 @@ frame are circuit edges. EOS loop control and waveform decoding remain separate.
 
 from __future__ import annotations
 
-import argparse
 import copy
-import json
-from pathlib import Path
 
 if __package__:
+    from .diagnostic_circuit import emit_diagnostic
     from .build_qwen3_tts_generated_talker_continuation_circuit import (
         ROOT, HIDDEN, build_circuit as first_continuation,
     )
@@ -20,6 +18,7 @@ if __package__:
         build_circuit as predictor_frame,
     )
 else:
+    from diagnostic_circuit import emit_diagnostic
     from build_qwen3_tts_generated_talker_continuation_circuit import (
         ROOT, HIDDEN, build_circuit as first_continuation,
     )
@@ -27,7 +26,8 @@ else:
         build_circuit as predictor_frame,
     )
 
-OUTPUT = ROOT / "version/v8/circuits/qwen3_tts_second_generated_frame_bounded.json"
+SNAPSHOT_SHA256 = "3673893bc9c850b80559c9bfca62f9d34c00cc6d489f96c5765acdbabbebf131"
+OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_second_generated_frame_bounded_generated.json"
 TALKER_VOCAB = 3072
 TALKER_EOS_ID = 2150
 PREFIX = "second_"
@@ -512,16 +512,7 @@ def build_circuit(*, context_tokens: int = 7, talker_layers: int = 28,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    content = json.dumps(build_circuit(), indent=2) + "\n"
-    if args.check:
-        if args.output.read_text() != content:
-            raise SystemExit("second-frame circuit differs from authoring")
-    else:
-        args.output.write_text(content)
+    emit_diagnostic(build_circuit, OUTPUT, SNAPSHOT_SHA256, __doc__)
 
 
 if __name__ == "__main__":

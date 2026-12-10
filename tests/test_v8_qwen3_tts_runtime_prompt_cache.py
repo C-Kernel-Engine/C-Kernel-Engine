@@ -12,6 +12,7 @@ import unittest
 
 import numpy as np
 
+from version.v8.scripts.export_diagnostic_circuit_v8 import verify_snapshot
 from tests.test_v8_qwen3_tts_runtime_prompt_first_block import _load
 from version.v8.tts.build_qwen3_tts_runtime_prompt_cache_circuit import (
     build_circuit,
@@ -50,9 +51,7 @@ def execute(state, text_ids, codec_ids, context_tokens):
 class Qwen3TTSRuntimePromptCacheTest(unittest.TestCase):
     def test_circuit_regeneration_and_scalar_binding(self):
         graph = build_circuit()
-        committed = (ROOT / "version/v8/circuits"
-                     / "qwen3_tts_runtime_prompt_cache_bounded.json")
-        self.assertEqual(json.loads(committed.read_text()), graph)
+        verify_snapshot(graph, "qwen3_tts_runtime_prompt_cache_bounded")
         seeds = graph["block_types"]["talker_cache_seed"]["body"]["ops"]
         self.assertEqual(len(seeds), 28)
         first = graph["block_types"]["first_block"]["body"]["ops"]
