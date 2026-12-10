@@ -1626,14 +1626,15 @@ test-cohere-asr-v2-generated-long-audio-auto:
 	    [ -z "$$CK_COHERE_ASR_V2_LONG_REFERENCE" ]; then \
 		echo "SKIP: set CK_COHERE_ASR_V2_LONG_RUNTIME, CK_COHERE_ASR_V2_LONG_AUDIO, and CK_COHERE_ASR_V2_LONG_REFERENCE"; \
 	else \
+		set --; \
+		if [ -n "$$CK_COHERE_ASR_V2_LONG_WEIGHTS" ]; then set -- "$$@" --weights "$$CK_COHERE_ASR_V2_LONG_WEIGHTS"; fi; \
+		if [ -n "$$CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS" ]; then set -- "$$@" --max-reference-word-edits "$$CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS"; fi; \
 		$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/run_cohere_asr_v2_generated_long_v8.py \
 			--runtime-dir "$$CK_COHERE_ASR_V2_LONG_RUNTIME" \
-			$(if $(CK_COHERE_ASR_V2_LONG_WEIGHTS),--weights "$(CK_COHERE_ASR_V2_LONG_WEIGHTS)") \
 			--summary-only \
 			--audio "$$CK_COHERE_ASR_V2_LONG_AUDIO" \
 			--reference-report "$$CK_COHERE_ASR_V2_LONG_REFERENCE" \
-			$(if $(CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS),--max-reference-word-edits "$(CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS)") \
-			--output "$${CK_COHERE_ASR_V2_LONG_REPORT:-build/cohere-asr-v2-generated-long-audio.json}"; \
+			--output "$${CK_COHERE_ASR_V2_LONG_REPORT:-build/cohere-asr-v2-generated-long-audio.json}" "$$@"; \
 	fi
 
 .PHONY: test-cohere-asr-v2-generated-e2e-auto

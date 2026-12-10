@@ -48,7 +48,8 @@ def _nested(document: dict[str, Any], path: str) -> Any:
 
 
 def transcript(document: dict[str, Any]) -> str:
-    for path in ("transcript", "transcript.actual", "result.transcript", "text"):
+    for path in ("transcript", "transcript.actual", "result.transcript",
+                 "decoder.transcript_text", "text"):
         value = _nested(document, path)
         if isinstance(value, str) and value.strip():
             return value
@@ -60,6 +61,9 @@ def candidate_row(name: str, path: Path, reference: str) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise ValueError(f"{path}: candidate report must be an object")
     status = str(document.get("status", "")).lower()
+    if (document.get("schema") == "cke.whisper_e2e" and status == "ok"
+            and _nested(document, "decoder.stop") == "segment_complete"):
+        status = "pass"
     if status not in {"pass", "passed"}:
         raise ValueError(f"{path}: candidate report is not passing")
     text = transcript(document)
@@ -67,7 +71,11 @@ def candidate_row(name: str, path: Path, reference: str) -> dict[str, Any]:
     wall_seconds = _nested(document, "timing.wall_seconds")
     if wall_seconds is None:
         wall_seconds = document.get("total_elapsed_seconds")
+    if wall_seconds is None:
+        wall_seconds = _nested(document, "timing.parent_wall_seconds")
     real_time_factor = document.get("real_time_factor")
+    if real_time_factor is None:
+        real_time_factor = _nested(document, "timing.warm_audio_real_time_factor")
     if real_time_factor is None and isinstance(audio_seconds, (int, float)) and isinstance(
         wall_seconds, (int, float)
     ) and audio_seconds > 0:

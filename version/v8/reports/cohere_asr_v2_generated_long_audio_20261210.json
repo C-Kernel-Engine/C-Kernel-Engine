@@ -4,7 +4,20 @@
   "host": "cke-amd-zen5-01",
   "threads": 16,
   "timing_scope": "Diagnostic; some runs overlapped other Ryzen jobs. Wall seconds exclude model initialization and artifact hashing.",
-  "quality_scope": "Agreement with pinned official model output. Human-labeled WER and independent timestamp accuracy are pending.",
+  "quality_scope": "Chunk trajectories compare with pinned official output. The five-minute human transcript supports a separate WER comparison. Independent timestamp accuracy is pending.",
+  "five_minute_human_reference": {
+    "path": "version/v8/test_assets/whisper_long_audio/kernel2_mic1_5min.txt",
+    "sha256": "af65ff27218289eb34a5d1498e9b52b2d1f65af2929977104efc5c95131f62a7",
+    "pcm_s16le_sha256": "2c8f4695908e622938bba7791874cce5cb456b537e8917d1aa24ac9bc905583c",
+    "normalization": "compare_audio_transcription_quality_v8.words",
+    "reference_words": 690,
+    "word_errors": {
+      "cke_nano": 50,
+      "cke_full_2b": 50,
+      "official_nano": 50,
+      "official_full_2b": 49
+    }
+  },
   "cases": [
     {
       "case": "long-nano-five-minute",
