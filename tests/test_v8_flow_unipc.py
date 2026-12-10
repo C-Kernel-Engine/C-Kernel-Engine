@@ -107,3 +107,113 @@ def test_publisher_four_step_oracle(tmp_path):
             np.testing.assert_allclose(actual, expected, rtol=3e-6, atol=2e-6)
             errors[f"{step}_{label}"] = float(np.max(np.abs(actual - expected)))
     print(errors)
+
+
+def compile_flux(tmp_path, two_pass):
+    from version.v8.scripts.build_flux_action_sampler_v8 import build_circuit as build_flux
+
+    graph, ticks = build_flux(23, 7, 4, 5.0, two_pass=two_pass)
+    config = dict(num_layers=1, embed_dim=8, num_heads=1, num_kv_heads=1,
+                  head_dim=8, intermediate_size=8, context_length=1, max_seq_len=1,
+                  activation_buffer_dtypes=graph["activation_buffer_dtypes"])
+    return ticks, compile_checked_weight_graph(tmp_path, graph, {}, {}, source_config=config)[:3]
+
+
+@pytest.mark.parametrize("two_pass", [False, True])
+def test_flux_generated_joint_replay(tmp_path, two_pass):
+    ticks, (run, arena, view) = compile_flux(tmp_path, two_pass)
+    assert ticks == [999, 937, 833, 624]
+    sigmas, _ = fixed_schedule(4, 5.0)
+    expected_velocity = {"video": -1.0 if two_pass else 0.5, "action": 0.0 if two_pass else 0.25}
+
+    for stream, positive, negative, scale in (("video", 0x3f00, 0x3f80, 4), ("action", 0x3e80, 0x4380, 1)):
+        view(f"{stream}.initial")[:] = np.linspace(-0.5, 0.5, len(view(f"{stream}.initial")), dtype=np.float32)
+        if two_pass:
+            view(f"{stream}.guidance_scale")[:] = scale
+        for step in range(4):
+            view(f"{stream}.step_{step}_conditional", np.uint16)[:] = positive
+            if two_pass:
+                view(f"{stream}.step_{step}_unconditional", np.uint16)[:] = negative
+
+    def check_trajectory():
+        for stream, expected in expected_velocity.items():
+            for step in range(4):
+                np.testing.assert_array_equal(view(f"{stream}.step_{step}_velocity"), expected)
+                np.testing.assert_allclose(view(f"{stream}.step_{step}_next_latent"),
+                                           view(f"{stream}.initial") + (sigmas[step + 1] - sigmas[0]) * expected,
+                                           rtol=3e-6, atol=2e-6)
+
+    assert run(arena, len(arena)) == 0
+    check_trajectory()
+    bad = view("action.step_3_conditional", np.uint16)
+    final_action = view("action.step_3_next_latent")
+    previous = final_action.copy()
+    bad[-1] = 0x7fc0
+    assert run(arena, len(arena)) != 0
+    np.testing.assert_array_equal(final_action, previous)
+    bad[-1] = 0x3e80
+    assert run(arena, len(arena)) == 0
+    check_trajectory()
+
+
+@pytest.mark.parametrize("two_pass", [False, True])
+def test_flux_publisher_joint_oracle(tmp_path, two_pass):
+    source = os.environ.get("CK_FLUX_ACTION_SAMPLER_SOURCE")
+    if not source:
+        pytest.skip("pinned Black Forest Labs sampler source is required")
+    torch = pytest.importorskip("torch")
+    assert hashlib.sha256(Path(source).read_bytes()).hexdigest() == "93855fe06f89d55551ec7601342f4c7ee4bca40ff037648f04a1259e7a113613"
+    publisher = runpy.run_path(source)
+    ticks, (run, arena, view) = compile_flux(tmp_path, two_pass)
+    sigmas, _ = fixed_schedule(4, 5.0)
+    ref_sigmas, ref_ticks = publisher["cosmos_unipc_schedule"](4, 5.0)
+    np.testing.assert_array_equal(ref_sigmas.numpy(), sigmas)
+    assert ref_ticks.tolist() == ticks
+
+    rng = torch.Generator().manual_seed(714)
+    scales = {"video": 3.25, "action": 1.0}
+    initial = {stream: torch.randn(count, generator=rng) for stream, count in (("video", 23), ("action", 7))}
+    predictions = [
+        {name: torch.randn((2, value.numel()), generator=rng).bfloat16() for name, value in initial.items()}
+        for _ in ticks
+    ]
+    if two_pass:
+        predictions[0]["action"][:, 0] = torch.tensor([256.0, 0.25], dtype=torch.bfloat16)
+    for name, values in initial.items():
+        view(f"{name}.initial")[:] = values.numpy()
+        if two_pass:
+            view(f"{name}.guidance_scale")[:] = scales[name]
+        for step, prediction in enumerate(predictions):
+            if two_pass:
+                view(f"{name}.step_{step}_unconditional", np.uint16)[:] = prediction[name][0].view(torch.uint16)
+            view(f"{name}.step_{step}_conditional", np.uint16)[:] = prediction[name][1].view(torch.uint16)
+
+    assert run(arena, len(arena)) == 0
+    error = 0.0
+
+    def oracle_velocity(samples, tick):
+        nonlocal error
+        step = ticks.index(int(tick))
+        for name, values in samples.items():
+            native = view(f"{name}.step_{step - 1}_next_latent" if step else f"{name}.initial")
+            np.testing.assert_allclose(native, values.numpy(), atol=2e-6, rtol=3e-6)
+            error = max(error, float(np.max(np.abs(native - values.numpy()))))
+        if two_pass:
+            def predict_branch(ctx, **kwargs):
+                return {name: pair[int(ctx.item())] for name, pair in predictions[step].items()}
+
+            labels = [(torch.tensor([[i]]), torch.zeros((1, 1))) for i in range(2)]
+            outputs = publisher["cfg_two_pass"](predict_branch, samples, {}, {}, *labels, scales)
+        else:
+            outputs = {name: pair[1] for name, pair in predictions[step].items()}
+        outputs = {name: velocity.float() for name, velocity in outputs.items()}
+        for name, velocity in outputs.items():
+            np.testing.assert_array_equal(view(f"{name}.step_{step}_velocity"), velocity.numpy())
+        return outputs
+
+    result = publisher["cosmos_unipc_order2"](initial, oracle_velocity, n_steps=4, shift=5.0)
+    for stream, values in result.items():
+        actual = view(f"{stream}.step_3_next_latent")
+        np.testing.assert_allclose(actual, values.numpy(), atol=2e-6, rtol=3e-6)
+        error = max(error, float(np.max(np.abs(actual - values.numpy()))))
+    print(f"FLUX joint sampler max absolute error: {error:.9g}")

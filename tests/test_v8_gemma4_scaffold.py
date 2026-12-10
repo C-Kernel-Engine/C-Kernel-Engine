@@ -961,6 +961,14 @@ class V8Gemma4ScaffoldTests(unittest.TestCase):
             "gemma4_per_layer_prepare_bf16_forward",
         )
 
+        for mode in ("prefill", "decode"):
+            with self.subTest(mode=mode):
+                self.assertEqual(
+                    find_kernel(registry, op="gemma4_per_layer_prepare",
+                                quant={"weight": "q6_k"}, mode=mode),
+                    "gemma4_per_layer_prepare_q6_k_forward",
+                )
+
         source = (
             REPO_ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
         ).read_text(encoding="utf-8")

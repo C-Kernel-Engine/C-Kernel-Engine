@@ -76,3 +76,52 @@ def recorded_backbone(packet, vision, decoder):
                        "decoder_prefill_seconds": [first_time, repeat_time]}
     finally:
         free()
+
+
+def replay_in_native_process(packet_path, vision, decoder, graph, arena, checkpoints):
+    """Stage test input and launch a C-only consumer of the three generated files."""
+    import json
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    memory = json.loads((graph / "layout.json").read_text())["memory"]
+    buffers = {item["name"]: item for item in memory["activations"]["buffers"]}
+    assert memory["arena"]["total_size"] == len(arena)
+    assert buffers["vlm"]["dtype"] == "bf16" and buffers["vlm"]["size"] == 182 * 2048 * 2
+    action_rows = [buffers[name] for name in checkpoints]
+    assert all(row["dtype"] == "fp32" and row["size"] == 10 * 32 * 4 for row in action_rows)
+    offsets = ", ".join(str(row["abs_offset"]) for row in action_rows)
+    (graph / "reki_replay_layout.h").write_text(
+        f"#define REPLAY_ARENA_BYTES {len(arena)}\n"
+        f"#define REPLAY_VLM_OFFSET {buffers['vlm']['abs_offset']}\n"
+        f"#define REPLAY_ACTION_BYTES {action_rows[0]['size']}\n"
+        f"static const size_t replay_action_offsets[] = {{{offsets}}};\n"
+    )
+    executable = graph / "reki-native-replay"
+    subprocess.run([
+        "cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
+        "-I", str(root / "include"), "-I", str(graph),
+        str(root / "tests/fixtures/reki_connected_replay.c"), "-ldl", "-o", str(executable),
+    ], check=True)
+    request = graph / "request.bin"
+    with np.load(packet_path, allow_pickle=False) as packet, request.open("wb") as target:
+        tokens = packet["tokens"][0].astype(np.int32)
+        positions = np.zeros((4, tokens.size), dtype=np.int32)
+        positions[:3] = packet["positions"][:, 0]
+        tokens.tofile(target)
+        positions.tofile(target)
+        (np.flatnonzero(tokens == 248053) + 1).astype(np.int32).tofile(target)
+        for pixels in packet["pixels"].reshape(2, 256, 768):
+            chw = pixels.reshape(8, 8, 2, 2, 3, 16, 16).transpose(4, 0, 2, 5, 1, 3, 6)
+            chw.tofile(target)
+    arena_file = graph / "arena.bin"
+    with arena_file.open("wb") as target:
+        target.write(arena)
+    result = graph / "trajectory.bin"
+    subprocess.run([
+        str(executable), str(vision / "libencoder_v8.so"), str(vision / "weights.bump"),
+        str(vision / "weights_manifest.map"), str(decoder / "libmodel.so"), str(decoder / "weights.bump"),
+        str(decoder / "weights_manifest.map"), str(graph / "generated.so"), str(arena_file),
+        str(request), str(result),
+    ], check=True, timeout=180)
+    return np.fromfile(result, dtype=np.float32).reshape(len(checkpoints), 10, 32)

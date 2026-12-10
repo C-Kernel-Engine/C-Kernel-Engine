@@ -43,12 +43,21 @@ def verify_edge(name, produced, consumed):
     """Verify an exact edge in logical row order and return the consumed byte digest."""
     source, target = np.asarray(produced), np.asarray(consumed)
     if source.dtype.hasobject or source.dtype != target.dtype or source.shape != target.shape:
-        raise BundleError(f"stitching mismatch at {name}: storage or shape differs")
-    source = np.ascontiguousarray(source)
-    target = np.ascontiguousarray(target)
-    if not np.array_equal(source.view(np.uint8), target.view(np.uint8)):
-        raise BundleError(f"stitching mismatch at {name}: operand bytes differ")
-    return hashlib.sha256(target.tobytes()).hexdigest()
+        raise BundleError(f"stitching mismatch at {name}: produced {source.dtype}{source.shape}, consumed {target.dtype}{target.shape}")
+    shape, itemsize = source.shape, source.dtype.itemsize
+    source = np.ascontiguousarray(source).view(np.uint8).reshape(-1)
+    target = np.ascontiguousarray(target).view(np.uint8).reshape(-1)
+    for start in range(0, source.size, 65536):
+        different = source[start:start + 65536] != target[start:start + 65536]
+        if different.any():
+            offset = start + int(different.argmax())
+            element, byte = divmod(offset, itemsize)
+            index = tuple(int(i) for i in np.unravel_index(element, shape))
+            raise BundleError(
+                f"stitching mismatch at {name}: operand bytes differ at index={index}, "
+                f"byte={byte}, produced=0x{source[offset]:02x}, consumed=0x{target[offset]:02x}"
+            )
+    return hashlib.sha256(target).hexdigest()
 
 
 def replay_verdict(local_difference, connected_difference, differing_operands):

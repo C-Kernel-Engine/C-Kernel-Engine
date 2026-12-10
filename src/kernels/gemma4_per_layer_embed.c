@@ -8,6 +8,7 @@
 #endif
 
 #include "ck_threadpool.h"
+#include "ckernel_engine.h"
 #include "ckernel_quant.h"
 #include "bf16_utils.h"
 
@@ -155,13 +156,12 @@ typedef struct {
     float eps;
 } ck_gemma4_prepare_args_t;
 
-static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)
+static void ck_gemma4_prepare_packed_range(int begin, int end, void *opaque, int q6)
 {
     const ck_gemma4_prepare_args_t *args =
         (const ck_gemma4_prepare_args_t *)opaque;
-    const ck_gemma4_block_q5_K *token_blocks =
-        (const ck_gemma4_block_q5_K *)args->per_layer_token_emb;
-    const size_t token_blocks_per_row = (size_t)args->num_layers;
+    const uint8_t *token_blocks = args->per_layer_token_emb;
+    const size_t block_bytes = q6 ? sizeof(block_q6_K) : sizeof(ck_gemma4_block_q5_K);
     const float token_scale = sqrtf((float)args->per_layer_dim);
     const float model_scale = 1.0f / sqrtf((float)args->embed_dim);
     const float mix_scale = 0.7071067811865475f;
@@ -181,9 +181,15 @@ static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)
             float *dst = args->per_layer_input +
                 ((size_t)t * (size_t)args->num_layers + (size_t)layer) *
                     (size_t)args->per_layer_dim;
-            const ck_gemma4_block_q5_K *tok_block = token_blocks +
-                (size_t)token * token_blocks_per_row + (size_t)layer;
-            ck_gemma4_dequant_q5_k_block(tok_block, token_vec);
+            const size_t block = (size_t)token * (size_t)args->num_layers + (size_t)layer;
+            const void *tok_block = token_blocks + block * block_bytes;
+            if (q6) {
+                block_q6_K aligned_block;
+                memcpy(&aligned_block, tok_block, sizeof(aligned_block));
+                dequant_q6_k_row(&aligned_block, token_vec, QK_K);
+            } else {
+                ck_gemma4_dequant_q5_k_block(tok_block, token_vec);
+            }
             for (int i = 0; i < args->per_layer_dim; ++i) {
                 token_vec[i] *= token_scale;
             }
@@ -205,6 +211,16 @@ static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)
             }
         }
     }
+}
+
+static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)
+{
+    ck_gemma4_prepare_packed_range(begin, end, opaque, 0);
+}
+
+static void ck_gemma4_prepare_q6_range(int begin, int end, void *opaque)
+{
+    ck_gemma4_prepare_packed_range(begin, end, opaque, 1);
 }
 
 static void ck_gemma4_prepare_bf16_range(int begin, int end, void *opaque)
@@ -269,7 +285,7 @@ static void ck_gemma4_prepare_parallel(
     ck_threadpool_parallel_for_n(pool, active, 0, tokens, 1, fn, args);
 }
 
-void gemma4_per_layer_prepare_forward(float *per_layer_input,
+static void ck_gemma4_prepare_packed(float *per_layer_input,
                                       const float *hidden,
                                       const int32_t *token_ids,
                                       const void *per_layer_token_emb,
@@ -280,7 +296,7 @@ void gemma4_per_layer_prepare_forward(float *per_layer_input,
                                       int embed_dim,
                                       int per_layer_dim,
                                       int vocab_size,
-                                      float eps)
+                                      float eps, ck_range_fn_t worker)
 {
     if (!per_layer_input || !hidden || !token_ids || !per_layer_token_emb ||
         !per_layer_model_proj || !per_layer_proj_norm || tokens <= 0 ||
@@ -302,9 +318,46 @@ void gemma4_per_layer_prepare_forward(float *per_layer_input,
         .vocab_size = vocab_size,
         .eps = eps,
     };
-    ck_gemma4_prepare_parallel(tokens, ck_gemma4_prepare_q5_range, &args);
+    ck_gemma4_prepare_parallel(tokens, worker, &args);
 }
 
+void gemma4_per_layer_prepare_forward(float *per_layer_input,
+                                      const float *hidden,
+                                      const int32_t *token_ids,
+                                      const void *per_layer_token_emb,
+                                      const uint16_t *per_layer_model_proj,
+                                      const float *per_layer_proj_norm,
+                                      int tokens,
+                                      int num_layers,
+                                      int embed_dim,
+                                      int per_layer_dim,
+                                      int vocab_size,
+                                      float eps)
+{
+    ck_gemma4_prepare_packed(per_layer_input, hidden, token_ids, per_layer_token_emb,
+                             per_layer_model_proj, per_layer_proj_norm, tokens,
+                             num_layers, embed_dim, per_layer_dim, vocab_size, eps,
+                             ck_gemma4_prepare_q5_range);
+}
+
+void gemma4_per_layer_prepare_q6_k_forward(float *per_layer_input,
+                                      const float *hidden,
+                                      const int32_t *token_ids,
+                                      const void *per_layer_token_emb,
+                                      const uint16_t *per_layer_model_proj,
+                                      const float *per_layer_proj_norm,
+                                      int tokens,
+                                      int num_layers,
+                                      int embed_dim,
+                                      int per_layer_dim,
+                                      int vocab_size,
+                                      float eps)
+{
+    ck_gemma4_prepare_packed(per_layer_input, hidden, token_ids, per_layer_token_emb,
+                             per_layer_model_proj, per_layer_proj_norm, tokens,
+                             num_layers, embed_dim, per_layer_dim, vocab_size, eps,
+                             ck_gemma4_prepare_q6_range);
+}
 
 void gemma4_per_layer_prepare_bf16_forward(float *per_layer_input,
                                            const float *hidden,

@@ -181,19 +181,20 @@ int ck_diffusion_guidance_f32_checked(
     return 0;
 }
 
-static float guidance_bf16_value(uint16_t conditional, uint16_t unconditional, float scale)
+static float guidance_bf16_value(uint16_t conditional, uint16_t unconditional, float scale,
+                                 int unit_scale_passthrough)
 {
     const float cond = bf16_to_float(conditional);
     const float uncond = bf16_to_float(unconditional);
-    if (scale == 1.0f) return cond;
+    if (unit_scale_passthrough && scale == 1.0f) return cond;
     const float delta = bf16_to_float(float_to_bf16(cond - uncond));
     const float weighted = bf16_to_float(float_to_bf16(scale * delta));
     return bf16_to_float(float_to_bf16(uncond + weighted));
 }
 
-int ck_diffusion_guidance_bf16_f32_checked(
+static int guidance_bf16_f32_checked(
     const uint16_t *conditional, const uint16_t *unconditional, const float *scale,
-    float *output, size_t elements, size_t scale_elements)
+    float *output, size_t elements, size_t scale_elements, int unit_scale_passthrough)
 {
     if (!elements || scale_elements != 1) return -1;
     const tensor_span spans[] = {{conditional,elements,2}, {unconditional,elements,2},
@@ -201,8 +202,24 @@ int ck_diffusion_guidance_bf16_f32_checked(
     if (!checked_spans(spans, 3, sizeof spans / sizeof spans[0]) || !isfinite(*scale)) return -1;
     for (size_t i = 0; i < elements; ++i)
         if (!isfinite(bf16_to_float(conditional[i])) || !isfinite(bf16_to_float(unconditional[i])) ||
-            !isfinite(guidance_bf16_value(conditional[i], unconditional[i], *scale))) return -1;
+            !isfinite(guidance_bf16_value(conditional[i], unconditional[i], *scale, unit_scale_passthrough))) return -1;
     for (size_t i = 0; i < elements; ++i)
-        output[i] = guidance_bf16_value(conditional[i], unconditional[i], *scale);
+        output[i] = guidance_bf16_value(conditional[i], unconditional[i], *scale, unit_scale_passthrough);
     return 0;
+}
+
+int ck_diffusion_guidance_bf16_f32_checked(
+    const uint16_t *conditional, const uint16_t *unconditional, const float *scale,
+    float *output, size_t elements, size_t scale_elements)
+{
+    return guidance_bf16_f32_checked(conditional, unconditional, scale, output,
+                                      elements, scale_elements, 1);
+}
+
+int ck_diffusion_guidance_bf16_two_pass_checked(
+    const uint16_t *conditional, const uint16_t *unconditional, const float *scale,
+    float *output, size_t elements, size_t scale_elements)
+{
+    return guidance_bf16_f32_checked(conditional, unconditional, scale, output,
+                                      elements, scale_elements, 0);
 }

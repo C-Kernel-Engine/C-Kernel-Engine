@@ -450,6 +450,7 @@ make v8-training-python-authoring-smoke
         <strong>RWKV-7 inference groundwork is not executable-model certification.</strong>
         The candidate <code>rwkv7.json</code> circuit and FP32 maps describe operation
         interfaces; primitive oracle tests do not prove a generated full-model trajectory.
+        ChannelMix retains BF16 key and value matrices from BF16 checkpoints and uses FP32 for FP32 sources. Both matrices must agree across layers for a global decode provider. Run <code>make test-v8-rwkv7-lowering</code> to check import, provider selection, and serial versus parallel row arithmetic.
         The converter and generated runtime now support the native
         <code>rwkv_world_trie</code> tokenizer: ByteLevel vocabulary pieces are loaded into the
         existing <code>CKTrie</code> and encoded with greedy longest-match (no BOS, no
@@ -645,6 +646,108 @@ rm /srv/cke/nightly-state/PAUSE</pre>
     </p>
 </div>
 
+<h3 id="attention-projection-evidence">Attention projection evidence</h3>
+<p>For standard Q/K/V or packed QKV projections, set <code>config.numerical_contract_mode</code> to
+<code>production</code> to require bound weights with logical shapes and declared head geometry.
+A weight-binding diagnostic identifies the layer, phase, port and tensor. During bring-up,
+inspect <code>incomplete_projection_evidence</code> on the affected IR1 operation for missing evidence.
+A known axis mismatch fails in either mode.</p>
+<p>Run <code>python -m pytest -q tests/test_v8_attention_contracts.py tests/test_v8_attention_decode_append_checked.py</code>
+to exercise bias ownership and the generated FP32 prefill-to-decode path with partial rotary tables,
+grouped heads and independent cache slots. Compare the released checkpoint against its publisher separately.</p>
+
+<h2 id="capra-navigation-replay">Capra-v3 BF16 Navigation Replay</h2>
+
+<div class="card card-blue">
+    <p>
+        Capra uses the ordinary Qwen3-VL decoder and vision circuits. The builder
+        stages the checkpoint and exports a native tokenizer from the publisher
+        vocabulary and merges when needed. The replay prepares one 512 × 512 image,
+        runs the generated encoder and decoder, and returns an action in the
+        publisher's 720 × 640 sensor coordinates.
+    </p>
+    <p>
+        Use <a href="https://huggingface.co/anchiehc/capra-v3-4b-n8/tree/472df135f73b8e8d29ac494a1fd7ba4b7bbcb083">the pinned Capra checkpoint</a>
+        and a frame from <a href="https://huggingface.co/datasets/anonymousxxd/VLAN/tree/3d33a1a299402e8b2042b93d2ca48284a194a95d">the pinned VLAN sample archive</a>.
+        The asset-backed test expects <code>samples/0116/03/KeyFrames/00092.png</code>.
+        The Ryzen run used CPU PyTorch 2.13, Transformers 5.15.1, four threads, and
+        the pinned oneDNN build for the vision and decoder projections described in
+        <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-v3-navigation-20261203.json">the single-frame replay</a> and the
+        <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-v3-history-20261203.json">history and performance comparison</a>.
+    </p>
+    <div class="cmd-block">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>python version/v8/scripts/build_capra_navigation_v8.py \
+  --checkpoint "$CAPRA_CHECKPOINT" --frame "$CAPRA_FRAME" --output "$CAPRA_BUNDLE"
+python version/v8/scripts/certify_capra_navigation_v8.py \
+  --checkpoint "$CAPRA_BUNDLE/checkpoint" --encoder "$CAPRA_BUNDLE/vision" \
+  --decoder "$CAPRA_BUNDLE/decoder" --frame "$CAPRA_FRAME" \
+  --goal "the open path ahead" --output capra-replay.json</pre>
+    </div>
+    <p>
+        Add <code>--native-only</code> to use the compiled weights without loading
+        Transformers model weights. Both modes use the publisher processor for
+        prompt and image preparation. For the nightly replay, point
+        <code>CK_CAPRA_CHECKPOINT</code>, <code>CK_CAPRA_ENCODER</code>,
+        <code>CK_CAPRA_DECODER</code>, and <code>CK_CAPRA_FRAME</code> at the staged
+        checkpoint, compiled bundles, and pinned frame. Asset-free nightly runs
+        the output parsing tests and skips the pinned replay.
+    </p>
+    <p>
+        Build with <code>--with-history</code> for a 1024-token decoder and a
+        second generated encoder at 256 × 256. Both encoders link against the
+        engine and tokenizer bundled with the decoder. Pass
+        <code>--history-encoder "$CAPRA_BUNDLE/history-vision"</code> and
+        <code>--history FRAME1 FRAME2</code> in chronological order. The replay
+        samples up to eight earlier observations and retains a separate position
+        grid and DeepStack rows for each image. Set <code>CK_CAPRA_HISTORY_ENCODER</code>
+        along with the other nightly asset variables to run the pinned history case.
+    </p>
+    <h3 id="capra-habitat-rollout">Capra closed-loop Habitat replay</h3>
+    <p>
+        Run the simulator harness in a Habitat-Sim 0.3.3 environment. Use the
+        <a href="https://huggingface.co/datasets/ai-habitat/habitat_test_scenes/tree/910c783fb954da8497ea5f811b843a76590ddddc">pinned Habitat test scenes</a>
+        and place the castle GLB and matching navmesh beside each other. The
+        simulator reads depth for waypoint projection. Capra receives the RGB
+        image and ordered history through its generated bundles.
+    </p>
+    <div class="cmd-block">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>"$HABITAT_PYTHON" version/v8/scripts/certify_capra_habitat_v8.py \
+  --policy-python "$CAPRA_POLICY_PYTHON" \
+  --checkpoint "$CAPRA_BUNDLE/checkpoint" --encoder "$CAPRA_BUNDLE/vision" \
+  --history-encoder "$CAPRA_BUNDLE/history-vision" --decoder "$CAPRA_BUNDLE/decoder" \
+  --scene "$HABITAT_SCENE" --output capra-habitat-run \
+  --seed 11 --position 3.5506551266 0.2099186182 14.9697761536 \
+  --goal "the middle window straight ahead in the ballroom" \
+  --goal-position -1.3748614788 0.0099186003 3.9108686447 --queries 6</pre>
+    </div>
+    <p>
+        The rollout records each model prediction, applied actions, resulting pose,
+        and the next RGB hash. The rollout uses one policy process with resident
+        generated bundles. It caches up to eight 256 × 256 history feature outputs
+        by image content and grid, and starts a fresh decoder prefill for each
+        observation. Add <code>--cold-policy</code> to measure one process per
+        query. The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/capra-habitat-resident-performance-20261203.json">paired Ryzen benchmark</a>
+        records rollout time, cache hits, and policy peak memory.
+        Use <code>--native-only</code> to run with the generated bundle and
+        checkpoint processor files without loading reference weights.
+        The goal position is used only to measure geodesic
+        progress. The smoke gate verifies exact policy output on observed frames
+        and an action-dependent RGB change. The release's R2R benchmark requires
+        its own episode set and Matterport3D scenes.
+    </p>
+    <p class="v8-note">
+        For a CPU-only Habitat renderer, use a working Mesa EGL environment and
+        pass <code>--gpu-device -1</code>. The Ryzen run used llvmpipe with PyPI's
+        llvmlite 0.43.0 wheel to keep Numba's LLVM separate from Mesa's LLVM.
+        PRoot bound an empty directory over <code>/dev/dri</code> for the simulator
+        process on that host, which selected Mesa software rendering.
+        Set <code>CK_CAPRA_HABITAT_PYTHON</code> and <code>CK_CAPRA_HABITAT_SCENE</code>
+        alongside the Capra bundle variables to exercise the three-query test.
+    </p>
+</div>
+
 <h2 id="shared-vision-certification">Shared Vision Certification</h2>
 
 <div class="card card-blue">
@@ -723,6 +826,8 @@ make test-gemma4-private-corpus-parity-auto</pre>
 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 CK_NUM_THREADS=4 \
     python -m pytest -q -s tests/test_v8_reki_conditioned_schedule.py -k connected</code></pre>
 <p>Set <code>CK_REKI_VISION_BUNDLE</code>, <code>CK_REKI_POSITIONED_BUNDLE</code>, <code>CK_REKI_LIBERO_CHECKPOINT</code>, <code>CK_REKI_LIBERO_RECORDING</code>, and <code>CK_REKI_REFERENCE</code> to their pinned locations. The tested CPU lane uses MKL and SLEEF. The fixture supplies camera preprocessing, token and position IDs, action rotary tables, normalized state, and initial noise. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/reki-libero-connected-20261203.json">Measured replay</a></p>
+
+<p>The connected case also launches a separate C executable. It loads the three generated components, runs both cameras and the text decoder, transfers the features as BF16, and reproduces all ten action stages byte for byte. Its standalone MKL 2024.2.0 and SLEEF 3.7.0 run also produced the same bytes.</p>
 
 <h2 id="demo-readiness-nightly">Overnight Demo Readiness</h2>
 
@@ -884,6 +989,23 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
   --temperature 0.0</pre>
     </div>
     <p class="mini-note">The Flash example is for a high-memory host, not the 64 GB P3. 8192 is capacity, not an 8K-input certification. See the evidence table above for numerical and long-context limits.</p>
+
+    <h4 id="qwen4-35b-a3b-bringup">Qwen4-35B-A3B archived Q4_K_M</h4>
+    <p>The archived <a href="https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/tree/139730111990ae9f6dee8c4660d15a3b7a127c95">ggml-org Q4_K_M export</a> of <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920">Qwen4-35B-A3B</a> declares the existing <code>qwen4exp</code> GGUF architecture. Its SHA-256 is <code>064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea</code>. The importer preserves packed projection bytes when splitting concatenated rows and joins the indexer Q and K rows in circuit order. The generated sparse-attention path is separate from the full-attention Flash Next path.</p>
+    <pre><code>python version/v8/scripts/convert_gguf_to_bump_v8.py --gguf "$QWEN4_GGUF" --plan-only
+python version/v8/scripts/ck_run_v8.py run "$QWEN4_GGUF" --run "$QWEN4_RUN" \
+  --context-len 128 --prefill-chunk-len 32 --logits-layout last --generate-only</code></pre>
+    <p>For CPU inference, set <code>CK_MKL_LIBRARY</code> to a library exporting <code>gemm_bf16bf16f32</code> and <code>CK_SLEEF_LIBRARY</code> to one exporting <code>Sleef_expf16_u10</code>. The selected QSA provider declares both as runtime dependencies.</p>
+    <p>To reproduce the native text smoke test, use the generated bundle with the built-in C tokenizer:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --allow-raw-prompt --no-chat-template --prompt 'The capital of France is' \
+  --temperature 0 --max-tokens 12</code></pre>
+    <p>On Ryzen, generated execution continued with <code>Paris. The capital of Germany is Berlin.</code> before stopping at the generation budget. This is a bounded text smoke test, not validation of the newer sharded GGUF, BF16 safetensors, MTP, vision, or long context.</p>
+    <p>The archive's exact chat-template SHA-256 selects its own reasoning prefix and permits immediate end-of-turn. To exercise a one-turn instruction rather than raw continuation:</p>
+    <pre><code>python scripts/ck_chat.py --model-dir "$QWEN4_RUN" \
+  --chat-template auto --thinking-mode suppressed \
+  --prompt 'What is the capital of France? Reply with just the city name.' \
+  --temperature 0 --max-tokens 16</code></pre>
 
     <h4>Flash Next tool-serving prerequisite (13 November 2026)</h4>
     <p>The <code>qwen4_exp</code> circuit now references the existing
@@ -1544,6 +1666,20 @@ python version/v8/scripts/run_parakeet_native_v8.py \
         Each worker writes its own JSON report, so the encoder side can be validated for shape, timing, and
         <code>"status"</code> before the decoder ever runs.
     </p>
+</div>
+
+<div class="card">
+    <h3>Diagnosing a numerical contract failure</h3>
+    <p>During lowering, check the named source tensor against its layer and slot in
+        <code>quant_summary</code>. A consistent mix of storage types across layers can require
+        several providers. Conflicting types for the same selected slot in one layer require
+        correcting the manifest or weight binding.</p>
+    <p>For an unresolved numerical execution contract, inspect the active operation, phase,
+        interface and the contract IDs and phases advertised by providers for that operation.
+        Address the reported requirements together before rerunning the build.
+        When X-Ray checks an exact producer-to-consumer edge, the mismatch index is in logical
+        row order and the byte offset is within that element. Compare those stored bytes
+        before attributing a difference to the consuming kernel.</p>
 </div>
 
 <div class="card">
