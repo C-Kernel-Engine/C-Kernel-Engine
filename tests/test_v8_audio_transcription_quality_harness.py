@@ -72,11 +72,13 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
                 "schema": "cke.whisper_e2e", "status": "ok",
                 "decoder": {"stop": "segment_complete", "transcript_text": "one two"},
                 "timing": {"parent_wall_seconds": 7.0},
+                "segments": [{"end_seconds": 14.0}],
             }
             path.write_text(json.dumps(report), encoding="utf-8")
             row = quality.candidate_row("whisper", path, "one two")
             self.assertEqual(row["quality"]["word_errors"], 0)
             self.assertEqual(row["performance"]["wall_seconds"], 7.0)
+            self.assertEqual(row["performance"]["real_time_factor"], 0.5)
             report["decoder"]["stop"] = "token_limit"
             path.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not passing"):

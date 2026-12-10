@@ -70,11 +70,19 @@ def candidate_row(name: str, path: Path, reference: str) -> dict[str, Any]:
     audio_sha256 = (_nested(document, "audio.sha256") or
                     _nested(document, "input.sha256") or document.get("wav_sha256"))
     audio_seconds = _nested(document, "timing.audio_seconds")
+    if audio_seconds is None:
+        audio_seconds = document.get("audio_seconds", _nested(document, "input.source_seconds"))
+    if audio_seconds is None and document.get("schema") == "cke.whisper_e2e":
+        segments = document.get("segments") or []
+        if segments:
+            audio_seconds = segments[-1].get("end_seconds")
     wall_seconds = _nested(document, "timing.wall_seconds")
     if wall_seconds is None:
         wall_seconds = document.get("total_elapsed_seconds")
     if wall_seconds is None:
         wall_seconds = _nested(document, "timing.parent_wall_seconds")
+    if wall_seconds is None:
+        wall_seconds = _nested(document, "timing.warm_pipeline_seconds")
     real_time_factor = document.get("real_time_factor")
     if real_time_factor is None:
         real_time_factor = _nested(document, "timing.warm_audio_real_time_factor")
