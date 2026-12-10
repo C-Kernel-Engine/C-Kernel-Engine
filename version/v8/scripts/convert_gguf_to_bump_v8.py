@@ -3000,6 +3000,26 @@ def copy_16bit_to_f32_stream(f_in: BinaryIO, src_pos: int, n_elems: int, w_out: 
         remaining -= take
 
 
+def copy_q8_0_to_f32_stream(
+    f_in: BinaryIO, src_pos: int, n_elems: int, w_out: HashingWriter,
+) -> None:
+    block_size = 32
+    if n_elems % block_size:
+        raise GGUFError("Q8_0 requires complete 32-element blocks")
+    dtype = np.dtype([("scale", "<f2"), ("values", "i1", (block_size,))])
+    f_in.seek(src_pos)
+    remaining = n_elems // block_size
+    while remaining:
+        count = min(remaining, 1 << 15)
+        raw = f_in.read(count * dtype.itemsize)
+        if len(raw) != count * dtype.itemsize:
+            raise GGUFError("Unexpected EOF while copying Q8_0 blocks")
+        blocks = np.frombuffer(raw, dtype=dtype)
+        scales = blocks["scale"].astype("<f4")[:, None]
+        w_out.write((scales * blocks["values"]).astype("<f4", copy=False).tobytes())
+        remaining -= count
+
+
 def copy_qk_head_packed(
     f_in: BinaryIO,
     data_base: int,
@@ -6718,10 +6738,12 @@ def main() -> None:
                     f"{per_layer_token_emb.name}: expected dims [ne0={expected_per_layer_total}, ne1={vocab_size}], "
                     f"got {per_layer_token_emb.dims}"
                 )
-            if per_layer_token_emb.ggml_type not in (GGML_TYPE_Q5_K, GGML_TYPE_BF16):
+            if per_layer_token_emb.ggml_type not in (GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_BF16):
                 raise GGUFError(
-                    f"{per_layer_token_emb.name}: expected Q5_K or BF16, got {ggml_type_name(per_layer_token_emb.ggml_type)}"
+                    f"{per_layer_token_emb.name}: expected Q5_K, Q6_K or BF16, got {ggml_type_name(per_layer_token_emb.ggml_type)}"
                 )
+            if per_layer_token_emb.ggml_type == GGML_TYPE_Q6_K and gemma4_per_layer_dim != 256:
+                raise GGUFError(f"{per_layer_token_emb.name}: Q6_K requires 256 values per layer")
             if per_layer_model_proj.ggml_type != GGML_TYPE_BF16:
                 raise GGUFError(
                     f"{per_layer_model_proj.name}: expected BF16, got {ggml_type_name(per_layer_model_proj.ggml_type)}"
@@ -7480,8 +7502,10 @@ def main() -> None:
                         f"{layer_output_scale.name}: expected scalar layer output scale, got {layer_output_scale.dims}"
                     )
                 for per_info in (per_layer_inp_gate, per_layer_proj):
-                    if per_info.ggml_type not in (GGML_TYPE_F32, GGML_TYPE_BF16):
-                        raise GGUFError(f"{per_info.name}: expected F32 or BF16, got {ggml_type_name(per_info.ggml_type)}")
+                    if per_info.ggml_type not in (GGML_TYPE_F32, GGML_TYPE_BF16, GGML_TYPE_Q8_0):
+                        raise GGUFError(
+                            f"{per_info.name}: expected F32, BF16 or Q8_0, got {ggml_type_name(per_info.ggml_type)}"
+                        )
                 if per_layer_post_norm.ggml_type != GGML_TYPE_F32:
                     raise GGUFError(
                         f"{per_layer_post_norm.name}: expected F32, got {ggml_type_name(per_layer_post_norm.ggml_type)}"
@@ -7917,6 +7941,8 @@ def main() -> None:
                         record_entry(f"layer.{layer}.{weight_name}", "fp32", elements * 4)
                         if source.ggml_type == GGML_TYPE_BF16:
                             copy_16bit_to_f32_stream(f, data_start + source.offset, elements, w, bf16=True)
+                        elif source.ggml_type == GGML_TYPE_Q8_0:
+                            copy_q8_0_to_f32_stream(f, data_start + source.offset, elements, w)
                         else:
                             copy_bytes_stream(f, data_start + source.offset, elements * 4, w)
 
