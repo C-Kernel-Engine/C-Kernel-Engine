@@ -5,6 +5,9 @@
 #include "packed_k_dot_ordered.h"
 #include "packed_iq2_xs_dot.h"
 #include "packed_iq2_s_dot.h"
+#include "packed_iq3_xxs_dot.h"
+#include "packed_iq3_s_dot.h"
+#include "packed_q3_k_dot.h"
 #include "packed_q8_activation_checked.h"
 #include "ckernel_transformer_rows_checked.h"
 
@@ -19,7 +22,11 @@ enum expert_storage {
     EXPERT_Q5_0,
     EXPERT_IQ2_XS,
     EXPERT_IQ2_S,
+    EXPERT_IQ3_XXS,
+    EXPERT_IQ3_S,
+    EXPERT_Q3_K,
     EXPERT_NVFP4,
+    EXPERT_Q5_1,
 };
 
 #define IQ4_NL_BLOCK_BYTES 18
@@ -35,9 +42,13 @@ static size_t packed_block_bytes(enum expert_storage storage)
     case EXPERT_Q8_0: return sizeof(block_q8_0);
     case EXPERT_Q4_K: return sizeof(block_q4_K);
     case EXPERT_Q5_0: return sizeof(block_q5_0);
+    case EXPERT_Q5_1: return sizeof(block_q5_1);
     case EXPERT_IQ4_NL: return IQ4_NL_BLOCK_BYTES;
     case EXPERT_IQ2_XS: return sizeof(ck_block_iq2_xs);
     case EXPERT_IQ2_S: return sizeof(ck_block_iq2_s);
+    case EXPERT_IQ3_XXS: return sizeof(ck_block_iq3_xxs);
+    case EXPERT_IQ3_S: return sizeof(ck_block_iq3_s);
+    case EXPERT_Q3_K: return sizeof(ck_block_q3_k);
     case EXPERT_NVFP4: return sizeof(block_nvfp4);
     default: return sizeof(float);
     }
@@ -49,9 +60,13 @@ static size_t packed_block_elements(enum expert_storage storage)
     case EXPERT_F32: return 1;
     case EXPERT_Q4_K:
     case EXPERT_IQ2_XS:
-    case EXPERT_IQ2_S: return QK_K;
+    case EXPERT_IQ2_S:
+    case EXPERT_IQ3_XXS:
+    case EXPERT_IQ3_S:
+    case EXPERT_Q3_K: return QK_K;
     case EXPERT_NVFP4: return QK_NVFP4;
     case EXPERT_Q5_0: return QK5_0;
+    case EXPERT_Q5_1: return QK5_1;
     default: return QK8_0;
     }
 }
@@ -65,6 +80,8 @@ static float expert_dot(const float *input, const unsigned char *weight,
     if (storage == EXPERT_Q8_0) return ck_packed_q8_dot_ordered(input, weight, width);
     if (storage == EXPERT_Q4_K) return ck_packed_q4_k_dot_ordered(input, weight, width);
     if (storage == EXPERT_Q5_0) return ck_packed_q5_0_dot_ordered(input, weight, width);
+    if (storage == EXPERT_Q3_K) return ck_packed_q3_k_dot_ordered(input, weight, width);
+    if (storage == EXPERT_Q5_1) return ck_packed_q5_1_dot_ordered(input, weight, width);
     double sum = 0.0;
     if (storage == EXPERT_F32) {
         for (size_t i = 0; i < width; ++i) {
@@ -117,6 +134,8 @@ struct packed_k_expert_ops {
     void (*matvec_pair)(float *, float *, const void *, const void *, const void *, int, int);
     int group_rows;
     int dispatch_pairs;
+    int hidden_q8_0;
+    int require_scales;
 };
 
 static const struct packed_k_expert_ops q4_hidden = {
@@ -162,6 +181,7 @@ struct routed_projection {
     const unsigned char *gate, *up, *down;
     const float *gate_up_scales, *down_scales;
     size_t width, inner, gate_row, down_row, gate_expert_bytes, down_expert_bytes;
+    size_t packed_hidden_bytes;
     float gate_cap, up_cap, gate_reciprocal, up_reciprocal;
     enum expert_storage storage, down_storage;
     int quantize, reference, uncapped;
@@ -172,7 +192,7 @@ static unsigned char *expert_packed_activation(const struct routed_projection *p
 {
     unsigned char *after_activation = (unsigned char *)(scratch + 3 * p->inner);
     if (p->packed_k && (p->packed_k->down_q5 || p->packed_k->down_mixed))
-        return after_activation + p->width / QK_K * sizeof(block_q8_K);
+        return after_activation + p->packed_hidden_bytes;
     return p->quantize ? after_activation + p->gate_row : NULL;
 }
 
@@ -206,7 +226,8 @@ static int finish_expert(const struct routed_projection *p, size_t slot, float *
     if (prepare_expert_activation(p, scratch, packed_activation)) return -3;
     if (p->packed_k && p->packed_k->down_mixed) {
         p->packed_k->down_mixed(output, down, packed_activation, (int)p->width, (int)p->inner);
-        for (size_t i = 0; i < p->width; ++i) output[i] *= p->down_scales[slot];
+        if (p->down_scales)
+            for (size_t i = 0; i < p->width; ++i) output[i] *= p->down_scales[slot];
         if (!ck_checked_finite(output, p->width)) return -3;
     } else if (p->packed_k && p->packed_k->down_q5 && p->down_storage == EXPERT_Q5_0) {
         p->packed_k->down_q5(output, down, packed_activation, (int)p->width, (int)p->inner);
@@ -518,7 +539,9 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
                      (uintptr_t)up % _Alignof(block_q4_K))) return -1;
     if (packed_k && packed_k->down_q5 && down_storage == EXPERT_Q5_0 &&
         (uintptr_t)down % _Alignof(block_q5_0)) return -1;
-    size_t packed_bytes = packed_k ? hidden_dim / QK_K * sizeof(block_q8_K) :
+    const size_t packed_row_bytes = packed_k && packed_k->hidden_q8_0
+        ? hidden_dim / QK8_0 * sizeof(block_q8_0) : hidden_dim / QK_K * sizeof(block_q8_K);
+    size_t packed_bytes = packed_k ? packed_row_bytes :
                           quantize ? gate_row + down_row : 0;
     if (packed_k && (packed_k->down_q5 || packed_k->down_mixed))
         packed_bytes += inner / QK8_0 * sizeof(block_q8_0);
@@ -528,7 +551,6 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
     const size_t scratch_rows = work_elements >= staged_elements + rows * row_scratch ? rows : 1;
     const size_t route_scratch = rows == 1 && top_k > 1 &&
         work_elements >= staged_elements + top_k * row_scratch ? top_k : 0;
-    const size_t packed_row_bytes = hidden_dim / QK_K * sizeof(block_q8_K);
     const int grouped = packed_k && packed_k->group_rows && rows > 1;
     const size_t grouped_pack_elements = grouped ? rows * packed_row_bytes / sizeof(float) : 0;
     const int dispatch_pairs = grouped && packed_k->dispatch_pairs;
@@ -559,7 +581,7 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
         for (size_t j = 0; j < i; ++j)
             if (contains_overlap(buffers[i], sizes[i], buffers[j], sizes[j])) return -1;
     }
-    if (packed_k && packed_k->down_mixed) {
+    if (packed_k && packed_k->require_scales) {
         if (scale_elements != slots || !ck_checked_region(gate_up_scales, slots) ||
             !ck_checked_region(down_scales, slots)) return -1;
         for (size_t i = 7; i < sizeof(buffers) / sizeof(buffers[0]); ++i)
@@ -602,6 +624,7 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
         .gate = gate, .up = up, .down = down, .width = hidden_dim, .inner = inner,
         .gate_up_scales = gate_up_scales, .down_scales = down_scales,
         .gate_row = gate_row, .down_row = down_row,
+        .packed_hidden_bytes = packed_row_bytes,
         .gate_expert_bytes = gate_expert_bytes, .down_expert_bytes = down_expert_bytes,
         .gate_cap = gate_cap, .up_cap = up_cap, .gate_reciprocal = gate_reciprocal, .up_reciprocal = up_reciprocal,
         .storage = storage, .down_storage = down_storage, .quantize = quantize, .reference = reference_moe, .uncapped = uncapped, .packed_k = packed_k,
@@ -669,6 +692,24 @@ int routed_swiglu_experts_checked_f32(EXPERT_ARGS)
         expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
         hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
         output_capacity, work_elements, 0.0f, 0.0f, matrix_bytes, EXPERT_F32, EXPERT_F32, 0, 0, NULL, 1, NULL, NULL, 0);
+}
+
+int routed_swiglu_experts_checked_q3_k_q5_1(EXPERT_ARGS, size_t down_matrix_bytes)
+{
+    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
+        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
+        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
+        output_capacity, work_elements, 0.0f, 0.0f, down_matrix_bytes,
+        EXPERT_Q3_K, EXPERT_Q5_1, 0, 0, NULL, 1, NULL, NULL, 0);
+}
+
+int routed_swiglu_experts_checked_q3_k_iq4_nl(EXPERT_ARGS, size_t down_matrix_bytes)
+{
+    return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down,
+        expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes,
+        hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements,
+        output_capacity, work_elements, 0.0f, 0.0f, down_matrix_bytes,
+        EXPERT_Q3_K, EXPERT_IQ4_NL, 0, 0, NULL, 1, NULL, NULL, 0);
 }
 
 int routed_softcapped_experts_checked_q8_0(ROUTED_EXPERT_ARGS)
@@ -774,12 +815,58 @@ static void iq2_s_expert_matvec(float *out, const void *weight, const void *inpu
         out[row] = ck_dot_iq2_s_q8_k(blocks, w + (size_t)row * blocks, input);
 }
 
-#define SCALED_NVFP4_ROUTED_PROVIDER(name, gate_storage, dot) \
+static void iq3_xxs_expert_matvec(float *out, const void *weight, const void *input, int rows, int width)
+{
+    const ck_block_iq3_xxs *w = weight;
+    const size_t blocks = (size_t)width / QK_K;
+    for (int row = 0; row < rows; ++row)
+        out[row] = ck_dot_iq3_xxs_q8_k(blocks, w + (size_t)row * blocks, input);
+}
+
+static void iq3_s_expert_matvec(float *out, const void *weight, const void *input, int rows, int width)
+{
+    const ck_block_iq3_s *w = weight;
+    const size_t blocks = (size_t)width / QK_K;
+    for (int row = 0; row < rows; ++row)
+        out[row] = ck_dot_iq3_s_q8_k(blocks, w + (size_t)row * blocks, input);
+}
+
+static void q3_k_expert_matvec(float *out, const void *weight, const void *input, int rows, int width)
+{
+    const ck_block_q3_k *w = weight;
+    const size_t blocks = (size_t)width / QK_K;
+    for (int row = 0; row < rows; ++row)
+        out[row] = ck_dot_q3_k_q8_k(blocks, w + (size_t)row * blocks, input);
+}
+
+static void iq4_nl_expert_matvec(float *out, const void *weight, const void *input, int rows, int width)
+{
+    const unsigned char *w = weight;
+    const block_q8_0 *x = input;
+    for (int r = 0; r < rows; ++r) {
+        float sum = 0.0f;
+        for (int b = 0; b < width / QK8_0; ++b, w += IQ4_NL_BLOCK_BYTES) {
+            const float d = ck_fp16_to_fp32_soft((uint16_t)(w[0] | (uint16_t)w[1] << 8)) *
+                            CK_FP16_TO_FP32(x[b].d);
+            int32_t dot = 0;
+            for (unsigned j = 0; j < 16; ++j) {
+                dot += x[b].qs[j] * iq4_nl_values[w[2 + j] & 15];
+                dot += x[b].qs[j + 16] * iq4_nl_values[w[2 + j] >> 4];
+            }
+            const volatile float contribution = d * (float)dot;
+            sum += contribution;
+        }
+        out[r] = sum;
+    }
+}
+
+#define SCALED_NVFP4_ROUTED_PROVIDER(name, gate_storage, dot, packer, q8_0) \
     int name(ROUTED_EXPERT_ARGS, size_t down_matrix_bytes, const float *gate_up_scales, \
              const float *down_scales, size_t scale_elements) \
     { \
         static const struct packed_k_expert_ops kernels = { \
-            .pack = ck_pack_q4_input_q8_k, .matvec = dot, .down_mixed = nvfp4_expert_matvec, \
+            .pack = packer, .matvec = dot, .down_mixed = nvfp4_expert_matvec, \
+            .hidden_q8_0 = q8_0, .require_scales = 1, \
         }; \
         return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down, \
             expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes, \
@@ -788,5 +875,29 @@ static void iq2_s_expert_matvec(float *out, const void *weight, const void *inpu
             0, 1, &kernels, 0, gate_up_scales, down_scales, scale_elements); \
     }
 
-SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled, EXPERT_IQ2_XS, iq2_xs_expert_matvec)
-SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq2_s_nvfp4_scaled, EXPERT_IQ2_S, iq2_s_expert_matvec)
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled,
+    EXPERT_IQ2_XS, iq2_xs_expert_matvec, ck_pack_q4_input_q8_k, 0)
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq2_s_nvfp4_scaled,
+    EXPERT_IQ2_S, iq2_s_expert_matvec, ck_pack_q4_input_q8_k, 0)
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq3_xxs_nvfp4_scaled,
+    EXPERT_IQ3_XXS, iq3_xxs_expert_matvec, ck_pack_q4_input_q8_k, 0)
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_nvfp4_nvfp4_scaled,
+    EXPERT_NVFP4, nvfp4_expert_matvec, ck_pack_q8_activation_rne, 1)
+SCALED_NVFP4_ROUTED_PROVIDER(routed_softcapped_experts_checked_q3_k_nvfp4_scaled,
+    EXPERT_Q3_K, q3_k_expert_matvec, ck_pack_q4_input_q8_k, 0)
+
+#define IQ4_NL_ROUTED_PROVIDER(name, gate_storage, dot) \
+    int name(ROUTED_EXPERT_ARGS, size_t down_matrix_bytes) \
+    { \
+        static const struct packed_k_expert_ops kernels = { \
+            .pack = ck_pack_q4_input_q8_k, .matvec = dot, .down_mixed = iq4_nl_expert_matvec, \
+        }; \
+        return routed_softcapped_experts(hidden, ids, route_weights, expert_slots, gate, up, down, \
+            expert_output, output, work, rows, hidden_dim, inner, experts, slots, top_k, matrix_bytes, \
+            hidden_elements, id_elements, route_elements, expert_slot_elements, expert_output_elements, \
+            output_capacity, work_elements, gate_cap, up_cap, down_matrix_bytes, gate_storage, EXPERT_IQ4_NL, \
+            0, 1, &kernels, 0, NULL, NULL, 0); \
+    }
+
+IQ4_NL_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq3_s_iq4_nl, EXPERT_IQ3_S, iq3_s_expert_matvec)
+IQ4_NL_ROUTED_PROVIDER(routed_softcapped_experts_checked_iq3_xxs_iq4_nl, EXPERT_IQ3_XXS, iq3_xxs_expert_matvec)

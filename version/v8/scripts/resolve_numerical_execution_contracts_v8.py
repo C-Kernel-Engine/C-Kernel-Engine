@@ -550,9 +550,21 @@ def resolve_contract(
             if capability["contract_id"] == contract_id and phase in capability["phases"]:
                 matches.append((kernel, capability))
     if len(matches) != 1:
+        available = []
+        for candidate in kernels.get("kernels", {}).values():
+            if candidate.get("op") == operation_doc["op"]:
+                offerings = sorted(
+                    (cap["contract_id"], sorted(cap["phases"])) for cap in candidate.get("capabilities", [])
+                )
+                available.append(
+                    f"{candidate['id']} interface={candidate.get('operation_interface')!r} "
+                    f"contracts/phases={offerings}"
+                )
         raise hard_fault(
             f"numerical requirement resolved to {len(matches)} kernels",
-            f"operation={operation}.{phase}, contract={contract_id}, candidates={[item[0]['id'] for item in matches]}",
+            f"operation={operation}.{phase}, contract={contract_id}, op={operation_doc['op']}, "
+            f"interface={required_interface!r}, candidates={sorted(item[0]['id'] for item in matches)}, "
+            f"available={sorted(available)}",
             "bind exactly one explicit kernel implementation; remove ambiguity or add the missing provider.",
         )
     kernel, capability = matches[0]

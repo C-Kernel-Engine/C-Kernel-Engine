@@ -64,7 +64,8 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
             lib.ck_test_gemma4_bf16_dot.argtypes = [U16_PTR, U16_PTR, ctypes.c_int]
             lib.ck_test_gemma4_bf16_dot.restype = ctypes.c_float
             for symbol in ("gemma4_per_layer_prepare_forward",
-                           "gemma4_per_layer_prepare_bf16_forward"):
+                           "gemma4_per_layer_prepare_bf16_forward",
+                           "gemma4_per_layer_prepare_q6_k_forward"):
                 fn = getattr(lib, symbol)
                 fn.argtypes = [F32_PTR, F32_PTR, ctypes.POINTER(ctypes.c_int32),
                                ctypes.c_void_p, U16_PTR, F32_PTR,
@@ -146,6 +147,31 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
                         self.assertAlmostEqual(float(out[0]), float(expected), delta=2e-5)
                         np.testing.assert_array_equal(out[1:], 0.0)
                         np.testing.assert_array_equal(guarded[[0, -1]], 12345.0)
+
+
+    def test_q6_k_prepare_uses_the_selected_token_and_layer_block(self) -> None:
+        storage = np.zeros(1 + 4 * 210, dtype=np.uint8)
+        rows = storage[1:].reshape(2, 2, 210)
+        rows[:, :, :128] = 0x11  # lower four bits of signed quant value + 32
+        rows[:, :, 128:192] = 0xAA  # upper two bits of each lane are 2
+        rows[:, :, 192:208] = np.arange(1, 5, dtype=np.uint8).reshape(2, 2, 1)
+        rows[:, :, 208:210] = np.asarray([0x3800], dtype="<u2").view(np.uint8)
+        tok = np.array([1, 0, -1, 2], dtype=np.int32)
+        hidden = np.zeros((4, 8), dtype=np.float32)
+        projection = np.zeros((2, 256, 8), dtype=np.uint16)
+        gamma = np.ones(256, dtype=np.float32)
+        for isa, lib in self.libs.items():
+            with self.subTest(isa=isa):
+                out = np.full((4, 2, 256), -99, dtype=np.float32)
+                lib.gemma4_per_layer_prepare_q6_k_forward(
+                    out.ctypes.data_as(F32_PTR), hidden.ctypes.data_as(F32_PTR),
+                    tok.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+                    rows.ctypes.data_as(ctypes.c_void_p), projection.ctypes.data_as(U16_PTR),
+                    gamma.ctypes.data_as(F32_PTR), 4, 2, 8, 256, 2, ctypes.c_float(1e-6),
+                )
+                expected = np.array([[24, 32], [8, 16]], dtype=np.float32) * np.float32(0.7071067811865475)
+                np.testing.assert_array_equal(out[:2], np.broadcast_to(expected[:, :, None], (2, 2, 256)))
+                np.testing.assert_array_equal(out[2:], -99.0)
 
 
 if __name__ == "__main__":

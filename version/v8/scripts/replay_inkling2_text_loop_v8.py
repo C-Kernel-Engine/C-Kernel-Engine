@@ -18,7 +18,9 @@ sys.path.insert(0, str(ROOT))
 
 from version.v8.scripts.build_inkling2_cross_pass_v8 import CONTROL_PORTS
 from version.v8.scripts.convert_gguf_to_bump_v8 import (
-    GGML_TYPE_BF16, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_NVFP4, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, ggml_row_bytes,
+    GGML_TYPE_BF16, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ4_NL,
+    GGML_TYPE_NVFP4, GGML_TYPE_Q3_K, GGML_TYPE_Q4_K,
+    GGML_TYPE_Q5_0, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, ggml_row_bytes,
 )
 from version.v8.scripts.build_inkling2_decoder_block_v8 import first_block_weights
 from version.v8.scripts.build_inkling2_mini_projection_circuit import MAX_CONTEXT_CAPACITY, MAX_FIXED_TOKEN_ROWS
@@ -34,9 +36,14 @@ GGUF_SHA256 = "d57542f8aea5d7639beba5fc4ae7f584754916f63ac5d5a69328c27f652f45da"
 Q4_K_M_REVISION = "23c938b028945d4b0fa9f71fb603b5cd1a683e71"
 Q4_K_M_SHA256 = "dac3702abcb5684cbcb1fbd148d94b2d531283be974630ac61964d194db483de"
 Q4_K_M_BYTES = 17478094048
+UD_Q3_K_XL_REVISION = "8078d149286eec7193795413b9e0643da6d11fa1"
+UD_Q3_K_XL_SHA256 = "e2d03e8c92ac21cff0e3309b95f40dfd27d1825184f0d2bc09db249797273639"
+UD_Q3_K_XL_BYTES = 13631779296
+UD_Q3_K_XL_CONFIG_SHA256 = "a7a349601f0984c4abf999c480ef775d8567d21f5f84b4e8a3e035b44f288dc2"
 TRANSFER_BYTES = 8 * 1024 * 1024
 GGUF_WEIGHT_TYPES = {"F32": GGML_TYPE_F32, "BF16": GGML_TYPE_BF16, "IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS, "NVFP4": GGML_TYPE_NVFP4,
-                     "Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0, "Q5_K": GGML_TYPE_Q5_K,
+                     "IQ3_S": GGML_TYPE_IQ3_S, "IQ3_XXS": GGML_TYPE_IQ3_XXS, "IQ4_NL": GGML_TYPE_IQ4_NL,
+                     "Q3_K": GGML_TYPE_Q3_K, "Q4_K": GGML_TYPE_Q4_K, "Q5_0": GGML_TYPE_Q5_0, "Q5_K": GGML_TYPE_Q5_K,
                      "Q6_K": GGML_TYPE_Q6_K, "Q8_0": GGML_TYPE_Q8_0}
 
 
@@ -154,7 +161,7 @@ def compare_oracle_row(actual, expected, position, phase):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gguf", type=Path, required=True)
-    parser.add_argument("--weight-format", choices=("q8_0", "q4_k_m"), default="q8_0")
+    parser.add_argument("--weight-format", choices=("q8_0", "q4_k_m", "ud_q3_k_xl"), default="q8_0")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--tokens-file", type=Path, required=True)
     continuation = parser.add_mutually_exclusive_group()
@@ -194,15 +201,17 @@ def main():
                         help="reserve independent scratch for the routed experts of each decode row")
     parser.add_argument("--threads", type=int, default=1,
                         help="CKE worker count for independent rows and expert work")
+    parser.add_argument("--target-isa", choices=("portable", "avx2_fma"), default="portable")
     parser.add_argument("--xray-token-position", type=int,
                         help="capture layer outputs at this zero-based processed token")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not 1 <= args.threads <= 64:
         parser.error("threads must be in 1..64")
-    mixed = args.weight_format == "q4_k_m"
+    ud = args.weight_format == "ud_q3_k_xl"
+    mixed = args.weight_format != "q8_0"
     if (args.q8_k_expert_hidden or args.q8_k_linear_input or args.q8_k_q6_input) and not mixed:
-        parser.error("Q8_K activation options require --weight-format q4_k_m")
+        parser.error("Q8_K activation options require a mixed weight format")
     if args.dispatch_expert_pairs and not args.pair_expert_rows:
         parser.error("--dispatch-expert-pairs requires --pair-expert-rows")
     if args.pair_expert_rows and not args.group_experts:
@@ -212,12 +221,19 @@ def main():
     if args.q8_0_expert_down and not args.q8_k_expert_hidden:
         parser.error("--q8-0-expert-down requires --q8-k-expert-hidden")
     if mixed and args.reference_moe:
-        parser.error("Q4_K_M replay requires the default FP32-activation expert contract")
-    revision, expected_bytes, expected_sha256 = (
-        (Q4_K_M_REVISION, Q4_K_M_BYTES, Q4_K_M_SHA256) if mixed
-        else (GGUF_REVISION, GGUF_FILES["q8_0"][1], GGUF_SHA256)
-    )
+        parser.error("mixed replay selects the packed expert contract from stored tensors")
+    if ud and any((args.q8_k_expert_hidden, args.q8_0_expert_down, args.group_experts)):
+        parser.error("UD-Q3_K_XL selects its own typed expert and activation providers")
+    artifacts = {
+        "q8_0": (GGUF_REVISION, GGUF_FILES["q8_0"][1], GGUF_SHA256),
+        "q4_k_m": (Q4_K_M_REVISION, Q4_K_M_BYTES, Q4_K_M_SHA256),
+        "ud_q3_k_xl": (UD_Q3_K_XL_REVISION, UD_Q3_K_XL_BYTES, UD_Q3_K_XL_SHA256),
+    }
+    revision, expected_bytes, expected_sha256 = artifacts[args.weight_format]
     config_bytes = args.config.read_bytes()
+    config_digest = hashlib.sha256(config_bytes).hexdigest()
+    if ud and config_digest != UD_Q3_K_XL_CONFIG_SHA256:
+        parser.error("UD-Q3_K_XL requires the pinned publisher config")
     config = json.loads(config_bytes)["text_config"]
     try:
         ids = read_token_ids(args.tokens_file)
@@ -265,14 +281,15 @@ def main():
     args.output.mkdir(mode=0o700)
     report = {"status": "INCOMPLETE", "gguf_revision": revision, "weight_format": args.weight_format, "prompt_ids": ids,
               "append_token": args.append_token, "scope": "bounded native GGUF token replay",
-              "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
+              "config_sha256": config_digest, "target_isa": args.target_isa,
               "context_capacity": capacity, "chunk_tokens": chunk_tokens, "completed_prompt_tokens": 0,
               "threads": args.threads,
               "f64_norm_sum": args.f64_norm_sum, "last_prefill_logit": args.last_prefill_logit,
               "reference_moe": args.reference_moe, "fp32_static_conv": args.fp32_static_conv,
               "circular_sliding": args.circular_sliding,
               "parallel_decode_experts": args.parallel_decode_experts,
-              "q8_k_expert_hidden": args.q8_k_expert_hidden, "q8_k_linear_input": args.q8_k_linear_input,
+              "q8_k_expert_hidden": args.q8_k_expert_hidden, "q8_k_linear_input": ud or args.q8_k_linear_input,
+              "q8_k_q6_input": ud or args.q8_k_q6_input,
               "q8_0_expert_down": args.q8_0_expert_down}
     if args.append_tokens_file is not None:
         report.update(append_ids=forced, completed_append_tokens=0)
@@ -306,18 +323,20 @@ def main():
                        "circular_sliding": args.circular_sliding}
             if mixed:
                 options["q8_k_hidden"] = args.q8_k_expert_hidden
-                options["q8_k_linear"] = args.q8_k_linear_input
+                options["q8_k_linear"] = ud or args.q8_k_linear_input
                 options["q8_0_down"] = args.q8_0_expert_down
                 options["group_experts"] = args.group_experts
                 options["pair_expert_rows"] = args.pair_expert_rows
                 options["dispatch_expert_pairs"] = args.dispatch_expert_pairs
-                options["q8_k_q6_linear"] = args.q8_k_q6_input
+                options["q8_k_q6_linear"] = ud or args.q8_k_q6_input
                 options["tensor_types"] = {name: info.ggml_type for name, info in tensors.items()}
             if resident:
                 graph = resident_text_loop(config, chunk_tokens, capacity,
                                            parallel_decode_experts=args.parallel_decode_experts, **options)
             else:
                 graph = text_token_loop(config, len(ids), **options)
+            if ud:
+                graph["execution_exports"]["properties"]["weight_format"] = args.weight_format
             entries = weight_entries(graph)
             for item in entries:
                 tuple(gguf_copy_spans(tensors, base, item, config))
@@ -332,7 +351,7 @@ def main():
             }}
             begin = time.monotonic()
             layout, _, _, library, _ = compile_native_graph(
-                args.output, source, circuit, extra_exports=("ck_set_num_threads",))
+                args.output, source, circuit, extra_exports=("ck_set_num_threads",), target_isa=args.target_isa)
             library.ck_set_num_threads.argtypes = [ctypes.c_int]
             library.ck_set_num_threads.restype = None
             library.ck_set_num_threads(args.threads)

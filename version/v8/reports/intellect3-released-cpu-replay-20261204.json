@@ -1,0 +1,83 @@
+{
+  "checkpoint": "bartowski/PrimeIntellect_INTELLECT-3-GGUF",
+  "revision": "1827cd1b39b3f3ced9319c94079d71bad75ee8c3",
+  "variant": "Q3_K_XL",
+  "shard_sha256": [
+    "977fdf86573487fa9f4cfa935da44ec3eecfb220c56e767d5f221a332208f667",
+    "26ee18976908c575fe91a31c4dc3f8b65219d05e2572df33d6d9177967733328"
+  ],
+  "platform": {
+    "host": "Ryzen 9 9950X3D",
+    "threads": 8,
+    "physical_cpu_ids": [8, 9, 10, 11, 12, 13, 14, 15],
+    "cache_dtype": "FP32",
+    "sequential_submission": true,
+    "other_workloads_active": true
+  },
+  "cke": {
+    "revision": "10dc0339c",
+    "blocks": 46,
+    "storage": "original GGUF shards mapped into the generated arena; no expanded or duplicate weight arena",
+    "vocabulary": 151552,
+    "capacity": 12,
+    "build_identity": "cb47fb63db0563926738a87df1a28e1fe12b364e7f1531515134553d63a9bb0e",
+    "library_sha256": "699e3620b932446ced14c86e4fafdb0f71bd935ca9c7fa765a7464e010aef057",
+    "generated_source_sha256": "4efcaad3898e8452af1c98020997502140105bccd403f13d214e389765e9a544"
+  },
+  "oracle": {
+    "engine": "llama.cpp b12962",
+    "revision": "4c0ad42e6886b748ca8f5892f59312b65076de2e",
+    "probe_sha256": "70af86ef4f168d5c98c92215a79d1b2758f29c565c37c6eaac7b48debbcef28c",
+    "zen4_cpu_backend_sha256": "a4c28e02864333c051007c56b239e707cdb941b3395d8677079db37fabba9b33",
+    "effective_capacity": 256,
+    "flash_attention": false,
+    "repack": false
+  },
+  "cases": [
+    {
+      "prefix": "2+2=",
+      "forced_ids": [17, 10, 17, 28],
+      "cke_greedy_ids": [20, 198, 100230],
+      "oracle_greedy_ids": [20, 198, 100230],
+      "first_decoded_token_both": "5",
+      "known_answer": "4",
+      "answer_quality": "FAIL_BOTH",
+      "cke_rows_sha256": "2bf2c2b355406f4e7775ad3e467945889ea2af577b70886425856df6af91c859",
+      "oracle_rows_sha256": "9e6ff3887caf4bd2052b69bbff6b94196282e30a571f3d86a9612ce5e10ac3d3",
+      "rows": [
+        {"position": 3, "rmse": 0.21406660, "max_abs": 1.29945406, "cosine": 0.9977017210},
+        {"position": 4, "rmse": 0.23505233, "max_abs": 1.19504738, "cosine": 0.9972201684},
+        {"position": 5, "rmse": 0.09525545, "max_abs": 0.62721968, "cosine": 0.9994001886}
+      ]
+    },
+    {
+      "prefix": "The capital of France is",
+      "forced_ids": [785, 6722, 315, 9621, 374],
+      "cke_greedy_ids": [12089, 13],
+      "oracle_greedy_ids": [12089, 13],
+      "completion_both": " Paris.",
+      "known_answer": "Paris",
+      "answer_quality": "PASS_BOTH",
+      "cke_rows_sha256": "ac7830b8476bd53057990d86624b908a82d471f6c5e2671af875f8ae1e4dd666",
+      "oracle_rows_sha256": "6bd55dfe1fede117246dcc48133d6e376dd96f902fa0429158abd091e88e9d22",
+      "rows": [
+        {"position": 4, "rmse": 0.06475414, "max_abs": 0.36520702, "cosine": 0.9997492234},
+        {"position": 5, "rmse": 0.10583382, "max_abs": 0.65214133, "cosine": 0.9992651666}
+      ]
+    }
+  ],
+  "verdicts": {
+    "released_packed_execution": "PASS",
+    "bounded_greedy_agreement": "PASS_5_OF_5",
+    "strict_numerical_acceptance": "NOT_DECLARED",
+    "publisher_chat_serving_and_long_context": "NOT_TESTED",
+    "matched_performance": "NOT_TESTED"
+  },
+  "timing_note": "First cold CKE call took 49.54 s. The two warm CKE calls producing Paris and the period took 2.48 and 2.37 s. These are diagnostic samples on a shared host, not a matched baseline versus llama.cpp.",
+  "reproduction": {
+    "cke": "CK_NUM_THREADS=8 OPENBLAS_NUM_THREADS=1 taskset -c 8-15 python -m version.v8.scripts.intellect3_gguf_v8 SHARD1 SHARD2 --build-dir NEW_BUILD --direct-map --capacity 12 --token-id 17 --token-id 10 --token-id 17 --token-id 28 --greedy-steps 2 --logits-out cke.f32 > cke.jsonl",
+    "oracle": "CK_LLAMA_PINNED_CPU=PINNED_ZEN4_BACKEND taskset -c 8-15 PINNED_F32_KV_LLAMA_REPLAY --model SHARD1 --tokens 17,10,17,28 --threads 8 --ctx 12 --decode-mode sequential --flash-attn disabled --no-repack --greedy-steps 3 --logits-seq-out llama.f32 --logits-out llama-final.f32 > llama.json",
+    "compare": "python -m version.v8.scripts.compare_intellect3_replay_v8 --cke-trace cke.jsonl --cke-logits cke.f32 --oracle-trace llama.json --oracle-logits llama.f32",
+    "second_case": "Use the France forced IDs; request one additional CKE decode call and two oracle logit rows."
+  }
+}

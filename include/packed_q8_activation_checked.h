@@ -11,7 +11,7 @@
 #endif
 
 /* Input rows are finite. Emit little-endian Q8_0 blocks with nearest-even codes. */
-static inline int ck_pack_q8_activation_rne(const float *input, unsigned char *packed, size_t width)
+static inline int ck_pack_q8_activation_rne_scalar(const float *input, unsigned char *packed, size_t width)
 {
     for (size_t i = 0; i < width; i += QK8_0, packed += sizeof(block_q8_0)) {
         float peak = 0.0f;
@@ -32,6 +32,62 @@ static inline int ck_pack_q8_activation_rne(const float *input, unsigned char *p
         }
     }
     return 0;
+}
+
+#ifdef CK_Q8_X86_SIMD
+static inline __attribute__((target("avx2"))) __m128i
+ck_q8_pack_round8(__m256 input, __m256 inverse)
+{
+    const __m256 scaled = _mm256_mul_ps(input, inverse);
+    const __m256 clamped = _mm256_max_ps(_mm256_min_ps(scaled, _mm256_set1_ps(127.0f)),
+                                         _mm256_set1_ps(-127.0f));
+    /* Select nearest-even explicitly instead of using the host rounding mode. */
+    const __m256 rounded = _mm256_round_ps(clamped, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    const __m256i codes = _mm256_cvttps_epi32(rounded);
+    return _mm_packs_epi32(_mm256_castsi256_si128(codes), _mm256_extracti128_si256(codes, 1));
+}
+
+static __attribute__((target("avx2"))) int
+ck_pack_q8_activation_rne_avx2(const float *input, unsigned char *packed, size_t width)
+{
+    const __m256 abs_mask = _mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff));
+    for (size_t i = 0; i < width; i += QK8_0, packed += sizeof(block_q8_0)) {
+        const __m256 x0 = _mm256_loadu_ps(input + i);
+        const __m256 x1 = _mm256_loadu_ps(input + i + 8);
+        const __m256 x2 = _mm256_loadu_ps(input + i + 16);
+        const __m256 x3 = _mm256_loadu_ps(input + i + 24);
+        const __m256 zero = _mm256_setzero_ps();
+        const __m256 a0 = _mm256_max_ps(_mm256_and_ps(x0, abs_mask), zero);
+        const __m256 a1 = _mm256_max_ps(_mm256_and_ps(x1, abs_mask), zero);
+        const __m256 a2 = _mm256_max_ps(_mm256_and_ps(x2, abs_mask), zero);
+        const __m256 a3 = _mm256_max_ps(_mm256_and_ps(x3, abs_mask), zero);
+        const __m256 maximum = _mm256_max_ps(_mm256_max_ps(a0, a1), _mm256_max_ps(a2, a3));
+        __m128 peak4 = _mm_max_ps(_mm256_castps256_ps128(maximum), _mm256_extractf128_ps(maximum, 1));
+        peak4 = _mm_max_ps(peak4, _mm_movehl_ps(peak4, peak4));
+        const float peak = _mm_cvtss_f32(_mm_max_ss(peak4, _mm_movehdup_ps(peak4)));
+        /* Keep the scale and reciprocal arithmetic identical to the scalar path. */
+        const uint16_t scale = ck_fp32_to_fp16_soft(peak / 127.0f);
+        if ((scale & UINT16_C(0x7c00)) == UINT16_C(0x7c00)) return -1;
+        packed[0] = (unsigned char)scale;
+        packed[1] = (unsigned char)(scale >> 8);
+        const __m256 inverse = _mm256_set1_ps(scale ? 127.0f / peak : 0.0f);
+        const __m128i q0 = ck_q8_pack_round8(x0, inverse);
+        const __m128i q1 = ck_q8_pack_round8(x1, inverse);
+        const __m128i q2 = ck_q8_pack_round8(x2, inverse);
+        const __m128i q3 = ck_q8_pack_round8(x3, inverse);
+        _mm_storeu_si128((__m128i *)(packed + 2), _mm_packs_epi16(q0, q1));
+        _mm_storeu_si128((__m128i *)(packed + 18), _mm_packs_epi16(q2, q3));
+    }
+    return 0;
+}
+#endif
+
+static inline int ck_pack_q8_activation_rne(const float *input, unsigned char *packed, size_t width)
+{
+#ifdef CK_Q8_X86_SIMD
+    if (__builtin_cpu_supports("avx2")) return ck_pack_q8_activation_rne_avx2(input, packed, width);
+#endif
+    return ck_pack_q8_activation_rne_scalar(input, packed, width);
 }
 
 static inline float ck_q8_activation_dot_scalar(const unsigned char *weight, const unsigned char *input,

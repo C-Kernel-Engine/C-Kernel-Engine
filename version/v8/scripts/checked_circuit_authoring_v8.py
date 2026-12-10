@@ -43,6 +43,49 @@ def linear(name: str, source: str, output: str, input_width: int,
                        "linear_output_channels": output_width}}}
 
 
+def sigmoid_router_graph(name, rows, width, experts, top_k, scale, gate_weight, correction_bias):
+    """Declare single-group routing: correction bias affects selection, not mixing."""
+    shapes = {"hidden": [rows, width], "logits": [rows, experts],
+              "indices": [rows, top_k], "route_weights": [rows, top_k]}
+    gate = linear("logits", "external:hidden", "logits", width, experts, rows, "router")
+    gate.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+                weight_refs={"weight": gate_weight})
+    del gate["params"]["call_constants"]["linear_bias_elements"]
+    route = {
+        "id": "routes", "op": "sigmoid_topk_router_checked",
+        "kernel": "sigmoid_topk_router_weight_bias_checked_f32", "returns_status": True,
+        "graph_slots": {"inputs": {"logits": "logits"},
+                        "outputs": {"indices": "indices", "weights": "route_weights"}},
+        "weight_refs": {"bias": correction_bias},
+        "params": {"R": rows, "E": experts, "K": top_k, "route_scale": scale, "call_constants": {
+            "logits_elements": rows * experts, "bias_elements": experts, "indices_elements": rows * top_k,
+            "weights_elements": rows * top_k, "rows": rows, "experts": experts, "top_k": top_k,
+        }},
+    }
+    graph = {
+        "version": 3, "name": name, "family": "bounded_graph", "checked_native_entry": True,
+        "contract": {"runtime_invariants": {"inference_only": True}},
+        "activation_buffers": {key: {"shape": shape} for key, shape in shapes.items()},
+        "activation_bindings": {key: key for key in shapes},
+        "native_entry": {
+            "function": f"ck_{name}",
+            "params": [{"c_type": "uint8_t *", "name": "arena"},
+                       {"c_type": "size_t", "name": "arena_bytes"}],
+            "arena": {"pointer": "arena", "bytes": "arena_bytes"},
+        },
+        "sequence": ["block"],
+        "block_types": {"block": {
+            "sequence": ["header", "body", "footer"], "header": [], "footer": [],
+            "body": {"type": "dense", "ops": [gate, route]},
+        }},
+    }
+    config = dict(num_layers=1, embed_dim=width, num_heads=1, num_kv_heads=1, head_dim=width,
+                  intermediate_size=experts, context_length=rows, max_seq_len=rows,
+                  activation_buffer_dtypes={**dict.fromkeys(shapes, "fp32"), "indices": "i32"})
+    weights = {gate_weight: ([experts, width], "F32"), correction_bias: ([experts], "F32")}
+    return graph, config, weights
+
+
 
 def slice_bf16(name, source, total, offset, elements):
     provider = "slice_bf16_checked"

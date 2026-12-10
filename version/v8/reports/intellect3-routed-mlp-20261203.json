@@ -1,0 +1,71 @@
+{
+  "scope": "INTELLECT-3 GGUF block-1 routed and shared MLP on one synthetic hidden row using released weights",
+  "gguf_repo": "bartowski/PrimeIntellect_INTELLECT-3-GGUF",
+  "gguf_revision": "1827cd1b39b3f3ced9319c94079d71bad75ee8c3",
+  "gguf_variant": "Q3_K_XL",
+  "gguf_shard": 1,
+  "oracle": "GGML dequantization at llama.cpp 4c0ad42e6886b748ca8f5892f59312b65076de2e followed by FP64 arithmetic with explicit FP32 boundaries",
+  "hidden": "np.random.default_rng(821).normal(0.0, 0.4, (1, 4096)).astype(np.float32)",
+  "retained_slots_descending_id": [
+    93,
+    92,
+    87,
+    86,
+    74,
+    50,
+    46,
+    39
+  ],
+  "input_package": "For routed files, concatenate one span per retained slot in the order listed; start = base + expert_id * span. For shared files, use one span at base. Reuse gate.f32 and bias.f32 from the router report.",
+  "spans": {
+    "routed-gate.q3_k": {
+      "base": 2061744416,
+      "span": 2478080,
+      "sha256": "9c323b78b520c3f413e6ebd97d39c4346f92203356e635f3d8cb36208590d76e"
+    },
+    "routed-up.q3_k": {
+      "base": 2387163424,
+      "span": 2478080,
+      "sha256": "88d657d6d51c394272b2847fd384a0f508495a41e7be259a9417b57c9df5705e"
+    },
+    "routed-down.q5_1": {
+      "base": 1501968672,
+      "span": 4325376,
+      "sha256": "79dc421a05039bd945cbfaf923c2d830a39e475fc843089c461c8715e865bb15"
+    },
+    "shared-gate.q8_0": {
+      "base": 2381035808,
+      "span": 6127616,
+      "sha256": "ad2a9db3caa1998947c96ffac1eedd80ff6d40bd4fc153cf136b4cc7ed5c0318"
+    },
+    "shared-up.q8_0": {
+      "base": 2704357664,
+      "span": 6127616,
+      "sha256": "05267315eb35724e0e22f9f394b4c463c07f02cc53d794f70e3eb03455221d06"
+    },
+    "shared-down.q8_0": {
+      "base": 2055616800,
+      "span": 6127616,
+      "sha256": "fb4f8a56a849c1a3ec1486a9112351cf833b06b4b38f29bce54150edd13c3e9c"
+    }
+  },
+  "replay_command": "CK_NUM_THREADS=4 CK_INTELLECT3_MLP_SLICES=/path/to/slices CK_Q3_K_GGML_BASE=/path/to/libggml-base.so python -m pytest -q -s tests/test_v8_intellect3_routed_mlp.py",
+  "result": {
+    "selected_ids_in_score_order": [
+      74,
+      87,
+      39,
+      50,
+      93,
+      86,
+      92,
+      46
+    ],
+    "output_max_abs": 1.49011612e-8,
+    "missing_selected_slot_rejected_without_output_write": true
+  },
+  "caveats": [
+    "Generated router selects from all 128 logits; only the eight retained experts for the frozen hidden row are present in this checkpoint test.",
+    "No attention, KV cache, later layers, logits, generation or matched runtime timings were tested."
+  ]
+}

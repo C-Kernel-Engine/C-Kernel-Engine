@@ -1713,27 +1713,18 @@ class CKModel:
         """
         return self.format_chat_conversation([("user", user_message)], system_prompt=system_prompt)
 
-    def _resolve_contract_thinking_overrides(self, contract: dict) -> tuple[str, str]:
-        """Resolve contract-driven assistant/user prefix overrides for thinking mode."""
-        assistant_generation_prefix = str(contract.get("assistant_generation_prefix") or "")
-        last_user_prefix = str(contract.get("last_user_prefix") or "")
+    def _resolve_contract_thinking_overrides(self, contract: dict) -> tuple[str, str, str]:
+        """Resolve contract-driven prefixes for the active thinking mode."""
         thinking_mode = str(getattr(self, "thinking_mode", "auto") or "auto").strip().lower()
         default_mode = str(contract.get("thinking_mode_default") or "").strip().lower()
         resolved_mode = default_mode if thinking_mode in {"", "auto"} else thinking_mode
 
-        assistant_by_mode = contract.get("assistant_generation_prefix_by_thinking_mode")
-        if isinstance(assistant_by_mode, dict):
-            override = assistant_by_mode.get(resolved_mode)
-            if isinstance(override, str):
-                assistant_generation_prefix = override
+        def resolve(field: str) -> str:
+            by_mode = contract.get(f"{field}_by_thinking_mode")
+            override = by_mode.get(resolved_mode) if isinstance(by_mode, dict) else None
+            return override if isinstance(override, str) else str(contract.get(field) or "")
 
-        last_user_prefix_by_mode = contract.get("last_user_prefix_by_thinking_mode")
-        if isinstance(last_user_prefix_by_mode, dict):
-            override = last_user_prefix_by_mode.get(resolved_mode)
-            if isinstance(override, str):
-                last_user_prefix = override
-
-        return assistant_generation_prefix, last_user_prefix
+        return resolve("conversation_prefix"), resolve("assistant_generation_prefix"), resolve("last_user_prefix")
 
     def format_chat_conversation(
         self,
@@ -1765,7 +1756,6 @@ class CKModel:
 
         contract = normalize_chat_contract(self.chat_contract) or self._load_chat_contract() or {}
         role_labels = contract.get("role_labels") if isinstance(contract.get("role_labels"), dict) else {}
-        conversation_prefix = str(contract.get("conversation_prefix") or "")
         turn_prefix = str(contract.get("turn_prefix") or "")
         turn_suffix = str(contract.get("turn_suffix") or "")
         turn_prefix_by_role = (
@@ -1778,7 +1768,7 @@ class CKModel:
             if isinstance(contract.get("turn_suffix_by_role"), dict)
             else {}
         )
-        assistant_generation_prefix, last_user_prefix = self._resolve_contract_thinking_overrides(contract)
+        conversation_prefix, assistant_generation_prefix, last_user_prefix = self._resolve_contract_thinking_overrides(contract)
         system_prompt_mode = str(contract.get("system_prompt_mode") or "disabled").strip().lower()
         system_prompt_separator = str(contract.get("system_prompt_separator") or "\n\n")
         default_system_prompt = str(contract.get("default_system_prompt") or "")

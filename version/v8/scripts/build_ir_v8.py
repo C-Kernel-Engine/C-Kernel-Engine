@@ -577,6 +577,17 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
         dtype = str(value or "").lower()
         return {"f16": "fp16", "f32": "fp32"}.get(dtype, dtype)
 
+    def verify_summary_dtype(name, dtype, layer, slot):
+        layer_key = f"layer.{layer}"
+        weights = summary.get(layer_key)
+        if isinstance(weights, dict) and slot in weights:
+            declared = normalized_dtype(weights[slot])
+            if dtype != declared:
+                raise RuntimeError(
+                    f"Conflicting weight dtype for {name}: entry={dtype} "
+                    f"quant_summary.{layer_key}.{slot}={declared}"
+                )
+
     vision_weight_aliases = {
         "attn_qkv": "attn_qkv", "attn_out": "wo",
         "ffn_up": "w3", "ffn_down": "w2",
@@ -588,17 +599,8 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
             dtypes.setdefault(parts[2], set()).add(normalized_dtype(entry.get("dtype")))
         vision_match = re.fullmatch(r"v\.blk\.(\d+)\.(attn_qkv|attn_out|ffn_up|ffn_down)\.weight", name)
         if vision_match:
-            layer_key = f"layer.{vision_match.group(1)}"
-            weight_key = vision_weight_aliases[vision_match.group(2)]
-            layer_summary = summary.get(layer_key)
-            if isinstance(layer_summary, dict) and weight_key in layer_summary:
-                actual = normalized_dtype(entry.get("dtype"))
-                declared = normalized_dtype(layer_summary[weight_key])
-                if actual != declared:
-                    raise RuntimeError(
-                        f"Conflicting weight dtype for {name}: entry={actual} "
-                        f"quant_summary.{layer_key}.{weight_key}={declared}"
-                    )
+            verify_summary_dtype(name, normalized_dtype(entry.get("dtype")),
+                                 vision_match.group(1), vision_weight_aliases[vision_match.group(2)])
     for layer, weights in summary.items():
         if not isinstance(layer, str) or not re.fullmatch(r"layer\.\d+", layer) or not isinstance(weights, dict):
             continue
@@ -614,11 +616,17 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
         for key in predicates if key.startswith("layer_weight_dtypes.")
     }
     for slot in slots:
-        for pattern in WEIGHT_PATTERNS.get(slot, ()):
-            match = re.compile(re.escape(pattern).replace(r"\{L\}", r"[0-9]+")).fullmatch
+        patterns = dict.fromkeys([f"layer.{{L}}.{slot}", *WEIGHT_PATTERNS.get(slot, ())])
+        for pattern in patterns:
+            match_name = re.compile(re.escape(pattern).replace(r"\{L\}", r"([0-9]+)")).fullmatch
             for entry in manifest.get("entries", []):
-                if match(str(entry.get("name", ""))):
-                    dtypes.setdefault(slot, set()).add(normalized_dtype(entry.get("dtype")))
+                name = str(entry.get("name", ""))
+                match = match_name(name)
+                if match:
+                    dtype = normalized_dtype(entry.get("dtype"))
+                    if match.groups():
+                        verify_summary_dtype(name, dtype, match.group(1), slot)
+                    dtypes.setdefault(slot, set()).add(dtype)
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
         key: next(iter(values)) for key, values in dtypes.items()
@@ -675,7 +683,16 @@ def _resolve_manifest_execution_contracts(
 ) -> List[Dict[str, Any]]:
     circuit = manifest.get("template") if isinstance(manifest.get("template"), dict) else {}
     required = circuit.get("required_numerical_contracts")
+    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    if not isinstance(requirements, dict):
+        raise RuntimeError("HARD PROVIDER NUMERICAL FAULT: circuit requirements must be an object")
     if not isinstance(required, dict) or not required:
+        unbound = sorted(op for op, alternatives in requirements.items() if isinstance(alternatives, list))
+        if unbound:
+            raise RuntimeError(
+                f"HARD PROVIDER NUMERICAL FAULT: {mode} has no storage-selected contracts "
+                f"for {unbound}; declare required_numerical_contracts."
+            )
         return []
 
     resolver = _load_execution_contract_resolver()
@@ -686,6 +703,7 @@ def _resolve_manifest_execution_contracts(
     resolution_mode = str((manifest.get("config") or {}).get("numerical_contract_mode", "bringup"))
     plans: List[Dict[str, Any]] = []
     config = _manifest_contract_config(manifest)
+    failures = []
     for operation, operation_doc in required.items():
         selector = operation_doc.get("selector") if isinstance(operation_doc, dict) else None
         if not _contract_selector_matches(selector, config, str(operation)):
@@ -704,12 +722,14 @@ def _resolve_manifest_execution_contracts(
                 source_circuit_path=source_path if source_path and source_path.is_file() else None,
             )
         except resolver.ContractError as exc:
-            raise RuntimeError(
-                f"Numerical execution contract resolution failed for "
-                f"{circuit_name or '<embedded>'} {operation}.{mode}: {exc}"
-            ) from exc
+            failures.append(f"{operation}.{mode}: {exc}")
+            continue
         plans.append(plan)
-    requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
+    if failures:
+        raise RuntimeError(
+            f"Numerical execution contract resolution failed for {circuit_name or '<embedded>'} "
+            + "\n".join(failures)
+        )
     for op, alternatives in requirements.items():
         if isinstance(alternatives, list):
             matches = [plan for plan in plans if op in plan["template_ops"]]
@@ -5518,6 +5538,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "sinusoidal_constant_tables_checked": "sinusoidal_constant_tables_checked",
     "rope_pairwise_rows_checked": "rope_pairwise_rows_checked",
     "rope_split_rows_checked": "rope_split_rows_checked",
+    "rope_split_partial_position_checked": "rope_split_partial_position_checked",
     "audio_noise_counter_gaussian": "audio_noise_counter_gaussian",
     "audio_spectrum_cartesian_checked": "audio_spectrum_cartesian_checked",
     "audio_istft_complex_window_checked": "audio_istft_complex_window_checked",
@@ -5826,6 +5847,9 @@ TEMPLATE_TO_KERNEL_OP = {
     "routed_softcapped_experts_checked": "routed_softcapped_experts_checked",
     "routed_swiglu_experts_checked": "routed_swiglu_experts_checked",
     "linear_rows_q8_0_checked": "linear_rows_q8_0_checked",
+    "linear_rows_q3_k_checked": "linear_rows_q3_k_checked",
+    "linear_rows_q5_1_checked": "linear_rows_q5_1_checked",
+    "linear_rows_q5_k_checked": "linear_rows_q5_k_checked",
     "linear_rows_q4_k_checked": "linear_rows_q4_k_checked",
     "linear_rows_q4_k_q8_k_checked": "linear_rows_q4_k_q8_k_checked",
     "linear_rows_q6_k_q8_k_checked": "linear_rows_q6_k_q8_k_checked",
@@ -12496,7 +12520,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         for op in arranged_kernels:
             op["runtime_extent_contract"] = copy.deepcopy(normalized)
 
-    _validate_attention_projection_shapes(arranged_kernels, manifest)
+    _validate_attention_projection_shapes(arranged_kernels, manifest, mode)
     return arranged_kernels
 
 
@@ -12516,31 +12540,56 @@ def _attention_projection_shape(op: Dict, config: Dict) -> Tuple[int, int]:
     return params.get("_output_dim", width), int(config["embed_dim"])
 
 
-def _validate_attention_projection_shapes(ops: List[Dict], manifest: Dict) -> None:
-    """Compare bound logical tensor axes against the circuit before physical lowering."""
+def _validate_attention_projection_shapes(ops: List[Dict], manifest: Dict, mode: str = "decode") -> None:
+    """Verify bound logical axes or record precisely which evidence bring-up lacks."""
     config = manifest.get("config", {})
-    if not config.get("head_dim") or not config.get("embed_dim"):
-        return
-    shapes = {entry["name"]: entry.get("shape") for entry in manifest.get("entries", []) if "name" in entry}
+    production = config.get("numerical_contract_mode") == "production"
+    entries = {entry["name"]: entry for entry in manifest.get("entries", []) if "name" in entry}
     for op in ops:
         ports = _ATTENTION_PROJECTION_PORTS.get(op["op"])
         if not ports:
             continue
-        rows, cols = _attention_projection_shape(op, config)
+        op.pop("incomplete_projection_evidence", None)
+        missing_dims = [key for key in ("head_dim", "embed_dim") if not config.get(key)]
+        rows, cols = (None, config.get("embed_dim")) if missing_dims else _attention_projection_shape(op, config)
+        weights = op.get("weights", {})
         for port, expected in zip(ports, ([rows, cols], [rows])):
-            ref = op.get("weights", {}).get(port)
+            if port == ports[1] and port not in weights:
+                continue  # This projection declares no bias.
+            ref = weights.get(port)
             name = ref.get("name") if isinstance(ref, dict) else ref
-            shape = shapes.get(name)
-            if shape and shape != expected:
-                raise BuildDiagnosticError(
-                    f"HARD ATTENTION GEOMETRY FAULT: layer={op.get('layer')} op={op['op']} "
-                    f"tensor={name} shape={shape} expected={expected} from circuit head geometry",
-                    code="CKE-V8-ATTENTION-GEOMETRY", stage="weight_binding",
-                    summary="Projection tensor axes disagree with the layer geometry",
-                    location={"layer": op.get("layer"), "operation": op["op"], "tensor": name, "port": port},
-                    expected={"shape": expected}, observed={"shape": shape},
-                    remediation="Check the source tensor mapping, logical axis order and per-layer head geometry.",
-                )
+            entry = entries.get(name, {})
+            shape = entry.get("shape")
+            wrong_shape = bool(shape) and (
+                not isinstance(shape, list) or len(shape) != len(expected)
+                or any(type(actual) is not int or actual <= 0 or (axis is not None and actual != axis)
+                       for axis, actual in zip(expected, shape))
+            )
+            if not name:
+                reason = "missing weight binding"
+            elif name not in entries:
+                reason = "bound tensor absent from manifest"
+            elif not shape:
+                reason = "missing logical tensor shape"
+            elif wrong_shape:
+                reason = "logical tensor axes disagree"
+            elif missing_dims:
+                reason = "missing circuit dimensions: " + ", ".join(missing_dims)
+            else:
+                continue
+            error = BuildDiagnosticError(
+                f"HARD ATTENTION GEOMETRY FAULT: layer={op.get('layer')} op={op['op']} "
+                f"tensor={name} shape={shape} expected={expected} phase={mode} port={port}: {reason}",
+                code="CKE-V8-ATTENTION-GEOMETRY", stage="weight_binding",
+                summary=reason,
+                location={"layer": op.get("layer"), "operation": op["op"], "phase": mode,
+                          "tensor": name, "source_tensor": entry.get("source_name") or name, "port": port},
+                expected={"shape": expected}, observed={"shape": shape},
+                remediation="Check the source tensor mapping, logical axis order and per-layer head geometry.",
+            )
+            if production or wrong_shape:
+                raise error
+            op.setdefault("incomplete_projection_evidence", []).append(error.diagnostic)
 
 
 def _check_ir1_completeness(manifest: Dict, ir1_ops: List[Dict]) -> None:
@@ -13058,6 +13107,26 @@ def insert_bias_add_ops(
             bias_op["params"]["_output_dim"] = out_dim
         out.append(bias_op)
         inserted += 1
+
+    # Each tagged bias_add must immediately follow the projection that relinquished
+    # its bias binding. This also rejects a second add without confusing tied
+    # tensors legitimately consumed by another layer.
+    for index, add in enumerate(out):
+        target = add.get("bias_for")
+        if add.get("op") != "bias_add" or target not in _ATTENTION_PROJECTION_PORTS:
+            continue
+        projection = out[index - 1] if index else {}
+        bias_port = _ATTENTION_PROJECTION_PORTS[target][1]
+        if (projection.get("op") != target or projection.get("layer") != add.get("layer")
+                or bias_port in projection.get("weights", {}) or not add.get("weights", {}).get(bias_port)):
+            raise BuildDiagnosticError(
+                f"HARD ATTENTION BIAS FAULT: layer={add.get('layer')} phase={mode} op={target} port={bias_port}",
+                code="CKE-V8-ATTENTION-BIAS-OWNER", stage="bias_lowering",
+                summary="Explicit attention projection bias has no unique adjacent owner",
+                location={"layer": add.get("layer"), "operation": target, "phase": mode, "port": bias_port,
+                          "tensor": add.get("weights", {}).get(bias_port)},
+                remediation="Bind the bias once to the projection or its explicit bias_add.",
+            )
 
     if inserted:
         print(f"  Inserted {inserted} bias_add ops (mode={mode})")
@@ -16794,7 +16863,7 @@ def generate_ir_lower_2(
                     lowered_op["activations"][input_name] = {
                         "buffer": buf_name,
                         "activation_offset": activation_offset,
-                        "dtype": input_info.get("dtype", "fp32"),
+                        "dtype": buf["dtype"] if buf_name == "kv_cache" else input_info.get("dtype", "fp32"),
                         "ptr_expr": f"activations + {activation_offset}",
                     }
 
@@ -17534,10 +17603,29 @@ def generate_ir_lower_2(
     # to dataflow names, causing operations to read/write wrong buffers.
     # ==========================================================================
     validate_weight_kernel_dtypes(lowered_ir)
+    validate_sparse_attention_cache_dtypes(lowered_ir, registry)
     if mode == "decode":
         validate_buffer_assignments(lowered_ir)
 
     return lowered_ir
+
+
+def validate_sparse_attention_cache_dtypes(lowered_ir: Dict, registry: Dict) -> None:
+    kernels = {entry["id"]: entry for entry in registry.get("kernels", [])}
+    for op in lowered_ir.get("operations", []):
+        if op.get("op") != "qsa_attention":
+            continue
+        kernel = kernels[op["kernel"]]
+        input_ports = {port["name"]: port["dtype"] for port in kernel.get("inputs", [])}
+        for port in ("key_cache", "value_cache"):
+            declared = input_ports.get(port)
+            info = op.get("activations", {}).get(port, {})
+            actual = info.get("dtype")
+            if info.get("buffer") != "kv_cache" or not declared or actual != declared:
+                raise RuntimeError(
+                    f"HARD KV STORAGE FAULT: layer {op.get('layer')} {kernel['id']} "
+                    f"{port} requires {declared} kv_cache, got {actual} {info.get('buffer')}"
+                )
 
 
 def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
@@ -17561,7 +17649,10 @@ def validate_weight_kernel_dtypes(lowered_ir: Dict) -> None:
         per_weight_contract = kernel_weight_contract.get(kernel_id, {})
         for weight_name, weight_info in op.get("weights", {}).items():
             weight_dtype = str(weight_info.get("dtype", "")).lower()
-            expected_weight_dtype = str(per_weight_contract.get(weight_name, kernel_weight_dtype)).lower()
+            provider_port = WEIGHT_TO_KERNEL_INPUT.get(weight_name, weight_name)
+            expected_weight_dtype = per_weight_contract.get(
+                weight_name, per_weight_contract.get(provider_port, kernel_weight_dtype)
+            )
             if weight_dtype.startswith(("q", "iq", "nvfp", "mxfp")) and expected_weight_dtype in {"fp32", "f32", "fp16", "f16", "bf16"}:
                 raise RuntimeError(
                     "HARD FAULT: Weight/kernel dtype mismatch: "
