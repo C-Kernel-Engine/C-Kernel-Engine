@@ -227,6 +227,27 @@ void qwen4_ple_gate_conv_inject_llama_fp16(
     int kernel_size,
     int dilation,
     float eps);
+void qwen4_ple_gate_conv_inject_llama_bf16(
+    const float *hyper_input,
+    const float *key_projected,
+    const float *value_projected,
+    const float *norm_key_weight,
+    const float *norm_query_weight,
+    const float *norm_conv_weight,
+    const uint16_t *conv_weight,
+    float *hyper_output,
+    float *key_norm_scratch,
+    float *query_norm_scratch,
+    float *gated_scratch,
+    float *conv_norm_scratch,
+    const float *conv_state_in,
+    float *conv_state_out,
+    int rows,
+    int streams,
+    int hidden_dim,
+    int kernel_size,
+    int dilation,
+    float eps);
 void qwen4_qsa_index_select_bf16(
     const float *projected_qk, const float *index_key_cache_in,
     const float *q_norm_weight, const float *k_norm_weight,
@@ -599,6 +620,7 @@ void gemm_nt_q4_k(const float *A,
                   int M, int N, int K);
 
 void dequant_q4_k_row(const void *src, float *dst, size_t n_elements);
+void dequant_q5_k_row(const void *src, float *dst, size_t n_elements);
 
 void gemv_q6_k(float *y,
                const void *W,
@@ -3993,6 +4015,8 @@ size_t moe_swiglu_expert_q4k_q8_0_workspace_bytes(int hidden_dim,
                                                    int intermediate_dim);
 size_t moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(
     int hidden_dim, int intermediate_dim);
+size_t moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes(
+    int hidden_dim, int intermediate_dim);
 
 int moe_swiglu_expert_forward_q4k_q5k_workspace(
     const float *hidden,
@@ -4320,6 +4344,18 @@ int moe_swiglu_shared_forward_q4k_q5_0_gated_workspace(
     int intermediate_dim, void *workspace, size_t workspace_bytes);
 
 int moe_swiglu_shared_forward_q4k_q5_0_gated_parallel_workspace(
+    const float *hidden, const float *routed, const void *shared_gate,
+    const void *shared_up, const void *shared_down,
+    const float *shared_gate_input, float *output, int rows, int hidden_dim,
+    int intermediate_dim, void *workspace, size_t workspace_bytes);
+
+int moe_swiglu_shared_forward_q4k_q6k_gated_workspace(
+    const float *hidden, const float *routed, const void *shared_gate,
+    const void *shared_up, const void *shared_down,
+    const float *shared_gate_input, float *output, int rows, int hidden_dim,
+    int intermediate_dim, void *workspace, size_t workspace_bytes);
+
+int moe_swiglu_shared_forward_q4k_q4k_gated_workspace(
     const float *hidden, const float *routed, const void *shared_gate,
     const void *shared_up, const void *shared_down,
     const float *shared_gate_input, float *output, int rows, int hidden_dim,

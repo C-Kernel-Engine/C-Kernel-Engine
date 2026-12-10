@@ -1,6 +1,8 @@
 /* RWKV-7 T=1 FP32 decode reference. See include/ckernel_rwkv7_decode.h. */
 #include "ckernel_rwkv7_decode.h"
 
+#include "bf16_utils.h"
+
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -155,6 +157,129 @@ static inline float ck_rwkv7_sigmoid(float x) {
     return 1.0f / (1.0f + expf(-x));
 }
 
+/* Stage-1 (rank rows) primitives for the three LoRA chains. Rows are the only
+ * split axis: each row owns one tmp entry and reduces x over the full dim in
+ * the serial order, so any partition of [0, rank) is bitwise identical to the
+ * full-range call. Out-of-range rows are clamped; callers validate pointers. */
+void ck_rwkv7_lora_w_rank_rows(const float *xw,
+                               const float *w1,
+                               float *tmp,
+                               int dim,
+                               int rank_w,
+                               int rank_begin,
+                               int rank_end) {
+    if (!xw || !w1 || !tmp || dim <= 0 || rank_w <= 0) return;
+    if (rank_begin < 0) rank_begin = 0;
+    if (rank_end > rank_w) rank_end = rank_w;
+    for (int r = rank_begin; r < rank_end; ++r) {
+        float acc = 0.0f;
+        for (int i = 0; i < dim; ++i) {
+            acc += xw[i] * w1[(size_t)i * (size_t)rank_w + (size_t)r];
+        }
+        tmp[r] = tanhf(acc);
+    }
+}
+
+void ck_rwkv7_lora_a_rank_rows(const float *xa,
+                               const float *a1,
+                               float *tmp,
+                               int dim,
+                               int rank_a,
+                               int rank_begin,
+                               int rank_end) {
+    if (!xa || !a1 || !tmp || dim <= 0 || rank_a <= 0) return;
+    if (rank_begin < 0) rank_begin = 0;
+    if (rank_end > rank_a) rank_end = rank_a;
+    for (int r = rank_begin; r < rank_end; ++r) {
+        float acc = 0.0f;
+        for (int i = 0; i < dim; ++i) {
+            acc += xa[i] * a1[(size_t)i * (size_t)rank_a + (size_t)r];
+        }
+        tmp[r] = acc;
+    }
+}
+
+void ck_rwkv7_lora_g_rank_rows(const float *xg,
+                               const float *g1,
+                               float *tmp,
+                               int dim,
+                               int rank_g,
+                               int rank_begin,
+                               int rank_end) {
+    if (!xg || !g1 || !tmp || dim <= 0 || rank_g <= 0) return;
+    if (rank_begin < 0) rank_begin = 0;
+    if (rank_end > rank_g) rank_end = rank_g;
+    for (int r = rank_begin; r < rank_end; ++r) {
+        float acc = 0.0f;
+        for (int i = 0; i < dim; ++i) {
+            acc += xg[i] * g1[(size_t)i * (size_t)rank_g + (size_t)r];
+        }
+        tmp[r] = ck_rwkv7_sigmoid(acc);
+    }
+}
+
+/* Stage-2 (dim rows) primitives. Each output row reduces over the complete
+ * tmp, again in the serial order, so splitting dim across workers preserves
+ * every output bit. */
+void ck_rwkv7_lora_w_dim_rows(const float *tmp,
+                              const float *w2,
+                              const float *w0,
+                              float *w_log,
+                              int dim,
+                              int rank_w,
+                              int row_begin,
+                              int row_end) {
+    if (!tmp || !w2 || !w0 || !w_log || dim <= 0 || rank_w <= 0) return;
+    if (row_begin < 0) row_begin = 0;
+    if (row_end > dim) row_end = dim;
+    for (int i = row_begin; i < row_end; ++i) {
+        float acc = w0[i];
+        for (int r = 0; r < rank_w; ++r) {
+            acc += tmp[r] * w2[(size_t)r * (size_t)dim + (size_t)i];
+        }
+        w_log[i] = -0.6065306597126334f * ck_rwkv7_sigmoid(acc);
+    }
+}
+
+void ck_rwkv7_lora_a_dim_rows(const float *tmp,
+                              const float *a2,
+                              const float *a0,
+                              float *a_out,
+                              int dim,
+                              int rank_a,
+                              int row_begin,
+                              int row_end) {
+    if (!tmp || !a2 || !a0 || !a_out || dim <= 0 || rank_a <= 0) return;
+    if (row_begin < 0) row_begin = 0;
+    if (row_end > dim) row_end = dim;
+    for (int i = row_begin; i < row_end; ++i) {
+        float acc = a0[i];
+        for (int r = 0; r < rank_a; ++r) {
+            acc += tmp[r] * a2[(size_t)r * (size_t)dim + (size_t)i];
+        }
+        a_out[i] = ck_rwkv7_sigmoid(acc);
+    }
+}
+
+void ck_rwkv7_lora_g_dim_rows(const float *tmp,
+                              const float *g2,
+                              float *g_out,
+                              int dim,
+                              int rank_g,
+                              int row_begin,
+                              int row_end) {
+    if (!tmp || !g2 || !g_out || dim <= 0 || rank_g <= 0) return;
+    if (row_begin < 0) row_begin = 0;
+    if (row_end > dim) row_end = dim;
+    for (int i = row_begin; i < row_end; ++i) {
+        float acc = 0.0f;
+        for (int r = 0; r < rank_g; ++r) {
+            acc += tmp[r] * g2[(size_t)r * (size_t)dim + (size_t)i];
+        }
+        g_out[i] = acc;
+    }
+}
+
 int ck_rwkv7_lora_gates(const float *xw,
                             const float *xa,
                             const float *xg,
@@ -179,61 +304,71 @@ int ck_rwkv7_lora_gates(const float *xw,
         rank_g > 512) {
         return -1;
     }
+    float tmp_w[512];
+    float tmp_a[512];
+    float tmp_g[512];
     /* w: tanh between factors, sigmoid after (+w0), scaled by -e^-0.5. */
-    {
-        float tmp[512];
-        for (int r = 0; r < rank_w; ++r) {
-            float acc = 0.0f;
-            for (int i = 0; i < dim; ++i) {
-                acc += xw[i] * w1[(size_t)i * (size_t)rank_w + (size_t)r];
-            }
-            tmp[r] = tanhf(acc);
-        }
-        for (int i = 0; i < dim; ++i) {
-            float acc = w0[i];
-            for (int r = 0; r < rank_w; ++r) {
-                acc += tmp[r] * w2[(size_t)r * (size_t)dim + (size_t)i];
-            }
-            w_log[i] = -0.6065306597126334f * ck_rwkv7_sigmoid(acc);
-        }
-    }
+    ck_rwkv7_lora_w_rank_rows(xw, w1, tmp_w, dim, rank_w, 0, rank_w);
+    ck_rwkv7_lora_w_dim_rows(tmp_w, w2, w0, w_log, dim, rank_w, 0, dim);
     /* a: no activation between, sigmoid after (+a0). */
-    {
-        float tmp[512];
-        for (int r = 0; r < rank_a; ++r) {
-            float acc = 0.0f;
-            for (int i = 0; i < dim; ++i) {
-                acc += xa[i] * a1[(size_t)i * (size_t)rank_a + (size_t)r];
-            }
-            tmp[r] = acc;
-        }
-        for (int i = 0; i < dim; ++i) {
-            float acc = a0[i];
-            for (int r = 0; r < rank_a; ++r) {
-                acc += tmp[r] * a2[(size_t)r * (size_t)dim + (size_t)i];
-            }
-            a_out[i] = ck_rwkv7_sigmoid(acc);
-        }
-    }
+    ck_rwkv7_lora_a_rank_rows(xa, a1, tmp_a, dim, rank_a, 0, rank_a);
+    ck_rwkv7_lora_a_dim_rows(tmp_a, a2, a0, a_out, dim, rank_a, 0, dim);
     /* g: sigmoid between factors, nothing after, no bias. */
-    {
-        float tmp[512];
-        for (int r = 0; r < rank_g; ++r) {
-            float acc = 0.0f;
-            for (int i = 0; i < dim; ++i) {
-                acc += xg[i] * g1[(size_t)i * (size_t)rank_g + (size_t)r];
-            }
-            tmp[r] = ck_rwkv7_sigmoid(acc);
-        }
-        for (int i = 0; i < dim; ++i) {
-            float acc = 0.0f;
-            for (int r = 0; r < rank_g; ++r) {
-                acc += tmp[r] * g2[(size_t)r * (size_t)dim + (size_t)i];
-            }
-            g_out[i] = acc;
-        }
-    }
+    ck_rwkv7_lora_g_rank_rows(xg, g1, tmp_g, dim, rank_g, 0, rank_g);
+    ck_rwkv7_lora_g_dim_rows(tmp_g, g2, g_out, dim, rank_g, 0, dim);
     return 0;
+}
+
+/* Row-range primitives for the value-gate LoRA chain. Both stages keep the
+ * serial reduction order per output, so a caller may partition the rank or
+ * dim rows and still produce bitwise-identical results. */
+void ck_rwkv7_vgate_rank_rows(const float *xv,
+                              const float *v1,
+                              float *tmp,
+                              int dim,
+                              int rank_v,
+                              int rank_begin,
+                              int rank_end) {
+    if (!xv || !v1 || !tmp || dim <= 0 || rank_v <= 0) return;
+    if (rank_begin < 0) rank_begin = 0;
+    if (rank_end > rank_v) rank_end = rank_v;
+    for (int r = rank_begin; r < rank_end; ++r) {
+        float acc = 0.0f;
+        for (int i = 0; i < dim; ++i) {
+            acc += xv[i] * v1[(size_t)i * (size_t)rank_v + (size_t)r];
+        }
+        tmp[r] = acc;
+    }
+}
+
+void ck_rwkv7_vgate_dim_rows(const float *tmp,
+                             const float *v2,
+                             const float *v0,
+                             const float *v_in,
+                             const float *v_first,
+                             float *v_out,
+                             float *v_first_out,
+                             float *v_gate,
+                             int dim,
+                             int rank_v,
+                             int row_begin,
+                             int row_end) {
+    if (!tmp || !v2 || !v0 || !v_in || !v_first || !v_out ||
+        !v_first_out || dim <= 0 || rank_v <= 0) return;
+    if (row_begin < 0) row_begin = 0;
+    if (row_end > dim) row_end = dim;
+    for (int i = row_begin; i < row_end; ++i) {
+        float acc = v0[i];
+        for (int r = 0; r < rank_v; ++r) {
+            acc += tmp[r] * v2[(size_t)r * (size_t)dim + (size_t)i];
+        }
+        const float gate = ck_rwkv7_sigmoid(acc);
+        if (v_gate) {
+            v_gate[i] = gate;
+        }
+        v_out[i] = v_in[i] + (v_first[i] - v_in[i]) * gate;
+        v_first_out[i] = v_first[i];
+    }
 }
 
 int ck_rwkv7_vgate_vmix(const float *v_in,
@@ -262,25 +397,9 @@ int ck_rwkv7_vgate_vmix(const float *v_in,
         return -1;
     }
     float tmp[512];
-    for (int r = 0; r < rank_v; ++r) {
-        float acc = 0.0f;
-        for (int i = 0; i < dim; ++i) {
-            acc += xv[i] * v1[(size_t)i * (size_t)rank_v + (size_t)r];
-        }
-        tmp[r] = acc;
-    }
-    for (int i = 0; i < dim; ++i) {
-        float acc = v0[i];
-        for (int r = 0; r < rank_v; ++r) {
-            acc += tmp[r] * v2[(size_t)r * (size_t)dim + (size_t)i];
-        }
-        const float gate = ck_rwkv7_sigmoid(acc);
-        if (v_gate) {
-            v_gate[i] = gate;
-        }
-        v_out[i] = v_in[i] + (v_first[i] - v_in[i]) * gate;
-        v_first_out[i] = v_first[i];
-    }
+    ck_rwkv7_vgate_rank_rows(xv, v1, tmp, dim, rank_v, 0, rank_v);
+    ck_rwkv7_vgate_dim_rows(tmp, v2, v0, v_in, v_first, v_out, v_first_out,
+                            v_gate, dim, rank_v, 0, dim);
     return 0;
 }
 
@@ -429,6 +548,56 @@ size_t ck_rwkv7_channelmix_scratch_elems(int dim, int hidden_dim) {
     return (size_t)dim + (size_t)hidden_dim;
 }
 
+/* Shared argument/alias proof for the FP32- and BF16-weight channelmix
+ * providers. `weight_elem` is the stored byte width of one weight element, so
+ * the alias proof covers exactly the bytes each provider reads. Returns 1 when
+ * the binding is accepted, 0 when the serial provider must return -1. */
+static int channelmix_binding_ok(const float *x,
+                                 const float *shift_in,
+                                 const float *mu,
+                                 const void *Wk,
+                                 const void *Wv,
+                                 float *shift_out,
+                                 float *out,
+                                 int dim,
+                                 int hidden_dim,
+                                 float *scratch,
+                                 size_t scratch_elems,
+                                 size_t weight_elem) {
+    if (!x || !shift_in || !mu || !Wk || !Wv || !shift_out || !out || dim <= 0 ||
+        hidden_dim <= 0 || hidden_dim > 8192 || weight_elem == 0) {
+        return 0;
+    }
+    if (!scratch || scratch_elems < (size_t)dim + (size_t)hidden_dim ||
+        scratch == (const float *)x || scratch == (const float *)shift_in ||
+        scratch == (const float *)mu || scratch == (const void *)Wk ||
+        scratch == (const void *)Wv || scratch == (const float *)shift_out ||
+        scratch == (const float *)out) {
+        return 0;
+    }
+    if ((size_t)dim > SIZE_MAX / sizeof(float)) return 0;
+    const size_t bytes = (size_t)dim * sizeof(float);
+    const size_t elems = (size_t)dim * (size_t)hidden_dim;
+    if (dim != 0 && elems / (size_t)dim != (size_t)hidden_dim) return 0;
+    if (elems > SIZE_MAX / weight_elem) return 0;
+    const size_t weight_bytes = elems * weight_elem;
+    const size_t scratch_bytes = ((size_t)dim + (size_t)hidden_dim) * sizeof(float);
+    if (overlaps(shift_out, bytes, out, bytes)) return 0;
+    const void *inputs[] = {x, shift_in, mu, Wk, Wv};
+    const size_t sizes[] = {bytes, bytes, bytes, weight_bytes, weight_bytes};
+    for (int j = 0; j < 5; ++j) {
+        if (overlaps(scratch, scratch_bytes, inputs[j], sizes[j])) return 0;
+        if (!(j == 0 && shift_out == x) &&
+            !(j == 1 && shift_out == shift_in) &&
+            overlaps(shift_out, bytes, inputs[j], sizes[j])) return 0;
+        if (!(j == 0 && out == x) &&
+            overlaps(out, bytes, inputs[j], sizes[j])) return 0;
+    }
+    if (overlaps(scratch, scratch_bytes, out, bytes) ||
+        overlaps(scratch, scratch_bytes, shift_out, bytes)) return 0;
+    return 1;
+}
+
 void ck_rwkv7_channelmix_hidden_rows(const float *xk,
                                      const float *Wk,
                                      float *hidden,
@@ -444,6 +613,29 @@ void ck_rwkv7_channelmix_hidden_rows(const float *xk,
         float acc = 0.0f;
         for (int i = 0; i < dim; ++i) {
             acc += row[i] * xk[i];
+        }
+        const float rel = acc > 0.0f ? acc : 0.0f;
+        hidden[j] = rel * rel;
+    }
+}
+
+void ck_rwkv7_channelmix_hidden_rows_bf16(const float *xk,
+                                          const uint16_t *Wk,
+                                          float *hidden,
+                                          int dim,
+                                          int hidden_dim,
+                                          int row_begin,
+                                          int row_end) {
+    if (!xk || !Wk || !hidden || dim <= 0 || hidden_dim <= 0) return;
+    if (row_begin < 0) row_begin = 0;
+    if (row_end > hidden_dim) row_end = hidden_dim;
+    for (int j = row_begin; j < row_end; ++j) {
+        const uint16_t *row = Wk + (size_t)j * (size_t)dim;
+        float acc = 0.0f;
+        for (int i = 0; i < dim; ++i) {
+            /* BF16 -> FP32 is exact; the multiply and serial reduction below
+             * are the same operations as the FP32 provider. */
+            acc += bf16_to_float(row[i]) * xk[i];
         }
         const float rel = acc > 0.0f ? acc : 0.0f;
         hidden[j] = rel * rel;
@@ -470,6 +662,73 @@ void ck_rwkv7_channelmix_out_rows(const float *hidden,
     }
 }
 
+void ck_rwkv7_channelmix_out_rows_bf16(const float *hidden,
+                                       const uint16_t *Wv,
+                                       float *out,
+                                       int dim,
+                                       int hidden_dim,
+                                       int row_begin,
+                                       int row_end) {
+    if (!hidden || !Wv || !out || dim <= 0 || hidden_dim <= 0) return;
+    if (row_begin < 0) row_begin = 0;
+    if (row_end > dim) row_end = dim;
+    for (int i = row_begin; i < row_end; ++i) {
+        const uint16_t *row = Wv + (size_t)i * (size_t)hidden_dim;
+        float acc = 0.0f;
+        for (int j = 0; j < hidden_dim; ++j) {
+            acc += bf16_to_float(row[j]) * hidden[j];
+        }
+        out[i] = acc;
+    }
+}
+
+static int channelmix_decode_common(const float *x,
+                                    const float *shift_in,
+                                    const float *mu,
+                                    const void *Wk,
+                                    const void *Wv,
+                                    float *shift_out,
+                                    float *out,
+                                    int dim,
+                                    int hidden_dim,
+                                    float *scratch,
+                                    size_t scratch_elems,
+                                    size_t weight_elem,
+                                    int weight_bf16) {
+    if (!channelmix_binding_ok(x, shift_in, mu, Wk, Wv, shift_out, out, dim,
+                               hidden_dim, scratch, scratch_elems,
+                               weight_elem)) {
+        return -1;
+    }
+    /* Hoisted token-shift mix; per-index read-before-write keeps
+     * shift_out == shift_in (the circuit's in-place carry) and
+     * shift_out == x aliasing safe. */
+    float *xk = scratch;
+    float *hidden = scratch + dim;
+    for (int i = 0; i < dim; ++i) {
+        xk[i] = x[i] + mu[i] * (shift_in[i] - x[i]);
+        shift_out[i] = x[i];
+    }
+    /* hidden[j] = relu(Wk[j,:] @ xk)^2, Wk [K,C] row-major. */
+    if (weight_bf16) {
+        ck_rwkv7_channelmix_hidden_rows_bf16(
+            xk, (const uint16_t *)Wk, hidden, dim, hidden_dim, 0, hidden_dim);
+    } else {
+        ck_rwkv7_channelmix_hidden_rows(
+            xk, (const float *)Wk, hidden, dim, hidden_dim, 0, hidden_dim);
+    }
+    /* out = Wv @ hidden, Wv [C,K] row-major; runs after the last xk read,
+     * so out == x aliasing is safe. */
+    if (weight_bf16) {
+        ck_rwkv7_channelmix_out_rows_bf16(
+            hidden, (const uint16_t *)Wv, out, dim, hidden_dim, 0, dim);
+    } else {
+        ck_rwkv7_channelmix_out_rows(
+            hidden, (const float *)Wv, out, dim, hidden_dim, 0, dim);
+    }
+    return 0;
+}
+
 int ck_rwkv7_channelmix_decode(const float *x,
                                const float *shift_in,
                                const float *mu,
@@ -481,50 +740,25 @@ int ck_rwkv7_channelmix_decode(const float *x,
                                int hidden_dim,
                                float *scratch,
                                size_t scratch_elems) {
-    if (!x || !shift_in || !mu || !Wk || !Wv || !shift_out || !out || dim <= 0 ||
-        hidden_dim <= 0 || hidden_dim > 8192) {
-        return -1;
-    }
-    if (!scratch ||
-        scratch_elems < (size_t)dim + (size_t)hidden_dim ||
-        scratch == (const float *)x || scratch == (const float *)shift_in ||
-        scratch == (const float *)mu || scratch == (const float *)Wk ||
-        scratch == (const float *)Wv || scratch == (const float *)shift_out ||
-        scratch == (const float *)out) {
-        return -1;
-    }
-    const size_t bytes = (size_t)dim * sizeof(float);
-    if ((size_t)hidden_dim > SIZE_MAX / bytes) return -1;
-    const size_t weight_bytes = bytes * (size_t)hidden_dim;
-    const size_t scratch_bytes = ((size_t)dim + (size_t)hidden_dim) * sizeof(float);
-    if (overlaps(shift_out, bytes, out, bytes)) return -1;
-    const float *inputs[] = {x, shift_in, mu, Wk, Wv};
-    const size_t sizes[] = {bytes, bytes, bytes, weight_bytes, weight_bytes};
-    for (int j = 0; j < 5; ++j) {
-        if (overlaps(scratch, scratch_bytes, inputs[j], sizes[j])) return -1;
-        if (!(j == 0 && shift_out == x) &&
-            !(j == 1 && shift_out == shift_in) &&
-            overlaps(shift_out, bytes, inputs[j], sizes[j])) return -1;
-        if (!(j == 0 && out == x) &&
-            overlaps(out, bytes, inputs[j], sizes[j])) return -1;
-    }
-    if (overlaps(scratch, scratch_bytes, out, bytes) ||
-        overlaps(scratch, scratch_bytes, shift_out, bytes)) return -1;
-    /* Hoisted token-shift mix; per-index read-before-write keeps
-     * shift_out == shift_in (the circuit's in-place carry) and
-     * shift_out == x aliasing safe. */
-    float *xk = scratch;
-    float *hidden = scratch + dim;
-    for (int i = 0; i < dim; ++i) {
-        xk[i] = x[i] + mu[i] * (shift_in[i] - x[i]);
-        shift_out[i] = x[i];
-    }
-    /* hidden[j] = relu(Wk[j,:] @ xk)^2, Wk [K,C] row-major. */
-    ck_rwkv7_channelmix_hidden_rows(xk, Wk, hidden, dim, hidden_dim, 0, hidden_dim);
-    /* out = Wv @ hidden, Wv [C,K] row-major; runs after the last xk read,
-     * so out == x aliasing is safe. */
-    ck_rwkv7_channelmix_out_rows(hidden, Wv, out, dim, hidden_dim, 0, dim);
-    return 0;
+    return channelmix_decode_common(x, shift_in, mu, Wk, Wv, shift_out, out,
+                                    dim, hidden_dim, scratch, scratch_elems,
+                                    sizeof(float), 0);
+}
+
+int ck_rwkv7_channelmix_decode_bf16(const float *x,
+                                    const float *shift_in,
+                                    const float *mu,
+                                    const uint16_t *Wk,
+                                    const uint16_t *Wv,
+                                    float *shift_out,
+                                    float *out,
+                                    int dim,
+                                    int hidden_dim,
+                                    float *scratch,
+                                    size_t scratch_elems) {
+    return channelmix_decode_common(x, shift_in, mu, Wk, Wv, shift_out, out,
+                                    dim, hidden_dim, scratch, scratch_elems,
+                                    sizeof(uint16_t), 1);
 }
 
 size_t ck_rwkv7_time_mix_scratch_elems(int dim) {

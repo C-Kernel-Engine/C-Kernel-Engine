@@ -87,7 +87,9 @@
     "function": "linear_rows_q8_0_checked_q8_activation",
     "c_declaration": "int linear_rows_q8_0_checked_q8_activation(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels, unsigned char *activation, size_t activation_bytes);",
     "sources": [
-      "src/kernels/linear_rows_q8_0_checked.c"
+      "src/kernels/linear_rows_q8_0_checked.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "modes": {

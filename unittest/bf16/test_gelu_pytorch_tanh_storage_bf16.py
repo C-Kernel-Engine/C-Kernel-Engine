@@ -20,6 +20,7 @@ def main() -> int:
     cases = [
         ("all_finite_bf16", exhaustive),
         ("vision_mlp_width", rng.standard_normal((3, 4304), dtype=np.float32) * 3.0),
+        ("tiled_odd_length", np.resize(exhaustive, 262147)),
     ]
     for name, values in cases:
         source = torch.from_numpy(values).to(torch.bfloat16).float().numpy()
@@ -38,7 +39,7 @@ def main() -> int:
                 f"input={source[i]!r} actual={actual[i]!r} expected={expected[i]!r}"
             )
         print(f"{name}: {actual.size}/{actual.size} byte-exact")
-    print("BF16 PyTorch-tanh GELU storage parity: 2/2 exact")
+    print(f"BF16 PyTorch-tanh GELU storage parity: {len(cases)}/{len(cases)} exact")
     return 0
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
   "operation_interface":"qsa.sparse_attention.bf16.v1",
   "variant":"sparse_masked_pytorch_cpu_flash_bf16_cache",
   "modes":{"inference":true,"training":false,"backward":false},
+  "runtime_dependencies":["mkl_gemm_bf16bf16f32","sleef_expf16_u10"],
   "quant":{"activation":"bf16_rounded_fp32_view","kv_cache":"bf16","score":"fp32","probability":"bf16","output":"bf16","reduction":"pytorch_cpu_flash_512"},
   "inputs":[
     {"name":"query","dtype":"fp32","shape":["R","H","D"],"layout":"token_head_dim_contiguous","access":"read","storage_class":"activation","consumption":"required"},

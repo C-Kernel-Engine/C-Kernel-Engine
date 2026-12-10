@@ -758,6 +758,17 @@
       "position_transform": null,
       "description": "RWKV-7 diagram-normative k*(1+(k_a-1)*a) elementwise; intentionally differs from modeling_rwkv7.py:501. Observed."
     },
+    "rwkv7_channelmix_decode_bf16": {
+      "operator_family": "rwkv7_channelmix_decode",
+      "status": "observed",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
+      "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp32", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "RWKV-7 squared-ReLU feedforward decode with BF16-stored Wk/Wv. BF16->FP32 widening is exact, weights are multiplied and reduced in FP32 in the same order as rwkv7_channelmix_decode_fp32, so the two providers are bitwise identical when the FP32 storage is an exact BF16 upcast. Observed by tests/test_v8_rwkv7_channelmix_bf16.py."
+    },
     "rwkv7_channelmix_decode_fp32": {
       "operator_family": "rwkv7_channelmix_decode",
       "status": "observed",
@@ -4464,8 +4475,8 @@
         "merge_order": "none"
       },
       "threading": {
-        "work_partition": "serial",
-        "split_strategy": "serial",
+        "work_partition": "output_tiles",
+        "split_strategy": "independent_outputs",
         "deterministic": true,
         "thread_count_changes_arithmetic_order": false
       },
@@ -5334,6 +5345,23 @@
       "threading": {"work_partition":"independent_rows","split_strategy":"independent_outputs","deterministic":true,"thread_count_changes_arithmetic_order":false},
       "position_transform": null,
       "description": "Observed llama.cpp Qwen4-Exp PLE path with FP32 activation boundaries, grouped llama RMSNorm, FP64 SUM_ROWS folding, FP16 depthwise-convolution weights, and nested FP32 residual additions. Promotion requires complete PLE X-Ray parity."
+    },
+    "ple_gate_conv_inject_llama_fp32_activation_bf16_conv": {
+      "operator_family": "ple_gate_conv_inject",
+      "status": "observed",
+      "storage": {"input":"fp32","weight":"bf16","output":"fp32"},
+      "compute": {
+        "input": "fp32",
+        "weight": "bf16",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "grouped_llama_rmsnorm_then_materialized_fp32_mul_fp64_sum_rows_then_signed_sqrt_sigmoid_then_grouped_llama_rmsnorm_then_bf16_operand_rounding_fp32_depthwise_conv_then_silu_then_nested_residual_add"
+      },
+      "rounding": {"mode":"rne","points":["square_product","reduction_finalize","reciprocal_sqrt","normalization_scale","weight_scale","activation_intermediate_load","weighted_product","reduction_update","vector_exponential","output_store"]},
+      "reduction": {"kind":"composite","order":"stage_ordered","partial_accumulator":"fp64","merge_order":"implementation_defined"},
+      "threading": {"work_partition":"independent_rows","split_strategy":"independent_outputs","deterministic":true,"thread_count_changes_arithmetic_order":false},
+      "position_transform": null,
+      "description": "GGUF PLE with FP32 outer boundaries, BF16 depthwise-convolution weights and inputs, and FP32 convolution accumulation."
     },
     "bf16_weight_bf16_input_pytorch_onednn_3_12_brgemm_bf16_output": {
       "status": "validated",

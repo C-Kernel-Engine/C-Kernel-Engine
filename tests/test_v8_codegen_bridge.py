@@ -502,6 +502,7 @@ class V8CodegenBridgeTests(unittest.TestCase):
             helper,
         )
         self.assertNotIn("dst_row[i] += src[i]", helper)
+        self.assertIn("g_multimodal_prefill_span_count", helper)
 
     def test_qwen3vl_bf16_amx_projection_is_prefill_only(self) -> None:
         manifest = _make_qwen3vl_decoder_manifest()

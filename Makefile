@@ -1431,7 +1431,7 @@ test-audio-v8-contracts:
 	$(MAKE) --no-print-directory test-whisper-pytorch-e2e-auto
 
 .PHONY: test-server-schema
-test-server-schema:
+test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests
 
 .PHONY: test-v8-serve-localhost-e2e
@@ -1839,6 +1839,7 @@ test-v8-qwen38-flash-contracts: $(BUILD_DIR)/libckernel_engine.so
 		unittest/test_qwen4_exp_ple_bf16.py \
 		unittest/test_qwen4_exp_ple_quantized.py \
 		unittest/test_qwen4_exp_qsa_bf16.py \
+		unittest/test_moe_swiglu_q4k_k_gated.py \
 		unittest/test_moe_swiglu_q4k_q5_0.py \
 		unittest/test_moe_swiglu_q4k_q8_0.py \
 		unittest/test_moe_q4k_expert_reuse.py \
@@ -4595,7 +4596,7 @@ test-rwkv-world-tokenizer: $(LIB_TOKENIZER)
 test-v8-rwkv7-lowering:
 	@$(PYTHON) -c "import torch, safetensors"
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_safetensors_to_bump.py -k "rwkv7 or declared_layer_scope"
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_context_capacity_override.py tests/test_v8_rwkv7_channelmix_parallel.py tests/test_v8_rwkv7_context_memory_invariance.py tests/test_v8_rwkv7_context_resolution.py tests/test_v8_rwkv7_generated_rope_allocation.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_context_capacity_override.py tests/test_v8_rwkv7_channelmix_parallel.py tests/test_v8_rwkv7_channelmix_bf16.py tests/test_v8_rwkv7_lora_parallel.py tests/test_v8_rwkv7_context_memory_invariance.py tests/test_v8_rwkv7_context_resolution.py tests/test_v8_rwkv7_generated_rope_allocation.py
 
 .PHONY: test-v8-host-ownership test-v8-reverse-native
 test-v8-host-ownership:
@@ -7045,7 +7046,7 @@ test-v8-kernel-allocations:
 .PHONY: v8-provider-integration v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 v8-provider-integration: v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 
-v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check
+v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check test-v8-serving-coverage-inventory
 
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
@@ -7065,6 +7066,7 @@ v8-provider-circuits:
 .PHONY: v8-regenerate-provider-inventories v8-regenerate-kernel-registry
 v8-regenerate-provider-inventories: v8-regenerate-kernel-registry
 	@$(PYTHON) version/v8/scripts/build_training_capability_ledger_v8.py
+	@$(PYTHON) version/v8/scripts/build_serving_coverage_inventory_v8.py
 
 v8-regenerate-kernel-registry:
 	@$(PYTHON) -c "import sys; sys.path.insert(0, 'version/v8/scripts'); import ck_run_v8; ck_run_v8.step_regenerate_kernel_registry(force=True)"
