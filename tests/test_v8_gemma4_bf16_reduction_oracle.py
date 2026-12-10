@@ -65,7 +65,8 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
             lib.ck_test_gemma4_bf16_dot.restype = ctypes.c_float
             for symbol in ("gemma4_per_layer_prepare_forward",
                            "gemma4_per_layer_prepare_bf16_forward",
-                           "gemma4_per_layer_prepare_q6_k_forward"):
+                           "gemma4_per_layer_prepare_q6_k_forward",
+                           "gemma4_per_layer_prepare_q8_0_forward"):
                 fn = getattr(lib, symbol)
                 fn.argtypes = [F32_PTR, F32_PTR, ctypes.POINTER(ctypes.c_int32),
                                ctypes.c_void_p, U16_PTR, F32_PTR,
@@ -101,7 +102,7 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
                                      int(expected.view(np.uint32)))
         self.assertGreater(distinct_reductions, 0)
 
-    def test_both_prepare_providers_with_nonzero_tokens_and_guards(self) -> None:
+    def test_prepare_providers_with_nonzero_tokens_and_guards(self) -> None:
         fixture = json.loads(FIXTURE.read_text())
         for case in fixture["cases"]:
             width = case["width"]
@@ -118,6 +119,9 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
             q5_token[:2] = np.asarray([0x3C00], dtype="<u2").view(np.uint8)
             q5_token[4] = 1  # first subblock scale
             q5_token[48] = 1  # first low-nibble value
+            q8_token = np.zeros((8, 34), dtype=np.uint8)
+            q8_token[0, :2] = np.asarray([0x3800], dtype="<u2").view(np.uint8)
+            q8_token[0, 2] = 1
             for isa, lib in self.libs.items():
                 dot = np.float32(lib.ck_test_gemma4_bf16_dot(
                     weights.ctypes.data_as(U16_PTR),
@@ -128,6 +132,7 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
                 for symbol, token, token_value in (
                     ("gemma4_per_layer_prepare_forward", q5_token, 1.0),
                     ("gemma4_per_layer_prepare_bf16_forward", bf16_token, 0.5),
+                    ("gemma4_per_layer_prepare_q8_0_forward", q8_token, 0.5),
                 ):
                     with self.subTest(width=width, isa=isa, provider=symbol):
                         guarded = np.full(258, np.float32(12345.0), dtype=np.float32)
@@ -171,6 +176,33 @@ class Gemma4Bf16ReductionOracleTests(unittest.TestCase):
                 )
                 expected = np.array([[24, 32], [8, 16]], dtype=np.float32) * np.float32(0.7071067811865475)
                 np.testing.assert_array_equal(out[:2], np.broadcast_to(expected[:, :, None], (2, 2, 256)))
+                np.testing.assert_array_equal(out[2:], -99.0)
+
+
+    def test_q8_0_prepare_uses_eight_blocks_per_token_layer(self) -> None:
+        # Distinct signed lanes and scales across blocks, layers, and tokens.
+        blocks = np.dtype([("scale", "<f2"), ("values", "i1", (32,))])
+        storage = np.zeros(1 + 2 * 2 * 8 * blocks.itemsize, dtype=np.uint8)
+        table = storage[1:].view(blocks).reshape(2, 2, 8)
+        table["scale"] = np.arange(1, 33).reshape(2, 2, 8) / 32
+        table["values"] = np.arange(-16, 16, dtype=np.int8)
+
+        tokens = np.array([1, 0, -1, 2], dtype=np.int32)
+        hidden = np.zeros((4, 8), dtype=np.float32)
+        projection = np.zeros((2, 256, 8), dtype=np.uint16)
+        gamma = np.ones(256, dtype=np.float32)
+        decoded = table["scale"].astype(np.float32)[..., None] * table["values"]
+        expected = decoded[[1, 0]].reshape(2, 2, 256) * np.float32(16 * 0.7071067811865475)
+        for isa, lib in self.libs.items():
+            with self.subTest(isa=isa):
+                out = np.full((4, 2, 256), -99, dtype=np.float32)
+                lib.gemma4_per_layer_prepare_q8_0_forward(
+                    out.ctypes.data_as(F32_PTR), hidden.ctypes.data_as(F32_PTR),
+                    tokens.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+                    table.ctypes.data_as(ctypes.c_void_p), projection.ctypes.data_as(U16_PTR),
+                    gamma.ctypes.data_as(F32_PTR), 4, 2, 8, 256, 2, ctypes.c_float(1e-6),
+                )
+                np.testing.assert_array_equal(out[:2], expected)
                 np.testing.assert_array_equal(out[2:], -99.0)
 
 

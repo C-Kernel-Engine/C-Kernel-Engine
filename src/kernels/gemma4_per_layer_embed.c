@@ -156,12 +156,34 @@ typedef struct {
     float eps;
 } ck_gemma4_prepare_args_t;
 
-static void ck_gemma4_prepare_packed_range(int begin, int end, void *opaque, int q6)
+static void ck_gemma4_dequant_q5_slice(const void *src, float *dst)
+{
+    ck_gemma4_block_q5_K block;
+    memcpy(&block, src, sizeof(block));
+    ck_gemma4_dequant_q5_k_block(&block, dst);
+}
+
+static void ck_gemma4_dequant_q6_slice(const void *src, float *dst)
+{
+    block_q6_K block;
+    memcpy(&block, src, sizeof(block));
+    dequant_q6_k_row(&block, dst, QK_K);
+}
+
+static void ck_gemma4_dequant_q8_slice(const void *src, float *dst)
+{
+    block_q8_0 blocks[QK_K / QK8_0];
+    memcpy(blocks, src, sizeof(blocks));
+    dequant_q8_0_row(blocks, dst, QK_K);
+}
+
+static void ck_gemma4_prepare_packed_range(
+    int begin, int end, void *opaque, size_t slice_bytes,
+    void (*dequant_slice)(const void *, float *))
 {
     const ck_gemma4_prepare_args_t *args =
         (const ck_gemma4_prepare_args_t *)opaque;
     const uint8_t *token_blocks = args->per_layer_token_emb;
-    const size_t block_bytes = q6 ? sizeof(block_q6_K) : sizeof(ck_gemma4_block_q5_K);
     const float token_scale = sqrtf((float)args->per_layer_dim);
     const float model_scale = 1.0f / sqrtf((float)args->embed_dim);
     const float mix_scale = 0.7071067811865475f;
@@ -181,15 +203,8 @@ static void ck_gemma4_prepare_packed_range(int begin, int end, void *opaque, int
             float *dst = args->per_layer_input +
                 ((size_t)t * (size_t)args->num_layers + (size_t)layer) *
                     (size_t)args->per_layer_dim;
-            const size_t block = (size_t)token * (size_t)args->num_layers + (size_t)layer;
-            const void *tok_block = token_blocks + block * block_bytes;
-            if (q6) {
-                block_q6_K aligned_block;
-                memcpy(&aligned_block, tok_block, sizeof(aligned_block));
-                dequant_q6_k_row(&aligned_block, token_vec, QK_K);
-            } else {
-                ck_gemma4_dequant_q5_k_block(tok_block, token_vec);
-            }
+            const size_t slice = (size_t)token * (size_t)args->num_layers + (size_t)layer;
+            dequant_slice(token_blocks + slice * slice_bytes, token_vec);
             for (int i = 0; i < args->per_layer_dim; ++i) {
                 token_vec[i] *= token_scale;
             }
@@ -215,12 +230,20 @@ static void ck_gemma4_prepare_packed_range(int begin, int end, void *opaque, int
 
 static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)
 {
-    ck_gemma4_prepare_packed_range(begin, end, opaque, 0);
+    ck_gemma4_prepare_packed_range(begin, end, opaque, sizeof(ck_gemma4_block_q5_K),
+                                   ck_gemma4_dequant_q5_slice);
 }
 
 static void ck_gemma4_prepare_q6_range(int begin, int end, void *opaque)
 {
-    ck_gemma4_prepare_packed_range(begin, end, opaque, 1);
+    ck_gemma4_prepare_packed_range(begin, end, opaque, sizeof(block_q6_K),
+                                   ck_gemma4_dequant_q6_slice);
+}
+
+static void ck_gemma4_prepare_q8_range(int begin, int end, void *opaque)
+{
+    ck_gemma4_prepare_packed_range(begin, end, opaque, sizeof(block_q8_0) * (QK_K / QK8_0),
+                                   ck_gemma4_dequant_q8_slice);
 }
 
 static void ck_gemma4_prepare_bf16_range(int begin, int end, void *opaque)
@@ -357,6 +380,25 @@ void gemma4_per_layer_prepare_q6_k_forward(float *per_layer_input,
                              per_layer_model_proj, per_layer_proj_norm, tokens,
                              num_layers, embed_dim, per_layer_dim, vocab_size, eps,
                              ck_gemma4_prepare_q6_range);
+}
+
+void gemma4_per_layer_prepare_q8_0_forward(float *per_layer_input,
+                                      const float *hidden,
+                                      const int32_t *token_ids,
+                                      const void *per_layer_token_emb,
+                                      const uint16_t *per_layer_model_proj,
+                                      const float *per_layer_proj_norm,
+                                      int tokens,
+                                      int num_layers,
+                                      int embed_dim,
+                                      int per_layer_dim,
+                                      int vocab_size,
+                                      float eps)
+{
+    ck_gemma4_prepare_packed(per_layer_input, hidden, token_ids, per_layer_token_emb,
+                             per_layer_model_proj, per_layer_proj_norm, tokens,
+                             num_layers, embed_dim, per_layer_dim, vocab_size, eps,
+                             ck_gemma4_prepare_q8_range);
 }
 
 void gemma4_per_layer_prepare_bf16_forward(float *per_layer_input,
