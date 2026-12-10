@@ -1,5 +1,10 @@
 var NAVTREEINDEX13 =
 {
+"ckernel__strict_8c.html#a3beca9025b1712557684aca5a554873c":[2,0,1,27,18],
+"ckernel__strict_8c.html#a3bf77bbe5d25ed7435e759b80410546f":[2,0,1,27,22],
+"ckernel__strict_8c.html#a533ce4c3d7c577fa4a1d7ca295506e1c":[2,0,1,27,14],
+"ckernel__strict_8c.html#a57353bdd2f2e1b84908cc5ff44b28ed8":[2,0,1,27,17],
+"ckernel__strict_8c.html#a6dbb8ec1125b21473b47d31ae92427c3":[2,0,1,27,21],
 "ckernel__strict_8c.html#a75c7765e632ce028248d865a2b7b82a5":[2,0,1,27,11],
 "ckernel__strict_8c.html#a7ff78bf68a9657c2d6858b64df79f7ae":[2,0,1,27,6],
 "ckernel__strict_8c.html#a8bcb6fa03c4861c8f45d59fa424d1146":[2,0,1,27,10],
@@ -128,10 +133,10 @@ var NAVTREEINDEX13 =
 "decision__tensor__ops_8c.html#af3887406a7f46806ebda4409b4cc4961":[2,0,1,1,54,15],
 "decision__tensor__ops_8c.html#affb329750038230c55de6f165fd2012f":[2,0,1,1,54,7],
 "decision__tensor__ops_8c_source.html":[2,0,1,1,54],
-"decoder__features__sequence_8c.html":[2,0,1,2,6],
-"decoder__features__sequence_8c.html#a86ed0ded046c522cd0b6403a07f576f9":[2,0,1,2,6,1],
-"decoder__features__sequence_8c.html#ad4503996c4fa9fb51331326d30f311a3":[2,0,1,2,6,0],
-"decoder__features__sequence_8c_source.html":[2,0,1,2,6],
+"decoder__features__sequence_8c.html":[2,0,1,2,7],
+"decoder__features__sequence_8c.html#a86ed0ded046c522cd0b6403a07f576f9":[2,0,1,2,7,1],
+"decoder__features__sequence_8c.html#ad4503996c4fa9fb51331326d30f311a3":[2,0,1,2,7,0],
+"decoder__features__sequence_8c_source.html":[2,0,1,2,7],
 "deepseek__kernels_8c.html":[2,0,1,1,55],
 "deepseek__kernels_8c.html#a055589c2ea54c496e37add9646657afc":[2,0,1,1,55,25],
 "deepseek__kernels_8c.html#a0682ad34fba6fad7f8d57eb75e7be390":[2,0,1,1,55,21],
@@ -244,10 +249,5 @@ var NAVTREEINDEX13 =
 "depth__residual__mix__checked_8c.html#a85e47ff5d5b66b07317ca15daf33c397":[2,0,1,1,58,2],
 "depth__residual__mix__checked_8c.html#abd5bfa891283b1bc99a31a53f638aea8":[2,0,1,1,58,1],
 "depth__residual__mix__checked_8c_source.html":[2,0,1,1,58],
-"dequant__kernels_8c.html":[2,0,1,1,59],
-"dequant__kernels_8c.html#a03dfd2a1c4ee71909e61cd5fd22ed259":[2,0,1,1,59,1],
-"dequant__kernels_8c.html#a22c4a007b8fe9fe8a1a9e4c3f4c3e04a":[2,0,1,1,59,6],
-"dequant__kernels_8c.html#a4b1482bd60f21521ba08b497c5289770":[2,0,1,1,59,7],
-"dequant__kernels_8c.html#a4c08befff31f14a89c7355377e4c4ad5":[2,0,1,1,59,13],
-"dequant__kernels_8c.html#a5e7b7e0eb1b324d4772192f2426653ad":[2,0,1,1,59,2]
+"dequant__kernels_8c.html":[2,0,1,1,59]
 };

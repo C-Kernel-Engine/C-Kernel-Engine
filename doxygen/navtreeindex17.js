@@ -1,5 +1,10 @@
 var NAVTREEINDEX17 =
 {
+"gemm__kernels__q8__0_8c.html#a22246bf3c94891a96dd53b8478747eb9":[2,0,1,1,103,5],
+"gemm__kernels__q8__0_8c.html#a3e0166eab910ca7f003602c29f428cb1":[2,0,1,1,103,10],
+"gemm__kernels__q8__0_8c.html#a454391a623a91879cf0a9b4e457e5cf7":[2,0,1,1,103,19],
+"gemm__kernels__q8__0_8c.html#a514b2b0a5fbb2074b724caa367c4403d":[2,0,1,1,103,2],
+"gemm__kernels__q8__0_8c.html#a5159297f36ea1f0911125aa2f7774884":[2,0,1,1,103,0],
 "gemm__kernels__q8__0_8c.html#a5b0dfb196cf30cb85db5c5a866142c03":[2,0,1,1,103,16],
 "gemm__kernels__q8__0_8c.html#a6319eb9192df15549a476f85f52cd806":[2,0,1,1,103,20],
 "gemm__kernels__q8__0_8c.html#a64b28ca8a25883986a0d22e39a574a32":[2,0,1,1,103,22],
@@ -244,10 +249,5 @@ var NAVTREEINDEX17 =
 "globals_vars.html":[2,1,2],
 "globals_vars.html":[2,1,2,0],
 "globals_vars_b.html":[2,1,2,1],
-"globals_vars_c.html":[2,1,2,2],
-"globals_vars_d.html":[2,1,2,3],
-"globals_vars_e.html":[2,1,2,4],
-"globals_vars_g.html":[2,1,2,5],
-"globals_vars_i.html":[2,1,2,6],
-"globals_vars_l.html":[2,1,2,7]
+"globals_vars_c.html":[2,1,2,2]
 };
