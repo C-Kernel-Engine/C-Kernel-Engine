@@ -61,6 +61,22 @@ def _child_cpu_seconds() -> float:
     return float(usage.ru_utime + usage.ru_stime)
 
 
+def _convert_visual_model_to_bf16(model: Any) -> None:
+    import torch
+
+    # Transformers renamed the vision RoPE module and added a reset copy of
+    # its frequencies. Preserve both before the model-wide cast rounds them.
+    rotary = getattr(model, "rotary_emb", None)
+    if rotary is None:
+        rotary = model.rotary_pos_emb
+    frequencies = {"inv_freq": rotary.inv_freq.detach().float().clone()}
+    if hasattr(rotary, "original_inv_freq"):
+        frequencies["original_inv_freq"] = rotary.original_inv_freq.detach().float().clone()
+    model.to(dtype=torch.bfloat16)
+    for name, value in frequencies.items():
+        rotary.register_buffer(name, value, persistent=False)
+
+
 def _load_visual_model(checkpoint: Path, attn_implementation: str, architecture: str):
     import torch
     from safetensors.torch import load_file
@@ -83,12 +99,7 @@ def _load_visual_model(checkpoint: Path, attn_implementation: str, architecture:
     if attn_implementation != "auto":
         vision_cfg._attn_implementation = attn_implementation
     model = model_type(vision_cfg)
-    inv_freq_fp32 = model.rotary_pos_emb.inv_freq.detach().clone().float()
-    model.to(dtype=torch.bfloat16)
-    # Hugging Face's full Qwen3-VL BF16 loader keeps the rotary frequency
-    # buffer in FP32. Converting this buffer to BF16 changes the vision
-    # prefix by enough to produce false CK-vs-PyTorch attribution failures.
-    model.rotary_pos_emb.register_buffer("inv_freq", inv_freq_fp32, persistent=False)
+    _convert_visual_model_to_bf16(model)
 
     index_path = checkpoint / "model.safetensors.index.json"
     if index_path.is_file():
