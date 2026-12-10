@@ -1271,6 +1271,95 @@
 
   <div class="ck-section">
     <h2>4. Cohere Transcribe: the audio stack</h2>
+    <h3>Cohere Transcribe 2 bring-up</h3>
+    <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">
+      <div style="min-width: 0;">
+        <strong>Status: Nano now passes one-library generated-C waveform-to-transcript E2E; broader promotion remains gated.</strong>
+        The new <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0">2B checkpoint</a> and
+        <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">450M Nano checkpoint</a>
+        use the new <code>cohere_asr_v2</code> architecture. They do not reuse the first-generation
+        <code>cohere-transcribe</code> circuit unchanged. The pinned intake accounts for 1,827 source tensors in
+        2B and 939 in Nano. Strict conversion and the retained 7.435-second waveform-to-transcript path now pass for
+        both released variants. The processor-owned FP32 Slaney bank is regenerated from the bundled
+        <code>processor_config.json</code>; it is bit-identical to the pinned Transformers bank and no oracle tensor is
+        required for inference. Nano reproduces all 35 generated tokens, the transcript, all 23 words, and their
+        10&nbsp;ms timestamps. The 2B token trajectory and transcript are also exact on this fixture. The decoder uses
+        session-owned BF16 self-attention KV state and prepares immutable cross-attention K/V once per segment.
+        Bounded sequential transcription passes the retained five-minute recording for Nano and 2B and the complete
+        42-minute recording for Nano, with complete sample coverage and monotonic word times. The generated Nano
+        artifact lowers 42 operations into one library: WAV frontend, subsampling, all 24 encoder blocks, final
+        RMSNorm and bridge, embedding, all four decoder blocks, and the tied output head. On the retained short WAV,
+        the free-running generated path matches all 41 prompt-plus-generated IDs through EOS.
+      </div>
+    </div>
+    <p style="color: var(--text-secondary);">
+      Multilingual evidence covers one public FLEURS fixture in each of 14 declared languages in both verbatim and
+      clean modes. Nano reproduces all 28 token trajectories, transcripts, and word sequences; 26/28 strict cases
+      pass because the two German timestamp trajectories differ by one 10&nbsp;ms frame. The 2B checkpoint passes
+      20/28 strict cases, with 24/28 token trajectories and 27/28 word sequences exact. X-Ray localizes its first
+      material Chinese divergence to encoder layer&nbsp;0 attention reduction after a bit-identical frontend and
+      subsampler. Nano's automatic-language prompt and trajectory are exact on the retained 7.4-second fixture.
+      These mismatches remain visible rather than being converted into a broader parity claim.
+    </p>
+    <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">
+      <div style="min-width: 0;">
+        <strong>Current boundary.</strong> The generated Nano model arithmetic now runs through one generated library;
+        a thin Python harness owns WAV bytes, caller scratch, greedy selection, tokenizer decoding, and evidence.
+        The decoder currently recomputes its bounded causal history instead of using the faster certified cache path.
+        Alignment heads remain on the native host-orchestrated path. The selected providers use caller-owned tensor
+        scratch, but oneDNN object creation may still allocate internally. Generated long-audio execution, cached
+        decode, repeated-call allocation instrumentation, concurrency, and a separate quality review remain promotion
+        gates. The existing native-kernel five-minute, 42-minute, multilingual, and timestamp evidence is not relabeled
+        as generated-C evidence.
+      </div>
+    </div>
+    <p style="color: var(--text-secondary);">
+      Transcribe 2 replaces relative-position LayerNorm/ReLU Conformer blocks with pre-RMSNorm Macaron blocks using
+      SwiGLU, RoPE, and per-head Q/K RMSNorm. Its decoder uses causal 8-query/4-KV-head self-attention and full-head
+      cross-attention. It also reads encoder block outputs before final RMSNorm through an 80&nbsp;ms CTC head and a
+      10&nbsp;ms masked boundary head. The old model remains a separate supported circuit.
+    </p>
+    <div class="ck-table-wrap">
+      <table class="ck-table">
+        <thead><tr><th>Gate</th><th>Work</th><th>Required evidence</th></tr></thead>
+        <tbody>
+          <tr><td>G0 Reference freeze</td><td>Pin both checkpoints, Transformers, processor, both tokenizers, prompts, fixtures, and BF16 settings.</td><td>Immutable revisions and SHA-256 identities.</td></tr>
+          <tr><td>G1 Inventory</td><td>Validate every tensor name, dtype, shape, offset, and ownership; reject partial or ambiguous conversion.</td><td>Exact 1,827/939 accounting plus negative cases.</td></tr>
+          <tr><td>G2 Kernel audit</td><td>Check dtype, layout, reduction order, cast boundaries, dimensions, ISA, threading, scratch, and reachable allocation for every provider.</td><td>Provider matrix, numerical micro-oracles, workspace and repeated-call allocation tests.</td></tr>
+          <tr><td>G3 Circuits</td><td>Declare frontend, FastConformer encoder, GQA/cross-attention decoder, and alignment heads independently.</td><td>Validated circuit contracts with dynamic extents and owned state.</td></tr>
+          <tr><td>G4 Stitching</td><td>Connect masks and frames, retained encoder layers, bridge, self/cross caches, tied head, and both timestamp paths.</td><td>Generated-call and buffer-plan checks for prefill and decode.</td></tr>
+          <tr><td>G5 Conversion</td><td>Convert official safetensors to BUMP plus tokenizer and processor sidecars with full source-span provenance.</td><td>Complete manifests; generated C compiles and links.</td></tr>
+          <tr><td>G6 Small compositions</td><td>Test frontend, subsampling, one encoder block, decoder prefill/decode, cross-attention, CTC, and boundary head.</td><td>PyTorch comparisons, invalid-workspace cases, and allocation instrumentation.</td></tr>
+          <tr><td>G7 Nano X-Ray</td><td>Compare every semantic edge through block 0, retained timestamp layers, decoder block 0, logits, and alignment heads.</td><td>First-divergence report with pinned tensor identities.</td></tr>
+          <tr><td>G8 Nano E2E</td><td>Run forced-history logits, free-running tokens, silence, language, clean/verbatim, and both timestamp resolutions.</td><td>Actual CKE output with loaded runtime and artifact hashes.</td></tr>
+          <tr><td>G9 2B E2E</td><td>Repeat X-Ray and deterministic short-audio trajectories on the acceptance checkpoint.</td><td>Two matching runs with declared exactness or tolerances.</td></tr>
+          <tr><td>G10 Capability matrix</td><td>Exercise all 14 languages, automatic language, both transcript modes, padding, silence, and forced alignment.</td><td>Pass, fail, unsupported, resource-skip, and not-tested states kept distinct.</td></tr>
+          <tr><td>G11 Production</td><td>Match 35-second quiet-point chunking, then certify five-minute and 42-minute audio, reset, concurrency, memory, and speed.</td><td>Complete source coverage, monotonic word times, quality and performance reports.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="color: var(--text-secondary);">
+      The machine-readable
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/contracts/cohere_asr_v2_bringup_plan.json">bring-up plan</a>
+      defines the dataflow edges and PR boundaries. The
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/contracts/cohere_asr_v2_inventory.json">intake inventory</a>
+      records exact revisions, header hashes, dimensions, and claims that remain blocked. The
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/contracts/cohere_asr_v2_provider_audit.json">provider audit</a>
+      separates verified reuse, model-oracle work, new contracts, and host orchestration; it also records the no-heap
+      production-compute policy and the current cross-attention/full-attention blockers. Retained machine-readable
+      evidence includes the
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_nano_generated_waveform_e2e_20261210.json">one-library generated Nano E2E report</a>, the
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_nano_librispeech_waveform_e2e_20261210.json">waveform E2E report</a>
+      for Nano, the
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_2b_librispeech_waveform_e2e_20261210.json">2B waveform E2E report</a>, the
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_nano_frontend_xray_20261210.json">frontend X-Ray report</a>.
+      Multilingual and long-audio evidence is retained as machine-readable JSON beside those reports; private
+      long-audio transcripts remain local while public aggregates retain hashes, coverage, timing, and status.
+      The generic <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/scripts/compare_audio_transcription_quality_v8.py"><code>compare_audio_transcription_quality_v8.py</code></a>
+      consumes passing Cohere, Parakeet, Whisper, or TTS-transcription reports and publishes side-by-side WER and
+      real-time-factor evidence without turning that later quality review into a bring-up gate.
+    </p>
+    <h3>First-generation Cohere Transcribe</h3>
     <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">
       <div class="alert-icon">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71 3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>

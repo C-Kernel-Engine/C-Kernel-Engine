@@ -165,6 +165,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "packed_q3_k_dot.h", "packed__q3__k__dot_8h.html", "packed__q3__k__dot_8h" ],
     [ "packed_text_io_checked.c", "packed__text__io__checked_8c.html", "packed__text__io__checked_8c" ],
     [ "projection_bf16_train.c", "projection__bf16__train_8c.html", "projection__bf16__train_8c" ],
+    [ "pytorch_avx_mathfun_f32.h", "pytorch__avx__mathfun__f32_8h.html", null ],
     [ "qk_norm_kernels.c", "qk__norm__kernels_8c.html", "qk__norm__kernels_8c" ],
     [ "quantize_row_q8_k_avx.c", "quantize__row__q8__k__avx_8c.html", "quantize__row__q8__k__avx_8c" ],
     [ "quantize_row_q8_k_avx2.c", "quantize__row__q8__k__avx2_8c.html", "quantize__row__q8__k__avx2_8c" ],

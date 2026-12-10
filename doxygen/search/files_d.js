@@ -12,5 +12,6 @@ var searchData=
   ['packed_5ftext_5fio_5fchecked_2ec_9',['packed_text_io_checked.c',['../packed__text__io__checked_8c.html',1,'']]],
   ['parallel_5forchestration_2ec_10',['parallel_orchestration.c',['../parallel__orchestration_8c.html',1,'']]],
   ['prefill_5ffused_5fgemm_2ec_11',['prefill_fused_gemm.c',['../prefill__fused__gemm_8c.html',1,'']]],
-  ['projection_5fbf16_5ftrain_2ec_12',['projection_bf16_train.c',['../projection__bf16__train_8c.html',1,'']]]
+  ['projection_5fbf16_5ftrain_2ec_12',['projection_bf16_train.c',['../projection__bf16__train_8c.html',1,'']]],
+  ['pytorch_5favx_5fmathfun_5ff32_2eh_13',['pytorch_avx_mathfun_f32.h',['../pytorch__avx__mathfun__f32_8h.html',1,'']]]
 ];

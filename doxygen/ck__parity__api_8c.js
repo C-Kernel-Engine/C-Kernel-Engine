@@ -46,6 +46,8 @@ var ck__parity__api_8c =
     [ "dequant_q4_k_row", "ck__parity__api_8c.html#af2d02981687e405f123c38e442a53030", null ],
     [ "dequant_q6_k_row", "ck__parity__api_8c.html#addb481c891fc0db58976bf3d363235a6", null ],
     [ "gated_deltanet_autoregressive_forward", "ck__parity__api_8c.html#ab058f3491df124f04213732b3ae76fce", null ],
+    [ "gemm_nt_f32_llama_production", "ck__parity__api_8c.html#ae808c1ad88909d53227862259add3b52", null ],
+    [ "gemm_nt_f32_llama_production_parallel_dispatch", "ck__parity__api_8c.html#a94582962081db2a5e46147c5aef2fca3", null ],
     [ "gemm_nt_q4_k_q8_k", "ck__parity__api_8c.html#a64fc7f7c8582355c66edf044b9858964", null ],
     [ "gemm_nt_q5_0_q8_0", "ck__parity__api_8c.html#ab58c945a0911101ac318f093dfce1770", null ],
     [ "gemm_nt_q6_k_q8_k", "ck__parity__api_8c.html#ac912d4edc9cd1c7de9f1697ae510fbff", null ],
