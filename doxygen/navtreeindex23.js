@@ -1,5 +1,10 @@
 var NAVTREEINDEX23 =
 {
+"strided__unary__checked_8c.html#a780f45bf490ab2bf8793dcf71e7c904a":[2,0,1,1,203,0],
+"strided__unary__checked_8c.html#ab48429adec8e00c200e6545217fa4496":[2,0,1,1,203,7],
+"strided__unary__checked_8c.html#ace8266af93c1b83cc605aee00ae5817b":[2,0,1,1,203,6],
+"strided__unary__checked_8c.html#ae28d9910c29b32636702362ac82bc947":[2,0,1,1,203,5],
+"strided__unary__checked_8c_source.html":[2,0,1,1,203],
 "structAffinityInfo.html":[1,0,0],
 "structAffinityInfo.html#a335a14b8b3b93f722ef8e2b6455122f5":[1,0,0,3],
 "structAffinityInfo.html#a905e3d4bab481748227b9b65665a82fa":[1,0,0,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX23 =
 "structCKLayerBackwardParams.html#ace4e73b166d2b71dba81099ff55f9c5f":[1,0,61,42],
 "structCKLayerBackwardParams.html#ad4813897637ed9497986bed56ee92642":[1,0,61,36],
 "structCKLayerBackwardParams.html#ad6bb7e7d63201723843d2eeba8139147":[1,0,61,31],
-"structCKLayerBackwardParams.html#ad725b9991eca276996a97b04f5a7095f":[1,0,61,5],
-"structCKLayerBackwardParams.html#ada3ee32dfad069f78687e2632f024837":[1,0,61,62],
-"structCKLayerBackwardParams.html#add2ab7c4a1a702cabb893466e5d7803f":[1,0,61,1],
-"structCKLayerBackwardParams.html#ae589cf1fe9b8972084f31ac77c0bb5f1":[1,0,61,2],
-"structCKLayerBackwardParams.html#aef7a8891a18f2c6a7457375d0c0ed870":[1,0,61,64],
-"structCKLayerBackwardParams.html#af26bc4e2d6770ac37e07395a26c38993":[1,0,61,58]
+"structCKLayerBackwardParams.html#ad725b9991eca276996a97b04f5a7095f":[1,0,61,5]
 };

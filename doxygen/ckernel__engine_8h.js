@@ -358,6 +358,7 @@ var ckernel__engine_8h =
     [ "gemma4_per_layer_embed_forward", "ckernel__engine_8h.html#a4eead89f0a06792f12d01d53959144c6", null ],
     [ "gemma4_per_layer_prepare_bf16_forward", "ckernel__engine_8h.html#a99f72efdd7f3e0a2d23047c6f9905a90", null ],
     [ "gemma4_per_layer_prepare_forward", "ckernel__engine_8h.html#a0020e0bc4bd80b2f2499bb960a5b4365", null ],
+    [ "gemma4_per_layer_prepare_q6_k_forward", "ckernel__engine_8h.html#a3915d5caeeb9b8fca7ba2081e552dc10", null ],
     [ "gemma4_v_norm_forward", "ckernel__engine_8h.html#abf3180347af2f640c551aa53af1878b8", null ],
     [ "gemma4_v_norm_forward_parallel_dispatch", "ckernel__engine_8h.html#a3ae983f9201dd75cbc470b05ec9945f8", null ],
     [ "gemma4_vision_projector_prep_forward", "ckernel__engine_8h.html#a95f0081ec402d0df10805093d32c8ae5", null ],

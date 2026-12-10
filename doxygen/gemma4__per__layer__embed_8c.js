@@ -9,8 +9,11 @@ var gemma4__per__layer__embed_8c =
     [ "ck_gemma4_embed_row_group", "gemma4__per__layer__embed_8c.html#a30422424fed31c45296604972fcf124e", null ],
     [ "ck_gemma4_gelu", "gemma4__per__layer__embed_8c.html#a8df789062851b1738820b4eeecd5fded", null ],
     [ "ck_gemma4_prepare_bf16_range", "gemma4__per__layer__embed_8c.html#aa2ceae6e66aad8127a5f680b2bf70fd1", null ],
+    [ "ck_gemma4_prepare_packed", "gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc", null ],
+    [ "ck_gemma4_prepare_packed_range", "gemma4__per__layer__embed_8c.html#a09aa65ab4dd0ead3ae188118ffeb88b0", null ],
     [ "ck_gemma4_prepare_parallel", "gemma4__per__layer__embed_8c.html#a3bd934b2994fd4fd15d2819330100b04", null ],
     [ "ck_gemma4_prepare_q5_range", "gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2", null ],
+    [ "ck_gemma4_prepare_q6_range", "gemma4__per__layer__embed_8c.html#ad4e4f022e87753acbe97d57c4e24fbe7", null ],
     [ "ck_gemma4_q5_k_value", "gemma4__per__layer__embed_8c.html#ae099e36bff3b434c5da1eb299ef80646", null ],
     [ "ck_gemma4_rmsnorm_tmp", "gemma4__per__layer__embed_8c.html#ae09646e3100c56024ea482a3125a6fc6", null ],
     [ "ck_gemma4_softcap_values", "gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860", null ],
@@ -21,5 +24,6 @@ var gemma4__per__layer__embed_8c =
     [ "gemma4_per_layer_embed_forward", "gemma4__per__layer__embed_8c.html#a4eead89f0a06792f12d01d53959144c6", null ],
     [ "gemma4_per_layer_prepare_bf16_forward", "gemma4__per__layer__embed_8c.html#a99f72efdd7f3e0a2d23047c6f9905a90", null ],
     [ "gemma4_per_layer_prepare_forward", "gemma4__per__layer__embed_8c.html#a0020e0bc4bd80b2f2499bb960a5b4365", null ],
+    [ "gemma4_per_layer_prepare_q6_k_forward", "gemma4__per__layer__embed_8c.html#a3915d5caeeb9b8fca7ba2081e552dc10", null ],
     [ "rmsnorm_forward_llama_production", "gemma4__per__layer__embed_8c.html#a21313e5d9f149097d8059085232aabe9", null ]
 ];

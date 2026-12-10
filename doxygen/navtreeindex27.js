@@ -1,5 +1,10 @@
 var NAVTREEINDEX27 =
 {
+"structRecommendation.html#ab10fd7bc5c1c6eee44e39a537f53cc51":[1,0,116,4],
+"structRecommendation.html#ac691a32118bd2279bf9536d183329119":[1,0,116,2],
+"structRecommendation.html#ad4009263d6f5d6e3feeab261f071beaf":[1,0,116,0],
+"structRecommendationList.html":[1,0,117],
+"structRecommendationList.html#a07a86874728786aa76e45da00a7f5af9":[1,0,117,0],
 "structRecommendationList.html#a63246ddf4369acfa638cf19f1de2cf3e":[1,0,117,1],
 "structSystemTopology.html":[1,0,118],
 "structSystemTopology.html#a5987f9ac86ee94f588a8fcfaf85d2cf7":[1,0,118,1],
@@ -244,10 +249,5 @@ var NAVTREEINDEX27 =
 "structck__diffusion__schedule__request.html#ac5b26b8c367a9c3868fc5ef07d33e133":[1,0,32,10],
 "structck__diffusion__schedule__request.html#aca31ec4dd4109902d1e632ad08fe0d44":[1,0,32,13],
 "structck__diffusion__schedule__request.html#adf272c50bd3c1a30cf8d26b9b8dff9b6":[1,0,32,2],
-"structck__diffusion__schedule__request.html#aec038d8d4db493a5f1d077e8a07b7f13":[1,0,32,8],
-"structck__diffusion__schedule__request.html#af4e7a34ffbc9412efdf8d8230f8b6bbd":[1,0,32,4],
-"structck__diffusion__schedule__request.html#afdf9eb9f4625229483812db2606ee621":[1,0,32,12],
-"structck__diffusion__seeded__request.html":[1,0,33],
-"structck__diffusion__seeded__request.html#a0014bab6a3b394d9b588deaab568519b":[1,0,33,15],
-"structck__diffusion__seeded__request.html#a0133fce170b2a94b3a83c68ef212f992":[1,0,33,12]
+"structck__diffusion__schedule__request.html#aec038d8d4db493a5f1d077e8a07b7f13":[1,0,32,8]
 };
