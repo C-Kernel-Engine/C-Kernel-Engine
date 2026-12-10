@@ -74,7 +74,280 @@
       }
     }
   },
+  "two_b_five_minute_alignment": {
+    "status": "pass",
+    "timestamp_checks": {
+      "all_chunks_aligned": true,
+      "monotonic": true
+    },
+    "baseline_exact": true,
+    "covered_samples": 4800000,
+    "peak_rss_kib": 7019144,
+    "timing": {
+      "init_seconds": 50.336450055241585,
+      "wall_seconds": 116.16117038624361,
+      "audio_seconds": 300
+    },
+    "chunks": 10,
+    "alignment_seconds": 10.32409162959084,
+    "runtime": {
+      "model_library": {
+        "bytes": 81688,
+        "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+      },
+      "engine_library": {
+        "bytes": 2402960,
+        "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 345562,
+        "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+      }
+    },
+    "threads": 8
+  },
+  "five_minute_harness_comparison": {
+    "status": "pass",
+    "error": null,
+    "candidates": [
+      {
+        "name": "CKE-Nano",
+        "quality": {
+          "word_error_rate": 0.07246376811594203,
+          "word_errors": 50,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 73.07944448199123,
+          "real_time_factor": 0.24359814827330412
+        }
+      },
+      {
+        "name": "CKE-2B",
+        "quality": {
+          "word_error_rate": 0.07246376811594203,
+          "word_errors": 50,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 72.78089759498835,
+          "real_time_factor": 0.2426029919832945
+        }
+      },
+      {
+        "name": "Official-Nano",
+        "quality": {
+          "word_error_rate": 0.07246376811594203,
+          "word_errors": 50,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 6.833578135818243,
+          "real_time_factor": 0.02277859378606081
+        }
+      },
+      {
+        "name": "Official-2B",
+        "quality": {
+          "word_error_rate": 0.07101449275362319,
+          "word_errors": 49,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 10.93776366347447,
+          "real_time_factor": 0.03645921221158157
+        }
+      },
+      {
+        "name": "Whisper-Base",
+        "quality": {
+          "word_error_rate": 0.05652173913043478,
+          "word_errors": 39,
+          "reference_words": 690,
+          "candidate_words": 703
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 47.67831948073581,
+          "real_time_factor": 0.1589277316024527
+        }
+      },
+      {
+        "name": "Parakeet",
+        "quality": {
+          "word_error_rate": 0.10434782608695652,
+          "word_errors": 72,
+          "reference_words": 690,
+          "candidate_words": 681
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 546.2459298470058,
+          "real_time_factor": 1.8208197661566858
+        }
+      }
+    ],
+    "parakeet_runtime": {
+      "cke": {
+        "commit": "d3a6a8e557a310f5b7cc6229e3a5a4bd4c3f98c7",
+        "dirty": false
+      },
+      "model": {
+        "id": "nvidia/parakeet-tdt-0.6b-v3",
+        "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"
+      },
+      "peak_rss_bytes": 1390436352,
+      "policy": {
+        "kind": "overlapping_full_attention_windows",
+        "window_seconds": 300,
+        "overlap_seconds": 30,
+        "state": "reset_each_window",
+        "ownership": "word_midpoint_at_overlap_midpoint",
+        "timestamp_offset": "source_window_start"
+      },
+      "checks": {
+        "all_windows_completed": true,
+        "source_coverage_exact": true,
+        "finite_outputs": true,
+        "monotonic_word_timestamps": true,
+        "nonempty_transcript": true
+      }
+    },
+    "timing_qualification": "Same WAV and human transcript. Cached Whisper and Parakeet runtimes use different scheduling and timing scopes; workloads overlapped. No controlled speed ranking."
+  },
+  "two_b_chinese_trajectory": {
+    "status": "pass",
+    "audio": {
+      "bytes": 320044,
+      "sha256": "094b126d2768b1e7fa3d4c60cdb7b80befec5a5db99db3778c4fb4941178d2b1"
+    },
+    "request": {
+      "decoder_capacity": 256,
+      "language": "zh",
+      "transcript_mode": "verbatim",
+      "last_logits": true
+    },
+    "timing": {
+      "init_seconds": 39.24772776989266,
+      "wall_seconds": 20.301581795793027,
+      "audio_seconds": 10
+    },
+    "covered_samples": 160000,
+    "reference_parity": {
+      "exact_chunks": 1,
+      "divergences": [],
+      "transcript_agreement": {
+        "word_error_rate": 0,
+        "word_errors": 0,
+        "reference_words": 3,
+        "candidate_words": 3
+      },
+      "source": "official_model_output",
+      "identity": {
+        "bytes": 46193,
+        "sha256": "f2709958708f898d56a566a355f25b17a8793e3e540a610705406c2f7388b1a4"
+      },
+      "allowed_word_edits": null
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 81688,
+        "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+      },
+      "engine_library": {
+        "bytes": 2402960,
+        "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 345562,
+        "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+      }
+    },
+    "threads": 4
+  },
   "cases": [
+    {
+      "case": "last-2b-forty-two-minute",
+      "status": "pass",
+      "error": null,
+      "audio": {
+        "bytes": 81344098,
+        "sha256": "5690063a657511ab16498b2f9aefc720c8d1c517e1e450445a8467ce710116fe"
+      },
+      "covered_samples": 40672000,
+      "timing": {
+        "init_seconds": 29.05165979405865,
+        "wall_seconds": 798.3922377009876,
+        "audio_seconds": 2542
+      },
+      "peak_rss_kib": 6830864,
+      "workspace_bytes": 480315840,
+      "chunks": 79,
+      "all_eos": true,
+      "stages": {
+        "frontend_seconds": 27.06020513130352,
+        "encoder_seconds": 170.10019039409235,
+        "decoder_seconds": 549.2507641711272
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 81688,
+          "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 4295191295,
+          "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+        },
+        "manifest_map": {
+          "bytes": 191607,
+          "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+        },
+        "generated_c": {
+          "bytes": 345562,
+          "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+        }
+      }
+    },
     {
       "case": "long-nano-five-minute",
       "status": "pass",

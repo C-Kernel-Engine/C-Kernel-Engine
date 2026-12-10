@@ -352,10 +352,17 @@
       Both variants transcribed every sample of the five-minute fixture and reached EOS in all ten chunks.
       Nano matched the official transcript's normalized words and 2B differed by one word. The runner records
       token-level divergences separately. This measures agreement with Cohere's output.
-      Nano also covered all 42 minutes in 79 chunks, reaching EOS in each chunk and differing from the
-      official transcript by one normalized word. Its exact-token gate records a mismatch in eight chunks.
+      Both variants also covered all 42 minutes in 79 chunks, reaching EOS in each chunk. Nano differed from
+      the official transcript by one normalized word, and its exact-token gate recorded a mismatch in eight chunks.
+      The 2B long replay establishes coverage; the pinned ten-second Chinese replay matched the official token trajectory.
       Both variants emitted 23 monotonic word intervals on the short English fixture. Nano's intervals
       exactly matched the captured official timestamps. These checks do not use independently labeled times.
+      Both variants also aligned all ten five-minute chunks with monotonic timestamps and preserved the
+      corresponding unaligned token trajectories.
+      The shared comparison harness verified one WAV hash for six outputs scored against the checked-in human
+      transcript. Generated Nano and 2B scored 7.25% WER each, Whisper Base scored 5.65%, and the cached
+      Parakeet TDT path scored 10.43% on this recording. The timing report records different windowing and
+      startup scopes across the runners.
       The <code>--word-timestamps</code> option copies the declared encoder layers into caller-owned buffers and
       uses the existing host-orchestrated alignment heads. The <code>--last-logits</code> option projects just the
       final decoder row during greedy selection. The decoder still recomputes its history.
