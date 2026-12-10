@@ -60,6 +60,88 @@ static inline __attribute__((target("avx2"))) void scores_for_four_keys(
     _mm256_storeu_pd(scores, sums);
 }
 
+/* Two query heads share one K/V group at the same position. Quantities for
+ * each head still advance in original key and channel order. */
+static inline __attribute__((target("avx2"))) void paired_scores_four_keys(
+    const float *q0, const float *q1, const float *keys, size_t dim, double dots[2][4])
+{
+    __m256d s0 = _mm256_setzero_pd(), s1 = _mm256_setzero_pd();
+    for (size_t channel = 0; channel < dim; channel += 4) {
+        __m128 k0 = _mm_loadu_ps(keys + channel);
+        __m128 k1 = _mm_loadu_ps(keys + dim + channel);
+        __m128 k2 = _mm_loadu_ps(keys + 2 * dim + channel);
+        __m128 k3 = _mm_loadu_ps(keys + 3 * dim + channel);
+        _MM_TRANSPOSE4_PS(k0, k1, k2, k3);
+        const __m256d a0 = _mm256_cvtps_pd(k0), a1 = _mm256_cvtps_pd(k1);
+        const __m256d a2 = _mm256_cvtps_pd(k2), a3 = _mm256_cvtps_pd(k3);
+        s0 = _mm256_add_pd(s0, _mm256_mul_pd(_mm256_set1_pd(q0[channel]), a0));
+        s1 = _mm256_add_pd(s1, _mm256_mul_pd(_mm256_set1_pd(q1[channel]), a0));
+        s0 = _mm256_add_pd(s0, _mm256_mul_pd(_mm256_set1_pd(q0[channel + 1]), a1));
+        s1 = _mm256_add_pd(s1, _mm256_mul_pd(_mm256_set1_pd(q1[channel + 1]), a1));
+        s0 = _mm256_add_pd(s0, _mm256_mul_pd(_mm256_set1_pd(q0[channel + 2]), a2));
+        s1 = _mm256_add_pd(s1, _mm256_mul_pd(_mm256_set1_pd(q1[channel + 2]), a2));
+        s0 = _mm256_add_pd(s0, _mm256_mul_pd(_mm256_set1_pd(q0[channel + 3]), a3));
+        s1 = _mm256_add_pd(s1, _mm256_mul_pd(_mm256_set1_pd(q1[channel + 3]), a3));
+    }
+    _mm256_storeu_pd(dots[0], s0);
+    _mm256_storeu_pd(dots[1], s1);
+}
+
+static __attribute__((target("avx2"))) void attention_pair_avx2(
+    const float *query, const float *key, const float *value, const float *relative, const float *sink,
+    float *output, double *accumulator, size_t dim, size_t begin, size_t position,
+    size_t relative_extent, double scale, size_t ring_capacity)
+{
+    double max_logit[2] = {sink[0], sink[1]}, denom[2] = {1.0, 1.0};
+    for (size_t d = 0; d < 2 * dim; ++d) accumulator[d] = 0.0;
+    for (size_t first = begin; first <= position;) {
+        const size_t physical = ring_capacity ? first % ring_capacity : first;
+        size_t count = position - first + 1;
+        if (ring_capacity && count > ring_capacity - physical)
+            count = ring_capacity - physical;
+        double dots[2][4];
+        if (count >= 4) {
+            count = 4;
+            paired_scores_four_keys(query, query + dim, key + physical * dim, dim, dots);
+        } else {
+            for (size_t h = 0; h < 2; ++h) {
+                for (size_t lane = 0; lane < count; ++lane) {
+                    const float *keys = key + (physical + lane) * dim;
+                    double dot = 0.0;
+                    for (size_t d = 0; d < dim; ++d) dot += (double)query[h * dim + d] * keys[d];
+                    dots[h][lane] = dot;
+                }
+            }
+        }
+        for (size_t lane = 0; lane < count; ++lane) {
+            __m256d old[2], current[2];
+            const size_t distance = position - first - lane;
+            for (size_t h = 0; h < 2; ++h) {
+                const double bias = distance < relative_extent ? relative[h * relative_extent + distance] : 0.0;
+                const double score = dots[h][lane] * scale + bias;
+                const double next_max = fmax(score, max_logit[h]);
+                const double old_factor = max_logit[h] == next_max ? 1.0 : exp(max_logit[h] - next_max);
+                const double new_factor = score == next_max ? 1.0 : exp(score - next_max);
+                denom[h] = denom[h] * old_factor + new_factor;
+                old[h] = _mm256_set1_pd(old_factor);
+                current[h] = _mm256_set1_pd(new_factor);
+                max_logit[h] = next_max;
+            }
+            const float *v = value + (physical + lane) * dim;
+            for (size_t d = 0; d < dim; d += 4) {
+                const __m256d values = _mm256_cvtps_pd(_mm_loadu_ps(v + d));
+                const __m256d p0 = _mm256_mul_pd(_mm256_loadu_pd(accumulator + d), old[0]);
+                const __m256d p1 = _mm256_mul_pd(_mm256_loadu_pd(accumulator + dim + d), old[1]);
+                _mm256_storeu_pd(accumulator + d, _mm256_add_pd(p0, _mm256_mul_pd(values, current[0])));
+                _mm256_storeu_pd(accumulator + dim + d, _mm256_add_pd(p1, _mm256_mul_pd(values, current[1])));
+            }
+        }
+        first += count;
+    }
+    for (size_t h = 0; h < 2; ++h)
+        for (size_t d = 0; d < dim; ++d) output[h * dim + d] = (float)(accumulator[h * dim + d] / denom[h]);
+}
+
 static __attribute__((target("avx2"))) void attention_row_avx2(
     const float *query, const float *key, const float *value, const float *relative, float sink,
     float *output, double *accumulator, size_t dim, size_t begin, size_t position,
@@ -133,7 +215,7 @@ struct gqa_rows {
     double *work;
     size_t heads, group, dim, capacity, position, relative_extent, window;
     double scale;
-    int circular, use_row_work;
+    int circular, use_row_work, pair_heads;
 #ifdef CK_GQA_X86_AVX2
     int use_avx2;
 #endif
@@ -161,6 +243,14 @@ static void evaluate_attention_rows(size_t start, size_t stop, void *opaque)
         const size_t cache = ((row % heads) / group) * capacity;
         double *accumulator = task->work + (task->use_row_work ? row * dim : 0);
 #ifdef CK_GQA_X86_AVX2
+        if (use_avx2 && task->use_row_work && task->pair_heads && group >= 2 && row + 1 < stop &&
+            row / group == (row + 1) / group && dim % 4 == 0 && qpos - begin >= 7) {
+            attention_pair_avx2(q, key + cache * dim, value + cache * dim, rel, sink + row,
+                                output + row * dim, accumulator, dim, begin, qpos, relative_extent,
+                                scale, circular ? capacity : 0);
+            ++row;
+            continue;
+        }
         if (use_avx2 && qpos - begin >= 7) {
             attention_row_avx2(q, key + cache * dim, value + cache * dim, rel, sink[row],
                                output + row * dim, accumulator, dim, begin, qpos, relative_extent, scale, circular ? capacity : 0);
@@ -261,7 +351,7 @@ static int gqa_relative_sink_checked(GQA_RELATIVE_ARGS, int circular)
         .output = output, .work = work, .heads = heads, .group = heads / kv_heads,
         .dim = dim, .capacity = capacity, .position = position, .relative_extent = relative_extent,
         .window = window, .scale = 1.0 / sqrt((double)dim), .circular = circular,
-        .use_row_work = workspace > dim,
+        .use_row_work = workspace > dim, .pair_heads = tokens > 1,
 #ifdef CK_GQA_X86_AVX2
         .use_avx2 = dim >= 16 && __builtin_cpu_supports("avx2"),
 #endif

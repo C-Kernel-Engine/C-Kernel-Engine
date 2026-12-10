@@ -41,6 +41,18 @@ class Gemma4ProviderContractTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return build_ir1_direct(manifest, ROOT / "synthetic-gemma4.json", mode=mode)
 
+    def test_vision_patch_projection_follows_stored_weight_dtype(self) -> None:
+        circuit = json.loads((ROOT / "version/v8/circuits/gemma4_vision.json").read_text())
+        for dtype, provider_prefix in (("fp32", "gemm_nt_f32"), ("fp16", "gemm_nt_f16")):
+            with self.subTest(dtype=dtype):
+                manifest = _manifest("", "patch_proj", "", 16)
+                manifest["template"].pop("contract")
+                manifest["template"]["kernels"] = circuit["kernels"]
+                manifest["quant_summary"] = {"patch_emb": dtype}
+                projected = next(op for op in self._lower(manifest, "prefill")
+                                 if op["op"] == "patch_proj")
+                self.assertTrue(projected["kernel"].startswith(provider_prefix), projected)
+
     def test_prepare_contract_and_capacity_in_both_phases(self) -> None:
         for kernel in ("gemma4_per_layer_prepare_forward",
                        "gemma4_per_layer_prepare_bf16_forward"):

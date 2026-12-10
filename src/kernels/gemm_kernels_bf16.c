@@ -23,6 +23,7 @@
  *   4. CKE thread-pool row parallelization
  */
 
+#include <alloca.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1171,6 +1172,7 @@ void gemm_nt_bf16_native_bf16_storage(const float *A,
     ck_threadpool_dispatch_n(pool, active, ck_gemm_bf16_native_work, &args);
 }
 
+#if HAVE_AMX_BF16
 typedef struct {
     const float *src;
     uint16_t *dst;
@@ -1198,7 +1200,6 @@ typedef struct {
 
 static void ck_gemm_bf16_amx_work(int ith, int nth, void *opaque)
 {
-#if HAVE_AMX_BF16
     ck_gemm_bf16_amx_args_t *args = (ck_gemm_bf16_amx_args_t *)opaque;
     if (!ck_amx_request_xtile_data()) {
         __atomic_store_n(&args->failed, 1, __ATOMIC_RELAXED);
@@ -1253,9 +1254,6 @@ static void ck_gemm_bf16_amx_work(int ith, int nth, void *opaque)
         }
     }
     _tile_release();
-#else
-    (void)ith; (void)nth; (void)opaque;
-#endif
 }
 
 typedef struct {
@@ -1272,6 +1270,7 @@ static void ck_bf16_round_work(int ith, int nth, void *opaque)
         args->values[i] = bf16_to_float(float_to_bf16(args->values[i]));
     }
 }
+#endif
 
 int ck_gemm_bf16_amx_available(void)
 {

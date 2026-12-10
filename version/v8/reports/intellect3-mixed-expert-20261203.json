@@ -1,0 +1,39 @@
+{
+  "scope": "Generated single layer-1 expert 0: packed gate/up, SiLU product and packed down; no routing or shared expert",
+  "gguf_revision": "1827cd1b39b3f3ced9319c94079d71bad75ee8c3",
+  "gguf_repo": "bartowski/PrimeIntellect_INTELLECT-3-GGUF",
+  "gguf_variant": "Q3_K_XL",
+  "gguf_shard": 1,
+  "slices": {
+    "expert0-gate.q3_k": {
+      "tensor": "blk.1.ffn_gate_exps.weight",
+      "first_byte": 2061744416,
+      "byte_count": 2478080,
+      "sha256": "85b64e5bf6df1d63117eefabe7b30fd56594a8cdc8bb73e2dcfce5409ef89d86"
+    },
+    "expert0-up.q3_k": {
+      "tensor": "blk.1.ffn_up_exps.weight",
+      "first_byte": 2387163424,
+      "byte_count": 2478080,
+      "sha256": "29848c4fda66d4e2fd3eba201a930fe244a822eee2ac93a2dde17de6f26214d4"
+    },
+    "expert0-down.q5_1": {
+      "tensor": "blk.1.ffn_down_exps.weight",
+      "first_byte": 1501968672,
+      "byte_count": 4325376,
+      "sha256": "22f9d05b1b044b4ee832ec25ee0eec6e58e33bcaea719fa6a4621fde4f7f2d04"
+    }
+  },
+  "reference": "Pinned llama.cpp dequantization followed by independent NumPy FP64 accumulation. This is not the llama.cpp quantized matmul path.",
+  "llama_cpp_revision": "4c0ad42e6886b748ca8f5892f59312b65076de2e",
+  "ggml_base_sha256": "3d118f86ff94dd68b11a14836066e3c356b2b5565c50e6bb750f4255e30cf4c8",
+  "replay_command": "CK_INTELLECT3_ROUTER_SLICES=/path/to/slices CK_Q3_K_GGML_BASE=/path/to/libggml-base.so python -m pytest -q -s tests/test_v8_q3_k_projection.py",
+  "rows": 3,
+  "hidden_width": 4096,
+  "expert_width": 1408,
+  "gate_and_up_bitwise_on_same_input": true,
+  "down_bitwise_on_same_activation": true,
+  "connected_output_max_abs": 3.7252903e-9,
+  "end_to_end_generation": "NOT_TESTED",
+  "performance": "NOT_TESTED"
+}
