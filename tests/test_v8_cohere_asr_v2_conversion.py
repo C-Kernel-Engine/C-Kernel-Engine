@@ -130,6 +130,35 @@ def test_converter_copies_alignment_tokenizer_sidecars(tmp_path: Path):
     assert (output / "processor_config.json").is_file()
 
 
+def test_converter_builds_full_2b_transcription_geometry(tmp_path: Path):
+    converter = load_converter()
+    source = nano_config()
+    source["encoder_config"].update(
+        hidden_size=1280, intermediate_size=3840, num_hidden_layers=48,
+    )
+    source["decoder_config"].update(encoder_hidden_size=1280, num_hidden_layers=8)
+    source["alignment_head_config"]["word_boundary_layer"] = 24
+    (tmp_path / "config.json").write_text(json.dumps(source), encoding="utf-8")
+    (tmp_path / "processor_config.json").write_text(
+        json.dumps(processor_config()), encoding="utf-8"
+    )
+    policy = tmp_path / "policy.json"
+    policy.write_text('{"artifact_scope":"audio_transcription"}', encoding="utf-8")
+
+    config = converter._build_config(tmp_path, "cohere_asr_v2", policy)
+
+    assert (config["num_layers"], config["embed_dim"], config["head_dim"]) == (
+        48, 1280, 160,
+    )
+    assert config["decoder_num_layers"] == 8
+    assert config["audio_encoder_projection_size"] == config["decoder_hidden_size"] == 1024
+    assert config["dynamic_encoder_memory_length"] is True
+    assert config["external_activation_slots"] == [
+        "audio_decoder_token_ids", "audio_decoder_encoder",
+    ]
+    assert config["audio_word_boundary_layer"] == 24
+
+
 def test_converter_identity_mapping_is_complete_except_training_counter():
     converter = load_converter()
     headers = {
