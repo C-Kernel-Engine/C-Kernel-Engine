@@ -26,6 +26,16 @@ class TestReplayVerdict(unittest.TestCase):
         with self.assertRaisesRegex(BundleError, "signed_zero"):
             verify_edge("signed_zero", np.array([0.0]), np.array([-0.0]))
 
+    def test_first_logical_index_across_byte_chunks(self):
+        from version.v8.scripts.xray_operation_bundle_v8 import verify_edge
+
+        produced = np.zeros((3, 16384), dtype="<u2").T
+        consumed = produced.copy()
+        consumed[12000, 1] = 256
+        consumed[13000, 0] = 1
+        with self.assertRaisesRegex(BundleError, r"index=\(12000, 1\), byte=1, produced=0x00, consumed=0x01"):
+            verify_edge("decoder.cache", produced, consumed)
+
     def test_local_and_connected_differences_are_independent(self):
         from version.v8.scripts.xray_operation_bundle_v8 import replay_verdict
 
