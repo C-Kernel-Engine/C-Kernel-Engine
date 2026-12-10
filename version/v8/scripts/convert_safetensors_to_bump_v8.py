@@ -643,6 +643,8 @@ def _refs_from_safetensors_contract(arch: str, config: dict[str, Any], headers: 
                 continue
             found = _first_existing_from_patterns(headers, (str(x) for x in sources_raw), layer)
             if found is not None:
+                if getattr(headers[found], "dtype", None) in spec.get("preserve_source_dtypes", []):
+                    dtype = "preserve"
                 refs.append(TensorRef(ck_name, (found,), dtype=dtype, role=role, transform=transform))
                 continue
             fallback = spec.get("fallback_synth")

@@ -513,7 +513,8 @@ def _qwen3vl_processor_pixels_to_planar(
     width: int,
     merge_size: int = 2,
     temporal_atol: float = 1.0e-6,
-) -> list[float]:
+    as_buffer: bool = False,
+) -> list[float] | array:
     """Reconstruct CK's planar image input from Qwen3-VL processor patches.
 
     Hugging Face feeds Qwen3-VL vision patchified, normalized ``pixel_values``
@@ -575,7 +576,12 @@ def _qwen3vl_processor_pixels_to_planar(
                 )
 
     planar = patches[:, :, :, 0, :, :].transpose(2, 0, 3, 1, 4).reshape(3, int(height), int(width))
-    return planar.reshape(-1).astype(np.float32, copy=False).tolist()
+    values = planar.reshape(-1).astype(np.float32, copy=False)
+    if not as_buffer:
+        return values.tolist()
+    buffer = array("f")
+    buffer.frombytes(memoryview(values).cast("B"))
+    return buffer
 
 
 def _load_processor_planar(

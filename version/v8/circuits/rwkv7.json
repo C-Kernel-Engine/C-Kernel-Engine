@@ -219,7 +219,10 @@
       "rwkv7_norm_kk": "rwkv7_norm_kk_fp32",
       "rwkv7_scale_k": "rwkv7_scale_k_fp32",
       "rwkv7_wkv_decode": "rwkv7_wkv_decode_fp32",
-      "rwkv7_channelmix_decode": "rwkv7_channelmix_decode_fp32"
+      "rwkv7_channelmix_decode": [
+        "rwkv7_channelmix_decode_fp32",
+        "rwkv7_channelmix_decode_bf16"
+      ]
     },
     "attention_contract": {
       "attn_variant": "rwkv7_wkv",
@@ -487,6 +490,12 @@
       "op": "rwkv7_channelmix_decode",
       "template_ops": ["rwkv7_channelmix_decode"],
       "operation_interface": "rwkv7.channelmix_decode.token_major.fp32.v1",
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.ffn_Wk": "fp32",
+          "layer_weight_dtypes.ffn_Wv": "fp32"
+        }
+      },
       "phases": {
         "prefill": {
           "contract_id": "rwkv7_channelmix_decode_fp32",
@@ -497,6 +506,35 @@
           "contract_id": "rwkv7_channelmix_decode_fp32",
           "validation": "observed",
           "evidence": "unittest/test_rwkv7_block.py full-block caller wiring parity."
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.rwkv7_channelmix_decode.output",
+        "producer": "rwkv7_channelmix_decode",
+        "logical_layout": "token_major",
+        "axis_names": ["token", "channel"]
+      }
+    },
+    "decoder.rwkv7_channelmix_bf16": {
+      "op": "rwkv7_channelmix_decode",
+      "template_ops": ["rwkv7_channelmix_decode"],
+      "operation_interface": "rwkv7.channelmix_decode.token_major.bf16_weight.fp32.v1",
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.ffn_Wk": "bf16",
+          "layer_weight_dtypes.ffn_Wv": "bf16"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "rwkv7_channelmix_decode_bf16",
+          "validation": "observed",
+          "evidence": "BF16->FP32 widening is exact; bitwise parity with the FP32 provider for exact-upcast weights in tests/test_v8_rwkv7_channelmix_bf16.py."
+        },
+        "decode": {
+          "contract_id": "rwkv7_channelmix_decode_bf16",
+          "validation": "observed",
+          "evidence": "BF16->FP32 widening is exact; bitwise parity with the FP32 provider for exact-upcast weights in tests/test_v8_rwkv7_channelmix_bf16.py."
         }
       },
       "checkpoint": {

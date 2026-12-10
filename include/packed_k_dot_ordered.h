@@ -26,8 +26,55 @@ static inline float name(const float *input, const unsigned char *weight, size_t
 CK_DEFINE_PACKED_ORDERED_DOT(ck_packed_q4_k_dot_ordered_scalar, block_q4_K, QK_K, dequant_q4_k_row)
 CK_DEFINE_PACKED_ORDERED_DOT(ck_packed_q6_k_dot_ordered, block_q6_K, QK_K, dequant_q6_k_row)
 CK_DEFINE_PACKED_ORDERED_DOT(ck_packed_q5_0_dot_ordered, block_q5_0, QK5_0, dequant_q5_0_row)
+CK_DEFINE_PACKED_ORDERED_DOT(ck_packed_q5_1_dot_ordered, block_q5_1, QK5_1, dequant_q5_1_row)
 
 #undef CK_DEFINE_PACKED_ORDERED_DOT
+
+static inline float ck_packed_q5_k_dot_ordered(
+    const float *input, const unsigned char *weight, size_t width)
+{
+    double sum = 0.0;
+    for (size_t first = 0; first < width; first += QK_K, weight += sizeof(block_q5_K)) {
+        block_q5_K block;
+        memcpy(&block, weight, sizeof(block));
+        const float d = CK_FP16_TO_FP32(block.d), dmin = CK_FP16_TO_FP32(block.dmin);
+        uint8_t scales[8], mins[8];
+        unpack_q4_k_scales(block.scales, scales, mins);
+        for (int group = 0; group < 8; ++group) {
+            const float scale = d * scales[group], minimum = dmin * mins[group];
+            for (int lane = 0; lane < 32; ++lane) {
+                const float value = scale * q5_k_quant_value(&block, group, lane) - minimum;
+                sum += (double)input[first + group * 32 + lane] * value;
+            }
+        }
+    }
+    return (float)sum;
+}
+
+static inline float ck_packed_q3_k_dot_ordered(
+    const float *input, const unsigned char *weight, size_t width)
+{
+    double sum = 0.0;
+    for (size_t first = 0; first < width; first += QK_K, weight += sizeof(block_q3_K)) {
+        block_q3_K block;
+        memcpy(&block, weight, sizeof(block));
+        const float d = CK_FP16_TO_FP32(block.d);
+        for (unsigned group = 0; group < 16; ++group) {
+            const unsigned lo = (block.scales[group % 8] >> (4 * (group / 8))) & 15u;
+            const unsigned hi = (block.scales[8 + group % 4] >> (2 * (group / 4))) & 3u;
+            const float scale = d * ((int)(lo | (hi << 4)) - 32);
+            const unsigned plane = group / 2;
+            const unsigned lane_start = (group % 2) * 16;
+            for (unsigned lane = lane_start; lane < lane_start + 16; ++lane) {
+                const int low = (block.qs[(plane / 4) * 32 + lane] >> (2 * (plane % 4))) & 3u;
+                const int code = low - ((block.hmask[lane] & (1u << plane)) ? 0 : 4);
+                const float value = scale * code;
+                sum += (double)input[first + group * 16 + lane - lane_start] * value;
+            }
+        }
+    }
+    return (float)sum;
+}
 
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
 #include <immintrin.h>

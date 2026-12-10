@@ -1,0 +1,43 @@
+{
+  "scope": "Generated layer-1 router on three synthetic hidden rows and released weights",
+  "publisher_config": "https://huggingface.co/PrimeIntellect/INTELLECT-3/blob/ff39d4a4688989f3f28868923d030c28e1b7d81c/config.json",
+  "publisher_router": "https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/glm4_moe/modeling_glm4_moe.py",
+  "gguf": {
+    "repo": "bartowski/PrimeIntellect_INTELLECT-3-GGUF",
+    "revision": "1827cd1b39b3f3ced9319c94079d71bad75ee8c3",
+    "variant": "Q3_K_XL",
+    "shard_bytes": [39937505568, 14853442304],
+    "directory_payload_spans_validated": [573, 207],
+    "shards_downloaded_in_full": false,
+    "layer_1_routed_storage": {"gate": "Q3_K", "up": "Q3_K", "down": "Q5_1"},
+    "layer_1_shared_storage": "Q8_0",
+    "router_slices": {
+      "gate.f32": {
+        "tensor": "blk.1.ffn_gate_inp.weight",
+        "shard": 1,
+        "first_byte": 2378938656,
+        "byte_count": 2097152,
+        "sha256": "38334a3fb44aabd10d1890544470e536896b6a0b9d3e60e56dc16d35fb3c9f3c"
+      },
+      "bias.f32": {
+        "tensor": "blk.1.exp_probs_b.bias",
+        "shard": 1,
+        "first_byte": 1501968160,
+        "byte_count": 512,
+        "sha256": "e03eadb879a3f29657de7ff0c26980d90dd46b7b6b18cb43c7f12bd635794af2"
+      }
+    }
+  },
+  "replay_command": "CK_INTELLECT3_ROUTER_SLICES=/path/to/slices python -m pytest -q -s tests/test_v8_intellect3_router.py",
+  "reference": "FP64 calculation of bias-corrected sigmoid selection and unbiased normalized mixing, ranked by corrected score",
+  "released_slice_result": {
+    "selected_ids_equal": 24,
+    "selected_ids_total": 24,
+    "logit_max_abs": 1.16334049e-7,
+    "route_weight_max_abs": 1.69804124e-8
+  },
+  "full_generation": "NOT_TESTED",
+  "runtime_parity": "NOT_TESTED",
+  "performance": "NOT_TESTED",
+  "next_boundary": "Verify Q3_K gate/up and Q5_1 down projections on packed layer-1 expert weights, then connect routed and shared SwiGLU."
+}

@@ -12,6 +12,7 @@ from typing import Any
 PROTOCOLS = frozenset({"none", "tagged_json", "bare_json", "qwen_xml", "qwen_code_xml", "qwen_code_xml_raw_v2", "gemma4_dsl_v1", "muse_atem_v1", "nemotron_toolcall_v1"})
 SCHEMA = "cke.resolved_serving.v1"
 RUNTIME_DEPENDENCIES = {
+    "mkl_gemm_bf16bf16f32": ("CK_MKL_LIBRARY", "gemm_bf16bf16f32"),
     "mkl_sgemm": ("CK_MKL_LIBRARY", "sgemm_"),
     "mkl_strsm": ("CK_MKL_LIBRARY", "strsm_"),
     "mkl_vsexp": ("CK_MKL_LIBRARY", "vsExp"),
