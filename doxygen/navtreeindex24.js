@@ -1,5 +1,7 @@
 var NAVTREEINDEX24 =
 {
+"structCKLayerBackwardParams.html#ad6bb7e7d63201723843d2eeba8139147":[1,0,61,31],
+"structCKLayerBackwardParams.html#ad725b9991eca276996a97b04f5a7095f":[1,0,61,5],
 "structCKLayerBackwardParams.html#ada3ee32dfad069f78687e2632f024837":[1,0,61,62],
 "structCKLayerBackwardParams.html#add2ab7c4a1a702cabb893466e5d7803f":[1,0,61,1],
 "structCKLayerBackwardParams.html#ae589cf1fe9b8972084f31ac77c0bb5f1":[1,0,61,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX24 =
 "structCKLayerOptimizerOffsets.html#a9dec06808a0e417685225e98d95ff37a":[1,0,67,12],
 "structCKLayerOptimizerOffsets.html#aa562f5efd6173858cf43d57551e53a34":[1,0,67,1],
 "structCKLayerOptimizerOffsets.html#aa94d07c14ed486b3784ca75ec9b1de27":[1,0,67,22],
-"structCKLayerOptimizerOffsets.html#aaed37ef9a87c641294a6598ba1166f7f":[1,0,67,31],
-"structCKLayerOptimizerOffsets.html#abb647ae7c60c93c7ee61deeabc9d8562":[1,0,67,25],
-"structCKLayerOptimizerOffsets.html#abeb389a924018bda89771dc56a70c2c0":[1,0,67,33]
+"structCKLayerOptimizerOffsets.html#aaed37ef9a87c641294a6598ba1166f7f":[1,0,67,31]
 };

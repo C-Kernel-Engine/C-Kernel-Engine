@@ -246,8 +246,8 @@ var NAVTREEINDEX22 =
 "standardize__vector__f32__checked_8c_source.html":[2,0,1,1,202],
 "strided__unary__checked_8c.html":[2,0,1,1,203],
 "strided__unary__checked_8c.html#a0dca33edefa363369011b04ce77e0793":[2,0,1,1,203,1],
-"strided__unary__checked_8c.html#a2b1cf26480984e7ccbc80669b8cbf584":[2,0,1,1,203,4],
+"strided__unary__checked_8c.html#a2b1cf26480984e7ccbc80669b8cbf584":[2,0,1,1,203,6],
 "strided__unary__checked_8c.html#a3c0fd86ed630b0a6a585f8d2303017b7":[2,0,1,1,203,3],
 "strided__unary__checked_8c.html#a3e0f659a058e0385946b06e63d603f29":[2,0,1,1,203,2],
-"strided__unary__checked_8c.html#a5dabfe24b21bfc21d152299db89e093d":[2,0,1,1,203,8]
+"strided__unary__checked_8c.html#a5dabfe24b21bfc21d152299db89e093d":[2,0,1,1,203,10]
 };
