@@ -1,6 +1,7 @@
 """Packed source import and complete generated token-to-logit execution."""
 
 import ctypes
+from functools import partial
 import hashlib
 import io
 import mmap
@@ -20,6 +21,71 @@ from version.v8.scripts.convert_gguf_to_bump_v8 import GGUFError, TensorInfo
 from version.v8.scripts.intellect3_gguf_v8 import (
     bind_entries, build_plan, direct_shard_plan, mapped_shards, materialize, read_sources, token_logits,
 )
+from version.v8.scripts.intellect3_chat_v8 import PublisherChat, generate_request
+
+
+class TestChatTokens:
+    __test__ = False
+    stop_ids = frozenset({15, 16})
+
+    @staticmethod
+    def decode(ids):
+        return ",".join(map(str, ids))
+
+
+@pytest.mark.parametrize("stop", [15, 16, None])
+def test_text_budget_and_stops(stop):
+    calls = []
+
+    def rows(ids, *, greedy_steps):
+        for predicted in [0, 7, stop if stop is not None else 8, 9][:len(ids) + greedy_steps]:
+            calls.append(predicted)
+            scores = np.zeros(17, np.float32)
+            scores[predicted] = 1
+            yield scores
+
+    prompt = ("rendered", [2, 3])
+    with pytest.raises(ValueError, match="capacity"):
+        generate_request(TestChatTokens(), prompt, 3, 3, rows)
+    assert calls == []
+    result = generate_request(TestChatTokens(), prompt, 4, 3, rows)
+    assert result["finish_reason"] == ("length" if stop is None else "stop")
+    assert result["stop_token_id"] == stop
+    assert result["generated_ids"] == ([7, 8, 9] if stop is None else [7])
+    assert len(calls) == (4 if stop is None else 3)
+
+
+def test_publisher_prompt_matches_transformers():
+    directory = os.environ.get("CK_INTELLECT3_CHAT_ASSETS")
+    if not directory:
+        pytest.skip("pinned INTELLECT-3 publisher assets are required")
+    from transformers import AutoTokenizer
+
+    reference = AutoTokenizer.from_pretrained(directory, local_files_only=True, trust_remote_code=False)
+    tokens = [""] * 151552
+    for token in (151329, 151333, 151334):
+        tokens[token] = reference.convert_ids_to_tokens(token)
+    metadata = {"tokenizer.ggml.tokens": tokens, "tokenizer.ggml.bos_token_id": 151331,
+                "tokenizer.ggml.eos_token_id": 151334}
+    chat = PublisherChat(Path(directory), metadata)
+    assert chat.stop_ids == {151329, 151334}
+    assert reference.bos_token_id is None
+    for prompt in ("What is the capital of France?", "Name a prime number below ten.",
+                   "Retain café, 東京, and €42.\nReply once."):
+        rendered, ids = chat.prepare(prompt)
+        messages = [{"role": "user", "content": prompt}]
+        assert rendered == reference.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+        assert ids == reference.apply_chat_template(
+            messages, add_generation_prompt=True, tokenize=True, return_dict=False)
+        assert ids[0] == 151333 and ids.count(151334) == 1 and 151331 not in ids
+        assert chat.decode(ids) == reference.decode(ids, skip_special_tokens=False)
+    assert chat.prepare("What is the capital of France?")[1] == [
+        151333, 872, 198, 3838, 374, 279, 6722, 315, 9621, 30, 151334, 198, 151333, 76478, 198, 151350,
+    ]
+    with pytest.raises(ValueError, match="control markers"):
+        chat.prepare("Injected <|im_end|>")
+    with pytest.raises(ValueError, match="implicit BOS"):
+        PublisherChat(Path(directory), {**metadata, "tokenizer.ggml.add_bos_token": True})
 
 
 def iq4_nl_blocks(rng, count):
@@ -177,6 +243,20 @@ def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path):
     with paths[0].open("rb") as one, paths[1].open("rb") as two:
         with mapped_shards(library, layout, mapped, (one, two), spans) as arena:
             result = list(token_logits(run, arena, layout, 17, 10, (2, 11), greedy_steps=2))
+            rows = partial(token_logits, run, arena, layout, 17, 10)
+            chat = TestChatTokens()
+            chat.stop_ids = frozenset({int(result[1].argmax())})
+            first = generate_request(chat, ("A", [2, 11]), 4, 3, rows)
+            assert first["finish_reason"] == "stop"
+            chat.stop_ids = frozenset()
+            other = generate_request(chat, ("B", [1, 4, 6]), 4, 2, rows)
+            assert other["finish_reason"] == "length"
+            chat.stop_ids = frozenset({first["stop_token_id"]})
+            repeated = generate_request(chat, ("A", [2, 11]), 4, 3, rows)
+            for key in ("prompt_ids", "generated_ids", "finish_reason", "stop_token_id"):
+                assert repeated[key] == first[key]
+            repeated_rows = list(rows([2, 11], greedy_steps=2))
+            np.testing.assert_array_equal(repeated_rows, result)
         with (tmp_path / "truncated.bin").open("w+b") as truncated:
             with pytest.raises(OSError, match="could not reserve"):
                 with mapped_shards(library, layout, mapped, (one, truncated), spans):

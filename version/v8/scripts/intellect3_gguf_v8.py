@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from contextlib import ExitStack, contextmanager
 import ctypes
+from functools import partial
 import json
 import math
 import mmap
@@ -37,7 +38,7 @@ META = {"general.architecture", "general.alignment", "split.no", "split.count", 
         *("glm4moe." + key for key in CONFIG)}
 
 
-def read_sources(streams, sizes):
+def read_sources(streams, sizes, *, chat_metadata=None):
     """Read directories and validate spans against the supplied source extents."""
     if len(streams) != 2 or len(sizes) != 2:
         raise GGUFError("INTELLECT-3 Q3_K_XL requires both GGUF shards")
@@ -47,7 +48,14 @@ def read_sources(streams, sizes):
         if r._read_exact(4) != b"GGUF" or r.u32() != 3:
             raise GGUFError(f"shard {shard}: expected GGUF v3")
         n_tensors, n_kv = r.u64(), r.u64()
-        meta, spans, data_start = read_gguf_directory(r, n_kv, n_tensors, META)
+        read_chat = shard == 0 and chat_metadata is not None
+        wanted = META
+        if read_chat:
+            from version.v8.scripts.intellect3_chat_v8 import GGUF_TOKENIZER_FIELDS
+            wanted = META | GGUF_TOKENIZER_FIELDS
+        meta, spans, data_start = read_gguf_directory(r, n_kv, n_tensors, wanted)
+        if read_chat:
+            chat_metadata.update((key, meta.pop(key)) for key in GGUF_TOKENIZER_FIELDS if key in meta)
         if (meta.get("split.no") != shard or meta.get("split.count") != 2
                 or meta.get("split.tensors.count") != 780):
             raise GGUFError(f"shard {shard}: split order or tensor count differs")
@@ -243,7 +251,19 @@ def main():
     parser.add_argument("--token-id", type=int, action="append", default=[], help="force one token, in sequence order")
     parser.add_argument("--greedy-steps", type=int, default=0, help="additional greedy decode calls after the forced IDs")
     parser.add_argument("--logits-out", type=Path, help="new binary file of full FP32 vocabulary rows")
+    parser.add_argument("--chat-assets", type=Path, help="pinned publisher tokenizer/template directory")
+    parser.add_argument("--prompt", action="append", default=[],
+                        help="one user turn; repeat for independent requests in the same mapped process")
+    parser.add_argument("--max-new-tokens", type=int, default=32, help="greedy text output budget")
+    parser.add_argument("--prepare-only", action="store_true",
+                        help="report publisher text and token IDs without building or running the model")
     args = parser.parse_args()
+    if bool(args.prompt) != bool(args.chat_assets) or (
+            args.prompt and (args.token_id or args.max_new_tokens < 1
+                             or (not args.direct_map and not args.prepare_only))):
+        parser.error("text requests require --prompt, --chat-assets and --direct-map or --prepare-only")
+    if args.prepare_only and (not args.prompt or args.build_dir or args.materialize or args.direct_map):
+        parser.error("--prepare-only requires text requests and does not build or map an arena")
     if args.materialize and args.direct_map:
         parser.error("choose either --materialize or --direct-map")
     storage = args.materialize or args.direct_map
@@ -255,7 +275,22 @@ def main():
         parser.error("token sequence exceeds cache capacity")
     with ExitStack() as stack:
         streams = [stack.enter_context(path.open("rb")) for path in args.shards]
-        tensors, sources = read_sources(streams, [GGUFReader(file).file_size() for file in streams])
+        chat_metadata = {} if args.prompt else None
+        tensors, sources = read_sources(streams, [GGUFReader(file).file_size() for file in streams],
+                                        chat_metadata=chat_metadata)
+        if args.prompt:
+            from version.v8.scripts.intellect3_chat_v8 import PublisherChat, REVISION, generate_request
+            chat = PublisherChat(args.chat_assets, chat_metadata)
+            prepared = [chat.prepare(prompt) for prompt in args.prompt]
+            if args.prepare_only:
+                for index, (rendered, ids) in enumerate(prepared):
+                    print(json.dumps({"request": index, "publisher_revision": REVISION,
+                                      "rendered_prompt": rendered, "prompt_ids": ids,
+                                      "stop_token_ids": sorted(chat.stop_ids)}))
+                return
+            for _, ids in prepared:
+                if len(ids) + args.max_new_tokens - 1 > args.capacity:
+                    parser.error("text prompt and decode budget exceed cache capacity")
         plan, formats = build_plan(tensors, args.capacity)
         print(json.dumps({"tensors": len(tensors), "layers": list(enumerate(formats, 1)),
                           "packed_weight_bytes": sum(w["size"] for w in plan["entries"])}), flush=True)
@@ -276,11 +311,17 @@ def main():
                 partial.rename(final)
             finally:
                 partial.unlink(missing_ok=True)
+        if args.prompt:
+            with mapped_shards(library, layout, plan, streams, spans) as arena:
+                rows = partial(token_logits, run, arena, layout, plan["config"]["vocab_size"],
+                               CONFIG["expert_count"])
+                for index, request in enumerate(prepared):
+                    answer = generate_request(chat, request, args.capacity, args.max_new_tokens, rows)
+                    print(json.dumps({"request": index, "publisher_revision": REVISION,
+                                      **answer}), flush=True)
         if args.token_id:
-            binding = (mapped_shards(library, layout, plan, streams, spans)
-                       if args.direct_map else mapped_arena_file(final))
             if args.direct_map:
-                with binding as arena, ExitStack() as output_stack:
+                with mapped_shards(library, layout, plan, streams, spans) as arena, ExitStack() as output_stack:
                     output = output_stack.enter_context(args.logits_out.open("xb")) if args.logits_out else None
                     run_and_record(run, arena, layout, plan["config"]["vocab_size"],
                                    args.token_id, args.greedy_steps, output)

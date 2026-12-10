@@ -2009,6 +2009,34 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
     </div>
     <p class="mini-note">The Flash example is for a high-memory host, not the 64 GB P3. 8192 is capacity, not an 8K-input certification. See the evidence table above for numerical and long-context limits.</p>
 
+    <h4 id="intellect3-direct-text">INTELLECT-3 direct-mapped text CLI</h4>
+    <p>Use both Bartowski Q3_K_XL shards in split order, and obtain
+        <code>chat_template.jinja</code>, <code>tokenizer.json</code> and
+        <code>generation_config.json</code> from the pinned
+        <a href="https://huggingface.co/PrimeIntellect/INTELLECT-3/tree/ff39d4a4688989f3f28868923d030c28e1b7d81c">publisher revision</a>.
+        Install NumPy, Jinja2 and Tokenizers in the CKE environment.
+        This command uses a new build directory and maps the original packed shards;
+        it does not write a duplicate weight arena.</p>
+    <pre><code>CK_NUM_THREADS=8 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+python -m version.v8.scripts.intellect3_gguf_v8 "$SHARD1" "$SHARD2" \
+  --direct-map --build-dir "$NEW_BUILD" --chat-assets "$PUBLISHER_FILES" \
+  --capacity 128 --max-new-tokens 24 \
+  --prompt 'What is the capital of France?' \
+  --prompt 'Name a prime number below ten.' \
+  --prompt 'What is the capital of France?'</code></pre>
+    <p>Each prompt is a fresh user turn starting at position zero over the same
+        mapped weights. The publisher template inserts turn markers and a
+        reasoning prefix; no extra BOS is inserted. The JSONL reply includes
+        the rendered prompt, exact token IDs, raw decoded continuation, the
+        stop token (EOS or turn end) when present, and separate prompt and
+        continuation times. A short budget can end during reasoning.
+        Capacity is not the number of positions tested.</p>
+    <p class="mini-note">Publisher tokenization is checked separately from model execution.
+        The original released GGUF evidence used short forced-token histories.
+        Cancellation, HTTP streaming, long histories and matched runtime speed
+        are not certified by this command. The checked path submits positions sequentially;
+        page faults on a rotating disk can dominate cold latency.</p>
+
     <h4 id="qwen4-35b-a3b-bringup">Qwen4-35B-A3B archived Q4_K_M</h4>
     <p>The archived <a href="https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/tree/139730111990ae9f6dee8c4660d15a3b7a127c95">ggml-org Q4_K_M export</a> of <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920">Qwen4-35B-A3B</a> declares the existing <code>qwen4exp</code> GGUF architecture. Its SHA-256 is <code>064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea</code>. The importer preserves packed projection bytes when splitting concatenated rows and joins the indexer Q and K rows in circuit order. The generated sparse-attention path is separate from the full-attention Flash Next path.</p>
     <pre><code>python version/v8/scripts/convert_gguf_to_bump_v8.py --gguf "$QWEN4_GGUF" --plan-only
