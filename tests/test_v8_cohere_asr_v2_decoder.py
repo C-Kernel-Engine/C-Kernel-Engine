@@ -82,6 +82,8 @@ def test_codegen_exposes_bounded_generated_decoder_and_unified_scope():
     source = CODEGEN.read_text(encoding="utf-8")
     assert "ck_model_run_audio_decoder" in source
     assert "ck_model_audio_decoder_workspace_bytes" in source
+    assert "ck_model_run_audio_decoder_last" in source
+    assert "last_only ? 1 : token_count" in source
     assert "token_count > {token_capacity}" in source
     assert '"audio_transcription"' in source
     assert "_AUDIO_DECODER_BLOCK_OPS" in source

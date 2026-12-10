@@ -283,10 +283,8 @@
         A thin Python harness owns WAV bytes, caller scratch, greedy selection, tokenizer decoding, and evidence.
         The decoder currently recomputes its bounded causal history instead of using the faster certified cache path.
         Alignment heads remain on the native host-orchestrated path. The selected providers use caller-owned tensor
-        scratch, but oneDNN object creation may still allocate internally. Generated long-audio execution, cached
-        decode, repeated-call allocation instrumentation, concurrency, and a separate quality review remain promotion
-        gates. The existing native-kernel five-minute, 42-minute, multilingual, and timestamp evidence is not relabeled
-        as generated-C evidence.
+        scratch, but oneDNN object creation may still allocate internally. Cached decode, repeated-call allocation
+        instrumentation, concurrent sessions, and a quality review against human labels remain open.
       </div>
     </div>
     <p style="color: var(--text-secondary);">
@@ -346,6 +344,29 @@
       Run <code>make test-cohere-asr-v2-generated-e2e-auto</code> with the 2B runtime, pinned WAV and reference
       fixtures. The frontend fixture is shared between the two variants for this clip because their processor
       configurations are identical.
+    </p>
+    <h4>Generated long audio and word timing</h4>
+    <p>
+      The long-audio runner feeds contiguous quiet-boundary chunks to the generated frontend, encoder and decoder.
+      A 256-token decoder capacity supports the retained recordings; the short runtime still defaults to 128.
+      Both variants transcribed every sample of the five-minute fixture and reached EOS in all ten chunks.
+      Nano matched the official transcript's normalized words and 2B differed by one word. The runner records
+      token-level divergences separately. This measures agreement with Cohere's output.
+      Nano also covered all 42 minutes in 79 chunks, reaching EOS in each chunk and differing from the
+      official transcript by one normalized word. Its exact-token gate records a mismatch in eight chunks.
+      Both variants emitted 23 monotonic word intervals on the short English fixture. Nano's intervals
+      exactly matched the captured official timestamps. These checks do not use independently labeled times.
+      The <code>--word-timestamps</code> option copies the declared encoder layers into caller-owned buffers and
+      uses the existing host-orchestrated alignment heads. The <code>--last-logits</code> option projects just the
+      final decoder row during greedy selection. The decoder still recomputes its history.
+    </p>
+    <p>
+      Run <code>make test-cohere-asr-v2-generated-long-audio-auto</code> with
+      <code>CK_COHERE_ASR_V2_LONG_RUNTIME</code>, <code>CK_COHERE_ASR_V2_LONG_AUDIO</code> and
+      <code>CK_COHERE_ASR_V2_LONG_REFERENCE</code>. The gate defaults to exact trajectories.
+      Set <code>CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS</code> to apply a word edit budget for the pinned
+      recording. The nightly report excludes private transcripts and token IDs.
+      See the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_generated_long_audio_20261210.json">retained Ryzen evidence</a>.
     </p>
     <h3>First-generation Cohere Transcribe</h3>
     <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">

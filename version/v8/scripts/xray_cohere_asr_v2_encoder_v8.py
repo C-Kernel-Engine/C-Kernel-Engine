@@ -84,9 +84,9 @@ def compare(actual: np.ndarray, reference: np.ndarray) -> dict[str, object]:
 
 
 class BumpWeights:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, weights_path: Path | None = None):
         self.directory = directory.resolve()
-        self.path = self.directory / "weights.bump"
+        self.path = weights_path.resolve() if weights_path else self.directory / "weights.bump"
         manifest_path = self.directory / "manifest.json"
         if not manifest_path.is_file():
             manifest_path = self.directory / "weights_manifest.json"

@@ -1138,6 +1138,13 @@ def _emit_audio_encoder_entrypoint(
     ) <= 0:
         raise RuntimeError("generated audio encoder requires explicit positive geometry")
 
+    tap_layers = {
+        name: int(config[f"audio_word_{name}_layer"])
+        for name in ("timestamp", "boundary")
+        if f"audio_word_{name}_layer" in config
+    } if has_finalize else {}
+    if any(layer not in layers for layer in tap_layers.values()):
+        raise RuntimeError("audio alignment tap is outside the encoder block sequence")
     block_calls = []
     current = "hidden_a"
     other = "hidden_b"
@@ -1149,6 +1156,12 @@ def _emit_audio_encoder_entrypoint(
         block_workspace, block_workspace_bytes);
     if (status != 0) return -{20 + layer};"""
         )
+        for name, tap_layer in tap_layers.items():
+            if layer == tap_layer:
+                block_calls.append(
+                    f"    if ({name}_tap) memcpy({name}_tap, {other}, "
+                    f"(size_t)encoded_frames * {hidden_size}u * sizeof(float));"
+                )
         current, other = other, current
     block_schedule = "\n".join(block_calls)
 
@@ -1240,7 +1253,7 @@ CK_EXPORT size_t ck_model_audio_encoder_workspace_bytes(
     return offset;
 }}
 
-CK_EXPORT int ck_model_run_audio_encoder(
+static int ck_audio_encoder_run(
     const float *audio_features,
     int audio_feature_frames,
     int audio_feature_live_frames,
@@ -1248,7 +1261,9 @@ CK_EXPORT int ck_model_run_audio_encoder(
     int output_capacity_frames,
     int *output_frames,
     void *workspace,
-    size_t workspace_bytes) {{
+    size_t workspace_bytes,
+    float *timestamp_tap,
+    float *boundary_tap) {{
     if (!g_model || !audio_features || !encoder_output || !output_frames ||
         !workspace || audio_feature_frames <= 0 ||
         audio_feature_frames > {max_feature_frames} ||
@@ -1296,6 +1311,30 @@ CK_EXPORT int ck_model_run_audio_encoder(
     if (status != 0) return -50;
     *output_frames = encoded_frames;
     return 0;
+}}
+
+CK_EXPORT int ck_model_run_audio_encoder(
+    const float *features, int frames, int live_frames, float *output,
+    int capacity, int *output_frames, void *workspace, size_t workspace_bytes) {{
+    return ck_audio_encoder_run(features, frames, live_frames, output, capacity,
+                                output_frames, workspace, workspace_bytes, NULL, NULL);
+}}
+{_emit_audio_encoder_tap_wrapper(hidden_size) if len(tap_layers) == 2 else ""}
+"""
+
+
+def _emit_audio_encoder_tap_wrapper(hidden_size: int) -> str:
+    return f"""
+CK_EXPORT int ck_model_run_audio_encoder_alignment(
+    const float *features, int frames, int live_frames, float *output,
+    int capacity, int *output_frames, void *workspace, size_t workspace_bytes,
+    float *timestamp_tap, float *boundary_tap, size_t tap_elements) {{
+    if (capacity <= 0 || (size_t)capacity > SIZE_MAX / {hidden_size}u ||
+        !timestamp_tap || !boundary_tap ||
+        tap_elements < (size_t)capacity * {hidden_size}u) return -1;
+    return ck_audio_encoder_run(features, frames, live_frames, output, capacity,
+                                output_frames, workspace, workspace_bytes,
+                                timestamp_tap, boundary_tap);
 }}
 """
 
@@ -1386,11 +1425,11 @@ def _emit_audio_decoder_entrypoint(
     final_call = _audio_call_expression(
         selected[-1],
         source_overrides={
-            "activation:input": current,
+            "activation:input": "final_input",
             "output:logits": "logits",
             "scratch:workspace": "final_workspace",
             "scratch_size:workspace": "final_workspace_bytes",
-            "dim:tokens": "token_count",
+            "dim:tokens": "final_token_count",
         },
     )
 
@@ -1439,7 +1478,7 @@ CK_EXPORT size_t ck_model_audio_decoder_workspace_bytes(
     return offset;
 }}
 
-CK_EXPORT int ck_model_run_audio_decoder(
+static int ck_audio_decoder_run(
     const int32_t *tokens,
     int token_count,
     const float *encoder,
@@ -1447,11 +1486,12 @@ CK_EXPORT int ck_model_run_audio_decoder(
     float *logits,
     int logits_token_capacity,
     void *workspace,
-    size_t workspace_bytes) {{
+    size_t workspace_bytes,
+    int last_only) {{
     if (!g_model || !tokens || !encoder || !logits || !workspace ||
         token_count <= 0 || token_count > {token_capacity} ||
         encoder_frames <= 0 || encoder_frames > {encoder_capacity} ||
-        logits_token_capacity < token_count) return -1;
+        logits_token_capacity < (last_only ? 1 : token_count)) return -1;
     const size_t required = ck_model_audio_decoder_workspace_bytes(
         token_count, encoder_frames);
     if (required == 0 || workspace_bytes < required) return -2;
@@ -1482,9 +1522,26 @@ CK_EXPORT int ck_model_run_audio_decoder(
     {embedding_call};
     int status = 0;
 {block_schedule}
+    const int final_token_count = last_only ? 1 : token_count;
+    const float *final_input = {current} +
+        (last_only ? (size_t)(token_count - 1) * {hidden_size}u : 0u);
     status = {final_call};
     if (status != 0) return -50;
     return 0;
+}}
+
+CK_EXPORT int ck_model_run_audio_decoder(
+    const int32_t *tokens, int token_count, const float *encoder, int encoder_frames,
+    float *logits, int logits_token_capacity, void *workspace, size_t workspace_bytes) {{
+    return ck_audio_decoder_run(tokens, token_count, encoder, encoder_frames, logits,
+                                logits_token_capacity, workspace, workspace_bytes, 0);
+}}
+
+CK_EXPORT int ck_model_run_audio_decoder_last(
+    const int32_t *tokens, int token_count, const float *encoder, int encoder_frames,
+    float *logits, int logits_token_capacity, void *workspace, size_t workspace_bytes) {{
+    return ck_audio_decoder_run(tokens, token_count, encoder, encoder_frames, logits,
+                                logits_token_capacity, workspace, workspace_bytes, 1);
 }}
 """
 

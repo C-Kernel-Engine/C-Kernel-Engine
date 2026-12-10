@@ -1415,6 +1415,7 @@ test-audio-v8-contracts:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_encoder_block.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_decoder.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_audio_transcription_quality_harness.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_generated_long.py
 	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_audio_contract -v
 	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_audio_encoder_contract -v
 	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_cohere_transcribe_model_contract -v
@@ -1616,6 +1617,23 @@ test-cohere-transcribe-generated-long-audio-auto:
 			--timeout "$${CK_COHERE_GENERATED_LONG_TIMEOUT:-7200}" \
 			$$profile_arg \
 			--output "$$output_dir/certification.json"; \
+	fi
+
+.PHONY: test-cohere-asr-v2-generated-long-audio-auto
+test-cohere-asr-v2-generated-long-audio-auto:
+	@if [ -z "$$CK_COHERE_ASR_V2_LONG_RUNTIME" ] || \
+	    [ -z "$$CK_COHERE_ASR_V2_LONG_AUDIO" ] || \
+	    [ -z "$$CK_COHERE_ASR_V2_LONG_REFERENCE" ]; then \
+		echo "SKIP: set CK_COHERE_ASR_V2_LONG_RUNTIME, CK_COHERE_ASR_V2_LONG_AUDIO, and CK_COHERE_ASR_V2_LONG_REFERENCE"; \
+	else \
+		$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/run_cohere_asr_v2_generated_long_v8.py \
+			--runtime-dir "$$CK_COHERE_ASR_V2_LONG_RUNTIME" \
+			$(if $(CK_COHERE_ASR_V2_LONG_WEIGHTS),--weights "$(CK_COHERE_ASR_V2_LONG_WEIGHTS)") \
+			--summary-only \
+			--audio "$$CK_COHERE_ASR_V2_LONG_AUDIO" \
+			--reference-report "$$CK_COHERE_ASR_V2_LONG_REFERENCE" \
+			$(if $(CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS),--max-reference-word-edits "$(CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS)") \
+			--output "$${CK_COHERE_ASR_V2_LONG_REPORT:-build/cohere-asr-v2-generated-long-audio.json}"; \
 	fi
 
 .PHONY: test-cohere-asr-v2-generated-e2e-auto

@@ -2755,6 +2755,13 @@ MAKE_TARGETS = {
         "target": "test-audio-v8-contracts",
         "timeout_sec": 180,
     },
+    "v8_cohere_asr_v2_generated_long_audio": {
+        "name": "Cohere Transcribe 2 Generated Long Audio",
+        "category": "inference",
+        "target": "test-cohere-asr-v2-generated-long-audio-auto",
+        "timeout_sec": 900,
+        "redact_output": True,
+    },
     "tokenizer_byte_fallback_parity": {
         "name": "Tokenizer Byte/UTF-8 Parity",
         "category": "inference",

@@ -2247,15 +2247,22 @@ def _build_config(
             int(decoder["num_key_value_heads"]),
             int(decoder["head_dim"]),
             encoder_frames,
-            decoder_token_capacity,
         )
-        if decoder_geometry != (1024, 3072, 8, 4, 128, 438, 128):
+        decoder_workspaces = {
+            128: (16_776_320, 4_984_896),
+            256: (27_489_408, 9_965_632),
+        }
+        if decoder_geometry != (1024, 3072, 8, 4, 128, 438) or (
+            decoder_token_capacity not in decoder_workspaces
+        ):
             raise SystemExit(
                 "Cohere ASR v2 generated decoder has no certified workspace "
-                f"contract for geometry {decoder_geometry}"
+                f"contract for geometry {decoder_geometry} and "
+                f"token capacity {decoder_token_capacity}"
             )
-        decoder_block_workspace_bytes = 16_776_320
-        decoder_finalize_workspace_bytes = 4_984_896
+        decoder_block_workspace_bytes, decoder_finalize_workspace_bytes = (
+            decoder_workspaces[decoder_token_capacity]
+        )
         cfg.update({
             "model": "cohere_asr_v2",
             "arch": "cohere_asr_v2",
