@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 715,
+      "total": 716,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -152,7 +152,7 @@
         "gemm_backward": 1,
         "gemm_backward_input_accum64_f32": 1,
         "gemma4_per_layer_embed": 1,
-        "gemma4_per_layer_prepare": 2,
+        "gemma4_per_layer_prepare": 3,
         "gemv": 15,
         "gqa_relative_sink_checked": 3,
         "group_limited_topk_router": 2,
@@ -66044,6 +66044,255 @@
       "notes": "Prepare Gemma4 per-layer input stream once from the original token embedding stream. The BF16 projection rounds each FP32 hidden input to BF16 (round-to-nearest-even) before multiplication and uses the pinned ggml-cpu AVX2 reduction where available. Supported embed_dim is at most 16384. The rounded-input stack budget is conservatively 65536 bytes per worker; this is not a bound on total worker stack. Prefill dynamically partitions independent token rows through the persistent thread pool.",
       "name": "gemma4_per_layer_prepare_forward",
       "_source_file": "gemma4_per_layer_prepare_forward.json"
+    },
+    {
+      "id": "gemma4_per_layer_prepare_q6_k_forward",
+      "op": "gemma4_per_layer_prepare",
+      "operation_interface": "per_layer_input.prepare.q6_k_token.bf16_projection.fp32.v1",
+      "provider_numerical_contract_schema": 1,
+      "numerical_contract": {
+        "id": "gemma4_prepare_llama_cpu_bf16_input_rne_v2",
+        "projection_input": "fp32_rounded_to_bf16_rne_before_dot",
+        "projection_weight": "bf16",
+        "projection_reduction": "ggml_cpu_bf16_avx2_four_accumulators_with_scalar_fallback",
+        "token_embedding": "q6_k",
+        "circuit_binding_required": true,
+        "oracle_revision": "19e28a27702117d8f2eb16b825b9a308111f67d9",
+        "oracle_build": "19e28a277 ggml-cpu Release: GGML_NATIVE=OFF, GGML_AVX=ON, GGML_AVX2=ON, GGML_FMA=ON, GGML_AVX512=OFF, GGML_AVX512_BF16=OFF, GGML_AVX512_VNNI=OFF, GGML_AVX_VNNI=OFF; scalar fallback is a separate contract lane"
+      },
+      "constraints": {
+        "dimensions": {
+          "embed_dim": {
+            "min": 1,
+            "max": 16384
+          },
+          "per_layer_dim": {
+            "min": 256,
+            "max": 256
+          }
+        },
+        "rounded_input_stack_bytes_per_worker_max": 65536
+      },
+      "selection": {
+        "status": "production",
+        "priority": 100,
+        "equivalence_group": "per_layer_input.prepare.q6_k_token_bf16_projection.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "variant": "gemma4_token_row_parallel_exact",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "parallelization": {
+        "preferred": {
+          "prefill": "token_row",
+          "decode": "serial"
+        },
+        "strategies": [
+          {
+            "name": "token_row",
+            "partition_dim": "T",
+            "param_style": "internal_dispatch",
+            "schedule": "dynamic_independent_rows"
+          }
+        ]
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "tokens",
+          "dtype": "i32",
+          "shape": [
+            "T"
+          ],
+          "layout": "token_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "per_layer_token_emb",
+          "dtype": "q6_k",
+          "shape": [
+            "V",
+            "L",
+            "P"
+          ],
+          "layout": "opaque_packed",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "per_layer_model_proj",
+          "dtype": "bf16",
+          "shape": [
+            "L",
+            "P",
+            "E"
+          ],
+          "layout": "row_major",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "per_layer_proj_norm",
+          "dtype": "fp32",
+          "shape": [
+            "P"
+          ],
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "per_layer_input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "L",
+            "P"
+          ],
+          "layout": "token_layer_feature_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "seq_len",
+        "num_layers",
+        "embed_dim",
+        "per_layer_dim",
+        "vocab_size"
+      ],
+      "params": [
+        {
+          "name": "eps",
+          "dtype": "float32"
+        }
+      ],
+      "impl": {
+        "function": "gemma4_per_layer_prepare_q6_k_forward",
+        "c_declaration": "void gemma4_per_layer_prepare_q6_k_forward(float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int vocab_size, float eps);",
+        "sources": [
+          "src/kernels/gemma4_per_layer_embed.c",
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "per_layer_input",
+            "source": "output:per_layer_input",
+            "cast": "float*",
+            "ports": [
+              "output:per_layer_input"
+            ]
+          },
+          {
+            "name": "hidden",
+            "source": "activation:hidden",
+            "cast": "const float*",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "token_ids",
+            "source": "activation:tokens",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:tokens"
+            ]
+          },
+          {
+            "name": "per_layer_token_emb",
+            "source": "weight:per_layer_token_emb",
+            "ports": [
+              "weight:per_layer_token_emb"
+            ]
+          },
+          {
+            "name": "per_layer_model_proj",
+            "source": "weight:per_layer_model_proj",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:per_layer_model_proj"
+            ]
+          },
+          {
+            "name": "per_layer_proj_norm",
+            "source": "weight_f:per_layer_proj_norm",
+            "ports": [
+              "weight:per_layer_proj_norm"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "num_layers",
+            "source": "dim:num_layers"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "per_layer_dim",
+            "source": "dim:per_layer_dim"
+          },
+          {
+            "name": "vocab_size",
+            "source": "dim:vocab_size"
+          },
+          {
+            "name": "eps",
+            "source": "dim:rms_eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_prefill_independent_row_parallel.py",
+          "tests/test_v8_gemma4_provider_contracts.py",
+          "tests/test_v8_gemma4_bf16_reduction_oracle.py"
+        ]
+      },
+      "notes": "Prepare Gemma4 per-layer input stream once from the original token embedding stream. The BF16 projection rounds each FP32 hidden input to BF16 (round-to-nearest-even) before multiplication and uses the pinned ggml-cpu AVX2 reduction where available. Supported embed_dim is at most 16384. The rounded-input stack budget is conservatively 65536 bytes per worker; this is not a bound on total worker stack. Prefill dynamically partitions independent token rows through the persistent thread pool.",
+      "name": "gemma4_per_layer_prepare_q6_k_forward",
+      "_source_file": "gemma4_per_layer_prepare_q6_k_forward.json"
     },
     {
       "id": "gemma4_vision_projector_prep_forward",
