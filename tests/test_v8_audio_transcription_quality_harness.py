@@ -23,6 +23,7 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
             cohere.write_text(json.dumps({
                 "schema": "cke.cohere_asr_v2.generated_waveform_e2e.v1",
                 "status": "pass",
+                "audio": {"sha256": "same-audio"},
                 "transcript": "one two three",
                 "timing": {"audio_seconds": 2.0, "wall_seconds": 1.0},
             }), encoding="utf-8")
@@ -30,14 +31,17 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
             parakeet.write_text(json.dumps({
                 "schema": "cke.parakeet.long_audio",
                 "status": "PASS",
+                "input": {"sha256": "same-audio"},
                 "transcript": "one two",
                 "total_elapsed_seconds": 4.0,
                 "real_time_factor": 2.0,
             }), encoding="utf-8")
             report = quality.compare(reference, [
                 f"cohere={cohere}", f"parakeet={parakeet}",
-            ])
+            ], audio_sha256="same-audio")
             self.assertEqual(report["status"], "pass")
+            with self.assertRaisesRegex(ValueError, "mismatched audio SHA-256"):
+                quality.compare(reference, [f"cohere={cohere}"], audio_sha256="different")
             self.assertEqual(report["candidates"][0]["quality"]["word_error_rate"], 0)
             self.assertAlmostEqual(
                 report["candidates"][1]["quality"]["word_error_rate"], 1 / 3

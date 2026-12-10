@@ -67,6 +67,8 @@ def candidate_row(name: str, path: Path, reference: str) -> dict[str, Any]:
     if status not in {"pass", "passed"}:
         raise ValueError(f"{path}: candidate report is not passing")
     text = transcript(document)
+    audio_sha256 = (_nested(document, "audio.sha256") or
+                    _nested(document, "input.sha256") or document.get("wav_sha256"))
     audio_seconds = _nested(document, "timing.audio_seconds")
     wall_seconds = _nested(document, "timing.wall_seconds")
     if wall_seconds is None:
@@ -84,6 +86,7 @@ def candidate_row(name: str, path: Path, reference: str) -> dict[str, Any]:
         "name": name,
         "report": str(path.resolve()),
         "source_schema": document.get("schema"),
+        "audio_sha256": audio_sha256,
         "transcript": text,
         "quality": word_error_rate(reference, text),
         "performance": {
@@ -94,7 +97,9 @@ def candidate_row(name: str, path: Path, reference: str) -> dict[str, Any]:
     }
 
 
-def compare(reference_path: Path, candidates: list[str]) -> dict[str, Any]:
+def compare(
+    reference_path: Path, candidates: list[str], *, audio_sha256: str | None = None,
+) -> dict[str, Any]:
     reference = reference_path.read_text(encoding="utf-8").strip()
     if not reference:
         raise ValueError("reference transcript is empty")
@@ -107,7 +112,10 @@ def compare(reference_path: Path, candidates: list[str]) -> dict[str, Any]:
         if name in names:
             raise ValueError(f"duplicate candidate name: {name}")
         names.add(name)
-        rows.append(candidate_row(name, Path(raw_path), reference))
+        row = candidate_row(name, Path(raw_path), reference)
+        if audio_sha256 is not None and row["audio_sha256"] != audio_sha256:
+            raise ValueError(f"{name}: missing or mismatched audio SHA-256")
+        rows.append(row)
     if not rows:
         raise ValueError("at least one candidate is required")
     return {
@@ -116,6 +124,7 @@ def compare(reference_path: Path, candidates: list[str]) -> dict[str, Any]:
         "reference": {
             "path": str(reference_path.resolve()),
             "words": len(words(reference)),
+            "audio_sha256": audio_sha256,
         },
         "candidates": rows,
         "policy": {
@@ -129,10 +138,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--candidate", action="append", default=[])
+    parser.add_argument("--audio-sha256", help="Require this WAV SHA-256 on every candidate")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        report = compare(args.reference, args.candidate)
+        report = compare(args.reference, args.candidate, audio_sha256=args.audio_sha256)
     except Exception as error:
         report = {
             "schema": "cke.audio_transcription_quality_comparison.v1",
