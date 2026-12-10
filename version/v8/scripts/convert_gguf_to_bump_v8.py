@@ -6738,12 +6738,13 @@ def main() -> None:
                     f"{per_layer_token_emb.name}: expected dims [ne0={expected_per_layer_total}, ne1={vocab_size}], "
                     f"got {per_layer_token_emb.dims}"
                 )
-            if per_layer_token_emb.ggml_type not in (GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_BF16):
+            if per_layer_token_emb.ggml_type not in (GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, GGML_TYPE_BF16):
                 raise GGUFError(
-                    f"{per_layer_token_emb.name}: expected Q5_K, Q6_K or BF16, got {ggml_type_name(per_layer_token_emb.ggml_type)}"
+                    f"{per_layer_token_emb.name}: expected Q5_K, Q6_K, Q8_0 or BF16, got {ggml_type_name(per_layer_token_emb.ggml_type)}"
                 )
-            if per_layer_token_emb.ggml_type == GGML_TYPE_Q6_K and gemma4_per_layer_dim != 256:
-                raise GGUFError(f"{per_layer_token_emb.name}: Q6_K requires 256 values per layer")
+            if per_layer_token_emb.ggml_type in (GGML_TYPE_Q6_K, GGML_TYPE_Q8_0) and gemma4_per_layer_dim != 256:
+                dtype = ggml_type_name(per_layer_token_emb.ggml_type)
+                raise GGUFError(f"{per_layer_token_emb.name}: {dtype} requires 256 values per layer")
             if per_layer_model_proj.ggml_type != GGML_TYPE_BF16:
                 raise GGUFError(
                     f"{per_layer_model_proj.name}: expected BF16, got {ggml_type_name(per_layer_model_proj.ggml_type)}"
