@@ -76,6 +76,7 @@ var routed__softcapped__experts__checked_8c =
     [ "routed_softcapped_experts_checked_q8_0_q8_activation", "routed__softcapped__experts__checked_8c.html#a0a86a84605dd1a7c7214a11d3d32ac58", null ],
     [ "routed_softcapped_experts_checked_q8_0_q8_activation_scaled_situ", "routed__softcapped__experts__checked_8c.html#afd7f2a2a53f9f485a1c4d64d0ae26be1", null ],
     [ "routed_swiglu_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#ab9b9ec0e20413f4b9df89010b733fc07", null ],
+    [ "routed_swiglu_experts_checked_q3_k_iq4_nl", "routed__softcapped__experts__checked_8c.html#a8a619bd831966612ab052e224547132c", null ],
     [ "routed_swiglu_experts_checked_q3_k_q5_1", "routed__softcapped__experts__checked_8c.html#add5b8eb41f9e627cd9a89c41d781852c", null ],
     [ "iq4_nl_values", "routed__softcapped__experts__checked_8c.html#a341acfacf16dbf3ebd58b3b00076ca71", null ],
     [ "q4_grouped", "routed__softcapped__experts__checked_8c.html#a2c590e8948e987165fe0ff5596fe8dc5", null ],
