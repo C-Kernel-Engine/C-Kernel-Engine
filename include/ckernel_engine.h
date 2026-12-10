@@ -1554,6 +1554,19 @@ void gemma4_per_layer_prepare_forward(float *per_layer_input,
                                       int vocab_size,
                                       float eps);
 
+void gemma4_per_layer_prepare_q6_k_forward(float *per_layer_input,
+                                      const float *hidden,
+                                      const int32_t *token_ids,
+                                      const void *per_layer_token_emb,
+                                      const uint16_t *per_layer_model_proj,
+                                      const float *per_layer_proj_norm,
+                                      int tokens,
+                                      int num_layers,
+                                      int embed_dim,
+                                      int per_layer_dim,
+                                      int vocab_size,
+                                      float eps);
+
 void gemma4_per_layer_prepare_bf16_forward(float *per_layer_input,
                                            const float *hidden,
                                            const int32_t *token_ids,

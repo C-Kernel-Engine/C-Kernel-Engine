@@ -120,6 +120,26 @@ class GGUFSourceIntegrityTests(unittest.TestCase):
         self.assertEqual(output.getvalue(), struct.pack("<4I", *(word << 16 for word in words)))
 
 
+    def test_q8_0_projection_widening_preserves_signed_weights(self):
+        from version.v8.scripts import convert_gguf_to_bump_v8 as converter
+
+        quant = tuple(range(-16, 16))
+        payload = struct.pack("<e32be32b", 0.25, *quant, 2.0, *reversed(quant))
+        output = BytesIO()
+        converter.copy_q8_0_to_f32_stream(
+            BytesIO(b"prefix" + payload), 6, 64, converter.HashingWriter(output),
+        )
+        expected = [0.25 * value for value in quant] + [2.0 * value for value in reversed(quant)]
+        self.assertEqual(struct.unpack("<64f", output.getvalue()), tuple(expected))
+        for count, raw, error in (
+            (63, payload, "complete 32-element blocks"),
+            (64, payload[:-1], "Unexpected EOF"),
+        ):
+            with self.subTest(count=count), self.assertRaisesRegex(converter.GGUFError, error):
+                converter.copy_q8_0_to_f32_stream(
+                    BytesIO(raw), 0, count, converter.HashingWriter(BytesIO()),
+                )
+
     def test_q3_k_directory_checks_full_rank_three_payload(self):
         weight = ("expert_gate", (256, 2, 3), 11, 0)
         with tempfile.TemporaryDirectory() as folder:
