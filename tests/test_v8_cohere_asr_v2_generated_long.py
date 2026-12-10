@@ -40,6 +40,8 @@ def test_reference_requires_same_audio_and_retains_first_token_divergence():
     assert result["exact_chunks"] == 0
     assert result["divergences"][0]["first_token"] == 1
     assert result["transcript_agreement"]["word_errors"] == 0
+    ref["transcript"] = ["hello"]
+    assert compare_reference(report, ref, 3)["transcript_agreement"]["word_errors"] == 0
     ref["audio"]["sha256"] = "different"
     with pytest.raises(ValueError, match="audio or transcription request differs"):
         compare_reference(report, ref, 3)

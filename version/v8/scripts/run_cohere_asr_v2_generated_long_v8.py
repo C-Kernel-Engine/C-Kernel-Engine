@@ -82,9 +82,14 @@ def compare_reference(report, reference, eos):
             first = next((i for i in range(common) if actual[i] != expected[i]), common)
             divergences.append({"chunk": index, "first_token": first,
                                 "actual_count": len(actual), "expected_count": len(expected)})
+    reference_text = reference["transcript"]
+    if isinstance(reference_text, list) and all(isinstance(text, str) for text in reference_text):
+        reference_text = " ".join(reference_text)
+    if not isinstance(reference_text, str):
+        raise ValueError("reference report has no supported transcript")
     return {"exact_chunks": len(sequences) - len(divergences),
             "divergences": divergences,
-            "transcript_agreement": word_error_rate(reference["transcript"], report["transcript"]),
+            "transcript_agreement": word_error_rate(reference_text, report["transcript"]),
             "source": "official_model_output"}
 
 
