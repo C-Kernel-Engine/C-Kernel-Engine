@@ -4468,6 +4468,10 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) -m py_compile version/v8/scripts/xray_numerical_parity_v8.py version/v8/scripts/xray_execution_state_v8.py version/v8/scripts/xray_decoder_pytorch_v8.py version/v8/scripts/xray_ck_persistent_replay_v8.py version/v8/scripts/build_xray_checkpoint_manifest_v8.py
 	@$(PYTHON) tests/test_v8_attention_contracts.py
 	@$(PYTHON) unittest/test_kv_cache_append_bounds.py
+	@CK_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/xray_kv_decode.py \
+		--library $(LIB) --contexts 1 256 257 1024 1025 --output $(BUILD_DIR)/kv-decode-xray.json
+	@CK_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/xray_kv_decode.py \
+		--library $(LIB) --geometry 6 3 70 --contexts 257 1025 --output $(BUILD_DIR)/kv-decode-xray-tail.json
 	@$(PYTHON) tests/test_v8_numerical_execution_contracts.py
 	@$(PYTHON) unittest/bf16/test_layernorm_storage_contract_bf16.py
 	@$(PYTHON) unittest/bf16/test_rmsnorm_pytorch_storage_bf16.py

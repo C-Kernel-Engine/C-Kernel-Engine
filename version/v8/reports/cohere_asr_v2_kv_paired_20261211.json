@@ -1,0 +1,103 @@
+{
+  "schema": "cke.v8.cohere_asr_v2_kv_paired.v1",
+  "model": "Cohere Transcribe 2 full 2B",
+  "host_cpu": "Ryzen 9 9950X3D",
+  "threads": 12,
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "audio_sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582",
+  "audio_seconds": 300,
+  "timestamps": false,
+  "same_tokens_all_chunks": true,
+  "all_audio_covered": true,
+  "loaded_runtime_sha256": {
+    "model_library": "2046911a4fcfdc9e67cb6924331eda8a4cd345aef3d3a13c5dd62081789f8c91",
+    "engine_library": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f",
+    "tokenizer_library": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068",
+    "weights": "beb80ce770777231f5a17bf9158b3491f333a1936f20dd36b39d7eb6551f23c2",
+    "manifest_map": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf",
+    "generated_c": "e5bbc79e99b11a28b9d5e8b0be25ea36ea9046407d28c713df4c9a0a9b270f04"
+  },
+  "timing_scope": "Sequential ABBA shared-host runs using the same generated library and last-logit path. Wall covers post-initialization transcription. Initialization is reported separately.",
+  "medians": {
+    "history": {
+      "wall_seconds": 111.63254353869706,
+      "decoder_seconds": 74.18061953247525,
+      "init_seconds": 14.53733250964433,
+      "encoder_seconds": 34.72718326211907
+    },
+    "cached": {
+      "wall_seconds": 50.96296202274971,
+      "decoder_seconds": 14.201540407724679,
+      "init_seconds": 0.45489109493792057,
+      "encoder_seconds": 34.04215641017072
+    }
+  },
+  "runs": [
+    {
+      "mode": "history",
+      "sample": "1-history",
+      "sha256": "9f59ff855c682c28cd11c896b259590a5fb10c09b1a1fd3d4f3b854ddc6f989a",
+      "chunk_count": 10,
+      "eos_chunks": 10,
+      "tokens": 1097,
+      "wall_seconds": 112.47274979529902,
+      "init_seconds": 28.621581432409585,
+      "decoder_seconds": 74.28585186507553,
+      "encoder_seconds": 35.432507102843374,
+      "peak_rss_kib": 6821916
+    },
+    {
+      "mode": "cached",
+      "sample": "1-cached",
+      "sha256": "46d321d7b3432309aece54d63486a8e3742e69aaf8d212d53c2f8fc75605fdc2",
+      "chunk_count": 10,
+      "eos_chunks": 10,
+      "tokens": 1097,
+      "wall_seconds": 50.95731687033549,
+      "init_seconds": 0.45913066202774644,
+      "decoder_seconds": 14.214781510178,
+      "encoder_seconds": 34.01967475563288,
+      "peak_rss_kib": 6536444
+    },
+    {
+      "mode": "cached",
+      "sample": "2-cached",
+      "sha256": "865541738e8c17aca9592ee0c21a54bb8f5f64b99ffbd2819765f9f3a40de96c",
+      "chunk_count": 10,
+      "eos_chunks": 10,
+      "tokens": 1097,
+      "wall_seconds": 50.968607175163925,
+      "init_seconds": 0.4506515278480947,
+      "decoder_seconds": 14.188299305271357,
+      "encoder_seconds": 34.06463806470856,
+      "peak_rss_kib": 6536952
+    },
+    {
+      "mode": "history",
+      "sample": "2-history",
+      "sha256": "419c0b52ffb02f6eee0f4bd3542056b2a94fd4f9d2e1d32a97bb1d7438f24e44",
+      "chunk_count": 10,
+      "eos_chunks": 10,
+      "tokens": 1097,
+      "wall_seconds": 110.7923372820951,
+      "init_seconds": 0.4530835868790746,
+      "decoder_seconds": 74.07538719987497,
+      "encoder_seconds": 34.021859421394765,
+      "peak_rss_kib": 6823248
+    }
+  ],
+  "source_revision": "1de5fb8cb79a1a6352b3ed68bce726de6d4fb75b"
+}

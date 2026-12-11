@@ -2457,6 +2457,7 @@ def _prefill_phase_decode_ops(
                 replacement["function"] = alternate["function"]
             replacement["args"] = [*op["args"][:3], copy.deepcopy(bias),
                                    *op["args"][3:]]
+            replacement["use_bound_linear_call"] = True
         transformed.append(replacement)
     return transformed
 
