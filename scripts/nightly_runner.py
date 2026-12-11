@@ -976,6 +976,10 @@ TEST_SUITES = {
         "Generated Cosmos Joint Vision and Action Velocity", "inference",
         ROOT / "tests" / "test_v8_cosmos_joint_velocity.py", pytest=True,
     ),
+    "zaya_cca_ingress": TestSuite(
+        "Generated ZAYA BF16 CCA Temporal Mixing", "inference",
+        ROOT / "tests" / "test_v8_zaya_cca_ingress.py", pytest=True,
+    ),
     "smolvla_action_ingress": TestSuite(
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
