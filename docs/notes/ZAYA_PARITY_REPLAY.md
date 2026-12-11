@@ -120,3 +120,25 @@ publisher order, with a regression at positions 241 and 594.
 P3 holds the report and reproduction files under
 `/data/cke/handoffs/zaya-78515d4/`. The working experimental variants
 are outside the default model circuit.
+
+## Layer-two grouped convolution
+
+The Ryzen layer-two replay held the publisher residual and router
+state fixed. Packed Q and K and the depthwise convolution agreed.
+The grouped convolution then differed at two values, with maximum
+absolute error 0.03125. Replaying exactly those operands through
+tap-major packed BF16 accumulation reproduced PyTorch. The isolated
+layer's final output also matched with the packed experimental path.
+
+The reusable checked provider explicitly declares prepacked filter banks,
+caller-owned workspace, the input-channel block and the pair reduction
+size. A 16-channel block matched both released layer-1 and layer-2
+captures. A whole-group tap order matched only layer 2. This second
+fixture caught a reduction choice that would otherwise appear exact. The ordinary
+portable convolution remains a separate provider. An experimental
+40-layer run using the packed convolution still selected 207071 and
+had 58,812 logits outside tolerance. Its first differing residual was
+in layer 1 and the first changed expert was in layer 9. On this single
+six-token prefill the no-major-fault samples were 187.3 and 210.4 ms.
+Keep this prefill performance result scoped to the numerically failing
+experimental graph.
