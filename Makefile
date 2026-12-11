@@ -1629,6 +1629,8 @@ test-cohere-asr-v2-generated-long-audio-auto:
 		set --; \
 		if [ -n "$$CK_COHERE_ASR_V2_LONG_WEIGHTS" ]; then set -- "$$@" --weights "$$CK_COHERE_ASR_V2_LONG_WEIGHTS"; fi; \
 		if [ -n "$$CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS" ]; then set -- "$$@" --max-reference-word-edits "$$CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS"; fi; \
+		if [ "$$CK_COHERE_ASR_V2_LONG_KV_CACHE" = 1 ]; then set -- "$$@" --kv-cache; fi; \
+		if [ -n "$$CK_COHERE_ASR_V2_LONG_BASELINE" ]; then set -- "$$@" --baseline-report "$$CK_COHERE_ASR_V2_LONG_BASELINE"; fi; \
 		$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/run_cohere_asr_v2_generated_long_v8.py \
 			--runtime-dir "$$CK_COHERE_ASR_V2_LONG_RUNTIME" \
 			--summary-only \
@@ -4466,6 +4468,10 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) -m py_compile version/v8/scripts/xray_numerical_parity_v8.py version/v8/scripts/xray_execution_state_v8.py version/v8/scripts/xray_decoder_pytorch_v8.py version/v8/scripts/xray_ck_persistent_replay_v8.py version/v8/scripts/build_xray_checkpoint_manifest_v8.py
 	@$(PYTHON) tests/test_v8_attention_contracts.py
 	@$(PYTHON) unittest/test_kv_cache_append_bounds.py
+	@CK_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/xray_kv_decode.py \
+		--library $(LIB) --contexts 1 256 257 1024 1025 --output $(BUILD_DIR)/kv-decode-xray.json
+	@CK_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/xray_kv_decode.py \
+		--library $(LIB) --geometry 6 3 70 --contexts 257 1025 --output $(BUILD_DIR)/kv-decode-xray-tail.json
 	@$(PYTHON) tests/test_v8_numerical_execution_contracts.py
 	@$(PYTHON) unittest/bf16/test_layernorm_storage_contract_bf16.py
 	@$(PYTHON) unittest/bf16/test_rmsnorm_pytorch_storage_bf16.py

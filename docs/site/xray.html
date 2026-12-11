@@ -1412,6 +1412,36 @@ cache_layout: kv_cache_v1 · layer/head/token/channel strides</code></pre>
 
 <h2>Gates and Commands</h2>
 
+<h3>KV decode replay</h3>
+<p>The numerical kernel suite writes <code>build/kv-decode-xray.json</code> and
+   <code>build/kv-decode-xray-tail.json</code>. The replay calls the native cache writers and
+   readers with fixed query and K/V values. It compares each reader to FP64 attention over
+   its stored values, reports the effect of FP16 storage separately, and checks unused cache
+   capacity, a rewind with stale rows, and two interleaved cache buffers. The second geometry
+   covers SIMD tails and a two-worker split.</p>
+<pre><code>make build/libckernel_engine.so
+CK_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 taskset -c 2 python benchmarks/xray_kv_decode.py \
+  --library build/libckernel_engine.so --repeats 8 --iterations 15 \
+  --output build/kv-decode-timing.json</code></pre>
+<p>Choose a CPU available to the process. Add <code>--legacy-baseline</code> with a prior
+   engine build for a bit-pattern check and alternating timing samples. The timing covers one
+   warm attention call, including its Python call overhead. Use generated-model replay to
+   measure prefill and decode latency across a complete graph.</p>
+<p>At 1,024 live rows with eight query heads, two KV heads and width 128, vectorizing the
+   legacy FP16-to-FP32 conversion reduced median attention latency from 355 to 178&nbsp;µs
+   on the Core i7-14700T (AVX2) and from 188 to 124&nbsp;µs on the Ryzen 9 9950X3D
+   (AVX-512). The tested outputs matched the previous provider bit for bit. Above
+   1,024 rows in this geometry, the legacy provider uses its existing scalar long-history path.</p>
+<p>The generated Qwen3.5 0.8B Q4 replay compares the production FP16 split provider with
+   an experimental FP32 circuit using identical weights and forced tokens. FP16 used 48&nbsp;MiB
+   of KV cache at 4,096 capacity, compared with 96&nbsp;MiB for FP32. Top predictions diverged
+   under forced history. The two circuits use different attention reductions in both phases, so
+   the generated comparison measures the combined effect. At a 1,024-token prompt on four
+   physical cores, median decode took 39.42&nbsp;ms/token in FP16 and 24.41&nbsp;ms/token in
+   FP32 on the P3. On Ryzen it took 18.68&nbsp;ms/token in FP16 and 19.09&nbsp;ms/token in FP32.
+   These are paired, affinity-controlled shared-host measurements. See the
+   <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/kv_decode_xray_20261211.json">retained KV replay and timing evidence</a>.</p>
+
 <pre><code># lightweight gate: schema, resolver, canonicalization, classification, bisection, manifest tests
 make test-bf16-xray
 

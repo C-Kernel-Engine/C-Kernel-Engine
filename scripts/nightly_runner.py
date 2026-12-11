@@ -1556,6 +1556,10 @@ TEST_SUITES = {
         "INTELLECT-3 Generated Routed and Shared MLP", "inference",
         ROOT / "tests" / "test_v8_intellect3_routed_mlp.py", pytest=True, timeout_sec=180,
     ),
+    "iq4_nl_routed_relu2": TestSuite(
+        "Generated IQ4_NL Routed ReLU-squared Experts", "inference",
+        ROOT / "tests" / "test_v8_routed_relu2_iq4_nl.py", pytest=True, timeout_sec=90,
+    ),
     "intellect3_decoder_block": TestSuite(
         "INTELLECT-3 Generated Decoder Block and KV Continuation", "inference",
         ROOT / "tests" / "test_v8_intellect3_decoder_block.py", pytest=True, timeout_sec=180,
@@ -1567,6 +1571,11 @@ TEST_SUITES = {
     "intellect3_token_logits": TestSuite(
         "INTELLECT-3 Generated 46-Layer Token-to-Logits", "inference",
         ROOT / "tests" / "test_v8_intellect3_gguf.py", pytest=True, timeout_sec=240,
+    ),
+    "nemotron35_transcribe_preencode": TestSuite(
+        "Nemotron 3.5 Transcribe Generated PEE Projection", "inference",
+        ROOT / "tests" / "test_v8_nemotron35_transcribe_preencode.py",
+        pytest=True, timeout_sec=90,
     ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",

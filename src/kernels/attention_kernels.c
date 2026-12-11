@@ -377,7 +377,19 @@ static inline void ck_local_fp16_to_fp32_row(const uint16_t *src, float *dst, in
     if (!src || !dst || n <= 0) {
         return;
     }
-    for (int i = 0; i < n; ++i) {
+    int i = 0;
+#if defined(__AVX512F__)
+    for (; i <= n - 16; i += 16) {
+        const __m256i half = _mm256_loadu_si256((const __m256i *)(src + i));
+        _mm512_storeu_ps(dst + i, _mm512_cvtph_ps(half));
+    }
+#elif defined(__F16C__) && defined(__AVX__)
+    for (; i <= n - 8; i += 8) {
+        const __m128i half = _mm_loadu_si128((const __m128i *)(src + i));
+        _mm256_storeu_ps(dst + i, _mm256_cvtph_ps(half));
+    }
+#endif
+    for (; i < n; ++i) {
         dst[i] = CK_FP16_TO_FP32(src[i]);
     }
 }

@@ -1,0 +1,68 @@
+<!-- TITLE: Nemotron 3.5 Transcribe Generated Encoder -->
+<!-- NAV: contributing -->
+
+<h1>Nemotron 3.5 Transcribe: First Generated Boundary</h1>
+<p>This is NVIDIA's <strong>30B-A4B speech language model</strong>, not the
+streaming 0.6B ASR checkpoint or a text-only Nemotron-H checkpoint.</p>
+
+<h2>Pinned artifacts</h2>
+<ul>
+  <li><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF/tree/cbd72f20b96fab06e8106dba70408210fd789794">Publisher GGUF revision</a></li>
+  <li><a href="https://github.com/NVIDIA/NeMo-Speech.cpp/blob/abb0523d8c9cd47737ebf0f6cbe389e5537ff0f8/src/speechlm/pee/pee_rope_transformer.cpp#L217">NeMo-Speech.cpp feature stacking and projection</a></li>
+  <li>Encoder SHA-256: <code>98b97e3b591a268229762fed39b7cbb26a322aa89a15f0bbee49d340bbdf6fe1</code></li>
+</ul>
+<table>
+  <thead><tr><th>Artifact</th><th>Observed storage</th><th>Tested here</th></tr></thead>
+  <tbody>
+    <tr><td>Encoder-F16</td><td>259 F16, 627 F32; GGUF architecture <code>pee</code></td>
+        <td>Two generated pre-encoder projections with released weights</td></tr>
+    <tr><td>IQ4_NL decoder</td><td>48 IQ4_NL, 122 Q8_0, 4 BF16, 243 F32; <code>nemotron_h_moe</code></td>
+        <td>Directory only</td></tr>
+    <tr><td>NVFP4 decoder</td><td>116 NVFP4, 57 BF16, 522 F32; <code>nemotron_h_moe</code></td>
+        <td>Directory only; mixed storage and scale tensors differ from IQ4_NL</td></tr>
+    <tr><td>DFlash2 BF16</td><td>Separate speculative draft artifact</td>
+        <td>Out of scope for initial transcription</td></tr>
+  </tbody>
+</table>
+<p>Both decoder directories classify as 23 Mamba, 24 MoE, and 6 attention
+layers under the existing Nemotron-H classifier. IQ4_NL is used for both
+routed matrices in all 24 MoE layers. NVFP4 is used for both matrices in 23
+layers, with BF16 for both in one layer. The generic Nemotron-H converter's
+weight allowlist does not admit IQ4_NL or NVFP4. Existing providers for
+other expert activations do not validate the Nemotron-H ReLU-squared path.</p>
+
+<h2>Verified stage</h2>
+<p>PEE stacks eight consecutive 128-channel frames in frame-major order,
+zero-padding an incomplete final group. Its bias-free projections take
+1024 channels and return 1280 channels (ASR) or 512 channels (diarization).
+The replay reads F16 or F32 GGUF projection storage, widens the selected
+weights to F32, and runs the existing checked projection through generated C.
+Python only loads tensors and lays out the features. This does not exercise
+a native packed F16 provider.</p>
+<pre><code>CK_NEMOTRON35_TRANSCRIBE_ENCODER=/path/to/pinned-encoder.gguf \
+  python -m pytest -q tests/test_v8_nemotron35_transcribe_preencode.py
+
+python -m version.v8.scripts.replay_nemotron35_transcribe_preencode_v8 \
+  --encoder /path/to/pinned-encoder.gguf --branch asr \
+  --features asr-branch-input.npy --build-dir new-preencode-build \
+  --output projected.npy</code></pre>
+<p>The released test uses 11 deterministic synthetic input frames, exercises
+the zero tail, and compares both outputs against independent FP64 arithmetic.
+The asset-free nightly test also rejects swapped frame order, wrong artifact
+kind, incompatible dimensions, and truncated weights.</p>
+
+<h2>Next acceptance gates</h2>
+<ol>
+  <li>Capture the publisher front end and first PEE block on a short public
+      WAV. Test normalization, partial RoPE, Q/K normalization, and full
+      attention separately. Then connect PEE fusion and the audio prefix.</li>
+  <li>Validate the published IQ4_NL decoder against the Nemotron-H layer map
+      and checked providers. Verify routed weights and continuation on an audio
+      prefix before claiming decoder compatibility.</li>
+  <li>Score a complete generated WAV-to-transcript run against the pinned
+      NeMo-Speech.cpp implementation and an independent transcript. Verify normal
+      stop and repeat requests. Test BF16 and NVFP4 separately, including scale
+      handling.</li>
+</ol>
+<p>No full encoder, audio-to-text, NeMo-Speech.cpp numerical parity, latency,
+or serving result is claimed here.</p>

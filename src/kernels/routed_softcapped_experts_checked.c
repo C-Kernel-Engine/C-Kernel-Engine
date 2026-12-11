@@ -114,6 +114,72 @@ static int region(const void *p, size_t bytes)
     return p && bytes && (uintptr_t)p <= UINTPTR_MAX - bytes;
 }
 
+int routed_relu2_experts_checked_iq4_nl(
+    const float *hidden, const int32_t *ids, const float *route_weights,
+    const void *up, const void *down, float *output, float *work,
+    size_t rows, size_t width, size_t inner, size_t experts, size_t top_k,
+    size_t hidden_elements, size_t id_elements, size_t route_elements,
+    size_t up_bytes, size_t down_bytes, size_t output_elements, size_t work_elements)
+{
+    if (!rows || rows > CHECKED_ROUTED_EXPERT_MAX_ROWS || !width || width > 8192 ||
+        !inner || inner > 8192 || width % QK8_0 || inner % QK8_0 ||
+        !experts || experts > 1024 || !top_k || top_k > experts) return -1;
+    const size_t elements = rows * width;
+    const size_t routes = rows * top_k;
+    const size_t up_row = width / QK8_0 * IQ4_NL_BLOCK_BYTES;
+    const size_t down_row = inner / QK8_0 * IQ4_NL_BLOCK_BYTES;
+    const size_t matrix = inner * up_row;
+    const size_t scratch = elements + inner;
+    if (matrix > SIZE_MAX / experts || up_bytes != experts * matrix ||
+        down_bytes != experts * matrix || hidden_elements < elements ||
+        id_elements < routes || route_elements < routes || output_elements < elements ||
+        work_elements < scratch) return -1;
+    if (!ck_checked_region(hidden, elements) || !ck_checked_region(route_weights, routes) ||
+        !ck_checked_region(output, elements) || !ck_checked_region(work, scratch) ||
+        !region(ids, routes * sizeof(*ids)) || (uintptr_t)ids % _Alignof(int32_t) ||
+        !region(up, up_bytes) || !region(down, down_bytes)) return -1;
+    const void *inputs[] = {hidden, ids, route_weights, up, down};
+    const size_t bytes[] = {elements * sizeof(float), routes * sizeof(*ids),
+                            routes * sizeof(float), up_bytes, down_bytes};
+    const size_t work_bytes = scratch * sizeof(float);
+    const size_t out_bytes = elements * sizeof(float);
+    if (contains_overlap(output, out_bytes, work, work_bytes)) return -1;
+    for (size_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); ++i)
+        if (contains_overlap(output, out_bytes, inputs[i], bytes[i]) ||
+            contains_overlap(work, work_bytes, inputs[i], bytes[i])) return -1;
+    for (size_t i = 0; i < routes; ++i)
+        if (ids[i] < 0 || (size_t)ids[i] >= experts || !isfinite(route_weights[i])) return -1;
+    if (!ck_checked_finite_bulk(hidden, elements)) return -1;
+
+    /* Stage the reduction so bad packed scales cannot partially publish a row. */
+    float *activation = work + elements;
+    memset(work, 0, out_bytes);
+    for (size_t r = 0; r < rows; ++r) {
+        const float *x = hidden + r * width;
+        float *y = work + r * width;
+        for (size_t k = 0; k < top_k; ++k) {
+            const size_t route = r * top_k + k;
+            const size_t offset = (size_t)ids[route] * matrix;
+            const unsigned char *u = (const unsigned char *)up + offset;
+            const unsigned char *d = (const unsigned char *)down + offset;
+            for (size_t h = 0; h < inner; ++h) {
+                const float v = expert_dot(x, u + h * up_row, width, EXPERT_IQ4_NL, NULL);
+                if (!isfinite(v)) return -1;
+                activation[h] = v > 0.0f ? v * v : 0.0f;
+            }
+            if (!ck_checked_finite_bulk(activation, inner)) return -1;
+            for (size_t h = 0; h < width; ++h) {
+                const float v = expert_dot(activation, d + h * down_row, inner, EXPERT_IQ4_NL, NULL);
+                const volatile float term = route_weights[route] * v;
+                y[h] += term;
+            }
+        }
+    }
+    if (!ck_checked_finite_bulk(work, elements)) return -1;
+    memcpy(output, work, out_bytes);
+    return 0;
+}
+
 #define EXPERT_ARGS \
     const float *hidden, const int32_t *ids, const float *route_weights, \
     const int32_t *expert_slots, const void *gate, const void *up, const void *down, \

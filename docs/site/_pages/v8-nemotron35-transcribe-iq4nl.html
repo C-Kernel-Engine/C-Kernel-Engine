@@ -1,0 +1,44 @@
+<!-- TITLE: Nemotron 3.5 Transcribe IQ4_NL Expert Replay -->
+<!-- NAV: contributing -->
+
+<h1>Nemotron 3.5 Transcribe IQ4_NL Expert Replay</h1>
+<p>The <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF/tree/cbd72f20b96fab06e8106dba70408210fd789794">published decoder</a>
+uses IQ4_NL for both routed matrices in all 24 MoE layers. The first
+routed block, <code>blk.1</code>, has 128 experts with hidden width 2688 and
+intermediate width 1856. Its activation is ReLU-squared, not SwiGLU.</p>
+
+<p>The checked provider reads packed GGML blocks in each dot, reusing the
+existing split-half nibble decode. The portable baseline uses FP32
+activations, ordered FP64 dots rounded to FP32, a FP32 ReLU-squared
+intermediate, and a FP32 weighted sum in route order. Caller-owned
+workspace holds one expert activation plus the staged output. Invalid
+routes, malformed spans, and nonfinite results cannot publish output.
+This is not an ISA-tuned or reference-backend bitwise contract.</p>
+
+<h2>Reproduce</h2>
+<p>The portable nightly and registered generated-consumer tests need no
+model assets. For the optional released test, fetch the following inclusive
+byte ranges from the pinned <code>NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-IQ4_NL.gguf</code>
+file using HTTP range requests. Check <code>Content-Range</code> and the SHA-256
+in the test before using the files. Each slice contains the first two experts
+for one weight role.</p>
+<table>
+  <thead><tr><th>Local name</th><th>GGUF tensor</th><th>Byte range</th></tr></thead>
+  <tbody>
+    <tr><td><code>iq4-up.bin</code></td><td><code>blk.1.ffn_up_exps.weight</code></td><td>1829662176-1835274719</td></tr>
+    <tr><td><code>iq4-down.bin</code></td><td><code>blk.1.ffn_down_exps.weight</code></td><td>1458481632-1464094175</td></tr>
+  </tbody>
+</table>
+<pre><code>CK_NEMOTRON35_IQ4_EXPERT_SLICES=/path/to/slices \
+  python -m pytest -q tests/test_v8_routed_relu2_iq4_nl.py</code></pre>
+<p>The synthetic and released tests compare generated execution against an
+independent dense FP64 dot reference with explicit FP32 boundaries. The
+synthetic prefill and decode tests also verify that an invalid expert ID or
+NaN routing weight leaves the previous result unchanged.</p>
+
+<h2>Remaining gates</h2>
+<p>The production Nemotron-H importer and circuit do not yet select this
+provider. The next gate is a complete generated routed block with the real
+router and shared expert, followed by the mixed Mamba/attention decoder and
+an independent WAV-to-transcript run. This fixture does not demonstrate
+NVFP4 support, end-to-end parity, or performance.</p>

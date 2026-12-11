@@ -610,6 +610,47 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
     float rope_theta,
     int position_offset);
 
+/* Cache values are FP32 containers for BF16-rounded K/V. The caller supplies
+ * separate self buffers [kv_heads, self_capacity, head_dim] and cross buffers
+ * [heads, encoder_frames, head_dim]. Offset zero prepares a new segment.
+ * Later calls accept one token and reuse cross buffers at the same extent. */
+int audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace(
+    const float *input,
+    const float *encoder,
+    const void *self_norm_weight,
+    const void *self_q_weight,
+    const void *self_k_weight,
+    const void *self_v_weight,
+    const void *self_q_norm_weight,
+    const void *self_k_norm_weight,
+    const void *self_out_weight,
+    const void *cross_norm_weight,
+    const void *cross_q_weight,
+    const void *cross_k_weight,
+    const void *cross_v_weight,
+    const void *cross_q_norm_weight,
+    const void *cross_k_norm_weight,
+    const void *cross_out_weight,
+    const void *ffn_norm_weight,
+    const void *ffn_gate_weight,
+    const void *ffn_up_weight,
+    const void *ffn_down_weight,
+    float *output,
+    void *workspace,
+    size_t workspace_bytes,
+    int tokens,
+    int encoder_frames,
+    int hidden_size,
+    int intermediate_size,
+    int heads,
+    int kv_heads,
+    int head_dim,
+    float rms_norm_epsilon,
+    float rope_theta,
+    int position_offset,
+    float *self_key, float *self_value, int self_capacity,
+    float *cross_key, float *cross_value);
+
 int audio_glu_split_channel_major_f32(
     const float *input,
     float *output,

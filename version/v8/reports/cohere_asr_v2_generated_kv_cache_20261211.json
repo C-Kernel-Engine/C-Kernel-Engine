@@ -1,0 +1,343 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_kv_cache.v1",
+  "host": "cke-amd-zen5-01",
+  "scope": "Opt-in generated decoder cache; timing is advisory on a shared host.",
+  "nano_same_build_comparison": {
+    "audio_seconds": 300,
+    "cached_decoder_seconds": 6.395196926314384,
+    "full_history_decoder_seconds": 21.499009108170867,
+    "cached_wall_seconds": 48.118806739803404,
+    "full_history_wall_seconds": 40.20569253433496,
+    "qualification": "Both ran sequentially, but other jobs were active on Ryzen. Decoder time decreased; total wall time did not."
+  },
+  "two_b_same_build_comparison": {
+    "audio_seconds": 300,
+    "cached_decoder_seconds": 12.469064265023917,
+    "full_history_decoder_seconds": 55.77891546674073,
+    "cached_wall_seconds": 52.69223987683654,
+    "full_history_wall_seconds": 104.76760028675199,
+    "qualification": "Shared-host diagnostic. The uncached run overlapped the cached 42-minute replay."
+  },
+  "nano_five_minute": {
+    "case": "nano-cached",
+    "status": "pass",
+    "error": null,
+    "baseline_exact": true,
+    "cache_logit_probe": null,
+    "timing": {
+      "init_seconds": 12.12696656305343,
+      "decoder_prefill_seconds": 0.13814648799598217,
+      "decoder_append_seconds": 6.205799007322639,
+      "wall_seconds": 48.118806739803404,
+      "audio_seconds": 300
+    },
+    "decoder_cache_bytes": 18546704,
+    "covered_samples": 4800000,
+    "reference_parity": null,
+    "decoder_seconds": 6.395196926314384,
+    "peak_rss_kib": 2980468,
+    "audio": {
+      "bytes": 9600044,
+      "sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582"
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 73784,
+        "sha256": "0cf0f5ad2afd8b66e553312c4a2ee89a58148f5e5f06fce3d000df421af560be"
+      },
+      "engine_library": {
+        "bytes": 2411304,
+        "sha256": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 912595856,
+        "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+      },
+      "manifest_map": {
+        "bytes": 98351,
+        "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+      },
+      "generated_c": {
+        "bytes": 219887,
+        "sha256": "5c0452e3255041761570fae62b7caad61c45cdb6d10a8f48016d8fb2a0e306c5"
+      }
+    }
+  },
+  "two_b_short": {
+    "case": "2b-short",
+    "status": "pass",
+    "error": null,
+    "baseline_exact": true,
+    "cache_logit_probe": {
+      "rows": 35,
+      "exact_rows": 13,
+      "max_abs": 0.25
+    },
+    "timing": {
+      "init_seconds": 44.97258209809661,
+      "decoder_prefill_seconds": 0.04435780877247453,
+      "decoder_append_seconds": 0.34736598655581474,
+      "wall_seconds": 19.729518027044833,
+      "audio_seconds": 7.435
+    },
+    "decoder_cache_bytes": 37093392,
+    "covered_samples": 118960,
+    "reference_parity": null,
+    "decoder_seconds": 1.0759834321215749,
+    "peak_rss_kib": 6149516,
+    "audio": {
+      "bytes": 237964,
+      "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 90168,
+        "sha256": "2046911a4fcfdc9e67cb6924331eda8a4cd345aef3d3a13c5dd62081789f8c91"
+      },
+      "engine_library": {
+        "bytes": 2411304,
+        "sha256": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 364013,
+        "sha256": "e5bbc79e99b11a28b9d5e8b0be25ea36ea9046407d28c713df4c9a0a9b270f04"
+      }
+    }
+  },
+  "nano_multilingual_verbatim": [
+    {
+      "language": "ar",
+      "status": "pass",
+      "error": null,
+      "audio": {
+        "bytes": 320684,
+        "sha256": "d5c8303190eba255f28bbcd7f2dcf2b952972975ab57e1ee4accd0a41e2bb3d7"
+      },
+      "reference_parity": {
+        "exact_chunks": 1,
+        "divergences": [],
+        "transcript_agreement": {
+          "word_error_rate": 0,
+          "word_errors": 0,
+          "reference_words": 19,
+          "candidate_words": 19
+        },
+        "source": "official_model_output",
+        "identity": {
+          "bytes": 1323,
+          "sha256": "01b1964f477ce9b98ffd2c9e8e05ca414074253ff3c56d6ca7c3f61ce2647089"
+        },
+        "allowed_word_edits": null
+      },
+      "covered_samples": 160320
+    },
+    {
+      "language": "fr",
+      "status": "pass",
+      "error": null,
+      "audio": {
+        "bytes": 318764,
+        "sha256": "a12825e8fbf4db24341261f27f69e08d1497e1baa191c61442609d5cb5bb8d49"
+      },
+      "reference_parity": {
+        "exact_chunks": 1,
+        "divergences": [],
+        "transcript_agreement": {
+          "word_error_rate": 0,
+          "word_errors": 0,
+          "reference_words": 23,
+          "candidate_words": 23
+        },
+        "source": "official_model_output",
+        "identity": {
+          "bytes": 1085,
+          "sha256": "27f33835f1f79422a8448f9677ca60727825491393ab108e0dc4a8430ff011be"
+        },
+        "allowed_word_edits": null
+      },
+      "covered_samples": 159360
+    },
+    {
+      "language": "ja",
+      "status": "pass",
+      "error": null,
+      "audio": {
+        "bytes": 320684,
+        "sha256": "9c8102a292195b484d915d52adc708843777a27ed89f948431b396e401310004"
+      },
+      "reference_parity": {
+        "exact_chunks": 1,
+        "divergences": [],
+        "transcript_agreement": {
+          "word_error_rate": 0,
+          "word_errors": 0,
+          "reference_words": 2,
+          "candidate_words": 2
+        },
+        "source": "official_model_output",
+        "identity": {
+          "bytes": 911,
+          "sha256": "be3d65660f2a13dd990b7164f10021c82eeee5ada20076cd8445b5499ea54cb4"
+        },
+        "allowed_word_edits": null
+      },
+      "covered_samples": 160320
+    }
+  ],
+  "two_b_five_minute": {
+    "status": "pass",
+    "baseline_exact": true,
+    "timing": {
+      "init_seconds": 31.420219695661217,
+      "decoder_prefill_seconds": 0.2535295616835356,
+      "decoder_append_seconds": 12.172045182902366,
+      "wall_seconds": 52.69223987683654,
+      "audio_seconds": 300
+    },
+    "decoder_cache_bytes": 37093392,
+    "decoder_seconds": 12.469064265023917,
+    "covered_samples": 4800000,
+    "peak_rss_kib": 6540672,
+    "audio": {
+      "bytes": 9600044,
+      "sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582"
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 90168,
+        "sha256": "2046911a4fcfdc9e67cb6924331eda8a4cd345aef3d3a13c5dd62081789f8c91"
+      },
+      "engine_library": {
+        "bytes": 2411304,
+        "sha256": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 364013,
+        "sha256": "e5bbc79e99b11a28b9d5e8b0be25ea36ea9046407d28c713df4c9a0a9b270f04"
+      }
+    }
+  },
+  "two_b_cached_42_minute": {
+    "status": "pass",
+    "covered_samples": 40672000,
+    "timing": {
+      "init_seconds": 34.44882347621024,
+      "decoder_prefill_seconds": 1.9765225648880005,
+      "decoder_append_seconds": 132.64815174415708,
+      "wall_seconds": 338.84731909586117,
+      "audio_seconds": 2542
+    },
+    "peak_rss_kib": 6677240,
+    "decoder_seconds": 135.14581426093355,
+    "all_eos": true,
+    "chunks": 79,
+    "audio": {
+      "bytes": 81344098,
+      "sha256": "5690063a657511ab16498b2f9aefc720c8d1c517e1e450445a8467ce710116fe"
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 90168,
+        "sha256": "2046911a4fcfdc9e67cb6924331eda8a4cd345aef3d3a13c5dd62081789f8c91"
+      },
+      "engine_library": {
+        "bytes": 2411304,
+        "sha256": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 364013,
+        "sha256": "e5bbc79e99b11a28b9d5e8b0be25ea36ea9046407d28c713df4c9a0a9b270f04"
+      }
+    },
+    "qualification": "Coverage and EOS only; no full-recording token oracle comparison."
+  },
+  "nano_short": {
+    "status": "pass",
+    "baseline_exact": true,
+    "cache_logit_probe": {
+      "rows": 35,
+      "exact_rows": 13,
+      "max_abs": 0.125
+    },
+    "cache_isolation_probe": "interleaved_distinct_prompt_and_undersize_rejection",
+    "decoder_cache_bytes": 18546704,
+    "covered_samples": 118960,
+    "timing": {
+      "init_seconds": 12.880820067133754,
+      "decoder_prefill_seconds": 0.04745625797659159,
+      "decoder_append_seconds": 0.18130595097318292,
+      "wall_seconds": 7.959018424153328,
+      "audio_seconds": 7.435
+    },
+    "audio": {
+      "bytes": 237964,
+      "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 73784,
+        "sha256": "0cf0f5ad2afd8b66e553312c4a2ee89a58148f5e5f06fce3d000df421af560be"
+      },
+      "engine_library": {
+        "bytes": 2411304,
+        "sha256": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 912595856,
+        "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+      },
+      "manifest_map": {
+        "bytes": 98351,
+        "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+      },
+      "generated_c": {
+        "bytes": 219887,
+        "sha256": "5c0452e3255041761570fae62b7caad61c45cdb6d10a8f48016d8fb2a0e306c5"
+      }
+    }
+  }
+}

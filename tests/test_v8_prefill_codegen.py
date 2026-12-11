@@ -466,6 +466,12 @@ int main(void) {
         emitted = codegen_v8.codegen_core_v8.emit_op(selected[1])
         self.assertIn("prefill_order_gemv(", emitted)
         self.assertIn("(float*)(model->bump + W_LAYER_2_B2),", emitted)
+        for operation in ("recurrent_gate_proj", "mlp_gate_up", "out_proj"):
+            with self.subTest(operation=operation):
+                continuation = {**selected[1], "op": operation}
+                emitted = codegen_v8.codegen_core_v8.emit_op(continuation)
+                self.assertEqual(emitted.count("prefill_order_gemv("), 1)
+                self.assertIn("(float*)(model->bump + W_LAYER_2_B2),", emitted)
         without_bias = dict(prefill_projection, args=[
             arg for arg in prefill_projection["args"] if arg["name"] != "bias"])
         no_bias = codegen_v8._prefill_phase_decode_ops(
