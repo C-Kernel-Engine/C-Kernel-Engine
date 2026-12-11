@@ -1721,6 +1721,17 @@
       "position_transform": null,
       "description": "Splits channel-major log magnitude and raw phase into separate frame-bin-contiguous tensors, applying expf to magnitude channels and sinf to phase channels. Full validation preserves both outputs on failure."
     },
+    "routed_relu2_iq4_nl_fp64_dot_fp32_route_ordered": {
+      "operator_family": "routed_relu2_experts_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "iq4_nl", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "iq4_nl_split_half_dot_then_fp32_relu_squared_then_dot_then_fp32_route_order"},
+      "rounding": {"mode": "rne", "points": ["reduction_finalize", "activation_intermediate_store", "reduction_update", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Two ascending FP64 dots over packed IQ4_NL and FP32 operands, stored in FP32 at projection boundaries; ReLU squared and weighted routing sum are FP32 in route order."
+    },
     "audio_stft_mag_phase_direct_f64_accum_fp32": {
       "operator_family": "audio_stft_mag_phase_checked",
       "status": "validated",
