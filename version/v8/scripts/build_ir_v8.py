@@ -5894,6 +5894,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "routed_softcapped_experts_checked": "routed_softcapped_experts_checked",
     "routed_swiglu_experts_checked": "routed_swiglu_experts_checked",
     "routed_relu2_experts_checked": "routed_relu2_experts_checked",
+    "relu2_rows_checked": "relu2_rows_checked",
     "linear_rows_q8_0_checked": "linear_rows_q8_0_checked",
     "linear_rows_q3_k_checked": "linear_rows_q3_k_checked",
     "linear_rows_q5_1_checked": "linear_rows_q5_1_checked",
