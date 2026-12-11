@@ -222,3 +222,19 @@ to the layer shard, `layer36-before.npz`, and
 `python -m pytest -q tests/test_v8_zaya_decoder_layer.py -k layer36`.
 The test checks the generated residual against the published text
 trajectory and verifies failed-call recovery on the same arena.
+
+Use the same capture for a bounded replay when isolating a new cached
+discrepancy. For example, run:
+
+```sh
+CK_NUM_THREADS=8 taskset -c 0-7 python -m tests.replay_zaya_layer_reference \
+  --checkpoint "$model" --reference "$reference/reference.npz" \
+  --native-trace "$native/layers_1.npz" --layer 36 --step 1 --packed \
+  --prefix-cache "$packet/layer36-before.npz" --output "$isolated"
+```
+
+Both isolated cases receive the same cache, with only their incoming
+residual and router state taken from different traces. The report
+records the cache hash. Capture and compare connected cache values
+separately when the fixed-cache replay cannot reproduce a connected
+mismatch.
