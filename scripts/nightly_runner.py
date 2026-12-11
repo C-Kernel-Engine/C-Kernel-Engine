@@ -984,6 +984,10 @@ TEST_SUITES = {
         "Generated LingBot VLA FP32 Cached Action Layer", "inference",
         ROOT / "tests" / "test_v8_lingbot_action_layer.py", pytest=True,
     ),
+    "lingbot_robotwin_io": TestSuite(
+        "LingBot RoboTwin State and Publisher Action Units", "inference",
+        ROOT / "tests" / "test_v8_lingbot_robotwin_io.py", pytest=True,
+    ),
     "lingbot_routed_mlp": TestSuite(
         "Generated LingBot VLA FP32 Routed and Shared Expert", "inference",
         ROOT / "tests" / "test_v8_lingbot_routed_mlp.py", pytest=True,
