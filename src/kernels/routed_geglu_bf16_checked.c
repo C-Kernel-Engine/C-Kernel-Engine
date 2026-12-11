@@ -13,6 +13,9 @@ int ck_linear_rows_bf16_blas_checked(const uint16_t *, size_t, const uint16_t *,
                                      size_t, size_t, size_t);
 int ck_linear_rows_bf16_cblas_checked(const uint16_t *, size_t, const uint16_t *, size_t,
                                       uint16_t *, size_t, float *, size_t, size_t, size_t, size_t);
+int ck_linear_rows_bf16_packed_checked(
+    const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *,
+    size_t, size_t, size_t, size_t, size_t);
 int ck_geglu_tanh_bf16_checked(const uint16_t *, const uint16_t *, uint16_t *, float *, size_t);
 int ck_swiglu_bf16_checked(const uint16_t *, const uint16_t *, uint16_t *, float *, size_t);
 
@@ -22,11 +25,18 @@ typedef struct {
     uint16_t *stage;
     size_t stage_elements;
     int projection_mode;
+    size_t single_row_pairs, multi_row_pairs;
 } projection_workspace;
 
 static int project(const uint16_t *input, const uint16_t *weight, uint16_t *out,
                    size_t rows, size_t in_width, size_t out_width, projection_workspace work)
 {
+    if (work.projection_mode == 3) {
+        const size_t pairs = rows == 1 ? work.single_row_pairs : work.multi_row_pairs;
+        return ck_linear_rows_bf16_packed_checked(
+            input, rows * in_width, weight, in_width * out_width, out,
+            rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width, pairs);
+    }
     if (work.projection_mode == 2)
         return ck_linear_rows_bf16_cblas_checked(
             input, rows * in_width, weight, in_width * out_width, out,
@@ -55,6 +65,7 @@ typedef struct {
     int projection_mode;
     float gate_cap, up_cap;
     int staged_swiglu;
+    size_t single_row_pairs, multi_row_pairs;
 } expert_arithmetic;
 
 static int softcapped_swiglu(const uint16_t *gate, const uint16_t *up,
@@ -140,7 +151,9 @@ static int routed_experts_bf16_checked(
     uint16_t *route_stage = accum + rh;
     if (softcapped) memset(float_work, 0, rh * sizeof(*float_work));
     else if (!staged_swiglu) memset(accum, 0, rh * sizeof(*accum));
-    const projection_workspace projection = {blas, blas_elements, stage, rh + 2 * ri, projection_mode};
+    const projection_workspace projection = {
+        blas, blas_elements, stage, rh + 2 * ri, projection_mode, math.single_row_pairs, math.multi_row_pairs
+    };
 
     // Match expert-major index_add order. The route slot is used only to
     // associate the input row and scaled probability with this expert.
@@ -236,7 +249,7 @@ int ck_routed_geglu_bf16_checked(
     if (use_blas != 0 && use_blas != 1)
         return -2;
     return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
-        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){use_blas, 0, 0, 0},
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.projection_mode = use_blas},
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 
@@ -249,7 +262,7 @@ int ck_routed_geglu_bf16_cblas_checked(
     size_t gate_elements, size_t down_elements)
 {
     return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
-        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){2, 0, 0, 0},
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.projection_mode = 2},
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 
@@ -264,7 +277,7 @@ int ck_routed_softcapped_experts_checked_bf16(
     if (!isfinite(gate_cap) || gate_cap <= 0 || !isfinite(1.0f / gate_cap) ||
         !isfinite(up_cap) || up_cap <= 0 || !isfinite(1.0f / up_cap)) return -2;
     return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
-        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){0, gate_cap, up_cap, 0},
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.gate_cap = gate_cap, .up_cap = up_cap},
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 
@@ -277,7 +290,30 @@ int ck_routed_swiglu_fp32_route_sum_bf16_checked(
     size_t down_elements)
 {
     return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
-        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){0, 0, 0, 1},
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.staged_swiglu = 1},
+        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
+}
+
+/* Packed expert banks use the same layout as the dense packed projection.
+ * The circuit declares the reduction partition for each actual expert batch. */
+int ck_routed_swiglu_packed_bf16_checked(
+    const uint16_t *input, const int32_t *ids, const float *scores,
+    const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes,
+    void *workspace, size_t workspace_bytes, size_t rows, size_t width,
+    size_t inner, size_t experts, size_t top_k, size_t hidden_elements,
+    size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements,
+    size_t single_row_pairs, size_t multi_row_pairs)
+{
+    const size_t pairs = (width < inner ? width : inner) / 2;
+    if (width % 16 || inner % 8 || !single_row_pairs || single_row_pairs > pairs ||
+        !multi_row_pairs || multi_row_pairs > pairs)
+        return -2;
+    const expert_arithmetic math = {
+        .projection_mode = 3, .staged_swiglu = 1,
+        .single_row_pairs = single_row_pairs, .multi_row_pairs = multi_row_pairs
+    };
+    return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, math,
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 

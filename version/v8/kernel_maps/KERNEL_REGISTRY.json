@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 746,
+      "total": 747,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -304,7 +304,7 @@
         "routed_relu2_experts_checked": 1,
         "routed_softcapped_experts_checked": 25,
         "routed_swiglu_experts_checked": 5,
-        "routed_swiglu_fp32_route_sum_bf16_checked": 1,
+        "routed_swiglu_fp32_route_sum_bf16_checked": 2,
         "row_prefix_f32_checked": 1,
         "rowwise_bias_add": 1,
         "runtime_copy_valid": 1,
@@ -148013,6 +148013,388 @@
       },
       "name": "routed_swiglu_fp32_route_sum_bf16_checked",
       "_source_file": "routed_swiglu_fp32_route_sum_bf16_checked.json"
+    },
+    {
+      "id": "routed_swiglu_packed_bf16_checked",
+      "op": "routed_swiglu_fp32_route_sum_bf16_checked",
+      "operation_interface": "moe.swiglu.bf16.packed_expert_partitions.checked.v1",
+      "variant": "packed_bf16_expert_partitions_fp32_route_sum",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "dims": [
+        "R",
+        "H",
+        "I",
+        "E",
+        "K"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "ids",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gate_up",
+          "dtype": "bf16",
+          "shape": [
+            "E",
+            "2*I",
+            "H"
+          ],
+          "layout": "expert_output_tile16_input_pair_interleaved",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "down",
+          "dtype": "bf16",
+          "shape": [
+            "E",
+            "H",
+            "I"
+          ],
+          "layout": "expert_output_tile16_input_pair_interleaved",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "output",
+          "consumption": "required"
+        },
+        {
+          "name": "routes",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "K",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "output",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "work",
+          "dtype": "fp32",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "size_resolution": "required",
+          "size_bytes": "4*I + 2*(4*R*H + 5*R*I + R*K*H)"
+        }
+      ],
+      "impl": {
+        "function": "ck_routed_swiglu_packed_bf16_checked",
+        "c_declaration": "int ck_routed_swiglu_packed_bf16_checked(const uint16_t *input, const int32_t *ids, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements, size_t single_row_pairs, size_t multi_row_pairs);",
+        "sources": [
+          "src/kernels/routed_geglu_bf16_checked.c",
+          "src/kernels/bf16_checked_tensor_ops.c",
+          "src/kernels/linear_rows_bf16_checked.c",
+          "src/kernels/gelu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "ids",
+            "source": "activation:ids",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:ids"
+            ]
+          },
+          {
+            "name": "scores",
+            "source": "activation:scores",
+            "cast": "const float*",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "gate_up",
+            "source": "weight:gate_up",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:gate_up"
+            ]
+          },
+          {
+            "name": "down",
+            "source": "weight:down",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:down"
+            ]
+          },
+          {
+            "name": "out",
+            "source": "output:out",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "routes",
+            "source": "output:routes",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:routes"
+            ]
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:work",
+            "cast": "void*"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:work"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "inner",
+            "source": "runtime:inner",
+            "value_type": "size_t"
+          },
+          {
+            "name": "experts",
+            "source": "runtime:experts",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          },
+          {
+            "name": "hidden_elements",
+            "source": "runtime:hidden_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "selected_elements",
+            "source": "runtime:selected_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "route_elements",
+            "source": "runtime:route_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "gate_elements",
+            "source": "runtime:gate_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down_elements",
+            "source": "runtime:down_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "single_row_pairs",
+            "source": "runtime:single_row_pairs",
+            "value_type": "size_t"
+          },
+          {
+            "name": "multi_row_pairs",
+            "source": "runtime:multi_row_pairs",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "H": "width",
+          "I": "inner",
+          "E": "experts",
+          "K": "top_k"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "hidden_elements",
+            "rows": 1,
+            "width": "hidden_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "rows",
+              "width"
+            ]
+          },
+          {
+            "pointer": "ids",
+            "elements": "selected_elements",
+            "rows": 1,
+            "width": "selected_elements",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "exact_elements_product": [
+              "rows",
+              "top_k"
+            ]
+          },
+          {
+            "pointer": "scores",
+            "elements": "selected_elements",
+            "rows": 1,
+            "width": "selected_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "exact_elements_product": [
+              "rows",
+              "top_k"
+            ]
+          },
+          {
+            "pointer": "gate_up",
+            "elements": "gate_elements",
+            "rows": 1,
+            "width": "gate_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "experts",
+              2,
+              "inner",
+              "width"
+            ]
+          },
+          {
+            "pointer": "down",
+            "elements": "down_elements",
+            "rows": 1,
+            "width": "down_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "experts",
+              "width",
+              "inner"
+            ]
+          },
+          {
+            "pointer": "out",
+            "elements": "hidden_elements",
+            "rows": 1,
+            "width": "hidden_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "rows",
+              "width"
+            ]
+          },
+          {
+            "pointer": "routes",
+            "elements": "route_elements",
+            "rows": 1,
+            "width": "route_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16",
+            "exact_elements_product": [
+              "rows",
+              "top_k",
+              "width"
+            ]
+          }
+        ]
+      },
+      "notes": "The gate/up and down weights are packed per expert. Single-row and multi-row reduction partitions are explicit call constants. Parts of an expert projection stay in BF16 individually; weighted routes accumulate in FP32.",
+      "tests": {
+        "unit": [
+          "tests/test_v8_bf16_packed_expert_partitions.py"
+        ]
+      },
+      "name": "routed_swiglu_packed_bf16_checked",
+      "_source_file": "routed_swiglu_packed_bf16_checked.json"
     },
     {
       "id": "row_prefix_f32_checked",

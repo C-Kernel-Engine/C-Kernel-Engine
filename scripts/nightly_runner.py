@@ -1000,6 +1000,10 @@ TEST_SUITES = {
         "Checked Attention Ranges and BF16 Value Reduction", "kernels",
         ROOT / "tests" / "test_v8_attention_ranges_checked.py", pytest=True,
     ),
+    "bf16_packed_expert_partitions": TestSuite(
+        "Checked Packed BF16 Expert Reduction Partitions", "kernels",
+        ROOT / "tests" / "test_v8_bf16_packed_expert_partitions.py", pytest=True,
+    ),
     "bf16_packed_grouped_conv": TestSuite(
         "Checked Packed BF16 Grouped Conv1D Arithmetic", "kernels",
         ROOT / "tests" / "test_v8_bf16_packed_grouped_conv.py", pytest=True,
