@@ -20,11 +20,13 @@ def router_selection(rows, classes, skip_last, source, bias):
 
 
 def build_router(rows, *, width=2048, router_width=256, experts=16, use_prior_state=False,
-                 expert_inner=None, epsilon=1e-5):
+                 expert_inner=None, epsilon=1e-5, packed=False):
     if any(type(n) is not int or n < 1 for n in (rows, width, router_width, experts)):
         raise ValueError("invalid router geometry")
     if expert_inner is not None and (type(expert_inner) is not int or expert_inner < 1):
         raise ValueError("invalid expert width")
+    if packed and (expert_inner is None or width % 16 or expert_inner % 8):
+        raise ValueError("packed experts require complete projection tiles")
     classes = experts + 1
     graph = projection_graph(rows, width, classes)
     graph["name"] = "zaya_router"
@@ -117,6 +119,12 @@ def build_router(rows, *, width=2048, router_width=256, experts=16, use_prior_st
               "route_elements": rows * width, "gate_elements": experts * 2 * expert_inner * width,
               "down_elements": experts * width * expert_inner},
              refs={"gate_up": gate_up, "down": down}, R=rows, E=experts, K=1, H=width, I=expert_inner)
+        if packed:
+            ops[-1]["kernel"] = "routed_swiglu_packed_bf16_checked"
+            pairs = min(width, expert_inner) // 2
+            ops[-1]["params"]["call_constants"].update(
+                single_row_pairs=min(256, pairs), multi_row_pairs=min(512, pairs),
+            )
     graph["block_types"]["block"]["body"]["ops"] = ops
     graph["activation_buffers"] = buffers
     graph["activation_bindings"] = {name: name for name in buffers}

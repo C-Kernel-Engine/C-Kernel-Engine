@@ -155,3 +155,45 @@ checks the isolated context and an independent cancellation fixture.
 The experimental layer output matched while the separate router-state
 boundary still differed. Keep the default attention provider selected
 until a connected A/B passes.
+
+## Routed expert batch shapes
+
+The FP32 context trial matched the first five residual checkpoints.
+Layer 5 routed three of the six rows to the same expert. The isolated
+gate/up and down projections disagreed because the one-row reduction
+partition was also used for multirow groups. Sweep the route group
+size before accepting a partition. Here the fixed 256-pair setting
+missed 145 values over the tested shapes. Declaring 256 pairs for one
+row and 512 for multiple rows matched all 48 captured projections from
+four experts, two projections each, and group sizes one through six.
+These are observed CPU-oracle partitions for this profile. Other
+geometries and references still need a paired check.
+
+The complete candidate is reproducible with checked provider maps and
+the standard compiler. The explicit replay profile leaves router
+projections, depthwise convolution and vocabulary readout on their
+existing providers. Preparation packs projection, grouped-convolution
+and expert tensors according to the selected nodes.
+
+```sh
+CK_NUM_THREADS=8 OMP_NUM_THREADS=8 taskset -c 0-7 \
+  python -m tests.replay_zaya_decoder_reference \
+  --checkpoint "$model" --reference "$reference/reference.npz" \
+  --output "$packed_run" --packed --steps 1 --trace-layers --benchmark-repeats 3
+```
+
+For the publisher's corresponding warm decode, pass
+`--benchmark-decode-repeats 4` to the capture command. It rebuilds the
+same prefill history outside the measured call. CKE holds the generated
+entry's input history fixed for its repeated calls. Compare only runs
+with the same CPU affinity and zero major faults. Measure actual
+multi-token throughput separately from these fixed-step timings.
+
+The initial experimental 40-layer candidate matched every residual and
+expert ID on the six-token prefill and met `atol=0.02, rtol=0.02` for all
+262,272 logits. It selected token 142253, matching PyTorch. The
+teacher-forced cached step selected 1390 on both sides, while all logits
+were outside the bound. The first differing residual was layer 36.
+Keep the row shape, cache operands, and contiguous expert grouping in
+the X-Ray capture. Check the first differing arithmetic boundary on
+identical operands before changing the policy or tolerance.

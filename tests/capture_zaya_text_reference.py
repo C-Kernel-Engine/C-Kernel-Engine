@@ -25,6 +25,8 @@ def main():
     parser.add_argument("--trace-layers", action="store_true", help="Record every decoder layer output and router state")
     parser.add_argument("--benchmark-repeats", type=int, default=0, choices=range(11),
                         help="Measure repeated prefill on the same loaded model after one warm-up")
+    parser.add_argument("--benchmark-decode-repeats", type=int, default=0, choices=range(11),
+                        help="Time the first cached token repeatedly on an identical prefill history")
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")
@@ -60,6 +62,26 @@ def main():
                     if not torch.equal(first_output, logits):
                         raise RuntimeError("repeated publisher prefill changed logits")
                     warm_prefill.append({"seconds": elapsed, "major_faults": after.ru_majflt - before.ru_majflt})
+
+    warm_decode = []
+    if args.benchmark_decode_repeats:
+        with torch.inference_mode():
+            expected = None
+            for _ in range(args.benchmark_decode_repeats + 1):
+                prefill = model(input_ids=prompt_ids, use_cache=True, logits_to_keep=1)
+                token = prefill.logits[:, -1:].argmax(dim=-1)
+                before = getrusage(RUSAGE_SELF)
+                started = perf_counter()
+                logits = model(input_ids=token, past_key_values=prefill.past_key_values,
+                               use_cache=True, logits_to_keep=1).logits
+                elapsed = perf_counter() - started
+                after = getrusage(RUSAGE_SELF)
+                if expected is None:
+                    expected = logits
+                else:
+                    if not torch.equal(expected, logits):
+                        raise RuntimeError("repeated publisher cached decode changed logits")
+                    warm_decode.append({"seconds": elapsed, "major_faults": after.ru_majflt - before.ru_majflt})
 
     first_hidden = []
 
@@ -117,7 +139,7 @@ def main():
         "prompt": args.prompt, "chat_template": args.chat, "prompt_ids": prompt_ids[0].tolist(), "generated_ids": tokens,
         "generated_text": tokenizer.decode(tokens), "torch": torch.__version__,
         "transformers": transformers.__version__, "attention_implementation": "eager",
-        "threads": args.threads, "seconds": seconds, "warm_prefill": warm_prefill,
+        "threads": args.threads, "seconds": seconds, "warm_prefill": warm_prefill, "warm_decode": warm_decode,
     }
     (args.output / "reference.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))

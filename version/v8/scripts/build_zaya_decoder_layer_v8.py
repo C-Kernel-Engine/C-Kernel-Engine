@@ -6,14 +6,14 @@ from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_row_norm
 
 
 def build_layer(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_dim=128, rotary_dim=64,
-                router_width=256, experts=16, expert_inner=2048, use_prior_state=False, epsilon=1e-5):
+                router_width=256, experts=16, expert_inner=2048, use_prior_state=False, epsilon=1e-5, packed=False):
     graph, config, weights = build_attention(
         rows, prefix_rows=prefix_rows, width=width, heads=heads, kv_heads=kv_heads,
-        head_dim=head_dim, rotary_dim=rotary_dim, epsilon=epsilon,
+        head_dim=head_dim, rotary_dim=rotary_dim, epsilon=epsilon, packed=packed,
     )
     router, router_config, router_weights = build_router(
         rows, width=width, router_width=router_width, experts=experts, expert_inner=expert_inner,
-        use_prior_state=use_prior_state, epsilon=epsilon,
+        use_prior_state=use_prior_state, epsilon=epsilon, packed=packed,
     )
     weights.update(router_weights)
     graph["name"] = "zaya_decoder_layer"
