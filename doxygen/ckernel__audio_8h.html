@@ -190,6 +190,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a6ba319a61bf35afb1cd06e24d39c1ed6" id="r_a6ba319a61bf35afb1cd06e24d39c1ed6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6ba319a61bf35afb1cd06e24d39c1ed6">audio_stft_precompute_tables_fp64_phase_f32</a> (int n_fft, float *window, float *cos_table, float *sin_table)</td></tr>
 <tr class="memitem:a45fffd24f8f6c02bca64ce6a8f071cf8" id="r_a45fffd24f8f6c02bca64ce6a8f071cf8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a45fffd24f8f6c02bca64ce6a8f071cf8">audio_subframe_expand_add_f32</a> (const float *token_major, const float *subframe_embeddings, float *channel_major, int tokens, int channels, int subframes, int output_frames)</td></tr>
 <tr class="memitem:a151daeb678e04b022942732cde7c7995" id="r_a151daeb678e04b022942732cde7c7995"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a151daeb678e04b022942732cde7c7995">audio_torch_cpu_randn_f32</a> (float *output, int frames, uint64_t seed)</td></tr>
+<tr class="memitem:ad5d879ebeeb332a23a0c78ef4575cc9e" id="r_ad5d879ebeeb332a23a0c78ef4575cc9e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad5d879ebeeb332a23a0c78ef4575cc9e">audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace</a> (const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset, float *self_key, float *self_value, int self_capacity, float *cross_key, float *cross_value)</td></tr>
 <tr class="memitem:abfe1ab8bb2bd3731fb9805b03455abea" id="r_abfe1ab8bb2bd3731fb9805b03455abea"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abfe1ab8bb2bd3731fb9805b03455abea">audio_transformer_decoder_block_pytorch_bf16_storage_workspace</a> (const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset)</td></tr>
 <tr class="memitem:a2eb21da0adc6b92760756c7686319617" id="r_a2eb21da0adc6b92760756c7686319617"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2eb21da0adc6b92760756c7686319617">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes</a> (int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim)</td></tr>
 <tr class="memitem:a9ec41be78d0845bf19362d4f5c66918d" id="r_a9ec41be78d0845bf19362d4f5c66918d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9ec41be78d0845bf19362d4f5c66918d">audio_transpose_channel_to_token_f32</a> (const float *input, float *output, int channels, int frames)</td></tr>
@@ -5406,6 +5407,218 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="ad5d879ebeeb332a23a0c78ef4575cc9e" name="ad5d879ebeeb332a23a0c78ef4575cc9e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad5d879ebeeb332a23a0c78ef4575cc9e">&#9670;&#160;</a></span>audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>encoder</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_q_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_k_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_v_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_q_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_k_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>self_out_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_q_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_k_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_v_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_q_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_k_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>cross_out_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>ffn_norm_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>ffn_gate_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>ffn_up_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>ffn_down_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>workspace_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>encoder_frames</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>hidden_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>intermediate_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>kv_heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>head_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>rms_norm_epsilon</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>rope_theta</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>position_offset</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>self_key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>self_value</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>self_capacity</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>cross_key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>cross_value</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03019">3019</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3022</span>{</div>
+<div class="line"><span class="lineno"> 3023</span>    <span class="keywordflow">if</span> (!self_key) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 3024</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="gemm__kernels__bf16_8c.html#a4f7eff55ef2a52cf3f6c2c6bd491b3a8">ck_audio_transformer_decoder_block</a>(</div>
+<div class="line"><span class="lineno"> 3025</span>        <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a0ba9d9e1e9249fcc3b9c79d6392ad688">CK_AUDIO_DECODER_BLOCK_PASS</a>, self_key, self_value, self_capacity, cross_key, cross_value);</div>
+<div class="line"><span class="lineno"> 3026</span>}</div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_a0ba9d9e1e9249fcc3b9c79d6392ad688"><div class="ttname"><a href="gemm__kernels__bf16_8c.html#a0ba9d9e1e9249fcc3b9c79d6392ad688">CK_AUDIO_DECODER_BLOCK_PASS</a></div><div class="ttdeci">#define CK_AUDIO_DECODER_BLOCK_PASS</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03006">gemm_kernels_bf16.c:3006</a></div></div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_a4f7eff55ef2a52cf3f6c2c6bd491b3a8"><div class="ttname"><a href="gemm__kernels__bf16_8c.html#a4f7eff55ef2a52cf3f6c2c6bd491b3a8">ck_audio_transformer_decoder_block</a></div><div class="ttdeci">static int ck_audio_transformer_decoder_block(const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset, float *self_key, float *self_value, int self_capacity, float *cross_key, float *cross_value)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02738">gemm_kernels_bf16.c:2738</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="gemm__kernels__bf16_8c_source.html#l02995">CK_AUDIO_DECODER_BLOCK_ARGS</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l03006">CK_AUDIO_DECODER_BLOCK_PASS</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02738">ck_audio_transformer_decoder_block()</a>.</p>
+
+</div>
+</div>
 <a id="abfe1ab8bb2bd3731fb9805b03455abea" name="abfe1ab8bb2bd3731fb9805b03455abea"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abfe1ab8bb2bd3731fb9805b03455abea">&#9670;&#160;</a></span>audio_transformer_decoder_block_pytorch_bf16_storage_workspace()</h2>
 
@@ -5580,226 +5793,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l02738">2738</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 2755</span>{</div>
-<div class="line"><span class="lineno"> 2756</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *required[] = {</div>
-<div class="line"><span class="lineno"> 2757</span>        input, encoder, self_norm_weight, self_q_weight, self_k_weight,</div>
-<div class="line"><span class="lineno"> 2758</span>        self_v_weight, self_q_norm_weight, self_k_norm_weight,</div>
-<div class="line"><span class="lineno"> 2759</span>        self_out_weight, cross_norm_weight, cross_q_weight, cross_k_weight,</div>
-<div class="line"><span class="lineno"> 2760</span>        cross_v_weight, cross_q_norm_weight, cross_k_norm_weight,</div>
-<div class="line"><span class="lineno"> 2761</span>        cross_out_weight, ffn_norm_weight, ffn_gate_weight, ffn_up_weight,</div>
-<div class="line"><span class="lineno"> 2762</span>        ffn_down_weight, output, workspace,</div>
-<div class="line"><span class="lineno"> 2763</span>    };</div>
-<div class="line"><span class="lineno"> 2764</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; <span class="keyword">sizeof</span>(required) / <span class="keyword">sizeof</span>(required[0]);</div>
-<div class="line"><span class="lineno"> 2765</span>         ++index) {</div>
-<div class="line"><span class="lineno"> 2766</span>        <span class="keywordflow">if</span> (!required[index]) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 2767</span>    }</div>
-<div class="line"><span class="lineno"> 2768</span>    <span class="keywordflow">if</span> (!isfinite(rms_norm_epsilon) || rms_norm_epsilon &lt;= 0.0f ||</div>
-<div class="line"><span class="lineno"> 2769</span>        !isfinite(rope_theta) || rope_theta &lt;= 0.0f || position_offset &lt; 0) {</div>
-<div class="line"><span class="lineno"> 2770</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno"> 2771</span>    }</div>
-<div class="line"><span class="lineno"> 2772</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> required_bytes =</div>
-<div class="line"><span class="lineno"> 2773</span>        <a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2eb21da0adc6b92760756c7686319617">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes</a>(</div>
-<div class="line"><span class="lineno"> 2774</span>            tokens, encoder_frames, hidden_size, intermediate_size,</div>
-<div class="line"><span class="lineno"> 2775</span>            heads, kv_heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2776</span>    <span class="keywordflow">if</span> (required_bytes == 0) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno"> 2777</span>    <span class="keywordflow">if</span> (workspace_bytes &lt; required_bytes) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno"> 2778</span> </div>
-<div class="line"><span class="lineno"> 2779</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> token_elements = (size_t)tokens * (<span class="keywordtype">size_t</span>)hidden_size;</div>
-<div class="line"><span class="lineno"> 2780</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> encoder_elements =</div>
-<div class="line"><span class="lineno"> 2781</span>        (size_t)encoder_frames * (<span class="keywordtype">size_t</span>)hidden_size;</div>
-<div class="line"><span class="lineno"> 2782</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> ff_elements = (size_t)tokens * (<span class="keywordtype">size_t</span>)intermediate_size;</div>
-<div class="line"><span class="lineno"> 2783</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> self_kv_elements =</div>
-<div class="line"><span class="lineno"> 2784</span>        (size_t)tokens * (<span class="keywordtype">size_t</span>)kv_heads * (size_t)head_dim;</div>
-<div class="line"><span class="lineno"> 2785</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> kv_elements =</div>
-<div class="line"><span class="lineno"> 2786</span>        self_kv_elements &gt; encoder_elements ? self_kv_elements : encoder_elements;</div>
-<div class="line"><span class="lineno"> 2787</span>    <span class="keywordtype">size_t</span> max_gemm_elements = token_elements;</div>
-<div class="line"><span class="lineno"> 2788</span>    <span class="keywordflow">if</span> (encoder_elements &gt; max_gemm_elements) max_gemm_elements = encoder_elements;</div>
-<div class="line"><span class="lineno"> 2789</span>    <span class="keywordflow">if</span> (ff_elements &gt; max_gemm_elements) max_gemm_elements = ff_elements;</div>
-<div class="line"><span class="lineno"> 2790</span>    <span class="keywordtype">size_t</span> attention_bytes =</div>
-<div class="line"><span class="lineno"> 2791</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a174b6674da7bcaaf7cc6367f22301077">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes</a>(</div>
-<div class="line"><span class="lineno"> 2792</span>            tokens, tokens, head_dim);</div>
-<div class="line"><span class="lineno"> 2793</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> cross_attention_bytes =</div>
-<div class="line"><span class="lineno"> 2794</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a174b6674da7bcaaf7cc6367f22301077">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes</a>(</div>
-<div class="line"><span class="lineno"> 2795</span>            tokens, encoder_frames, head_dim);</div>
-<div class="line"><span class="lineno"> 2796</span>    <span class="keywordflow">if</span> (cross_attention_bytes &gt; attention_bytes) {</div>
-<div class="line"><span class="lineno"> 2797</span>        attention_bytes = cross_attention_bytes;</div>
-<div class="line"><span class="lineno"> 2798</span>    }</div>
-<div class="line"><span class="lineno"> 2799</span> </div>
-<div class="line"><span class="lineno"> 2800</span>    <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *base = (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)workspace;</div>
-<div class="line"><span class="lineno"> 2801</span>    <span class="keywordtype">size_t</span> cursor = 0;</div>
-<div class="line"><span class="lineno"> 2802</span>    <span class="keywordtype">void</span> *token_raw[5] = {0};</div>
-<div class="line"><span class="lineno"> 2803</span>    <span class="keywordtype">void</span> *k_raw = NULL, *v_raw = NULL, *kv_temporary_raw = NULL;</div>
-<div class="line"><span class="lineno"> 2804</span>    <span class="keywordtype">void</span> *gate_raw = NULL, *up_raw = NULL, *packed_raw = NULL;</div>
-<div class="line"><span class="lineno"> 2805</span>    <span class="keywordtype">void</span> *gemm_input_raw = NULL, *gemm_output_raw = NULL;</div>
-<div class="line"><span class="lineno"> 2806</span>    <span class="keywordtype">void</span> *attention_raw = NULL, *parameters_raw = NULL;</div>
-<div class="line"><span class="lineno"> 2807</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> index = 0; index &lt; 5; ++index) {</div>
-<div class="line"><span class="lineno"> 2808</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2809</span>                &amp;cursor, token_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2810</span>                &amp;token_raw[index], base)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno"> 2811</span>    }</div>
-<div class="line"><span class="lineno"> 2812</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2813</span>            &amp;cursor, kv_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2814</span>            &amp;k_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2815</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2816</span>            &amp;cursor, kv_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2817</span>            &amp;v_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2818</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2819</span>            &amp;cursor, kv_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2820</span>            &amp;kv_temporary_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2821</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2822</span>            &amp;cursor, ff_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2823</span>            &amp;gate_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2824</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2825</span>            &amp;cursor, ff_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2826</span>            &amp;up_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2827</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2828</span>            &amp;cursor, 2u * ff_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2829</span>            &amp;packed_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2830</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2831</span>            &amp;cursor, max_gemm_elements * <span class="keyword">sizeof</span>(uint16_t), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2832</span>            &amp;gemm_input_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2833</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2834</span>            &amp;cursor, max_gemm_elements * <span class="keyword">sizeof</span>(uint16_t), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2835</span>            &amp;gemm_output_raw, base) ||</div>
-<div class="line"><span class="lineno"> 2836</span>        !<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2837</span>            &amp;cursor, attention_bytes, workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2838</span>            &amp;attention_raw, base)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno"> 2839</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> parameter_elements =</div>
-<div class="line"><span class="lineno"> 2840</span>        3u * (size_t)hidden_size + 4u * (<span class="keywordtype">size_t</span>)head_dim;</div>
-<div class="line"><span class="lineno"> 2841</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="gemm__kernels__bf16_8c.html#a2029fdb748f932298b9ba037c4cfaea1">ck_fastconformer_workspace_take</a>(</div>
-<div class="line"><span class="lineno"> 2842</span>            &amp;cursor, parameter_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), workspace_bytes,</div>
-<div class="line"><span class="lineno"> 2843</span>            &amp;parameters_raw, base)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno"> 2844</span> </div>
-<div class="line"><span class="lineno"> 2845</span>    <span class="keywordtype">float</span> *norm = (<span class="keywordtype">float</span> *)token_raw[0];</div>
-<div class="line"><span class="lineno"> 2846</span>    <span class="keywordtype">float</span> *temporary = (<span class="keywordtype">float</span> *)token_raw[1];</div>
-<div class="line"><span class="lineno"> 2847</span>    <span class="keywordtype">float</span> *q = (<span class="keywordtype">float</span> *)token_raw[2];</div>
-<div class="line"><span class="lineno"> 2848</span>    <span class="keywordtype">float</span> *stage = (<span class="keywordtype">float</span> *)token_raw[3];</div>
-<div class="line"><span class="lineno"> 2849</span>    <span class="keywordtype">float</span> *projected = (<span class="keywordtype">float</span> *)token_raw[4];</div>
-<div class="line"><span class="lineno"> 2850</span>    <span class="keywordtype">float</span> *k = (<span class="keywordtype">float</span> *)k_raw;</div>
-<div class="line"><span class="lineno"> 2851</span>    <span class="keywordtype">float</span> *v = (<span class="keywordtype">float</span> *)v_raw;</div>
-<div class="line"><span class="lineno"> 2852</span>    <span class="keywordtype">float</span> *kv_temporary = (<span class="keywordtype">float</span> *)kv_temporary_raw;</div>
-<div class="line"><span class="lineno"> 2853</span>    <span class="keywordtype">float</span> *gate = (<span class="keywordtype">float</span> *)gate_raw;</div>
-<div class="line"><span class="lineno"> 2854</span>    <span class="keywordtype">float</span> *up = (<span class="keywordtype">float</span> *)up_raw;</div>
-<div class="line"><span class="lineno"> 2855</span>    <span class="keywordtype">float</span> *packed = (<span class="keywordtype">float</span> *)packed_raw;</div>
-<div class="line"><span class="lineno"> 2856</span>    uint16_t *gemm_input = (uint16_t *)gemm_input_raw;</div>
-<div class="line"><span class="lineno"> 2857</span>    uint16_t *gemm_output = (uint16_t *)gemm_output_raw;</div>
-<div class="line"><span class="lineno"> 2858</span>    <span class="keywordtype">float</span> *parameter = (<span class="keywordtype">float</span> *)parameters_raw;</div>
-<div class="line"><span class="lineno"> 2859</span><span class="preprocessor">#define CK_DEC_EXPAND(name, source, count) \</span></div>
-<div class="line"><span class="lineno"> 2860</span><span class="preprocessor">    float *name = parameter; \</span></div>
-<div class="line"><span class="lineno"> 2861</span><span class="preprocessor">    ck_fastconformer_expand_bf16_vector((source), name, (size_t)(count)); \</span></div>
-<div class="line"><span class="lineno"> 2862</span><span class="preprocessor">    parameter += (size_t)(count)</span></div>
-<div class="line"><span class="lineno"> 2863</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(self_norm, self_norm_weight, hidden_size);</div>
-<div class="line"><span class="lineno"> 2864</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(self_q_norm, self_q_norm_weight, head_dim);</div>
-<div class="line"><span class="lineno"> 2865</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(self_k_norm, self_k_norm_weight, head_dim);</div>
-<div class="line"><span class="lineno"> 2866</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(cross_norm, cross_norm_weight, hidden_size);</div>
-<div class="line"><span class="lineno"> 2867</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(cross_q_norm, cross_q_norm_weight, head_dim);</div>
-<div class="line"><span class="lineno"> 2868</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(cross_k_norm, cross_k_norm_weight, head_dim);</div>
-<div class="line"><span class="lineno"> 2869</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>(ffn_norm, ffn_norm_weight, hidden_size);</div>
-<div class="line"><span class="lineno"> 2870</span><span class="preprocessor">#undef CK_DEC_EXPAND</span></div>
-<div class="line"><span class="lineno"> 2871</span> </div>
-<div class="line"><span class="lineno"> 2872</span><span class="preprocessor">#define CK_DEC_GEMM(a, weight, c, m, n, kdim) \</span></div>
-<div class="line"><span class="lineno"> 2873</span><span class="preprocessor">    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace( \</span></div>
-<div class="line"><span class="lineno"> 2874</span><span class="preprocessor">        (a), (weight), NULL, (c), (m), (n), (kdim), gemm_input, \</span></div>
-<div class="line"><span class="lineno"> 2875</span><span class="preprocessor">        max_gemm_elements * sizeof(uint16_t), gemm_output, \</span></div>
-<div class="line"><span class="lineno"> 2876</span><span class="preprocessor">        max_gemm_elements * sizeof(uint16_t), NULL, 0)</span></div>
-<div class="line"><span class="lineno"> 2877</span> </div>
-<div class="line"><span class="lineno"> 2878</span>    memcpy(output, input, token_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno"> 2879</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84e08713e6234a99c0559a1538fa7a0c">rmsnorm_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2880</span>        output, self_norm, norm, NULL, tokens, hidden_size, hidden_size,</div>
-<div class="line"><span class="lineno"> 2881</span>        rms_norm_epsilon);</div>
-<div class="line"><span class="lineno"> 2882</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(norm, self_q_weight, temporary,</div>
-<div class="line"><span class="lineno"> 2883</span>                tokens, hidden_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2884</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a>(</div>
-<div class="line"><span class="lineno"> 2885</span>        temporary, q, tokens, heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2886</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(norm, self_k_weight, temporary,</div>
-<div class="line"><span class="lineno"> 2887</span>                tokens, kv_heads * head_dim, hidden_size);</div>
-<div class="line"><span class="lineno"> 2888</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a>(</div>
-<div class="line"><span class="lineno"> 2889</span>        temporary, k, tokens, kv_heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2890</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(norm, self_v_weight, temporary,</div>
-<div class="line"><span class="lineno"> 2891</span>                tokens, kv_heads * head_dim, hidden_size);</div>
-<div class="line"><span class="lineno"> 2892</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a>(</div>
-<div class="line"><span class="lineno"> 2893</span>        temporary, v, tokens, kv_heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2894</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a6e8e7f59cda7dc65eaf5b9754f10d293">qk_norm_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2895</span>        q, k, self_q_norm, self_k_norm, heads, kv_heads, tokens,</div>
-<div class="line"><span class="lineno"> 2896</span>        head_dim, rms_norm_epsilon);</div>
-<div class="line"><span class="lineno"> 2897</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a259d90f5fd512fee1f81de6d8f288392">rope_forward_qk_split_direct_muse_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2898</span>        q, k, NULL, 0, heads, kv_heads, tokens, head_dim, head_dim,</div>
-<div class="line"><span class="lineno"> 2899</span>        position_offset, head_dim, rope_theta);</div>
-<div class="line"><span class="lineno"> 2900</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="ckernel__engine_8h.html#a3a32eb8dfc984056d8a14487fb3610ab">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace</a>(</div>
-<div class="line"><span class="lineno"> 2901</span>            q, k, v, stage, heads, kv_heads, tokens, head_dim, head_dim,</div>
-<div class="line"><span class="lineno"> 2902</span>            attention_raw, attention_bytes)) <span class="keywordflow">return</span> -4;</div>
-<div class="line"><span class="lineno"> 2903</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#afe025ea802a005ede42662d093ed0ac8">ck_fastconformer_transpose_head_to_token</a>(</div>
-<div class="line"><span class="lineno"> 2904</span>        stage, temporary, tokens, heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2905</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(temporary, self_out_weight, projected,</div>
-<div class="line"><span class="lineno"> 2906</span>                tokens, hidden_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2907</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a25d5cb6d82feccae28f7e2e1e885b39b">ck_residual_add_token_major_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2908</span>        output, projected, output, tokens, hidden_size);</div>
-<div class="line"><span class="lineno"> 2909</span> </div>
-<div class="line"><span class="lineno"> 2910</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84e08713e6234a99c0559a1538fa7a0c">rmsnorm_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2911</span>        output, cross_norm, norm, NULL, tokens, hidden_size, hidden_size,</div>
-<div class="line"><span class="lineno"> 2912</span>        rms_norm_epsilon);</div>
-<div class="line"><span class="lineno"> 2913</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(norm, cross_q_weight, temporary,</div>
-<div class="line"><span class="lineno"> 2914</span>                tokens, hidden_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2915</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a>(</div>
-<div class="line"><span class="lineno"> 2916</span>        temporary, q, tokens, heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2917</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(encoder, cross_k_weight, kv_temporary,</div>
-<div class="line"><span class="lineno"> 2918</span>                encoder_frames, hidden_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2919</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a>(</div>
-<div class="line"><span class="lineno"> 2920</span>        kv_temporary, k, encoder_frames, heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2921</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(encoder, cross_v_weight, kv_temporary,</div>
-<div class="line"><span class="lineno"> 2922</span>                encoder_frames, hidden_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2923</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a>(</div>
-<div class="line"><span class="lineno"> 2924</span>        kv_temporary, v, encoder_frames, heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2925</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84e08713e6234a99c0559a1538fa7a0c">rmsnorm_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2926</span>        q, cross_q_norm, q, NULL, heads * tokens, head_dim, head_dim,</div>
-<div class="line"><span class="lineno"> 2927</span>        rms_norm_epsilon);</div>
-<div class="line"><span class="lineno"> 2928</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84e08713e6234a99c0559a1538fa7a0c">rmsnorm_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2929</span>        k, cross_k_norm, k, NULL, heads * encoder_frames, head_dim,</div>
-<div class="line"><span class="lineno"> 2930</span>        head_dim, rms_norm_epsilon);</div>
-<div class="line"><span class="lineno"> 2931</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="ckernel__engine_8h.html#a2dc8c80d63cfb6176b971c5519e32243">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace</a>(</div>
-<div class="line"><span class="lineno"> 2932</span>            q, k, v, stage, heads, heads, tokens, encoder_frames,</div>
-<div class="line"><span class="lineno"> 2933</span>            head_dim, head_dim, encoder_frames,</div>
-<div class="line"><span class="lineno"> 2934</span>            attention_raw, attention_bytes)) <span class="keywordflow">return</span> -5;</div>
-<div class="line"><span class="lineno"> 2935</span>    <a class="code hl_function" href="gemm__kernels__bf16_8c.html#afe025ea802a005ede42662d093ed0ac8">ck_fastconformer_transpose_head_to_token</a>(</div>
-<div class="line"><span class="lineno"> 2936</span>        stage, temporary, tokens, heads, head_dim);</div>
-<div class="line"><span class="lineno"> 2937</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(temporary, cross_out_weight, projected,</div>
-<div class="line"><span class="lineno"> 2938</span>                tokens, hidden_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2939</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a25d5cb6d82feccae28f7e2e1e885b39b">ck_residual_add_token_major_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2940</span>        output, projected, output, tokens, hidden_size);</div>
-<div class="line"><span class="lineno"> 2941</span> </div>
-<div class="line"><span class="lineno"> 2942</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84e08713e6234a99c0559a1538fa7a0c">rmsnorm_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2943</span>        output, ffn_norm, norm, NULL, tokens, hidden_size, hidden_size,</div>
-<div class="line"><span class="lineno"> 2944</span>        rms_norm_epsilon);</div>
-<div class="line"><span class="lineno"> 2945</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(norm, ffn_gate_weight, gate,</div>
-<div class="line"><span class="lineno"> 2946</span>                tokens, intermediate_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2947</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(norm, ffn_up_weight, up,</div>
-<div class="line"><span class="lineno"> 2948</span>                tokens, intermediate_size, hidden_size);</div>
-<div class="line"><span class="lineno"> 2949</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = 0; <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> &lt; tokens; ++<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>) {</div>
-<div class="line"><span class="lineno"> 2950</span>        memcpy(packed + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * (<span class="keywordtype">size_t</span>)(2 * intermediate_size),</div>
-<div class="line"><span class="lineno"> 2951</span>               gate + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * (<span class="keywordtype">size_t</span>)intermediate_size,</div>
-<div class="line"><span class="lineno"> 2952</span>               (<span class="keywordtype">size_t</span>)intermediate_size * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno"> 2953</span>        memcpy(packed + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * (<span class="keywordtype">size_t</span>)(2 * intermediate_size) +</div>
-<div class="line"><span class="lineno"> 2954</span>                   (<span class="keywordtype">size_t</span>)intermediate_size,</div>
-<div class="line"><span class="lineno"> 2955</span>               up + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> * (<span class="keywordtype">size_t</span>)intermediate_size,</div>
-<div class="line"><span class="lineno"> 2956</span>               (<span class="keywordtype">size_t</span>)intermediate_size * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno"> 2957</span>    }</div>
-<div class="line"><span class="lineno"> 2958</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2959</span>        packed, gate, tokens, intermediate_size);</div>
-<div class="line"><span class="lineno"> 2960</span>    <a class="code hl_define" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>(gate, ffn_down_weight, projected,</div>
-<div class="line"><span class="lineno"> 2961</span>                tokens, hidden_size, intermediate_size);</div>
-<div class="line"><span class="lineno"> 2962</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a25d5cb6d82feccae28f7e2e1e885b39b">ck_residual_add_token_major_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 2963</span>        output, projected, output, tokens, hidden_size);</div>
-<div class="line"><span class="lineno"> 2964</span><span class="preprocessor">#undef CK_DEC_GEMM</span></div>
-<div class="line"><span class="lineno"> 2965</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno"> 2966</span>}</div>
-<div class="ttc" id="ackernel__engine_8h_html_a18063a61725eeeeb371d7c9f1e0d410d"><div class="ttname"><a href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a></div><div class="ttdeci">void swiglu_forward_pytorch_bf16_storage(const float *input, float *output, int tokens, int dim)</div><div class="ttdef"><b>Definition</b> <a href="swiglu__kernels_8c_source.html#l00861">swiglu_kernels.c:861</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a3a32eb8dfc984056d8a14487fb3610ab"><div class="ttname"><a href="ckernel__engine_8h.html#a3a32eb8dfc984056d8a14487fb3610ab">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace</a></div><div class="ttdeci">int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int tokens, int head_dim, int aligned_head_dim, void *workspace, size_t workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09746">attention_kernels.c:9746</a></div></div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_a2eb21da0adc6b92760756c7686319617"><div class="ttname"><a href="gemm__kernels__bf16_8c.html#a2eb21da0adc6b92760756c7686319617">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02670">gemm_kernels_bf16.c:2670</a></div></div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_a705a40aefe2baa5474c2cc8ad089a185"><div class="ttname"><a href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a></div><div class="ttdeci">#define CK_DEC_GEMM(a, weight, c, m, n, kdim)</div></div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_aabab276c5396cf70bde1203c5f9bec52"><div class="ttname"><a href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a></div><div class="ttdeci">#define CK_DEC_EXPAND(name, source, count)</div></div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03014">3014</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3015</span>{</div>
+<div class="line"><span class="lineno"> 3016</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="gemm__kernels__bf16_8c.html#a4f7eff55ef2a52cf3f6c2c6bd491b3a8">ck_audio_transformer_decoder_block</a>(<a class="code hl_define" href="gemm__kernels__bf16_8c.html#a0ba9d9e1e9249fcc3b9c79d6392ad688">CK_AUDIO_DECODER_BLOCK_PASS</a>, NULL, NULL, 0, NULL, NULL);</div>
+<div class="line"><span class="lineno"> 3017</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09746">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09733">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09724">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02670">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c.html#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>, <a class="el" href="gemm__kernels__bf16_8c.html#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02351">ck_fastconformer_transpose_head_to_token()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02335">ck_fastconformer_transpose_token_to_head()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00067">ck_residual_add_token_major_bf16_storage()</a>, <a class="el" href="qk__norm__kernels_8c_source.html#l00375">qk_norm_forward_pytorch_bf16_storage()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>, <a class="el" href="rope__kernels_8c_source.html#l01250">rope_forward_qk_split_direct_muse_pytorch_bf16_storage()</a>, <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>, and <a class="el" href="tokenizer_8h_source.html#l00308">token</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__bf16_8c_source.html#l02995">CK_AUDIO_DECODER_BLOCK_ARGS</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l03006">CK_AUDIO_DECODER_BLOCK_PASS</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02738">ck_audio_transformer_decoder_block()</a>.</p>
 
 </div>
 </div>
@@ -5915,7 +5914,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09724">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02238">ck_fastconformer_workspace_accumulate()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l02738">audio_transformer_decoder_block_pytorch_bf16_storage_workspace()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l02738">ck_audio_transformer_decoder_block()</a>.</p>
 
 </div>
 </div>

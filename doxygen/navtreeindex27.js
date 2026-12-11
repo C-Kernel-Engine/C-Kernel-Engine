@@ -1,5 +1,10 @@
 var NAVTREEINDEX27 =
 {
+"structNUMATopology.html#ab0befa19cd4b9b08a68d901f301e9de7":[1,0,107,2],
+"structNetworkInterface.html":[1,0,104],
+"structNetworkInterface.html#a156a7eee11ff7323838f53326e25d730":[1,0,104,10],
+"structNetworkInterface.html#a260f76fbda4cab4180579f1bf506bf76":[1,0,104,7],
+"structNetworkInterface.html#a3a7b2f85e17f8e861ea160f94ade4a46":[1,0,104,13],
 "structNetworkInterface.html#a4d1f0f6d6f8e5ba00f06945274ac913b":[1,0,104,4],
 "structNetworkInterface.html#a5c06474416d85a879cf5ae151eaff925":[1,0,104,8],
 "structNetworkInterface.html#a63e2fdf290d8a23dc2f92cf28e87e870":[1,0,104,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX27 =
 "structck__checked__frame__codec__prefix__control.html#ad18f43b60ca3364ebf0f74d440945380":[1,0,24,2],
 "structck__checked__frame__loop.html":[1,0,25],
 "structck__checked__frame__loop.html#a051e4b59d91d35b0dd69f9cb038e2e42":[1,0,25,10],
-"structck__checked__frame__loop.html#a142194c2d546914a2e5617c7d4425e2e":[1,0,25,12],
-"structck__checked__frame__loop.html#a190488dc9d2344c2830b032d70f623be":[1,0,25,4],
-"structck__checked__frame__loop.html#a3a59335dc5b21370a50b76b3de8f18c4":[1,0,25,8],
-"structck__checked__frame__loop.html#a62066d2333a1d53ea05a264e4af42ac4":[1,0,25,15],
-"structck__checked__frame__loop.html#a64c24e38cb5e9ea6c66c2f09b6df072f":[1,0,25,11],
-"structck__checked__frame__loop.html#a69d98942b2500e044b28d10df5d3e859":[1,0,25,6]
+"structck__checked__frame__loop.html#a142194c2d546914a2e5617c7d4425e2e":[1,0,25,12]
 };

@@ -281,7 +281,7 @@
       <div style="min-width: 0;">
         <strong>Current boundary.</strong> Each variant runs its generated model arithmetic in one library.
         A thin Python harness owns WAV bytes, caller scratch, greedy selection, tokenizer decoding, and evidence.
-        The decoder currently recomputes its bounded causal history instead of using the faster certified cache path.
+        The default decoder recomputes its bounded causal history. The long-audio runner exposes opt-in generated KV caching.
         Alignment heads remain on the native host-orchestrated path. The selected providers use caller-owned tensor
         scratch, but oneDNN object creation may still allocate internally. Cached decode, repeated-call allocation
         instrumentation, concurrent sessions, and a quality review against human labels remain open.
@@ -365,7 +365,11 @@
       startup scopes across the runners.
       The <code>--word-timestamps</code> option copies the declared encoder layers into caller-owned buffers and
       uses the existing host-orchestrated alignment heads. The <code>--last-logits</code> option projects just the
-      final decoder row during greedy selection. The decoder still recomputes its history.
+      final decoder row during greedy selection. The experimental <code>--kv-cache</code> option
+      runs the prompt once, then appends one token at a time. Each decoder session owns its K/V storage,
+      and prefill resets it at each audio chunk. The full-history path remains available for parity checks.
+      Cached decoding uses more resident memory and requires a separate cache and scratch buffer per
+      session. Keep the model loaded for the life of those sessions.
     </p>
     <p>
       Run <code>make test-cohere-asr-v2-generated-long-audio-auto</code> with

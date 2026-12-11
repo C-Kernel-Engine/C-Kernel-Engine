@@ -1,5 +1,10 @@
 var NAVTREEINDEX26 =
 {
+"structCKSection.html#ae6657035787375ea5e3ea2c5b28f7161":[1,0,83,24],
+"structCKSection.html#aeb788d634d43d321c22d52573318692f":[1,0,83,10],
+"structCKSection.html#aeea1efa805610505363a8dbe6d734282":[1,0,83,25],
+"structCKSection.html#aeefc8b6cfe54401ea7adf601307f85ca":[1,0,83,2],
+"structCKSectionConfig.html":[1,0,84],
 "structCKSectionConfig.html#a00a231463e2b815a98384b93f5173853":[1,0,84,2],
 "structCKSectionConfig.html#a2dc3bafd010bc86e6879784f37c2cf26":[1,0,84,15],
 "structCKSectionConfig.html#a3348e1ea8c54d4e25647daa3685da89a":[1,0,84,4],
@@ -244,10 +249,5 @@ var NAVTREEINDEX26 =
 "structNUMANode.html#ad207fd0ff088689dc91e40729dc9c60a":[1,0,106,2],
 "structNUMATopology.html":[1,0,107],
 "structNUMATopology.html#a2a61e03ff57dd6feb35b92d1e03c0cdd":[1,0,107,0],
-"structNUMATopology.html#a4f4876ca34eed1e6c7732e611a13a674":[1,0,107,1],
-"structNUMATopology.html#ab0befa19cd4b9b08a68d901f301e9de7":[1,0,107,2],
-"structNetworkInterface.html":[1,0,104],
-"structNetworkInterface.html#a156a7eee11ff7323838f53326e25d730":[1,0,104,10],
-"structNetworkInterface.html#a260f76fbda4cab4180579f1bf506bf76":[1,0,104,7],
-"structNetworkInterface.html#a3a7b2f85e17f8e861ea160f94ade4a46":[1,0,104,13]
+"structNUMATopology.html#a4f4876ca34eed1e6c7732e611a13a674":[1,0,107,1]
 };

@@ -51,6 +51,7 @@ var ckernel__audio_8h =
     [ "audio_stft_precompute_tables_fp64_phase_f32", "ckernel__audio_8h.html#a6ba319a61bf35afb1cd06e24d39c1ed6", null ],
     [ "audio_subframe_expand_add_f32", "ckernel__audio_8h.html#a45fffd24f8f6c02bca64ce6a8f071cf8", null ],
     [ "audio_torch_cpu_randn_f32", "ckernel__audio_8h.html#a151daeb678e04b022942732cde7c7995", null ],
+    [ "audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace", "ckernel__audio_8h.html#ad5d879ebeeb332a23a0c78ef4575cc9e", null ],
     [ "audio_transformer_decoder_block_pytorch_bf16_storage_workspace", "ckernel__audio_8h.html#abfe1ab8bb2bd3731fb9805b03455abea", null ],
     [ "audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes", "ckernel__audio_8h.html#a2eb21da0adc6b92760756c7686319617", null ],
     [ "audio_transpose_channel_to_token_f32", "ckernel__audio_8h.html#a9ec41be78d0845bf19362d4f5c66918d", null ],
