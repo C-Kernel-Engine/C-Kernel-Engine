@@ -1271,10 +1271,10 @@
 
   <div class="ck-section">
     <h2>4. Cohere Transcribe: the audio stack</h2>
-    <h3>Cohere Transcribe 2 bring-up</h3>
+    <h3 id="cohere-transcribe-2">Cohere Transcribe 2 bring-up</h3>
     <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">
       <div style="min-width: 0;">
-        <strong>Status: Nano now passes one-library generated-C waveform-to-transcript E2E; broader promotion remains gated.</strong>
+        <strong>Both Nano and full 2B pass one-library generated-C waveform-to-transcript certification on the pinned short English clip.</strong>
         The new <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0">2B checkpoint</a> and
         <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">450M Nano checkpoint</a>
         use the new <code>cohere_asr_v2</code> architecture. They do not reuse the first-generation
@@ -1290,6 +1290,10 @@
         artifact lowers 42 operations into one library: WAV frontend, subsampling, all 24 encoder blocks, final
         RMSNorm and bridge, embedding, all four decoder blocks, and the tied output head. On the retained short WAV,
         the free-running generated path matches all 41 prompt-plus-generated IDs through EOS.
+        The full 2B graph lowers 70 calls, including all 48 encoder blocks and eight decoder blocks.
+        On the same 7.435-second WAV, the full model also matches all 41 IDs through EOS.
+        Ryzen measured 2.070 seconds of frontend, encoder, and decoding time for 2B (0.278 real-time factor).
+        This single-run timing excludes model loading and report hashing.
       </div>
     </div>
     <p style="color: var(--text-secondary);">
@@ -1303,8 +1307,8 @@
     </p>
     <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">
       <div style="min-width: 0;">
-        <strong>Current boundary.</strong> The generated Nano model arithmetic now runs through one generated library;
-        a thin Python harness owns WAV bytes, caller scratch, greedy selection, tokenizer decoding, and evidence.
+        <strong>Current boundary.</strong> Each variant runs its generated model arithmetic in one library.
+        A thin Python harness owns WAV bytes, caller scratch, greedy selection, tokenizer decoding, and evidence.
         The decoder currently recomputes its bounded causal history instead of using the faster certified cache path.
         Alignment heads remain on the native host-orchestrated path. The selected providers use caller-owned tensor
         scratch, but oneDNN object creation may still allocate internally. Generated long-audio execution, cached
@@ -1348,7 +1352,8 @@
       separates verified reuse, model-oracle work, new contracts, and host orchestration; it also records the no-heap
       production-compute policy and the current cross-attention/full-attention blockers. Retained machine-readable
       evidence includes the
-      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_nano_generated_waveform_e2e_20261210.json">one-library generated Nano E2E report</a>, the
+      <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_nano_generated_waveform_e2e_20261210.json">one-library generated Nano E2E report</a>,
+      the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_2b_generated_waveform_e2e_20261210.json">one-library generated full 2B E2E report</a>, the
       <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_nano_librispeech_waveform_e2e_20261210.json">waveform E2E report</a>
       for Nano, the
       <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cohere_asr_v2_2b_librispeech_waveform_e2e_20261210.json">2B waveform E2E report</a>, the
@@ -1358,6 +1363,17 @@
       The generic <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/scripts/compare_audio_transcription_quality_v8.py"><code>compare_audio_transcription_quality_v8.py</code></a>
       consumes passing Cohere, Parakeet, Whisper, or TTS-transcription reports and publishes side-by-side WER and
       real-time-factor evidence without turning that later quality review into a bring-up gate.
+    </p>
+    <p>
+      To replay the full 2B fixture, set the converter policy to
+      <code>{"artifact_scope":"audio_transcription","audio_decoder_token_capacity":128}</code>
+      and lower the manifest with <code>build_ir_v8.py --mode prefill --context-len 128</code>.
+      Use the resulting call IR, layout, and init IR with <code>codegen_v8.py</code> and link the generated model
+      with the v8 manifest loader, engine, and tokenizer. The tested BF16 path uses AVX-512 and oneDNN 3.12.0.
+      Set <code>CK_SLEEF_LIBRARY</code> to the CPU library exporting <code>Sleef_expf16_u10</code>.
+      Run <code>make test-cohere-asr-v2-generated-e2e-auto</code> with the 2B runtime, pinned WAV and reference
+      fixtures. The frontend fixture is shared between the two variants for this clip because their processor
+      configurations are identical.
     </p>
     <h3>First-generation Cohere Transcribe</h3>
     <div class="alert alert-warning" style="margin: 0.4rem 0 0.8rem;">
@@ -2013,7 +2029,7 @@ python version/v8/scripts/run_cohere_transcribe_long_audio_v8.py \
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-10</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-11</p>
             </div>
         </div>
     </footer>

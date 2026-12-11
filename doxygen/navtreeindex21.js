@@ -1,5 +1,11 @@
 var NAVTREEINDEX21 =
 {
+"pytorch__avx__mathfun__f32_8h_source.html":[2,0,1,1,165],
+"qk__norm__kernels_8c.html":[2,0,1,1,166],
+"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755":[2,0,1,1,166,0],
+"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755a6dfe01b97d97594c7bcce0f35a87bb65":[2,0,1,1,166,0,3],
+"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755a8ef9597b7f47de9209de4f8aa4e58368":[2,0,1,1,166,0,2],
+"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755ab4f9a76a24692e46a07cf57d949b8b20":[2,0,1,1,166,0,4],
 "qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755ae8a33096f06a0b90497f7b81c5fc024f":[2,0,1,1,166,0,0],
 "qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755afae38bc9c5a9cf69e1a17e4ce09c54ac":[2,0,1,1,166,0,1],
 "qk__norm__kernels_8c.html#a141fe803bb692418ec43cf1b21c9f765":[2,0,1,1,166,12],
@@ -243,11 +249,5 @@ var NAVTREEINDEX21 =
 "rope__kernels_8c.html#a39fb4ec83776c28141bdf64f9d7ba880":[2,0,1,1,186,7],
 "rope__kernels_8c.html#a3b2a3c0e00fba2964884ae6db444565d":[2,0,1,1,186,89],
 "rope__kernels_8c.html#a3e09e39adf83d1ca84b875e4c8a179d8":[2,0,1,1,186,72],
-"rope__kernels_8c.html#a42fa03f293de94c5422681ada891a24f":[2,0,1,1,186,50],
-"rope__kernels_8c.html#a4756a1d3ed09d64c10f09ccea44ad8bb":[2,0,1,1,186,66],
-"rope__kernels_8c.html#a4b9d87174bac203294a3d3c87c8ea528":[2,0,1,1,186,17],
-"rope__kernels_8c.html#a4c97ae3ae0420f432396fbccba6f8fb7":[2,0,1,1,186,36],
-"rope__kernels_8c.html#a4ca7194feba7c685c785745f11434517":[2,0,1,1,186,20],
-"rope__kernels_8c.html#a4ddd6e3d631adc6053c270ac1679063a":[2,0,1,1,186,75],
-"rope__kernels_8c.html#a4ef11be6ebef160544f26df8389e273a":[2,0,1,1,186,27]
+"rope__kernels_8c.html#a42fa03f293de94c5422681ada891a24f":[2,0,1,1,186,50]
 };

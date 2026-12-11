@@ -545,6 +545,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a99f72efdd7f3e0a2d23047c6f9905a90" id="r_a99f72efdd7f3e0a2d23047c6f9905a90"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a99f72efdd7f3e0a2d23047c6f9905a90">gemma4_per_layer_prepare_bf16_forward</a> (float *per_layer_input, const float *hidden, const int32_t *token_ids, const uint16_t *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float eps)</td></tr>
 <tr class="memitem:a0020e0bc4bd80b2f2499bb960a5b4365" id="r_a0020e0bc4bd80b2f2499bb960a5b4365"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0020e0bc4bd80b2f2499bb960a5b4365">gemma4_per_layer_prepare_forward</a> (float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float eps)</td></tr>
 <tr class="memitem:a3915d5caeeb9b8fca7ba2081e552dc10" id="r_a3915d5caeeb9b8fca7ba2081e552dc10"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3915d5caeeb9b8fca7ba2081e552dc10">gemma4_per_layer_prepare_q6_k_forward</a> (float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float eps)</td></tr>
+<tr class="memitem:ac7b03291bfd7306d4a8a95ada25dca9c" id="r_ac7b03291bfd7306d4a8a95ada25dca9c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7b03291bfd7306d4a8a95ada25dca9c">gemma4_per_layer_prepare_q8_0_forward</a> (float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float eps)</td></tr>
 <tr class="memitem:abf3180347af2f640c551aa53af1878b8" id="r_abf3180347af2f640c551aa53af1878b8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abf3180347af2f640c551aa53af1878b8">gemma4_v_norm_forward</a> (const float *input, float *output, float *rstd_cache, int tokens, int num_kv_heads, int head_dim, float eps)</td></tr>
 <tr class="memitem:a3ae983f9201dd75cbc470b05ec9945f8" id="r_a3ae983f9201dd75cbc470b05ec9945f8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3ae983f9201dd75cbc470b05ec9945f8">gemma4_v_norm_forward_parallel_dispatch</a> (const float *input, float *output, float *rstd_cache, int tokens, int num_kv_heads, int head_dim, float eps)</td></tr>
 <tr class="memitem:a95f0081ec402d0df10805093d32c8ae5" id="r_a95f0081ec402d0df10805093d32c8ae5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a95f0081ec402d0df10805093d32c8ae5">gemma4_vision_projector_prep_forward</a> (const float *input, float *output, int tokens, int dim, float scale, float eps)</td></tr>
@@ -921,20 +922,20 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4" name="a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4"></a>CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ckernel__engine_8h_source.html#l02387">2387</a> of file <a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 2387</span>             {</div>
-<div class="line"><span class="lineno"> 2388</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36a1ea78a01558752ab59bdf4355fd4fe33">CK_ATTN_PREFILL_SCHEDULE_KV_HEADS</a> = 0,</div>
-<div class="line"><span class="lineno"> 2389</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36a2c30b4152a1d3817a2e5a75bdf9f40e1">CK_ATTN_PREFILL_SCHEDULE_QUERY_HEADS</a> = 1,</div>
-<div class="line"><span class="lineno"> 2390</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36a14c0b15894aa11e4c64d8f05e6510fef">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a> = 2,</div>
-<div class="line"><span class="lineno"> 2391</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36ae18681cb01afb607335d062840e36851">CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES</a> = 3,</div>
-<div class="line"><span class="lineno"> 2392</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4">CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</a> = 4,</div>
-<div class="line"><span class="lineno"> 2393</span>} <a class="code hl_enumeration" href="#a01c1b88e0a25e9f1a05b22122c11ff36">ck_attention_prefill_schedule_t</a>;</div>
-<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36">ck_attention_prefill_schedule_t</a></div><div class="ttdeci">ck_attention_prefill_schedule_t</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02387">ckernel_engine.h:2387</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36a14c0b15894aa11e4c64d8f05e6510fef"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36a14c0b15894aa11e4c64d8f05e6510fef">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02390">ckernel_engine.h:2390</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36a1ea78a01558752ab59bdf4355fd4fe33"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36a1ea78a01558752ab59bdf4355fd4fe33">CK_ATTN_PREFILL_SCHEDULE_KV_HEADS</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_KV_HEADS</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02388">ckernel_engine.h:2388</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36a2c30b4152a1d3817a2e5a75bdf9f40e1"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36a2c30b4152a1d3817a2e5a75bdf9f40e1">CK_ATTN_PREFILL_SCHEDULE_QUERY_HEADS</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_QUERY_HEADS</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02389">ckernel_engine.h:2389</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4">CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02392">ckernel_engine.h:2392</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36ae18681cb01afb607335d062840e36851"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36ae18681cb01afb607335d062840e36851">CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02391">ckernel_engine.h:2391</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ckernel__engine_8h_source.html#l02400">2400</a> of file <a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 2400</span>             {</div>
+<div class="line"><span class="lineno"> 2401</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36a1ea78a01558752ab59bdf4355fd4fe33">CK_ATTN_PREFILL_SCHEDULE_KV_HEADS</a> = 0,</div>
+<div class="line"><span class="lineno"> 2402</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36a2c30b4152a1d3817a2e5a75bdf9f40e1">CK_ATTN_PREFILL_SCHEDULE_QUERY_HEADS</a> = 1,</div>
+<div class="line"><span class="lineno"> 2403</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36a14c0b15894aa11e4c64d8f05e6510fef">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a> = 2,</div>
+<div class="line"><span class="lineno"> 2404</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36ae18681cb01afb607335d062840e36851">CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES</a> = 3,</div>
+<div class="line"><span class="lineno"> 2405</span>    <a class="code hl_enumvalue" href="#a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4">CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</a> = 4,</div>
+<div class="line"><span class="lineno"> 2406</span>} <a class="code hl_enumeration" href="#a01c1b88e0a25e9f1a05b22122c11ff36">ck_attention_prefill_schedule_t</a>;</div>
+<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36">ck_attention_prefill_schedule_t</a></div><div class="ttdeci">ck_attention_prefill_schedule_t</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02400">ckernel_engine.h:2400</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36a14c0b15894aa11e4c64d8f05e6510fef"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36a14c0b15894aa11e4c64d8f05e6510fef">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02403">ckernel_engine.h:2403</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36a1ea78a01558752ab59bdf4355fd4fe33"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36a1ea78a01558752ab59bdf4355fd4fe33">CK_ATTN_PREFILL_SCHEDULE_KV_HEADS</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_KV_HEADS</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02401">ckernel_engine.h:2401</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36a2c30b4152a1d3817a2e5a75bdf9f40e1"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36a2c30b4152a1d3817a2e5a75bdf9f40e1">CK_ATTN_PREFILL_SCHEDULE_QUERY_HEADS</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_QUERY_HEADS</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02402">ckernel_engine.h:2402</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36ab2b762c82a789d6b6eecc727a35c42b4">CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02405">ckernel_engine.h:2405</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a01c1b88e0a25e9f1a05b22122c11ff36ae18681cb01afb607335d062840e36851"><div class="ttname"><a href="#a01c1b88e0a25e9f1a05b22122c11ff36ae18681cb01afb607335d062840e36851">CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES</a></div><div class="ttdeci">@ CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02404">ckernel_engine.h:2404</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -961,28 +962,28 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745" name="ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745"></a>CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ckernel__engine_8h_source.html#l02373">2373</a> of file <a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 2373</span>             {</div>
-<div class="line"><span class="lineno"> 2374</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010eadbc9e39a1c54b34cb182196445e795b8">CK_ATTN_REDUCTION_FP32_ONLINE</a> = 0,</div>
-<div class="line"><span class="lineno"> 2375</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea85e68fd51ad8a3b0ddaff562ab9080f7">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a> = 1,</div>
-<div class="line"><span class="lineno"> 2376</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010eacd061ae5c8ef1eadf0f2bf97ec2ca433">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a> = 2,</div>
-<div class="line"><span class="lineno"> 2377</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea9de5268ef35fefa367f6c8219143d2bb">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a> = 3,</div>
-<div class="line"><span class="lineno"> 2378</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea115dd6cf8ca1bbc5a7689a88c5d28463">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a> = 4,</div>
-<div class="line"><span class="lineno"> 2379</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea78eef0509b737da7c60e385ff47b9858">CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE</a> = 5,</div>
-<div class="line"><span class="lineno"> 2380</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea293c836a8b2382e6539db16341508435">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE</a> = 6,</div>
-<div class="line"><span class="lineno"> 2381</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a> = 7,  <span class="comment">// tiled short-Q append after a tiled prefix</span></div>
-<div class="line"><span class="lineno"> 2382</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745">CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE</a> = 8,</div>
-<div class="line"><span class="lineno"> 2383</span>} <a class="code hl_enumeration" href="#ac4e937f6afb8a4807301eda5aa8b010e">ck_attention_reduction_t</a>;</div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010e"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010e">ck_attention_reduction_t</a></div><div class="ttdeci">ck_attention_reduction_t</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02373">ckernel_engine.h:2373</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea115dd6cf8ca1bbc5a7689a88c5d28463"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea115dd6cf8ca1bbc5a7689a88c5d28463">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02378">ckernel_engine.h:2378</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea293c836a8b2382e6539db16341508435"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea293c836a8b2382e6539db16341508435">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02380">ckernel_engine.h:2380</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745">CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02382">ckernel_engine.h:2382</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea78eef0509b737da7c60e385ff47b9858"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea78eef0509b737da7c60e385ff47b9858">CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02379">ckernel_engine.h:2379</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea85e68fd51ad8a3b0ddaff562ab9080f7"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea85e68fd51ad8a3b0ddaff562ab9080f7">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02375">ckernel_engine.h:2375</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea9de5268ef35fefa367f6c8219143d2bb"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea9de5268ef35fefa367f6c8219143d2bb">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02377">ckernel_engine.h:2377</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02381">ckernel_engine.h:2381</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010eacd061ae5c8ef1eadf0f2bf97ec2ca433"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010eacd061ae5c8ef1eadf0f2bf97ec2ca433">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02376">ckernel_engine.h:2376</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010eadbc9e39a1c54b34cb182196445e795b8"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010eadbc9e39a1c54b34cb182196445e795b8">CK_ATTN_REDUCTION_FP32_ONLINE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_FP32_ONLINE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02374">ckernel_engine.h:2374</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ckernel__engine_8h_source.html#l02386">2386</a> of file <a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 2386</span>             {</div>
+<div class="line"><span class="lineno"> 2387</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010eadbc9e39a1c54b34cb182196445e795b8">CK_ATTN_REDUCTION_FP32_ONLINE</a> = 0,</div>
+<div class="line"><span class="lineno"> 2388</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea85e68fd51ad8a3b0ddaff562ab9080f7">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a> = 1,</div>
+<div class="line"><span class="lineno"> 2389</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010eacd061ae5c8ef1eadf0f2bf97ec2ca433">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a> = 2,</div>
+<div class="line"><span class="lineno"> 2390</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea9de5268ef35fefa367f6c8219143d2bb">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a> = 3,</div>
+<div class="line"><span class="lineno"> 2391</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea115dd6cf8ca1bbc5a7689a88c5d28463">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a> = 4,</div>
+<div class="line"><span class="lineno"> 2392</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea78eef0509b737da7c60e385ff47b9858">CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE</a> = 5,</div>
+<div class="line"><span class="lineno"> 2393</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea293c836a8b2382e6539db16341508435">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE</a> = 6,</div>
+<div class="line"><span class="lineno"> 2394</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a> = 7,  <span class="comment">// tiled short-Q append after a tiled prefix</span></div>
+<div class="line"><span class="lineno"> 2395</span>    <a class="code hl_enumvalue" href="#ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745">CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE</a> = 8,</div>
+<div class="line"><span class="lineno"> 2396</span>} <a class="code hl_enumeration" href="#ac4e937f6afb8a4807301eda5aa8b010e">ck_attention_reduction_t</a>;</div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010e"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010e">ck_attention_reduction_t</a></div><div class="ttdeci">ck_attention_reduction_t</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02386">ckernel_engine.h:2386</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea115dd6cf8ca1bbc5a7689a88c5d28463"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea115dd6cf8ca1bbc5a7689a88c5d28463">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02391">ckernel_engine.h:2391</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea293c836a8b2382e6539db16341508435"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea293c836a8b2382e6539db16341508435">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_REGULAR_TAIL_NOSCALE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02393">ckernel_engine.h:2393</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745">CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02395">ckernel_engine.h:2395</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea78eef0509b737da7c60e385ff47b9858"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea78eef0509b737da7c60e385ff47b9858">CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02392">ckernel_engine.h:2392</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea85e68fd51ad8a3b0ddaff562ab9080f7"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea85e68fd51ad8a3b0ddaff562ab9080f7">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02388">ckernel_engine.h:2388</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010ea9de5268ef35fefa367f6c8219143d2bb"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010ea9de5268ef35fefa367f6c8219143d2bb">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02390">ckernel_engine.h:2390</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02394">ckernel_engine.h:2394</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010eacd061ae5c8ef1eadf0f2bf97ec2ca433"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010eacd061ae5c8ef1eadf0f2bf97ec2ca433">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02389">ckernel_engine.h:2389</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_ac4e937f6afb8a4807301eda5aa8b010eadbc9e39a1c54b34cb182196445e795b8"><div class="ttname"><a href="#ac4e937f6afb8a4807301eda5aa8b010eadbc9e39a1c54b34cb182196445e795b8">CK_ATTN_REDUCTION_FP32_ONLINE</a></div><div class="ttdeci">@ CK_ATTN_REDUCTION_FP32_ONLINE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02387">ckernel_engine.h:2387</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -1004,18 +1005,18 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7" name="adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7"></a>CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ckernel__engine_8h_source.html#l02395">2395</a> of file <a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 2395</span>             {</div>
-<div class="line"><span class="lineno"> 2396</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1">CK_ATTENTION_STATUS_OK</a> = 0,</div>
-<div class="line"><span class="lineno"> 2397</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a> = -1,</div>
-<div class="line"><span class="lineno"> 2398</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67a1f3f246a2db6a868a9e1a5835d06e614">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a> = -2,</div>
-<div class="line"><span class="lineno"> 2399</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7">CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</a> = -3,</div>
-<div class="line"><span class="lineno"> 2400</span>} <a class="code hl_enumeration" href="#adcb33ce8a8fd7acd821411605a3baf67">ck_attention_status_t</a>;</div>
-<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67">ck_attention_status_t</a></div><div class="ttdeci">ck_attention_status_t</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02395">ckernel_engine.h:2395</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67a1f3f246a2db6a868a9e1a5835d06e614"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67a1f3f246a2db6a868a9e1a5835d06e614">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02398">ckernel_engine.h:2398</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1">CK_ATTENTION_STATUS_OK</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_OK</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02396">ckernel_engine.h:2396</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_INVALID_ARGUMENT</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02397">ckernel_engine.h:2397</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7">CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02399">ckernel_engine.h:2399</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ckernel__engine_8h_source.html#l02408">2408</a> of file <a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 2408</span>             {</div>
+<div class="line"><span class="lineno"> 2409</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1">CK_ATTENTION_STATUS_OK</a> = 0,</div>
+<div class="line"><span class="lineno"> 2410</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a> = -1,</div>
+<div class="line"><span class="lineno"> 2411</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67a1f3f246a2db6a868a9e1a5835d06e614">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a> = -2,</div>
+<div class="line"><span class="lineno"> 2412</span>    <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7">CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</a> = -3,</div>
+<div class="line"><span class="lineno"> 2413</span>} <a class="code hl_enumeration" href="#adcb33ce8a8fd7acd821411605a3baf67">ck_attention_status_t</a>;</div>
+<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67">ck_attention_status_t</a></div><div class="ttdeci">ck_attention_status_t</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02408">ckernel_engine.h:2408</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67a1f3f246a2db6a868a9e1a5835d06e614"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67a1f3f246a2db6a868a9e1a5835d06e614">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02411">ckernel_engine.h:2411</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1">CK_ATTENTION_STATUS_OK</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_OK</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02409">ckernel_engine.h:2409</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_INVALID_ARGUMENT</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02410">ckernel_engine.h:2410</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7"><div class="ttname"><a href="#adcb33ce8a8fd7acd821411605a3baf67ad762a0a2ebaaa15ce18a2bfbe86349c7">CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</a></div><div class="ttdeci">@ CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</div><div class="ttdef"><b>Definition</b> <a href="ckernel__engine_8h_source.html#l02412">ckernel_engine.h:2412</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -2263,18 +2264,18 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00528">528</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  532</span>{</div>
-<div class="line"><span class="lineno">  533</span>    <span class="keywordflow">if</span> (!hidden || !scale || tokens &lt;= 0 || embed_dim &lt;= 0) {</div>
-<div class="line"><span class="lineno">  534</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  535</span>    }</div>
-<div class="line"><span class="lineno">  536</span> </div>
-<div class="line"><span class="lineno">  537</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> s = scale[0];</div>
-<div class="line"><span class="lineno">  538</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n = (size_t)tokens * (<span class="keywordtype">size_t</span>)embed_dim;</div>
-<div class="line"><span class="lineno">  539</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  540</span>        hidden[i] *= s;</div>
-<div class="line"><span class="lineno">  541</span>    }</div>
-<div class="line"><span class="lineno">  542</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00570">570</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  574</span>{</div>
+<div class="line"><span class="lineno">  575</span>    <span class="keywordflow">if</span> (!hidden || !scale || tokens &lt;= 0 || embed_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">  576</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  577</span>    }</div>
+<div class="line"><span class="lineno">  578</span> </div>
+<div class="line"><span class="lineno">  579</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> s = scale[0];</div>
+<div class="line"><span class="lineno">  580</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n = (size_t)tokens * (<span class="keywordtype">size_t</span>)embed_dim;</div>
+<div class="line"><span class="lineno">  581</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  582</span>        hidden[i] *= s;</div>
+<div class="line"><span class="lineno">  583</span>    }</div>
+<div class="line"><span class="lineno">  584</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -5053,7 +5054,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_a3bc77f14aef03ee172f20d99627cb9f5"><div class="ttname"><a href="attention__kernels_8c.html#a3bc77f14aef03ee172f20d99627cb9f5">CK_GGML_FA_TILE_Q</a></div><div class="ttdeci">#define CK_GGML_FA_TILE_Q</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l02900">attention_kernels.c:2900</a></div></div>
 <div class="ttc" id="aattention__kernels_8c_html_a49061a12eedcf16aa601f8dc8d777992"><div class="ttname"><a href="attention__kernels_8c.html#a49061a12eedcf16aa601f8dc8d777992">attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_workspace</a></div><div class="ttdeci">ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l10183">attention_kernels.c:10183</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10183">attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_workspace()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10183">attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_workspace()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
 
 </div>
 </div>
@@ -5203,7 +5204,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="ack__threadpool_8h_html_ada9a2b22c2eb79fe8834b026a3c7d8b4"><div class="ttname"><a href="ck__threadpool_8h.html#ada9a2b22c2eb79fe8834b026a3c7d8b4">ck_threadpool_thread_id</a></div><div class="ttdeci">int ck_threadpool_thread_id(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00652">ck_threadpool.c:652</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10109">attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="attention__kernels_8c_source.html#l07502">ck_attention_f16_prefill_qtile64_work()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02398">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02378">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>, <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00652">ck_threadpool_thread_id()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10109">attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="attention__kernels_8c_source.html#l07502">ck_attention_f16_prefill_qtile64_work()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02411">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02391">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>, <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00652">ck_threadpool_thread_id()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="attention__kernels_8c_source.html#l10260">attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract()</a>.</p>
 
@@ -5374,7 +5375,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_a799abd849ac31acee3371df4d78c81e5"><div class="ttname"><a href="attention__kernels_8c.html#a799abd849ac31acee3371df4d78c81e5">attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config</a></div><div class="ttdeci">ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int query_tile_size, int concurrent_query_tiles, void *workspace, size_t workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l08033">attention_kernels.c:8033</a></div></div>
 <div class="ttc" id="aattention__kernels_8c_html_ad1a72792cdc40d8fc00a3221a86e82cb"><div class="ttname"><a href="attention__kernels_8c.html#ad1a72792cdc40d8fc00a3221a86e82cb">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace</a></div><div class="ttdeci">ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l08219">attention_kernels.c:8219</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l08219">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l08033">attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02377">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a>, <a class="el" href="ckernel__engine_8h_source.html#l02381">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l08219">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l08033">attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02390">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a>, <a class="el" href="ckernel__engine_8h_source.html#l02394">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>.</p>
 
 </div>
 </div>
@@ -5481,7 +5482,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 8789</span>    <span class="keywordflow">return</span> status;</div>
 <div class="line"><span class="lineno"> 8790</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l08219">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02377">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a>, <a class="el" href="ckernel__engine_8h_source.html#l02381">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l08219">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02390">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a>, <a class="el" href="ckernel__engine_8h_source.html#l02394">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
 
 </div>
 </div>
@@ -5644,7 +5645,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_a179fbabb97840a91255caa70ef7f9260"><div class="ttname"><a href="attention__kernels_8c.html#a179fbabb97840a91255caa70ef7f9260">ck_attention_f16_prefill_qtile64_dispatch</a></div><div class="ttdeci">static ck_attention_status_t ck_attention_f16_prefill_qtile64_dispatch(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int cache_is_bf16, float attention_scale, size_t q_head_stride, size_t output_head_stride, ck_attention_prefill_schedule_t schedule, int round_q_and_prob_f16)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07970">attention_kernels.c:7970</a></div></div>
 <div class="ttc" id="aattention__kernels_8c_html_ae5334baaab9469712be3e9acaf9d3aaa"><div class="ttname"><a href="attention__kernels_8c.html#ae5334baaab9469712be3e9acaf9d3aaa">attention_forward_decode_head_major_gqa_flash_f16cache_contract</a></div><div class="ttdeci">ck_attention_status_t attention_forward_decode_head_major_gqa_flash_f16cache_contract(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07321">attention_kernels.c:7321</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07321">attention_forward_decode_head_major_gqa_flash_f16cache_contract()</a>, <a class="el" href="attention__kernels_8c_source.html#l07970">ck_attention_f16_prefill_qtile64_dispatch()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02398">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02390">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a>, <a class="el" href="ckernel__engine_8h_source.html#l02377">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a>, <a class="el" href="ckernel__engine_8h_source.html#l02381">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a>, <a class="el" href="ckernel__engine_8h_source.html#l02375">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02376">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02374">CK_ATTN_REDUCTION_FP32_ONLINE</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07321">attention_forward_decode_head_major_gqa_flash_f16cache_contract()</a>, <a class="el" href="attention__kernels_8c_source.html#l07970">ck_attention_f16_prefill_qtile64_dispatch()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02411">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02403">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a>, <a class="el" href="ckernel__engine_8h_source.html#l02390">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64</a>, <a class="el" href="ckernel__engine_8h_source.html#l02394">CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED</a>, <a class="el" href="ckernel__engine_8h_source.html#l02388">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02389">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02387">CK_ATTN_REDUCTION_FP32_ONLINE</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="attention__kernels_8c_source.html#l08134">attention_forward_causal_head_major_gqa_prefill_append_f16cache_auto_workspace()</a>, and <a class="el" href="attention__kernels_8c_source.html#l08746">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract()</a>.</p>
 
@@ -5917,7 +5918,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_ab9e879205ae5c20e31e802274cc5359a"><div class="ttname"><a href="attention__kernels_8c.html#ab9e879205ae5c20e31e802274cc5359a">ck_attention_f16_prefill_gqa_reuse_worker_bytes</a></div><div class="ttdeci">static size_t ck_attention_f16_prefill_gqa_reuse_worker_bytes(int num_heads, int num_kv_heads, int head_dim, int workers, int query_tile_size, int concurrent_query_tiles)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07415">attention_kernels.c:7415</a></div></div>
 <div class="ttc" id="aattention__kernels_8c_html_ae4145a7ddaa070d8344c9d4bcdca6422"><div class="ttname"><a href="attention__kernels_8c.html#ae4145a7ddaa070d8344c9d4bcdca6422">ck_attention_align64_size</a></div><div class="ttdeci">static size_t ck_attention_align64_size(size_t value)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07410">attention_kernels.c:7410</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07453">attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes()</a>, <a class="el" href="attention__kernels_8c_source.html#l07410">ck_attention_align64_size()</a>, <a class="el" href="attention__kernels_8c_source.html#l07738">ck_attention_f16_prefill_gqa_reuse_work()</a>, <a class="el" href="attention__kernels_8c_source.html#l07415">ck_attention_f16_prefill_gqa_reuse_worker_bytes()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02399">CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02398">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02392">CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</a>, <a class="el" href="attention__kernels_8c_source.html#l02902">CK_GGML_FA_TILE_KV</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00652">ck_threadpool_thread_id()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07453">attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes()</a>, <a class="el" href="attention__kernels_8c_source.html#l07410">ck_attention_align64_size()</a>, <a class="el" href="attention__kernels_8c_source.html#l07738">ck_attention_f16_prefill_gqa_reuse_work()</a>, <a class="el" href="attention__kernels_8c_source.html#l07415">ck_attention_f16_prefill_gqa_reuse_worker_bytes()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02412">CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02411">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02405">CK_ATTN_PREFILL_SCHEDULE_GQA_SHARED_KV_TILES</a>, <a class="el" href="attention__kernels_8c_source.html#l02902">CK_GGML_FA_TILE_KV</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00652">ck_threadpool_thread_id()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="attention__kernels_8c_source.html#l08134">attention_forward_causal_head_major_gqa_prefill_append_f16cache_auto_workspace()</a>.</p>
 
@@ -6073,7 +6074,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 8216</span>        (<span class="keywordtype">size_t</span>) q_tokens * (<span class="keywordtype">size_t</span>) aligned_head_dim, schedule, 0);</div>
 <div class="line"><span class="lineno"> 8217</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07970">ck_attention_f16_prefill_qtile64_dispatch()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07970">ck_attention_f16_prefill_qtile64_dispatch()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, and <a class="el" href="attention__kernels_8c_source.html#l02900">CK_GGML_FA_TILE_Q</a>.</p>
 
 </div>
 </div>
@@ -6267,7 +6268,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">10334</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">10335</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02398">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, and <a class="el" href="ckernel__engine_8h_source.html#l02378">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02411">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, and <a class="el" href="ckernel__engine_8h_source.html#l02391">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>.</p>
 
 </div>
 </div>
@@ -6370,7 +6371,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 8744</span>}</div>
 <div class="ttc" id="aattention__kernels_8c_html_a49f18d6b371ddf49f03acae38b761eb5"><div class="ttname"><a href="attention__kernels_8c.html#a49f18d6b371ddf49f03acae38b761eb5">ck_attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_schedule_workspace</a></div><div class="ttdeci">static ck_attention_status_t ck_attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_schedule_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes, const int *segment_lengths, int num_segments, ck_attention_prefill_schedule_t schedule)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l08604">attention_kernels.c:8604</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l08604">ck_attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_schedule_workspace()</a>, and <a class="el" href="ckernel__engine_8h_source.html#l02390">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l08604">ck_attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_schedule_workspace()</a>, and <a class="el" href="ckernel__engine_8h_source.html#l02403">CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES</a>.</p>
 
 </div>
 </div>
@@ -7135,7 +7136,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">10181</span>}</div>
 <div class="ttc" id="atokenizer_8h_html_a86dbad16ac00b8aa3c450398e4f8b741"><div class="ttname"><a href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a></div><div class="ttdeci">int32_t float * score</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00329">tokenizer.h:329</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02398">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02378">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>, <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="tokenizer_8h_source.html#l00329">score</a>, and <a class="el" href="tokenizer_8h_source.html#l00308">token</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02411">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02391">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>, <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="tokenizer_8h_source.html#l00329">score</a>, and <a class="el" href="tokenizer_8h_source.html#l00308">token</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="attention__kernels_8c_source.html#l10183">attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_workspace()</a>.</p>
 
@@ -7344,7 +7345,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_ad1ea193fd19481588bd00886ee9b2217"><div class="ttname"><a href="attention__kernels_8c.html#ad1ea193fd19481588bd00886ee9b2217">ck_attention_regular_decode_parallel</a></div><div class="ttdeci">static ck_attention_status_t ck_attention_regular_decode_parallel(const ck_regular_decode_args_t *args, float *out, int heads, ck_threadpool_t *pool, int active)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07211">attention_kernels.c:7211</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_a92ab47612f4b24d3ce156ad737bdd955"><div class="ttname"><a href="ck__threadpool_8h.html#a92ab47612f4b24d3ce156ad737bdd955">ck_threadpool_in_dispatch</a></div><div class="ttdeci">int ck_threadpool_in_dispatch(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00647">ck_threadpool.c:647</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07129">ck_attention_regular_decode_head()</a>, <a class="el" href="attention__kernels_8c_source.html#l07228">ck_attention_regular_decode_overlap()</a>, <a class="el" href="attention__kernels_8c_source.html#l07211">ck_attention_regular_decode_parallel()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="attention__kernels_8c_source.html#l04149">ck_attention_thread_cap()</a>, <a class="el" href="attention__kernels_8c_source.html#l04130">ck_attention_threadpool_disabled()</a>, <a class="el" href="attention__kernels_8c_source.html#l07107">CK_REGULAR_DECODE_MAX_HEADS</a>, <a class="el" href="attention__kernels_8c_source.html#l07110">CK_REGULAR_DECODE_MIN_HEAD_DIM</a>, <a class="el" href="attention__kernels_8c_source.html#l07109">CK_REGULAR_DECODE_MIN_WINDOW</a>, <a class="el" href="attention__kernels_8c_source.html#l07111">CK_REGULAR_DECODE_MIN_WORK</a>, <a class="el" href="attention__kernels_8c_source.html#l07108">CK_REGULAR_DECODE_STAGE_FLOATS</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00647">ck_threadpool_in_dispatch()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l07129">ck_attention_regular_decode_head()</a>, <a class="el" href="attention__kernels_8c_source.html#l07228">ck_attention_regular_decode_overlap()</a>, <a class="el" href="attention__kernels_8c_source.html#l07211">ck_attention_regular_decode_parallel()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="attention__kernels_8c_source.html#l04149">ck_attention_thread_cap()</a>, <a class="el" href="attention__kernels_8c_source.html#l04130">ck_attention_threadpool_disabled()</a>, <a class="el" href="attention__kernels_8c_source.html#l07107">CK_REGULAR_DECODE_MAX_HEADS</a>, <a class="el" href="attention__kernels_8c_source.html#l07110">CK_REGULAR_DECODE_MIN_HEAD_DIM</a>, <a class="el" href="attention__kernels_8c_source.html#l07109">CK_REGULAR_DECODE_MIN_WINDOW</a>, <a class="el" href="attention__kernels_8c_source.html#l07111">CK_REGULAR_DECODE_MIN_WORK</a>, <a class="el" href="attention__kernels_8c_source.html#l07108">CK_REGULAR_DECODE_STAGE_FLOATS</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00647">ck_threadpool_in_dispatch()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="attention__kernels_8c_source.html#l07068">ck_attention_forward_decode_f16cache_gemma4()</a>.</p>
 
@@ -7812,7 +7813,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_ad7693ff011ebdd2eb16801f863b010c6"><div class="ttname"><a href="attention__kernels_8c.html#ad7693ff011ebdd2eb16801f863b010c6">attention_forward_decode_head_major_gqa_flash_f16cache_split</a></div><div class="ttdeci">void attention_forward_decode_head_major_gqa_flash_f16cache_split(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int split_chunks)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07046">attention_kernels.c:7046</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_aedf852ec498fe7db175f59f810886b9f"><div class="ttname"><a href="#aedf852ec498fe7db175f59f810886b9f">ck_get_num_threads</a></div><div class="ttdeci">int ck_get_num_threads(void)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__strict_8c_source.html#l00310">ckernel_strict.c:310</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10337">attention_forward_decode_head_major_gqa_flash_f16cache()</a>, <a class="el" href="attention__kernels_8c_source.html#l07046">attention_forward_decode_head_major_gqa_flash_f16cache_split()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02397">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02398">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02375">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02376">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02374">CK_ATTN_REDUCTION_FP32_ONLINE</a>, and <a class="el" href="ckernel__strict_8c_source.html#l00310">ck_get_num_threads()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10337">attention_forward_decode_head_major_gqa_flash_f16cache()</a>, <a class="el" href="attention__kernels_8c_source.html#l07046">attention_forward_decode_head_major_gqa_flash_f16cache_split()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02410">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02411">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02388">CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02389">CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE</a>, <a class="el" href="ckernel__engine_8h_source.html#l02387">CK_ATTN_REDUCTION_FP32_ONLINE</a>, and <a class="el" href="ckernel__strict_8c_source.html#l00310">ck_get_num_threads()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="attention__kernels_8c_source.html#l08219">attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace()</a>, and <a class="el" href="attention__kernels_8c_source.html#l08604">ck_attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_schedule_workspace()</a>.</p>
 
@@ -11108,7 +11109,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 9807</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno"> 9808</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__engine_8h_source.html#l02396">CK_ATTENTION_STATUS_OK</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__engine_8h_source.html#l02409">CK_ATTENTION_STATUS_OK</a>.</p>
 
 </div>
 </div>
@@ -16909,7 +16910,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="dequant__kernels_8c_source.html#l00413">dequant_q6_k_block()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00159">ck_gemma4_prepare_packed_range()</a>, <a class="el" href="packed__k__dot__ordered_8h_source.html#l00027">ck_packed_q6_k_dot_ordered()</a>, and <a class="el" href="embedding__kernels_8c_source.html#l00241">embedding_forward_q6_k()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00166">ck_gemma4_dequant_q6_slice()</a>, <a class="el" href="packed__k__dot__ordered_8h_source.html#l00027">ck_packed_q6_k_dot_ordered()</a>, and <a class="el" href="embedding__kernels_8c_source.html#l00241">embedding_forward_q6_k()</a>.</p>
 
 </div>
 </div>
@@ -16952,7 +16953,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="dequant__kernels_8c_source.html#l00276">dequant_q8_0_block()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="dequant__kernels_8c_source.html#l00536">dequant_row()</a>, <a class="el" href="embedding__kernels_8c_source.html#l00186">embedding_forward_q8_0()</a>, <a class="el" href="axpy__kernels_8c_source.html#l04272">moe_relu2_expert_forward_q5_0_q8_0()</a>, and <a class="el" href="axpy__kernels_8c_source.html#l04435">moe_relu2_shared_forward_q5_1_q8_0()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00173">ck_gemma4_dequant_q8_slice()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00536">dequant_row()</a>, <a class="el" href="embedding__kernels_8c_source.html#l00186">embedding_forward_q8_0()</a>, <a class="el" href="axpy__kernels_8c_source.html#l04272">moe_relu2_expert_forward_q5_0_q8_0()</a>, and <a class="el" href="axpy__kernels_8c_source.html#l04435">moe_relu2_shared_forward_q5_1_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -30362,30 +30363,30 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00570">570</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  574</span>{</div>
-<div class="line"><span class="lineno">  575</span>    <span class="keywordflow">if</span> (!logits || tokens &lt;= 0 || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0 || cap &lt;= 0.0f) {</div>
-<div class="line"><span class="lineno">  576</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  577</span>    }</div>
-<div class="line"><span class="lineno">  578</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>;</div>
-<div class="line"><span class="lineno">  579</span>    ck_gemma4_softcap_args_t args = {logits, total, 1.0f / cap, cap};</div>
-<div class="line"><span class="lineno">  580</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> min_channels_per_worker = 16384;</div>
-<div class="line"><span class="lineno">  581</span>    <span class="keywordflow">if</span> (total &gt;= 2 * min_channels_per_worker) {</div>
-<div class="line"><span class="lineno">  582</span>        ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno">  583</span>        <span class="keywordtype">int</span> active = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
-<div class="line"><span class="lineno">  584</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> useful = total / min_channels_per_worker;</div>
-<div class="line"><span class="lineno">  585</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)active &gt; useful) active = (int)useful;</div>
-<div class="line"><span class="lineno">  586</span>        <span class="keywordflow">if</span> (active &gt; 1 &amp;&amp; !<a class="code hl_function" href="ck__threadpool_8h.html#a92ab47612f4b24d3ce156ad737bdd955">ck_threadpool_in_dispatch</a>(pool)) {</div>
-<div class="line"><span class="lineno">  587</span>            <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a>, &amp;args);</div>
-<div class="line"><span class="lineno">  588</span>            <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  589</span>        }</div>
-<div class="line"><span class="lineno">  590</span>    }</div>
-<div class="line"><span class="lineno">  591</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a>(&amp;args, 0, total);</div>
-<div class="line"><span class="lineno">  592</span>}</div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_a327edb72784cd87df4f59509fe097860"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a></div><div class="ttdeci">static void ck_gemma4_softcap_values(const ck_gemma4_softcap_args_t *args, size_t begin, size_t end)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00551">gemma4_per_layer_embed.c:551</a></div></div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_ad2f1d1f68272472d30b83422ea61ebc6"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a></div><div class="ttdeci">static void ck_gemma4_softcap_worker(int ith, int nth, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00559">gemma4_per_layer_embed.c:559</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00612">612</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  616</span>{</div>
+<div class="line"><span class="lineno">  617</span>    <span class="keywordflow">if</span> (!logits || tokens &lt;= 0 || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0 || cap &lt;= 0.0f) {</div>
+<div class="line"><span class="lineno">  618</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  619</span>    }</div>
+<div class="line"><span class="lineno">  620</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>;</div>
+<div class="line"><span class="lineno">  621</span>    ck_gemma4_softcap_args_t args = {logits, total, 1.0f / cap, cap};</div>
+<div class="line"><span class="lineno">  622</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> min_channels_per_worker = 16384;</div>
+<div class="line"><span class="lineno">  623</span>    <span class="keywordflow">if</span> (total &gt;= 2 * min_channels_per_worker) {</div>
+<div class="line"><span class="lineno">  624</span>        ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno">  625</span>        <span class="keywordtype">int</span> active = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
+<div class="line"><span class="lineno">  626</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> useful = total / min_channels_per_worker;</div>
+<div class="line"><span class="lineno">  627</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)active &gt; useful) active = (int)useful;</div>
+<div class="line"><span class="lineno">  628</span>        <span class="keywordflow">if</span> (active &gt; 1 &amp;&amp; !<a class="code hl_function" href="ck__threadpool_8h.html#a92ab47612f4b24d3ce156ad737bdd955">ck_threadpool_in_dispatch</a>(pool)) {</div>
+<div class="line"><span class="lineno">  629</span>            <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a>, &amp;args);</div>
+<div class="line"><span class="lineno">  630</span>            <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  631</span>        }</div>
+<div class="line"><span class="lineno">  632</span>    }</div>
+<div class="line"><span class="lineno">  633</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a>(&amp;args, 0, total);</div>
+<div class="line"><span class="lineno">  634</span>}</div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_a327edb72784cd87df4f59509fe097860"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a></div><div class="ttdeci">static void ck_gemma4_softcap_values(const ck_gemma4_softcap_args_t *args, size_t begin, size_t end)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00593">gemma4_per_layer_embed.c:593</a></div></div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_ad2f1d1f68272472d30b83422ea61ebc6"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a></div><div class="ttdeci">static void ck_gemma4_softcap_worker(int ith, int nth, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00601">gemma4_per_layer_embed.c:601</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00551">ck_gemma4_softcap_values()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00559">ck_gemma4_softcap_worker()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00647">ck_threadpool_in_dispatch()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00593">ck_gemma4_softcap_values()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00601">ck_gemma4_softcap_worker()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00647">ck_threadpool_in_dispatch()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
 
 </div>
 </div>
@@ -30473,52 +30474,52 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00470">470</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  485</span>{</div>
-<div class="line"><span class="lineno">  486</span>    <span class="keywordflow">if</span> (!hidden || !per_layer_input || !inp_gate || !proj || !post_norm ||</div>
-<div class="line"><span class="lineno">  487</span>        tokens &lt;= 0 || layer &lt; 0 || layer &gt;= num_layers || embed_dim &lt;= 0 ||</div>
-<div class="line"><span class="lineno">  488</span>        per_layer_dim != <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> || embed_dim &gt; 4096 ||</div>
-<div class="line"><span class="lineno">  489</span>        (segment_lengths == NULL) != (num_segments == 0) ||</div>
-<div class="line"><span class="lineno">  490</span>        (singleton_tail != 0 &amp;&amp; singleton_tail != 1)) {</div>
-<div class="line"><span class="lineno">  491</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  492</span>    }</div>
-<div class="line"><span class="lineno">  493</span>    <span class="keywordflow">if</span> (segment_lengths) {</div>
-<div class="line"><span class="lineno">  494</span>        <span class="keywordtype">int</span> remaining = tokens;</div>
-<div class="line"><span class="lineno">  495</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; num_segments; ++i) {</div>
-<div class="line"><span class="lineno">  496</span>            <span class="keywordflow">if</span> (segment_lengths[i] &lt; 0 || segment_lengths[i] &gt; remaining) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  497</span>            remaining -= segment_lengths[i];</div>
-<div class="line"><span class="lineno">  498</span>        }</div>
-<div class="line"><span class="lineno">  499</span>        <span class="keywordflow">if</span> (remaining != 0) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  500</span>    }</div>
-<div class="line"><span class="lineno">  501</span> </div>
-<div class="line"><span class="lineno">  502</span>    ck_gemma4_embed_args_t args = {</div>
-<div class="line"><span class="lineno">  503</span>        .hidden = hidden,</div>
-<div class="line"><span class="lineno">  504</span>        .per_layer_input = per_layer_input,</div>
-<div class="line"><span class="lineno">  505</span>        .inp_gate = inp_gate,</div>
-<div class="line"><span class="lineno">  506</span>        .proj = proj,</div>
-<div class="line"><span class="lineno">  507</span>        .post_norm = post_norm,</div>
-<div class="line"><span class="lineno">  508</span>        .out_scale = out_scale,</div>
-<div class="line"><span class="lineno">  509</span>        .layer = layer,</div>
-<div class="line"><span class="lineno">  510</span>        .num_layers = num_layers,</div>
-<div class="line"><span class="lineno">  511</span>        .embed_dim = embed_dim,</div>
-<div class="line"><span class="lineno">  512</span>        .per_layer_dim = per_layer_dim,</div>
-<div class="line"><span class="lineno">  513</span>        .tokens = tokens,</div>
-<div class="line"><span class="lineno">  514</span>        .eps = eps,</div>
-<div class="line"><span class="lineno">  515</span>        .segment_lengths = segment_lengths,</div>
-<div class="line"><span class="lineno">  516</span>        .num_segments = num_segments,</div>
-<div class="line"><span class="lineno">  517</span>        .singleton_tail = singleton_tail,</div>
-<div class="line"><span class="lineno">  518</span>    };</div>
-<div class="line"><span class="lineno">  519</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno">  520</span>    <span class="keywordtype">int</span> active = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
-<div class="line"><span class="lineno">  521</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *disabled = getenv(<span class="stringliteral">&quot;CK_DISABLE_GEMMA4_EMBED_PARALLEL&quot;</span>);</div>
-<div class="line"><span class="lineno">  522</span>    <span class="keywordflow">if</span> (disabled &amp;&amp; disabled[0] &amp;&amp; strcmp(disabled, <span class="stringliteral">&quot;0&quot;</span>) != 0) active = 1;</div>
-<div class="line"><span class="lineno">  523</span>    <span class="keywordflow">if</span> (active &gt; tokens) active = tokens;</div>
-<div class="line"><span class="lineno">  524</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>(</div>
-<div class="line"><span class="lineno">  525</span>        pool, active, 0, tokens, 1, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a44ec1cbc9e8de0e2cad3dc725c59fdd9">ck_gemma4_embed_range</a>, &amp;args);</div>
-<div class="line"><span class="lineno">  526</span>}</div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_a44ec1cbc9e8de0e2cad3dc725c59fdd9"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a44ec1cbc9e8de0e2cad3dc725c59fdd9">ck_gemma4_embed_range</a></div><div class="ttdeci">static void ck_gemma4_embed_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00436">gemma4_per_layer_embed.c:436</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00512">512</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  527</span>{</div>
+<div class="line"><span class="lineno">  528</span>    <span class="keywordflow">if</span> (!hidden || !per_layer_input || !inp_gate || !proj || !post_norm ||</div>
+<div class="line"><span class="lineno">  529</span>        tokens &lt;= 0 || layer &lt; 0 || layer &gt;= num_layers || embed_dim &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  530</span>        per_layer_dim != <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> || embed_dim &gt; 4096 ||</div>
+<div class="line"><span class="lineno">  531</span>        (segment_lengths == NULL) != (num_segments == 0) ||</div>
+<div class="line"><span class="lineno">  532</span>        (singleton_tail != 0 &amp;&amp; singleton_tail != 1)) {</div>
+<div class="line"><span class="lineno">  533</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  534</span>    }</div>
+<div class="line"><span class="lineno">  535</span>    <span class="keywordflow">if</span> (segment_lengths) {</div>
+<div class="line"><span class="lineno">  536</span>        <span class="keywordtype">int</span> remaining = tokens;</div>
+<div class="line"><span class="lineno">  537</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; num_segments; ++i) {</div>
+<div class="line"><span class="lineno">  538</span>            <span class="keywordflow">if</span> (segment_lengths[i] &lt; 0 || segment_lengths[i] &gt; remaining) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  539</span>            remaining -= segment_lengths[i];</div>
+<div class="line"><span class="lineno">  540</span>        }</div>
+<div class="line"><span class="lineno">  541</span>        <span class="keywordflow">if</span> (remaining != 0) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  542</span>    }</div>
+<div class="line"><span class="lineno">  543</span> </div>
+<div class="line"><span class="lineno">  544</span>    ck_gemma4_embed_args_t args = {</div>
+<div class="line"><span class="lineno">  545</span>        .hidden = hidden,</div>
+<div class="line"><span class="lineno">  546</span>        .per_layer_input = per_layer_input,</div>
+<div class="line"><span class="lineno">  547</span>        .inp_gate = inp_gate,</div>
+<div class="line"><span class="lineno">  548</span>        .proj = proj,</div>
+<div class="line"><span class="lineno">  549</span>        .post_norm = post_norm,</div>
+<div class="line"><span class="lineno">  550</span>        .out_scale = out_scale,</div>
+<div class="line"><span class="lineno">  551</span>        .layer = layer,</div>
+<div class="line"><span class="lineno">  552</span>        .num_layers = num_layers,</div>
+<div class="line"><span class="lineno">  553</span>        .embed_dim = embed_dim,</div>
+<div class="line"><span class="lineno">  554</span>        .per_layer_dim = per_layer_dim,</div>
+<div class="line"><span class="lineno">  555</span>        .tokens = tokens,</div>
+<div class="line"><span class="lineno">  556</span>        .eps = eps,</div>
+<div class="line"><span class="lineno">  557</span>        .segment_lengths = segment_lengths,</div>
+<div class="line"><span class="lineno">  558</span>        .num_segments = num_segments,</div>
+<div class="line"><span class="lineno">  559</span>        .singleton_tail = singleton_tail,</div>
+<div class="line"><span class="lineno">  560</span>    };</div>
+<div class="line"><span class="lineno">  561</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno">  562</span>    <span class="keywordtype">int</span> active = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
+<div class="line"><span class="lineno">  563</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *disabled = getenv(<span class="stringliteral">&quot;CK_DISABLE_GEMMA4_EMBED_PARALLEL&quot;</span>);</div>
+<div class="line"><span class="lineno">  564</span>    <span class="keywordflow">if</span> (disabled &amp;&amp; disabled[0] &amp;&amp; strcmp(disabled, <span class="stringliteral">&quot;0&quot;</span>) != 0) active = 1;</div>
+<div class="line"><span class="lineno">  565</span>    <span class="keywordflow">if</span> (active &gt; tokens) active = tokens;</div>
+<div class="line"><span class="lineno">  566</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>(</div>
+<div class="line"><span class="lineno">  567</span>        pool, active, 0, tokens, 1, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a44ec1cbc9e8de0e2cad3dc725c59fdd9">ck_gemma4_embed_range</a>, &amp;args);</div>
+<div class="line"><span class="lineno">  568</span>}</div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_a44ec1cbc9e8de0e2cad3dc725c59fdd9"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a44ec1cbc9e8de0e2cad3dc725c59fdd9">ck_gemma4_embed_range</a></div><div class="ttdeci">static void ck_gemma4_embed_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00478">gemma4_per_layer_embed.c:478</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00436">ck_gemma4_embed_range()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00478">ck_gemma4_embed_range()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>.</p>
 
 </div>
 </div>
@@ -30591,38 +30592,38 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00362">362</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  374</span>{</div>
-<div class="line"><span class="lineno">  375</span>    <span class="keywordflow">if</span> (!per_layer_input || !hidden || !token_ids || !per_layer_token_emb ||</div>
-<div class="line"><span class="lineno">  376</span>        !per_layer_model_proj || !per_layer_proj_norm || tokens &lt;= 0 ||</div>
-<div class="line"><span class="lineno">  377</span>        num_layers &lt;= 0 || embed_dim &lt;= 0 || embed_dim &gt; <a class="code hl_define" href="gemma4__per__layer__embed_8c.html#a0f2251e860e038855b37b4f6cb135cce">CK_GEMMA4_MAX_EMBED_DIM</a> ||</div>
-<div class="line"><span class="lineno">  378</span>        per_layer_dim &lt;= 0 || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0) {</div>
-<div class="line"><span class="lineno">  379</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  380</span>    }</div>
-<div class="line"><span class="lineno">  381</span> </div>
-<div class="line"><span class="lineno">  382</span>    <span class="keywordflow">if</span> (per_layer_dim &gt; <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>) {</div>
-<div class="line"><span class="lineno">  383</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  384</span>    }</div>
-<div class="line"><span class="lineno">  385</span>    ck_gemma4_prepare_args_t args = {</div>
-<div class="line"><span class="lineno">  386</span>        .per_layer_input = per_layer_input,</div>
-<div class="line"><span class="lineno">  387</span>        .hidden = hidden,</div>
-<div class="line"><span class="lineno">  388</span>        .token_ids = token_ids,</div>
-<div class="line"><span class="lineno">  389</span>        .per_layer_token_emb = per_layer_token_emb,</div>
-<div class="line"><span class="lineno">  390</span>        .per_layer_model_proj = per_layer_model_proj,</div>
-<div class="line"><span class="lineno">  391</span>        .per_layer_proj_norm = per_layer_proj_norm,</div>
-<div class="line"><span class="lineno">  392</span>        .num_layers = num_layers,</div>
-<div class="line"><span class="lineno">  393</span>        .embed_dim = embed_dim,</div>
-<div class="line"><span class="lineno">  394</span>        .per_layer_dim = per_layer_dim,</div>
-<div class="line"><span class="lineno">  395</span>        .vocab_size = <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>,</div>
-<div class="line"><span class="lineno">  396</span>        .eps = eps,</div>
-<div class="line"><span class="lineno">  397</span>    };</div>
-<div class="line"><span class="lineno">  398</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a>(tokens, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#aa2ceae6e66aad8127a5f680b2bf70fd1">ck_gemma4_prepare_bf16_range</a>, &amp;args);</div>
-<div class="line"><span class="lineno">  399</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00404">404</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  416</span>{</div>
+<div class="line"><span class="lineno">  417</span>    <span class="keywordflow">if</span> (!per_layer_input || !hidden || !token_ids || !per_layer_token_emb ||</div>
+<div class="line"><span class="lineno">  418</span>        !per_layer_model_proj || !per_layer_proj_norm || tokens &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  419</span>        num_layers &lt;= 0 || embed_dim &lt;= 0 || embed_dim &gt; <a class="code hl_define" href="gemma4__per__layer__embed_8c.html#a0f2251e860e038855b37b4f6cb135cce">CK_GEMMA4_MAX_EMBED_DIM</a> ||</div>
+<div class="line"><span class="lineno">  420</span>        per_layer_dim &lt;= 0 || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0) {</div>
+<div class="line"><span class="lineno">  421</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  422</span>    }</div>
+<div class="line"><span class="lineno">  423</span> </div>
+<div class="line"><span class="lineno">  424</span>    <span class="keywordflow">if</span> (per_layer_dim &gt; <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>) {</div>
+<div class="line"><span class="lineno">  425</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  426</span>    }</div>
+<div class="line"><span class="lineno">  427</span>    ck_gemma4_prepare_args_t args = {</div>
+<div class="line"><span class="lineno">  428</span>        .per_layer_input = per_layer_input,</div>
+<div class="line"><span class="lineno">  429</span>        .hidden = hidden,</div>
+<div class="line"><span class="lineno">  430</span>        .token_ids = token_ids,</div>
+<div class="line"><span class="lineno">  431</span>        .per_layer_token_emb = per_layer_token_emb,</div>
+<div class="line"><span class="lineno">  432</span>        .per_layer_model_proj = per_layer_model_proj,</div>
+<div class="line"><span class="lineno">  433</span>        .per_layer_proj_norm = per_layer_proj_norm,</div>
+<div class="line"><span class="lineno">  434</span>        .num_layers = num_layers,</div>
+<div class="line"><span class="lineno">  435</span>        .embed_dim = embed_dim,</div>
+<div class="line"><span class="lineno">  436</span>        .per_layer_dim = per_layer_dim,</div>
+<div class="line"><span class="lineno">  437</span>        .vocab_size = <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>,</div>
+<div class="line"><span class="lineno">  438</span>        .eps = eps,</div>
+<div class="line"><span class="lineno">  439</span>    };</div>
+<div class="line"><span class="lineno">  440</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a>(tokens, <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#aa2ceae6e66aad8127a5f680b2bf70fd1">ck_gemma4_prepare_bf16_range</a>, &amp;args);</div>
+<div class="line"><span class="lineno">  441</span>}</div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a0f2251e860e038855b37b4f6cb135cce"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a0f2251e860e038855b37b4f6cb135cce">CK_GEMMA4_MAX_EMBED_DIM</a></div><div class="ttdeci">#define CK_GEMMA4_MAX_EMBED_DIM</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00030">gemma4_per_layer_embed.c:30</a></div></div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_a3bd934b2994fd4fd15d2819330100b04"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a></div><div class="ttdeci">static void ck_gemma4_prepare_parallel(int tokens, ck_range_fn_t fn, ck_gemma4_prepare_args_t *args)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00277">gemma4_per_layer_embed.c:277</a></div></div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_aa2ceae6e66aad8127a5f680b2bf70fd1"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#aa2ceae6e66aad8127a5f680b2bf70fd1">ck_gemma4_prepare_bf16_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_bf16_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00226">gemma4_per_layer_embed.c:226</a></div></div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_a3bd934b2994fd4fd15d2819330100b04"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a></div><div class="ttdeci">static void ck_gemma4_prepare_parallel(int tokens, ck_range_fn_t fn, ck_gemma4_prepare_args_t *args)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00300">gemma4_per_layer_embed.c:300</a></div></div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_aa2ceae6e66aad8127a5f680b2bf70fd1"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#aa2ceae6e66aad8127a5f680b2bf70fd1">ck_gemma4_prepare_bf16_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_bf16_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00249">gemma4_per_layer_embed.c:249</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00030">CK_GEMMA4_MAX_EMBED_DIM</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00226">ck_gemma4_prepare_bf16_range()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00277">ck_gemma4_prepare_parallel()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00030">CK_GEMMA4_MAX_EMBED_DIM</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00249">ck_gemma4_prepare_bf16_range()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00300">ck_gemma4_prepare_parallel()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
 
 </div>
 </div>
@@ -30695,17 +30696,17 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00324">324</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  336</span>{</div>
-<div class="line"><span class="lineno">  337</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a>(per_layer_input, hidden, token_ids, per_layer_token_emb,</div>
-<div class="line"><span class="lineno">  338</span>                             per_layer_model_proj, per_layer_proj_norm, tokens,</div>
-<div class="line"><span class="lineno">  339</span>                             num_layers, embed_dim, per_layer_dim, <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, eps,</div>
-<div class="line"><span class="lineno">  340</span>                             <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2">ck_gemma4_prepare_q5_range</a>);</div>
-<div class="line"><span class="lineno">  341</span>}</div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_a366a3269b17fe454744ebd3f335bb8cc"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a></div><div class="ttdeci">static void ck_gemma4_prepare_packed(float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int vocab_size, float eps, ck_range_fn_t worker)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00288">gemma4_per_layer_embed.c:288</a></div></div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_ac7a692b609a8048ad70863e7aec40ac2"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2">ck_gemma4_prepare_q5_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00216">gemma4_per_layer_embed.c:216</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00347">347</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  359</span>{</div>
+<div class="line"><span class="lineno">  360</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a>(per_layer_input, hidden, token_ids, per_layer_token_emb,</div>
+<div class="line"><span class="lineno">  361</span>                             per_layer_model_proj, per_layer_proj_norm, tokens,</div>
+<div class="line"><span class="lineno">  362</span>                             num_layers, embed_dim, per_layer_dim, <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, eps,</div>
+<div class="line"><span class="lineno">  363</span>                             <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2">ck_gemma4_prepare_q5_range</a>);</div>
+<div class="line"><span class="lineno">  364</span>}</div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_a366a3269b17fe454744ebd3f335bb8cc"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a></div><div class="ttdeci">static void ck_gemma4_prepare_packed(float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int vocab_size, float eps, ck_range_fn_t worker)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00311">gemma4_per_layer_embed.c:311</a></div></div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_ac7a692b609a8048ad70863e7aec40ac2"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2">ck_gemma4_prepare_q5_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_q5_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00231">gemma4_per_layer_embed.c:231</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00288">ck_gemma4_prepare_packed()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00216">ck_gemma4_prepare_q5_range()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00311">ck_gemma4_prepare_packed()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00231">ck_gemma4_prepare_q5_range()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
 
 </div>
 </div>
@@ -30778,16 +30779,98 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00343">343</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  355</span>{</div>
-<div class="line"><span class="lineno">  356</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a>(per_layer_input, hidden, token_ids, per_layer_token_emb,</div>
-<div class="line"><span class="lineno">  357</span>                             per_layer_model_proj, per_layer_proj_norm, tokens,</div>
-<div class="line"><span class="lineno">  358</span>                             num_layers, embed_dim, per_layer_dim, <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, eps,</div>
-<div class="line"><span class="lineno">  359</span>                             <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ad4e4f022e87753acbe97d57c4e24fbe7">ck_gemma4_prepare_q6_range</a>);</div>
-<div class="line"><span class="lineno">  360</span>}</div>
-<div class="ttc" id="agemma4__per__layer__embed_8c_html_ad4e4f022e87753acbe97d57c4e24fbe7"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ad4e4f022e87753acbe97d57c4e24fbe7">ck_gemma4_prepare_q6_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_q6_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00221">gemma4_per_layer_embed.c:221</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00366">366</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  378</span>{</div>
+<div class="line"><span class="lineno">  379</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a>(per_layer_input, hidden, token_ids, per_layer_token_emb,</div>
+<div class="line"><span class="lineno">  380</span>                             per_layer_model_proj, per_layer_proj_norm, tokens,</div>
+<div class="line"><span class="lineno">  381</span>                             num_layers, embed_dim, per_layer_dim, <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, eps,</div>
+<div class="line"><span class="lineno">  382</span>                             <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#ad4e4f022e87753acbe97d57c4e24fbe7">ck_gemma4_prepare_q6_range</a>);</div>
+<div class="line"><span class="lineno">  383</span>}</div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_ad4e4f022e87753acbe97d57c4e24fbe7"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#ad4e4f022e87753acbe97d57c4e24fbe7">ck_gemma4_prepare_q6_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_q6_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00237">gemma4_per_layer_embed.c:237</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00288">ck_gemma4_prepare_packed()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00221">ck_gemma4_prepare_q6_range()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00311">ck_gemma4_prepare_packed()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00237">ck_gemma4_prepare_q6_range()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
+
+</div>
+</div>
+<a id="ac7b03291bfd7306d4a8a95ada25dca9c" name="ac7b03291bfd7306d4a8a95ada25dca9c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac7b03291bfd7306d4a8a95ada25dca9c">&#9670;&#160;</a></span>gemma4_per_layer_prepare_q8_0_forward()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void gemma4_per_layer_prepare_q8_0_forward </td>
+          <td>(</td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>per_layer_input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>hidden</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>token_ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>per_layer_token_emb</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>per_layer_model_proj</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>per_layer_proj_norm</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>num_layers</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>embed_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>per_layer_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>vocab_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>eps</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00385">385</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  397</span>{</div>
+<div class="line"><span class="lineno">  398</span>    <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a>(per_layer_input, hidden, token_ids, per_layer_token_emb,</div>
+<div class="line"><span class="lineno">  399</span>                             per_layer_model_proj, per_layer_proj_norm, tokens,</div>
+<div class="line"><span class="lineno">  400</span>                             num_layers, embed_dim, per_layer_dim, <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, eps,</div>
+<div class="line"><span class="lineno">  401</span>                             <a class="code hl_function" href="gemma4__per__layer__embed_8c.html#a24f3486d9b94d24936ace7c78bc02a80">ck_gemma4_prepare_q8_range</a>);</div>
+<div class="line"><span class="lineno">  402</span>}</div>
+<div class="ttc" id="agemma4__per__layer__embed_8c_html_a24f3486d9b94d24936ace7c78bc02a80"><div class="ttname"><a href="gemma4__per__layer__embed_8c.html#a24f3486d9b94d24936ace7c78bc02a80">ck_gemma4_prepare_q8_range</a></div><div class="ttdeci">static void ck_gemma4_prepare_q8_range(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00243">gemma4_per_layer_embed.c:243</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00311">ck_gemma4_prepare_packed()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00243">ck_gemma4_prepare_q8_range()</a>, and <a class="el" href="true__bpe_8h_source.html#l00199">vocab_size</a>.</p>
 
 </div>
 </div>
