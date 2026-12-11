@@ -29,7 +29,9 @@ from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_policy_l
 from version.v8.scripts.build_cosmos_generator_block_v8 import PUBLISHED
 from version.v8.scripts.build_cosmos_native_timestep_v8 import timestep_artifact
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-from version.v8.scripts.cosmos_droid_observation_v8 import HEIGHT as THREE_VIEW_HEIGHT, WIDTH as THREE_VIEW_WIDTH
+from version.v8.scripts.cosmos_droid_observation_v8 import (
+    HEIGHT as THREE_VIEW_HEIGHT, WIDTH as THREE_VIEW_WIDTH, bind_text_geometry,
+)
 
 from version.v8.scripts.xray_cosmos_bf16_v8 import diagnose_attention, trace
 from version.v8.scripts.xray_operation_bundle_v8 import load_bundle, write_bundle
@@ -124,15 +126,7 @@ def bind(view, pixels, action, vision, domains, state, *, positions=None, tokens
         size = len(domains) + 3
         positions = [fixture_positions(torch, len(tokens), size, True) for tokens in (PREFIX, NEGATIVE)]
     for namespace, branch, position in zip(("", "unconditional."), tokens, positions, strict=True):
-        count = len(branch)
-        size = len(position)
-        position_dtype = np.float32 if position.is_floating_point() else np.int32
-        view(namespace + "positions", position_dtype)[:] = position.numpy()
-        view(namespace + "ranges", np.int32)[:] = [0, count + size, count + size, count + size]
-        view(namespace + "und.positions", np.int32)[:] = np.arange(count)[:, None]
-        view(namespace + "und.token_ids", np.int32)[:] = branch
-        for row in range(count):
-            view(namespace + "und.ranges", np.int32)[row] = [0, row + 1, row + 1, row + 1]
+        bind_text_geometry(view, namespace, branch, position.numpy())
     view("camera.video", np.uint16)[:] = pixels.contiguous().view(torch.uint16).numpy()
     view("initial")[:] = action[:, :8].numpy()
     if len(state):
@@ -404,10 +398,14 @@ def measure(function, repetitions):
 
 
 def run_offline_requests(args, requests, native, view, positions, identity):
+    position_tables = {len(requests[0].token_ids): positions}
     results = []
     for item in requests:
         current = request_from_canvas(item.canvas, args.action_rows, torch.from_numpy(item.state), three_view=True)
-        bind(view, *current, positions=positions, tokens=(item.token_ids, NEGATIVE))
+        count = len(item.token_ids)
+        if count not in position_tables:
+            position_tables[count] = full_camera_positions(args.reference, len(current[3]), (item.token_ids, NEGATIVE))
+        bind(view, *current, positions=position_tables[count], tokens=(item.token_ids, NEGATIVE))
         for _ in range(args.warmups):
             native()
         _, seconds = measure(native, args.repeats)
@@ -428,6 +426,7 @@ def run_offline_requests(args, requests, native, view, positions, identity):
         "profile": "cosmos_droid_joint_480_literal_instruction",
         "action_contract": "32 rows of seven absolute joint positions in radians and one gripper value in observed convention",
         "build_identity": identity["build_identity_sha256"], "tokenizer_sha256": TOKENIZER_HASH,
+        "prefix_capacity": view("und.token_ids", np.int32).size,
         "threads": args.threads, "warmups_per_request": args.warmups, "requests": results,
     }
     (args.output / "actions.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
@@ -517,8 +516,6 @@ def main():
         tokenizer = Tokenizer.from_file(str(tokenizer_path))
         requests = ([read_observation(path, tokenizer) for path in args.observation] if args.observation
                     else [read_camera_files(files, args.instruction, args.joints, args.gripper, tokenizer)])
-        if len({len(item.token_ids) for item in requests}) != 1:
-            parser.error("one resident bundle requires equal token counts in all observations")
         state = requests[0].state
         tokens = (requests[0].token_ids, NEGATIVE)
         inputs = request_from_canvas(requests[0].canvas, rows, torch.from_numpy(state), three_view=True)
@@ -535,8 +532,9 @@ def main():
     graph_geometry = {key: value for key, value in geometry.items() if key != "width"}
     if args.three_view:
         graph_geometry["position_dtype"] = "fp32"
+    prefix_capacity = max(len(item.token_ids) for item in requests) if observations else len(tokens[0])
     graph, config, schema, times = build_policy_loop(
-        DEPTH, rows + len(state), noisy_rows, STEPS, 5.0, observation_rows=len(tokens[0]), vocabulary=131072,
+        DEPTH, rows + len(state), noisy_rows, STEPS, 5.0, observation_rows=prefix_capacity, vocabulary=131072,
         height=height, width=width, unconditional_prefix_rows=len(NEGATIVE), native_unconditional=True,
         guidance_interval=INTERVAL, raw_action_width=8, conditioned_action_rows=len(state), **graph_geometry,
     )

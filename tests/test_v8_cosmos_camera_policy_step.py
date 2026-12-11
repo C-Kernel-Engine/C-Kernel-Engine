@@ -209,6 +209,55 @@ def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtyp
         assert run(arena, len(arena)) == 0
         for result in ends:
             np.testing.assert_array_equal(view(result), before[result])
+    from version.v8.scripts.cosmos_droid_observation_v8 import bind_text_geometry
+
+    # Compare a shorter request in the resident arena against an
+    # independently lowered graph with exactly that prefix capacity.
+    bind_text_geometry(view, "", text_ids, positions)
+    assert run(arena, len(arena)) == 0
+    full_request = {name: view(name).copy() for name in ends}
+    short_positions = positions + 1
+    bind_text_geometry(view, "", text_ids[:2], short_positions)
+    view("camera.video", np.uint16)[:] = other
+    view("action_state")[:] = -state
+    assert run(arena, len(arena)) == 0
+    short_request = {name: view(name).copy() for name in ends}
+    for name in ends:
+        assert np.any(short_request[name] != full_request[name])
+    view("und.token_ids", np.int32)[2] = 19
+    assert run(arena, len(arena)) == 0
+    for name in ends:
+        np.testing.assert_array_equal(view(name), short_request[name])
+
+    exact_graph, exact_config, exact_schema, _ = build_policy_loop(
+        2, 5, 3, 4, 5.0, observation_rows=2, vocabulary=20,
+        height=16, width=16, model_width=18, base_channels=7, latent_channels=3,
+        position_dtype=position_dtype, raw_action_width=3, conditioned_action_rows=1, **geometry,
+    )
+    assert exact_schema == schema
+    exact_folder = tmp_path / "exact_prefix"
+    exact_folder.mkdir()
+    exact_run, exact_arena, exact, _ = compile_checked_weight_graph(
+        exact_folder, exact_graph, weights, exact_schema, source_config=exact_config,
+        preserve_activations=retained,
+    )
+    bind_text_geometry(exact, "", text_ids[:2], short_positions)
+    exact("domains", np.int32)[:] = integers["domains"]
+    exact("camera.video", np.uint16)[:] = other
+    exact("action_state")[:] = -state
+    for name, value in initial.items():
+        exact(name)[:] = value
+    assert exact_run(exact_arena, len(exact_arena)) == 0
+    for name in ends:
+        np.testing.assert_array_equal(short_request[name], exact(name))
+
+    bind_text_geometry(view, "", text_ids, positions)
+    view("camera.video", np.uint16)[:] = pixels
+    view("action_state")[:] = state
+    assert run(arena, len(arena)) == 0
+    for name in ends:
+        np.testing.assert_array_equal(view(name), full_request[name])
+    before = full_request
     view("camera.video", np.uint16)[0, 0, 0, 0] = 0x7FC1
     assert run(arena, len(arena)) == -3
     for result in ends:
