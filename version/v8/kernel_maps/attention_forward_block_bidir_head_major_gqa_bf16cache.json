@@ -20,6 +20,7 @@
   "dims": ["H", "KV", "T", "S", "D"],
   "variant": "block_bidirectional_bf16_kv_fp32_online",
   "mode": "prefill",
+  "modes": {"inference": true, "training": false, "backward": false},
   "contract_schema_version": 1,
   "provides": {
     "execution.phase": [
@@ -72,9 +73,12 @@
   },
   "impl": {
     "function": "ck_attention_decision_block",
-    "c_declaration": "ck_attention_status_t ck_attention_decision_block(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
+    "c_declaration": "int ck_attention_decision_block(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
     "sources": [
-      "src/kernels/attention_kernels.c"
+      "src/kernels/attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ck_topology.c",
+      "src/ckernel_strict.c"
     ]
   },
   "call_abi": {

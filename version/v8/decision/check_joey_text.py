@@ -1,6 +1,7 @@
 """Check generated Joey text decisions against logits from Base Labs' reference."""
 import argparse
 import ctypes as C
+import hashlib
 import json
 from pathlib import Path
 import statistics
@@ -35,6 +36,7 @@ def measure(lib, weights, reference, repeats, threads):
     close = bind(lib, "ck_model_free", [], None)
     reset = bind(lib, "ck_model_kv_cache_reset", [], None)
     block = bind(lib, "ck_model_decision_block", [PTR, C.c_int, PTR, C.c_int, PTR, PTR, PTR])
+    slot_capacity = bind(lib, "ck_model_decision_slot_capacity", [])
     default = bind(lib, "ck_model_sequence_state_default", [], U64)
     bind_instance = bind(lib, "ck_model_sequence_checkpoint_bind_instance", [U64, U64])
     requirements = bind(lib, "ck_model_sequence_checkpoint_requirements", [C.POINTER(SIZE), C.POINTER(SIZE)])
@@ -88,6 +90,42 @@ def measure(lib, weights, reference, repeats, threads):
 
         independent = run(False)[1]
         shared = run(True)[1]
+        # The last shared run retained the prefix checkpoint. Reject an invalid
+        # request before it can modify output, token position, KV or recurrent state.
+        row, suffix, slots = questions[-1]
+        capacity = slot_capacity()
+        if not len(slots) <= capacity < 2**31 - 1:
+            raise ValueError("invalid exported slot capacity for the fixture")
+        check(restore(handle, checkpoint, size.value), "restore before rejected request")
+        snapshot = (C.c_ubyte * size.value).from_address(checkpoint)
+        digest = hashlib.sha256(snapshot).digest()
+        invalid_slots = (I32 * (capacity + 1))(*([slots[0]] * (capacity + 1)))
+        sentinel = np.full(capacity + 1, -137., dtype=np.float32)
+        invalid_logits, invalid_probs = sentinel.copy(), sentinel.copy()
+        status = block(suffix, len(suffix), invalid_slots, len(invalid_slots),
+                       invalid_logits.ctypes.data, invalid_probs.ctypes.data, None)
+        if status != -1:
+            raise AssertionError(f"over-capacity request returned {status}")
+        np.testing.assert_array_equal(invalid_logits, sentinel)
+        np.testing.assert_array_equal(invalid_probs, sentinel)
+        check(save(handle, checkpoint, size.value), "inspect rejected request state")
+        if hashlib.sha256(snapshot).digest() != digest:
+            raise AssertionError("rejected decision request mutated sequence state")
+
+        # Select the last, third-last, ... options in that order. The expected
+        # logits come from the serving reference. Renormalize over just this subset.
+        indices = list(range(len(slots) - 1, -1, -2))
+        subset = (I32 * len(indices))(*(slots[i] for i in indices))
+        selected_logits, selected_probs = (F32 * len(subset))(), (F32 * len(subset))()
+        check(block(suffix, len(suffix), subset, len(subset), selected_logits,
+                    selected_probs, None), "score reordered subset")
+        np.testing.assert_array_equal(selected_logits[:], np.asarray(shared[-1][0])[indices])
+        reference_logits = np.asarray(row["logits"], dtype=np.float64)[indices]
+        reference_probs = np.exp(reference_logits - reference_logits.max())
+        reference_probs /= reference_probs.sum()
+        subset_report = dict(slots=subset[:], max_logit_error=float(np.max(
+            np.abs(selected_logits[:] - reference_logits))), max_probability_error=float(
+            np.max(np.abs(selected_probs[:] - reference_probs))))
         rows = []
         for row, actual, isolation in zip(branches, shared, independent):
             np.testing.assert_array_equal(actual, isolation, err_msg=row["name"] + " shared prefix")
@@ -106,7 +144,8 @@ def measure(lib, weights, reference, repeats, threads):
                 print(f"{mode} request: {elapsed:.3f} seconds", flush=True)
             perf[mode] = dict(runs_seconds=values, median_seconds=statistics.median(values))
         return dict(threads=threads, branches=rows, prefix_tokens=prefix_len,
-                    shared_prefix_matches=True, tokenized_branches=tokenizer_checked, benchmark=perf)
+                    shared_prefix_matches=True, rejected_request_preserves_state=True,
+                    slot_capacity=capacity, reordered_subset=subset_report, tokenized_branches=tokenizer_checked, benchmark=perf)
     finally:
         close()
 
@@ -128,6 +167,9 @@ def main():
                      json.loads(args.reference.read_text()), args.repeats, args.threads)
     report["passed"] = all(row["top_choice_matches"] and row["max_probability_error"] <= args.probability_atol
                            and row["max_logit_error"] <= args.logit_atol for row in report["branches"])
+    subset = report["reordered_subset"]
+    report["passed"] &= (subset["max_probability_error"] <= args.probability_atol
+                         and subset["max_logit_error"] <= args.logit_atol)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
     return 0 if report["passed"] else 1

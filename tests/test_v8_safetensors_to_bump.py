@@ -1670,12 +1670,7 @@ def test_qwen35_rejects_ambiguous_text_tensor_namespace() -> None:
         converter._qwen35_text_refs(config, headers)
 
 
-@pytest.mark.parametrize(("source_model", "namespace"), [
-    ("qwen3_5", "model.language_model"),
-    ("qwen3_5", "language_model"),
-    ("fish_omni", "model.language_model"),
-])
-def test_qwen35_safetensors_to_bump_smoke(tmp_path: Path, source_model: str, namespace: str) -> None:
+def _convert_small_qwen35(tmp_path, source_model, namespace, *, overrides=None):
     torch, st = _require_torch_safetensors()
     scaled_experts = source_model == "fish_omni"
     checkpoint = tmp_path / "qwen35"
@@ -1689,6 +1684,7 @@ def test_qwen35_safetensors_to_bump_smoke(tmp_path: Path, source_model: str, nam
             {
                 "architectures": ["Qwen3_5ForConditionalGeneration"],
                 "model_type": source_model,
+                **({"modeling_overrides": overrides} if overrides else {}),
                 **({"quantization_config": {"quant_method": "bsgemm-moe", "weight_block_size": [128, 128]}}
                    if scaled_experts else {}),
                 "tie_word_embeddings": True,
@@ -1790,6 +1786,17 @@ def test_qwen35_safetensors_to_bump_smoke(tmp_path: Path, source_model: str, nam
         check=True,
     )
 
+    return out
+
+
+@pytest.mark.parametrize(("source_model", "namespace"), [
+    ("qwen3_5", "model.language_model"),
+    ("qwen3_5", "language_model"),
+    ("fish_omni", "model.language_model"),
+])
+def test_qwen35_safetensors_to_bump_smoke(tmp_path: Path, source_model: str, namespace: str) -> None:
+    scaled_experts = source_model == "fish_omni"
+    out = _convert_small_qwen35(tmp_path, source_model, namespace)
     manifest = json.loads((out / "weights_manifest.json").read_text(encoding="utf-8"))
     audit = json.loads((out / "conversion_audit.json").read_text(encoding="utf-8"))
     config = json.loads((out / "config.json").read_text(encoding="utf-8"))
@@ -4385,3 +4392,89 @@ def test_checkpoint_shard_inventory(tmp_path, case):
     assert audit["verdict"] == "pass"
     assert audit["consumed_source_count"] == 2
     assert audit["source_to_targets"]["embedding"] == ["output", "token_emb"]
+
+
+def test_decision_readout_sidecar_changes_the_import_contract(tmp_path):
+    converter = _load_converter()
+    hf = {"modeling_overrides": {"attention": {
+        "full_attention": "block_bidirectional", "linear_attention": "causal"}}}
+    path = tmp_path / "readout.json"
+    for count in (2, 5):
+        path.write_text(json.dumps({"readout": "slot_lm", "n_slots": count}))
+        config = converter._qwen35_decision_config(hf, 8, model_dir=tmp_path)
+        assert config["decision_slot_capacity"] == count
+        assert config["decision_readout"] == "slot_lm"
+
+    path.write_text(json.dumps({"readout": "head", "n_slots": 2}))
+    with pytest.raises(ValueError, match="unsupported decision readout"):
+        converter._qwen35_decision_config(hf, 8, model_dir=tmp_path)
+    hf["modeling_overrides"]["readout"] = "slot_lm"
+    with pytest.raises(ValueError, match="conflicting readout"):
+        converter._qwen35_decision_config(hf, 8, model_dir=tmp_path)
+
+
+def test_tied_head_shard_inventory_checks_each_alias(tmp_path):
+    from safetensors.numpy import save_file
+
+    converter = _load_converter()
+    config = {"num_layers": 1, "embed_dim": 2, "intermediate_size": 2,
+              "num_heads": 1, "layer_types": ["full_attention"], "tie_word_embeddings": True}
+    prefix = "model.language_model."
+    head = np.arange(4, dtype=np.float32).reshape(2, 2)
+    aliases = ("lm_head.weight", prefix + "lm_head.weight")
+    tensors = {prefix + "embed_tokens.weight": head, prefix + "norm.weight": head[0]}
+    for name in ("input_layernorm", "post_attention_layernorm", "mlp.up_proj", "mlp.gate_proj",
+                 "mlp.down_proj", "self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj",
+                 "self_attn.o_proj", "self_attn.q_norm", "self_attn.k_norm"):
+        tensors[prefix + "layers.0." + name + ".weight"] = head.copy()
+    for name in aliases:
+        tensors[name] = head.copy()
+    path = tmp_path / "model.safetensors"
+    save_file(tensors, path)
+    headers = converter._load_safetensors_headers(tmp_path)
+    refs = converter._qwen35_text_refs(config, headers)
+    audit = converter._build_source_audit("qwen35", headers, refs)
+    assert audit["verdict"] == "pass"
+    verified = {r["source"] for r in audit["ignored_source_tensors"]
+                if r["reason"] == "verified_duplicate_of_tied_token_embedding"}
+    assert verified == set(aliases)
+    tensors[aliases[-1]][-1, -1] += 1
+    save_file(tensors, path)
+    with pytest.raises(ValueError, match=aliases[-1]):
+        converter._qwen35_text_refs(config, converter._load_safetensors_headers(tmp_path))
+
+
+def test_decision_readout_sidecar_invalidates_cached_conversion(tmp_path, monkeypatch):
+    from version.v8.scripts import ck_run_v8
+
+    checkpoint = tmp_path / "checkpoint"
+    output = tmp_path / "output"
+    checkpoint.mkdir()
+    (checkpoint / "config.json").write_text(json.dumps({
+        "modeling_overrides": {"attention": {
+            "full_attention": "block_bidirectional", "linear_attention": "causal"}}
+    }))
+    sidecar = checkpoint / "readout.json"
+    sidecar.write_text(json.dumps({"readout": "slot_lm", "n_slots": 2}))
+    converted = []
+
+    def convert(command, **_kwargs):
+        config = _load_converter()._qwen35_decision_config(
+            json.loads((checkpoint / "config.json").read_text()), 8, model_dir=checkpoint)
+        converted.append(config["decision_slot_capacity"])
+        for flag in ("--output", "--config-out", "--manifest-out"):
+            Path(command[command.index(flag) + 1]).write_text(json.dumps(config))
+
+    monkeypatch.setattr(ck_run_v8, "run_cmd", convert)
+    ck_run_v8.step_convert_safetensors(checkpoint, output)
+    ck_run_v8.step_convert_safetensors(checkpoint, output)
+    assert converted == [2]
+
+    sidecar.write_text(json.dumps({"readout": "slot_lm", "n_slots": 5}))
+    ck_run_v8.step_convert_safetensors(checkpoint, output)
+    assert converted == [2, 5]
+
+    sidecar.write_text(json.dumps({"readout": "head", "n_slots": 2}))
+    with pytest.raises(ValueError, match="unsupported decision readout"):
+        ck_run_v8.step_convert_safetensors(checkpoint, output)
+    assert converted == [2, 5]

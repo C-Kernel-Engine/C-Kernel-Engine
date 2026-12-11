@@ -1785,11 +1785,18 @@ def _hydrate_manifest_template(manifest: Dict[str, Any]) -> Dict[str, Any]:
     elif built_in:
         manifest["template"] = copy.deepcopy(built_in)
     if cfg.get("decision_attention") == "block_bidirectional":
+        if not cfg.get("decision_readout") or type(cfg.get("decision_slot_capacity")) is not int:
+            raise RuntimeError(
+                "decision manifest lacks its readout declaration or slot capacity; "
+                "reconvert the checkpoint with its readout metadata"
+            )
         template = manifest.get("template") or {}
         contracts = template.get("block_bidirectional_contracts")
         if not isinstance(contracts, dict) or cfg.get("decode_kv_cache_dtype") != "bf16":
             raise RuntimeError("block-bidirectional decision prefill requires a circuit contract and BF16 KV cache")
         manifest["template"] = _merge_template_defaults(template, contracts)
+        if not cfg.get("decision_readout") or type(cfg.get("decision_slot_capacity")) is not int:
+            raise RuntimeError("decision checkpoint lacks a readout kind or slot capacity; reconvert safetensors")
     _validate_segmented_prefill_contract(
         manifest.get("template") if isinstance(manifest.get("template"), dict) else None,
         source=f"manifest:{template_name or '<embedded>'}",
@@ -15787,6 +15794,18 @@ def generate_ir_lower_2(
     if contract_doc:
         config = dict(config)
         config["contract"] = contract_doc
+    if mode == "prefill" and config.get("decision_readout"):
+        declaration = template_doc.get("decision_readouts", {}).get(config["decision_readout"])
+        if not declaration:
+            raise RuntimeError("decision readout is missing its circuit declaration")
+        resolver = _load_execution_contract_resolver()
+        contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
+        plan = resolver.resolve_contract(
+            declaration, contracts, resolver.load_kernel_capabilities(contracts=contracts),
+            operation=declaration["numerical_operation"], phase=mode,
+            mode=config.get("numerical_contract_mode", "bringup"),
+        )
+        config["decision_entry_contract"] = _graph_ir_contract_metadata(plan)
 
     # Build weight offset lookup from layout
     weight_offsets = {}
@@ -19336,6 +19355,9 @@ def generate_ir_lower_3(lowered_ir: Dict, mode: str) -> Dict:
 
     from plan_terminal_rows_v8 import plan_terminal_prefill_rows
     plan_terminal_prefill_rows(lowered_call, _contract_selector_matches)
+    if mode == "prefill" and config.get("decision_readout"):
+        from plan_decision_readout_v8 import plan_decision_readout
+        plan_decision_readout(lowered_call, physical_maps)
     if mode == "prefill" and "positioned_feature_prefill" in config:
         from positioned_feature_prefill_v8 import bind_positioned_rotary
         bind_positioned_rotary(

@@ -182,3 +182,41 @@ int ck_prefix_softmax_rows_f32(const float *logits, size_t logits_elements,
     }
     return 0;
 }
+
+/* The selected rows keep BF16 storage and produce FP32 logits and probabilities. */
+int ck_decision_slot_lm_bf16_f32(const float *features, const uint16_t *head,
+                                int width, int vocab, const int32_t *slots,
+                                int count, int capacity, float *logits, float *probabilities)
+{
+    if (!features || !head || width <= 0 || vocab <= 0 || capacity <= 0 ||
+        capacity > vocab || count < 0 || count > capacity ||
+        (size_t)vocab > SIZE_MAX / sizeof(*head) / (size_t)width)
+        return -1;
+    if (count == 0) return 0;
+    if (!slots || !logits || !probabilities) return -1;
+    for (int i = 0; i < count; ++i)
+        if (slots[i] < 0 || slots[i] >= vocab) return -1;
+
+    float maximum = -INFINITY;
+    for (int i = 0; i < count; ++i) {
+        const uint16_t *row = head + (size_t)slots[i] * (size_t)width;
+        float value = 0.0f;
+        for (int k = 0; k < width; ++k) {
+            const uint32_t bits = (uint32_t)row[k] << 16;
+            float weight;
+            memcpy(&weight, &bits, sizeof(weight));
+            value = fmaf(features[k], weight, value);
+        }
+        if (!isfinite(value)) return -2;
+        logits[i] = value;
+        if (value > maximum) maximum = value;
+    }
+    float sum = 0.0f;
+    for (int i = 0; i < count; ++i) {
+        probabilities[i] = expf(logits[i] - maximum);
+        sum += probabilities[i];
+    }
+    for (int i = 0; i < count; ++i)
+        probabilities[i] /= sum;
+    return 0;
+}

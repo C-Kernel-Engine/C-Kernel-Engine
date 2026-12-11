@@ -7970,7 +7970,7 @@ static void ck_attention_f16_prefill_gqa_reuse_work(int ith, int nth, void *opaq
 }
 
 /* A complete decision block attends to cached earlier blocks and all of itself. */
-ck_attention_status_t ck_attention_decision_block(
+int ck_attention_decision_block(
     const float *q, const uint16_t *k, const uint16_t *v, float *output,
     int heads, int kv_heads, int rows, int past, int capacity, int dim,
     int stride)

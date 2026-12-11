@@ -8,6 +8,31 @@
     "default_variant": "publisher"
   },
   "block_bidirectional_contracts": {
+    "decision_readouts": {
+      "slot_lm": {
+        "numerical_operation": "decoder.decision_slot_lm",
+        "required_numerical_contracts": {
+          "decoder.decision_slot_lm": {
+            "op": "decision_slot_readout",
+            "template_ops": ["decision_slot_readout"],
+            "checkpoint": {
+              "id": "decoder.decision.selected_logits",
+              "producer": "decision_slot_readout",
+              "logical_layout": "selected_rows",
+              "axis_names": ["slot"]
+            },
+            "operation_interface": "decision.slot_lm.bf16_weight.fp32.v1",
+            "phases": {
+              "prefill": {
+                "contract_id": "decision_slot_lm_bf16_weight_fp32_fma_softmax",
+                "validation": "observed",
+                "evidence": "Native FP32 scoring over the declared selected BF16 output rows."
+              }
+            }
+          }
+        }
+      }
+    },
     "required_contracts": {
       "decoder.attention_bf16_pytorch": {
         "phases": {

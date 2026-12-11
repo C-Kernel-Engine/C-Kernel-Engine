@@ -3,6 +3,44 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "decision_slot_lm_bf16_weight_fp32_fma_softmax": {
+      "operator_family": "decision_slot_readout",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "bf16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "bf16",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "widen_bf16_exactly_then_ascending_k_fp32_fma_then_fp32_stable_selected_softmax"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "softmax_probability_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "selected_slot_order"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Project the final FP32 block feature onto the requested BF16 rows and normalize only the selected logits in FP32."
+    },
     "audio_spectrum_cartesian_fp32": {
       "operator_family": "audio_spectral_head_mag_phase",
       "status": "observed",
