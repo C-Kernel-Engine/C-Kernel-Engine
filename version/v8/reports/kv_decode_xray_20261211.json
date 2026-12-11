@@ -936,6 +936,660 @@
         "sha256": "64ded8974c39f2e4639708639f9abe690a2ccc9f7eaa01f76b0cba6f8bf2c19f"
       },
       "pass": true
+    },
+    "p3-avx-timing": {
+      "machine": "x86_64",
+      "cpu": {
+        "model name": "Intel(R) Core(TM) i7-14700T"
+      },
+      "affinity": [
+        2
+      ],
+      "library": "libckernel_engine.so",
+      "library_sha256": "1bc63daf79ace814deb0c410f646ff9f75445dad49593ae42c9c9a44a31945d2",
+      "build_flags": "CC=gcc\nCFLAGS=-O3 -fPIC  -Wall -Wno-unknown-pragmas -DCK_TARGET_X86=1 -mavx -mf16c -mssse3  -mtune=native -fno-math-errno -Iinclude\nLDFLAGS=",
+      "threads": 1,
+      "providers": {
+        "fp32": "attention_forward_decode_head_major_gqa_flash",
+        "fp16_legacy": "attention_forward_decode_head_major_gqa_flash_f16cache",
+        "fp16_split": "attention_forward_decode_head_major_gqa_flash_f16cache_contract"
+      },
+      "append_providers": {
+        "fp32": "kv_cache_store_batch_f32",
+        "fp16": "kv_cache_store_batch_f16"
+      },
+      "geometry": {
+        "query_heads": 8,
+        "kv_heads": 2,
+        "head_dim": 128
+      },
+      "seed": 4321,
+      "numpy_version": "2.5.1",
+      "timing": {
+        "batches": 8,
+        "calls_per_batch": 15,
+        "includes": "one decode provider call plus ctypes and loop overhead"
+      },
+      "histories": [
+        {
+          "live": 1,
+          "capacity": 14,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 0.0006988048553466797,
+            "rms": 0.00019955829055292372,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 28672,
+            "fp16": 14336
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                1.4681333333333335,
+                1.3973333333333333,
+                1.3941333333333334,
+                1.3980666666666666,
+                1.4025333333333334,
+                1.3786666666666667,
+                1.3962,
+                1.3875333333333333
+              ],
+              "median": 1.3967666666666667
+            },
+            "fp16_legacy": {
+              "samples": [
+                1.4902,
+                1.4478666666666666,
+                1.4352,
+                1.4421333333333335,
+                1.4455333333333333,
+                1.4396666666666667,
+                1.4246666666666667,
+                1.4402666666666666
+              ],
+              "median": 1.4412
+            },
+            "fp16_split": {
+              "samples": [
+                6.714933333333334,
+                6.918266666666667,
+                6.616466666666666,
+                6.629,
+                6.605933333333334,
+                6.577866666666667,
+                6.593266666666667,
+                6.5620666666666665
+              ],
+              "median": 6.6112
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 257,
+          "capacity": 270,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 9.698936965635285e-05,
+            "rms": 2.7564567793436013e-05,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 552960,
+            "fp16": 276480
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                48.300666666666665,
+                46.7204,
+                46.800066666666666,
+                46.53666666666666,
+                46.7016,
+                44.9392,
+                44.78726666666667,
+                45.12753333333333
+              ],
+              "median": 46.61913333333333
+            },
+            "fp16_legacy": {
+              "samples": [
+                55.379933333333334,
+                53.91573333333333,
+                53.932,
+                53.99706666666667,
+                53.96026666666667,
+                53.6358,
+                53.79813333333333,
+                53.429199999999994
+              ],
+              "median": 53.92386666666667
+            },
+            "fp16_split": {
+              "samples": [
+                562.8358000000001,
+                563.2266666666666,
+                562.9204,
+                562.9974666666667,
+                562.7885333333334,
+                562.9412666666667,
+                562.6294,
+                562.7651999999999
+              ],
+              "median": 562.8781
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 1024,
+          "capacity": 1037,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 5.6278356960141884e-05,
+            "rms": 1.4757857650961473e-05,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 2123776,
+            "fp16": 1061888
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                178.23986666666667,
+                177.966,
+                178.106,
+                179.27706666666668,
+                178.17266666666666,
+                180.4388,
+                178.4508,
+                297.218
+              ],
+              "median": 178.34533333333331
+            },
+            "fp16_legacy": {
+              "samples": [
+                213.99586666666667,
+                211.94320000000002,
+                213.2404,
+                212.5504,
+                213.037,
+                213.05793333333332,
+                213.757,
+                510.70259999999996
+              ],
+              "median": 213.14916666666664
+            },
+            "fp16_split": {
+              "samples": [
+                2209.2963999999997,
+                2210.168133333333,
+                2210.737,
+                2209.850933333333,
+                2212.0548,
+                2209.0316666666663,
+                2208.6783333333333,
+                2234.3722666666667
+              ],
+              "median": 2210.009533333333
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 1025,
+          "capacity": 1038,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 5.368045757272663e-05,
+            "rms": 1.5939420607171072e-05,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 2125824,
+            "fp16": 1062912
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                288.99473333333333,
+                176.86466666666666,
+                177.0224,
+                178.10053333333332,
+                177.24913333333333,
+                176.8486,
+                177.497,
+                180.0084
+              ],
+              "median": 177.37306666666666
+            },
+            "fp16_legacy": {
+              "samples": [
+                1882.6016000000002,
+                1747.3856666666668,
+                1748.2209333333333,
+                1748.6560666666667,
+                1749.1152666666667,
+                1747.4016000000001,
+                1748.3924,
+                1748.2876
+              ],
+              "median": 1748.3400000000001
+            },
+            "fp16_split": {
+              "samples": [
+                2209.1622,
+                2208.9265333333333,
+                2209.5552666666667,
+                2209.8958,
+                2208.5006666666663,
+                2210.3942666666667,
+                2208.3976666666667,
+                2208.5208666666667
+              ],
+              "median": 2209.044366666667
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 4096,
+          "capacity": 4109,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 2.8811938129535107e-05,
+            "rms": 7.2039397182376385e-06,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 8415232,
+            "fp16": 4207616
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                842.1322666666667,
+                831.4085333333334,
+                826.1224,
+                911.612,
+                909.6339333333334,
+                826.8198000000001,
+                824.458,
+                829.7478000000001
+              ],
+              "median": 830.5781666666667
+            },
+            "fp16_legacy": {
+              "samples": [
+                7008.7918666666665,
+                6993.92,
+                7002.1808,
+                7502.4582,
+                10031.799466666667,
+                6998.3766,
+                6988.689533333333,
+                7002.929866666666
+              ],
+              "median": 7002.555333333334
+            },
+            "fp16_split": {
+              "samples": [
+                8847.661333333333,
+                8851.498666666666,
+                8851.766733333332,
+                8837.319733333332,
+                8847.3712,
+                8843.090133333333,
+                8851.449466666667,
+                8857.825666666666
+              ],
+              "median": 8849.555400000001
+            }
+          },
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    "ryzen-avx2-timing": {
+      "machine": "x86_64",
+      "cpu": {
+        "model name": "AMD Ryzen 9 9950X3D 16-Core Processor"
+      },
+      "affinity": [
+        2
+      ],
+      "library": "libckernel_engine.so",
+      "library_sha256": "21f1aeccbba83c7de68c947e63231a911de71c2f2bdd28e0ae932456dcd92b78",
+      "build_flags": "CC=gcc\nCFLAGS=-O3 -fPIC  -Wall -Wno-unknown-pragmas -DCK_TARGET_X86=1 -mavx2 -mfma -mf16c -mavxvnni -mssse3  -mtune=native -fno-math-errno -Iinclude\nLDFLAGS=",
+      "threads": 1,
+      "providers": {
+        "fp32": "attention_forward_decode_head_major_gqa_flash",
+        "fp16_legacy": "attention_forward_decode_head_major_gqa_flash_f16cache",
+        "fp16_split": "attention_forward_decode_head_major_gqa_flash_f16cache_contract"
+      },
+      "append_providers": {
+        "fp32": "kv_cache_store_batch_f32",
+        "fp16": "kv_cache_store_batch_f16"
+      },
+      "geometry": {
+        "query_heads": 8,
+        "kv_heads": 2,
+        "head_dim": 128
+      },
+      "seed": 4321,
+      "numpy_version": "2.5.5",
+      "timing": {
+        "batches": 8,
+        "calls_per_batch": 15,
+        "includes": "one decode provider call plus ctypes and loop overhead"
+      },
+      "histories": [
+        {
+          "live": 1,
+          "capacity": 14,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 0.0006988048553466797,
+            "rms": 0.00019955829055292372,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 28672,
+            "fp16": 14336
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                0.8589333333333333,
+                0.8101333333333334,
+                0.8162,
+                0.8101333333333334,
+                0.8121333333333334,
+                0.7954666666666667,
+                0.8062,
+                0.8128666666666666
+              ],
+              "median": 0.8111333333333334
+            },
+            "fp16_legacy": {
+              "samples": [
+                1.0078666666666667,
+                0.9638,
+                0.9684666666666667,
+                0.9651333333333333,
+                1.2102666666666666,
+                0.9671333333333333,
+                0.9518,
+                0.9698
+              ],
+              "median": 0.9678
+            },
+            "fp16_split": {
+              "samples": [
+                1.3538666666666666,
+                1.3525333333333334,
+                1.3472,
+                1.3478666666666665,
+                1.3565333333333334,
+                1.3478666666666665,
+                1.3357999999999999,
+                1.3492
+              ],
+              "median": 1.3485333333333331
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 257,
+          "capacity": 270,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 9.698936965623836e-05,
+            "rms": 2.756456779342822e-05,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 552960,
+            "fp16": 276480
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                27.4608,
+                24.07046666666667,
+                23.482666666666667,
+                26.7194,
+                26.686733333333333,
+                23.075933333333335,
+                24.682266666666667,
+                26.621866666666666
+              ],
+              "median": 25.652066666666666
+            },
+            "fp16_legacy": {
+              "samples": [
+                48.6278,
+                48.431466666666665,
+                47.83566666666666,
+                50.90073333333333,
+                49.8194,
+                48.00266666666666,
+                50.8106,
+                50.47793333333333
+              ],
+              "median": 49.223600000000005
+            },
+            "fp16_split": {
+              "samples": [
+                31.389533333333333,
+                31.1918,
+                31.46966666666667,
+                31.589866666666666,
+                31.664733333333334,
+                31.5712,
+                31.17846666666667,
+                31.347466666666666
+              ],
+              "median": 31.4296
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 1024,
+          "capacity": 1037,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 5.62783569601627e-05,
+            "rms": 1.4757857650962673e-05,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 2123776,
+            "fp16": 1061888
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                104.29753333333333,
+                107.90433333333333,
+                104.3476,
+                96.8282,
+                96.9858,
+                97.04860000000001,
+                97.1682,
+                97.08133333333333
+              ],
+              "median": 97.12476666666666
+            },
+            "fp16_legacy": {
+              "samples": [
+                201.111,
+                199.88739999999999,
+                193.28033333333335,
+                190.78426666666667,
+                190.51579999999998,
+                189.64346666666668,
+                190.12573333333333,
+                190.34486666666666
+              ],
+              "median": 190.65003333333334
+            },
+            "fp16_split": {
+              "samples": [
+                120.81653333333334,
+                120.2908,
+                121.62866666666667,
+                121.62,
+                122.5504,
+                123.1148,
+                122.86633333333333,
+                122.37339999999999
+              ],
+              "median": 122.00103333333334
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 1025,
+          "capacity": 1038,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 5.36804575728099e-05,
+            "rms": 1.5939420607174494e-05,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 2125824,
+            "fp16": 1062912
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                96.53426666666667,
+                97.65639999999999,
+                96.63380000000001,
+                96.6104,
+                98.58613333333334,
+                100.07293333333334,
+                101.41213333333333,
+                100.17106666666666
+              ],
+              "median": 98.12126666666666
+            },
+            "fp16_legacy": {
+              "samples": [
+                1502.2033999999999,
+                1489.143,
+                1490.1568,
+                1487.3496,
+                1487.2994666666666,
+                1482.0396,
+                1483.2345333333335,
+                1480.5414666666666
+              ],
+              "median": 1487.3245333333334
+            },
+            "fp16_split": {
+              "samples": [
+                120.6268,
+                120.68286666666667,
+                119.62226666666666,
+                120.04773333333334,
+                119.3758,
+                119.7344,
+                119.2108,
+                119.90473333333334
+              ],
+              "median": 119.81956666666667
+            }
+          },
+          "pass": true
+        },
+        {
+          "live": 4096,
+          "capacity": 4109,
+          "fp16_storage_rounding": {
+            "pass": true,
+            "finite": true,
+            "max_abs": 2.881193812953424e-05,
+            "rms": 7.2039397182365814e-06,
+            "max_abs_limit": 0.005,
+            "first_outside_limit": null
+          },
+          "kv_bytes": {
+            "fp32": 8415232,
+            "fp16": 4207616
+          },
+          "warm_kernel_us": {
+            "fp32": {
+              "samples": [
+                388.8315333333333,
+                402.62406666666664,
+                376.6741333333334,
+                401.7284,
+                376.1798666666666,
+                401.7772,
+                376.98206666666664,
+                401.8199333333333
+              ],
+              "median": 395.27996666666667
+            },
+            "fp16_legacy": {
+              "samples": [
+                5983.925666666667,
+                5928.129066666666,
+                5991.4478,
+                5936.868133333333,
+                5992.689466666667,
+                5937.693666666667,
+                5983.458866666666,
+                5942.0612
+              ],
+              "median": 5962.760033333333
+            },
+            "fp16_split": {
+              "samples": [
+                479.84020000000004,
+                481.3103333333333,
+                480.1460666666666,
+                482.19593333333336,
+                479.7213333333333,
+                481.7772,
+                477.4637333333333,
+                478.656
+              ],
+              "median": 479.99313333333333
+            }
+          },
+          "pass": true
+        }
+      ],
+      "pass": true
     }
   },
   "provider_regression": {
@@ -4796,6 +5450,252 @@
     "decode": {
       "fp16": "attention_forward_decode_head_major_gqa_flash_f16cache_contract",
       "fp32": "attention_forward_decode_head_major_gqa_flash"
+    }
+  },
+  "layer_three_xray": [
+    {
+      "prediction_step": 0,
+      "layer": 3,
+      "scope": "Boundary comparison across different attention contracts",
+      "tensors": [
+        {
+          "name": "layer_input",
+          "count": 131072,
+          "max_abs": 0.0,
+          "fp32_sha256": "cf7c20f1512e6e23ac192344e9eaf1038db8f81c3915672bd88cfef34782f078",
+          "fp16_sha256": "cf7c20f1512e6e23ac192344e9eaf1038db8f81c3915672bd88cfef34782f078"
+        },
+        {
+          "name": "attn_norm",
+          "count": 131072,
+          "max_abs": 0.020288705825805664,
+          "fp32_sha256": "ce597098a51ef7b6fb8547d0a8ddec872a09d4ff6c1395e7b5e4fb3bcf919a19",
+          "fp16_sha256": "71b3c3b7895e163658b93375eae3175e1205e6582f259c61d9a4e5d4af881baa"
+        },
+        {
+          "name": "qk_norm_q",
+          "count": 262144,
+          "max_abs": 0.0,
+          "fp32_sha256": "5313e949afc6684dcf5a476a1294879ad5dc60e22d7b3552ff86bf9e611abee7",
+          "fp16_sha256": "5313e949afc6684dcf5a476a1294879ad5dc60e22d7b3552ff86bf9e611abee7"
+        },
+        {
+          "name": "qk_norm_k",
+          "count": 65536,
+          "max_abs": 0.0,
+          "fp32_sha256": "1b1a0cb3e61031c917278c565d16fbba7744a036c64b972926dd8fa2d460aa58",
+          "fp16_sha256": "1b1a0cb3e61031c917278c565d16fbba7744a036c64b972926dd8fa2d460aa58"
+        },
+        {
+          "name": "rope_q",
+          "count": 262144,
+          "max_abs": 0.0,
+          "fp32_sha256": "eebc43800f8030cfd5e9cb219fb4ea5b1f62de5860c9bd969897c9c7b9359306",
+          "fp16_sha256": "eebc43800f8030cfd5e9cb219fb4ea5b1f62de5860c9bd969897c9c7b9359306"
+        },
+        {
+          "name": "rope_k",
+          "count": 65536,
+          "max_abs": 0.0,
+          "fp32_sha256": "9fd3b3d865820997455bb9bc868a33c081568ab6bdde22ca7c6f4c3e866728f8",
+          "fp16_sha256": "9fd3b3d865820997455bb9bc868a33c081568ab6bdde22ca7c6f4c3e866728f8"
+        },
+        {
+          "name": "v_proj",
+          "count": 65536,
+          "max_abs": 0.0,
+          "fp32_sha256": "831da5d6200e2cb7efe754f772189b1b630cd2daef8cddeadb06dd92d7b98f52",
+          "fp16_sha256": "831da5d6200e2cb7efe754f772189b1b630cd2daef8cddeadb06dd92d7b98f52"
+        },
+        {
+          "name": "attn_pregate",
+          "count": 262144,
+          "max_abs": 3.5911004543304443,
+          "fp32_sha256": "4ff90e2bb1eb2be85d965b263d0260c21eab547ee346d4072d7e573d081c5f3b",
+          "fp16_sha256": "3b792e59e617e4f7304959f6bcc338d156e24554f65d2499d7a4a2ace8e32d67"
+        },
+        {
+          "name": "attn_out",
+          "count": 262144,
+          "max_abs": 0.00041353702545166016,
+          "fp32_sha256": "8ae90181a83217c31e6a4107a9ad09058c6fca2d13026bdabaecbce56d720d24",
+          "fp16_sha256": "f14e8fb840ddac72f4b77468f4ceaed4cbd3846f702cc5eb6d1b484fb71fa629"
+        },
+        {
+          "name": "out_proj",
+          "count": 131072,
+          "max_abs": 0.0014736652374267578,
+          "fp32_sha256": "22a45c30d7500a2ae73a06a002868b49a15d854801291c55bbbb26a3dc726623",
+          "fp16_sha256": "f601465f97f30eba5fcc64f6c94879ebb475cc0373e09486e7ab3e2a0e47a23e"
+        },
+        {
+          "name": "layer_out",
+          "count": 131072,
+          "max_abs": 0.006429612636566162,
+          "fp32_sha256": "6528b6eac1c97bc03b9ec86a94c83276bd72b57d112afb12368eec94c2188f5b",
+          "fp16_sha256": "b002bc4338a202e1b0abf48dcf582026142bc6e55fd432cb3c2df67dbd607986"
+        }
+      ],
+      "capture_neutrality": {
+        "fp32": true,
+        "fp16": true
+      }
+    },
+    {
+      "prediction_step": 1,
+      "layer": 3,
+      "scope": "Boundary comparison across different attention contracts",
+      "tensors": [
+        {
+          "name": "layer_input",
+          "count": 1024,
+          "max_abs": 0.0,
+          "fp32_sha256": "844bb5c7054fc88635134064e023f28499f48c571ef8ddf26d0b849b3ec80005",
+          "fp16_sha256": "844bb5c7054fc88635134064e023f28499f48c571ef8ddf26d0b849b3ec80005"
+        },
+        {
+          "name": "attn_norm",
+          "count": 1024,
+          "max_abs": 0.0,
+          "fp32_sha256": "c75876457a08dcdb13775f405257ab730b7de2a74fead340409a91125edf1db7",
+          "fp16_sha256": "c75876457a08dcdb13775f405257ab730b7de2a74fead340409a91125edf1db7"
+        },
+        {
+          "name": "qk_norm_q",
+          "count": 2048,
+          "max_abs": 0.0,
+          "fp32_sha256": "d8d43bfba1423868b4e79c098fe7000f82d1fe36a952007f9db5fa32feece40b",
+          "fp16_sha256": "d8d43bfba1423868b4e79c098fe7000f82d1fe36a952007f9db5fa32feece40b"
+        },
+        {
+          "name": "qk_norm_k",
+          "count": 512,
+          "max_abs": 0.0,
+          "fp32_sha256": "6e022dd8dcb43486c50a5c83a20c98de944741ba01bcbc77926798fa5e242ce2",
+          "fp16_sha256": "6e022dd8dcb43486c50a5c83a20c98de944741ba01bcbc77926798fa5e242ce2"
+        },
+        {
+          "name": "rope_q",
+          "count": 2048,
+          "max_abs": 0.0,
+          "fp32_sha256": "1924e7e78f12483a5e81e80eaceb85ce306c1bce20c54b3c3f171dc522d4100b",
+          "fp16_sha256": "1924e7e78f12483a5e81e80eaceb85ce306c1bce20c54b3c3f171dc522d4100b"
+        },
+        {
+          "name": "rope_k",
+          "count": 512,
+          "max_abs": 0.0,
+          "fp32_sha256": "55015185befece6e4c5966931e92cab25969dce693a1f417a19359fac2171cc0",
+          "fp16_sha256": "55015185befece6e4c5966931e92cab25969dce693a1f417a19359fac2171cc0"
+        },
+        {
+          "name": "v_proj",
+          "count": 512,
+          "max_abs": 0.0,
+          "fp32_sha256": "37f4285b224c711d98d69bb24a8f094c6b9b7c95631b3f1cb8f4c01ff028967b",
+          "fp16_sha256": "37f4285b224c711d98d69bb24a8f094c6b9b7c95631b3f1cb8f4c01ff028967b"
+        },
+        {
+          "name": "attn_pregate",
+          "count": 2048,
+          "max_abs": 0.00420832633972168,
+          "fp32_sha256": "a36989cea23063d8273b33c30ebb57812e6952a529e3e4080e984af0a7b783fe",
+          "fp16_sha256": "a37aa801c107e20018cd6e7d455a4b5831faaa20fc7923de43226658b628f246"
+        },
+        {
+          "name": "attn_out",
+          "count": 2048,
+          "max_abs": 0.003628969192504883,
+          "fp32_sha256": "46ec2f1c13de656ff80f1bf4f57d6417baea5a8ad63611a628358741721c3696",
+          "fp16_sha256": "5c125d8e566b87c4e558902badf6523ae2b2a4bc80ee6348971c177fe60beb5e"
+        },
+        {
+          "name": "out_proj",
+          "count": 1024,
+          "max_abs": 0.0011374540627002716,
+          "fp32_sha256": "2e36301a714a283911c52657e51a168789dc0e8d93cfe0cafcca3e806c86159a",
+          "fp16_sha256": "f9fc7a31751cbdad42b9174ab7a521b0ec5ab0bff743ba7ee648f39393f7d830"
+        },
+        {
+          "name": "layer_out",
+          "count": 1024,
+          "max_abs": 0.0022667497396469116,
+          "fp32_sha256": "582b765835924dbd1e3973a338129c58efcf9062be11014bb5003357bd1203c1",
+          "fp16_sha256": "1d743c0771e8000ccd186850b07af7c8286b61af1635cd4d17aebbd230bad62a"
+        }
+      ],
+      "capture_neutrality": {
+        "fp32": true,
+        "fp16": true
+      }
+    }
+  ],
+  "generated_qwen2_smoke": {
+    "model": "Qwen2-0.5B-Instruct Q4_K_M",
+    "scope": "Stock FP32 generated execution, finite and bitwise repeatable logits on two measured runs plus warmup",
+    "run": {
+      "length": 257,
+      "storage": "qwen2-fp32",
+      "threads": "4",
+      "affinity": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "samples": [
+        {
+          "prefill_ms": 783.673975,
+          "decode_ms_per_token": 13.362511375
+        },
+        {
+          "prefill_ms": 782.984621,
+          "decode_ms_per_token": 13.037356375
+        }
+      ],
+      "top1": [
+        68,
+        88,
+        220,
+        226,
+        220,
+        220,
+        15,
+        82,
+        220,
+        198,
+        136,
+        99,
+        1000,
+        23,
+        415,
+        923,
+        200,
+        340,
+        136,
+        257,
+        1000,
+        23,
+        415,
+        923,
+        200,
+        340,
+        136,
+        257,
+        1000,
+        23,
+        415,
+        923,
+        200
+      ],
+      "provenance": {
+        "libmodel.so": "64efe52e06b05cf83fbf2c10698d537a1f33edcf54c26f8cce876561b8dfa235",
+        "libckernel_engine.so": "0ff33bb76e25fd7175f250dc484ceac677e586d2de9e838b8ed8e3c372122f19",
+        "weights.bump": "29c3e841cbdc9c817580808a4217a1febe25edf1d1b3cf5268b3d35ae80a6b65",
+        "model_v8.c": "7a14da5be684dbdda7dea9338bdb0df74877e866211ce6da848a10aa0b043ed8"
+      },
+      "median_prefill_ms": 783.329298,
+      "median_decode_ms_per_token": 13.199933875
     }
   }
 }
