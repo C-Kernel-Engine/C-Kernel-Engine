@@ -157,10 +157,31 @@ def replay(tmp_path, *, rows, layers=None, artifact=None, velocity=False, action
         mask = torch.ones((rows, prefix + rows), dtype=torch.bool)
         mask[:, 2] = False
         mask[0, prefix + 1:] = False
-        context = F.scaled_dot_product_attention(query.transpose(0, 1)[None], key.transpose(0, 1)[None],
-                                                 value.transpose(0, 1)[None], mask, enable_gqa=True)
-        context = context[0].transpose(0, 1).reshape(rows, heads * dim)
-        check("attention", context)
+        def attention(q, k, v):
+            context = F.scaled_dot_product_attention(
+                q.transpose(0, 1)[None], k.transpose(0, 1)[None],
+                v.transpose(0, 1)[None], mask, enable_gqa=True,
+            )
+            return context[0].transpose(0, 1).reshape(rows, heads * dim)
+
+        context = attention(query, key, value)
+        try:
+            check("attention", context)
+        except AssertionError:
+            native_query = view(scope + "query").copy().reshape(query.shape)
+            native_key = view(scope + "cached_key").copy().reshape(key.shape)
+            native_value = view(scope + "cached_value").copy().reshape(value.shape)
+            same_operands = attention(*(torch.from_numpy(t) for t in (native_query, native_key, native_value)))
+            native = view(scope + "attention").copy()
+            capture = tmp_path / f"attention-layer-{layer}.npz"
+            np.savez(capture, query=native_query, key=native_key, value=native_value, mask=mask.numpy(),
+                     generated=native, oracle_connected=context.numpy(), oracle_same_operands=same_operands.numpy())
+            print({
+                "layer": layer, "capture": str(capture),
+                "connected_max_abs": errors["attention"],
+                "same_operand_max_abs": float(np.max(np.abs(native - same_operands.numpy()))),
+            }, flush=True)
+            raise
         residual = project(context, "self_attn.o_proj", bias=False) + state
         check("attention_residual", residual)
         norm = adaptive_norm(residual, "post_attention_layernorm")
