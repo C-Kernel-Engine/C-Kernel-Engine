@@ -86,14 +86,14 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
                     '--output', str(generated)], capture_output=True, text=True)
     if codegen.returncode:
         raise RuntimeError('native graph generation failed:\n' + codegen.stdout + codegen.stderr)
+    policy = {"openmp": openmp, "fp_contract": fp_contract, "provider_warnings": provider_warnings,
+              "c_standard": c_standard, "target_isa": target_isa}
     return _compile_checked_plan(
-        root, source, circuit, layout, call_ir, providers, exported, support, generated,
-        openmp=openmp, fp_contract=fp_contract, provider_warnings=provider_warnings,
-        c_standard=c_standard, target_isa=target_isa,
+        root, source, circuit, layout, call_ir, providers, exported, support, generated, policy,
     )
 
 
-def compile_checked_provider_replay(root, entry, operations, *, openmp=False, provider_warnings="error"):
+def compile_checked_provider_replay(root, entry, operations, *, provider_warnings="error"):
     """Compile an explicitly borrowed-buffer replay of canonical checked providers."""
     from codegen_checked_calls_v8 import emit_checked_calls
 
@@ -108,17 +108,19 @@ def compile_checked_provider_replay(root, entry, operations, *, openmp=False, pr
     (root / "call.json").write_text(json.dumps(plan))
     generated = root / "generated.c"
     generated.write_text(emit_checked_calls(plan, ROOT, provider_replay=True))
+    policy = {"openmp": False, "fp_contract": "off", "provider_warnings": provider_warnings,
+              "c_standard": "gnu11", "target_isa": "portable", "provider_replay": True}
     return _compile_checked_plan(
         root, {"template": circuit}, circuit, layout, plan, providers,
-        {entry["function"], IDENTITY_SYMBOL}, set(), generated,
-        openmp=openmp, fp_contract="off", provider_warnings=provider_warnings,
-        c_standard="gnu11", target_isa="portable",
+        {entry["function"], IDENTITY_SYMBOL}, set(), generated, policy,
     )
 
 
 def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exported, support, generated,
-                          *, openmp, fp_contract, provider_warnings, c_standard, target_isa):
-    target_flags = checked_target_flags(target_isa)
+                          policy):
+    target_flags = checked_target_flags(policy["target_isa"])
+    # Portable replay uses the engine's serial-build treatment of legacy pragmas.
+    pragma_flags = ["-Wno-unknown-pragmas"] if policy.get("provider_replay") else []
     function = source['template']['native_entry']['function']
     exports = root / 'exports.map'
     exports.write_text('{ global: ' + '; '.join(sorted(exported)) +
@@ -144,8 +146,6 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     if syntax.returncode:
         raise RuntimeError('generated graph syntax validation failed:\n' + syntax.stderr)
     compiler = subprocess.check_output(['cc', '--version'], text=True, env=compiler_env).splitlines()[0]
-    policy = dict(openmp=openmp, fp_contract=fp_contract, provider_warnings=provider_warnings,
-                  c_standard=c_standard, target_isa=target_isa)
     identity_inputs = dict(
         schema="cke.checked-native-build.v1", compiler=compiler, build_policy=policy,
         compiler_executable_sha256=hashlib.sha256(Path(shutil.which("cc")).resolve().read_bytes()).hexdigest(),
@@ -169,9 +169,11 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     staged_fd, staged_name = tempfile.mkstemp(prefix='checked-build-', suffix='.so', dir=root)
     os.close(staged_fd)
     staged_library = Path(staged_name)
+    openmp, fp_contract, provider_warnings = (
+        policy["openmp"], policy["fp_contract"], policy["provider_warnings"])
     try:
         result = subprocess.run([
-            'cc', '-std=' + c_standard, '-O2', '-Wall', '-Wextra', *target_flags,
+            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags,
             *(['-Werror'] if provider_warnings == 'error' else []), '-shared', '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
             '-Wl,--gc-sections', '-Wl,--no-undefined', '-Wl,--version-script=' + str(exports),

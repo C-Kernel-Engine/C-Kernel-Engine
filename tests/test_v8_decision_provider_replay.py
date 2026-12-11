@@ -135,7 +135,7 @@ def test_generated_decision_providers(tmp_path):
              probabilities=("float *", probs)), params)
     _, _, _, _, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_replay_decision_providers", "params": params},
-        [attention, gate, recurrence, score], openmp=True, provider_warnings="report")
+        [attention, gate, recurrence, score], provider_warnings="report")
 
     # A replay must preserve constants, repeated dimensions and status handling
     # from the provider ABI even when its inputs come from caller-owned buffers.
