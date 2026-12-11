@@ -3,12 +3,15 @@
 from version.v8.scripts.build_intellect3_routed_mlp_v8 import connect_mlp
 from version.v8.scripts.checked_circuit_authoring_v8 import Graph, linear, sigmoid_router_graph
 from version.v8.scripts.convert_gguf_to_bump_v8 import (
-    GGML_TYPE_Q3_K, GGML_TYPE_Q5_1, GGML_TYPE_Q5_K, GGML_TYPE_Q8_0, ggml_row_bytes,
+    GGML_TYPE_Q3_K, GGML_TYPE_Q4_K, GGML_TYPE_Q5_1, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K,
+    GGML_TYPE_Q8_0, ggml_row_bytes,
 )
 
 ATTENTION_STORAGE = {"q": "Q3_K", "k": "Q8_0", "v": "Q5_K", "output": "Q3_K"}
-PACKED_TYPES = {"Q3_K": GGML_TYPE_Q3_K, "Q5_K": GGML_TYPE_Q5_K,
-                "Q5_1": GGML_TYPE_Q5_1, "Q8_0": GGML_TYPE_Q8_0}
+PACKED_TYPES = {"Q3_K": GGML_TYPE_Q3_K, "Q4_K": GGML_TYPE_Q4_K,
+                "Q5_K": GGML_TYPE_Q5_K, "Q5_1": GGML_TYPE_Q5_1,
+                "Q6_K": GGML_TYPE_Q6_K, "Q8_0": GGML_TYPE_Q8_0}
+DENSE_STORAGE = ("Q3_K", "Q3_K", "Q5_1")
 
 
 def build_circuit(capacity, *, slots=128, packed_attention=True):
@@ -19,13 +22,15 @@ def build_circuit(capacity, *, slots=128, packed_attention=True):
 
 
 def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inner, slots,
-                  packed_attention=True, dense=False, layer=1, routed_down="Q5_1",
-                  shared_types=("Q8_0", "Q8_0", "Q8_0")):
+                  packed_attention=True, dense=False, layer=1, routed_gate="Q3_K",
+                  routed_down="Q5_1", shared_types=("Q8_0", "Q8_0", "Q8_0"),
+                  attention_types=None, dense_types=DENSE_STORAGE):
     if (any(type(x) is not int or x <= 0 for x in
             (capacity, width, heads, kv_heads, dim, rotary, experts, inner))
             or capacity > 131072 or heads % kv_heads or rotary > dim or rotary % 2 or experts < 8):
         raise ValueError("invalid GLM MoE block geometry")
     prefix = "blk.0" if dense else f"blk.{layer}"
+    attention_types = ATTENTION_STORAGE if attention_types is None else attention_types
     if dense:
         author = Graph("intellect3_decoder_block", 1, width, heads, inner)
         author.buffers["hidden"] = author.buffers.pop("input")
@@ -36,7 +41,8 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
         graph, config, weights = connect_mlp(
             *sigmoid_router_graph("intellect3_decoder_block", 1, width, experts, 8, 1.0,
                                   f"{prefix}.ffn_gate_inp.weight", f"{prefix}.exp_probs_b.bias"),
-            inner, slots, prefix=prefix, routed_down=routed_down, shared_types=shared_types,
+            inner, slots, prefix=prefix, routed_gate=routed_gate, routed_down=routed_down,
+            shared_types=shared_types,
         )
     graph["name"] = "intellect3_decoder_block"
     entry = graph["native_entry"]
@@ -80,6 +86,8 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
         if bias:
             buffer(dot, [1, channels])
         if dtype != "F32":
+            if dtype not in PACKED_TYPES:
+                raise ValueError(f"{weight}: unsupported checked projection storage {dtype}")
             op = f"linear_rows_{dtype.lower()}_checked"
             emit(dot, op, op + "_f32", {"input": source}, {"output": dot}, {
                 "input_elements": input_width,
@@ -107,7 +115,7 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
     norm("attn_norm", "external:hidden", f"{prefix}.attn_norm.weight")
     for role, count in (("q", heads), ("k", kv_heads), ("v", kv_heads)):
         project(role, "attn_norm", width, count * dim, f"{prefix}.attn_{role}", bias=True,
-                dtype=ATTENTION_STORAGE[role] if packed_attention else "F32")
+                dtype=attention_types[role] if packed_attention else "F32")
         if role != "v":
             name = role + "_positioned"
             buffer(name, [count, dim])
@@ -133,20 +141,20 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
              "output_elements": heads * dim,
          }, H=heads, KV=kv_heads, S=capacity, D=dim)
     project("attn_projected", "attention_out", heads * dim, width, f"{prefix}.attn_output", bias=False,
-            dtype=ATTENTION_STORAGE["output"] if packed_attention else "F32")
+            dtype=attention_types["output"] if packed_attention else "F32")
     add("ffn_input", "external:hidden", "attn_projected")
     norm("ffn_norm", "ffn_input", f"{prefix}.post_attention_norm.weight")
     if dense:
-        for role in ("gate", "up"):
+        for role, dtype in zip(("gate", "up"), dense_types[:2], strict=True):
             project("ffn_" + role, "ffn_norm", width, inner, f"{prefix}.ffn_{role}",
-                    bias=False, dtype="Q3_K")
+                    bias=False, dtype=dtype)
         buffer("ffn_activation", [1, inner])
         emit("ffn_activation", "silu_mul_rows_checked", "silu_mul_rows_checked_f32",
              {"gate": "ffn_gate", "up": "ffn_up"}, {"output": "ffn_activation"},
              dict.fromkeys(("gate_elements", "up_elements", "output_elements", "elements"), inner),
              N=inner)
         project("output", "ffn_activation", inner, width, f"{prefix}.ffn_down",
-                bias=False, dtype="Q5_1")
+                bias=False, dtype=dense_types[2])
     else:
         for node in mlp:
             inputs = node["graph_slots"]["inputs"]

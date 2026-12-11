@@ -41,7 +41,7 @@ META = {"general.architecture", "general.alignment", "split.no", "split.count", 
 def read_sources(streams, sizes, *, chat_metadata=None):
     """Read directories and validate spans against the supplied source extents."""
     if len(streams) != 2 or len(sizes) != 2:
-        raise GGUFError("INTELLECT-3 Q3_K_XL requires both GGUF shards")
+        raise GGUFError("INTELLECT-3 requires both GGUF shards")
     tensors, sources, metadata = {}, {}, {}
     for shard, (stream, size) in enumerate(zip(streams, sizes, strict=True)):
         r = GGUFReader(stream)
@@ -85,17 +85,32 @@ def read_sources(streams, sizes, *, chat_metadata=None):
 
 
 def build_plan(tensors, capacity):
-    formats = []
-    for layer in range(1, CONFIG["block_count"]):
-        prefix = f"blk.{layer}.ffn_"
-        try:
-            down = ggml_type_name(tensors[prefix + "down_exps.weight"].ggml_type)
-            shared = tuple(ggml_type_name(tensors[prefix + role + "_shexp.weight"].ggml_type)
-                           for role in ("gate", "up", "down"))
-        except KeyError as error:
-            raise GGUFError(f"missing expert tensor: {error.args[0]}") from error
-        formats.append((down, shared))
-    graph, config, declarations = build_circuit(capacity, formats)
+    def dtype(name):
+        if name not in tensors:
+            raise GGUFError(f"missing tensor: {name}")
+        return ggml_type_name(tensors[name].ggml_type)
+
+    roles = ("gate", "up", "down")
+    formats, gates, attention = [], [], []
+    for layer in range(CONFIG["block_count"]):
+        attention.append({role: dtype(f"blk.{layer}.attn_{role}.weight")
+                          for role in ("q", "k", "v", "output")})
+        if layer:
+            prefix = f"blk.{layer}.ffn_"
+            gate = dtype(prefix + "gate_exps.weight")
+            if gate != dtype(prefix + "up_exps.weight"):
+                raise GGUFError(f"blk.{layer}: expert gate/up storage must match")
+            gates.append(gate)
+            formats.append((dtype(prefix + "down_exps.weight"),
+                            tuple(dtype(prefix + role + "_shexp.weight") for role in roles)))
+    try:
+        graph, config, declarations = build_circuit(
+            capacity, formats, attention_formats=attention, routed_gate_formats=gates,
+            dense_types=tuple(dtype(f"blk.0.ffn_{role}.weight") for role in roles),
+            embedding_type=dtype("token_embd.weight"), output_type=dtype("output.weight"),
+        )
+    except ValueError as error:
+        raise GGUFError(str(error)) from error
     entries = bind_entries(tensors, declarations)
     return {"config": config, "entries": entries, "quant_summary": {}, "template": graph}, formats
 
