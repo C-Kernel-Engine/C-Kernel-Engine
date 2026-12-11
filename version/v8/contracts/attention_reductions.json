@@ -296,6 +296,21 @@
         "reference": "llama.cpp GGML flash attention"
       }
     },
+    "bf16_block_online_fp32": {
+      "status": "observed",
+      "q_compute": "bf16_rounded",
+      "k_compute": "bf16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "bf16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {
+        "kind": "single_range"
+      },
+      "description": "Complete block prefill over BF16 KV and widened Q. Uses tiled FP32 online softmax and rounds context to BF16."
+    },
     "bf16_pytorch_sdpa": {
       "status": "observed",
       "q_compute": "bf16_rounded",

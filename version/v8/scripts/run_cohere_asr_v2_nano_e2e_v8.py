@@ -44,10 +44,10 @@ def load_pcm16_mono(path: Path) -> np.ndarray:
 
 
 def bind_frontend(audio: ctypes.CDLL) -> None:
-    audio.audio_whisper_mel_filters_slaney_f32.argtypes = [
+    audio.audio_mel_filters_slaney_round_triangle_f32.argtypes = [
         ctypes.c_int, ctypes.c_int, ctypes.c_int, F32P
     ]
-    audio.audio_whisper_mel_filters_slaney_f32.restype = ctypes.c_int
+    audio.audio_mel_filters_slaney_round_triangle_f32.restype = ctypes.c_int
     audio.audio_torch_cpu_randn_f32.argtypes = [F32P, ctypes.c_int, ctypes.c_uint64]
     audio.audio_torch_cpu_randn_f32.restype = ctypes.c_int
     audio.audio_dither_pytorch_f32.argtypes = [
@@ -131,7 +131,7 @@ def processor_mel_filters(audio: ctypes.CDLL, model_dir: Path) -> np.ndarray:
         raise ValueError("processor_config.json has invalid mel-filter dimensions")
     filters = np.empty((channels, n_fft // 2 + 1), dtype=np.float32)
     checked(
-        audio.audio_whisper_mel_filters_slaney_f32(
+        audio.audio_mel_filters_slaney_round_triangle_f32(
             sample_rate, n_fft, channels, f32p(filters)
         ),
         "mel_filters",

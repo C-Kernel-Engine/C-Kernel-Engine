@@ -1356,8 +1356,8 @@ $(LIB_VISION): $(BUILD_STAMP) src/kernels/vision_kernels.c src/kernels/vision_ke
 $(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
 
-$(LIB_ATTENTION): $(BUILD_STAMP) src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
-	$(CC) $(CFLAGS) -shared -o $@ src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -lm -lpthread
+$(LIB_ATTENTION): $(LIB) $(BUILD_STAMP) src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
+	$(CC) $(CFLAGS) -shared -o $@ src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,--no-undefined,-rpath,'$$ORIGIN' -lm -lpthread
 
 $(LIB_ROPE): $(BUILD_STAMP) src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -lm -lpthread
@@ -7112,11 +7112,11 @@ v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
 v8-provider-selection:
-	$(PYTHON) -m pytest -q tests/test_v8_provider_consumer_gate.py
+	$(PYTHON) -m pytest -q tests/test_v8_provider_consumer_gate.py tests/test_v8_generated_decision_abi.py
 	$(PYTHON) -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
 
 v8-provider-shards:
-	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k shard_inventory
+	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k "shard_inventory or decision_readout_sidecar"
 
 v8-provider-circuits:
 	$(PYTHON) -m pytest -q tests/test_v8_linear_rows_bf16_checked.py::test_generated_projection_consumer_edge

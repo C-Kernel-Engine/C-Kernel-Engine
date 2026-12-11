@@ -984,6 +984,10 @@ TEST_SUITES = {
         "Generated LingBot VLA FP32 Cached Action Layer", "inference",
         ROOT / "tests" / "test_v8_lingbot_action_layer.py", pytest=True,
     ),
+    "lingbot_robotwin_io": TestSuite(
+        "LingBot RoboTwin State and Publisher Action Units", "inference",
+        ROOT / "tests" / "test_v8_lingbot_robotwin_io.py", pytest=True,
+    ),
     "lingbot_routed_mlp": TestSuite(
         "Generated LingBot VLA FP32 Routed and Shared Expert", "inference",
         ROOT / "tests" / "test_v8_lingbot_routed_mlp.py", pytest=True,
@@ -1555,6 +1559,14 @@ TEST_SUITES = {
     "intellect3_routed_mlp": TestSuite(
         "INTELLECT-3 Generated Routed and Shared MLP", "inference",
         ROOT / "tests" / "test_v8_intellect3_routed_mlp.py", pytest=True, timeout_sec=180,
+    ),
+    "iq4_nl_routed_relu2": TestSuite(
+        "Generated IQ4_NL Routed ReLU-squared Experts", "inference",
+        ROOT / "tests" / "test_v8_routed_relu2_iq4_nl.py", pytest=True, timeout_sec=90,
+    ),
+    "nemotron_iq4_moe_block": TestSuite(
+        "Nemotron IQ4_NL Generated MoE Block", "inference",
+        ROOT / "tests" / "test_v8_nemotron_iq4_moe_block.py", pytest=True, timeout_sec=120,
     ),
     "intellect3_decoder_block": TestSuite(
         "INTELLECT-3 Generated Decoder Block and KV Continuation", "inference",

@@ -1195,6 +1195,24 @@ def _stage_safetensors_tokenizer_assets(checkpoint_dir: Path, output_dir: Path) 
         shutil.copytree(checkpoint_dir / "tokenizer_bin", output_dir / "tokenizer_bin")
 
 
+def _decision_checkpoint_metadata(checkpoint_dir: Path) -> dict[str, Any]:
+    config_path = checkpoint_dir / "config.json"
+    sidecar = checkpoint_dir / "readout.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    overrides = config.get("modeling_overrides")
+    attention = overrides.get("attention") if isinstance(overrides, dict) else None
+    has_decision = isinstance(overrides, dict) and (
+        "readout" in overrides or "n_slots" in overrides or
+        (isinstance(attention, dict) and attention.get("full_attention") == "block_bidirectional")
+    )
+    if not has_decision and not sidecar.is_file():
+        return {}
+    return {
+        "config.json": _file_identity(config_path),
+        "readout.json": _optional_file_identity(sidecar),
+    }
+
+
 def step_convert_safetensors(
     checkpoint_dir: Path,
     output_dir: Path,
@@ -1205,10 +1223,16 @@ def step_convert_safetensors(
     weights_path = output_dir / "weights.bump"
     config_path = output_dir / "config.json"
     manifest_path = output_dir / "weights_manifest.json"
+    metadata = _decision_checkpoint_metadata(checkpoint_dir)
+    metadata_stamp = output_dir / ".ck_safetensors_decision.json"
     if weights_path.exists() and config_path.exists() and manifest_path.exists() and not force:
-        log(f"  Using cached weights at {weights_path}", C_DIM)
-        _stage_safetensors_tokenizer_assets(checkpoint_dir, output_dir)
-        return weights_path, config_path, manifest_path
+        cached_metadata = _read_bundle_stamp(metadata_stamp) or {}
+        cached_config = json.loads(config_path.read_text(encoding="utf-8"))
+        if cached_metadata == metadata and bool(cached_config.get("decision_readout")) == bool(metadata):
+            log(f"  Using cached weights at {weights_path}", C_DIM)
+            _stage_safetensors_tokenizer_assets(checkpoint_dir, output_dir)
+            return weights_path, config_path, manifest_path
+        log("  Decision checkpoint metadata changed; reconverting weights", C_DIM)
     output_dir.mkdir(parents=True, exist_ok=True)
     cmd = [
         sys.executable,
@@ -1225,6 +1249,10 @@ def step_convert_safetensors(
         "auto",
     ]
     run_cmd(cmd, cwd=PROJECT_ROOT)
+    if metadata:
+        _write_bundle_stamp(metadata_stamp, metadata)
+    else:
+        metadata_stamp.unlink(missing_ok=True)
     _stage_safetensors_tokenizer_assets(checkpoint_dir, output_dir)
     return weights_path, config_path, manifest_path
 
@@ -1337,6 +1365,7 @@ def step_build_ir(
             [
                 SCRIPTS_DIR / "build_ir_v8.py",
                 SCRIPTS_DIR / "plan_terminal_rows_v8.py",
+                SCRIPTS_DIR / "plan_decision_readout_v8.py",
                 SCRIPTS_DIR / "positioned_feature_prefill_v8.py",
                 SCRIPTS_DIR / "memory_planner_v8.py",
                 SCRIPTS_DIR / "validate_circuit_interfaces_v8.py",

@@ -68,6 +68,7 @@ class GeneratedParakeetSubsamplingTests(unittest.TestCase):
                 "audio_feature_frames": 744,
                 "audio_feature_channels": 128,
                 "audio_subsampling_conv_channels": 256,
+                "hidden_size": 1024,
                 "audio_subsampling_kernel_size": 3,
                 "audio_subsampling_stride": 2,
             },

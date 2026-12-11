@@ -103,6 +103,7 @@ class TensorRef:
     synth: str | None = None
     shape: tuple[int, ...] | None = None
     transform: str | None = None
+    verified_duplicates: tuple[str, ...] = ()
 
 
 @dataclass
@@ -809,6 +810,31 @@ def _scaled_fp8_moe_refs(
     return result
 
 
+def _validate_tied_safetensors(first: HeaderTensor, second: HeaderTensor) -> None:
+    """Some tied checkpoints serialize both names with identical payloads."""
+    def span(stream, tensor):
+        header_size = int.from_bytes(stream.read(8), "little")
+        header = json.loads(stream.read(header_size))
+        start, end = header[tensor.name]["data_offsets"]
+        return 8 + header_size + start, end - start
+
+    mismatch = f"Qwen3.5 declares tied embeddings but {second.name!r} differs from {first.name!r}"
+    if (first.dtype, first.shape) != (second.dtype, second.shape):
+        raise ValueError(mismatch)
+    with first.shard.open("rb") as a, second.shard.open("rb") as b:
+        offset_a, length_a = span(a, first)
+        offset_b, length_b = span(b, second)
+        if length_a != length_b:
+            raise ValueError(mismatch)
+        a.seek(offset_a)
+        b.seek(offset_b)
+        for offset in range(0, length_a, 4 << 20):
+            count = min(4 << 20, length_a - offset)
+            left, right = a.read(count), b.read(count)
+            if len(left) != count or left != right:
+                raise ValueError(mismatch)
+
+
 def _qwen35_text_refs(config: dict[str, Any], headers: dict[str, HeaderTensor]) -> list[TensorRef]:
     text = config.get("text_config") if isinstance(config.get("text_config"), dict) else config
     num_layers = int(config.get("num_layers") or config.get("num_hidden_layers") or text.get("num_hidden_layers") or 0)
@@ -828,6 +854,15 @@ def _qwen35_text_refs(config: dict[str, Any], headers: dict[str, HeaderTensor]) 
         raise SystemExit("Ambiguous Qwen3.5 text tensor namespace: both token embeddings are present")
     embedding_name = _require_existing(headers, embedding_names, "token_emb")
     prefix = embedding_name.removesuffix("embed_tokens.weight")
+    lm_heads = tuple(name for name in (
+        "lm_head.weight", "model.language_model.lm_head.weight", "language_model.lm_head.weight",
+    ) if name in headers)
+    tied = text.get("tie_word_embeddings", config.get("tie_word_embeddings", True))
+    if tied:
+        for name in lm_heads:
+            _validate_tied_safetensors(headers[embedding_name], headers[name])
+    elif lm_heads and lm_heads != (f"{prefix}lm_head.weight",) and lm_heads != ("lm_head.weight",):
+        raise ValueError(f"Ambiguous Qwen3.5 untied LM-head tensors: {', '.join(lm_heads)}")
     layer_types = list(config.get("layer_types") or text.get("layer_types") or [])
     if layer_types and len(layer_types) != num_layers:
         raise SystemExit(f"Qwen3.5 layer_types length {len(layer_types)} != num_layers {num_layers}")
@@ -838,7 +873,7 @@ def _qwen35_text_refs(config: dict[str, Any], headers: dict[str, HeaderTensor]) 
         expert_width = int(config["moe_intermediate_size"])
 
     refs: list[TensorRef] = [
-        TensorRef("token_emb", (embedding_name,)),
+        TensorRef("token_emb", (embedding_name,), verified_duplicates=lm_heads if tied else ()),
     ]
 
     for layer in range(num_layers):
@@ -883,9 +918,8 @@ def _qwen35_text_refs(config: dict[str, Any], headers: dict[str, HeaderTensor]) 
             raise SystemExit(f"Unsupported Qwen3.5 layer_type at layer {layer}: {layer_type}")
 
     refs.append(TensorRef("final_ln_weight", (_require_existing(headers, (f"{prefix}norm.weight",), "final norm"),), dtype="fp32"))
-    lm_head = _first_existing(headers, ("lm_head.weight", f"{prefix}lm_head.weight"))
-    if lm_head is not None:
-        refs.append(TensorRef("output.weight", (lm_head,)))
+    if lm_heads and not tied:
+        refs.append(TensorRef("output.weight", (lm_heads[0],)))
     return refs
 
 
@@ -1747,6 +1781,46 @@ def _refs_for_arch(arch: str, config: dict[str, Any], headers: dict[str, HeaderT
     if arch in {"llama", "qwen2", "qwen3", "qwen3vl", "gemma3"}:
         return _llama_family_text_refs(config, headers)
     raise SystemExit(f"Unsupported safetensors arch for v8 importer: {arch}")
+
+
+def _qwen35_decision_config(hf: dict[str, Any], vocab_size: int, *, model_dir: Path | None = None) -> dict[str, Any]:
+    overrides = dict(hf.get("modeling_overrides") or {})
+    attention = dict(overrides.get("attention") or {})
+    sidecar = model_dir / "readout.json" if model_dir is not None else None
+    if sidecar is not None and sidecar.is_file():
+        declared = load_unique_json(sidecar)
+        if not isinstance(declared, dict):
+            raise ValueError("readout.json must contain a readout declaration")
+        for field in ("readout", "n_slots"):
+            if field in declared:
+                if field in overrides and (type(overrides[field]) is not type(declared[field])
+                                           or overrides[field] != declared[field]):
+                    raise ValueError(f"conflicting {field} in config.json and readout.json")
+                overrides[field] = declared[field]
+        if "attention" in declared:
+            masks = {"noncausal": "block_bidirectional", "causal": "causal"}
+            mask = masks.get(declared["attention"])
+            if mask is None or attention.get("full_attention", mask) != mask:
+                raise ValueError("unsupported or conflicting attention in readout.json")
+            attention["full_attention"] = mask
+            # The legacy sidecar mask describes full attention only.
+            attention.setdefault("linear_attention", "causal")
+    block = attention.get("full_attention") == "block_bidirectional"
+    if not block and "readout" not in overrides and "n_slots" not in overrides:
+        return {}
+    if not block or attention.get("linear_attention") != "causal":
+        raise ValueError("decision readout requires block-bidirectional full attention and causal DeltaNet")
+    readout = overrides.get("readout")
+    if readout != "slot_lm":
+        raise ValueError(f"unsupported decision readout {readout!r}; expected slot_lm")
+    capacity = overrides.get("n_slots")
+    if type(capacity) is not int or not 1 <= capacity <= min(vocab_size, 2**31 - 1):
+        raise ValueError("slot_lm n_slots must be a positive integer within the vocabulary")
+    return {
+        "decision_attention": "block_bidirectional",
+        "decision_readout": readout,
+        "decision_slot_capacity": capacity,
+    }
 
 
 def _load_safetensors_template_for_arch(arch: str) -> dict[str, Any]:
@@ -3224,6 +3298,8 @@ def _build_config(
             cfg["recurrent_qkv_weight_dtype"] = recurrent_qkv_weight_dtype
 
     if arch == "qwen35":
+        decision = _qwen35_decision_config(hf, int(cfg.get("vocab_size") or 0), model_dir=model_dir)
+        cfg.update(decision)
         architecture = _qwen35_architecture_metadata(hf)
         headers = _load_safetensors_headers(model_dir)
         q_gate_proj_dim = 0
@@ -3702,12 +3778,15 @@ def _build_source_audit(
                     transforms.append({"source": src, "target": ref.ck_name, "transform": transform})
         else:
             synthetic.append(ref.ck_name)
+    verified_duplicates = {name for ref in refs for name in ref.verified_duplicates}
     ignored: list[dict[str, str]] = []
     unmapped: list[str] = []
     for name in sorted(headers):
         if name in consumed:
             continue
         reason = _contract_ignored_source_tensor(profile, name) or _ignored_source_tensor(arch, name)
+        if name in verified_duplicates:
+            reason = "verified_duplicate_of_tied_token_embedding"
         if reason:
             ignored.append({"source": name, "reason": reason})
         else:

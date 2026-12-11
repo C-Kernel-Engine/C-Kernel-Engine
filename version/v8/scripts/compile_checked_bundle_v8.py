@@ -43,7 +43,7 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
         raise ValueError("preserve_activations must be a list or tuple of buffer names")
     if preserve_activations is not None and (extra_exports or runtime_sources):
         raise ValueError("activation reuse cannot expose a second arena entry")
-    target_flags = checked_target_flags(target_isa)
+    checked_target_flags(target_isa)
     support = set()
     for name in runtime_sources:
         path = (ROOT / name).resolve()
@@ -86,6 +86,41 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
                     '--output', str(generated)], capture_output=True, text=True)
     if codegen.returncode:
         raise RuntimeError('native graph generation failed:\n' + codegen.stdout + codegen.stderr)
+    policy = {"openmp": openmp, "fp_contract": fp_contract, "provider_warnings": provider_warnings,
+              "c_standard": c_standard, "target_isa": target_isa}
+    return _compile_checked_plan(
+        root, source, circuit, layout, call_ir, providers, exported, support, generated, policy,
+    )
+
+
+def compile_checked_provider_replay(root, entry, operations, *, provider_warnings="error"):
+    """Compile an explicitly borrowed-buffer replay of canonical checked providers."""
+    from codegen_checked_calls_v8 import emit_checked_calls
+
+    root = Path(root)
+    registry = build_ir_v8.load_kernel_registry()
+    providers = {k["id"]: k for k in registry["kernels"]}
+    circuit = {"name": entry["function"], "native_entry": entry}
+    plan = {"entry": entry, "mode": "prefill", "operations": operations,
+            "runtime_extent_contract": {"version": 1, "runtime_lengths": {}}}
+    layout = {}
+    (root / "layout.json").write_text(json.dumps(layout))
+    (root / "call.json").write_text(json.dumps(plan))
+    generated = root / "generated.c"
+    generated.write_text(emit_checked_calls(plan, ROOT, provider_replay=True))
+    policy = {"openmp": False, "fp_contract": "off", "provider_warnings": provider_warnings,
+              "c_standard": "gnu11", "target_isa": "portable", "provider_replay": True}
+    return _compile_checked_plan(
+        root, {"template": circuit}, circuit, layout, plan, providers,
+        {entry["function"], IDENTITY_SYMBOL}, set(), generated, policy,
+    )
+
+
+def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exported, support, generated,
+                          policy):
+    target_flags = checked_target_flags(policy["target_isa"])
+    # Portable replay uses the engine's serial-build treatment of legacy pragmas.
+    pragma_flags = ["-Wno-unknown-pragmas"] if policy.get("provider_replay") else []
     function = source['template']['native_entry']['function']
     exports = root / 'exports.map'
     exports.write_text('{ global: ' + '; '.join(sorted(exported)) +
@@ -111,8 +146,6 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     if syntax.returncode:
         raise RuntimeError('generated graph syntax validation failed:\n' + syntax.stderr)
     compiler = subprocess.check_output(['cc', '--version'], text=True, env=compiler_env).splitlines()[0]
-    policy = dict(openmp=openmp, fp_contract=fp_contract, provider_warnings=provider_warnings,
-                  c_standard=c_standard, target_isa=target_isa)
     identity_inputs = dict(
         schema="cke.checked-native-build.v1", compiler=compiler, build_policy=policy,
         compiler_executable_sha256=hashlib.sha256(Path(shutil.which("cc")).resolve().read_bytes()).hexdigest(),
@@ -136,9 +169,11 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     staged_fd, staged_name = tempfile.mkstemp(prefix='checked-build-', suffix='.so', dir=root)
     os.close(staged_fd)
     staged_library = Path(staged_name)
+    openmp, fp_contract, provider_warnings = (
+        policy["openmp"], policy["fp_contract"], policy["provider_warnings"])
     try:
         result = subprocess.run([
-            'cc', '-std=' + c_standard, '-O2', '-Wall', '-Wextra', *target_flags,
+            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags,
             *(['-Werror'] if provider_warnings == 'error' else []), '-shared', '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
             '-Wl,--gc-sections', '-Wl,--no-undefined', '-Wl,--version-script=' + str(exports),
@@ -183,7 +218,7 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     (root / 'build-identity.json').write_text(json.dumps(identity, indent=2))
     fn = getattr(loaded, function)
     scalar_types = {"float": ctypes.c_float, "int32_t": ctypes.c_int32,
-                    "size_t": ctypes.c_size_t, "uint8_t": ctypes.c_uint8,
+                    "size_t": ctypes.c_size_t, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
     def parameter_type(parameter):
         declared = parameter["c_type"].replace("const ", "").strip()

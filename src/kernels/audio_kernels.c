@@ -998,11 +998,12 @@ static double audio_mel_to_hz_slaney(double mel)
     return 1000.0 * exp((log(6.4) / 27.0) * (mel - 15.0));
 }
 
-int audio_whisper_mel_filters_slaney_f32(
+static int audio_mel_filters_slaney(
     int sample_rate,
     int n_fft,
     int n_mels,
-    float *mel_filters)
+    float *mel_filters,
+    int round_triangle)
 {
     if (mel_filters == NULL) {
         return -1;
@@ -1030,21 +1031,26 @@ int audio_whisper_mel_filters_slaney_f32(
             const double lower = (hz - left) / (center - left);
             const double upper = (right - hz) / (right - center);
             const double triangle = fmax(0.0, fmin(lower, upper));
-            /* transformers.audio_utils.mel_filter_bank casts the triangular
-             * matrix to float32 before applying Slaney normalization.  Keep
-             * that boundary: normalizing the FP64 triangle first changes a
-             * small number of output bits and can move a near-tie word
-             * boundary by one 10 ms frame. */
-            const float triangle_f32 = (float)triangle;
-            float value = (float)((double)triangle_f32 * normalization);
-            /* NumPy's maximum(0, minimum(down, up)) preserves the -0.0
-             * produced by -slopes at the lower endpoint.  The official
-             * processor retains that sign bit in its FP32 filter bank. */
-            if (mel == 0 && bin == 0) value = -0.0f;
+            /* Some processors store the triangle in FP32 before normalization. */
+            const double unnormalized = round_triangle ? (double)(float)triangle : triangle;
+            float value = (float)(unnormalized * normalization);
+            if (round_triangle && mel == 0 && bin == 0) value = -0.0f;
             mel_filters[(size_t)mel * bins + bin] = value;
         }
     }
     return 0;
+}
+
+int audio_whisper_mel_filters_slaney_f32(
+    int sample_rate, int n_fft, int n_mels, float *mel_filters)
+{
+    return audio_mel_filters_slaney(sample_rate, n_fft, n_mels, mel_filters, 0);
+}
+
+int audio_mel_filters_slaney_round_triangle_f32(
+    int sample_rate, int n_fft, int n_mels, float *mel_filters)
+{
+    return audio_mel_filters_slaney(sample_rate, n_fft, n_mels, mel_filters, 1);
 }
 
 int audio_stft_power_precomputed_f32(

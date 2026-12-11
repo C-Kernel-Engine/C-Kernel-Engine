@@ -1,0 +1,176 @@
+{
+  "id": "decision_slot_lm_bf16_f32",
+  "op": "decision_slot_readout",
+  "operation_interface": "decision.slot_lm.bf16_weight.fp32.v1",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "features",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "slots",
+      "dtype": "int32",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "head",
+      "dtype": "bf16",
+      "shape": [
+        "V",
+        "D"
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "logits",
+      "dtype": "fp32",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "probabilities",
+      "dtype": "fp32",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "D",
+    "V",
+    "S"
+  ],
+  "impl": {
+    "function": "ck_decision_slot_lm_bf16_f32",
+    "c_declaration": "int ck_decision_slot_lm_bf16_f32(const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int count, int capacity, float *logits, float *probabilities);",
+    "sources": [
+      "src/kernels/decision_tensor_ops.c"
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "decision_slot_lm_bf16_weight_fp32_fma_softmax",
+      "status": "observed",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_decision_slot_lm_bf16_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "selected_slot_order",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "features",
+        "source": "entry:features",
+        "ports": [
+          "input:features"
+        ]
+      },
+      {
+        "name": "head",
+        "source": "entry:head",
+        "ports": [
+          "weight:head"
+        ]
+      },
+      {
+        "name": "width",
+        "source": "entry:width"
+      },
+      {
+        "name": "vocab",
+        "source": "entry:vocab"
+      },
+      {
+        "name": "slots",
+        "source": "entry:slots",
+        "ports": [
+          "input:slots"
+        ]
+      },
+      {
+        "name": "count",
+        "source": "entry:count"
+      },
+      {
+        "name": "capacity",
+        "source": "entry:capacity"
+      },
+      {
+        "name": "logits",
+        "source": "entry:logits",
+        "ports": [
+          "output:logits"
+        ]
+      },
+      {
+        "name": "probabilities",
+        "source": "entry:probabilities",
+        "ports": [
+          "output:probabilities"
+        ]
+      }
+    ]
+  }
+}
