@@ -454,6 +454,8 @@ def _audio_call_expression(
     op: Dict[str, Any],
     *,
     source_overrides: Dict[str, str] | None = None,
+    function_override: str | None = None,
+    extra_arguments: tuple[str, ...] = (),
 ) -> str:
     function = str(op.get("function", "") or "").strip()
     args = op.get("args")
@@ -471,7 +473,7 @@ def _audio_call_expression(
         expressions.append(
             (source_overrides or {}).get(source, str(arg["expr"]))
         )
-    return f"{function}({', '.join(expressions)})"
+    return f"{function_override or function}({', '.join([*expressions, *extra_arguments])})"
 
 
 def _emit_audio_wav_entrypoint(
@@ -1402,22 +1404,37 @@ def _emit_audio_decoder_entrypoint(
     block_calls = []
     current = "hidden_a"
     other = "hidden_b"
+    self_elements = token_capacity * kv_heads * head_dim
+    cross_elements = encoder_capacity * heads * head_dim
+    layer_elements = 2 * (self_elements + cross_elements)
+    provider = "audio_transformer_decoder_block_pytorch_bf16_storage"
     for op, layer in zip(blocks, layers):
+        if op.get("function") != provider + "_workspace":
+            raise RuntimeError("generated audio decoder cache requires the BF16 workspace provider")
+        cache_base = f"(cache_values + {layer * layer_elements}u)"
+        overrides = {
+            "activation:input": current,
+            "activation:encoder": "encoder",
+            "output:output": other,
+            "scratch:workspace": "block_workspace",
+            "scratch_size:workspace": "block_workspace_bytes",
+            "dim:tokens": "token_count",
+            "dim:encoder_frames": "encoder_frames",
+            "dim:position_offset": "position",
+        }
         call = _audio_call_expression(
             op,
-            source_overrides={
-                "activation:input": current,
-                "activation:encoder": "encoder",
-                "output:output": other,
-                "scratch:workspace": "block_workspace",
-                "scratch_size:workspace": "block_workspace_bytes",
-                "dim:tokens": "token_count",
-                "dim:encoder_frames": "encoder_frames",
-                "dim:position_offset": "0",
-            },
+            source_overrides=overrides,
+            function_override=provider + "_cached_workspace",
+            extra_arguments=(
+                f"{cache_base}", f"{cache_base} + {self_elements}u",
+                str(token_capacity), f"{cache_base} + {2 * self_elements}u",
+                f"{cache_base} + {2 * self_elements + cross_elements}u",
+            ),
         )
+        uncached_call = _audio_call_expression(op, source_overrides=overrides)
         block_calls.append(
-            f"""    status = {call};
+            f"""    status = cache_values ? {call} : {uncached_call};
     if (status != 0) return -{20 + layer};"""
         )
         current, other = other, current
@@ -1487,19 +1504,19 @@ static int ck_audio_decoder_run(
     int logits_token_capacity,
     void *workspace,
     size_t workspace_bytes,
-    int last_only) {{
+    int last_only, float *cache_values, int position) {{
     if (!g_model || !tokens || !encoder || !logits || !workspace ||
         token_count <= 0 || token_count > {token_capacity} ||
         encoder_frames <= 0 || encoder_frames > {encoder_capacity} ||
         logits_token_capacity < (last_only ? 1 : token_count)) return -1;
-    const size_t required = ck_model_audio_decoder_workspace_bytes(
-        token_count, encoder_frames);
+    const int history = position + token_count;
+    const size_t required = ck_model_audio_decoder_workspace_bytes(history, encoder_frames);
     if (required == 0 || workspace_bytes < required) return -2;
     const size_t hidden_bytes =
         (size_t)token_count * (size_t){hidden_size} * sizeof(float);
     const size_t block_workspace_bytes =
         audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
-            token_count, encoder_frames, {hidden_size}, {intermediate_size},
+            history, encoder_frames, {hidden_size}, {intermediate_size},
             {heads}, {kv_heads}, {head_dim});
     const size_t final_workspace_bytes =
         audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(
@@ -1534,14 +1551,65 @@ CK_EXPORT int ck_model_run_audio_decoder(
     const int32_t *tokens, int token_count, const float *encoder, int encoder_frames,
     float *logits, int logits_token_capacity, void *workspace, size_t workspace_bytes) {{
     return ck_audio_decoder_run(tokens, token_count, encoder, encoder_frames, logits,
-                                logits_token_capacity, workspace, workspace_bytes, 0);
+                                logits_token_capacity, workspace, workspace_bytes, 0, NULL, 0);
 }}
 
 CK_EXPORT int ck_model_run_audio_decoder_last(
     const int32_t *tokens, int token_count, const float *encoder, int encoder_frames,
     float *logits, int logits_token_capacity, void *workspace, size_t workspace_bytes) {{
     return ck_audio_decoder_run(tokens, token_count, encoder, encoder_frames, logits,
-                                logits_token_capacity, workspace, workspace_bytes, 1);
+                                logits_token_capacity, workspace, workspace_bytes, 1, NULL, 0);
+}}
+
+typedef struct {{
+    CKModel *owner;
+    int position;
+    int encoder_frames;
+    float values[];
+}} CKAudioDecoderCache;
+
+CK_EXPORT size_t ck_model_audio_decoder_cache_bytes(void) {{
+    return sizeof(CKAudioDecoderCache) + (size_t){layer_elements * block_count}u * sizeof(float);
+}}
+
+/* The caller owns cache and workspace, one pair per session. Zero-initialize
+ * new cache storage and destroy it before disposing of the loaded model.
+ * Prefill resets the cache for a new segment. */
+CK_EXPORT int ck_model_audio_decoder_cached_prefill(
+    void *cache, size_t cache_bytes, const int32_t *tokens, int token_count,
+    const float *encoder, int encoder_frames, float *logits,
+    void *workspace, size_t workspace_bytes) {{
+    if (!cache || (uintptr_t)cache % _Alignof(CKAudioDecoderCache) ||
+        cache_bytes < ck_model_audio_decoder_cache_bytes()) return -1;
+    CKAudioDecoderCache *state = cache;
+    state->owner = NULL;
+    if (!tokens || token_count <= 0 || token_count > {token_capacity}) return -1;
+    for (int i = 0; i < token_count; ++i)
+        if (tokens[i] < 0 || tokens[i] >= {vocab_size}) return -1;
+    int status = ck_audio_decoder_run(tokens, token_count, encoder, encoder_frames,
+        logits, 1, workspace, workspace_bytes, 1, state->values, 0);
+    if (status != 0) return status;
+    state->owner = g_model;
+    state->position = token_count;
+    state->encoder_frames = encoder_frames;
+    return 0;
+}}
+
+CK_EXPORT int ck_model_audio_decoder_cached_step(
+    void *cache, size_t cache_bytes, int32_t token, float *logits,
+    void *workspace, size_t workspace_bytes) {{
+    if (!g_model || token < 0 || token >= {vocab_size} ||
+        !cache || (uintptr_t)cache % _Alignof(CKAudioDecoderCache) ||
+        cache_bytes < ck_model_audio_decoder_cache_bytes()) return -1;
+    CKAudioDecoderCache *state = cache;
+    if (state->owner != g_model || state->position <= 0 ||
+        state->position >= {token_capacity}) return -1;
+    /* Cross K/V are immutable after prefill. The encoder input is unused
+     * on append. Supplying the cached address keeps the common ABI nonnull. */
+    int status = ck_audio_decoder_run(&token, 1, state->values, state->encoder_frames,
+        logits, 1, workspace, workspace_bytes, 1, state->values, state->position);
+    if (status == 0) ++state->position;
+    return status;
 }}
 """
 

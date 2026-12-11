@@ -148,7 +148,35 @@ def transcribe(args, report):
             run_decoder = library.ck_model_run_audio_decoder_last
             run_decoder.argtypes = library.ck_model_run_audio_decoder.argtypes
             run_decoder.restype = ctypes.c_int
-        logits = np.empty((1 if args.last_logits else capacity, vocab_size), np.float32)
+        if args.kv_cache:
+            cache_size = library.ck_model_audio_decoder_cache_bytes
+            cache_size.restype = ctypes.c_size_t
+            cache = np.zeros(cache_size(), np.uint8)
+            cache_ptr = ctypes.c_void_p(cache.ctypes.data)
+            prefill = library.ck_model_audio_decoder_cached_prefill
+            prefill.argtypes = [ctypes.c_void_p, ctypes.c_size_t, I32P, ctypes.c_int,
+                                F32P, ctypes.c_int, F32P, ctypes.c_void_p, ctypes.c_size_t]
+            prefill.restype = ctypes.c_int
+            step = library.ck_model_audio_decoder_cached_step
+            step.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int32, F32P,
+                             ctypes.c_void_p, ctypes.c_size_t]
+            step.restype = ctypes.c_int
+            report["decoder_cache_bytes"] = cache.nbytes
+            report["timing"]["decoder_prefill_seconds"] = 0.0
+            report["timing"]["decoder_append_seconds"] = 0.0
+            if args.check_cache_isolation:
+                probe = np.zeros_like(cache)
+                probe_ptr = ctypes.c_void_p(probe.ctypes.data)
+                probe_logits = np.empty(vocab_size, np.float32)
+                probe_output = probe_logits.ctypes.data_as(F32P)
+                probe_prompt = prompt.copy()
+                probe_prompt[-1] = (int(probe_prompt[-1]) + 1) % vocab_size
+                probe_tokens = probe_prompt.ctypes.data_as(I32P)
+                uncached = library.ck_model_run_audio_decoder_last
+                uncached.argtypes = library.ck_model_run_audio_decoder.argtypes
+                uncached.restype = ctypes.c_int
+                report["cache_logit_probe"] = {"rows": 0, "exact_rows": 0, "max_abs": 0.0}
+        logits = np.empty((1 if args.last_logits or args.kv_cache else capacity, vocab_size), np.float32)
         tokens = np.empty(capacity, np.int32)
         encoder_bytes = library.ck_model_audio_encoder_workspace_bytes(feature_capacity, frame_capacity)
         decoder_bytes = library.ck_model_audio_decoder_workspace_bytes(capacity, frame_capacity)
@@ -162,7 +190,7 @@ def transcribe(args, report):
         report["workspace_bytes"] = scratch.nbytes
         report["request"] = {"prompt_ids": prompt.tolist(), "decoder_capacity": capacity,
                              "language": args.language, "transcript_mode": args.transcript_mode,
-                             "last_logits": args.last_logits}
+                             "last_logits": args.last_logits or args.kv_cache, "kv_cache": args.kv_cache}
         with wave.open(str(args.audio), "rb") as stream:
             report["audio_samples"] = stream.getnframes()
             for start, end, data in wav_chunks(
@@ -197,14 +225,53 @@ def transcribe(args, report):
                 tokens[:len(prompt)] = prompt
                 stage = time.perf_counter()
                 for count in range(len(prompt), capacity):
-                    _check("decoder", run_decoder(
-                        tokens.ctypes.data_as(I32P), count,
-                        encoder.ctypes.data_as(F32P), encoder_frames.value,
-                        logits.ctypes.data_as(F32P), logits.shape[0], scratch_ptr, scratch.nbytes,
-                    ))
-                    last = logits[0 if args.last_logits else count - 1]
+                    if args.kv_cache:
+                        destination = logits.ctypes.data_as(F32P)
+                        decoder_started = time.perf_counter()
+                        if count == len(prompt):
+                            status = prefill(cache_ptr, cache.nbytes,
+                                tokens.ctypes.data_as(I32P), count,
+                                encoder.ctypes.data_as(F32P), encoder_frames.value,
+                                destination, scratch_ptr, scratch.nbytes)
+                            report["timing"]["decoder_prefill_seconds"] += time.perf_counter() - decoder_started
+                            if args.check_cache_isolation:
+                                _check("isolated prefill", prefill(
+                                    probe_ptr, probe.nbytes, probe_tokens, len(probe_prompt),
+                                    encoder.ctypes.data_as(F32P), encoder_frames.value,
+                                    probe_output, scratch_ptr, scratch.nbytes))
+                                if step(probe_ptr, probe.nbytes - 1, eos, probe_output,
+                                        scratch_ptr, scratch.nbytes) == 0:
+                                    raise RuntimeError("decoder accepted undersized cache")
+                                _check("isolated append", step(
+                                    probe_ptr, probe.nbytes, eos, probe_output,
+                                    scratch_ptr, scratch.nbytes))
+                        else:
+                            status = step(cache_ptr, cache.nbytes, int(tokens[count - 1]),
+                                          destination, scratch_ptr, scratch.nbytes)
+                            report["timing"]["decoder_append_seconds"] += time.perf_counter() - decoder_started
+                    else:
+                        status = run_decoder(
+                            tokens.ctypes.data_as(I32P), count,
+                            encoder.ctypes.data_as(F32P), encoder_frames.value,
+                            logits.ctypes.data_as(F32P), logits.shape[0], scratch_ptr, scratch.nbytes,
+                        )
+                    _check("decoder", status)
+                    last = logits[0 if args.last_logits or args.kv_cache else count - 1]
                     if not np.isfinite(last).all():
                         raise RuntimeError("nonfinite generated decoder logits")
+                    if args.check_cache_isolation:
+                        _check("uncached comparison", uncached(
+                            tokens.ctypes.data_as(I32P), count,
+                            encoder.ctypes.data_as(F32P), encoder_frames.value,
+                            probe_output, 1, scratch_ptr, scratch.nbytes))
+                        if not np.isfinite(probe_logits).all():
+                            raise RuntimeError("nonfinite uncached decoder logits")
+                        metrics = report["cache_logit_probe"]
+                        metrics["rows"] += 1
+                        metrics["exact_rows"] += int(np.array_equal(
+                            last.view(np.uint32), probe_logits.view(np.uint32)))
+                        metrics["max_abs"] = max(
+                            metrics["max_abs"], float(np.max(np.abs(last - probe_logits))))
                     tokens[count] = np.argmax(last)
                     if tokens[count] == eos:
                         break
@@ -270,6 +337,8 @@ def transcribe(args, report):
                            "generated_c": runtime / "model_v8.c"}.items()
     }
     report["audio"] = provenance._identity(args.audio)
+    if args.check_cache_isolation:
+        report["cache_isolation_probe"] = "interleaved_distinct_prompt_and_undersize_rejection"
     if args.reference_report:
         reference = json.loads(args.reference_report.read_text(encoding="utf-8"))
         report["reference_parity"] = compare_reference(report, reference, eos)
@@ -285,6 +354,8 @@ def main():
     parser.add_argument("--max-reference-word-edits", type=int)
     parser.add_argument("--word-timestamps", action="store_true")
     parser.add_argument("--last-logits", action="store_true")
+    parser.add_argument("--kv-cache", action="store_true")
+    parser.add_argument("--check-cache-isolation", action="store_true")
     parser.add_argument("--summary-only", action="store_true",
                         help="Omit private transcripts, tokens, paths, and word timestamps")
     parser.add_argument("--alignment-tokenizer-dir", type=Path)
@@ -294,6 +365,8 @@ def main():
     parser.add_argument("--language", default="en")
     parser.add_argument("--transcript-mode", default="verbatim")
     args = parser.parse_args()
+    if args.check_cache_isolation and (not args.kv_cache or not args.baseline_report):
+        parser.error("--check-cache-isolation requires --kv-cache and --baseline-report")
     if args.max_reference_word_edits is not None and (
         not args.reference_report or args.max_reference_word_edits < 0
     ):
