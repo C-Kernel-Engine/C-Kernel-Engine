@@ -1339,6 +1339,7 @@ void gated_deltanet_autoregressive_forward_ref(const float *q,
                                                int state_dim,
                                                float norm_eps)
 {
+    (void)norm_eps;
     const float q_scale = 1.0f / sqrtf((float)state_dim);
     const size_t vec_stride = (size_t)state_dim;
     const size_t state_stride = (size_t)state_dim * (size_t)state_dim;
@@ -1405,6 +1406,7 @@ void gated_deltanet_autoregressive_backward_ref(const float *d_out,
                                                 int state_dim,
                                                 float norm_eps)
 {
+    (void)norm_eps;
     const float q_scale = 1.0f / sqrtf((float)state_dim);
     const size_t vec_stride = (size_t)state_dim;
     const size_t state_stride = (size_t)state_dim * (size_t)state_dim;
@@ -1539,6 +1541,7 @@ void gated_deltanet_autoregressive_forward_avx(const float *q,
                                                int state_dim,
                                                float norm_eps)
 {
+    (void)norm_eps;
     const float q_scale = 1.0f / sqrtf((float)state_dim);
     const size_t vec_stride = (size_t)state_dim;
     const size_t state_stride = (size_t)state_dim * (size_t)state_dim;
@@ -1655,6 +1658,7 @@ void gated_deltanet_autoregressive_forward_avx2(const float *q,
                                                 int state_dim,
                                                 float norm_eps)
 {
+    (void)norm_eps;
     const float q_scale = 1.0f / sqrtf((float)state_dim);
     const size_t vec_stride = (size_t)state_dim;
     const size_t state_stride = (size_t)state_dim * (size_t)state_dim;
@@ -1839,6 +1843,7 @@ void gated_deltanet_autoregressive_forward_avx512(const float *q,
                                                   int state_dim,
                                                   float norm_eps)
 {
+    (void)norm_eps;
     const float q_scale = 1.0f / sqrtf((float)state_dim);
     const size_t vec_stride = (size_t)state_dim;
     const size_t state_stride = (size_t)state_dim * (size_t)state_dim;

@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -16,8 +17,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 333
-EXPECTED_MAP_OWNED_ABI_COUNT = 608
+EXPECTED_GOVERNED_MAP_COUNT = 339
+EXPECTED_MAP_OWNED_ABI_COUNT = 615
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -94,6 +95,18 @@ class V8KernelCallABITests(unittest.TestCase):
             Path(temp, f"{kernel_id}.json").write_text(json.dumps(broken))
             with self.assertRaisesRegex(RuntimeError, "prefill_append_min_prefix"):
                 build_ir_v8.load_kernel_call_abis(Path(temp), legacy_bindings={})
+
+    def test_decision_bf16_prior_cache_requires_bf16_store(self) -> None:
+        kernel_id = "attention_forward_block_bidir_head_major_gqa_bf16cache"
+        registry = build_ir_v8.load_kernel_registry()
+        provider = load_json(MAPS / f"{kernel_id}.json")
+        for semantic in ("k", "v"):
+            self.assertEqual(build_ir_v8._attention_input_port_name(
+                registry, kernel_id, semantic), f"{semantic}_cache")
+        provider["prior_cache_binding"]["store_kernel"] = "kv_cache_store_batch_f16"
+        with patch.object(build_ir_v8, "_kernel_map_by_id", return_value=provider):
+            with self.assertRaisesRegex(RuntimeError, "in-place BF16 cache binding"):
+                build_ir_v8._attention_input_port_name(registry, kernel_id, "k")
 
     def test_muse_prior_cache_ports_and_call_order(self) -> None:
         registry = build_ir_v8.load_kernel_registry()
@@ -249,8 +262,10 @@ class V8KernelCallABITests(unittest.TestCase):
         self.assertIn("routed_softcapped_experts_checked_iq3_xxs_iq4_nl", call_abis)
         self.assertIn("routed_swiglu_experts_checked_q4_k_q5_0", call_abis)
         self.assertIn("routed_swiglu_experts_checked_q4_k_q8_0", call_abis)
+        self.assertIn("routed_relu2_experts_checked_iq4_nl", call_abis)
         self.assertIn("attention_full_token_major_online_bf16_exp_checked", call_abis)
         self.assertIn("relu2_bf16_checked", call_abis)
+        self.assertIn("relu2_rows_checked_f32", call_abis)
         self.assertIn("image_nearest2x_chw_f32", call_abis)
         self.assertIn("image_sigmoid_f32", call_abis)
         self.assertIn("image_concat_hwc_f32", call_abis)

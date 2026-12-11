@@ -1,0 +1,48 @@
+<!-- TITLE: Nemotron 3.5 Transcribe IQ4_NL Decoder Block -->
+<!-- NAV: contributing -->
+
+<h1>Nemotron 3.5 Transcribe IQ4_NL Decoder Block</h1>
+<p>The generated block follows the ordering of the
+<a href="https://github.com/ggml-org/llama.cpp/blob/bd4f514db14d87fded667787a7a963bfbaa98e89/src/models/nemotron-h.cpp">NeMo-Speech.cpp-pinned llama.cpp graph</a>.
+It applies RMSNorm, FP32 router projection, normalized sigmoid top-6
+routing, packed IQ4_NL ReLU-squared experts, and the packed Q8_0 shared
+expert. Correction bias affects selection, not the mixing weights.
+The routed and shared outputs are summed before adding the residual.</p>
+
+<h2>Released-weight replay</h2>
+<p>The test imports all 128 routed experts and both shared matrices
+for <code>blk.1</code> of the
+<a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF/tree/cbd72f20b96fab06e8106dba70408210fd789794">pinned NVIDIA checkpoint</a>.
+All six expert IDs matched the independent arithmetic reference on the
+retained input. Maximum differences were 9.54e-7 for router logits,
+8.94e-8 for route weights, 1.19e-6 for routed output, and 1.43e-6 for
+the final residual. This reference uses explicit FP64 dots and FP32
+rounding boundaries; it is not a llama.cpp runtime replay.</p>
+<p>For the optional fixture, retain the GGUF directory as
+<code>IQ4_NL.header</code> and fetch the inclusive byte range
+<code>1458470368-2199466463</code> as <code>iq4-block1.bin</code>.
+The test validates its digest and rejects a shifted range start.
+Portable one- and two-row tests need no model files.</p>
+<pre><code>CK_NEMOTRON35_IQ4_BLOCK=/path/to/assets \
+  python -m pytest -q -s tests/test_v8_nemotron_iq4_moe_block.py</code></pre>
+
+<h2>Opt-in Q8_0 activation packing</h2>
+<p>The pinned GGML CPU graph selects Q8_0 activations for the IQ4_NL and
+Q8_0 projections. The checked graph now has an explicit variant that
+packs before both routed and shared projections. The baseline keeps
+its FP32 activations. The planner allocates the extra workspace and
+the packed checkpoint matrices are unchanged.</p>
+<p>On the same released block and synthetic input (NumPy
+<code>default_rng(503)</code>, standard deviation 0.1), the Q8_0 variant
+reduced maximum residual error against the pinned GGML block replay
+from 0.00573429 to 0.0000689588, and RMSE from 0.000985343 to
+0.0000195666. This is not bitwise agreement. Separately, the generated
+variant agreed with the staged arithmetic check to a maximum residual
+error of 2.38e-7. The portable test checks that the two variants differ
+and that the Q8_0 variant follows its own contract.</p>
+
+<h2>Remaining gates</h2>
+<p>This is a one-layer generated replay using the checked prefill providers,
+not the production decode path. Mamba and attention continuation, the
+full decoder, the audio encoder and prefix, and scored transcription
+remain separate gates.</p>

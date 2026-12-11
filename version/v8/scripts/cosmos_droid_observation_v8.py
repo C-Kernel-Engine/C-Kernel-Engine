@@ -101,3 +101,28 @@ def read_camera_files(paths, instruction, joints, gripper, tokenizer):
     result = prepare(images, instruction, joints, gripper, tokenizer)
     request = json.dumps([hashes, instruction, result.state.tolist()], separators=(",", ":"), allow_nan=False)
     return replace(result, sha256=hashlib.sha256(request.encode()).hexdigest())
+
+
+def bind_text_geometry(view, namespace, token_ids, positions):
+    """Bind a live text span and exclude unused prefix capacity from denoising."""
+    token_buffer = view(namespace + "und.token_ids", np.int32)
+    capacity = token_buffer.size
+    live = len(token_ids)
+    if not 1 <= live <= capacity:
+        raise ValueError("instruction token count exceeds the loaded prefix capacity")
+    joint_end = capacity + len(positions)
+    view(namespace + "positions", positions.dtype)[:] = positions
+    # Joint attention reads the live text prefix and the whole denoiser span.
+    # The range between them is reserved space in the fixed-capacity KV buffer.
+    ranges = [0, joint_end, joint_end, joint_end] if live == capacity else [0, live, capacity, joint_end]
+    view(namespace + "ranges", np.int32)[:] = ranges
+    token_buffer[:] = token_ids[-1]
+    token_buffer[:live] = token_ids
+    rows = np.arange(capacity, dtype=np.int32)
+    view(namespace + "und.positions", np.int32)[:] = rows[:, None]
+    # There is a valid causal row even for padding, but its K/V is unreachable
+    # from valid text queries and from either denoiser branch.
+    prefix_end = rows + 1
+    ranges = view(namespace + "und.ranges", np.int32)
+    ranges[:, 0] = 0
+    ranges[:, 1:] = prefix_end[:, None]

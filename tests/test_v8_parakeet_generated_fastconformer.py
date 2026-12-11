@@ -46,9 +46,9 @@ def _operation(layer: int) -> dict:
     return {
         "op": "audio_fastconformer_block",
         "layer": layer,
-        "function": f"resolved_block_{layer}",
+        "function": "resolved_block",
         "args": [
-            {"name": f"arg_{index}", "source": source, "expr": f"expr_{index}"}
+            {"name": f"arg_{index}", "source": source, "expr": f"layer_{layer}_arg_{index}"}
             for index, source in enumerate(sources)
         ],
     }
@@ -142,8 +142,8 @@ class GeneratedParakeetFastConformerTests(unittest.TestCase):
             },
         )
         self.assertIn("CK_EXPORT int ck_model_run_audio_fastconformer_block", generated)
-        self.assertIn("case 0: return resolved_block_0(input, relative_positions", generated)
-        self.assertIn("case 1: return resolved_block_1(input, relative_positions", generated)
+        self.assertIn("case 0: return resolved_block(input, relative_positions, layer_0_arg_2", generated)
+        self.assertIn("case 1: return resolved_block(input, relative_positions, layer_1_arg_2", generated)
         self.assertIn("frames > 93", generated)
 
     def test_entrypoint_rejects_noncontiguous_layers(self) -> None:
@@ -216,7 +216,7 @@ class GeneratedParakeetFastConformerTests(unittest.TestCase):
         )
 
     def test_native_encoder_rejects_incomplete_resolved_schedule(self) -> None:
-        with self.assertRaisesRegex(RuntimeError, "resolved sequence"):
+        with self.assertRaisesRegex(RuntimeError, "operation sequence .* declared architecture"):
             codegen._emit_audio_encoder_entrypoint(
                 [
                     {"op": "audio_fastconformer_subsampling"},

@@ -71,7 +71,7 @@ def resolve_entry_segments(entry: dict, ops: list) -> list:
     return segments
 
 
-def emit_checked_calls(call_ir: dict, root: Path) -> str:
+def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = False) -> str:
     """Return C for call-ready IR with explicit caller-owned entry buffers.
 
     The input is the generic call-ready operation representation emitted by
@@ -101,7 +101,7 @@ def emit_checked_calls(call_ir: dict, root: Path) -> str:
         name = _ident(param.get("name"), "entry parameter")
         c_type = param.get("c_type")
         if not isinstance(c_type, str) or not re.fullmatch(
-            r"(?:const )?(?:void|float|int32_t|size_t|uint8_t|int)\s*\**", c_type
+            r"(?:const )?(?:void|float|int32_t|size_t|uint8_t|uint16_t|int)\s*\**", c_type
         ):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
@@ -190,7 +190,7 @@ def emit_checked_calls(call_ir: dict, root: Path) -> str:
     for op in ops:
         if not isinstance(op, dict) or op.get("errors"):
             raise CheckedCallCodegenError("call IR has unresolved provider errors")
-        if op.get("returns_status") is not True:
+        if type(op.get("returns_status")) is not bool or (not provider_replay and not op["returns_status"]):
             raise CheckedCallCodegenError("bounded graph requires checked provider status")
         kernel_id = (op.get("call_abi") or {}).get("kernel_id")
         kernel = _kernel_map(root, kernel_id)
@@ -203,8 +203,9 @@ def emit_checked_calls(call_ir: dict, root: Path) -> str:
         if kernel.get("impl", {}).get("function") != op.get("function"):
             raise CheckedCallCodegenError(f"resolved function differs from {kernel_id} map")
         declaration = kernel.get("impl", {}).get("c_declaration", "")
-        if not declaration.startswith("int "):
-            raise CheckedCallCodegenError(f"{kernel_id} does not return checked status")
+        expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
+        if not declaration.startswith(expected_type):
+            raise CheckedCallCodegenError(f"{kernel_id} declaration disagrees with its status contract")
         if declaration not in declarations_seen:
             lines.append(declaration)
             declarations_seen.add(declaration)
@@ -226,7 +227,8 @@ def emit_checked_calls(call_ir: dict, root: Path) -> str:
         if lengths and any(op.get("produces_runtime_lengths") or op.get("consumes_runtime_lengths")
                            for op in ops[first:end]):
             lines.append("    CKRuntimeExtents runtime_extents = {0};")
-        lines.append("    int status = 0;")
+        if any(op.get("returns_status") for op in ops[first:end]):
+            lines.append("    int status = 0;")
         lines.extend(arena_check)
         segment_produced = {
             name for op in ops[first:end]
@@ -249,23 +251,39 @@ def emit_checked_calls(call_ir: dict, root: Path) -> str:
                 if name not in produced:
                     raise CheckedCallCodegenError(f"call {index} consumes unproduced length {name}")
             arg_exprs = []
+            dimension_bindings = {}
             for arg in args:
                 expr = arg.get("expr")
                 if not isinstance(expr, str) or not expr.strip():
                     raise CheckedCallCodegenError(f"call {index} has unresolved argument")
-                if arg.get("source", "").startswith("entry:"):
+                source = arg["source"]
+                if provider_replay and source.startswith("const:"):
+                    literal = source.removeprefix("const:")
+                    if not re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or expr != literal:
+                        raise CheckedCallCodegenError(f"call {index} changes constant {source}")
+                    arg_exprs.append(literal)
+                    continue
+                if provider_replay and source.startswith("dim:"):
+                    if dimension_bindings.setdefault(source, expr) != expr:
+                        raise CheckedCallCodegenError(f"call {index} has inconsistent bindings for {source}")
+                if provider_replay or source.startswith("entry:"):
                     from native_entry_binding_v8 import resolve_entry_argument
                     canonical = next(p for p in kernel["call_abi"]["params"]
                                      if p["name"] == arg["name"])
                     try:
-                        bound = resolve_entry_argument(entry, kernel, canonical)
+                        bound = resolve_entry_argument(
+                            entry, kernel, canonical, borrowed_name=expr if provider_replay else None)
                     except ValueError as error:
                         raise CheckedCallCodegenError(str(error)) from error
                     if expr != bound:
                         raise CheckedCallCodegenError("entry argument expression changed after lowering")
                 arg_exprs.append(expr)
-            lines.append(f"    status = {op['function']}({', '.join(arg_exprs)});")
-            lines.append("    if (status != 0) return status;")
+            statement = f"{op['function']}({', '.join(arg_exprs)});"
+            if op.get("returns_status"):
+                lines.append(f"    status = {statement}")
+                lines.append("    if (status != 0) return status;")
+            else:
+                lines.append(f"    {statement}")
             for name, result in op.get("produces_runtime_lengths", {}).items():
                 if name not in lengths or name in produced:
                     raise CheckedCallCodegenError(f"invalid runtime length producer {name}")

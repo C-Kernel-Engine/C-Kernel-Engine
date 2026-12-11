@@ -265,6 +265,12 @@ int audio_whisper_mel_filters_slaney_f32(
     int n_mels,
     float *mel_filters);
 
+int audio_mel_filters_slaney_round_triangle_f32(
+    int sample_rate,
+    int n_fft,
+    int n_mels,
+    float *mel_filters);
+
 int audio_stft_power_precomputed_f32(
     const float *samples,
     int n_samples,

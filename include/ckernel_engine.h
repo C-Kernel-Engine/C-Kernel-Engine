@@ -2412,6 +2412,12 @@ typedef enum {
     CK_ATTENTION_STATUS_INSUFFICIENT_WORKSPACE = -3,
 } ck_attention_status_t;
 
+int ck_decision_slot_lm_bf16_f32(const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int count, int capacity, float *logits, float *probabilities);
+
+int ck_attention_decision_block(
+    const float *q, const uint16_t *k, const uint16_t *v, float *output,
+    int heads, int kv_heads, int rows, int past, int capacity, int dim, int stride);
+
 // v8.5 explicit numerical-contract entry point. Unlike the legacy wrapper,
 // this function never infers reduction semantics from strict/debug state.
 ck_attention_status_t attention_forward_decode_head_major_gqa_flash_f16cache_contract(
@@ -2916,6 +2922,9 @@ void recurrent_dt_gate_forward(const float *alpha,
 
 // Bit-exact PyTorch FP32 softplus contract for Qwen4-Exp recurrent gates.
 // The validated AVX-512 provider follows PyTorch's vector exp/log1p path.
+int recurrent_dt_gate_decision_f32(const float *alpha, const float *dt_bias,
+                                    const float *a, float *gate, int rows,
+                                    int num_heads, int state_dim);
 void recurrent_dt_gate_forward_pytorch_fp32(const float *alpha,
                                              const float *dt_bias,
                                              const float *a,

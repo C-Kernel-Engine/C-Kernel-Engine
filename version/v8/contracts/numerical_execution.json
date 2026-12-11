@@ -3,6 +3,44 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "decision_slot_lm_bf16_weight_fp32_fma_softmax": {
+      "operator_family": "decision_slot_readout",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "bf16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "bf16",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "widen_bf16_exactly_then_ascending_k_fp32_fma_then_fp32_stable_selected_softmax"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "softmax_probability_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "selected_slot_order"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Project the final FP32 block feature onto the requested BF16 rows and normalize only the selected logits in FP32."
+    },
     "audio_spectrum_cartesian_fp32": {
       "operator_family": "audio_spectral_head_mag_phase",
       "status": "observed",
@@ -1721,6 +1759,28 @@
       "position_transform": null,
       "description": "Splits channel-major log magnitude and raw phase into separate frame-bin-contiguous tensors, applying expf to magnitude channels and sinf to phase channels. Full validation preserves both outputs on failure."
     },
+    "routed_relu2_iq4_nl_fp64_dot_fp32_route_ordered": {
+      "operator_family": "routed_relu2_experts_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "iq4_nl", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "iq4_nl_split_half_dot_then_fp32_relu_squared_then_dot_then_fp32_route_order"},
+      "rounding": {"mode": "rne", "points": ["reduction_finalize", "activation_intermediate_store", "reduction_update", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Two ascending FP64 dots over packed IQ4_NL and FP32 operands, stored in FP32 at projection boundaries; ReLU squared and weighted routing sum are FP32 in route order."
+    },
+    "routed_relu2_iq4_nl_q8_0_fp32_route_ordered": {
+      "operator_family": "routed_relu2_experts_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "iq4_nl", "output": "fp32"},
+      "compute": {"input": "int8", "weight": "int8", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "rne_q8_0_pack_then_iq4_nl_lookup_then_signed_int32_per_block_dot_then_ascending_fp32_block_sum_then_relu_squared_then_repeat_pack_and_dot_then_fp32_route_order"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "reduction_update", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Explicit Q8_0 packing with FP16 block scales before both IQ4_NL projections. Block integer sums are scaled and added in FP32; no cross-backend bitwise promise."
+    },
     "audio_stft_mag_phase_direct_f64_accum_fp32": {
       "operator_family": "audio_stft_mag_phase_checked",
       "status": "validated",
@@ -2028,6 +2088,17 @@
       "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Constructs Whisper's Slaney-normalized triangular Mel filter bank from explicit sample-rate, FFT-width, and Mel-count dimensions."
+    },
+    "audio_mel_filters_slaney_round_triangle_fp32": {
+      "operator_family": "audio_mel_filters",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp64", "weight": "none", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "slaney_frequency_edges_then_ascending_mel_frequency_triangular_filter_then_fp32_round_then_normalize_then_fp32_store"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Constructs a Slaney-normalized Mel filter bank with the triangle rounded to FP32 before normalization, including the signed zero of the first filter bin."
     },
     "audio_whisper_log_mel_from_power_fp32": {
       "operator_family": "audio_log_mel",
@@ -2889,6 +2960,46 @@
         "output_traversal": "merged_tile_order"
       },
       "description": "Align-corners tiled 2D position interpolation with FP32 rational coordinates and contracted float32 evaluation order."
+    },
+    "recurrent_dt_gate_libm_fp32_output": {
+      "operator_family": "recurrent_dt_gate",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "fp32_alpha_plus_bias_then_libm_expf_and_log1pf_then_fp32_a_multiply"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "vector_exponential",
+          "logarithm",
+          "weighted_product",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Portable FP32 recurrent decay gate. Evaluate scalar softplus with expf and log1pf and multiply by the stored decay weight."
     },
     "recurrent_dt_gate_pytorch_sleef_fp32_output": {
       "operator_family": "recurrent_dt_gate",

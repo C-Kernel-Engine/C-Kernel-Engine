@@ -1,4 +1,7 @@
 {
+  "tests/test_v8_cohere_asr_v2_frontend.py::test_generated_rounded_slaney_filter_bank": [
+    "audio_mel_filters_slaney_round_triangle_f32.json"
+  ],
   "tests/test_v8_cosmos_camera_policy_step.py::test_camera_conditions_the_native_joint_policy_step": [
     "add_bf16_checked.json",
     "attention_ranges_checked_bf16_math.json",
@@ -20,6 +23,12 @@
     "video_spatial_attention_bf16_checked.json",
     "video_spatial_conv2d_bf16_checked.json",
     "video_temporal_stride_bf16_checked.json"
+  ],
+  "tests/test_v8_decision_provider_replay.py::test_generated_decision_providers": [
+    "attention_forward_block_bidir_head_major_gqa_bf16cache.json",
+    "decision_slot_lm_bf16_f32.json",
+    "gated_deltanet_prefill_forward.json",
+    "recurrent_dt_gate_decision_f32.json"
   ],
   "tests/test_v8_inkling2_q3_selected_expert.py::test_generated_expert_applies_both_checkpoint_scales": [
     "linear_rows_iq2_xs_q8_k_checked_f32.json",
@@ -62,6 +71,26 @@
   "tests/test_v8_nemotron35_raw_mel.py::test_generated_raw_mel_left_window": [
     "audio_raw_log_mel_left_checked_f32.json"
   ],
+  "tests/test_v8_nemotron_iq4_moe_block.py::test_generated_nemotron_iq4_moe_block[2]": [
+    "add_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
+    "relu2_rows_checked_f32.json",
+    "rmsnorm_rows_checked_f32.json",
+    "routed_relu2_experts_checked_iq4_nl.json",
+    "sigmoid_topk_router_weight_bias_checked_f32.json"
+  ],
+  "tests/test_v8_nemotron_iq4_moe_block.py::test_generated_nemotron_iq4_moe_q8_activations": [
+    "add_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
+    "linear_rows_q8_0_checked_q8_activation.json",
+    "relu2_rows_checked_f32.json",
+    "rmsnorm_rows_checked_f32.json",
+    "routed_relu2_experts_checked_iq4_nl.json",
+    "routed_relu2_experts_checked_iq4_nl_q8_activation.json",
+    "sigmoid_topk_router_weight_bias_checked_f32.json"
+  ],
   "tests/test_v8_reki_action_stack.py::test_generated_expert_stack[1-0]": [
     "adaptive_rmsnorm_rows_bf16_checked.json",
     "add_bf16_checked.json",
@@ -71,6 +100,12 @@
     "rmsnorm_rows_centered_single_round_bf16_checked.json",
     "rope_split_tables_bf16_checked.json",
     "swiglu_bf16_checked.json"
+  ],
+  "tests/test_v8_routed_relu2_iq4_nl.py::test_generated_iq4_relu2_matches_reference_and_rejects_bad_route[decode-1]": [
+    "routed_relu2_experts_checked_iq4_nl.json"
+  ],
+  "tests/test_v8_routed_relu2_iq4_nl.py::test_generated_iq4_relu2_matches_reference_and_rejects_bad_route[prefill-2]": [
+    "routed_relu2_experts_checked_iq4_nl.json"
   ],
   "tests/test_v8_smolvla_action_ingress.py::test_generated_smolvla_action_ingress": [
     "feature_concat_broadcast_rows_f32.json",

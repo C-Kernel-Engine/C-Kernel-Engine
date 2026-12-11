@@ -17,6 +17,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "checked_float_buffer.h"
 
 #if defined(__AVX512F__) || defined(__AVX2__) || defined(__AVX__)
 #include <immintrin.h>
@@ -141,6 +142,20 @@ void relu2_forward(const float *input, float *output, size_t n)
         const float x = input[i];
         output[i] = (x > 0.0f) ? x * x : 0.0f;
     }
+}
+
+int relu2_rows_checked_f32(const float *input, size_t input_elements, float *output,
+                           size_t output_elements, size_t rows, size_t width)
+{
+    size_t span;
+    if (!ck_checked_span(rows, width, width, &span) ||
+        input_elements < span || output_elements < span ||
+        !ck_checked_region(input, span) || !ck_checked_region(output, span) ||
+        ck_checked_overlap(input, span, output, span)) return -1;
+    for (size_t i = 0; i < span; ++i)
+        if (!isfinite(input[i]) || input[i] > 0x1.fffffep63f) return -1;
+    relu2_forward(input, output, span);
+    return 0;
 }
 
 /* ReLU2 backward: dx = dy * 2*x when x > 0, else 0 */
