@@ -102,12 +102,16 @@ def released_camera_weights(root, torch, schema):
     return weights
 
 
-def test_released_cosmos_camera_canvas(tmp_path):
+@pytest.mark.parametrize(("fixture_env", "frame_digest"), [
+    ("CK_COSMOS_DROID_CANVAS", "928a21ed92a0b01d98ca93d668b609ff296443ba6b6d57a76f1af3f0c8aecf7e"),
+    ("CK_COSMOS_DROID_THREE_VIEW", "b0a06df0dfd07525114e80cbbb3dc2e7b2dc4b459ef22ef3194f3cab46c787ea"),
+])
+def test_released_cosmos_camera_canvas(tmp_path, fixture_env, frame_digest):
     """Compare the recorded 544×736 canvas through the released VAE on CPU."""
     from time import perf_counter
 
     release = os.environ.get("CK_COSMOS_DROID_RELEASE")
-    frame = os.environ.get("CK_COSMOS_DROID_CANVAS")
+    frame = os.environ.get(fixture_env)
     if not release or not frame:
         pytest.skip("set the released Cosmos checkout and pinned 544×736 camera canvas")
     torch = pytest.importorskip("torch")
@@ -116,8 +120,7 @@ def test_released_cosmos_camera_canvas(tmp_path):
     from torch.nn import functional as F
 
     frame = Path(frame)
-    assert hashlib.sha256(frame.read_bytes()).hexdigest() == (
-        "928a21ed92a0b01d98ca93d668b609ff296443ba6b6d57a76f1af3f0c8aecf7e")
+    assert hashlib.sha256(frame.read_bytes()).hexdigest() == frame_digest
     camera = np.load(frame, allow_pickle=False)
     assert camera.dtype == np.uint8 and camera.shape == (3, 544, 736)
     pixels = (torch.from_numpy(camera)[:, None].float() / 127.5 - 1).bfloat16()
@@ -134,24 +137,44 @@ def test_released_cosmos_camera_canvas(tmp_path):
     assert run(arena, len(arena)) == 0
     native_time = perf_counter() - start
 
+    def unpack(name, leading=None):
+        stored = view(name, np.uint16)
+        if leading is not None:
+            stored = stored[:leading]
+        return torch.from_numpy(stored.copy()).view(torch.bfloat16)
+
+    mean = weights["camera.latents_mean"][:, None, None, None]
+    inv_std = weights["camera.latents_inv_std"][:, None, None, None]
+    projection, bias = weights["proj_in.weight"], weights["proj_in.bias"]
+
+    def pack(moments):
+        normalized = (moments - mean) * inv_std
+        c, t, h, w = normalized.shape
+        return normalized.reshape(c, t, h // 2, 2, w // 2, 2).permute(1, 2, 4, 3, 5, 0).reshape(-1, 4 * c)
+
     encoder = AutoencoderKLWan.from_pretrained(root / "vae", torch_dtype=torch.bfloat16).eval()
     with torch.inference_mode():
         start = perf_counter()
         reference = encoder.encode(pixels[None]).latent_dist.mode()[0]
-        mean = weights["camera.latents_mean"][:, None, None, None]
-        inv_std = weights["camera.latents_inv_std"][:, None, None, None]
-        normalized = (reference - mean) * inv_std
-        c, t, h, w = normalized.shape
-        packed = normalized.reshape(c, t, h // 2, 2, w // 2, 2).permute(1, 2, 4, 3, 5, 0).reshape(-1, 4 * c)
-        projected = F.linear(packed, weights["proj_in.weight"], weights["proj_in.bias"])
+        projected = F.linear(pack(reference), projection, bias)
         oracle_time = perf_counter() - start
-    native_mean = torch.from_numpy(view("camera_moments", np.uint16)[:48].copy()).view(torch.bfloat16)
-    native_prefix = torch.from_numpy(view("vision_prefix", np.uint16).copy()).view(torch.bfloat16)
+    native_mean = unpack("camera_moments", mean.numel())
+    native_patches = unpack("camera_patches")
+    native_prefix = unpack("vision_prefix")
     assert native_prefix.shape == (391, 2048)
+    # Feed both suffix operations the native producer's exact operands.
+    # This distinguishes VAE moment drift from packing and projection.
+    np.testing.assert_array_equal(
+        native_patches.view(torch.uint16).numpy(), pack(native_mean).view(torch.uint16).numpy(),
+    )
+    exact_projection = F.linear(native_patches.double(), projection.double(), bias.double()).float().bfloat16()
+    np.testing.assert_array_equal(native_prefix.view(torch.uint16).numpy(), exact_projection.view(torch.uint16).numpy())
+    same_input = F.linear(native_patches, projection, bias)
     print({
         "native_seconds": native_time, "pytorch_seconds": oracle_time, "arena_bytes": len(arena),
         "mean_max_abs": (native_mean.float() - reference.float()).abs().max().item(),
         "prefix_max_abs": (native_prefix.float() - projected.float()).abs().max().item(),
+        "same_input_projection_max_abs": (native_prefix.float() - same_input.float()).abs().max().item(),
     }, flush=True)
     torch.testing.assert_close(native_mean, reference, atol=0.02, rtol=0.02)
     torch.testing.assert_close(native_prefix, projected, atol=0.03, rtol=0.025)
