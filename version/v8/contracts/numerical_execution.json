@@ -2078,6 +2078,17 @@
       "position_transform": null,
       "description": "Constructs Whisper's Slaney-normalized triangular Mel filter bank from explicit sample-rate, FFT-width, and Mel-count dimensions."
     },
+    "audio_mel_filters_slaney_round_triangle_fp32": {
+      "operator_family": "audio_mel_filters",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp64", "weight": "none", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "slaney_frequency_edges_then_ascending_mel_frequency_triangular_filter_then_fp32_round_then_normalize_then_fp32_store"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "weighted_product", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Constructs a Slaney-normalized Mel filter bank with the triangle rounded to FP32 before normalization, including the signed zero of the first filter bin."
+    },
     "audio_whisper_log_mel_from_power_fp32": {
       "operator_family": "audio_log_mel",
       "status": "validated",

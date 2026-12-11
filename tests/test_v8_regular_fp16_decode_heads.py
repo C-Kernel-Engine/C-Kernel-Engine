@@ -31,8 +31,18 @@ class RegularFP16DecodeHeadsTests(unittest.TestCase):
             "kernels/attention_flash_true.c", "kernels/softmax_kernels.c",
             "kernels/gemm_kernels_bf16.c", "ckernel_strict.c", "ck_threadpool.c",
         ]
+        exports = binary.with_suffix(".map")
+        exports.write_text(
+            "{ global: attention_forward_decode_head_major_gqa_f16cache_regular_noscale; "
+            "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace; "
+            "ck_set_num_threads; ck_threadpool_global; ck_threadpool_profile_reset; "
+            "ck_threadpool_profile_snapshot; ck_threadpool_n_threads; local: *; };\n",
+            encoding="ascii",
+        )
         subprocess.run([
             "gcc", "-O2", "-std=gnu11", "-shared", "-fPIC",
+            "-ffunction-sections", "-fdata-sections",
+            f"-Wl,--gc-sections,--no-undefined,--version-script={exports}",
             "-I", str(ROOT / "include"), *(str(ROOT / "src" / path) for path in sources),
             "-lm", "-lpthread", "-o", str(binary),
         ], check=True)

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 737,
+      "total": 738,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -71,7 +71,7 @@
         "audio_log_mel": 4,
         "audio_lstm": 3,
         "audio_masked_group_norm": 1,
-        "audio_mel_filters": 1,
+        "audio_mel_filters": 2,
         "audio_noise_counter_gaussian": 1,
         "audio_pad_or_truncate": 1,
         "audio_pcm_decode": 1,
@@ -36480,6 +36480,117 @@
       },
       "name": "audio_masked_group_norm_channel_major_f32",
       "_source_file": "audio_masked_group_norm_channel_major_f32.json"
+    },
+    {
+      "id": "audio_mel_filters_slaney_round_triangle_f32",
+      "op": "audio_mel_filters",
+      "operation_interface": "audio.mel_filters.fp32.v1",
+      "variant": "slaney_fp32_triangle_before_normalization",
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "mel_filters",
+          "dtype": "fp32",
+          "shape": [
+            "N_mels",
+            "N_bins"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "sample_rate",
+        "n_fft",
+        "n_mels"
+      ],
+      "impl": {
+        "function": "audio_mel_filters_slaney_round_triangle_f32",
+        "c_declaration": "int audio_mel_filters_slaney_round_triangle_f32(int sample_rate, int n_fft, int n_mels, float *mel_filters);",
+        "sources": [
+          "src/kernels/audio_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_mel_filters_slaney_round_triangle_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_mel_filters_slaney_round_triangle_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "sample_rate",
+            "source": "dim:sample_rate"
+          },
+          {
+            "name": "n_fft",
+            "source": "dim:n_fft"
+          },
+          {
+            "name": "n_mels",
+            "source": "dim:n_mels"
+          },
+          {
+            "name": "mel_filters",
+            "source": "output:mel_filters",
+            "cast": "float*",
+            "ports": [
+              "output:mel_filters"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_cohere_asr_v2_frontend.py"
+        ]
+      },
+      "name": "audio_mel_filters_slaney_round_triangle_f32",
+      "_source_file": "audio_mel_filters_slaney_round_triangle_f32.json"
     },
     {
       "id": "audio_noise_counter_gaussian_f32",
