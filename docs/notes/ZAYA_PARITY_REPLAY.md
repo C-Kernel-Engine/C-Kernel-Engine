@@ -30,7 +30,8 @@ when evaluating an alternate provider.
 
 The report records the oracle and generated-library hashes, raw argmax
 IDs, the oracle's top-two margin, the number of logits outside the bound,
-maximum absolute error, and RMSE. The current per-logit gate uses absolute
+maximum absolute error, exact logit counts, BF16 ULP distance, and RMSE.
+The current per-logit gate uses absolute
 tolerance 0.02 and relative tolerance 0.02. Capture hashes bind the
 evidence to the files used. The native trace reports which tensors
 could be paired, which were missing from an older reference, the first
@@ -246,7 +247,8 @@ mapped profile met the 0.02 absolute and 0.02 relative logit gate
 on prefill and the first teacher-forced cached call. All 40 residual
 checkpoints and 40 expert ID tensors matched exactly at each step.
 The greedy IDs were 142253 and 1390. There were zero out-of-bound
-logits at either step. The RMSE was 0.00169105 on prefill and
+logits at either step. Three prefill logits and two cached logits differed,
+each by one BF16 ULP. The RMSE was 0.00169105 on prefill and
 0.00050319 on the cached call. At prefill, 35 of 40 router state
 tensors and 32 of 40 router logit tensors matched bitwise. All 200
 captured layer fields matched bitwise on the first cached call.
