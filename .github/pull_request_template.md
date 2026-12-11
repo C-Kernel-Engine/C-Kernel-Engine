@@ -17,6 +17,19 @@ Validate locally before opening or editing the PR:
 
 <!-- Record measurements, numerical deltas, artifact paths, and the comparison baseline. -->
 
+<!-- For model bring-up, including a new precision or execution path for an existing model:
+1. What did the existing architecture cover? Identify the closest existing circuit and the kernels
+   or providers reused. Describe the delta: a declaration, new kernel math, or new stitching.
+   If the DSL changed, link a case it must accept and one it must reject.
+2. What actually ran through generated C? Name the checkpoint or fixture, dtype, execution phase,
+   and deepest verified boundary (operation, stitched block, or full request). Link the replay
+   or X-ray evidence and identify its reference. State any boundary still untested.
+3. Which precisions did you verify? For a quantized path, report CKE parity against a reference
+   using the same packed weights and quantization rules. Report quality drift from the reference
+   dtype separately. For a performance claim, give the workload, host, thread count and baseline.
+   If only one precision was tested, say which one.
+-->
+
 ## Validation
 
 <!-- Exact commands and results. Do not describe unavailable hardware as passing. -->
