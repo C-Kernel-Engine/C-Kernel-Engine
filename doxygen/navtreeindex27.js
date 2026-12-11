@@ -1,5 +1,6 @@
 var NAVTREEINDEX27 =
 {
+"structNUMANode.html#abe328366c0632dadc801508c6bbc44df":[1,0,106,1],
 "structNUMANode.html#ad207fd0ff088689dc91e40729dc9c60a":[1,0,106,2],
 "structNUMATopology.html":[1,0,107],
 "structNUMATopology.html#a2a61e03ff57dd6feb35b92d1e03c0cdd":[1,0,107,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX27 =
 "structck__checked__frame__codec__prefix.html#a0997294a8100424e872a676170318e90":[1,0,23,1],
 "structck__checked__frame__codec__prefix.html#a94190282f2076b0371edc6f55c2d82f8":[1,0,23,0],
 "structck__checked__frame__codec__prefix__control.html":[1,0,24],
-"structck__checked__frame__codec__prefix__control.html#a06a6e505c6399ea28a6f9e5b0430fc94":[1,0,24,0],
-"structck__checked__frame__codec__prefix__control.html#a9d541aa5bbe050b49e7241c776956a1d":[1,0,24,1]
+"structck__checked__frame__codec__prefix__control.html#a06a6e505c6399ea28a6f9e5b0430fc94":[1,0,24,0]
 };

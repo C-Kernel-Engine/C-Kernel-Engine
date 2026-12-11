@@ -1,0 +1,32 @@
+<!-- TITLE: Nemotron 3.5 Transcribe Generated Raw Mel -->
+<!-- NAV: contributing -->
+
+<h1>Nemotron 3.5 Transcribe Generated Raw Mel</h1>
+<p>The first audio stage accepts decoded mono FP32 PCM. The generated graph
+calls a checked DSP provider with a caller-owned workspace and the stored
+filterbank. It zero-pads the signal before pre-emphasis, uses a left-aligned
+periodic Hann window in a centered, zero-padded STFT, and emits only
+<code>floor(valid_samples / hop) + 1</code> raw mel rows. The ASR and diarization
+branches do not normalize those rows the same way; this frontend leaves
+them unnormalized.</p>
+<p>The portable regression compares the compiled graph with a NumPy FFT and
+an explicit filterbank. It fails on the wrong window alignment and verifies
+that rejected nonfinite PCM cannot replace a previously computed output.</p>
+<h2>Public WAV diagnostic</h2>
+<p>The pinned <a href="https://github.com/NVIDIA/NeMo-Speech.cpp/tree/abb0523d8c9cd47737ebf0f6cbe389e5537ff0f8">NeMo-Speech.cpp CPU implementation</a>
+produced 744 raw frames of width 128 from the 7.435-second LibriSpeech
+fixture <code>2086-149220-0033.wav</code> and then a 93-by-2688 audio prefix
+using NVIDIA's released encoder. Generated CKE raw mel, using the same
+decoded audio and checkpoint filterbank, differed by RMSE 4.63e-5 and
+maximum absolute error 0.002997. These are exploratory measurements, not
+a tolerance-based encoder parity verdict. The generated CKE graph does
+not emit a PEE audio prefix yet.</p>
+<p>The optional replay requires the checksum-pinned encoder and raw
+NeMo-Speech.cpp capture. The portable nightly and generated-consumer
+tests require neither.</p>
+<pre><code>CK_NEMOTRON35_PEE_RAW_MEL=/path/to/pinned-capture \
+  python -m pytest -q -s tests/test_v8_nemotron35_raw_mel.py</code></pre>
+<p>The capture directory contains <code>encoder.gguf</code> and
+<code>pee-oracle-public-wav/raw-mel.f32</code>. WAV ingestion, ASR branch
+normalization, both PEE transformers, fusion, and decoder acceptance
+remain separate work.</p>

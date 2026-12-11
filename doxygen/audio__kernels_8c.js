@@ -30,6 +30,7 @@ var audio__kernels_8c =
     [ "audio_pcm_s16_to_mono_f32", "audio__kernels_8c.html#a96aaf9c1b604b056eaca65a7c329a239", null ],
     [ "audio_preemphasis_f32", "audio__kernels_8c.html#a5f3986fca12d8ed653beccd58598c04b", null ],
     [ "audio_preemphasis_pytorch_f32", "audio__kernels_8c.html#a30f1a1b52446f7dfece552e1cd6b2523", null ],
+    [ "audio_raw_log_mel_left_checked_f32", "audio__kernels_8c.html#a03dba5b0915a1576445390d672bc8685", null ],
     [ "audio_relative_shift_f32", "audio__kernels_8c.html#a61502effe4d4c5aa487d63a1e5f2cbe1", null ],
     [ "audio_relative_sinusoidal_position_f32", "audio__kernels_8c.html#ae39d8ba6626b9af8dae0e07ba7e1e89c", null ],
     [ "audio_resample_linear_f32", "audio__kernels_8c.html#a09f214a1c9147bcc92e30edfde9daece", null ],

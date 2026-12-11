@@ -247,7 +247,7 @@ var NAVTREEINDEX1 =
 "audio__istft__mag__phase_8c.html#a80b76a26654ba41801eebe177bd4a4c4":[2,0,1,1,31,0],
 "audio__istft__mag__phase_8c_source.html":[2,0,1,1,31],
 "audio__kernels_8c.html":[2,0,1,1,32],
-"audio__kernels_8c.html#a01991d85b95102453b3912c03f83f2cb":[2,0,1,1,32,52],
-"audio__kernels_8c.html#a0803ecc2664811c4a42e061ac2008501":[2,0,1,1,32,21],
-"audio__kernels_8c.html#a083aad385aaa9d460763421633528a9d":[2,0,1,1,32,50]
+"audio__kernels_8c.html#a01991d85b95102453b3912c03f83f2cb":[2,0,1,1,32,53],
+"audio__kernels_8c.html#a03dba5b0915a1576445390d672bc8685":[2,0,1,1,32,30],
+"audio__kernels_8c.html#a0803ecc2664811c4a42e061ac2008501":[2,0,1,1,32,21]
 };
