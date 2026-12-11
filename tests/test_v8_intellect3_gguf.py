@@ -456,10 +456,20 @@ def test_all_46_generated_blocks_import_and_run_token_io(tmp_path, q4km):
         print(f"position={pos}, argmax={logits.argmax()}, max_abs={np.max(np.abs(logits - expected)):.9g}")
 
 
-def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path):
+@pytest.mark.parametrize("q4km", [False, True], ids=["q3xl", "q4km"])
+def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path, q4km):
+    if q4km:
+        formats = [("Q5_0", ("Q6_K", "Q6_K", "Q8_0")), ("Q8_0", ("Q8_0",) * 3)]
+        kwargs = dict(routed_gate_formats=["Q4_K"] * 2, embedding_type="Q4_K", output_type="Q6_K",
+                      dense_types=("Q4_K", "Q4_K", "Q8_0"),
+                      attention_formats=[{"q": "Q4_K", "k": "Q8_0", "v": storage, "output": "Q5_K"}
+                                         for storage in ("Q6_K", "Q4_K", "Q6_K")])
+    else:
+        formats = [("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))]
+        kwargs = {}
     graph, config, schema = build_circuit(
-        4, [("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))], vocab=17, width=256, heads=8,
-        kv_heads=2, dim=32, rotary=16, experts=10, inner=256, dense_inner=288)
+        4, formats, vocab=17, width=256, heads=8,
+        kv_heads=2, dim=32, rotary=16, experts=10, inner=256, dense_inner=288, **kwargs)
     streams, tensors, sources, _ = packed_fixture(schema)
     copied = {"config": config, "template": graph, "entries": bind_entries(tensors, schema),
               "quant_summary": {}}
