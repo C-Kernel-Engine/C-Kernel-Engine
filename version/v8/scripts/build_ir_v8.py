@@ -1785,27 +1785,11 @@ def _hydrate_manifest_template(manifest: Dict[str, Any]) -> Dict[str, Any]:
     elif built_in:
         manifest["template"] = copy.deepcopy(built_in)
     if cfg.get("decision_attention") == "block_bidirectional":
-        if template_name != "qwen35" or cfg.get("decode_kv_cache_dtype") != "bf16":
-            raise RuntimeError("decision block attention requires the Qwen3.5 BF16 KV contract")
-        prefill = manifest["template"]["required_contracts"]["decoder.attention_bf16_pytorch"]["phases"]["prefill"]
-        prefill["requires"].update({
-            "execution.attention_schedule": "block_bidirectional",
-            "numerics.attention_reduction": "bf16_block_online_fp32",
-        })
-        prefill.update(validation="observed", evidence="Bounded decision prefill uses complete blocks.")
-        for phase in ("prefill", "decode"):
-            projection = manifest["template"]["required_numerical_contracts"][f"decoder.projections_bf16_pytorch.{phase}"]["phases"][phase]
-            projection.update(
-                contract_id="bf16_weight_bf16_input_accurate_dot_bf16_output",
-                validation="observed",
-                evidence="Native BF16 storage-boundary provider for decision circuits.",
-            )
-            decay = manifest["template"]["required_numerical_contracts"]["decoder.recurrent_dt_gate.bf16_pytorch"]["phases"][phase]
-            decay.update(
-                contract_id="recurrent_dt_gate_libm_fp32_output",
-                validation="observed",
-                evidence="Portable FP32 softplus on the decision prefill path.",
-            )
+        template = manifest.get("template") or {}
+        contracts = template.get("block_bidirectional_contracts")
+        if not isinstance(contracts, dict) or cfg.get("decode_kv_cache_dtype") != "bf16":
+            raise RuntimeError("block-bidirectional decision prefill requires a circuit contract and BF16 KV cache")
+        manifest["template"] = _merge_template_defaults(template, contracts)
     _validate_segmented_prefill_contract(
         manifest.get("template") if isinstance(manifest.get("template"), dict) else None,
         source=f"manifest:{template_name or '<embedded>'}",
