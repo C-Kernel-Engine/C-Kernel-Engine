@@ -306,3 +306,25 @@ The number of out-of-bound logits rose from 33,064 to 60,079. The
 combined experiment therefore failed the release gate. That result
 is a negative control for promoting a candidate based on the first
 mismatch, maximum error, or greedy token alone.
+
+## Sweep attention before staging another model replay
+
+Once the first attention mismatch is isolated, rerun the arithmetic
+against independent operands at every layer. This takes only the
+attention and normalization weights for one layer at a time.
+
+```sh
+OMP_NUM_THREADS=8 taskset -c 0-7 python -m tests.replay_zaya_attention_reference \
+  --checkpoint "$model" --reference "$chat_reference/reference.npz" \
+  --output "$attention_sweep"
+```
+
+For the 25-token chat fixture, the staged FP64 denominator changed a
+probability in layer 28. Sequential FP32 removed that error and changed
+a probability in layer 16. The CPU reference's FP32 lane reduction and
+rounded reciprocal reproduced the captured probabilities and contexts
+in all 40 layers when composed with FP32 paired value accumulation.
+Captured-context arithmetic remains an isolated result. The preceding
+full paired-product trial passed the first 28 residual layers and
+reduced the full logit miss count to 11,311.
+[PyTorch softmax implementation](https://github.com/pytorch/pytorch/blob/cf30153c4c131c8164ee7798e5022d810682e2cb/aten/src/ATen/native/cpu/SoftMaxKernel.cpp#L56).
