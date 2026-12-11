@@ -2890,6 +2890,46 @@
       },
       "description": "Align-corners tiled 2D position interpolation with FP32 rational coordinates and contracted float32 evaluation order."
     },
+    "recurrent_dt_gate_libm_fp32_output": {
+      "operator_family": "recurrent_dt_gate",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "fp32_alpha_plus_bias_then_libm_expf_and_log1pf_then_fp32_a_multiply"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "vector_exponential",
+          "logarithm",
+          "weighted_product",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Portable FP32 recurrent decay gate. Evaluate scalar softplus with expf and log1pf and multiply by the stored decay weight."
+    },
     "recurrent_dt_gate_pytorch_sleef_fp32_output": {
       "operator_family": "recurrent_dt_gate",
       "status": "validated",

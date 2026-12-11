@@ -177,6 +177,21 @@ static void ck_bind_recurrent_pytorch_sleef(void)
 }
 #endif
 
+/* FP32 softplus with the BF16 decision model's activation boundary. */
+void recurrent_dt_gate_decision_f32(const float *alpha, const float *dt_bias,
+                                    const float *a, float *gate, int rows,
+                                    int num_heads, int state_dim)
+{
+    if (state_dim != 1) return;
+    for (int row = 0; row < rows; ++row) {
+        for (int h = 0; h < num_heads; ++h) {
+            const size_t index = (size_t)row * num_heads + h;
+            const float x = alpha[index] + dt_bias[h];
+            gate[index] = (x > 20.0f ? x : log1pf(expf(x))) * a[h];
+        }
+    }
+}
+
 void recurrent_dt_gate_forward_pytorch_fp32(const float *alpha,
                                              const float *dt_bias,
                                              const float *a,

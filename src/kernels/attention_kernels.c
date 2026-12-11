@@ -7388,6 +7388,7 @@ typedef struct {
     ck_attention_prefill_schedule_t schedule;
     size_t q_head_stride;
     size_t output_head_stride;
+    int block_bidirectional;
 } ck_attention_f16_prefill_qtile64_args_t;
 
 typedef struct {
@@ -7630,7 +7631,8 @@ static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque
                 for (int tq = 0; tq < CK_GGML_FA_TILE_Q; ++tq) {
                     float *kq_row = kq +
                         (size_t) tq * (size_t) CK_GGML_FA_TILE_KV;
-                    const int last_valid_key = args->past_tokens + iq + tq;
+                    const int last_valid_key = args->block_bidirectional
+                        ? kv_tokens - 1 : args->past_tokens + iq + tq;
                     for (int tk = 0; tk < CK_GGML_FA_TILE_KV; ++tk) {
                         const int key = ik + tk;
                         if (tk >= kv_tile || tq >= tile_rows || key > last_valid_key) {
@@ -7965,6 +7967,39 @@ static void ck_attention_f16_prefill_gqa_reuse_work(int ith, int nth, void *opaq
             }
         }
     }
+}
+
+/* A complete decision block attends to cached earlier blocks and all of itself. */
+ck_attention_status_t ck_attention_decision_block(
+    const float *q, const uint16_t *k, const uint16_t *v, float *output,
+    int heads, int kv_heads, int rows, int past, int capacity, int dim,
+    int stride)
+{
+    if (!q || !k || !v || !output || heads <= 0 || kv_heads <= 0 ||
+        heads % kv_heads || past < 0 || rows <= 0 || capacity < rows ||
+        past > capacity - rows || dim <= 0 || dim > 256 || stride < dim) {
+        return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
+    }
+    const size_t head_stride = (size_t)rows * stride;
+    ck_attention_f16_prefill_qtile64_args_t args = {
+        .q = q, .k_cache = k, .v_cache = v, .output = output,
+        .num_heads = heads, .num_kv_heads = kv_heads, .q_tokens = rows,
+        .past_tokens = past, .cache_capacity = capacity, .head_dim = dim,
+        .aligned_head_dim = stride, .cache_is_bf16 = 1,
+        .q_head_stride = head_stride, .output_head_stride = head_stride,
+        .block_bidirectional = 1, .schedule = CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES,
+    };
+    ck_threadpool_t *pool = ck_threadpool_global();
+    int workers = pool ? ck_threadpool_n_threads(pool) : 1;
+    if (workers > heads) workers = heads;
+    if (pool && workers > 1 && ck_threadpool_thread_id(pool) <= 0) {
+        ck_threadpool_dispatch_n(pool, workers, ck_attention_f16_prefill_qtile64_work, &args);
+    } else {
+        ck_attention_f16_prefill_qtile64_work(0, 1, &args);
+    }
+    for (size_t i = 0; i < (size_t)heads * head_stride; ++i)
+        output[i] = bf16_to_float(float_to_bf16(output[i]));
+    return CK_ATTENTION_STATUS_OK;
 }
 
 static ck_attention_status_t ck_attention_f16_prefill_qtile64_dispatch(

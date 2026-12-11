@@ -1867,6 +1867,27 @@ def _discardable_last_readout_start(ops: List[Dict], config: Dict) -> Optional[i
     return start
 
 
+def _decision_readout(ops: List[Dict], config: Dict):
+    if config.get("decision_attention") != "block_bidirectional":
+        return None
+    if config.get("logits_layout") != "last":
+        raise RuntimeError("decision prefill requires last-row logits")
+    indices = [i for i, op in enumerate(ops) if op.get("op") == "logits"]
+    if indices != [len(ops) - 1]:
+        raise RuntimeError("decision prefill requires a terminal LM head")
+    op = ops[indices[0]]
+    if op.get("function") != "gemm_nt_bf16_accurate_storage_parallel_dispatch":
+        raise RuntimeError("decision readout requires the BF16 LM head")
+    args = op.get("args", [])
+    from codegen_core_v8 import _normalize_arg_expr
+
+    hidden = _find_arg_expr(args, source_prefix="activation:", arg_name="A")
+    weight = _find_arg_expr(args, source_prefix="weight:", arg_name="B")
+    if not hidden or not weight:
+        raise RuntimeError("decision readout is missing a declared LM head operand")
+    return indices[0], _normalize_arg_expr(hidden), _normalize_arg_expr(weight)
+
+
 def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, dump: bool = False) -> str:
     """Emit the prefill function with all ops unrolled."""
     lines = []
@@ -1925,7 +1946,8 @@ def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, 
         and "mlp_gate_up" not in segment_preserving_ops
     )
     embed_scale_emitted = False
-    readout_start = None if dump else _discardable_last_readout_start(ops, config)
+    decision = _decision_readout(ops, config)
+    readout_start = decision[0] if decision else (None if dump else _discardable_last_readout_start(ops, config))
     prologue = """
 /* ============================================================================
  * PREFILL - Batched processing from IR Lower (prefill mode)
@@ -2188,6 +2210,57 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
     lines.append("        consumed += chunk;")
     lines.append("    }")
     lines.append("}")
+    if decision:
+        _, hidden, weights = decision
+        lines.append(f"""
+CK_EXPORT int ck_model_decision_feature_count(void) {{ return EMBED_DIM; }}
+
+/* One complete decision block, optionally returning only requested LM rows. */
+CK_EXPORT int ck_model_decision_block(const int32_t *tokens, int count,
+                                      const int32_t *slots, int slot_count,
+                                      float *logits, float *probabilities,
+                                      float *features) {{
+    CKModel *model = g_model;
+    if (!model || !tokens || count <= 0 || count > {prefill_chunk_length} ||
+        model->pos < 0 || count > MAX_SEQ_LEN - model->pos ||
+        slot_count < 0 || slot_count > 256 ||
+        (slot_count && (!slots || !logits || !probabilities))) return -1;
+    for (int i = 0; i < count; ++i)
+        if (tokens[i] < 0 || tokens[i] >= VOCAB_SIZE) return -1;
+    for (int i = 0; i < slot_count; ++i)
+        if (slots[i] < 0 || slots[i] >= VOCAB_SIZE) return -1;
+    const int expected = model->pos + count;
+    ck_prefill_range(model, tokens, count, model->pos, 0);
+    ck_parallel_prefill_release_transient_caches();
+    if (model->pos != expected || ck_model_cancel_requested()) return -2;
+    const float *last = (const float *)({hidden}) + (size_t)(count - 1) * EMBED_DIM;
+    if (features) memcpy(features, last, (size_t)EMBED_DIM * sizeof(float));
+    const uint16_t *head = (const uint16_t *)({weights});
+    float maximum = -INFINITY;
+    for (int i = 0; i < slot_count; ++i) {{
+        const uint16_t *row = head + (size_t)slots[i] * EMBED_DIM;
+        float value = 0.0f;
+        for (int k = 0; k < EMBED_DIM; ++k)
+            {{
+                uint32_t bits = (uint32_t)row[k] << 16;
+                float weight;
+                memcpy(&weight, &bits, sizeof(weight));
+                value += last[k] * weight;
+            }}
+        if (!isfinite(value)) return -3;
+        logits[i] = value;
+        if (value > maximum) maximum = value;
+    }}
+    float sum = 0.0f;
+    for (int i = 0; i < slot_count; ++i) {{
+        probabilities[i] = expf(logits[i] - maximum);
+        sum += probabilities[i];
+    }}
+    for (int i = 0; i < slot_count; ++i)
+        probabilities[i] /= sum;
+    return 0;
+}}
+""")
     return "\n".join(lines)
 
 

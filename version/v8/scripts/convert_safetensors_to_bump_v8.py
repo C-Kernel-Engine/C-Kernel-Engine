@@ -809,6 +809,31 @@ def _scaled_fp8_moe_refs(
     return result
 
 
+def _validate_tied_safetensors(first: HeaderTensor, second: HeaderTensor) -> None:
+    """Some tied checkpoints serialize both names with identical payloads."""
+    def span(stream, tensor):
+        header_size = int.from_bytes(stream.read(8), "little")
+        header = json.loads(stream.read(header_size))
+        start, end = header[tensor.name]["data_offsets"]
+        return 8 + header_size + start, end - start
+
+    mismatch = "Qwen3.5 declares tied embeddings but stores a different LM head"
+    if (first.dtype, first.shape) != (second.dtype, second.shape):
+        raise ValueError(mismatch)
+    with first.shard.open("rb") as a, second.shard.open("rb") as b:
+        offset_a, length_a = span(a, first)
+        offset_b, length_b = span(b, second)
+        if length_a != length_b:
+            raise ValueError(mismatch)
+        a.seek(offset_a)
+        b.seek(offset_b)
+        for offset in range(0, length_a, 4 << 20):
+            count = min(4 << 20, length_a - offset)
+            left, right = a.read(count), b.read(count)
+            if len(left) != count or left != right:
+                raise ValueError(mismatch)
+
+
 def _qwen35_text_refs(config: dict[str, Any], headers: dict[str, HeaderTensor]) -> list[TensorRef]:
     text = config.get("text_config") if isinstance(config.get("text_config"), dict) else config
     num_layers = int(config.get("num_layers") or config.get("num_hidden_layers") or text.get("num_hidden_layers") or 0)
@@ -885,7 +910,10 @@ def _qwen35_text_refs(config: dict[str, Any], headers: dict[str, HeaderTensor]) 
     refs.append(TensorRef("final_ln_weight", (_require_existing(headers, (f"{prefix}norm.weight",), "final norm"),), dtype="fp32"))
     lm_head = _first_existing(headers, ("lm_head.weight", f"{prefix}lm_head.weight"))
     if lm_head is not None:
-        refs.append(TensorRef("output.weight", (lm_head,)))
+        if text.get("tie_word_embeddings", config.get("tie_word_embeddings", True)):
+            _validate_tied_safetensors(headers[embedding_name], headers[lm_head])
+        else:
+            refs.append(TensorRef("output.weight", (lm_head,)))
     return refs
 
 
@@ -3224,6 +3252,11 @@ def _build_config(
             cfg["recurrent_qkv_weight_dtype"] = recurrent_qkv_weight_dtype
 
     if arch == "qwen35":
+        attention = (hf.get("modeling_overrides") or {}).get("attention") or {}
+        if attention.get("full_attention") == "block_bidirectional":
+            if attention.get("linear_attention") != "causal":
+                raise ValueError("decision Gated DeltaNet must remain causal")
+            cfg["decision_attention"] = "block_bidirectional"
         architecture = _qwen35_architecture_metadata(hf)
         headers = _load_safetensors_headers(model_dir)
         q_gate_proj_dim = 0
@@ -3708,6 +3741,10 @@ def _build_source_audit(
         if name in consumed:
             continue
         reason = _contract_ignored_source_tensor(profile, name) or _ignored_source_tensor(arch, name)
+        if arch == "qwen35" and name in (
+            "lm_head.weight", "model.language_model.lm_head.weight", "language_model.lm_head.weight"
+        ) and not any(ref.ck_name == "output.weight" for ref in refs):
+            reason = "verified_duplicate_of_tied_token_embedding"
         if reason:
             ignored.append({"source": name, "reason": reason})
         else:
