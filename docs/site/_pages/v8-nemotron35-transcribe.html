@@ -51,11 +51,30 @@ the zero tail, and compares both outputs against independent FP64 arithmetic.
 The asset-free nightly test also rejects swapped frame order, wrong artifact
 kind, incompatible dimensions, and truncated weights.</p>
 
+<h2>Speaker fusion and SALM prefix replay</h2>
+<p>Generated C applies a strict speaker-activity threshold, normalizes
+the resulting speaker features and the ASR states separately, transposes
+the speaker kernel at import, and adds its projected values to the
+normalized ASR states before the final SALM projection. For the
+released F16 output matrix, the diagnostic circuit explicitly rounds the
+projection inputs to F16 and widens them again. The weights are widened
+at import, so this is not an F16 throughput result.</p>
+<p>With the same captured inputs from the pinned NeMo-Speech.cpp public
+WAV run, the 93-by-2688 generated prefix had max absolute error
+2.75634e-5 and RMSE 1.62893e-6. Without the input conversion the errors
+were 5.34952e-4 and 9.32123e-5, respectively. The generated path
+passes its independent staged arithmetic checks; the GGML numbers
+are diagnostic and do not have a declared backend parity threshold.
+Neither input to this replay came from a generated encoder stack.</p>
+<pre><code>CK_NEMOTRON35_PEE_RAW_MEL=/path/to/retained/assets \
+  python -m pytest -q -s tests/test_v8_nemotron35_pee_fusion.py</code></pre>
+
 <h2>Next acceptance gates</h2>
 <ol>
   <li>Capture the publisher front end and first PEE block on a short public
       WAV. Test normalization, partial RoPE, Q/K normalization, and full
-      attention separately. Then connect PEE fusion and the audio prefix.</li>
+      attention separately. Then connect the generated states and speaker
+      probabilities to the tested fusion and prefix projection.</li>
   <li>Validate the published IQ4_NL decoder against the Nemotron-H layer map
       and checked providers. Verify routed weights and continuation on an audio
       prefix before claiming decoder compatibility.</li>

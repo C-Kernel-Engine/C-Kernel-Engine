@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 733,
+      "total": 735,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -295,6 +295,7 @@
         "rope_split_positions_bf16_checked": 1,
         "rope_split_rows_checked": 1,
         "rope_split_tables_bf16_checked": 1,
+        "round_rows_fp16_checked": 1,
         "routed_geglu_bf16_checked": 2,
         "routed_softcapped_experts_checked": 25,
         "routed_swiglu_experts_checked": 5,
@@ -353,6 +354,7 @@
         "swiglu": 5,
         "swiglu_bf16_checked": 1,
         "tanh_strided_checked": 1,
+        "threshold_rows_checked": 1,
         "token_head_layout_checked": 2,
         "token_span_mean_backward_checked": 2,
         "token_span_mean_checked": 1,
@@ -130630,6 +130632,127 @@
       "_source_file": "rope_split_tables_bf16_checked.json"
     },
     {
+      "id": "round_rows_fp16_checked_f32",
+      "op": "round_rows_fp16_checked",
+      "operation_interface": "tensor.round_rows.checked.fp16_rne.fp32.v1",
+      "variant": "fp16_rne_roundtrip_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "round_rows_fp16_checked_f32",
+        "c_declaration": "int round_rows_fp16_checked_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements);",
+        "sources": [
+          "src/kernels/round_rows_fp16_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron35_pee_fusion.py"
+        ]
+      },
+      "notes": "FP32 to FP16 nearest-even and back to FP32. Reject nonfinite input, half overflow, invalid spans and overlap before writing.",
+      "name": "round_rows_fp16_checked_f32",
+      "_source_file": "round_rows_fp16_checked_f32.json"
+    },
+    {
       "id": "routed_geglu_bf16_cblas_checked",
       "op": "routed_geglu_bf16_checked",
       "operation_interface": "moe.geglu.bf16.expert_major_index_add.checked.v1",
@@ -156606,6 +156729,131 @@
       },
       "name": "tanh_strided_f32_checked",
       "_source_file": "tanh_strided_f32_checked.json"
+    },
+    {
+      "id": "threshold_rows_checked_f32",
+      "op": "threshold_rows_checked",
+      "operation_interface": "tensor.threshold_rows.checked.gt.fp32.v1",
+      "variant": "strict_greater_than_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "threshold_rows_checked_f32",
+        "c_declaration": "int threshold_rows_checked_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements, float threshold);",
+        "sources": [
+          "src/kernels/threshold_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "threshold",
+            "source": "param:threshold"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron35_pee_fusion.py"
+        ]
+      },
+      "notes": "Emit 1.0 only when the finite FP32 input is strictly greater than the finite threshold. Reject invalid or overlapping input and output before writing.",
+      "name": "threshold_rows_checked_f32",
+      "_source_file": "threshold_rows_checked_f32.json"
     },
     {
       "id": "token_span_mean_backward_checked_bf16",
