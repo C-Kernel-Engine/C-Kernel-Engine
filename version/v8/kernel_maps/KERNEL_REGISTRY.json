@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 732,
+      "total": 733,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -76,6 +76,7 @@
         "audio_pad_or_truncate": 1,
         "audio_pcm_decode": 1,
         "audio_preemphasis": 2,
+        "audio_raw_log_mel_checked": 1,
         "audio_reflect_pad1d_left_checked": 1,
         "audio_relative_attention": 1,
         "audio_relative_position": 1,
@@ -36901,6 +36902,243 @@
       },
       "name": "audio_preemphasis_pytorch_f32",
       "_source_file": "audio_preemphasis_pytorch_f32.json"
+    },
+    {
+      "id": "audio_raw_log_mel_left_checked_f32",
+      "op": "audio_raw_log_mel_checked",
+      "operation_interface": "audio.raw_log_mel_left_window.fp32.v1",
+      "variant": "periodic_hann_left_zero_padding",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "pcm",
+          "dtype": "fp32",
+          "shape": [
+            "S"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "filters",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "B"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "work",
+          "dtype": "fp32",
+          "shape": [
+            "W"
+          ],
+          "size_bytes": "4 * W",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "S",
+        "P",
+        "L",
+        "F",
+        "H",
+        "C",
+        "R",
+        "W",
+        "B"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "audio_raw_log_mel_left_checked_f32",
+        "c_declaration": "int audio_raw_log_mel_left_checked_f32(const float *pcm, size_t pcm_elements, const float *filters, size_t filter_elements, float *output, size_t output_elements, float *work, size_t work_elements, size_t samples, size_t padded_samples, size_t window_samples, size_t fft, size_t hop, size_t channels, size_t frames, float coefficient, float epsilon);",
+        "sources": [
+          "src/kernels/audio_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "pcm",
+            "source": "activation:pcm",
+            "cast": "const float*",
+            "ports": [
+              "input:pcm"
+            ]
+          },
+          {
+            "name": "pcm_elements",
+            "source": "runtime:pcm_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "filters",
+            "source": "weight:filters",
+            "cast": "const float*",
+            "ports": [
+              "weight:filters"
+            ]
+          },
+          {
+            "name": "filter_elements",
+            "source": "runtime:filter_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "work",
+            "source": "scratch:work",
+            "cast": "float*"
+          },
+          {
+            "name": "work_elements",
+            "source": "runtime:work_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "samples",
+            "source": "runtime:samples",
+            "value_type": "size_t"
+          },
+          {
+            "name": "padded_samples",
+            "source": "runtime:padded_samples",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window_samples",
+            "source": "runtime:window_samples",
+            "value_type": "size_t"
+          },
+          {
+            "name": "fft",
+            "source": "runtime:fft",
+            "value_type": "size_t"
+          },
+          {
+            "name": "hop",
+            "source": "runtime:hop",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "frames",
+            "source": "runtime:frames",
+            "value_type": "size_t"
+          },
+          {
+            "name": "coefficient",
+            "source": "param:coefficient"
+          },
+          {
+            "name": "epsilon",
+            "source": "param:epsilon"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "S": "samples",
+          "P": "padded_samples",
+          "L": "window_samples",
+          "F": "fft",
+          "H": "hop",
+          "C": "channels",
+          "R": "frames",
+          "W": "work_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "pcm",
+            "elements": "pcm_elements",
+            "rows": 1,
+            "width": "samples",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "filters",
+            "elements": "filter_elements",
+            "rows": 1,
+            "width": "filter_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "frames",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron35_raw_mel.py"
+        ]
+      },
+      "notes": "Caller-supplied filterbank, periodic left-aligned window, zero-padded PCM before preemphasis, centered zero-border STFT, and raw log output restricted to the valid source extent. Does not normalize either encoder branch.",
+      "name": "audio_raw_log_mel_left_checked_f32",
+      "_source_file": "audio_raw_log_mel_left_checked_f32.json"
     },
     {
       "id": "audio_reflect_pad1d_left_channel_major_f32_checked",
