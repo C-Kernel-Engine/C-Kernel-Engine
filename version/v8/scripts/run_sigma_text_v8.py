@@ -123,12 +123,14 @@ def pinned_chat_template(checkpoint):
     return SandboxedEnvironment().from_string(json.loads(config)["chat_template"])
 
 
-def build_session(args, folder, *, chat=False):
+def build_session(args, folder, *, chat=False, projection_backend="blas"):
     import safetensors
     from tokenizers import Tokenizer
     import torch
 
-    if not os.environ.get("CK_BLAS_LIBRARY"):
+    if projection_backend not in {"native", "blas"}:
+        raise ValueError(f"unknown projection backend: {projection_backend}")
+    if projection_backend == "blas" and not os.environ.get("CK_BLAS_LIBRARY"):
         raise ValueError("Set CK_BLAS_LIBRARY to an LP64 BLAS library exporting dgemm_")
     torch.set_num_threads(args.threads)
     tokenizer_path = args.checkpoint / "tokenizer.json"
@@ -138,7 +140,7 @@ def build_session(args, folder, *, chat=False):
     template = pinned_chat_template(args.checkpoint) if chat else None
     graph, cfg, schema = build_circuit(args.prompt_capacity, args.block, cache_capacity=args.cache,
                                       score_temperature_milli=args.score_temperature_milli if args.sampler == "ddim" else None,
-                                      **GEOMETRY, blas=True)
+                                      **GEOMETRY, blas=projection_backend == "blas")
     weights = pinned_weights(args.checkpoint, schema, torch, safetensors)
     payloads = {name: (value.view(torch.uint16) if schema[name][1] == "BF16" else value).contiguous().numpy()
                 for name, value in weights.items()}
@@ -171,6 +173,8 @@ def main():
     parser.add_argument("--guidance", type=float, default=3.0)
     parser.add_argument("--seed", type=int, default=41)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--projection-backend", choices=("blas", "native"), default="blas",
+                        help="Sigma projection provider; native uses CKE CPU kernels")
     parser.add_argument("--isa", choices=("portable", "avx2"), default="avx2")
     parser.add_argument("--chat", action="store_true", help="render one user turn using the pinned chat template")
     parser.add_argument("--system", help="system message for --chat")
@@ -195,7 +199,7 @@ def main():
     def run(folder):
         nonlocal interrupted, busy
         start = time.perf_counter()
-        session = build_session(args, Path(folder), chat=args.chat)
+        session = build_session(args, Path(folder), chat=args.chat, projection_backend=args.projection_backend)
         print(f"Sigma loaded in {time.perf_counter() - start:.2f}s", file=sys.stderr, flush=True)
         prior_handler = signal.signal(signal.SIGINT, interrupt)
         try:
@@ -217,6 +221,7 @@ def main():
                                               system=args.system)
                     if args.sampler == "ddim":
                         result["score_temperature_milli"] = args.score_temperature_milli
+                    result["projection_backend"] = args.projection_backend
                     print(json.dumps(result, ensure_ascii=False) if args.json else result["text"], flush=True)
                 except (ValueError, RuntimeError) as exc:
                     if args.prompt is not None:
