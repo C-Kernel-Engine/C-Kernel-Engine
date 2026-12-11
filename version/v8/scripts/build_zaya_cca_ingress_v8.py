@@ -100,3 +100,92 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
         "activation_buffer_dtypes": dict.fromkeys(buffers, "bf16"),
     }
     return graph, config, weights
+
+
+def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_dim=128,
+                    rotary_dim=64, epsilon=1e-5):
+    """Compose CCA, key visibility, split-half RoPE, and attention readout."""
+    if (type(prefix_rows) is not int or prefix_rows < 0 or rows + prefix_rows > 131072
+            or type(rotary_dim) is not int or not 2 <= rotary_dim <= head_dim or rotary_dim % 2):
+        raise ValueError("invalid attention geometry")
+    graph, config, weights = build_circuit(
+        rows, width=width, heads=heads, kv_heads=kv_heads, head_dim=head_dim, epsilon=epsilon,
+    )
+    graph["name"] = "zaya_cca_attention"
+    graph["native_entry"]["function"] = "ck_zaya_cca_attention"
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    q_width, k_width = heads * head_dim, kv_heads * head_dim
+
+    def buffer(name, shape, dtype="bf16"):
+        graph["activation_buffers"][name] = {"shape": shape}
+        graph["activation_bindings"][name] = name
+        config["activation_buffer_dtypes"][name] = dtype
+
+    buffer("query_normalized", [rows, q_width])
+    buffer("key_normalized", [rows, k_width])
+    temp = "self_attn.qk_norm.temp"
+    weights[temp] = ([kv_heads], "BF16")
+    op = "gqa_mix_l2_bf16_checked"
+    ops.append({
+        "id": "qk_mix_normalize", "op": op, "kernel": op, "returns_status": True,
+        "graph_slots": {"inputs": {"query": "q", "key": "k", "mixed": "qk_mixed"},
+                        "outputs": {"query_out": "query_normalized", "key_out": "key_normalized"}},
+        "weight_refs": {"temperature": temp},
+        "params": {"T": rows, "H": heads, "G": kv_heads, "D": head_dim, "call_constants": {
+            "rows": rows, "heads": heads, "kv_heads": kv_heads, "dim": head_dim,
+            "query_elements": rows * q_width, "key_elements": rows * k_width,
+            "mixed_elements": rows * (q_width + k_width),
+        }},
+    })
+
+    for table in ("cosine", "sine"):
+        buffer(table, [rows, rotary_dim // 2])
+    for name, count in (("query", heads), ("key", kv_heads)):
+        target = name + "_rotary"
+        buffer(target, [rows, count * head_dim])
+        op = "rope_split_tables_bf16_checked"
+        ops.append({
+            "id": target, "op": op, "kernel": op, "returns_status": True,
+            "graph_slots": {"inputs": {"input": name + "_normalized", "cosine": "external:cosine",
+                                       "sine": "external:sine"}, "outputs": {"out": target}},
+            "params": {"T": rows, "H": count, "D": head_dim, "U": rotary_dim, "call_constants": {
+                "tokens": rows, "heads": count, "dim": head_dim, "rotary_dim": rotary_dim,
+                "elements": rows * count * head_dim, "table_elements": rows * rotary_dim // 2,
+            }},
+        })
+
+    memory_rows = prefix_rows + rows
+    key, value = "key_rotary", "v_mixed"
+    if prefix_rows:
+        for name, tail in (("key", key), ("value", value)):
+            buffer("prefix_" + name, [prefix_rows, k_width])
+            buffer("memory_" + name, [memory_rows, k_width])
+            ops.append(concat_bf16("memory_" + name, "external:prefix_" + name, tail,
+                                   prefix_rows * k_width, rows * k_width))
+        key, value = "memory_key", "memory_value"
+    buffer("ranges", [rows, 4], "i32")
+    buffer("context", [rows, q_width])
+    scratch = rows * q_width + (16 if rows >= 64 else 1) * memory_rows
+    ops.append({
+        "id": "context", "op": "attention_ranges_checked", "kernel": "attention_ranges_checked_bf16",
+        "returns_status": True,
+        "graph_slots": {"inputs": {"query": "query_rotary", "key": key, "value": value,
+                                   "ranges": "external:ranges"}, "outputs": {"output": "context"}},
+        "params": {"Q": rows, "S": memory_rows, "H": heads, "G": kv_heads, "D": head_dim,
+                   "X": scratch, "scale": head_dim ** -0.5, "call_constants": {
+            "query_elements": rows * q_width, "key_elements": memory_rows * k_width,
+            "value_elements": memory_rows * k_width, "output_elements": rows * q_width,
+            "scratch_elements": scratch, "range_elements": rows * 4, "query_tokens": rows,
+            "memory_tokens": memory_rows, "heads": heads, "kv_heads": kv_heads, "head_dim": head_dim,
+        }},
+    })
+    buffer("attention_output", [rows, width])
+    projection = projection_graph(rows, q_width, width)["block_types"]["block"]["body"]["ops"][0]
+    weight = "self_attn.o_proj.weight"
+    weights[weight] = ([width, q_width], "BF16")
+    projection.update(
+        id="attention_output", weight_refs={"weight": weight},
+        graph_slots={"inputs": {"input": "context"}, "outputs": {"output": "attention_output"}},
+    )
+    ops.append(projection)
+    return graph, config, weights

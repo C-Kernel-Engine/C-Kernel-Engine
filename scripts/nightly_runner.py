@@ -980,6 +980,10 @@ TEST_SUITES = {
         "Generated ZAYA BF16 CCA Temporal Mixing", "inference",
         ROOT / "tests" / "test_v8_zaya_cca_ingress.py", pytest=True,
     ),
+    "zaya_cca_attention": TestSuite(
+        "Generated ZAYA BF16 Causal Attention and Cached Append", "inference",
+        ROOT / "tests" / "test_v8_zaya_attention.py", pytest=True,
+    ),
     "smolvla_action_ingress": TestSuite(
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
