@@ -27,6 +27,8 @@ def build_router(rows, *, width=2048, router_width=256, experts=16, use_prior_st
         raise ValueError("invalid expert width")
     if packed and (expert_inner is None or width % 16 or expert_inner % 8):
         raise ValueError("packed experts require complete projection tiles")
+    if reference_arithmetic and (not packed or router_width % 16):
+        raise ValueError("reference arithmetic requires packed router tiles")
     classes = experts + 1
     graph = projection_graph(rows, width, classes)
     graph["name"] = "zaya_router"

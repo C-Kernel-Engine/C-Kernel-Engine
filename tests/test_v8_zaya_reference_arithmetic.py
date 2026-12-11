@@ -108,3 +108,5 @@ def test_reference_profile_declares_optional_providers():
     assert providers["layer_0__moe_fc2"] == "linear_rows_bias_bf16_packed_checked"
     with pytest.raises(ValueError, match="requires checked packed"):
         build_decoder(25, layers=1, reference_arithmetic=True)
+    with pytest.raises(ValueError, match="requires packed router tiles"):
+        build_decoder(25, layers=1, router_width=15, packed=True, reference_arithmetic=True)
