@@ -1560,6 +1560,10 @@ TEST_SUITES = {
         "Generated IQ4_NL Routed ReLU-squared Experts", "inference",
         ROOT / "tests" / "test_v8_routed_relu2_iq4_nl.py", pytest=True, timeout_sec=90,
     ),
+    "nemotron_iq4_moe_block": TestSuite(
+        "Nemotron IQ4_NL Generated MoE Block", "inference",
+        ROOT / "tests" / "test_v8_nemotron_iq4_moe_block.py", pytest=True, timeout_sec=120,
+    ),
     "intellect3_decoder_block": TestSuite(
         "INTELLECT-3 Generated Decoder Block and KV Continuation", "inference",
         ROOT / "tests" / "test_v8_intellect3_decoder_block.py", pytest=True, timeout_sec=180,

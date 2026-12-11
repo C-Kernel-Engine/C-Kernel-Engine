@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 733,
+      "total": 734,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -274,6 +274,7 @@
         "relative_position_terms_bf16_checked": 1,
         "relu2": 2,
         "relu2_bf16_checked": 1,
+        "relu2_rows_checked": 1,
         "repetition_penalty_last_row_checked": 1,
         "residual_add": 2,
         "residual_save": 1,
@@ -121432,6 +121433,136 @@
       },
       "name": "relu2_forward",
       "_source_file": "relu2_forward.json"
+    },
+    {
+      "id": "relu2_rows_checked_f32",
+      "op": "relu2_rows_checked",
+      "operation_interface": "tensor.relu2_rows_checked.fp32.v1",
+      "variant": "fp32_contiguous_checked",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "C"
+      ],
+      "impl": {
+        "function": "relu2_rows_checked_f32",
+        "c_declaration": "int relu2_rows_checked_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t rows, size_t width);",
+        "sources": [
+          "src/kernels/relu_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "C": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron_iq4_moe_block.py"
+        ]
+      },
+      "notes": "Checks the contiguous FP32 span and rejects inputs whose ReLU-square would overflow before dispatching the existing ReLU2 implementation.",
+      "name": "relu2_rows_checked_f32",
+      "_source_file": "relu2_rows_checked_f32.json"
     },
     {
       "id": "repetition_penalty_last_row_checked_f32",
