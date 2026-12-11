@@ -59,6 +59,46 @@ def test_generated_bf16_projection_and_rejection(tmp_path):
         )
 
 
+def test_xray_packed_projection_replay(tmp_path):
+    torch = pytest.importorskip("torch")
+    rows, width, channels = 2, 8, 16
+    x = (torch.arange(rows * width).reshape(rows, width) / 8).bfloat16()
+    w = ((torch.arange(channels * width).reshape(channels, width) % 17 - 8) / 8).bfloat16()
+    expected = torch.nn.functional.linear(x, w).float().numpy()
+    graph = projection_graph(rows, width, channels)
+    layout = {"num_layers": 1, "embed_dim": width, "num_heads": 1, "num_kv_heads": 1,
+              "head_dim": width, "intermediate_size": channels, "context_length": rows, "max_seq_len": rows,
+              "activation_buffer_dtypes": {"input": "bf16", "output": "bf16"}}
+    compile_checked_weight_graph(
+        tmp_path, graph, {"projection.weight": w.view(torch.uint16).numpy()},
+        {"projection.weight": ([channels, width], "BF16")}, source_config=layout,
+    )
+    runtime = tmp_path / "generated.so"
+    tensors = {
+        "activation": (x.view(torch.uint16).numpy(), "bf16_bits", ("token", "feature")),
+        "weight": (w.view(torch.uint16).numpy(), "bf16_bits", ("channel", "feature")),
+        "cke": (expected, "fp32", ("token", "channel")),
+        "oracle": (expected, "fp32", ("token", "channel")),
+    }
+    packet = write_bundle(tmp_path / "packet", operation=PROVIDER, provider=PROVIDER,
+                          contract=CONTRACT, runtime=runtime, context={}, tensors=tensors)
+    with pytest.raises(BundleError, match="invalid geometry or pair chunk"):
+        replay(packet, tmp_path / "invalid", packed_chunks=(5,))
+    result = replay(packet, tmp_path / "replayed", packed_chunks=(2, 4))
+    assert result["capture_reproduced"]
+    assert len(result["packed_candidates"]) == 2
+    for candidate in result["packed_candidates"]:
+        assert candidate["verdict"] in ("exact", "unsupported_isa")
+        if candidate["status"] == 0:
+            assert candidate["oracle_exact_count"] == expected.size
+    tensors["cke"] = (expected + 1, "fp32", ("token", "channel"))
+    wrong = write_bundle(tmp_path / "wrong", operation=PROVIDER, provider=PROVIDER,
+                         contract=CONTRACT, runtime=runtime, context={}, tensors=tensors)
+    result = replay(wrong, tmp_path / "unreproduced", packed_chunks=(2,))
+    assert not result["capture_reproduced"]
+    assert result["packed_candidates"] == []
+
+
 @pytest.mark.parametrize("wrong_edge", [False, True])
 def test_generated_projection_consumer_edge(tmp_path, wrong_edge):
     rows, width = 3, 5

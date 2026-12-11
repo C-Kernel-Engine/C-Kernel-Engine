@@ -55,7 +55,7 @@ def projection_graph(rows, width, channels):
     }
 
 
-def replay(packet, output):
+def replay(packet, output, *, packed_chunks=()):
     manifest, tensors = load_bundle(packet)
     if (manifest["operation"] != PROVIDER or manifest["provider"] != PROVIDER
             or manifest["contract"] != CONTRACT):
@@ -79,6 +79,11 @@ def replay(packet, output):
             or oracle.shape != recorded.shape or rows * width * channels > (1 << 27)):
         raise BundleError("projection geometry disagrees with the packet or exceeds the replay bound")
 
+    if packed_chunks and (width % 2 or channels % 16 or any(
+            type(chunk) is not int or not 1 <= chunk <= width // 2 for chunk in packed_chunks)):
+        raise BundleError("invalid geometry or pair chunk for packed BF16 replay")
+    if len(set(packed_chunks)) != len(packed_chunks):
+        raise BundleError("duplicate packed BF16 replay chunk")
     output.mkdir(parents=True)
     graph = projection_graph(rows, width, channels)
     config = {"num_layers": 1, "embed_dim": width, "num_heads": 1, "num_kv_heads": 1,
@@ -99,16 +104,56 @@ def replay(packet, output):
         "oracle_max_abs": float(np.max(np.abs(observed.astype(np.float64) - oracle))),
         "packet_sha256": sha256(packet), "new_runtime_sha256": sha256(output / "generated.so"),
     }
+    if packed_chunks:
+        report["packed_candidates"] = (
+            _packed_candidates(output, graph, config, x, w, oracle, packed_chunks)
+            if matches_capture else []
+        )
     (output / "replay.json").write_text(json.dumps(report, indent=2) + "\n")
     return report
 
+
+
+def _packed_candidates(output, graph, config, activation, weight, oracle, chunks):
+    from version.v8.scripts.reki_projection_layout_v8 import PACKED, pack_weight
+
+    packed = pack_weight(weight)
+    projection = graph["block_types"]["block"]["body"]["ops"][0]
+    projection["kernel"] = PACKED
+    result = []
+    for chunk in chunks:
+        projection["params"]["call_constants"]["pair_chunk"] = chunk
+        directory = output / f"packed_{chunk}"
+        directory.mkdir()
+        run, arena, view, _ = compile_checked_weight_graph(
+            directory, graph, {"projection.weight": packed},
+            {"projection.weight": (list(weight.shape), "BF16")}, source_config=config,
+        )
+        view("input", np.uint16)[:] = activation
+        status = run(arena, len(arena))
+        candidate = {"provider": PACKED, "pair_chunk": chunk, "status": status,
+                     "runtime_sha256": sha256(directory / "generated.so")}
+        if status == -4:
+            candidate["verdict"] = "unsupported_isa"
+        elif status != 0:
+            candidate["verdict"] = "failed"
+        else:
+            observed = (view("output", np.uint16).astype(np.uint32) << 16).view(np.float32)
+            exact = int(np.count_nonzero(observed.view("u4") == oracle.view("u4")))
+            candidate.update(verdict="exact" if exact == oracle.size else "differs",
+                             oracle_exact_count=exact,
+                             oracle_max_abs=float(np.max(np.abs(observed.astype(np.float64) - oracle))))
+        result.append(candidate)
+    return result
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packet", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--packed-chunk", action="append", type=int, default=[],
+                        help="Replay the same operands with a supplied native BF16 accumulation chunk")
     args = parser.parse_args()
-    result = replay(args.packet, args.output)
+    result = replay(args.packet, args.output, packed_chunks=args.packed_chunk)
     print(json.dumps(result, indent=2))
     return 0 if result["capture_reproduced"] and result["oracle_exact_count"] == result["output_count"] else 3
 
