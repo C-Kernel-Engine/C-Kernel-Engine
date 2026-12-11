@@ -1,0 +1,885 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_long_audio_campaign.v1",
+  "source_base": "a76045e80",
+  "host": "cke-amd-zen5-01",
+  "threads": 16,
+  "timing_scope": "Diagnostic; some runs overlapped other Ryzen jobs. Wall seconds exclude model initialization and artifact hashing.",
+  "quality_scope": "Chunk trajectories compare with pinned official output. The five-minute human transcript supports a separate WER comparison. Independent timestamp accuracy is pending.",
+  "five_minute_human_reference": {
+    "path": "version/v8/test_assets/whisper_long_audio/kernel2_mic1_5min.txt",
+    "sha256": "af65ff27218289eb34a5d1498e9b52b2d1f65af2929977104efc5c95131f62a7",
+    "pcm_s16le_sha256": "2c8f4695908e622938bba7791874cce5cb456b537e8917d1aa24ac9bc905583c",
+    "normalization": "compare_audio_transcription_quality_v8.words",
+    "reference_words": 690,
+    "word_errors": {
+      "cke_nano": 50,
+      "cke_full_2b": 50,
+      "official_nano": 50,
+      "official_full_2b": 49,
+      "cke_whisper_base": 39
+    },
+    "whisper_base_diagnostic": {
+      "wav_sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582",
+      "word_error_rate": 0.05652173913043478,
+      "candidate_words": 703,
+      "completed_windows": 11,
+      "parent_wall_seconds": 47.67831948073581,
+      "reported_phase_seconds": 36.13359358813614,
+      "encoder_runtime_sha256": "861840ed7fceef11e8e0000f44daae0b4c6171a869874ff344afedb1562d9d4b",
+      "decoder_runtime_sha256": "b5aeeb3ce5073972cd9711795a1d67e807af5863ed691e353e0ce0efecb5f9ee",
+      "engine_sha256": "9befac6faafbec3f4e9d609e36283df167040124379a32fdfff54ef1a3a97aad",
+      "qualification": "Cached generated Whisper bundle with timestamp-seek windows. The run overlapped other jobs and timing scope differs from Cohere."
+    }
+  },
+  "nano_five_minute_alignment": {
+    "status": "pass",
+    "timestamp_checks": {
+      "all_chunks_aligned": true,
+      "monotonic": true
+    },
+    "baseline_exact": true,
+    "covered_samples": 4800000,
+    "peak_rss_kib": 3551836,
+    "timing": {
+      "init_seconds": 9.748446021229029,
+      "wall_seconds": 158.58891276596114,
+      "audio_seconds": 300
+    },
+    "chunks": 10,
+    "alignment_seconds": 10.705365859903395,
+    "runtime": {
+      "model_library": {
+        "bytes": 69400,
+        "sha256": "82139a7f65a0f5e20a6bf33af3eeeac56664c337590dee4bf8d9cc83b19402d2"
+      },
+      "engine_library": {
+        "bytes": 2402960,
+        "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 912595856,
+        "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+      },
+      "manifest_map": {
+        "bytes": 98351,
+        "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+      },
+      "generated_c": {
+        "bytes": 209480,
+        "sha256": "b89a355287febcff8eb0984b04a8f2804e55cda32a6f28cd57319097206a9c48"
+      }
+    }
+  },
+  "two_b_five_minute_alignment": {
+    "status": "pass",
+    "timestamp_checks": {
+      "all_chunks_aligned": true,
+      "monotonic": true
+    },
+    "baseline_exact": true,
+    "covered_samples": 4800000,
+    "peak_rss_kib": 7019144,
+    "timing": {
+      "init_seconds": 50.336450055241585,
+      "wall_seconds": 116.16117038624361,
+      "audio_seconds": 300
+    },
+    "chunks": 10,
+    "alignment_seconds": 10.32409162959084,
+    "runtime": {
+      "model_library": {
+        "bytes": 81688,
+        "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+      },
+      "engine_library": {
+        "bytes": 2402960,
+        "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 345562,
+        "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+      }
+    },
+    "threads": 8
+  },
+  "five_minute_harness_comparison": {
+    "status": "pass",
+    "error": null,
+    "candidates": [
+      {
+        "name": "CKE-Nano",
+        "quality": {
+          "word_error_rate": 0.07246376811594203,
+          "word_errors": 50,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 73.07944448199123,
+          "real_time_factor": 0.24359814827330412
+        }
+      },
+      {
+        "name": "CKE-2B",
+        "quality": {
+          "word_error_rate": 0.07246376811594203,
+          "word_errors": 50,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 72.78089759498835,
+          "real_time_factor": 0.2426029919832945
+        }
+      },
+      {
+        "name": "Official-Nano",
+        "quality": {
+          "word_error_rate": 0.07246376811594203,
+          "word_errors": 50,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 6.833578135818243,
+          "real_time_factor": 0.02277859378606081
+        }
+      },
+      {
+        "name": "Official-2B",
+        "quality": {
+          "word_error_rate": 0.07101449275362319,
+          "word_errors": 49,
+          "reference_words": 690,
+          "candidate_words": 707
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 10.93776366347447,
+          "real_time_factor": 0.03645921221158157
+        }
+      },
+      {
+        "name": "Whisper-Base",
+        "quality": {
+          "word_error_rate": 0.05652173913043478,
+          "word_errors": 39,
+          "reference_words": 690,
+          "candidate_words": 703
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 47.67831948073581,
+          "real_time_factor": 0.1589277316024527
+        }
+      },
+      {
+        "name": "Parakeet",
+        "quality": {
+          "word_error_rate": 0.10434782608695652,
+          "word_errors": 72,
+          "reference_words": 690,
+          "candidate_words": 681
+        },
+        "performance": {
+          "audio_seconds": 300,
+          "wall_seconds": 546.2459298470058,
+          "real_time_factor": 1.8208197661566858
+        }
+      }
+    ],
+    "parakeet_runtime": {
+      "cke": {
+        "commit": "d3a6a8e557a310f5b7cc6229e3a5a4bd4c3f98c7",
+        "dirty": false
+      },
+      "model": {
+        "id": "nvidia/parakeet-tdt-0.6b-v3",
+        "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"
+      },
+      "peak_rss_bytes": 1390436352,
+      "policy": {
+        "kind": "overlapping_full_attention_windows",
+        "window_seconds": 300,
+        "overlap_seconds": 30,
+        "state": "reset_each_window",
+        "ownership": "word_midpoint_at_overlap_midpoint",
+        "timestamp_offset": "source_window_start"
+      },
+      "checks": {
+        "all_windows_completed": true,
+        "source_coverage_exact": true,
+        "finite_outputs": true,
+        "monotonic_word_timestamps": true,
+        "nonempty_transcript": true
+      }
+    },
+    "timing_qualification": "Same WAV and human transcript. Cached Whisper and Parakeet runtimes use different scheduling and timing scopes; workloads overlapped. No controlled speed ranking."
+  },
+  "two_b_chinese_trajectory": {
+    "status": "pass",
+    "audio": {
+      "bytes": 320044,
+      "sha256": "094b126d2768b1e7fa3d4c60cdb7b80befec5a5db99db3778c4fb4941178d2b1"
+    },
+    "request": {
+      "decoder_capacity": 256,
+      "language": "zh",
+      "transcript_mode": "verbatim",
+      "last_logits": true
+    },
+    "timing": {
+      "init_seconds": 39.24772776989266,
+      "wall_seconds": 20.301581795793027,
+      "audio_seconds": 10
+    },
+    "covered_samples": 160000,
+    "reference_parity": {
+      "exact_chunks": 1,
+      "divergences": [],
+      "transcript_agreement": {
+        "word_error_rate": 0,
+        "word_errors": 0,
+        "reference_words": 3,
+        "candidate_words": 3
+      },
+      "source": "official_model_output",
+      "identity": {
+        "bytes": 46193,
+        "sha256": "f2709958708f898d56a566a355f25b17a8793e3e540a610705406c2f7388b1a4"
+      },
+      "allowed_word_edits": null
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 81688,
+        "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+      },
+      "engine_library": {
+        "bytes": 2402960,
+        "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 4295191295,
+        "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+      },
+      "manifest_map": {
+        "bytes": 191607,
+        "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+      },
+      "generated_c": {
+        "bytes": 345562,
+        "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+      }
+    },
+    "threads": 4
+  },
+  "cases": [
+    {
+      "case": "last-2b-forty-two-minute",
+      "status": "pass",
+      "error": null,
+      "audio": {
+        "bytes": 81344098,
+        "sha256": "5690063a657511ab16498b2f9aefc720c8d1c517e1e450445a8467ce710116fe"
+      },
+      "covered_samples": 40672000,
+      "timing": {
+        "init_seconds": 29.05165979405865,
+        "wall_seconds": 798.3922377009876,
+        "audio_seconds": 2542
+      },
+      "peak_rss_kib": 6830864,
+      "workspace_bytes": 480315840,
+      "chunks": 79,
+      "all_eos": true,
+      "stages": {
+        "frontend_seconds": 27.06020513130352,
+        "encoder_seconds": 170.10019039409235,
+        "decoder_seconds": 549.2507641711272
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 81688,
+          "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 4295191295,
+          "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+        },
+        "manifest_map": {
+          "bytes": 191607,
+          "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+        },
+        "generated_c": {
+          "bytes": 345562,
+          "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+        }
+      }
+    },
+    {
+      "case": "long-nano-five-minute",
+      "status": "pass",
+      "timing": {
+        "init_seconds": 5.342670603655279,
+        "wall_seconds": 35.462668692693114,
+        "audio_seconds": 300
+      },
+      "audio": {
+        "bytes": 9600044,
+        "sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582"
+      },
+      "chunks": 10,
+      "covered_samples": 4800000,
+      "all_eos": true,
+      "peak_rss_kib": 3323612,
+      "workspace_bytes": 453675456,
+      "timestamp_checks": null,
+      "word_count": 0,
+      "reference_parity": null,
+      "stages": {
+        "frontend_seconds": 2.741472959984094,
+        "encoder_seconds": 7.1060570776462555,
+        "decoder_seconds": 24.18574986513704
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 69192,
+          "sha256": "1a282d24302351a2959aa0c8c19c6b5f9e53f3ae230b793d40c7923577c6afee"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 912595856,
+          "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+        },
+        "manifest_map": {
+          "bytes": 98351,
+          "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+        },
+        "generated_c": {
+          "bytes": 207214,
+          "sha256": "4d72e4954073df65bbc1a82438cdbb37f516c1818ffda32adf540f8cd035e1de"
+        }
+      }
+    },
+    {
+      "case": "long-nano-forty-two-minute",
+      "status": "mismatch",
+      "timing": {
+        "init_seconds": 10.859054347034544,
+        "wall_seconds": 349.1937940879725,
+        "audio_seconds": 2542
+      },
+      "audio": {
+        "bytes": 81344098,
+        "sha256": "5690063a657511ab16498b2f9aefc720c8d1c517e1e450445a8467ce710116fe"
+      },
+      "chunks": 79,
+      "covered_samples": 40672000,
+      "all_eos": true,
+      "peak_rss_kib": 3363304,
+      "workspace_bytes": 453675456,
+      "timestamp_checks": null,
+      "word_count": 0,
+      "reference_parity": {
+        "exact_chunks": 71,
+        "divergences": [
+          {
+            "chunk": 3,
+            "first_token": 120,
+            "actual_count": 153,
+            "expected_count": 151
+          },
+          {
+            "chunk": 5,
+            "first_token": 40,
+            "actual_count": 141,
+            "expected_count": 144
+          },
+          {
+            "chunk": 22,
+            "first_token": 111,
+            "actual_count": 166,
+            "expected_count": 167
+          },
+          {
+            "chunk": 35,
+            "first_token": 89,
+            "actual_count": 151,
+            "expected_count": 149
+          },
+          {
+            "chunk": 67,
+            "first_token": 170,
+            "actual_count": 180,
+            "expected_count": 179
+          },
+          {
+            "chunk": 69,
+            "first_token": 6,
+            "actual_count": 111,
+            "expected_count": 107
+          },
+          {
+            "chunk": 70,
+            "first_token": 96,
+            "actual_count": 170,
+            "expected_count": 168
+          },
+          {
+            "chunk": 76,
+            "first_token": 6,
+            "actual_count": 154,
+            "expected_count": 156
+          }
+        ],
+        "transcript_agreement": {
+          "word_error_rate": 0.00013723068478111705,
+          "word_errors": 1,
+          "reference_words": 7287,
+          "candidate_words": 7286
+        },
+        "source": "official_model_output",
+        "identity": {
+          "bytes": 227876,
+          "sha256": "e4b2af325621a2f739cba8d9296a73e4f0c22e64a6cadf43640ab210eb9d5711"
+        }
+      },
+      "stages": {
+        "frontend_seconds": 23.67708710813895,
+        "encoder_seconds": 50.87641357211396,
+        "decoder_seconds": 243.57788130408153
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 69192,
+          "sha256": "1a282d24302351a2959aa0c8c19c6b5f9e53f3ae230b793d40c7923577c6afee"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 912595856,
+          "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+        },
+        "manifest_map": {
+          "bytes": 98351,
+          "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+        },
+        "generated_c": {
+          "bytes": 207214,
+          "sha256": "4d72e4954073df65bbc1a82438cdbb37f516c1818ffda32adf540f8cd035e1de"
+        }
+      }
+    },
+    {
+      "case": "last-nano-five-minute",
+      "status": "pass",
+      "timing": {
+        "init_seconds": 7.886055148206651,
+        "wall_seconds": 73.07944448199123,
+        "audio_seconds": 300
+      },
+      "audio": {
+        "bytes": 9600044,
+        "sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582"
+      },
+      "chunks": 10,
+      "covered_samples": 4800000,
+      "all_eos": true,
+      "peak_rss_kib": 3332500,
+      "workspace_bytes": 453675456,
+      "timestamp_checks": null,
+      "word_count": 0,
+      "reference_parity": {
+        "exact_chunks": 8,
+        "divergences": [
+          {
+            "chunk": 3,
+            "first_token": 120,
+            "actual_count": 153,
+            "expected_count": 151
+          },
+          {
+            "chunk": 5,
+            "first_token": 40,
+            "actual_count": 141,
+            "expected_count": 144
+          }
+        ],
+        "transcript_agreement": {
+          "word_error_rate": 0,
+          "word_errors": 0,
+          "reference_words": 707,
+          "candidate_words": 707
+        },
+        "source": "official_model_output",
+        "identity": {
+          "bytes": 372427,
+          "sha256": "ed556100fd0784cc828f8dbc83f144380fa7e8aee215e4a00041ba3926d95ffa"
+        },
+        "allowed_word_edits": 1
+      },
+      "stages": {
+        "frontend_seconds": 3.4753072638995945,
+        "encoder_seconds": 32.07837098650634,
+        "decoder_seconds": 30.083260343875736
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 69400,
+          "sha256": "82139a7f65a0f5e20a6bf33af3eeeac56664c337590dee4bf8d9cc83b19402d2"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 912595856,
+          "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+        },
+        "manifest_map": {
+          "bytes": 98351,
+          "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+        },
+        "generated_c": {
+          "bytes": 209480,
+          "sha256": "b89a355287febcff8eb0984b04a8f2804e55cda32a6f28cd57319097206a9c48"
+        }
+      }
+    },
+    {
+      "case": "taps-nano-short-alignment-replay",
+      "status": "pass",
+      "timing": {
+        "init_seconds": 14.73012147191912,
+        "wall_seconds": 44.76401078281924,
+        "audio_seconds": 7.435
+      },
+      "audio": {
+        "bytes": 237964,
+        "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+      },
+      "chunks": 1,
+      "covered_samples": 118960,
+      "all_eos": true,
+      "peak_rss_kib": 2739448,
+      "workspace_bytes": 453675456,
+      "timestamp_checks": {
+        "all_chunks_aligned": true,
+        "monotonic": true
+      },
+      "word_count": 23,
+      "reference_parity": null,
+      "stages": {
+        "frontend_seconds": 0.08950896188616753,
+        "encoder_seconds": 38.284849795047194,
+        "decoder_seconds": 2.177285353653133,
+        "alignment_seconds": 0.253100261092186
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 69296,
+          "sha256": "6a4d14050c84ca69c150ce1bac09bbf27ff5945f8c9f2c2ddab092018e954654"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 912595856,
+          "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+        },
+        "manifest_map": {
+          "bytes": 98351,
+          "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+        },
+        "generated_c": {
+          "bytes": 208485,
+          "sha256": "0fd8452859b180edc9985739a5c3366a8ee94172611bad434ee306c838265633"
+        }
+      }
+    },
+    {
+      "case": "long-2b-five-minute",
+      "status": "pass",
+      "timing": {
+        "init_seconds": 22.83325646724552,
+        "wall_seconds": 89.4834409491159,
+        "audio_seconds": 300
+      },
+      "audio": {
+        "bytes": 9600044,
+        "sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582"
+      },
+      "chunks": 10,
+      "covered_samples": 4800000,
+      "all_eos": true,
+      "peak_rss_kib": 6839168,
+      "workspace_bytes": 480315840,
+      "timestamp_checks": null,
+      "word_count": 0,
+      "reference_parity": null,
+      "stages": {
+        "frontend_seconds": 2.932323762215674,
+        "encoder_seconds": 29.583651473280042,
+        "decoder_seconds": 52.779158441815525
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 81480,
+          "sha256": "1fe29be83cbef4e92ca4f59cf410f1c74e53b4e6e1669eff88d79dd0da34d92c"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 4295191295,
+          "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+        },
+        "manifest_map": {
+          "bytes": 191607,
+          "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+        },
+        "generated_c": {
+          "bytes": 343292,
+          "sha256": "b6fffa6dcea0ad0d93beb693b92031191a8f1012d70898d7a9e6fe08590a30df"
+        }
+      }
+    },
+    {
+      "case": "taps-2b-short-alignment-replay",
+      "status": "pass",
+      "timing": {
+        "init_seconds": 33.52800135407597,
+        "wall_seconds": 17.00365746114403,
+        "audio_seconds": 7.435
+      },
+      "audio": {
+        "bytes": 237964,
+        "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+      },
+      "chunks": 1,
+      "covered_samples": 118960,
+      "all_eos": true,
+      "peak_rss_kib": 6287368,
+      "workspace_bytes": 480315840,
+      "timestamp_checks": {
+        "all_chunks_aligned": true,
+        "monotonic": true
+      },
+      "word_count": 23,
+      "reference_parity": null,
+      "stages": {
+        "frontend_seconds": 0.07182411290705204,
+        "encoder_seconds": 1.7343679014593363,
+        "decoder_seconds": 1.6677744458429515,
+        "alignment_seconds": 1.2480132416822016
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 81584,
+          "sha256": "b6c960ad3813edce906369a690a776ba2d7997021bbb6c0344079132f10ba881"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 4295191295,
+          "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+        },
+        "manifest_map": {
+          "bytes": 191607,
+          "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+        },
+        "generated_c": {
+          "bytes": 344567,
+          "sha256": "16a611b6550512fb17d85ad6d2d0e58a013e4641ce9b78e1e76b54a09ca0d278"
+        }
+      }
+    },
+    {
+      "case": "last-2b-five-minute",
+      "status": "pass",
+      "timing": {
+        "init_seconds": 35.798325879033655,
+        "wall_seconds": 72.78089759498835,
+        "audio_seconds": 300
+      },
+      "audio": {
+        "bytes": 9600044,
+        "sha256": "7d1be9de45062a32b94e8e8e65f86ce4422551db21f81b59f8f3a8044bd1b582"
+      },
+      "chunks": 10,
+      "covered_samples": 4800000,
+      "all_eos": true,
+      "peak_rss_kib": 6849008,
+      "workspace_bytes": 480315840,
+      "timestamp_checks": null,
+      "word_count": 0,
+      "reference_parity": {
+        "exact_chunks": 7,
+        "divergences": [
+          {
+            "chunk": 3,
+            "first_token": 132,
+            "actual_count": 155,
+            "expected_count": 157
+          },
+          {
+            "chunk": 5,
+            "first_token": 103,
+            "actual_count": 137,
+            "expected_count": 135
+          },
+          {
+            "chunk": 6,
+            "first_token": 10,
+            "actual_count": 144,
+            "expected_count": 143
+          }
+        ],
+        "transcript_agreement": {
+          "word_error_rate": 0.0014144271570014145,
+          "word_errors": 1,
+          "reference_words": 707,
+          "candidate_words": 707
+        },
+        "source": "official_model_output",
+        "identity": {
+          "bytes": 347482,
+          "sha256": "20dd7493fb93c53ca16c89009b690122a5c8b6d81e90257e9b94c67ace860ce8"
+        },
+        "allowed_word_edits": 1
+      },
+      "stages": {
+        "frontend_seconds": 2.692573308944702,
+        "encoder_seconds": 29.045219217892736,
+        "decoder_seconds": 36.113985602743924
+      },
+      "runtime": {
+        "model_library": {
+          "bytes": 81688,
+          "sha256": "ba7dbdffad88dbc86b3096e52a396aef767f0bdb88118b1b8e8724e6abcb0dda"
+        },
+        "engine_library": {
+          "bytes": 2402960,
+          "sha256": "08844f455e0cc579a13af70fe45b17f14912c196547e9613d4fb4c7da583d406"
+        },
+        "tokenizer_library": {
+          "bytes": 70608,
+          "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+        },
+        "weights": {
+          "bytes": 4295191295,
+          "sha256": "534226daabc5268b911ed73204221c419db8092c086bb3ca3e239bc97e4c0e91"
+        },
+        "manifest_map": {
+          "bytes": 191607,
+          "sha256": "064b543784ca3cba1ef3bdedc0a7fbe9cca25e4bc5c019a55f5ffc178c16dfcf"
+        },
+        "generated_c": {
+          "bytes": 345562,
+          "sha256": "7af2c437b968cca8cfcdffc9db3fd2619b86af10ba371e5a693742a75cf5fe18"
+        }
+      }
+    }
+  ],
+  "checks": {
+    "nano_two_concurrent_processes": {
+      "status": "pass",
+      "threads_per_process": 4,
+      "identical_token_trajectories": true,
+      "fixture_seconds": 7.435
+    },
+    "nano_last_logits_exact": true,
+    "nano_short_timestamp_oracle_exact": true,
+    "two_b_last_logits_exact": true
+  },
+  "five_minute_full_logits_reference": {
+    "nano": {
+      "exact_chunks": 8,
+      "normalized_word_edits": 0,
+      "reference_words": 707
+    },
+    "full_2b": {
+      "exact_chunks": 7,
+      "normalized_word_edits": 1,
+      "reference_words": 707
+    }
+  },
+  "historical_comparison": {
+    "nano": 4.676701822783798,
+    "full_2b": 11.522236425429583,
+    "nano_42min": 44.77491199225187,
+    "historical_parakeet_42min": {
+      "audio_seconds": 2542,
+      "qualification": "same host and audio hash; historical CKE revision and different model/window policy",
+      "rtf": 0.34694950786782064,
+      "seconds": 881.945649,
+      "source_revision": "87b49720d923f56abd6607c0ad834c837a373cac"
+    },
+    "qualification": "Official reference uses batched chunks. The historical Parakeet case uses the same 42-minute audio and host with a different CKE revision and chunking policy. These measurements do not establish controlled speedup."
+  }
+}

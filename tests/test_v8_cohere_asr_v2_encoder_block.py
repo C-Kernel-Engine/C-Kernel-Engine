@@ -167,6 +167,12 @@ def test_full_asr_v2_encoder_codegen_omits_relative_positions_and_runs_finalizer
     assert "1, hidden_b, NULL, encoded_frames" in generated
     assert "ck_model_audio_encoder_finalize_workspace_bytes" in generated
     assert "ck_model_run_audio_encoder_finalize" in generated
+    assert "ck_model_run_audio_encoder_alignment" not in generated
+    config.update(audio_word_timestamp_layer=0, audio_word_boundary_layer=1)
+    tapped = codegen._emit_audio_encoder_entrypoint(ops, config)
+    assert "if (timestamp_tap) memcpy(timestamp_tap, hidden_b" in tapped
+    assert "if (boundary_tap) memcpy(boundary_tap, hidden_a" in tapped
+    assert "tap_elements < (size_t)capacity * 768u" in tapped
 
 
 def test_existing_relative_position_encoder_codegen_sequence_is_preserved():

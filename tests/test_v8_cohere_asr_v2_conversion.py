@@ -143,7 +143,10 @@ def test_converter_builds_full_2b_transcription_geometry(tmp_path: Path):
         json.dumps(processor_config()), encoding="utf-8"
     )
     policy = tmp_path / "policy.json"
-    policy.write_text('{"artifact_scope":"audio_transcription"}', encoding="utf-8")
+    policy.write_text(
+        '{"artifact_scope":"audio_transcription","audio_decoder_token_capacity":256}',
+        encoding="utf-8",
+    )
 
     config = converter._build_config(tmp_path, "cohere_asr_v2", policy)
 
@@ -157,6 +160,9 @@ def test_converter_builds_full_2b_transcription_geometry(tmp_path: Path):
         "audio_decoder_token_ids", "audio_decoder_encoder",
     ]
     assert config["audio_word_boundary_layer"] == 24
+    assert config["audio_decoder_token_capacity"] == 256
+    assert config["audio_transformer_decoder_block_workspace_bytes"] == 27_489_408
+    assert config["audio_transformer_decoder_finalize_workspace_bytes"] == 9_965_632
 
 
 def test_converter_identity_mapping_is_complete_except_training_counter():

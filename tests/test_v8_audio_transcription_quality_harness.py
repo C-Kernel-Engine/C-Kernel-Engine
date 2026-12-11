@@ -23,6 +23,7 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
             cohere.write_text(json.dumps({
                 "schema": "cke.cohere_asr_v2.generated_waveform_e2e.v1",
                 "status": "pass",
+                "audio": {"sha256": "same-audio"},
                 "transcript": "one two three",
                 "timing": {"audio_seconds": 2.0, "wall_seconds": 1.0},
             }), encoding="utf-8")
@@ -30,14 +31,17 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
             parakeet.write_text(json.dumps({
                 "schema": "cke.parakeet.long_audio",
                 "status": "PASS",
+                "input": {"sha256": "same-audio"},
                 "transcript": "one two",
                 "total_elapsed_seconds": 4.0,
                 "real_time_factor": 2.0,
             }), encoding="utf-8")
             report = quality.compare(reference, [
                 f"cohere={cohere}", f"parakeet={parakeet}",
-            ])
+            ], audio_sha256="same-audio")
             self.assertEqual(report["status"], "pass")
+            with self.assertRaisesRegex(ValueError, "mismatched audio SHA-256"):
+                quality.compare(reference, [f"cohere={cohere}"], audio_sha256="different")
             self.assertEqual(report["candidates"][0]["quality"]["word_error_rate"], 0)
             self.assertAlmostEqual(
                 report["candidates"][1]["quality"]["word_error_rate"], 1 / 3
@@ -60,6 +64,25 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
                 quality.compare(reference, [f"failed={failed}"])
             with self.assertRaisesRegex(ValueError, "at least one"):
                 quality.compare(reference, [])
+
+    def test_whisper_long_audio_requires_complete_successful_decode(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "whisper.json"
+            report = {
+                "schema": "cke.whisper_e2e", "status": "ok",
+                "decoder": {"stop": "segment_complete", "transcript_text": "one two"},
+                "timing": {"parent_wall_seconds": 7.0},
+                "segments": [{"end_seconds": 14.0}],
+            }
+            path.write_text(json.dumps(report), encoding="utf-8")
+            row = quality.candidate_row("whisper", path, "one two")
+            self.assertEqual(row["quality"]["word_errors"], 0)
+            self.assertEqual(row["performance"]["wall_seconds"], 7.0)
+            self.assertEqual(row["performance"]["real_time_factor"], 0.5)
+            report["decoder"]["stop"] = "token_limit"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not passing"):
+                quality.candidate_row("whisper", path, "one two")
 
 
 if __name__ == "__main__":
