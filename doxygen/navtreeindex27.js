@@ -1,5 +1,9 @@
 var NAVTREEINDEX27 =
 {
+"structNUMANode.html":[1,0,106],
+"structNUMANode.html#a0c71fe04154d6a80d08829e547f5145d":[1,0,106,0],
+"structNUMANode.html#a11cae96c43efc187a78bb509aa86355b":[1,0,106,3],
+"structNUMANode.html#aad2dccb35d57507ce243031012618337":[1,0,106,4],
 "structNUMANode.html#abe328366c0632dadc801508c6bbc44df":[1,0,106,1],
 "structNUMANode.html#ad207fd0ff088689dc91e40729dc9c60a":[1,0,106,2],
 "structNUMATopology.html":[1,0,107],
@@ -245,9 +249,5 @@ var NAVTREEINDEX27 =
 "structck__checked__frame__codec.html#acf1afbbff43adfe1fb1f8a1323dd2acb":[1,0,22,1],
 "structck__checked__frame__codec.html#aeab16e33be7da415cd7e457605df9daf":[1,0,22,0],
 "structck__checked__frame__codec.html#af55cf19d75b7b8dec7496d6be62396e2":[1,0,22,2],
-"structck__checked__frame__codec__prefix.html":[1,0,23],
-"structck__checked__frame__codec__prefix.html#a0997294a8100424e872a676170318e90":[1,0,23,1],
-"structck__checked__frame__codec__prefix.html#a94190282f2076b0371edc6f55c2d82f8":[1,0,23,0],
-"structck__checked__frame__codec__prefix__control.html":[1,0,24],
-"structck__checked__frame__codec__prefix__control.html#a06a6e505c6399ea28a6f9e5b0430fc94":[1,0,24,0]
+"structck__checked__frame__codec__prefix.html":[1,0,23]
 };
