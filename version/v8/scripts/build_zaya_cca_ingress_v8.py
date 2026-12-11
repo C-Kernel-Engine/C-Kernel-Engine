@@ -68,7 +68,7 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
         )
         if packed:
             projection["kernel"] = "linear_rows_bf16_packed_checked"
-            projection["params"]["call_constants"]["pair_chunk"] = min(width // 2, 512)
+            projection["params"]["call_constants"]["pair_chunk"] = min(width // 2, 256 if rows == 1 else 512)
         buffers[name] = {"shape": [rows, channels]}
         weights[weight] = ([channels, width], "BF16")
         ops.append(projection)

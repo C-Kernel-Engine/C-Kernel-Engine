@@ -197,3 +197,20 @@ were outside the bound. The first differing residual was layer 36.
 Keep the row shape, cache operands, and contiguous expert grouping in
 the X-Ray capture. Check the first differing arithmetic boundary on
 identical operands before changing the policy or tolerance.
+
+## Cached projection replay
+
+Isolate layer 36 by replaying its prefill and first cached step with
+the PyTorch residual and router state. Keep the published temporal
+history and attention cache fixed. The connected mismatch reproduced
+on the same cache. Input normalization matched; Q differed at two
+values and K at one. The original 512-pair reduction was used for
+the one-row projection. A 256-pair partition reproduced the five
+captured projections on identical operands. It also reproduced all
+25 captured layer boundaries in the generated replay, including its
+FP32 residual. The packed circuit now declares the partition by
+projection row count. Multirow prefill keeps its existing partition.
+
+When reporting speed, retain individual measurements and record host
+contention alongside page faults. A no-major-fault sample still reflects
+competing work that ran on the same cores.

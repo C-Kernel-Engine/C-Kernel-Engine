@@ -151,3 +151,13 @@ def test_packed_profile_declares_providers_and_weight_layouts():
     assert len(prepared.transforms) == 16
     with pytest.raises(ValueError, match="complete 16-channel tiles"):
         build_decoder(3, packed=True, **{**geometry, "head_dim": 8})
+
+
+
+def test_packed_cca_partitions_follow_projection_row_count():
+    for rows, expected in ((1, 256), (6, 512)):
+        graph, _, _ = build_decoder(rows, layers=1, packed=True)
+        ops = {node["id"]: node for node in graph["block_types"]["block"]["body"]["ops"]}
+        for name in ("q", "k", "v_current", "v_delayed"):
+            assert ops[f"layer_0__{name}"]["params"]["call_constants"]["pair_chunk"] == expected
+        assert ops["layer_0__attention_output"]["params"]["call_constants"]["pair_chunk"] == 256
