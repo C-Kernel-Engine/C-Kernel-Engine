@@ -1,5 +1,6 @@
 var NAVTREEINDEX25 =
 {
+"structCKLayerGradOffsets.html#ace7e61f43563a3d22ea91a363aeb5609":[1,0,64,25],
 "structCKLayerGradOffsets.html#ad3dcd4463deb7947578383f61a5800d9":[1,0,64,36],
 "structCKLayerGradOffsets.html#ada5e0bec439bedbacce85db5a7ecebde":[1,0,64,32],
 "structCKLayerGradOffsets.html#adb3cdd15a030bb3684a4f06ad3e71c60":[1,0,64,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX25 =
 "structCKSection.html#aa030a13ebf6b121d19344e0249786fb8":[1,0,83,9],
 "structCKSection.html#aa21574168860ae278245951028df3ff0":[1,0,83,23],
 "structCKSection.html#aac276147ba6022404e73010f3ecd203b":[1,0,83,8],
-"structCKSection.html#aaccfd552f51b90a5aa47a76b0e4be4aa":[1,0,83,6],
-"structCKSection.html#aaf13683953b54b12a83a90251eb6a881":[1,0,83,26]
+"structCKSection.html#aaccfd552f51b90a5aa47a76b0e4be4aa":[1,0,83,6]
 };

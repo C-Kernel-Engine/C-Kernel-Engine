@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structCKSection.html#aaf13683953b54b12a83a90251eb6a881":[1,0,83,26],
 "structCKSection.html#abd9ca87b9ad74cd97d0096872749fbc8":[1,0,83,27],
 "structCKSection.html#ac6da7ff6bd601c3b82ea4a5cebced72c":[1,0,83,4],
 "structCKSection.html#acd76a9f347cf9d4551e7c7cd33ca8f30":[1,0,83,13],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structMemorySlot.html#a8db087de44e502b76946628000b9ce14":[1,0,103,2],
 "structMemorySlot.html#a9ac221e5878a5d6ce26d7c711fced364":[1,0,103,3],
 "structMemorySlot.html#af95b0bc9c39a80072ba71c88506125d3":[1,0,103,0],
-"structMemorySlot.html#afed85487a039a8b26e3e1b92453c6f59":[1,0,103,6],
-"structNUMANode.html":[1,0,106]
+"structMemorySlot.html#afed85487a039a8b26e3e1b92453c6f59":[1,0,103,6]
 };
