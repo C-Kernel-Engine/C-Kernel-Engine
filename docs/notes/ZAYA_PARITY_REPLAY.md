@@ -344,3 +344,26 @@ for generated provider and model declaration tests. Set
 `CK_ZAYA_CHAT_GELU_CAPTURE` to `chat-layer8-piecewise.npz` and
 `CK_ZAYA_CHAT_ATTENTION_CAPTURE` to `chat-layer28-inputs.npz` to
 exercise the released same-input cases.
+
+## Released mapped 25-token chat result
+
+The checked reference-arithmetic profile reproduced the research
+logits byte for byte. Prefill and the first teacher-forced cached step
+selected 107 and 818, matching PyTorch. Both had zero logits outside
+the existing gate, and all 40 residual and expert ID tensors matched
+exactly at both steps. Fifteen prefill logits and eleven cached logits
+differed. Maximum absolute errors were 0.125 and 0.0625 respectively.
+All 200 traced tensors matched bitwise at the first cached step.
+
+On the same eight Ryzen physical cores, the two clean native samples
+had median times of 389.6 ms prefill and 77.9 ms cached. Seven serial
+PyTorch samples per phase gave medians of 322.3 ms and 86.2 ms. The
+longer prefill therefore remains about 21 percent slower. Rebuilding
+and staging the file-backed arenas is still a separate startup cost.
+The two released fixtures cover only prefill and one teacher-forced
+cached call. Resident serving, additional continuation, and diffusion
+require separate tests.
+
+The generated library links only the system C library, math library,
+and loader. Local DSL checks and all 26 affected consumer checks
+passed with the mapped changes.
