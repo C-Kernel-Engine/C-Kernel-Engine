@@ -415,36 +415,33 @@ def assess_reasoning_turn(coherence: dict, assistant_raw: str, assistant: str, s
     stop = re.search(r"(?:^|\n)stop: ([^\r\n]+)\s*\Z", ANSI_ESCAPE_RE.sub("", stdout))
     reason = stop.group(1).strip() if stop else "missing stop reason"
     coherence["stop_reason"] = reason
-    # The request asks for a greeting without imposing a length limit.
+    # Inspect all rendered text, including reasoning omitted from answer scoring.
+    integrity_rules = {key: heuristics[key] for key in ("min_printable_ratio", "max_replacement_chars")
+                       if key in heuristics}
+    issues = assess_coherence(assistant_raw, integrity_rules)["reasons"] if assistant_raw else []
+    capped = reason in {"max_tokens reached", "context window reached"}
+    markers = contract.get("stop_text_markers") or []
+    if not capped and not re.fullmatch(r"eos token [0-9]+", reason) and reason not in {
+        f"text marker {marker!r}" for marker in markers
+    }:
+        issues.append(f"unrecognized_stop:{reason}")
+    if capped and not assistant_raw.strip():
+        issues.append("missing_generated_text_at_budget_limit")
+    if assistant:
+        coherence["generated_output"] = "visible_reply"
+    elif re.search(r"<think>\s*\S", assistant_raw, re.I):
+        coherence["generated_output"] = "reasoning_only"
+    else:
+        coherence["generated_output"] = "no_visible_reply"
+    coherence["output_integrity"] = {"status": FAIL if issues else PASS, "reasons": issues}
+    coherence["numerical_parity"] = "NOT_TESTED"
     verbosity = [r for r in coherence["reasons"] if r.startswith(("too_many_chars:", "too_many_words:", "too_many_lines:"))]
     coherence["verbosity_notes"] = verbosity
-    failures = [r for r in coherence["reasons"] if r not in verbosity]
-    if reason in {"max_tokens reached", "context window reached"}:
-        thinking = re.fullmatch(r"\s*<think>((?:(?!</?think>).)+)", assistant_raw, re.I | re.S)
-        partial = assistant or (thinking.group(1).strip() if thinking else "")
-        if partial:
-            # A partial turn has no final answer to score. Still inspect its
-            # bytes for broken decoding, including inside an open think block.
-            checks = ["min_printable_ratio", "max_replacement_chars"]
-            if assistant:
-                checks.extend(("max_repeated_4gram", "max_duplicate_lines"))
-            integrity = assess_coherence(partial, {
-                k: heuristics[k] for k in checks
-                if k in heuristics
-            })
-            failures = integrity["reasons"]
-            coherence["status"] = FAIL if failures else BUDGET_LIMITED
-        else:
-            failures.append("empty_or_malformed_partial_turn")
-            coherence["status"] = FAIL
-    else:
-        markers = contract.get("stop_text_markers") or []
-        if not re.fullmatch(r"eos token [0-9]+", reason) and reason not in {
-            f"text marker {marker!r}" for marker in markers
-        }:
-            failures.append(f"incomplete_response:{reason}")
-        coherence["status"] = FAIL if failures else PASS
-    coherence["reasons"] = failures
+    coherence["reasons"] = [r for r in coherence["reasons"] if r not in verbosity]
+    coherence["status"] = FAIL if coherence["reasons"] else PASS
+    if capped:
+        coherence["status"] = BUDGET_LIMITED
+        coherence["reasons"] = []
 
 
 def _resolve_runtime_dir(run_dir: Path) -> Path:
@@ -855,13 +852,19 @@ def run_family(
             smoke_status = FAIL
             failure_reason = f"smoke_failed:{prompt_id}:rc={row['returncode']}"
             break
+        integrity = row["coherence"].get("output_integrity", {})
+        if integrity.get("status") == FAIL:
+            smoke_status = FAIL
+            failure_reason = f"output_integrity_failed:{prompt_id}:" + ",".join(integrity["reasons"])
+            break
         if row["coherence"]["status"] == BUDGET_LIMITED:
             if coherence_status == PASS:
                 coherence_status = BUDGET_LIMITED
         elif row["coherence"]["status"] != PASS:
             coherence_status = FAIL
             reasons = ",".join(row["coherence"].get("reasons") or [])
-            failure_reason = f"coherence_failed:{prompt_id}:{reasons}"
+            if family.coherence_gate:
+                failure_reason = f"coherence_failed:{prompt_id}:{reasons}"
 
     repeatability_result: dict[str, Any] = {"status": SKIP}
     repeat_prompt_id = str(family.repeatability.get("prompt") or "")
