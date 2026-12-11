@@ -238,3 +238,26 @@ residual and router state taken from different traces. The report
 records the cache hash. Capture and compare connected cache values
 separately when the fixed-cache replay cannot reproduce a connected
 mismatch.
+
+## Released six-token paired result
+
+On Ryzen 9 9950X3D, with eight pinned physical cores, the corrected
+mapped profile met the 0.02 absolute and 0.02 relative logit gate
+on prefill and the first teacher-forced cached call. All 40 residual
+checkpoints and 40 expert ID tensors matched exactly at each step.
+The greedy IDs were 142253 and 1390. There were zero out-of-bound
+logits at either step. The RMSE was 0.00169105 on prefill and
+0.00050319 on the cached call. At prefill, 35 of 40 router state
+tensors and 32 of 40 router logit tensors matched bitwise. All 200
+captured layer fields matched bitwise on the first cached call.
+
+The first mapped prefill after startup had two 189.4 ms runs and one
+196.5 ms run without major page faults. The earlier Ryzen PyTorch
+median on the same fixture and affinity was 193.9 ms. After adding the
+single-row setting, the two clean prefill samples were 177.8 ms, and
+the first fixed-history cached pair was 73.8 ms. The PyTorch warmed
+cached samples varied by over four times under contention, so the
+absolute CKE timing is more useful than a speedup ratio. Rebuilding
+and loading a shape-specific replay arena took minutes from disk.
+These timings do not certify a continuously loaded server, other
+prompt shapes, or the self-speculative diffusion path.
