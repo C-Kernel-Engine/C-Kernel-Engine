@@ -2735,7 +2735,7 @@ size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
     return cursor;
 }
 
-int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
+static int ck_audio_transformer_decoder_block(
     const float *input, const float *encoder,
     const void *self_norm_weight,
     const void *self_q_weight, const void *self_k_weight,
@@ -2751,8 +2751,16 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
     float *output, void *workspace, size_t workspace_bytes,
     int tokens, int encoder_frames, int hidden_size, int intermediate_size,
     int heads, int kv_heads, int head_dim, float rms_norm_epsilon,
-    float rope_theta, int position_offset)
+    float rope_theta, int position_offset,
+    float *self_key, float *self_value, int self_capacity,
+    float *cross_key, float *cross_value)
 {
+    const int cached = self_key != NULL;
+    if (cached && (!self_value || !cross_key || !cross_value ||
+                   tokens <= 0 || self_capacity < tokens || position_offset < 0 ||
+                   position_offset > self_capacity - tokens ||
+                   (position_offset != 0 && tokens != 1))) return -2;
+    const int history = cached ? position_offset + tokens : tokens;
     const void *required[] = {
         input, encoder, self_norm_weight, self_q_weight, self_k_weight,
         self_v_weight, self_q_norm_weight, self_k_norm_weight,
@@ -2771,7 +2779,7 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
     }
     const size_t required_bytes =
         audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
-            tokens, encoder_frames, hidden_size, intermediate_size,
+            history, encoder_frames, hidden_size, intermediate_size,
             heads, kv_heads, head_dim);
     if (required_bytes == 0) return -2;
     if (workspace_bytes < required_bytes) return -3;
@@ -2789,7 +2797,7 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
     if (ff_elements > max_gemm_elements) max_gemm_elements = ff_elements;
     size_t attention_bytes =
         attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
-            tokens, tokens, head_dim);
+            tokens, history, head_dim);
     const size_t cross_attention_bytes =
         attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
             tokens, encoder_frames, head_dim);
@@ -2897,9 +2905,24 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
     rope_forward_qk_split_direct_muse_pytorch_bf16_storage(
         q, k, NULL, 0, heads, kv_heads, tokens, head_dim, head_dim,
         position_offset, head_dim, rope_theta);
-    if (!attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+    if (cached) {
+        const size_t row = (size_t)tokens * (size_t)head_dim;
+        for (int head = 0; head < kv_heads; ++head) {
+            const size_t target =
+                ((size_t)head * (size_t)self_capacity + (size_t)position_offset) *
+                (size_t)head_dim;
+            memcpy(self_key + target, k + (size_t)head * row, row * sizeof(float));
+            memcpy(self_value + target, v + (size_t)head * row, row * sizeof(float));
+        }
+    }
+    const int self_ok = cached && position_offset != 0
+        ? attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(
+            q, self_key, self_value, stage, heads, kv_heads, tokens, history,
+            head_dim, head_dim, self_capacity, attention_raw, attention_bytes)
+        : attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(
             q, k, v, stage, heads, kv_heads, tokens, head_dim, head_dim,
-            attention_raw, attention_bytes)) return -4;
+            attention_raw, attention_bytes);
+    if (!self_ok) return -4;
     ck_fastconformer_transpose_head_to_token(
         stage, temporary, tokens, heads, head_dim);
     CK_DEC_GEMM(temporary, self_out_weight, projected,
@@ -2914,22 +2937,26 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
                 tokens, hidden_size, hidden_size);
     ck_fastconformer_transpose_token_to_head(
         temporary, q, tokens, heads, head_dim);
-    CK_DEC_GEMM(encoder, cross_k_weight, kv_temporary,
-                encoder_frames, hidden_size, hidden_size);
-    ck_fastconformer_transpose_token_to_head(
-        kv_temporary, k, encoder_frames, heads, head_dim);
-    CK_DEC_GEMM(encoder, cross_v_weight, kv_temporary,
-                encoder_frames, hidden_size, hidden_size);
-    ck_fastconformer_transpose_token_to_head(
-        kv_temporary, v, encoder_frames, heads, head_dim);
+    float *encoder_key = cached ? cross_key : k;
+    float *encoder_value = cached ? cross_value : v;
+    if (!cached || position_offset == 0) {
+        CK_DEC_GEMM(encoder, cross_k_weight, kv_temporary,
+                    encoder_frames, hidden_size, hidden_size);
+        ck_fastconformer_transpose_token_to_head(
+            kv_temporary, encoder_key, encoder_frames, heads, head_dim);
+        CK_DEC_GEMM(encoder, cross_v_weight, kv_temporary,
+                    encoder_frames, hidden_size, hidden_size);
+        ck_fastconformer_transpose_token_to_head(
+            kv_temporary, encoder_value, encoder_frames, heads, head_dim);
+        rmsnorm_forward_pytorch_bf16_storage(
+            encoder_key, cross_k_norm, encoder_key, NULL, heads * encoder_frames,
+            head_dim, head_dim, rms_norm_epsilon);
+    }
     rmsnorm_forward_pytorch_bf16_storage(
         q, cross_q_norm, q, NULL, heads * tokens, head_dim, head_dim,
         rms_norm_epsilon);
-    rmsnorm_forward_pytorch_bf16_storage(
-        k, cross_k_norm, k, NULL, heads * encoder_frames, head_dim,
-        head_dim, rms_norm_epsilon);
     if (!attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(
-            q, k, v, stage, heads, heads, tokens, encoder_frames,
+            q, encoder_key, encoder_value, stage, heads, heads, tokens, encoder_frames,
             head_dim, head_dim, encoder_frames,
             attention_raw, attention_bytes)) return -5;
     ck_fastconformer_transpose_head_to_token(
@@ -2964,6 +2991,41 @@ int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(
 #undef CK_DEC_GEMM
     return 0;
 }
+
+#define CK_AUDIO_DECODER_BLOCK_ARGS \
+    const float *input, const float *encoder, const void *self_norm_weight, \
+    const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, \
+    const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, \
+    const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, \
+    const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, \
+    const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, \
+    const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, \
+    size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, \
+    int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset
+
+#define CK_AUDIO_DECODER_BLOCK_PASS \
+    input, encoder, self_norm_weight, self_q_weight, self_k_weight, self_v_weight, \
+    self_q_norm_weight, self_k_norm_weight, self_out_weight, cross_norm_weight, cross_q_weight, \
+    cross_k_weight, cross_v_weight, cross_q_norm_weight, cross_k_norm_weight, cross_out_weight, \
+    ffn_norm_weight, ffn_gate_weight, ffn_up_weight, ffn_down_weight, output, workspace, \
+    workspace_bytes, tokens, encoder_frames, hidden_size, intermediate_size, heads, kv_heads, \
+    head_dim, rms_norm_epsilon, rope_theta, position_offset
+
+int audio_transformer_decoder_block_pytorch_bf16_storage_workspace(CK_AUDIO_DECODER_BLOCK_ARGS)
+{
+    return ck_audio_transformer_decoder_block(CK_AUDIO_DECODER_BLOCK_PASS, NULL, NULL, 0, NULL, NULL);
+}
+
+int audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace(
+    CK_AUDIO_DECODER_BLOCK_ARGS, float *self_key, float *self_value, int self_capacity,
+    float *cross_key, float *cross_value)
+{
+    if (!self_key) return -1;
+    return ck_audio_transformer_decoder_block(
+        CK_AUDIO_DECODER_BLOCK_PASS, self_key, self_value, self_capacity, cross_key, cross_value);
+}
+#undef CK_AUDIO_DECODER_BLOCK_ARGS
+#undef CK_AUDIO_DECODER_BLOCK_PASS
 
 void patch_projection_bf16_pytorch_onednn_conv3d_storage(
     const float *input, const void *weights, const float *bias, float *output,

@@ -52,7 +52,7 @@ def test_decoder_maps_declare_caller_owned_workspace_and_true_capabilities():
 def test_decoder_compound_provider_has_no_explicit_heap_and_checks_capacity():
     source = SOURCE.read_text(encoding="utf-8")
     match = re.search(
-        r"int audio_transformer_decoder_block_pytorch_bf16_storage_workspace\(.*?\n}\n",
+        r"static int ck_audio_transformer_decoder_block\(.*?\n}\n",
         source,
         re.DOTALL,
     )
@@ -83,6 +83,8 @@ def test_codegen_exposes_bounded_generated_decoder_and_unified_scope():
     assert "ck_model_run_audio_decoder" in source
     assert "ck_model_audio_decoder_workspace_bytes" in source
     assert "ck_model_run_audio_decoder_last" in source
+    assert "ck_model_audio_decoder_cached_prefill" in source
+    assert "ck_model_audio_decoder_cached_step" in source
     assert "last_only ? 1 : token_count" in source
     assert "token_count > {token_capacity}" in source
     assert '"audio_transcription"' in source
