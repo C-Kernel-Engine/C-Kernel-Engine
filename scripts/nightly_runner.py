@@ -984,6 +984,10 @@ TEST_SUITES = {
         "Generated ZAYA BF16 Causal Attention and Cached Append", "inference",
         ROOT / "tests" / "test_v8_zaya_attention.py", pytest=True,
     ),
+    "zaya_router": TestSuite(
+        "Generated ZAYA BF16 Router, State and Experts", "inference",
+        ROOT / "tests" / "test_v8_zaya_router.py", pytest=True,
+    ),
     "smolvla_action_ingress": TestSuite(
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,

@@ -5689,6 +5689,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "video_causal_conv3d_bf16_checked": "video_causal_conv3d_bf16_checked",
     "conv1d_token_major_bf16_checked": "conv1d_token_major_bf16_checked",
     "gqa_mix_l2_bf16_checked": "gqa_mix_l2_bf16_checked",
+    "softmax_top1_router_bf16_checked": "softmax_top1_router_bf16_checked",
     "video_space_to_depth_bf16_checked": "video_space_to_depth_bf16_checked",
     "gather_rows_bf16_checked": "gather_rows_bf16_checked",
     "relative_position_terms_bf16_checked": "relative_position_terms_bf16_checked",
