@@ -1,5 +1,8 @@
 var NAVTREEINDEX27 =
 {
+"structMemorySlot.html#a9ac221e5878a5d6ce26d7c711fced364":[1,0,103,3],
+"structMemorySlot.html#af95b0bc9c39a80072ba71c88506125d3":[1,0,103,0],
+"structMemorySlot.html#afed85487a039a8b26e3e1b92453c6f59":[1,0,103,6],
 "structNUMANode.html":[1,0,106],
 "structNUMANode.html#a0c71fe04154d6a80d08829e547f5145d":[1,0,106,0],
 "structNUMANode.html#a11cae96c43efc187a78bb509aa86355b":[1,0,106,3],
@@ -246,8 +249,5 @@ var NAVTREEINDEX27 =
 "structck__checked__frame__codec.html#a7b779d608bc0f128e3a6dccb1bb53fbe":[1,0,22,3],
 "structck__checked__frame__codec.html#ab2d98e2f4402d557c3e66cbaa2eb2b40":[1,0,22,8],
 "structck__checked__frame__codec.html#abf023a954f0a41bd2b9cc36e0ebb1a3a":[1,0,22,6],
-"structck__checked__frame__codec.html#acf1afbbff43adfe1fb1f8a1323dd2acb":[1,0,22,1],
-"structck__checked__frame__codec.html#aeab16e33be7da415cd7e457605df9daf":[1,0,22,0],
-"structck__checked__frame__codec.html#af55cf19d75b7b8dec7496d6be62396e2":[1,0,22,2],
-"structck__checked__frame__codec__prefix.html":[1,0,23]
+"structck__checked__frame__codec.html#acf1afbbff43adfe1fb1f8a1323dd2acb":[1,0,22,1]
 };

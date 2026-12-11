@@ -74,18 +74,18 @@ var NAVTREEINDEX =
 "mega__fused__attention__avx_8c.html#a5ebf03c32d62ddf588b8525437ab2ebf",
 "projection__bf16__train_8c.html#a9ff4a5622d32cab055f86291d8c3dcd1",
 "rope__kernels_8c.html#a34f0851fabca7e3c7b30e4e58016c8c6",
-"show__config_8c.html#a274dcedf2b6259112dff57aa23f55d15",
-"structCKIRV2Node.html#abd1f5cc6077e8a035d8a2f0d69d30a48",
-"structCKLayerGradOffsets.html#ace7e61f43563a3d22ea91a363aeb5609",
-"structCKSection.html#aaf13683953b54b12a83a90251eb6a881",
-"structNUMANode.html",
-"structck__checked__frame__codec__prefix.html#a0997294a8100424e872a676170318e90",
-"system__topology_8c_source.html",
-"true__bpe_8c.html#a727da777d7f46240f3836da6055b6759",
-"v6_85_2test__generated_2generic__api__test_8c.html#a65eb204362bf7d29997a96596b5d3b3e",
-"v6_85__simple_8c.html#a73eda5593cd15b773b9fd5e2027f8c38",
-"v6_86_2test__generated_2generic__api__test_8c.html#ad06e647ebaa7ddf119a84b3372883422",
-"v6__inference_8c.html"
+"show__config_8c.html#a0ddf1224851353fc92bfbff6f499fa97",
+"structCKIRV2Node.html#a8888fb53fa56aeaa19e4e0af16c30667",
+"structCKLayerGradOffsets.html#ab65305acd1000ed560e8fbfa77e6a5c4",
+"structCKSection.html#aa21574168860ae278245951028df3ff0",
+"structMemorySlot.html#a9ac221e5878a5d6ce26d7c711fced364",
+"structck__checked__frame__codec.html#aeab16e33be7da415cd7e457605df9daf",
+"system__topology_8c.html#af800908eb32ad8a0e9f7886de612b66f",
+"true__bpe_8c.html#a6742d03aa1e93ba39b234d0ea402ee6da5d5611feda79c9239ab48285c32eca7f",
+"v6_85_2test__generated_2generic__api__test_8c.html#a4d841e9795e67f5391504486ff3e0c93",
+"v6_85__simple_8c.html#a49498e8d2a4bf1b87c15658aaafaa4ab",
+"v6_86_2test__generated_2generic__api__test_8c.html#ac317190e986bc4f4671deeecdef0de7e",
+"v6__cli_8c.html#acbe9fadf5b08ea95ced2b5d84827ec8c"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';
