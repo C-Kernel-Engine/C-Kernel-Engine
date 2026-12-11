@@ -1867,9 +1867,60 @@ def _discardable_last_readout_start(ops: List[Dict], config: Dict) -> Optional[i
     return start
 
 
+def emit_decision_entry(decision: Dict, config: Dict, prefill_chunk_length: int, *, profile: bool = False) -> str:
+    """Emit the public decision ABI from the selected call and its lowered operands."""
+    from codegen_core_v8 import _normalize_arg_expr
+
+    hidden = _normalize_arg_expr(decision["feature_operand"]["expr"])
+    arguments = ", ".join(_normalize_arg_expr(a["expr"]) for a in decision["args"])
+    function = decision["function"]
+    capacity = config["decision_slot_capacity"]
+    call = f"int status = {function}({arguments});"
+    if profile:
+        call = ("CK_PROFILE_VARS();\n        CK_PROFILE_BEGIN();\n        "
+                f'{call}\n        CK_PROFILE_END("decision", "{function}", "{decision["op"]}", -1);')
+    return f"""
+CK_EXPORT int ck_model_decision_feature_count(void) {{ return EMBED_DIM; }}
+CK_EXPORT int ck_model_decision_slot_capacity(void) {{ return {capacity}; }}
+
+/* One complete decision block, optionally returning only requested LM rows. */
+CK_EXPORT int ck_model_decision_block(const int32_t *tokens, int count,
+                                      const int32_t *slots, int slot_count,
+                                      float *logits, float *probabilities,
+                                      float *features) {{
+    CKModel *model = g_model;
+    if (!model || !tokens || count <= 0 || count > {prefill_chunk_length} ||
+        model->pos < 0 || count > MAX_SEQ_LEN - model->pos ||
+        slot_count < 0 || slot_count > {capacity} ||
+        (slot_count && (!slots || !logits || !probabilities))) return -1;
+    for (int i = 0; i < count; ++i)
+        if (tokens[i] < 0 || tokens[i] >= VOCAB_SIZE) return -1;
+    for (int i = 0; i < slot_count; ++i)
+        if (slots[i] < 0 || slots[i] >= VOCAB_SIZE) return -1;
+    const int expected = model->pos + count;
+    ck_prefill_range(model, tokens, count, model->pos, 0);
+    ck_parallel_prefill_release_transient_caches();
+    if (model->pos != expected || ck_model_cancel_requested()) return -2;
+    const float *last = (const float *)({hidden}) + (size_t)(count - 1) * EMBED_DIM;
+    if (slot_count) {{
+        {call}
+        if (status) return -3;
+    }}
+    if (features) memcpy(features, last, (size_t)EMBED_DIM * sizeof(float));
+    return 0;
+}}
+"""
+
+
 def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, dump: bool = False) -> str:
     """Emit the prefill function with all ops unrolled."""
     lines = []
+    decisions = [op for op in ops if op.get("entry_scope") == "decision_block"]
+    if len(decisions) != bool(config.get("decision_readout")):
+        raise RuntimeError("expected one call-ready provider for the configured decision readout")
+    decision = decisions[0] if decisions else None
+    if decision:
+        ops = [op for op in ops if op.get("entry_scope") != "decision_block"]
     history_scopes = {op.get("prefill_history_scope") for op in ops
                       if op.get("prefill_history_scope") is not None}
     if history_scopes - {"current_chunk", "prior_cache"}:
@@ -1925,7 +1976,12 @@ def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, 
         and "mlp_gate_up" not in segment_preserving_ops
     )
     embed_scale_emitted = False
-    readout_start = None if dump else _discardable_last_readout_start(ops, config)
+    if decision:
+        if not ops or ops[-1]["idx"] != decision["replaces_op_idx"]:
+            raise RuntimeError("decision readout does not replace the terminal LM projection")
+        readout_start = len(ops) - 1
+    else:
+        readout_start = None if dump else _discardable_last_readout_start(ops, config)
     prologue = """
 /* ============================================================================
  * PREFILL - Batched processing from IR Lower (prefill mode)
@@ -2188,6 +2244,8 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
     lines.append("        consumed += chunk;")
     lines.append("    }")
     lines.append("}")
+    if decision:
+        lines.append(emit_decision_entry(decision, config, prefill_chunk_length, profile=profile))
     return "\n".join(lines)
 
 
@@ -4147,7 +4205,8 @@ def generate_prefill(ir_path: Path, layout_path: Path = None, profile: bool = Fa
 
     parts.append(emit_prefill_weight_prepare_function(ops))
     parts.append(emit_prefill_function(ops, config, profile=profile, dump=dump))
-    parts.append(emit_prefill_from_embedded_function(ops, config, profile=profile, dump=dump))
+    prefill_ops = [op for op in ops if op.get("entry_scope") != "decision_block"]
+    parts.append(emit_prefill_from_embedded_function(prefill_ops, config, profile=profile, dump=dump))
     bridge_api = emit_multimodal_bridge_api(ops, config)
     if bridge_api:
         parts.append(bridge_api)

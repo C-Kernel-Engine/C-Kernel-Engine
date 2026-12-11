@@ -16,4 +16,5 @@ int ck_scale_vector_f32(const float *input, size_t input_elements, const float *
 int ck_prefix_softmax_rows_f32(const float *logits, size_t logits_elements,
     const int32_t *counts, size_t count_elements, float *output, size_t output_elements,
     size_t rows, size_t columns);
+int ck_decision_slot_lm_bf16_f32(const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int count, int capacity, float *logits, float *probabilities);
 #endif

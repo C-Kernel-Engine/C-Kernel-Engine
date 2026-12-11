@@ -3476,30 +3476,38 @@ void gemm_nt_bf16_accurate_storage_row_range(const float *A,
         row_begin < 0 || row_begin >= row_end || row_end > M) {
         return;
     }
+    enum { OUTPUT_GROUP = 8, INPUT_TILE = 128 };
     for (int row = row_begin; row < row_end; ++row) {
         const float *a_row = A + (size_t)row * (size_t)K;
         float *dst = C + (size_t)row * (size_t)N;
-        for (int col = 0; col < N; ++col) {
-            const uint16_t *w_row = w + (size_t)col * (size_t)K;
-            /* BF16 products are exact in double. A single FP32 accumulator can
-             * round a long dot across a BF16 midpoint before output storage;
-             * that changes downstream routing. Keep the accumulation accurate
-             * until the declared FP32 bias/output conversion boundary. */
-            double even = 0.0;
-            double odd = 0.0;
-            int k = 0;
-            for (; k + 1 < K; k += 2) {
-                even += (double)bf16_to_float(float_to_bf16(a_row[k])) *
-                        (double)bf16_to_float(w_row[k]);
-                odd += (double)bf16_to_float(float_to_bf16(a_row[k + 1])) *
-                       (double)bf16_to_float(w_row[k + 1]);
+        for (int col = 0; col < N; col += OUTPUT_GROUP) {
+            const int outputs = N - col < OUTPUT_GROUP ? N - col : OUTPUT_GROUP;
+            double even[OUTPUT_GROUP] = {0};
+            double odd[OUTPUT_GROUP] = {0};
+            for (int first = 0; first < K; first += INPUT_TILE) {
+                const int count = K - first < INPUT_TILE ? K - first : INPUT_TILE;
+                double rounded[INPUT_TILE];
+                for (int k = 0; k < count; ++k)
+                    rounded[k] = bf16_to_float(float_to_bf16(a_row[first + k]));
+                for (int o = 0; o < outputs; ++o) {
+                    const uint16_t *w_row = w + (size_t)(col + o) * K + first;
+                    double e = even[o], d = odd[o];
+                    int k = 0;
+                    /* Tile starts are even, preserving both original accumulation chains. */
+                    for (; k + 1 < count; k += 2) {
+                        e += rounded[k] * (double)bf16_to_float(w_row[k]);
+                        d += rounded[k + 1] * (double)bf16_to_float(w_row[k + 1]);
+                    }
+                    if (k < count)
+                        e += rounded[k] * (double)bf16_to_float(w_row[k]);
+                    even[o] = e;
+                    odd[o] = d;
+                }
             }
-            if (k < K) {
-                even += (double)bf16_to_float(float_to_bf16(a_row[k])) *
-                        (double)bf16_to_float(w_row[k]);
+            for (int o = 0; o < outputs; ++o) {
+                const float sum = (float)((even[o] + odd[o]) + (bias ? bias[col + o] : 0.0f));
+                dst[col + o] = bf16_to_float(float_to_bf16(sum));
             }
-            const float sum = (float)((even + odd) + (bias ? bias[col] : 0.0f));
-            dst[col] = bf16_to_float(float_to_bf16(sum));
         }
     }
 }
