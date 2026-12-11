@@ -16,8 +16,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 333
-EXPECTED_MAP_OWNED_ABI_COUNT = 605
+EXPECTED_GOVERNED_MAP_COUNT = 334
+EXPECTED_MAP_OWNED_ABI_COUNT = 606
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -249,6 +249,7 @@ class V8KernelCallABITests(unittest.TestCase):
         self.assertIn("routed_softcapped_experts_checked_iq3_xxs_iq4_nl", call_abis)
         self.assertIn("routed_swiglu_experts_checked_q4_k_q5_0", call_abis)
         self.assertIn("routed_swiglu_experts_checked_q4_k_q8_0", call_abis)
+        self.assertIn("routed_relu2_experts_checked_iq4_nl", call_abis)
         self.assertIn("attention_full_token_major_online_bf16_exp_checked", call_abis)
         self.assertIn("relu2_bf16_checked", call_abis)
         self.assertIn("image_nearest2x_chw_f32", call_abis)
