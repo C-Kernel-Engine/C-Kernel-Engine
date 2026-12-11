@@ -2409,6 +2409,10 @@ TEST_SUITES = {
         "Nightly Required Verdict and Nonblocking Diagnostic Contracts", "inference",
         ROOT / "tests" / "test_verify_nightly_results.py",
     ),
+    "make_diagnostic_verdicts": TestSuite(
+        "Make and llama.cpp Parity Exit Contracts", "kernels",
+        ROOT / "tests" / "test_make_diagnostic_verdicts.py",
+    ),
     "nightly_runner_hardware": TestSuite(
         "Nightly Runner Hardware Capture",
         "inference",
@@ -3943,12 +3947,12 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
                 perf_unit = target_info.get("perf_unit", "")
 
         status = "pass" if result.returncode == 0 else "fail"
+        output_lines = (
+            re.sub(r'\x1b\[[0-9;]*m', '', line).strip()
+            for line in f"{result.stdout}\n{result.stderr}".splitlines()
+        )
         explicit_skip = next(
-            (
-                line.strip()
-                for line in f"{result.stdout}\n{result.stderr}".splitlines()
-                if line.strip().lower().startswith("skip:")
-            ),
+            (line for line in output_lines if line.lower().startswith(("skip:", "[skip]"))),
             "",
         )
         if result.returncode == 0 and explicit_skip:
