@@ -20,6 +20,11 @@ class RuntimeEvidenceTests(unittest.TestCase):
                          {"link:custom"})
         self.assertEqual(gate.signals("version/v8/scripts/run_model.py", "from torch import einsum"),
                          {"import:torch"})
+        providers = {"projection_external"}
+        for path in ("version/v8/tts/tower.py", "version/v8/decision/model.py",
+                     "version/v8/circuits/model.json"):
+            self.assertEqual(gate.signals(path, '{"kernel": "projection_external"}', providers),
+                             {"provider:projection_external"})
         for path in ("tests/test_model.py", "llama.cpp/CMakeLists.txt", "docs/notes/model.md"):
             self.assertEqual(gate.signals(path, "find_package(vendor)"), set())
 

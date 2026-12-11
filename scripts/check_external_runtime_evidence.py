@@ -1,6 +1,7 @@
 """Require measured native-vs-external evidence for new production dependency signals."""
 import argparse
 from datetime import date, timedelta
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -31,11 +32,12 @@ def in_scope(path):
     build = p.name in {"Makefile", "CMakeLists.txt"} or p.suffix in {".cmake", ".mk"}
     return ((build and (first_party or len(p.parts) == 1)) or
             (path.startswith("version/v8/kernel_maps/") and p.suffix == ".json" and not p.name.startswith("KERNEL_")) or
-            (path.startswith(("src/", "include/", "server/", "version/v8/src/", "version/v8/scripts/"))
+            (path.startswith("version/v8/circuits/") and p.suffix == ".json") or
+            (path.startswith(("src/", "include/", "server/", "version/v8/"))
              and p.suffix in {".c", ".cpp", ".h", ".cc", ".py"}))
 
 
-def signals(path, body):
+def signals(path, body, external_providers=frozenset()):
     if not body or not in_scope(path):
         return set()
     if path.startswith("version/v8/kernel_maps/") and path.endswith(".json"):
@@ -52,7 +54,10 @@ def signals(path, body):
         if external:
             deps.extend(external if isinstance(external, list) else [external])
         return {"map:" + str(d) for d in deps}
-    found = set()
+    # Builders and circuit declarations can select an existing external implementation
+    # without introducing a loader or link flag in that file.
+    identifiers = re.findall(r"""["']([A-Za-z_]\w*)["']""", body)
+    found = {"provider:" + name for name in external_providers.intersection(identifiers)}
     if path.endswith(".py"):
         import ast
         for node in ast.walk(ast.parse(body)):
@@ -77,6 +82,16 @@ def git(*args):
 
 def blob(rev, path):
     return git("show", f"{rev}:{path}").decode("utf-8", errors="replace")
+
+
+@lru_cache(maxsize=4)
+def declared_external_providers(rev):
+    registry = "version/v8/kernel_maps/KERNEL_REGISTRY.json"
+    if not git("ls-tree", rev, "--", registry):
+        return frozenset()
+    kernels = json.loads(blob(rev, registry))["kernels"]
+    return frozenset(entry["id"] for entry in kernels if entry.get("runtime_dependencies")
+                     or entry.get("constraints", {}).get("external_runtime"))
 
 
 def evidence(pack, head, path):
@@ -184,7 +199,7 @@ def validate(pack, head):
         raise ValueError("covers must list the exact reported file and dependency signals")
     classification = pack.get("classification")
     if classification == "no_new_runtime_dependency":
-        if any(" map:" in finding for finding in covered):
+        if any(" map:" in finding or " provider:" in finding for finding in covered):
             raise ValueError("new map dependencies require performance evidence")
         fields = ("scope", "reason", "reproduce")
         artifacts = ("verification_artifact",)
@@ -265,15 +280,15 @@ def check(base, head):
         for finding in old_pack["covers"]:
             source, _, trigger = finding.partition(" ")
             if in_scope(source) and git("ls-tree", head, "--", ":(literal)" + source):
-                if trigger in signals(source, blob(head, source)):
+                if trigger in signals(source, blob(head, source), declared_external_providers(head)):
                     needed.add(finding)
     for path, status in changed.items():
         if status == "D":
             continue
         if not in_scope(path):
             continue
-        old = signals(path, blob(base, path)) if status != "A" else set()
-        for signal in signals(path, blob(head, path)) - old:
+        old = signals(path, blob(base, path), declared_external_providers(base)) if status != "A" else set()
+        for signal in signals(path, blob(head, path), declared_external_providers(head)) - old:
             needed.add(f"{path} {signal}")
     return needed - covered
 
