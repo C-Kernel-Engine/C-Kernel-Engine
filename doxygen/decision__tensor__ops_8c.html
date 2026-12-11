@@ -138,6 +138,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ac54e22c982f2c3d280146c79b734fd42" id="r_ac54e22c982f2c3d280146c79b734fd42"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac54e22c982f2c3d280146c79b734fd42">all_finite</a> (const float *x, size_t n)</td></tr>
 <tr class="memitem:a3b0f37e61a34f1e54a900bdf137a0484" id="r_a3b0f37e61a34f1e54a900bdf137a0484"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3b0f37e61a34f1e54a900bdf137a0484">buffers</a> (const void **inputs, const size_t *sizes, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, float *out, size_t on, float *scratch, size_t sn, size_t needed)</td></tr>
 <tr class="memitem:acef7afdc810e552b8db9b72376d47f65" id="r_acef7afdc810e552b8db9b72376d47f65"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acef7afdc810e552b8db9b72376d47f65">ck_broadcast_add_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t rows, size_t channels)</td></tr>
+<tr class="memitem:a03a1e4c3e3f3a2177f99a8bc53107423" id="r_a03a1e4c3e3f3a2177f99a8bc53107423"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03a1e4c3e3f3a2177f99a8bc53107423">ck_decision_slot_lm_bf16_f32</a> (const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, int capacity, float *logits, float *probabilities)</td></tr>
 <tr class="memitem:a673293001b30ba095a5acc905f894e0d" id="r_a673293001b30ba095a5acc905f894e0d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a673293001b30ba095a5acc905f894e0d">ck_indexed_cosine_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels, float epsilon)</td></tr>
 <tr class="memitem:ad54110afe68eb87625181e28f5028121" id="r_ad54110afe68eb87625181e28f5028121"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad54110afe68eb87625181e28f5028121">ck_indexed_pair_features_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels)</td></tr>
 <tr class="memitem:ae0bdaf2c65b9701e9ef8cda180b9a8b4" id="r_ae0bdaf2c65b9701e9ef8cda180b9a8b4"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae0bdaf2c65b9701e9ef8cda180b9a8b4">ck_indexed_scaled_dot_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels, float scale)</td></tr>
@@ -344,6 +345,99 @@ Functions</h2></td></tr>
 <div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00141">true_bpe.h:141</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="decision__tensor__ops_8c_source.html#l00030">all_finite()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, <a class="el" href="true__bpe_8h_source.html#l00140">left</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00015">product()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00034">publish()</a>, and <a class="el" href="true__bpe_8h_source.html#l00141">right</a>.</p>
+
+</div>
+</div>
+<a id="a03a1e4c3e3f3a2177f99a8bc53107423" name="a03a1e4c3e3f3a2177f99a8bc53107423"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a03a1e4c3e3f3a2177f99a8bc53107423">&#9670;&#160;</a></span>ck_decision_slot_lm_bf16_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_decision_slot_lm_bf16_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>features</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>head</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>vocab</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>slots</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>count</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>capacity</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>probabilities</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="decision__tensor__ops_8c_source.html#l00187">187</a> of file <a class="el" href="decision__tensor__ops_8c_source.html">decision_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  190</span>{</div>
+<div class="line"><span class="lineno">  191</span>    <span class="keywordflow">if</span> (!features || !head || width &lt;= 0 || vocab &lt;= 0 || capacity &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  192</span>        capacity &gt; vocab || <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count &lt; 0 || count &gt;</a> capacity ||</div>
+<div class="line"><span class="lineno">  193</span>        (<span class="keywordtype">size_t</span>)vocab &gt; SIZE_MAX / <span class="keyword">sizeof</span>(*head) / (<span class="keywordtype">size_t</span>)width)</div>
+<div class="line"><span class="lineno">  194</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  195</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> == 0) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  196</span>    <span class="keywordflow">if</span> (!slots || !logits || !probabilities) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  197</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i)</div>
+<div class="line"><span class="lineno">  198</span>        <span class="keywordflow">if</span> (slots[i] &lt; 0 || slots[i] &gt;= vocab) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  199</span> </div>
+<div class="line"><span class="lineno">  200</span>    <span class="keywordtype">float</span> maximum = -INFINITY;</div>
+<div class="line"><span class="lineno">  201</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  202</span>        <span class="keyword">const</span> uint16_t *row = head + (size_t)slots[i] * (<span class="keywordtype">size_t</span>)width;</div>
+<div class="line"><span class="lineno">  203</span>        <span class="keywordtype">float</span> value = 0.0f;</div>
+<div class="line"><span class="lineno">  204</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; width; ++k) {</div>
+<div class="line"><span class="lineno">  205</span>            <span class="keyword">const</span> uint32_t bits = (uint32_t)row[k] &lt;&lt; 16;</div>
+<div class="line"><span class="lineno">  206</span>            <span class="keywordtype">float</span> weight;</div>
+<div class="line"><span class="lineno">  207</span>            memcpy(&amp;weight, &amp;bits, <span class="keyword">sizeof</span>(weight));</div>
+<div class="line"><span class="lineno">  208</span>            value = fmaf(features[k], weight, value);</div>
+<div class="line"><span class="lineno">  209</span>        }</div>
+<div class="line"><span class="lineno">  210</span>        <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  211</span>        logits[i] = value;</div>
+<div class="line"><span class="lineno">  212</span>        <span class="keywordflow">if</span> (value &gt; maximum) maximum = value;</div>
+<div class="line"><span class="lineno">  213</span>    }</div>
+<div class="line"><span class="lineno">  214</span>    <span class="keywordtype">float</span> sum = 0.0f;</div>
+<div class="line"><span class="lineno">  215</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  216</span>        probabilities[i] = expf(logits[i] - maximum);</div>
+<div class="line"><span class="lineno">  217</span>        sum += probabilities[i];</div>
+<div class="line"><span class="lineno">  218</span>    }</div>
+<div class="line"><span class="lineno">  219</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i)</div>
+<div class="line"><span class="lineno">  220</span>        probabilities[i] /= sum;</div>
+<div class="line"><span class="lineno">  221</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  222</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 
 </div>
 </div>

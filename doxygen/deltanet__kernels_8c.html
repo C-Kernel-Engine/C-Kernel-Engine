@@ -278,7 +278,7 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l00056">56</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l02038">gated_deltanet_autoregressive_backward()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l01389">gated_deltanet_autoregressive_backward_ref()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l00578">gated_deltanet_llama_avx2_grouped_forward_impl()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l00691">gated_deltanet_llama_avx2_grouped_forward_transposed_impl()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l00182">gated_deltanet_pytorch_gate_values_debug()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01013">gated_deltanet_pytorch_grouped_bf16_forward_impl()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l02043">gated_deltanet_autoregressive_backward()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l01390">gated_deltanet_autoregressive_backward_ref()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l00578">gated_deltanet_llama_avx2_grouped_forward_impl()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l00691">gated_deltanet_llama_avx2_grouped_forward_transposed_impl()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l00182">gated_deltanet_pytorch_gate_values_debug()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01013">gated_deltanet_pytorch_grouped_bf16_forward_impl()</a>.</p>
 
 </div>
 </div>
@@ -505,13 +505,13 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01934">1934</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1935</span>{</div>
-<div class="line"><span class="lineno"> 1936</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *env = getenv(<span class="stringliteral">&quot;CK_DELTANET_FORCE_REF&quot;</span>);</div>
-<div class="line"><span class="lineno"> 1937</span>    <span class="keywordflow">return</span> env &amp;&amp; atoi(env) != 0;</div>
-<div class="line"><span class="lineno"> 1938</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01939">1939</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1940</span>{</div>
+<div class="line"><span class="lineno"> 1941</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *env = getenv(<span class="stringliteral">&quot;CK_DELTANET_FORCE_REF&quot;</span>);</div>
+<div class="line"><span class="lineno"> 1942</span>    <span class="keywordflow">return</span> env &amp;&amp; atoi(env) != 0;</div>
+<div class="line"><span class="lineno"> 1943</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l01956">gated_deltanet_autoregressive_forward()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01940">gated_deltanet_impl_name()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l01961">gated_deltanet_autoregressive_forward()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01945">gated_deltanet_impl_name()</a>.</p>
 
 </div>
 </div>
@@ -848,7 +848,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   88</span>    <span class="keywordflow">return</span> 1.0f / (1.0f + expf(-x));</div>
 <div class="line"><span class="lineno">   89</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l00140">ck_deltanet_pytorch_gate_values()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l01389">gated_deltanet_autoregressive_backward_ref()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l01330">gated_deltanet_autoregressive_forward_ref()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l00578">gated_deltanet_llama_avx2_grouped_forward_impl()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l00140">ck_deltanet_pytorch_gate_values()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l01390">gated_deltanet_autoregressive_backward_ref()</a>, <a class="el" href="deltanet__kernels_8c_source.html#l01330">gated_deltanet_autoregressive_forward_ref()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l00578">gated_deltanet_llama_avx2_grouped_forward_impl()</a>.</p>
 
 </div>
 </div>
@@ -951,40 +951,40 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l02038">2038</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 2056</span>{</div>
-<div class="line"><span class="lineno"> 2057</span>    <span class="keywordflow">if</span> (!d_out || !d_state_out || !q || !k || !v || !g || !beta || !state_in || !state_out ||</div>
-<div class="line"><span class="lineno"> 2058</span>        !d_q || !d_k || !d_v || !d_g || !d_beta || !d_state_in) {</div>
-<div class="line"><span class="lineno"> 2059</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 2060</span>    }</div>
-<div class="line"><span class="lineno"> 2061</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || state_dim &lt;= 0 || state_dim &gt; <a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>) {</div>
-<div class="line"><span class="lineno"> 2062</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 2063</span>    }</div>
-<div class="line"><span class="lineno"> 2064</span> </div>
-<div class="line"><span class="lineno"> 2065</span>    <a class="code hl_function" href="#abcc51da16224e11073d3716c4f18b708">gated_deltanet_autoregressive_backward_ref</a>(</div>
-<div class="line"><span class="lineno"> 2066</span>        d_out,</div>
-<div class="line"><span class="lineno"> 2067</span>        d_state_out,</div>
-<div class="line"><span class="lineno"> 2068</span>        q,</div>
-<div class="line"><span class="lineno"> 2069</span>        k,</div>
-<div class="line"><span class="lineno"> 2070</span>        v,</div>
-<div class="line"><span class="lineno"> 2071</span>        g,</div>
-<div class="line"><span class="lineno"> 2072</span>        beta,</div>
-<div class="line"><span class="lineno"> 2073</span>        state_in,</div>
-<div class="line"><span class="lineno"> 2074</span>        state_out,</div>
-<div class="line"><span class="lineno"> 2075</span>        d_q,</div>
-<div class="line"><span class="lineno"> 2076</span>        d_k,</div>
-<div class="line"><span class="lineno"> 2077</span>        d_v,</div>
-<div class="line"><span class="lineno"> 2078</span>        d_g,</div>
-<div class="line"><span class="lineno"> 2079</span>        d_beta,</div>
-<div class="line"><span class="lineno"> 2080</span>        d_state_in,</div>
-<div class="line"><span class="lineno"> 2081</span>        num_heads,</div>
-<div class="line"><span class="lineno"> 2082</span>        state_dim,</div>
-<div class="line"><span class="lineno"> 2083</span>        norm_eps);</div>
-<div class="line"><span class="lineno"> 2084</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l02043">2043</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 2061</span>{</div>
+<div class="line"><span class="lineno"> 2062</span>    <span class="keywordflow">if</span> (!d_out || !d_state_out || !q || !k || !v || !g || !beta || !state_in || !state_out ||</div>
+<div class="line"><span class="lineno"> 2063</span>        !d_q || !d_k || !d_v || !d_g || !d_beta || !d_state_in) {</div>
+<div class="line"><span class="lineno"> 2064</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 2065</span>    }</div>
+<div class="line"><span class="lineno"> 2066</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || state_dim &lt;= 0 || state_dim &gt; <a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>) {</div>
+<div class="line"><span class="lineno"> 2067</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 2068</span>    }</div>
+<div class="line"><span class="lineno"> 2069</span> </div>
+<div class="line"><span class="lineno"> 2070</span>    <a class="code hl_function" href="#abcc51da16224e11073d3716c4f18b708">gated_deltanet_autoregressive_backward_ref</a>(</div>
+<div class="line"><span class="lineno"> 2071</span>        d_out,</div>
+<div class="line"><span class="lineno"> 2072</span>        d_state_out,</div>
+<div class="line"><span class="lineno"> 2073</span>        q,</div>
+<div class="line"><span class="lineno"> 2074</span>        k,</div>
+<div class="line"><span class="lineno"> 2075</span>        v,</div>
+<div class="line"><span class="lineno"> 2076</span>        g,</div>
+<div class="line"><span class="lineno"> 2077</span>        beta,</div>
+<div class="line"><span class="lineno"> 2078</span>        state_in,</div>
+<div class="line"><span class="lineno"> 2079</span>        state_out,</div>
+<div class="line"><span class="lineno"> 2080</span>        d_q,</div>
+<div class="line"><span class="lineno"> 2081</span>        d_k,</div>
+<div class="line"><span class="lineno"> 2082</span>        d_v,</div>
+<div class="line"><span class="lineno"> 2083</span>        d_g,</div>
+<div class="line"><span class="lineno"> 2084</span>        d_beta,</div>
+<div class="line"><span class="lineno"> 2085</span>        d_state_in,</div>
+<div class="line"><span class="lineno"> 2086</span>        num_heads,</div>
+<div class="line"><span class="lineno"> 2087</span>        state_dim,</div>
+<div class="line"><span class="lineno"> 2088</span>        norm_eps);</div>
+<div class="line"><span class="lineno"> 2089</span>}</div>
 <div class="ttc" id="adeltanet__kernels_8c_html_ab4de31192bb2a9b88daba6b8693e9483"><div class="ttname"><a href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a></div><div class="ttdeci">#define CK_DELTANET_MAX_STACK_DIM</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l00056">deltanet_kernels.c:56</a></div></div>
-<div class="ttc" id="adeltanet__kernels_8c_html_abcc51da16224e11073d3716c4f18b708"><div class="ttname"><a href="#abcc51da16224e11073d3716c4f18b708">gated_deltanet_autoregressive_backward_ref</a></div><div class="ttdeci">void gated_deltanet_autoregressive_backward_ref(const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01389">deltanet_kernels.c:1389</a></div></div>
+<div class="ttc" id="adeltanet__kernels_8c_html_abcc51da16224e11073d3716c4f18b708"><div class="ttname"><a href="#abcc51da16224e11073d3716c4f18b708">gated_deltanet_autoregressive_backward_ref</a></div><div class="ttdeci">void gated_deltanet_autoregressive_backward_ref(const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01390">deltanet_kernels.c:1390</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l00056">CK_DELTANET_MAX_STACK_DIM</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01389">gated_deltanet_autoregressive_backward_ref()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l00056">CK_DELTANET_MAX_STACK_DIM</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01390">gated_deltanet_autoregressive_backward_ref()</a>.</p>
 
 </div>
 </div>
@@ -1087,119 +1087,120 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01389">1389</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1407</span>{</div>
-<div class="line"><span class="lineno"> 1408</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> q_scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)state_dim);</div>
-<div class="line"><span class="lineno"> 1409</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vec_stride = (size_t)state_dim;</div>
-<div class="line"><span class="lineno"> 1410</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> state_stride = (size_t)state_dim * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 1411</span> </div>
-<div class="line"><span class="lineno"> 1412</span>    <span class="keywordtype">float</span> q_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1413</span>    <span class="keywordtype">float</span> k_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1414</span>    <span class="keywordtype">float</span> kv_mem[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1415</span>    <span class="keywordtype">float</span> delta[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1416</span>    <span class="keywordtype">float</span> d_q_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1417</span>    <span class="keywordtype">float</span> d_k_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1418</span>    <span class="keywordtype">float</span> d_mem[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
-<div class="line"><span class="lineno"> 1419</span> </div>
-<div class="line"><span class="lineno"> 1420</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; num_heads; ++h) {</div>
-<div class="line"><span class="lineno"> 1421</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_out_head = d_out + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1422</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_state_out_head = d_state_out + (size_t)h * state_stride;</div>
-<div class="line"><span class="lineno"> 1423</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *q_head = q + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1424</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *k_head = k + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1425</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *v_head = v + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1426</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *state_prev = state_in + (size_t)h * state_stride;</div>
-<div class="line"><span class="lineno"> 1427</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *state_cur = state_out + (size_t)h * state_stride;</div>
-<div class="line"><span class="lineno"> 1428</span>        <span class="keywordtype">float</span> *d_q_head = d_q + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1429</span>        <span class="keywordtype">float</span> *d_k_head = d_k + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1430</span>        <span class="keywordtype">float</span> *d_v_head = d_v + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1431</span>        <span class="keywordtype">float</span> *d_state_prev = d_state_in + (size_t)h * state_stride;</div>
-<div class="line"><span class="lineno"> 1432</span> </div>
-<div class="line"><span class="lineno"> 1433</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> beta_s = <a class="code hl_function" href="#a9331ad59b9c6268a1f1d4351db2dca6b">ck_deltanet_sigmoidf</a>(beta[h]);</div>
-<div class="line"><span class="lineno"> 1434</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = expf(g[h]);</div>
-<div class="line"><span class="lineno"> 1435</span> </div>
-<div class="line"><span class="lineno"> 1436</span>        <span class="keywordtype">float</span> qk_dot = 0.0f;</div>
-<div class="line"><span class="lineno"> 1437</span>        <span class="keywordtype">float</span> out_delta_dot = 0.0f;</div>
-<div class="line"><span class="lineno"> 1438</span>        <span class="keywordtype">float</span> beta_acc = 0.0f;</div>
-<div class="line"><span class="lineno"> 1439</span>        <span class="keywordtype">float</span> gate_acc = 0.0f;</div>
-<div class="line"><span class="lineno"> 1440</span> </div>
-<div class="line"><span class="lineno"> 1441</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; state_dim; ++i) {</div>
-<div class="line"><span class="lineno"> 1442</span>            q_hat[i] = q_head[i] * q_scale;</div>
-<div class="line"><span class="lineno"> 1443</span>            k_hat[i] = k_head[i];</div>
-<div class="line"><span class="lineno"> 1444</span>            kv_mem[i] = 0.0f;</div>
-<div class="line"><span class="lineno"> 1445</span>            d_q_hat[i] = 0.0f;</div>
-<div class="line"><span class="lineno"> 1446</span>            d_k_hat[i] = 0.0f;</div>
-<div class="line"><span class="lineno"> 1447</span>            d_mem[i] = 0.0f;</div>
-<div class="line"><span class="lineno"> 1448</span>            d_v_head[i] = 0.0f;</div>
-<div class="line"><span class="lineno"> 1449</span>            qk_dot += q_hat[i] * k_hat[i];</div>
-<div class="line"><span class="lineno"> 1450</span>        }</div>
-<div class="line"><span class="lineno"> 1451</span> </div>
-<div class="line"><span class="lineno"> 1452</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1453</span>            <span class="keywordtype">float</span> mem = 0.0f;</div>
-<div class="line"><span class="lineno"> 1454</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1455</span>                mem += (state_prev[(size_t)row * (size_t)state_dim + (size_t)col] * gate) * k_hat[row];</div>
-<div class="line"><span class="lineno"> 1456</span>            }</div>
-<div class="line"><span class="lineno"> 1457</span>            kv_mem[col] = mem;</div>
-<div class="line"><span class="lineno"> 1458</span>            delta[col] = (v_head[col] - mem) * beta_s;</div>
-<div class="line"><span class="lineno"> 1459</span>            out_delta_dot += d_out_head[col] * delta[col];</div>
-<div class="line"><span class="lineno"> 1460</span>        }</div>
-<div class="line"><span class="lineno"> 1461</span> </div>
-<div class="line"><span class="lineno"> 1462</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1463</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 1464</span>            <span class="keywordtype">float</span> dq_acc = 0.0f;</div>
-<div class="line"><span class="lineno"> 1465</span>            <span class="keywordtype">float</span> dk_acc = q_hat[row] * out_delta_dot;</div>
-<div class="line"><span class="lineno"> 1466</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1467</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> d_state_direct = d_state_out_head[row_off + (size_t)col];</div>
-<div class="line"><span class="lineno"> 1468</span>                dq_acc += state_cur[row_off + (size_t)col] * d_out_head[col];</div>
-<div class="line"><span class="lineno"> 1469</span>                dk_acc += d_state_direct * delta[col];</div>
-<div class="line"><span class="lineno"> 1470</span>            }</div>
-<div class="line"><span class="lineno"> 1471</span>            d_q_hat[row] = dq_acc;</div>
-<div class="line"><span class="lineno"> 1472</span>            d_k_hat[row] = dk_acc;</div>
-<div class="line"><span class="lineno"> 1473</span>        }</div>
-<div class="line"><span class="lineno"> 1474</span> </div>
-<div class="line"><span class="lineno"> 1475</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1476</span>            <span class="keywordtype">float</span> d_delta_acc = d_out_head[col] * qk_dot;</div>
-<div class="line"><span class="lineno"> 1477</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1478</span>                d_delta_acc += d_state_out_head[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] * k_hat[row];</div>
-<div class="line"><span class="lineno"> 1479</span>            }</div>
-<div class="line"><span class="lineno"> 1480</span> </div>
-<div class="line"><span class="lineno"> 1481</span>            d_v_head[col] = beta_s * d_delta_acc;</div>
-<div class="line"><span class="lineno"> 1482</span>            d_mem[col] = -beta_s * d_delta_acc;</div>
-<div class="line"><span class="lineno"> 1483</span>            beta_acc += d_delta_acc * (v_head[col] - kv_mem[col]);</div>
-<div class="line"><span class="lineno"> 1484</span>        }</div>
-<div class="line"><span class="lineno"> 1485</span> </div>
-<div class="line"><span class="lineno"> 1486</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1487</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 1488</span>            <span class="keywordtype">float</span> s_dm_acc = 0.0f;</div>
-<div class="line"><span class="lineno"> 1489</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1490</span>                s_dm_acc += (state_prev[row_off + (size_t)col] * gate) * d_mem[col];</div>
-<div class="line"><span class="lineno"> 1491</span>            }</div>
-<div class="line"><span class="lineno"> 1492</span>            d_k_hat[row] += s_dm_acc;</div>
-<div class="line"><span class="lineno"> 1493</span>        }</div>
-<div class="line"><span class="lineno"> 1494</span> </div>
-<div class="line"><span class="lineno"> 1495</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1496</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 1497</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1498</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> d_state_total = d_state_out_head[row_off + (size_t)col]</div>
-<div class="line"><span class="lineno"> 1499</span>                                          + q_hat[row] * d_out_head[col]</div>
-<div class="line"><span class="lineno"> 1500</span>                                          + k_hat[row] * d_mem[col];</div>
-<div class="line"><span class="lineno"> 1501</span>                d_state_prev[row_off + (size_t)col] = gate * d_state_total;</div>
-<div class="line"><span class="lineno"> 1502</span>                gate_acc += d_state_total * state_prev[row_off + (size_t)col];</div>
-<div class="line"><span class="lineno"> 1503</span>            }</div>
-<div class="line"><span class="lineno"> 1504</span>        }</div>
-<div class="line"><span class="lineno"> 1505</span> </div>
-<div class="line"><span class="lineno"> 1506</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; state_dim; ++i) {</div>
-<div class="line"><span class="lineno"> 1507</span>            d_q_head[i] = d_q_hat[i] * q_scale;</div>
-<div class="line"><span class="lineno"> 1508</span>            d_k_head[i] = d_k_hat[i];</div>
-<div class="line"><span class="lineno"> 1509</span>        }</div>
-<div class="line"><span class="lineno"> 1510</span> </div>
-<div class="line"><span class="lineno"> 1511</span>        d_g[h] = gate_acc * gate;</div>
-<div class="line"><span class="lineno"> 1512</span>        d_beta[h] = beta_acc * beta_s * (1.0f - beta_s);</div>
-<div class="line"><span class="lineno"> 1513</span>    }</div>
-<div class="line"><span class="lineno"> 1514</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01390">1390</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1408</span>{</div>
+<div class="line"><span class="lineno"> 1409</span>    (void)norm_eps;</div>
+<div class="line"><span class="lineno"> 1410</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> q_scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)state_dim);</div>
+<div class="line"><span class="lineno"> 1411</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vec_stride = (size_t)state_dim;</div>
+<div class="line"><span class="lineno"> 1412</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> state_stride = (size_t)state_dim * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 1413</span> </div>
+<div class="line"><span class="lineno"> 1414</span>    <span class="keywordtype">float</span> q_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1415</span>    <span class="keywordtype">float</span> k_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1416</span>    <span class="keywordtype">float</span> kv_mem[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1417</span>    <span class="keywordtype">float</span> delta[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1418</span>    <span class="keywordtype">float</span> d_q_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1419</span>    <span class="keywordtype">float</span> d_k_hat[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1420</span>    <span class="keywordtype">float</span> d_mem[<a class="code hl_define" href="#ab4de31192bb2a9b88daba6b8693e9483">CK_DELTANET_MAX_STACK_DIM</a>];</div>
+<div class="line"><span class="lineno"> 1421</span> </div>
+<div class="line"><span class="lineno"> 1422</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; num_heads; ++h) {</div>
+<div class="line"><span class="lineno"> 1423</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_out_head = d_out + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1424</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_state_out_head = d_state_out + (size_t)h * state_stride;</div>
+<div class="line"><span class="lineno"> 1425</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *q_head = q + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1426</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *k_head = k + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1427</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *v_head = v + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1428</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *state_prev = state_in + (size_t)h * state_stride;</div>
+<div class="line"><span class="lineno"> 1429</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *state_cur = state_out + (size_t)h * state_stride;</div>
+<div class="line"><span class="lineno"> 1430</span>        <span class="keywordtype">float</span> *d_q_head = d_q + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1431</span>        <span class="keywordtype">float</span> *d_k_head = d_k + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1432</span>        <span class="keywordtype">float</span> *d_v_head = d_v + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1433</span>        <span class="keywordtype">float</span> *d_state_prev = d_state_in + (size_t)h * state_stride;</div>
+<div class="line"><span class="lineno"> 1434</span> </div>
+<div class="line"><span class="lineno"> 1435</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> beta_s = <a class="code hl_function" href="#a9331ad59b9c6268a1f1d4351db2dca6b">ck_deltanet_sigmoidf</a>(beta[h]);</div>
+<div class="line"><span class="lineno"> 1436</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = expf(g[h]);</div>
+<div class="line"><span class="lineno"> 1437</span> </div>
+<div class="line"><span class="lineno"> 1438</span>        <span class="keywordtype">float</span> qk_dot = 0.0f;</div>
+<div class="line"><span class="lineno"> 1439</span>        <span class="keywordtype">float</span> out_delta_dot = 0.0f;</div>
+<div class="line"><span class="lineno"> 1440</span>        <span class="keywordtype">float</span> beta_acc = 0.0f;</div>
+<div class="line"><span class="lineno"> 1441</span>        <span class="keywordtype">float</span> gate_acc = 0.0f;</div>
+<div class="line"><span class="lineno"> 1442</span> </div>
+<div class="line"><span class="lineno"> 1443</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; state_dim; ++i) {</div>
+<div class="line"><span class="lineno"> 1444</span>            q_hat[i] = q_head[i] * q_scale;</div>
+<div class="line"><span class="lineno"> 1445</span>            k_hat[i] = k_head[i];</div>
+<div class="line"><span class="lineno"> 1446</span>            kv_mem[i] = 0.0f;</div>
+<div class="line"><span class="lineno"> 1447</span>            d_q_hat[i] = 0.0f;</div>
+<div class="line"><span class="lineno"> 1448</span>            d_k_hat[i] = 0.0f;</div>
+<div class="line"><span class="lineno"> 1449</span>            d_mem[i] = 0.0f;</div>
+<div class="line"><span class="lineno"> 1450</span>            d_v_head[i] = 0.0f;</div>
+<div class="line"><span class="lineno"> 1451</span>            qk_dot += q_hat[i] * k_hat[i];</div>
+<div class="line"><span class="lineno"> 1452</span>        }</div>
+<div class="line"><span class="lineno"> 1453</span> </div>
+<div class="line"><span class="lineno"> 1454</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1455</span>            <span class="keywordtype">float</span> mem = 0.0f;</div>
+<div class="line"><span class="lineno"> 1456</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1457</span>                mem += (state_prev[(size_t)row * (size_t)state_dim + (size_t)col] * gate) * k_hat[row];</div>
+<div class="line"><span class="lineno"> 1458</span>            }</div>
+<div class="line"><span class="lineno"> 1459</span>            kv_mem[col] = mem;</div>
+<div class="line"><span class="lineno"> 1460</span>            delta[col] = (v_head[col] - mem) * beta_s;</div>
+<div class="line"><span class="lineno"> 1461</span>            out_delta_dot += d_out_head[col] * delta[col];</div>
+<div class="line"><span class="lineno"> 1462</span>        }</div>
+<div class="line"><span class="lineno"> 1463</span> </div>
+<div class="line"><span class="lineno"> 1464</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1465</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 1466</span>            <span class="keywordtype">float</span> dq_acc = 0.0f;</div>
+<div class="line"><span class="lineno"> 1467</span>            <span class="keywordtype">float</span> dk_acc = q_hat[row] * out_delta_dot;</div>
+<div class="line"><span class="lineno"> 1468</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1469</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> d_state_direct = d_state_out_head[row_off + (size_t)col];</div>
+<div class="line"><span class="lineno"> 1470</span>                dq_acc += state_cur[row_off + (size_t)col] * d_out_head[col];</div>
+<div class="line"><span class="lineno"> 1471</span>                dk_acc += d_state_direct * delta[col];</div>
+<div class="line"><span class="lineno"> 1472</span>            }</div>
+<div class="line"><span class="lineno"> 1473</span>            d_q_hat[row] = dq_acc;</div>
+<div class="line"><span class="lineno"> 1474</span>            d_k_hat[row] = dk_acc;</div>
+<div class="line"><span class="lineno"> 1475</span>        }</div>
+<div class="line"><span class="lineno"> 1476</span> </div>
+<div class="line"><span class="lineno"> 1477</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1478</span>            <span class="keywordtype">float</span> d_delta_acc = d_out_head[col] * qk_dot;</div>
+<div class="line"><span class="lineno"> 1479</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1480</span>                d_delta_acc += d_state_out_head[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] * k_hat[row];</div>
+<div class="line"><span class="lineno"> 1481</span>            }</div>
+<div class="line"><span class="lineno"> 1482</span> </div>
+<div class="line"><span class="lineno"> 1483</span>            d_v_head[col] = beta_s * d_delta_acc;</div>
+<div class="line"><span class="lineno"> 1484</span>            d_mem[col] = -beta_s * d_delta_acc;</div>
+<div class="line"><span class="lineno"> 1485</span>            beta_acc += d_delta_acc * (v_head[col] - kv_mem[col]);</div>
+<div class="line"><span class="lineno"> 1486</span>        }</div>
+<div class="line"><span class="lineno"> 1487</span> </div>
+<div class="line"><span class="lineno"> 1488</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1489</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 1490</span>            <span class="keywordtype">float</span> s_dm_acc = 0.0f;</div>
+<div class="line"><span class="lineno"> 1491</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1492</span>                s_dm_acc += (state_prev[row_off + (size_t)col] * gate) * d_mem[col];</div>
+<div class="line"><span class="lineno"> 1493</span>            }</div>
+<div class="line"><span class="lineno"> 1494</span>            d_k_hat[row] += s_dm_acc;</div>
+<div class="line"><span class="lineno"> 1495</span>        }</div>
+<div class="line"><span class="lineno"> 1496</span> </div>
+<div class="line"><span class="lineno"> 1497</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1498</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 1499</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1500</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> d_state_total = d_state_out_head[row_off + (size_t)col]</div>
+<div class="line"><span class="lineno"> 1501</span>                                          + q_hat[row] * d_out_head[col]</div>
+<div class="line"><span class="lineno"> 1502</span>                                          + k_hat[row] * d_mem[col];</div>
+<div class="line"><span class="lineno"> 1503</span>                d_state_prev[row_off + (size_t)col] = gate * d_state_total;</div>
+<div class="line"><span class="lineno"> 1504</span>                gate_acc += d_state_total * state_prev[row_off + (size_t)col];</div>
+<div class="line"><span class="lineno"> 1505</span>            }</div>
+<div class="line"><span class="lineno"> 1506</span>        }</div>
+<div class="line"><span class="lineno"> 1507</span> </div>
+<div class="line"><span class="lineno"> 1508</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; state_dim; ++i) {</div>
+<div class="line"><span class="lineno"> 1509</span>            d_q_head[i] = d_q_hat[i] * q_scale;</div>
+<div class="line"><span class="lineno"> 1510</span>            d_k_head[i] = d_k_hat[i];</div>
+<div class="line"><span class="lineno"> 1511</span>        }</div>
+<div class="line"><span class="lineno"> 1512</span> </div>
+<div class="line"><span class="lineno"> 1513</span>        d_g[h] = gate_acc * gate;</div>
+<div class="line"><span class="lineno"> 1514</span>        d_beta[h] = beta_acc * beta_s * (1.0f - beta_s);</div>
+<div class="line"><span class="lineno"> 1515</span>    }</div>
+<div class="line"><span class="lineno"> 1516</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l00056">CK_DELTANET_MAX_STACK_DIM</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l00086">ck_deltanet_sigmoidf()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l02038">gated_deltanet_autoregressive_backward()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l02043">gated_deltanet_autoregressive_backward()</a>.</p>
 
 </div>
 </div>
@@ -1267,45 +1268,45 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01956">1956</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1967</span>{</div>
-<div class="line"><span class="lineno"> 1968</span>    <span class="keywordflow">if</span> (!q || !k || !v || !g || !beta || !state_in || !state_out || !out) {</div>
-<div class="line"><span class="lineno"> 1969</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 1970</span>    }</div>
-<div class="line"><span class="lineno"> 1971</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || state_dim &lt;= 0) {</div>
-<div class="line"><span class="lineno"> 1972</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 1973</span>    }</div>
-<div class="line"><span class="lineno"> 1974</span> </div>
-<div class="line"><span class="lineno"> 1975</span>    <span class="comment">/*</span></div>
-<div class="line"><span class="lineno"> 1976</span><span class="comment">     * q and k arrive pre-normalized by recurrent_qk_l2_norm, so the</span></div>
-<div class="line"><span class="lineno"> 1977</span><span class="comment">     * ISA-specialized kernels can follow the same contract as the scalar ref.</span></div>
-<div class="line"><span class="lineno"> 1978</span><span class="comment">     */</span></div>
-<div class="line"><span class="lineno"> 1979</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>() || <a class="code hl_function" href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a>()) {</div>
-<div class="line"><span class="lineno"> 1980</span>        <a class="code hl_function" href="#a357c0e1f9059fc199d845a50214ba0ac">gated_deltanet_autoregressive_forward_ref</a>(</div>
-<div class="line"><span class="lineno"> 1981</span>            q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
-<div class="line"><span class="lineno"> 1982</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 1983</span>    }</div>
-<div class="line"><span class="lineno"> 1984</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno"> 1985</span>    gated_deltanet_autoregressive_forward_avx512(</div>
-<div class="line"><span class="lineno"> 1986</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
-<div class="line"><span class="lineno"> 1987</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
-<div class="line"><span class="lineno"> 1988</span>    gated_deltanet_autoregressive_forward_avx2(</div>
-<div class="line"><span class="lineno"> 1989</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
-<div class="line"><span class="lineno"> 1990</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
-<div class="line"><span class="lineno"> 1991</span>    gated_deltanet_autoregressive_forward_avx(</div>
-<div class="line"><span class="lineno"> 1992</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
-<div class="line"><span class="lineno"> 1993</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno"> 1994</span>    <a class="code hl_function" href="#a357c0e1f9059fc199d845a50214ba0ac">gated_deltanet_autoregressive_forward_ref</a>(</div>
-<div class="line"><span class="lineno"> 1995</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
-<div class="line"><span class="lineno"> 1996</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno"> 1997</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01961">1961</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1972</span>{</div>
+<div class="line"><span class="lineno"> 1973</span>    <span class="keywordflow">if</span> (!q || !k || !v || !g || !beta || !state_in || !state_out || !out) {</div>
+<div class="line"><span class="lineno"> 1974</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 1975</span>    }</div>
+<div class="line"><span class="lineno"> 1976</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || state_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 1977</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 1978</span>    }</div>
+<div class="line"><span class="lineno"> 1979</span> </div>
+<div class="line"><span class="lineno"> 1980</span>    <span class="comment">/*</span></div>
+<div class="line"><span class="lineno"> 1981</span><span class="comment">     * q and k arrive pre-normalized by recurrent_qk_l2_norm, so the</span></div>
+<div class="line"><span class="lineno"> 1982</span><span class="comment">     * ISA-specialized kernels can follow the same contract as the scalar ref.</span></div>
+<div class="line"><span class="lineno"> 1983</span><span class="comment">     */</span></div>
+<div class="line"><span class="lineno"> 1984</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>() || <a class="code hl_function" href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a>()) {</div>
+<div class="line"><span class="lineno"> 1985</span>        <a class="code hl_function" href="#a357c0e1f9059fc199d845a50214ba0ac">gated_deltanet_autoregressive_forward_ref</a>(</div>
+<div class="line"><span class="lineno"> 1986</span>            q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
+<div class="line"><span class="lineno"> 1987</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 1988</span>    }</div>
+<div class="line"><span class="lineno"> 1989</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno"> 1990</span>    gated_deltanet_autoregressive_forward_avx512(</div>
+<div class="line"><span class="lineno"> 1991</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
+<div class="line"><span class="lineno"> 1992</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno"> 1993</span>    gated_deltanet_autoregressive_forward_avx2(</div>
+<div class="line"><span class="lineno"> 1994</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
+<div class="line"><span class="lineno"> 1995</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
+<div class="line"><span class="lineno"> 1996</span>    gated_deltanet_autoregressive_forward_avx(</div>
+<div class="line"><span class="lineno"> 1997</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
+<div class="line"><span class="lineno"> 1998</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno"> 1999</span>    <a class="code hl_function" href="#a357c0e1f9059fc199d845a50214ba0ac">gated_deltanet_autoregressive_forward_ref</a>(</div>
+<div class="line"><span class="lineno"> 2000</span>        q, k, v, g, beta, state_in, state_out, out, num_heads, state_dim, norm_eps);</div>
+<div class="line"><span class="lineno"> 2001</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno"> 2002</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_aef8c9a331116ff9c2d77b03152aa8004"><div class="ttname"><a href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a></div><div class="ttdeci">int ck_strict_parity_enabled(void)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__strict_8c_source.html#l00043">ckernel_strict.c:43</a></div></div>
 <div class="ttc" id="adeltanet__kernels_8c_html_a357c0e1f9059fc199d845a50214ba0ac"><div class="ttname"><a href="#a357c0e1f9059fc199d845a50214ba0ac">gated_deltanet_autoregressive_forward_ref</a></div><div class="ttdeci">void gated_deltanet_autoregressive_forward_ref(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01330">deltanet_kernels.c:1330</a></div></div>
-<div class="ttc" id="adeltanet__kernels_8c_html_acda3ae2323f03f9d92026026443d75e8"><div class="ttname"><a href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a></div><div class="ttdeci">static int ck_deltanet_force_ref(void)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01934">deltanet_kernels.c:1934</a></div></div>
+<div class="ttc" id="adeltanet__kernels_8c_html_acda3ae2323f03f9d92026026443d75e8"><div class="ttname"><a href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a></div><div class="ttdeci">static int ck_deltanet_force_ref(void)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01939">deltanet_kernels.c:1939</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l01934">ck_deltanet_force_ref()</a>, <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01330">gated_deltanet_autoregressive_forward_ref()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l01939">ck_deltanet_force_ref()</a>, <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01330">gated_deltanet_autoregressive_forward_ref()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00756">ck_test_gated_deltanet_autoregressive()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l01999">gated_deltanet_prefill_forward()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00756">ck_test_gated_deltanet_autoregressive()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l02004">gated_deltanet_prefill_forward()</a>.</p>
 
 </div>
 </div>
@@ -1375,56 +1376,57 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01330">1330</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno"> 1341</span>{</div>
-<div class="line"><span class="lineno"> 1342</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> q_scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)state_dim);</div>
-<div class="line"><span class="lineno"> 1343</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vec_stride = (size_t)state_dim;</div>
-<div class="line"><span class="lineno"> 1344</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> state_stride = (size_t)state_dim * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 1345</span> </div>
-<div class="line"><span class="lineno"> 1346</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; num_heads; ++h) {</div>
-<div class="line"><span class="lineno"> 1347</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *q_head = q + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1348</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *k_head = k + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1349</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *v_head = v + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1350</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *state_prev = state_in + (size_t)h * state_stride;</div>
-<div class="line"><span class="lineno"> 1351</span>        <span class="keywordtype">float</span> *state_cur = state_out + (size_t)h * state_stride;</div>
-<div class="line"><span class="lineno"> 1352</span>        <span class="keywordtype">float</span> *out_head = out + (size_t)h * vec_stride;</div>
-<div class="line"><span class="lineno"> 1353</span> </div>
-<div class="line"><span class="lineno"> 1354</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> beta_s = <a class="code hl_function" href="#a9331ad59b9c6268a1f1d4351db2dca6b">ck_deltanet_sigmoidf</a>(beta[h]);</div>
-<div class="line"><span class="lineno"> 1355</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = expf(g[h]);</div>
-<div class="line"><span class="lineno"> 1356</span> </div>
-<div class="line"><span class="lineno"> 1357</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1358</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 1359</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1360</span>                state_cur[row_off + (size_t)col] = state_prev[row_off + (<span class="keywordtype">size_t</span>)col] * gate;</div>
-<div class="line"><span class="lineno"> 1361</span>            }</div>
-<div class="line"><span class="lineno"> 1362</span>        }</div>
-<div class="line"><span class="lineno"> 1363</span> </div>
-<div class="line"><span class="lineno"> 1364</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1365</span>            <span class="keywordtype">float</span> kv_mem = 0.0f;</div>
-<div class="line"><span class="lineno"> 1366</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1367</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_hat = k_head[row];</div>
-<div class="line"><span class="lineno"> 1368</span>                kv_mem += state_cur[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] * k_hat;</div>
-<div class="line"><span class="lineno"> 1369</span>            }</div>
-<div class="line"><span class="lineno"> 1370</span> </div>
-<div class="line"><span class="lineno"> 1371</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> delta = (v_head[col] - kv_mem) * beta_s;</div>
-<div class="line"><span class="lineno"> 1372</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1373</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_hat = k_head[row];</div>
-<div class="line"><span class="lineno"> 1374</span>                state_cur[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] += k_hat * delta;</div>
-<div class="line"><span class="lineno"> 1375</span>            }</div>
-<div class="line"><span class="lineno"> 1376</span>        }</div>
-<div class="line"><span class="lineno"> 1377</span> </div>
-<div class="line"><span class="lineno"> 1378</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
-<div class="line"><span class="lineno"> 1379</span>            <span class="keywordtype">float</span> acc = 0.0f;</div>
-<div class="line"><span class="lineno"> 1380</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1381</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_hat = q_head[row] * q_scale;</div>
-<div class="line"><span class="lineno"> 1382</span>                acc += state_cur[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] * q_hat;</div>
-<div class="line"><span class="lineno"> 1383</span>            }</div>
-<div class="line"><span class="lineno"> 1384</span>            out_head[col] = acc;</div>
-<div class="line"><span class="lineno"> 1385</span>        }</div>
-<div class="line"><span class="lineno"> 1386</span>    }</div>
-<div class="line"><span class="lineno"> 1387</span>}</div>
+<div class="line"><span class="lineno"> 1342</span>    (void)norm_eps;</div>
+<div class="line"><span class="lineno"> 1343</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> q_scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)state_dim);</div>
+<div class="line"><span class="lineno"> 1344</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vec_stride = (size_t)state_dim;</div>
+<div class="line"><span class="lineno"> 1345</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> state_stride = (size_t)state_dim * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 1346</span> </div>
+<div class="line"><span class="lineno"> 1347</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; num_heads; ++h) {</div>
+<div class="line"><span class="lineno"> 1348</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *q_head = q + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1349</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *k_head = k + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1350</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *v_head = v + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1351</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *state_prev = state_in + (size_t)h * state_stride;</div>
+<div class="line"><span class="lineno"> 1352</span>        <span class="keywordtype">float</span> *state_cur = state_out + (size_t)h * state_stride;</div>
+<div class="line"><span class="lineno"> 1353</span>        <span class="keywordtype">float</span> *out_head = out + (size_t)h * vec_stride;</div>
+<div class="line"><span class="lineno"> 1354</span> </div>
+<div class="line"><span class="lineno"> 1355</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> beta_s = <a class="code hl_function" href="#a9331ad59b9c6268a1f1d4351db2dca6b">ck_deltanet_sigmoidf</a>(beta[h]);</div>
+<div class="line"><span class="lineno"> 1356</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = expf(g[h]);</div>
+<div class="line"><span class="lineno"> 1357</span> </div>
+<div class="line"><span class="lineno"> 1358</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1359</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_off = (size_t)row * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 1360</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1361</span>                state_cur[row_off + (size_t)col] = state_prev[row_off + (<span class="keywordtype">size_t</span>)col] * gate;</div>
+<div class="line"><span class="lineno"> 1362</span>            }</div>
+<div class="line"><span class="lineno"> 1363</span>        }</div>
+<div class="line"><span class="lineno"> 1364</span> </div>
+<div class="line"><span class="lineno"> 1365</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1366</span>            <span class="keywordtype">float</span> kv_mem = 0.0f;</div>
+<div class="line"><span class="lineno"> 1367</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1368</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_hat = k_head[row];</div>
+<div class="line"><span class="lineno"> 1369</span>                kv_mem += state_cur[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] * k_hat;</div>
+<div class="line"><span class="lineno"> 1370</span>            }</div>
+<div class="line"><span class="lineno"> 1371</span> </div>
+<div class="line"><span class="lineno"> 1372</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> delta = (v_head[col] - kv_mem) * beta_s;</div>
+<div class="line"><span class="lineno"> 1373</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1374</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_hat = k_head[row];</div>
+<div class="line"><span class="lineno"> 1375</span>                state_cur[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] += k_hat * delta;</div>
+<div class="line"><span class="lineno"> 1376</span>            }</div>
+<div class="line"><span class="lineno"> 1377</span>        }</div>
+<div class="line"><span class="lineno"> 1378</span> </div>
+<div class="line"><span class="lineno"> 1379</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; state_dim; ++col) {</div>
+<div class="line"><span class="lineno"> 1380</span>            <span class="keywordtype">float</span> acc = 0.0f;</div>
+<div class="line"><span class="lineno"> 1381</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
+<div class="line"><span class="lineno"> 1382</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_hat = q_head[row] * q_scale;</div>
+<div class="line"><span class="lineno"> 1383</span>                acc += state_cur[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + (size_t)col] * q_hat;</div>
+<div class="line"><span class="lineno"> 1384</span>            }</div>
+<div class="line"><span class="lineno"> 1385</span>            out_head[col] = acc;</div>
+<div class="line"><span class="lineno"> 1386</span>        }</div>
+<div class="line"><span class="lineno"> 1387</span>    }</div>
+<div class="line"><span class="lineno"> 1388</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l00086">ck_deltanet_sigmoidf()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l01956">gated_deltanet_autoregressive_forward()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l00578">gated_deltanet_llama_avx2_grouped_forward_impl()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l01961">gated_deltanet_autoregressive_forward()</a>, and <a class="el" href="deltanet__kernels_8c_source.html#l00578">gated_deltanet_llama_avx2_grouped_forward_impl()</a>.</p>
 
 </div>
 </div>
@@ -1443,23 +1445,23 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01940">1940</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1941</span>{</div>
-<div class="line"><span class="lineno"> 1942</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>() || <a class="code hl_function" href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a>()) {</div>
-<div class="line"><span class="lineno"> 1943</span>        <span class="keywordflow">return</span> <span class="stringliteral">&quot;REF&quot;</span>;</div>
-<div class="line"><span class="lineno"> 1944</span>    }</div>
-<div class="line"><span class="lineno"> 1945</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno"> 1946</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;AVX512&quot;</span>;</div>
-<div class="line"><span class="lineno"> 1947</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
-<div class="line"><span class="lineno"> 1948</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;AVX2&quot;</span>;</div>
-<div class="line"><span class="lineno"> 1949</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
-<div class="line"><span class="lineno"> 1950</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;AVX&quot;</span>;</div>
-<div class="line"><span class="lineno"> 1951</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno"> 1952</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;REF&quot;</span>;</div>
-<div class="line"><span class="lineno"> 1953</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno"> 1954</span>}</div>
+<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01945">1945</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1946</span>{</div>
+<div class="line"><span class="lineno"> 1947</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>() || <a class="code hl_function" href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a>()) {</div>
+<div class="line"><span class="lineno"> 1948</span>        <span class="keywordflow">return</span> <span class="stringliteral">&quot;REF&quot;</span>;</div>
+<div class="line"><span class="lineno"> 1949</span>    }</div>
+<div class="line"><span class="lineno"> 1950</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno"> 1951</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;AVX512&quot;</span>;</div>
+<div class="line"><span class="lineno"> 1952</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno"> 1953</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;AVX2&quot;</span>;</div>
+<div class="line"><span class="lineno"> 1954</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
+<div class="line"><span class="lineno"> 1955</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;AVX&quot;</span>;</div>
+<div class="line"><span class="lineno"> 1956</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno"> 1957</span>    <span class="keywordflow">return</span> <span class="stringliteral">&quot;REF&quot;</span>;</div>
+<div class="line"><span class="lineno"> 1958</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno"> 1959</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l01934">ck_deltanet_force_ref()</a>, and <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l01939">ck_deltanet_force_ref()</a>, and <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>.</p>
 
 </div>
 </div>
@@ -2416,36 +2418,36 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l01999">1999</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 2011</span>{</div>
-<div class="line"><span class="lineno"> 2012</span>    <span class="keywordflow">if</span> (!q || !k || !v || !g || !beta || !state_in || !state_out || !out) {</div>
-<div class="line"><span class="lineno"> 2013</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 2014</span>    }</div>
-<div class="line"><span class="lineno"> 2015</span>    <span class="keywordflow">if</span> (rows &lt;= 0 || num_heads &lt;= 0 || state_dim &lt;= 0) {</div>
-<div class="line"><span class="lineno"> 2016</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 2017</span>    }</div>
-<div class="line"><span class="lineno"> 2018</span> </div>
-<div class="line"><span class="lineno"> 2019</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vector_stride = (size_t)num_heads * (<span class="keywordtype">size_t</span>)state_dim;</div>
-<div class="line"><span class="lineno"> 2020</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_stride = (size_t)num_heads;</div>
-<div class="line"><span class="lineno"> 2021</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno"> 2022</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row_state_in = row == 0 ? state_in : state_out;</div>
-<div class="line"><span class="lineno"> 2023</span>        <a class="code hl_function" href="#ab058f3491df124f04213732b3ae76fce">gated_deltanet_autoregressive_forward</a>(</div>
-<div class="line"><span class="lineno"> 2024</span>            q + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
-<div class="line"><span class="lineno"> 2025</span>            k + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
-<div class="line"><span class="lineno"> 2026</span>            v + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
-<div class="line"><span class="lineno"> 2027</span>            g + (<span class="keywordtype">size_t</span>)row * gate_stride,</div>
-<div class="line"><span class="lineno"> 2028</span>            beta + (<span class="keywordtype">size_t</span>)row * gate_stride,</div>
-<div class="line"><span class="lineno"> 2029</span>            row_state_in,</div>
-<div class="line"><span class="lineno"> 2030</span>            state_out,</div>
-<div class="line"><span class="lineno"> 2031</span>            out + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
-<div class="line"><span class="lineno"> 2032</span>            num_heads,</div>
-<div class="line"><span class="lineno"> 2033</span>            state_dim,</div>
-<div class="line"><span class="lineno"> 2034</span>            norm_eps);</div>
-<div class="line"><span class="lineno"> 2035</span>    }</div>
-<div class="line"><span class="lineno"> 2036</span>}</div>
-<div class="ttc" id="adeltanet__kernels_8c_html_ab058f3491df124f04213732b3ae76fce"><div class="ttname"><a href="#ab058f3491df124f04213732b3ae76fce">gated_deltanet_autoregressive_forward</a></div><div class="ttdeci">void gated_deltanet_autoregressive_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01956">deltanet_kernels.c:1956</a></div></div>
+<p class="definition">Definition at line <a class="el" href="deltanet__kernels_8c_source.html#l02004">2004</a> of file <a class="el" href="deltanet__kernels_8c_source.html">deltanet_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 2016</span>{</div>
+<div class="line"><span class="lineno"> 2017</span>    <span class="keywordflow">if</span> (!q || !k || !v || !g || !beta || !state_in || !state_out || !out) {</div>
+<div class="line"><span class="lineno"> 2018</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 2019</span>    }</div>
+<div class="line"><span class="lineno"> 2020</span>    <span class="keywordflow">if</span> (rows &lt;= 0 || num_heads &lt;= 0 || state_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 2021</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 2022</span>    }</div>
+<div class="line"><span class="lineno"> 2023</span> </div>
+<div class="line"><span class="lineno"> 2024</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> vector_stride = (size_t)num_heads * (<span class="keywordtype">size_t</span>)state_dim;</div>
+<div class="line"><span class="lineno"> 2025</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_stride = (size_t)num_heads;</div>
+<div class="line"><span class="lineno"> 2026</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno"> 2027</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *row_state_in = row == 0 ? state_in : state_out;</div>
+<div class="line"><span class="lineno"> 2028</span>        <a class="code hl_function" href="#ab058f3491df124f04213732b3ae76fce">gated_deltanet_autoregressive_forward</a>(</div>
+<div class="line"><span class="lineno"> 2029</span>            q + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
+<div class="line"><span class="lineno"> 2030</span>            k + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
+<div class="line"><span class="lineno"> 2031</span>            v + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
+<div class="line"><span class="lineno"> 2032</span>            g + (<span class="keywordtype">size_t</span>)row * gate_stride,</div>
+<div class="line"><span class="lineno"> 2033</span>            beta + (<span class="keywordtype">size_t</span>)row * gate_stride,</div>
+<div class="line"><span class="lineno"> 2034</span>            row_state_in,</div>
+<div class="line"><span class="lineno"> 2035</span>            state_out,</div>
+<div class="line"><span class="lineno"> 2036</span>            out + (<span class="keywordtype">size_t</span>)row * vector_stride,</div>
+<div class="line"><span class="lineno"> 2037</span>            num_heads,</div>
+<div class="line"><span class="lineno"> 2038</span>            state_dim,</div>
+<div class="line"><span class="lineno"> 2039</span>            norm_eps);</div>
+<div class="line"><span class="lineno"> 2040</span>    }</div>
+<div class="line"><span class="lineno"> 2041</span>}</div>
+<div class="ttc" id="adeltanet__kernels_8c_html_ab058f3491df124f04213732b3ae76fce"><div class="ttname"><a href="#ab058f3491df124f04213732b3ae76fce">gated_deltanet_autoregressive_forward</a></div><div class="ttdeci">void gated_deltanet_autoregressive_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l01961">deltanet_kernels.c:1961</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l01956">gated_deltanet_autoregressive_forward()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l01961">gated_deltanet_autoregressive_forward()</a>.</p>
 
 </div>
 </div>

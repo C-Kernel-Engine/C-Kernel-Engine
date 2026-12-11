@@ -3,6 +3,7 @@ var decision__tensor__ops_8c =
     [ "all_finite", "decision__tensor__ops_8c.html#ac54e22c982f2c3d280146c79b734fd42", null ],
     [ "buffers", "decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484", null ],
     [ "ck_broadcast_add_rows_f32", "decision__tensor__ops_8c.html#acef7afdc810e552b8db9b72376d47f65", null ],
+    [ "ck_decision_slot_lm_bf16_f32", "decision__tensor__ops_8c.html#a03a1e4c3e3f3a2177f99a8bc53107423", null ],
     [ "ck_indexed_cosine_rows_f32", "decision__tensor__ops_8c.html#a673293001b30ba095a5acc905f894e0d", null ],
     [ "ck_indexed_pair_features_f32", "decision__tensor__ops_8c.html#ad54110afe68eb87625181e28f5028121", null ],
     [ "ck_indexed_scaled_dot_rows_f32", "decision__tensor__ops_8c.html#ae0bdaf2c65b9701e9ef8cda180b9a8b4", null ],

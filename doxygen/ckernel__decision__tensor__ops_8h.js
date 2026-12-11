@@ -1,6 +1,7 @@
 var ckernel__decision__tensor__ops_8h =
 [
     [ "ck_broadcast_add_rows_f32", "ckernel__decision__tensor__ops_8h.html#acef7afdc810e552b8db9b72376d47f65", null ],
+    [ "ck_decision_slot_lm_bf16_f32", "ckernel__decision__tensor__ops_8h.html#a03a1e4c3e3f3a2177f99a8bc53107423", null ],
     [ "ck_indexed_cosine_rows_f32", "ckernel__decision__tensor__ops_8h.html#a673293001b30ba095a5acc905f894e0d", null ],
     [ "ck_indexed_pair_features_f32", "ckernel__decision__tensor__ops_8h.html#ad54110afe68eb87625181e28f5028121", null ],
     [ "ck_indexed_scaled_dot_rows_f32", "ckernel__decision__tensor__ops_8h.html#ae0bdaf2c65b9701e9ef8cda180b9a8b4", null ],

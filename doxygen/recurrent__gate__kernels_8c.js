@@ -4,6 +4,7 @@ var recurrent__gate__kernels_8c =
     [ "ck_recurrent_libm_f32_fn", "recurrent__gate__kernels_8c.html#a29f48b99af73f1ef9c48b8a9ce53397d", null ],
     [ "ck_bind_recurrent_llama_libm", "recurrent__gate__kernels_8c.html#ab2326818d7de8bb62d3067fb5e93145a", null ],
     [ "recurrent_dt_gate_backward", "recurrent__gate__kernels_8c.html#af3e6a26ed748383231350f849f4ed039", null ],
+    [ "recurrent_dt_gate_decision_f32", "recurrent__gate__kernels_8c.html#a20197e2fe5e187e14f575b9a1b24af3c", null ],
     [ "recurrent_dt_gate_expanded_forward", "recurrent__gate__kernels_8c.html#a50f8cc0388e79a27e195ef4e25a9e64f", null ],
     [ "recurrent_dt_gate_forward", "recurrent__gate__kernels_8c.html#af6f9c6f77b75d2ac115ba325fd0d618b", null ],
     [ "recurrent_dt_gate_forward_pytorch_fp32", "recurrent__gate__kernels_8c.html#accc51cc811c790e078bc75826e0976c6", null ],

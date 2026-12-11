@@ -106,6 +106,7 @@ var attention__kernels_8c =
     [ "ck_attention_bf16_pytorch_gqa_available", "attention__kernels_8c.html#afa6152607df1c4ee870bdb3ad1a2ddfa", null ],
     [ "ck_attention_bf16_sdpa_work", "attention__kernels_8c.html#a5b6c3d14ca0073c7c9ac685179090221", null ],
     [ "ck_attention_causal_f16kv_work", "attention__kernels_8c.html#ae7e5e2f2b985ee4fce2619827844cdcc", null ],
+    [ "ck_attention_decision_block", "attention__kernels_8c.html#a09dce4922c3b8f027f3b043af62d81c2", null ],
     [ "ck_attention_dot_f16_llama", "attention__kernels_8c.html#a85620582cfb8f2f8637c17a2a878b52c", null ],
     [ "ck_attention_dot_f16_unfused_llama", "attention__kernels_8c.html#a786598874c660ce121d6656fd5cd6977", null ],
     [ "ck_attention_f16_prefill_gqa_reuse_work", "attention__kernels_8c.html#a3592a00619672a4fbe7673afedf9cb6f", null ],

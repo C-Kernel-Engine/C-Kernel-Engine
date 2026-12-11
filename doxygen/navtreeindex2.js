@@ -1,5 +1,6 @@
 var NAVTREEINDEX2 =
 {
+"audio__kernels_8c.html#a0803ecc2664811c4a42e061ac2008501":[2,0,1,1,32,24],
 "audio__kernels_8c.html#a083aad385aaa9d460763421633528a9d":[2,0,1,1,32,51],
 "audio__kernels_8c.html#a085afc43b7b3f9cbf3f13003b081572d":[2,0,1,1,32,40],
 "audio__kernels_8c.html#a09f214a1c9147bcc92e30edfde9daece":[2,0,1,1,32,33],
@@ -248,6 +249,5 @@ var NAVTREEINDEX2 =
 "axpy__kernels_8c.html#af46703c3da9c9763447aee49e55a4cd7":[2,0,1,1,45,114],
 "axpy__kernels_8c.html#af59ad3b4497c1503849e1baba529cc36":[2,0,1,1,45,81],
 "axpy__kernels_8c.html#af617e34b49b3246942e5461ad119456b":[2,0,1,1,45,117],
-"axpy__kernels_8c.html#af671f4ca75fbefcc3aa792d89a13874a":[2,0,1,1,45,101],
-"axpy__kernels_8c.html#afc1e7e94916dc7f4a583c8fe5daf93dc":[2,0,1,1,45,105]
+"axpy__kernels_8c.html#af671f4ca75fbefcc3aa792d89a13874a":[2,0,1,1,45,101]
 };

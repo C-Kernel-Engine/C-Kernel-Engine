@@ -1788,14 +1788,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 2598</span>}</div>
 <div class="ttc" id="ackernel__audio_8h_html_a6b0e560d0c5d8c9a106668b3b7c1a99b"><div class="ttname"><a href="ckernel__audio_8h.html#a6b0e560d0c5d8c9a106668b3b7c1a99b">audio_batch_norm_inference_channel_major_pytorch_bf16_storage</a></div><div class="ttdeci">int audio_batch_norm_inference_channel_major_pytorch_bf16_storage(const float *input, const float *running_mean, const float *running_variance, const float *weight, const float *bias, float *output, int channels, int frames, float epsilon)</div><div class="ttdef"><b>Definition</b> <a href="audio__kernels_8c_source.html#l00813">audio_kernels.c:813</a></div></div>
 <div class="ttc" id="ackernel__audio_8h_html_a84d2e62cdcb2b35fb692831c4e767566"><div class="ttname"><a href="ckernel__audio_8h.html#a84d2e62cdcb2b35fb692831c4e767566">audio_glu_split_channel_major_f32</a></div><div class="ttdeci">int audio_glu_split_channel_major_f32(const float *input, float *output, int channels, int frames)</div><div class="ttdef"><b>Definition</b> <a href="audio__kernels_8c_source.html#l02186">audio_kernels.c:2186</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a174b6674da7bcaaf7cc6367f22301077"><div class="ttname"><a href="ckernel__engine_8h.html#a174b6674da7bcaaf7cc6367f22301077">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09736">attention_kernels.c:9736</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a174b6674da7bcaaf7cc6367f22301077"><div class="ttname"><a href="ckernel__engine_8h.html#a174b6674da7bcaaf7cc6367f22301077">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09771">attention_kernels.c:9771</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a259d90f5fd512fee1f81de6d8f288392"><div class="ttname"><a href="ckernel__engine_8h.html#a259d90f5fd512fee1f81de6d8f288392">rope_forward_qk_split_direct_muse_pytorch_bf16_storage</a></div><div class="ttdeci">void rope_forward_qk_split_direct_muse_pytorch_bf16_storage(float *q, float *k, const float *freq_factors, int use_freq_factors, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim, float freq_base)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l01250">rope_kernels.c:1250</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a25d5cb6d82feccae28f7e2e1e885b39b"><div class="ttname"><a href="ckernel__engine_8h.html#a25d5cb6d82feccae28f7e2e1e885b39b">ck_residual_add_token_major_bf16_storage</a></div><div class="ttdeci">void ck_residual_add_token_major_bf16_storage(const float *a, const float *b, float *out, int tokens, int aligned_embed_dim)</div><div class="ttdef"><b>Definition</b> <a href="add__kernels__bf16_8c_source.html#l00067">add_kernels_bf16.c:67</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a2dc8c80d63cfb6176b971c5519e32243"><div class="ttname"><a href="ckernel__engine_8h.html#a2dc8c80d63cfb6176b971c5519e32243">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace</a></div><div class="ttdeci">int attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, void *workspace, size_t workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09745">attention_kernels.c:9745</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a2dc8c80d63cfb6176b971c5519e32243"><div class="ttname"><a href="ckernel__engine_8h.html#a2dc8c80d63cfb6176b971c5519e32243">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace</a></div><div class="ttdeci">int attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, void *workspace, size_t workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09780">attention_kernels.c:9780</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a6e8e7f59cda7dc65eaf5b9754f10d293"><div class="ttname"><a href="ckernel__engine_8h.html#a6e8e7f59cda7dc65eaf5b9754f10d293">qk_norm_forward_pytorch_bf16_storage</a></div><div class="ttdeci">void qk_norm_forward_pytorch_bf16_storage(float *q, float *k, const float *q_gamma, const float *k_gamma, int num_heads, int num_kv_heads, int num_tokens, int head_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="qk__norm__kernels_8c_source.html#l00375">qk_norm_kernels.c:375</a></div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_a63ff23575cec2a389a196502d96c3674"><div class="ttname"><a href="#a63ff23575cec2a389a196502d96c3674">CK_GEMM</a></div><div class="ttdeci">#define CK_GEMM(a, weight, bias, c, m, n, kdim)</div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_a97eb8357bf812bffb952aa663b137663"><div class="ttname"><a href="#a97eb8357bf812bffb952aa663b137663">audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(int frames, int hidden_size, int intermediate_size, int heads, int head_dim, int conv_kernel_size)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02251">gemm_kernels_bf16.c:2251</a></div></div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_aa9bb1f355b62b068ba37724e41083e20"><div class="ttname"><a href="#aa9bb1f355b62b068ba37724e41083e20">recurrent_silu_forward_pytorch_bf16_storage</a></div><div class="ttdeci">void recurrent_silu_forward_pytorch_bf16_storage(const float *x, float *out, int rows, int dim)</div><div class="ttdef"><b>Definition</b> <a href="recurrent__gate__kernels_8c_source.html#l00253">recurrent_gate_kernels.c:253</a></div></div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_aa9bb1f355b62b068ba37724e41083e20"><div class="ttname"><a href="#aa9bb1f355b62b068ba37724e41083e20">recurrent_silu_forward_pytorch_bf16_storage</a></div><div class="ttdeci">void recurrent_silu_forward_pytorch_bf16_storage(const float *x, float *out, int rows, int dim)</div><div class="ttdef"><b>Definition</b> <a href="recurrent__gate__kernels_8c_source.html#l00270">recurrent_gate_kernels.c:270</a></div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_ab156ba564d203faafb4681fee861c9c0"><div class="ttname"><a href="#ab156ba564d203faafb4681fee861c9c0">CK_FF</a></div><div class="ttdeci">#define CK_FF(residual, norm_weight, gate_weight, gate_bias, up_weight, up_bias, down_weight, down_bias)</div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_abbe18e9b25f7d53664f05b3f5b67f75e"><div class="ttname"><a href="#abbe18e9b25f7d53664f05b3f5b67f75e">CK_EXPAND</a></div><div class="ttdeci">#define CK_EXPAND(name, source, count)</div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_abec281918caf22a4df7af7dfd72b72f0"><div class="ttname"><a href="#abec281918caf22a4df7af7dfd72b72f0">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(int input_channels, int output_channels, int input_frames, int kernel_size, int stride, int padding, int groups, int output_frames)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l01918">gemm_kernels_bf16.c:1918</a></div></div>
@@ -1804,7 +1804,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_ae106aec81b7b256cb1b7c74acae7903b"><div class="ttname"><a href="#ae106aec81b7b256cb1b7c74acae7903b">ck_fastconformer_transpose_token_to_head</a></div><div class="ttdeci">static void ck_fastconformer_transpose_token_to_head(const float *source, float *destination, int frames, int heads, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02335">gemm_kernels_bf16.c:2335</a></div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_afe025ea802a005ede42662d093ed0ac8"><div class="ttname"><a href="#afe025ea802a005ede42662d093ed0ac8">ck_fastconformer_transpose_head_to_token</a></div><div class="ttdeci">static void ck_fastconformer_transpose_head_to_token(const float *source, float *destination, int frames, int heads, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02351">gemm_kernels_bf16.c:2351</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09745">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09736">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="audio__kernels_8c_source.html#l00813">audio_batch_norm_inference_channel_major_pytorch_bf16_storage()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01928">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01918">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02251">audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="audio__kernels_8c_source.html#l02186">audio_glu_split_channel_major_f32()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="#abbe18e9b25f7d53664f05b3f5b67f75e">CK_EXPAND</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02351">ck_fastconformer_transpose_head_to_token()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02335">ck_fastconformer_transpose_token_to_head()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="#ac7b8ab8f841fc84db844cda6b60b7764">CK_FC_MAX_CONV</a>, <a class="el" href="#ab156ba564d203faafb4681fee861c9c0">CK_FF</a>, <a class="el" href="#a63ff23575cec2a389a196502d96c3674">CK_GEMM</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00067">ck_residual_add_token_major_bf16_storage()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="qk__norm__kernels_8c_source.html#l00375">qk_norm_forward_pytorch_bf16_storage()</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00253">recurrent_silu_forward_pytorch_bf16_storage()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>, and <a class="el" href="rope__kernels_8c_source.html#l01250">rope_forward_qk_split_direct_muse_pytorch_bf16_storage()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09780">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09771">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="audio__kernels_8c_source.html#l00813">audio_batch_norm_inference_channel_major_pytorch_bf16_storage()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01928">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01918">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02251">audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="audio__kernels_8c_source.html#l02186">audio_glu_split_channel_major_f32()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="#abbe18e9b25f7d53664f05b3f5b67f75e">CK_EXPAND</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02351">ck_fastconformer_transpose_head_to_token()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02335">ck_fastconformer_transpose_token_to_head()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="#ac7b8ab8f841fc84db844cda6b60b7764">CK_FC_MAX_CONV</a>, <a class="el" href="#ab156ba564d203faafb4681fee861c9c0">CK_FF</a>, <a class="el" href="#a63ff23575cec2a389a196502d96c3674">CK_GEMM</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00067">ck_residual_add_token_major_bf16_storage()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="qk__norm__kernels_8c_source.html#l00375">qk_norm_forward_pytorch_bf16_storage()</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00270">recurrent_silu_forward_pytorch_bf16_storage()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>, and <a class="el" href="rope__kernels_8c_source.html#l01250">rope_forward_qk_split_direct_muse_pytorch_bf16_storage()</a>.</p>
 
 </div>
 </div>
@@ -1920,7 +1920,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 2323</span>    <span class="keywordflow">return</span> cursor;</div>
 <div class="line"><span class="lineno"> 2324</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09736">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01918">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02238">ck_fastconformer_workspace_accumulate()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09771">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01918">audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02238">ck_fastconformer_workspace_accumulate()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l02367">audio_fastconformer_block_pytorch_bf16_storage_workspace()</a>.</p>
 
@@ -2201,7 +2201,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_abf6ed4ab211d6c57b384e9894186d0a6"><div class="ttname"><a href="#abf6ed4ab211d6c57b384e9894186d0a6">audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes(int feature_frames, int feature_channels, int conv_channels, int hidden_size, int kernel_size, int stride)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02011">gemm_kernels_bf16.c:2011</a></div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_ae1d6ca3a406c51b35fe08e810e1f5c20"><div class="ttname"><a href="#ae1d6ca3a406c51b35fe08e810e1f5c20">ck_fastconformer_subsampling_extent</a></div><div class="ttdeci">static int ck_fastconformer_subsampling_extent(int input, int kernel, int stride, int padding)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l01974">gemm_kernels_bf16.c:1974</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__bf16_8c_source.html#l01940">audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02011">audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="#a7d7c165f44ceb9da804b3fa861753dcd">CK_FASTCONFORMER_CONV</a>, <a class="el" href="#a28bd5dad8a2431f49bb329bb9463f172">CK_FASTCONFORMER_MAX_WORKSPACE</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01974">ck_fastconformer_subsampling_extent()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01699">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, and <a class="el" href="recurrent__gate__kernels_8c_source.html#l00253">recurrent_silu_forward_pytorch_bf16_storage()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__bf16_8c_source.html#l01940">audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02011">audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="#a7d7c165f44ceb9da804b3fa861753dcd">CK_FASTCONFORMER_CONV</a>, <a class="el" href="#a28bd5dad8a2431f49bb329bb9463f172">CK_FASTCONFORMER_MAX_WORKSPACE</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01974">ck_fastconformer_subsampling_extent()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01699">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, and <a class="el" href="recurrent__gate__kernels_8c_source.html#l00270">recurrent_silu_forward_pytorch_bf16_storage()</a>.</p>
 
 </div>
 </div>
@@ -2834,7 +2834,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 2735</span>    <span class="keywordflow">return</span> cursor;</div>
 <div class="line"><span class="lineno"> 2736</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09736">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02238">ck_fastconformer_workspace_accumulate()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09771">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02003">ck_fastconformer_size_product()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l02238">ck_fastconformer_workspace_accumulate()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l02738">ck_audio_transformer_decoder_block()</a>.</p>
 
@@ -3870,13 +3870,13 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 2992</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno"> 2993</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a18063a61725eeeeb371d7c9f1e0d410d"><div class="ttname"><a href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a></div><div class="ttdeci">void swiglu_forward_pytorch_bf16_storage(const float *input, float *output, int tokens, int dim)</div><div class="ttdef"><b>Definition</b> <a href="swiglu__kernels_8c_source.html#l00861">swiglu_kernels.c:861</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_a3a32eb8dfc984056d8a14487fb3610ab"><div class="ttname"><a href="ckernel__engine_8h.html#a3a32eb8dfc984056d8a14487fb3610ab">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace</a></div><div class="ttdeci">int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int tokens, int head_dim, int aligned_head_dim, void *workspace, size_t workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09758">attention_kernels.c:9758</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a3a32eb8dfc984056d8a14487fb3610ab"><div class="ttname"><a href="ckernel__engine_8h.html#a3a32eb8dfc984056d8a14487fb3610ab">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace</a></div><div class="ttdeci">int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int tokens, int head_dim, int aligned_head_dim, void *workspace, size_t workspace_bytes)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l09793">attention_kernels.c:9793</a></div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_a2eb21da0adc6b92760756c7686319617"><div class="ttname"><a href="#a2eb21da0adc6b92760756c7686319617">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes</a></div><div class="ttdeci">size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l02670">gemm_kernels_bf16.c:2670</a></div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_a705a40aefe2baa5474c2cc8ad089a185"><div class="ttname"><a href="#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a></div><div class="ttdeci">#define CK_DEC_GEMM(a, weight, c, m, n, kdim)</div></div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_aabab276c5396cf70bde1203c5f9bec52"><div class="ttname"><a href="#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a></div><div class="ttdeci">#define CK_DEC_EXPAND(name, source, count)</div></div>
 <div class="ttc" id="atokenizer_8h_html_a7d3edfa508be401819bb24057b3c1be6"><div class="ttname"><a href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a></div><div class="ttdeci">const char * token</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00308">tokenizer.h:308</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09758">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09745">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09736">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02670">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>, <a class="el" href="#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02351">ck_fastconformer_transpose_head_to_token()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02335">ck_fastconformer_transpose_token_to_head()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00067">ck_residual_add_token_major_bf16_storage()</a>, <a class="el" href="qk__norm__kernels_8c_source.html#l00375">qk_norm_forward_pytorch_bf16_storage()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>, <a class="el" href="rope__kernels_8c_source.html#l01250">rope_forward_qk_split_direct_muse_pytorch_bf16_storage()</a>, <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>, and <a class="el" href="tokenizer_8h_source.html#l00308">token</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l09793">attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09780">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09771">attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02670">audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes()</a>, <a class="el" href="#aabab276c5396cf70bde1203c5f9bec52">CK_DEC_EXPAND</a>, <a class="el" href="#a705a40aefe2baa5474c2cc8ad089a185">CK_DEC_GEMM</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02351">ck_fastconformer_transpose_head_to_token()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02335">ck_fastconformer_transpose_token_to_head()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01985">ck_fastconformer_workspace_take()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00067">ck_residual_add_token_major_bf16_storage()</a>, <a class="el" href="qk__norm__kernels_8c_source.html#l00375">qk_norm_forward_pytorch_bf16_storage()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>, <a class="el" href="rope__kernels_8c_source.html#l01250">rope_forward_qk_split_direct_muse_pytorch_bf16_storage()</a>, <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>, and <a class="el" href="tokenizer_8h_source.html#l00308">token</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03019">audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03014">audio_transformer_decoder_block_pytorch_bf16_storage_workspace()</a>.</p>
 
@@ -4557,20 +4557,20 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03516">3516</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3517</span>{</div>
-<div class="line"><span class="lineno"> 3518</span>    <span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *args =</div>
-<div class="line"><span class="lineno"> 3519</span>        (<span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *)opaque;</div>
-<div class="line"><span class="lineno"> 3520</span>    <a class="code hl_function" href="#a2733a907bb14df72b3128fd445b552be">gemm_nt_bf16_accurate_storage_row_range</a>(</div>
-<div class="line"><span class="lineno"> 3521</span>        args-&gt;A, args-&gt;B, args-&gt;bias, args-&gt;C,</div>
-<div class="line"><span class="lineno"> 3522</span>        args-&gt;M, args-&gt;N, args-&gt;K, begin, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>);</div>
-<div class="line"><span class="lineno"> 3523</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03524">3524</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3525</span>{</div>
+<div class="line"><span class="lineno"> 3526</span>    <span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *args =</div>
+<div class="line"><span class="lineno"> 3527</span>        (<span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *)opaque;</div>
+<div class="line"><span class="lineno"> 3528</span>    <a class="code hl_function" href="#a2733a907bb14df72b3128fd445b552be">gemm_nt_bf16_accurate_storage_row_range</a>(</div>
+<div class="line"><span class="lineno"> 3529</span>        args-&gt;A, args-&gt;B, args-&gt;bias, args-&gt;C,</div>
+<div class="line"><span class="lineno"> 3530</span>        args-&gt;M, args-&gt;N, args-&gt;K, begin, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>);</div>
+<div class="line"><span class="lineno"> 3531</span>}</div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_a2733a907bb14df72b3128fd445b552be"><div class="ttname"><a href="#a2733a907bb14df72b3128fd445b552be">gemm_nt_bf16_accurate_storage_row_range</a></div><div class="ttdeci">void gemm_nt_bf16_accurate_storage_row_range(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, int row_begin, int row_end)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03467">gemm_kernels_bf16.c:3467</a></div></div>
 <div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03467">gemm_nt_bf16_accurate_storage_row_range()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03558">gemm_nt_bf16_accurate_storage_parallel_dispatch()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03566">gemm_nt_bf16_accurate_storage_parallel_dispatch()</a>.</p>
 
 </div>
 </div>
@@ -4654,19 +4654,19 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03507">3507</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3508</span>{</div>
-<div class="line"><span class="lineno"> 3509</span>    <span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *args =</div>
-<div class="line"><span class="lineno"> 3510</span>        (<span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *)opaque;</div>
-<div class="line"><span class="lineno"> 3511</span>    <a class="code hl_function" href="#a7663f588580f9a60fceeec08f79a733b">gemm_nt_bf16_bf16_storage_row_range</a>(</div>
-<div class="line"><span class="lineno"> 3512</span>        args-&gt;A, args-&gt;B, args-&gt;bias, args-&gt;C,</div>
-<div class="line"><span class="lineno"> 3513</span>        args-&gt;M, args-&gt;N, args-&gt;K, begin, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>);</div>
-<div class="line"><span class="lineno"> 3514</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03515">3515</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3516</span>{</div>
+<div class="line"><span class="lineno"> 3517</span>    <span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *args =</div>
+<div class="line"><span class="lineno"> 3518</span>        (<span class="keyword">const</span> ck_gemm_nt_bf16_exact_args_t *)opaque;</div>
+<div class="line"><span class="lineno"> 3519</span>    <a class="code hl_function" href="#a7663f588580f9a60fceeec08f79a733b">gemm_nt_bf16_bf16_storage_row_range</a>(</div>
+<div class="line"><span class="lineno"> 3520</span>        args-&gt;A, args-&gt;B, args-&gt;bias, args-&gt;C,</div>
+<div class="line"><span class="lineno"> 3521</span>        args-&gt;M, args-&gt;N, args-&gt;K, begin, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>);</div>
+<div class="line"><span class="lineno"> 3522</span>}</div>
 <div class="ttc" id="agemm__kernels__bf16_8c_html_a7663f588580f9a60fceeec08f79a733b"><div class="ttname"><a href="#a7663f588580f9a60fceeec08f79a733b">gemm_nt_bf16_bf16_storage_row_range</a></div><div class="ttdeci">void gemm_nt_bf16_bf16_storage_row_range(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, int row_begin, int row_end)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03451">gemm_kernels_bf16.c:3451</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03451">gemm_nt_bf16_bf16_storage_row_range()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03525">gemm_nt_bf16_bf16_storage_parallel_dispatch()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03533">gemm_nt_bf16_bf16_storage_parallel_dispatch()</a>.</p>
 
 </div>
 </div>
@@ -5093,50 +5093,50 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03591">3591</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3600</span>{</div>
-<div class="line"><span class="lineno"> 3601</span>    <span class="keywordflow">if</span> (!d_output || !input || !weight || tokens &lt;= 0 || in_dim &lt;= 0 || out_dim &lt;= 0) {</div>
-<div class="line"><span class="lineno"> 3602</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 3603</span>    }</div>
-<div class="line"><span class="lineno"> 3604</span> </div>
-<div class="line"><span class="lineno"> 3605</span>    <span class="keywordflow">if</span> (d_input) {</div>
-<div class="line"><span class="lineno"> 3606</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno"> 3607</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; in_dim; ++i) {</div>
-<div class="line"><span class="lineno"> 3608</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno"> 3609</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; out_dim; ++o) {</div>
-<div class="line"><span class="lineno"> 3610</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> dy = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_output[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)out_dim + (<span class="keywordtype">size_t</span>)o]);</div>
-<div class="line"><span class="lineno"> 3611</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> w = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(weight[(<span class="keywordtype">size_t</span>)o * (<span class="keywordtype">size_t</span>)in_dim + (<span class="keywordtype">size_t</span>)i]);</div>
-<div class="line"><span class="lineno"> 3612</span>                    sum += dy * w;</div>
-<div class="line"><span class="lineno"> 3613</span>                }</div>
-<div class="line"><span class="lineno"> 3614</span>                d_input[(size_t)t * (<span class="keywordtype">size_t</span>)in_dim + (size_t)i] = sum;</div>
-<div class="line"><span class="lineno"> 3615</span>            }</div>
-<div class="line"><span class="lineno"> 3616</span>        }</div>
-<div class="line"><span class="lineno"> 3617</span>    }</div>
-<div class="line"><span class="lineno"> 3618</span> </div>
-<div class="line"><span class="lineno"> 3619</span>    <span class="keywordflow">if</span> (d_weight) {</div>
-<div class="line"><span class="lineno"> 3620</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; out_dim; ++o) {</div>
-<div class="line"><span class="lineno"> 3621</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; in_dim; ++i) {</div>
-<div class="line"><span class="lineno"> 3622</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno"> 3623</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno"> 3624</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> dy = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_output[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)out_dim + (<span class="keywordtype">size_t</span>)o]);</div>
-<div class="line"><span class="lineno"> 3625</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)in_dim + (<span class="keywordtype">size_t</span>)i]);</div>
-<div class="line"><span class="lineno"> 3626</span>                    sum += dy * x;</div>
-<div class="line"><span class="lineno"> 3627</span>                }</div>
-<div class="line"><span class="lineno"> 3628</span>                d_weight[(size_t)o * (<span class="keywordtype">size_t</span>)in_dim + (size_t)i] = sum;</div>
-<div class="line"><span class="lineno"> 3629</span>            }</div>
-<div class="line"><span class="lineno"> 3630</span>        }</div>
-<div class="line"><span class="lineno"> 3631</span>    }</div>
-<div class="line"><span class="lineno"> 3632</span> </div>
-<div class="line"><span class="lineno"> 3633</span>    <span class="keywordflow">if</span> (d_bias) {</div>
-<div class="line"><span class="lineno"> 3634</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; out_dim; ++o) {</div>
-<div class="line"><span class="lineno"> 3635</span>            <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno"> 3636</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno"> 3637</span>                sum += <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_output[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)out_dim + (<span class="keywordtype">size_t</span>)o]);</div>
-<div class="line"><span class="lineno"> 3638</span>            }</div>
-<div class="line"><span class="lineno"> 3639</span>            d_bias[o] = sum;</div>
-<div class="line"><span class="lineno"> 3640</span>        }</div>
-<div class="line"><span class="lineno"> 3641</span>    }</div>
-<div class="line"><span class="lineno"> 3642</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03599">3599</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3608</span>{</div>
+<div class="line"><span class="lineno"> 3609</span>    <span class="keywordflow">if</span> (!d_output || !input || !weight || tokens &lt;= 0 || in_dim &lt;= 0 || out_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 3610</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 3611</span>    }</div>
+<div class="line"><span class="lineno"> 3612</span> </div>
+<div class="line"><span class="lineno"> 3613</span>    <span class="keywordflow">if</span> (d_input) {</div>
+<div class="line"><span class="lineno"> 3614</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno"> 3615</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; in_dim; ++i) {</div>
+<div class="line"><span class="lineno"> 3616</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
+<div class="line"><span class="lineno"> 3617</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; out_dim; ++o) {</div>
+<div class="line"><span class="lineno"> 3618</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> dy = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_output[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)out_dim + (<span class="keywordtype">size_t</span>)o]);</div>
+<div class="line"><span class="lineno"> 3619</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> w = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(weight[(<span class="keywordtype">size_t</span>)o * (<span class="keywordtype">size_t</span>)in_dim + (<span class="keywordtype">size_t</span>)i]);</div>
+<div class="line"><span class="lineno"> 3620</span>                    sum += dy * w;</div>
+<div class="line"><span class="lineno"> 3621</span>                }</div>
+<div class="line"><span class="lineno"> 3622</span>                d_input[(size_t)t * (<span class="keywordtype">size_t</span>)in_dim + (size_t)i] = sum;</div>
+<div class="line"><span class="lineno"> 3623</span>            }</div>
+<div class="line"><span class="lineno"> 3624</span>        }</div>
+<div class="line"><span class="lineno"> 3625</span>    }</div>
+<div class="line"><span class="lineno"> 3626</span> </div>
+<div class="line"><span class="lineno"> 3627</span>    <span class="keywordflow">if</span> (d_weight) {</div>
+<div class="line"><span class="lineno"> 3628</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; out_dim; ++o) {</div>
+<div class="line"><span class="lineno"> 3629</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; in_dim; ++i) {</div>
+<div class="line"><span class="lineno"> 3630</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
+<div class="line"><span class="lineno"> 3631</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno"> 3632</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> dy = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_output[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)out_dim + (<span class="keywordtype">size_t</span>)o]);</div>
+<div class="line"><span class="lineno"> 3633</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> x = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(input[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)in_dim + (<span class="keywordtype">size_t</span>)i]);</div>
+<div class="line"><span class="lineno"> 3634</span>                    sum += dy * x;</div>
+<div class="line"><span class="lineno"> 3635</span>                }</div>
+<div class="line"><span class="lineno"> 3636</span>                d_weight[(size_t)o * (<span class="keywordtype">size_t</span>)in_dim + (size_t)i] = sum;</div>
+<div class="line"><span class="lineno"> 3637</span>            }</div>
+<div class="line"><span class="lineno"> 3638</span>        }</div>
+<div class="line"><span class="lineno"> 3639</span>    }</div>
+<div class="line"><span class="lineno"> 3640</span> </div>
+<div class="line"><span class="lineno"> 3641</span>    <span class="keywordflow">if</span> (d_bias) {</div>
+<div class="line"><span class="lineno"> 3642</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; out_dim; ++o) {</div>
+<div class="line"><span class="lineno"> 3643</span>            <span class="keywordtype">float</span> sum = 0.0f;</div>
+<div class="line"><span class="lineno"> 3644</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno"> 3645</span>                sum += <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(d_output[(<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)out_dim + (<span class="keywordtype">size_t</span>)o]);</div>
+<div class="line"><span class="lineno"> 3646</span>            }</div>
+<div class="line"><span class="lineno"> 3647</span>            d_bias[o] = sum;</div>
+<div class="line"><span class="lineno"> 3648</span>        }</div>
+<div class="line"><span class="lineno"> 3649</span>    }</div>
+<div class="line"><span class="lineno"> 3650</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>.</p>
 
@@ -5601,13 +5601,13 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03582">3582</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3587</span>{</div>
-<div class="line"><span class="lineno"> 3588</span>    <a class="code hl_function" href="#abbfd311f35b93ca0a85961399aa5d417">gemm_nt_bf16_accurate_storage_parallel_dispatch</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K);</div>
-<div class="line"><span class="lineno"> 3589</span>}</div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_abbfd311f35b93ca0a85961399aa5d417"><div class="ttname"><a href="#abbfd311f35b93ca0a85961399aa5d417">gemm_nt_bf16_accurate_storage_parallel_dispatch</a></div><div class="ttdeci">void gemm_nt_bf16_accurate_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03558">gemm_kernels_bf16.c:3558</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03590">3590</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3595</span>{</div>
+<div class="line"><span class="lineno"> 3596</span>    <a class="code hl_function" href="#abbfd311f35b93ca0a85961399aa5d417">gemm_nt_bf16_accurate_storage_parallel_dispatch</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K);</div>
+<div class="line"><span class="lineno"> 3597</span>}</div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_abbfd311f35b93ca0a85961399aa5d417"><div class="ttname"><a href="#abbfd311f35b93ca0a85961399aa5d417">gemm_nt_bf16_accurate_storage_parallel_dispatch</a></div><div class="ttdeci">void gemm_nt_bf16_accurate_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03566">gemm_kernels_bf16.c:3566</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03558">gemm_nt_bf16_accurate_storage_parallel_dispatch()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03566">gemm_nt_bf16_accurate_storage_parallel_dispatch()</a>.</p>
 
 </div>
 </div>
@@ -5655,33 +5655,33 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03558">3558</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3563</span>{</div>
-<div class="line"><span class="lineno"> 3564</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno"> 3565</span>    <span class="keywordflow">if</span> (!pool || <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) &lt;= 1 || M &lt; 2 ||</div>
-<div class="line"><span class="lineno"> 3566</span>        (<span class="keywordtype">size_t</span>)M * (<span class="keywordtype">size_t</span>)N &lt;= 4096) {</div>
-<div class="line"><span class="lineno"> 3567</span>        <a class="code hl_function" href="#a2733a907bb14df72b3128fd445b552be">gemm_nt_bf16_accurate_storage_row_range</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, 0, M);</div>
-<div class="line"><span class="lineno"> 3568</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 3569</span>    }</div>
-<div class="line"><span class="lineno"> 3570</span> </div>
-<div class="line"><span class="lineno"> 3571</span>    ck_gemm_nt_bf16_exact_args_t args = {</div>
-<div class="line"><span class="lineno"> 3572</span>        .A = A, .B = B, .bias = bias, .C = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, .M = M, .N = N, .K = K,</div>
-<div class="line"><span class="lineno"> 3573</span>    };</div>
-<div class="line"><span class="lineno"> 3574</span>    <span class="keywordtype">int</span> active = <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool);</div>
-<div class="line"><span class="lineno"> 3575</span>    <span class="keywordflow">if</span> (active &gt; M) active = M;</div>
-<div class="line"><span class="lineno"> 3576</span>    <span class="keywordtype">int</span> grain = M / (active * 4);</div>
-<div class="line"><span class="lineno"> 3577</span>    <span class="keywordflow">if</span> (grain &lt; 1) grain = 1;</div>
-<div class="line"><span class="lineno"> 3578</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>(</div>
-<div class="line"><span class="lineno"> 3579</span>        pool, active, 0, M, grain, <a class="code hl_function" href="#a5d4ca1df7c603493a9b9880bfe578cc4">ck_gemm_nt_bf16_accurate_storage_rows</a>, &amp;args);</div>
-<div class="line"><span class="lineno"> 3580</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03566">3566</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3571</span>{</div>
+<div class="line"><span class="lineno"> 3572</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno"> 3573</span>    <span class="keywordflow">if</span> (!pool || <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) &lt;= 1 || M &lt; 2 ||</div>
+<div class="line"><span class="lineno"> 3574</span>        (<span class="keywordtype">size_t</span>)M * (<span class="keywordtype">size_t</span>)N &lt;= 4096) {</div>
+<div class="line"><span class="lineno"> 3575</span>        <a class="code hl_function" href="#a2733a907bb14df72b3128fd445b552be">gemm_nt_bf16_accurate_storage_row_range</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, 0, M);</div>
+<div class="line"><span class="lineno"> 3576</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 3577</span>    }</div>
+<div class="line"><span class="lineno"> 3578</span> </div>
+<div class="line"><span class="lineno"> 3579</span>    ck_gemm_nt_bf16_exact_args_t args = {</div>
+<div class="line"><span class="lineno"> 3580</span>        .A = A, .B = B, .bias = bias, .C = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, .M = M, .N = N, .K = K,</div>
+<div class="line"><span class="lineno"> 3581</span>    };</div>
+<div class="line"><span class="lineno"> 3582</span>    <span class="keywordtype">int</span> active = <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool);</div>
+<div class="line"><span class="lineno"> 3583</span>    <span class="keywordflow">if</span> (active &gt; M) active = M;</div>
+<div class="line"><span class="lineno"> 3584</span>    <span class="keywordtype">int</span> grain = M / (active * 4);</div>
+<div class="line"><span class="lineno"> 3585</span>    <span class="keywordflow">if</span> (grain &lt; 1) grain = 1;</div>
+<div class="line"><span class="lineno"> 3586</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>(</div>
+<div class="line"><span class="lineno"> 3587</span>        pool, active, 0, M, grain, <a class="code hl_function" href="#a5d4ca1df7c603493a9b9880bfe578cc4">ck_gemm_nt_bf16_accurate_storage_rows</a>, &amp;args);</div>
+<div class="line"><span class="lineno"> 3588</span>}</div>
 <div class="ttc" id="ack__threadpool_8h_html_a201c68c915e80d824c95721b55c5ab83"><div class="ttname"><a href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a></div><div class="ttdeci">void ck_threadpool_parallel_for_n(ck_threadpool_t *pool, int active_threads, int begin, int end, int grain_size, ck_range_fn_t fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00576">ck_threadpool.c:576</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_a4597badcb0a5a6c31549f2b6bc6a88a7"><div class="ttname"><a href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a></div><div class="ttdeci">ck_threadpool_t * ck_threadpool_global(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00743">ck_threadpool.c:743</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_aef9103ab0a271feb7fdc74c915a78d10"><div class="ttname"><a href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a></div><div class="ttdeci">int ck_threadpool_n_threads(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00637">ck_threadpool.c:637</a></div></div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_a5d4ca1df7c603493a9b9880bfe578cc4"><div class="ttname"><a href="#a5d4ca1df7c603493a9b9880bfe578cc4">ck_gemm_nt_bf16_accurate_storage_rows</a></div><div class="ttdeci">static void ck_gemm_nt_bf16_accurate_storage_rows(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03516">gemm_kernels_bf16.c:3516</a></div></div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_a5d4ca1df7c603493a9b9880bfe578cc4"><div class="ttname"><a href="#a5d4ca1df7c603493a9b9880bfe578cc4">ck_gemm_nt_bf16_accurate_storage_rows</a></div><div class="ttdeci">static void ck_gemm_nt_bf16_accurate_storage_rows(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03524">gemm_kernels_bf16.c:3524</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l03516">ck_gemm_nt_bf16_accurate_storage_rows()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03467">gemm_nt_bf16_accurate_storage_row_range()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l03524">ck_gemm_nt_bf16_accurate_storage_rows()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03467">gemm_nt_bf16_accurate_storage_row_range()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03582">gemm_nt_bf16_accurate_storage()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03590">gemm_nt_bf16_accurate_storage()</a>.</p>
 
 </div>
 </div>
@@ -5746,37 +5746,46 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 3476</span>        row_begin &lt; 0 || row_begin &gt;= row_end || row_end &gt; M) {</div>
 <div class="line"><span class="lineno"> 3477</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 3478</span>    }</div>
-<div class="line"><span class="lineno"> 3479</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = row_begin; row &lt; row_end; ++row) {</div>
-<div class="line"><span class="lineno"> 3480</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *a_row = A + (size_t)row * (<span class="keywordtype">size_t</span>)K;</div>
-<div class="line"><span class="lineno"> 3481</span>        <span class="keywordtype">float</span> *dst = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a> + (size_t)row * (<span class="keywordtype">size_t</span>)N;</div>
-<div class="line"><span class="lineno"> 3482</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; N; ++col) {</div>
-<div class="line"><span class="lineno"> 3483</span>            <span class="keyword">const</span> uint16_t *w_row = w + (size_t)col * (<span class="keywordtype">size_t</span>)K;</div>
-<div class="line"><span class="lineno"> 3484</span>            <span class="comment">/* BF16 products are exact in double. A single FP32 accumulator can</span></div>
-<div class="line"><span class="lineno"> 3485</span><span class="comment">             * round a long dot across a BF16 midpoint before output storage;</span></div>
-<div class="line"><span class="lineno"> 3486</span><span class="comment">             * that changes downstream routing. Keep the accumulation accurate</span></div>
-<div class="line"><span class="lineno"> 3487</span><span class="comment">             * until the declared FP32 bias/output conversion boundary. */</span></div>
-<div class="line"><span class="lineno"> 3488</span>            <span class="keywordtype">double</span> even = 0.0;</div>
-<div class="line"><span class="lineno"> 3489</span>            <span class="keywordtype">double</span> odd = 0.0;</div>
-<div class="line"><span class="lineno"> 3490</span>            <span class="keywordtype">int</span> k = 0;</div>
-<div class="line"><span class="lineno"> 3491</span>            <span class="keywordflow">for</span> (; k + 1 &lt; K; k += 2) {</div>
-<div class="line"><span class="lineno"> 3492</span>                even += (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a_row[k])) *</div>
-<div class="line"><span class="lineno"> 3493</span>                        (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
-<div class="line"><span class="lineno"> 3494</span>                odd += (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a_row[k + 1])) *</div>
-<div class="line"><span class="lineno"> 3495</span>                       (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k + 1]);</div>
-<div class="line"><span class="lineno"> 3496</span>            }</div>
-<div class="line"><span class="lineno"> 3497</span>            <span class="keywordflow">if</span> (k &lt; K) {</div>
-<div class="line"><span class="lineno"> 3498</span>                even += (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a_row[k])) *</div>
-<div class="line"><span class="lineno"> 3499</span>                        (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
-<div class="line"><span class="lineno"> 3500</span>            }</div>
-<div class="line"><span class="lineno"> 3501</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sum = (float)((even + odd) + (bias ? bias[col] : 0.0f));</div>
-<div class="line"><span class="lineno"> 3502</span>            dst[col] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(sum));</div>
-<div class="line"><span class="lineno"> 3503</span>        }</div>
-<div class="line"><span class="lineno"> 3504</span>    }</div>
-<div class="line"><span class="lineno"> 3505</span>}</div>
+<div class="line"><span class="lineno"> 3479</span>    <span class="keyword">enum</span> { OUTPUT_GROUP = 8, INPUT_TILE = 128 };</div>
+<div class="line"><span class="lineno"> 3480</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = row_begin; row &lt; row_end; ++row) {</div>
+<div class="line"><span class="lineno"> 3481</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *a_row = A + (size_t)row * (<span class="keywordtype">size_t</span>)K;</div>
+<div class="line"><span class="lineno"> 3482</span>        <span class="keywordtype">float</span> *dst = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a> + (size_t)row * (<span class="keywordtype">size_t</span>)N;</div>
+<div class="line"><span class="lineno"> 3483</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; N; col += OUTPUT_GROUP) {</div>
+<div class="line"><span class="lineno"> 3484</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> outputs = N - col &lt; OUTPUT_GROUP ? N - col : OUTPUT_GROUP;</div>
+<div class="line"><span class="lineno"> 3485</span>            <span class="keywordtype">double</span> even[OUTPUT_GROUP] = {0};</div>
+<div class="line"><span class="lineno"> 3486</span>            <span class="keywordtype">double</span> odd[OUTPUT_GROUP] = {0};</div>
+<div class="line"><span class="lineno"> 3487</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> first = 0; first &lt; K; first += INPUT_TILE) {</div>
+<div class="line"><span class="lineno"> 3488</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = K - first &lt; INPUT_TILE ? K - first : INPUT_TILE;</div>
+<div class="line"><span class="lineno"> 3489</span>                <span class="keywordtype">double</span> <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a>[INPUT_TILE];</div>
+<div class="line"><span class="lineno"> 3490</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++k)</div>
+<div class="line"><span class="lineno"> 3491</span>                    <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a>[k] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a_row[first + k]));</div>
+<div class="line"><span class="lineno"> 3492</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; outputs; ++o) {</div>
+<div class="line"><span class="lineno"> 3493</span>                    <span class="keyword">const</span> uint16_t *w_row = w + (size_t)(col + o) * K + first;</div>
+<div class="line"><span class="lineno"> 3494</span>                    <span class="keywordtype">double</span> e = even[o], d = odd[o];</div>
+<div class="line"><span class="lineno"> 3495</span>                    <span class="keywordtype">int</span> k = 0;</div>
+<div class="line"><span class="lineno"> 3496</span>                    <span class="comment">/* Tile starts are even, preserving both original accumulation chains. */</span></div>
+<div class="line"><span class="lineno"> 3497</span>                    <span class="keywordflow">for</span> (; k + 1 &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; k += 2) {</div>
+<div class="line"><span class="lineno"> 3498</span>                        e += <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a>[k] * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
+<div class="line"><span class="lineno"> 3499</span>                        d += <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a>[k + 1] * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k + 1]);</div>
+<div class="line"><span class="lineno"> 3500</span>                    }</div>
+<div class="line"><span class="lineno"> 3501</span>                    <span class="keywordflow">if</span> (k &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</div>
+<div class="line"><span class="lineno"> 3502</span>                        e += <a class="code hl_function" href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a>[k] * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
+<div class="line"><span class="lineno"> 3503</span>                    even[o] = e;</div>
+<div class="line"><span class="lineno"> 3504</span>                    odd[o] = d;</div>
+<div class="line"><span class="lineno"> 3505</span>                }</div>
+<div class="line"><span class="lineno"> 3506</span>            }</div>
+<div class="line"><span class="lineno"> 3507</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; outputs; ++o) {</div>
+<div class="line"><span class="lineno"> 3508</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> sum = (float)((even[o] + odd[o]) + (bias ? bias[col + o] : 0.0f));</div>
+<div class="line"><span class="lineno"> 3509</span>                dst[col + o] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(sum));</div>
+<div class="line"><span class="lineno"> 3510</span>            }</div>
+<div class="line"><span class="lineno"> 3511</span>        }</div>
+<div class="line"><span class="lineno"> 3512</span>    }</div>
+<div class="line"><span class="lineno"> 3513</span>}</div>
+<div class="ttc" id="aprojection__bf16__train_8c_html_afcffd05a471aca5803c90dbe134ae5ca"><div class="ttname"><a href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a></div><div class="ttdeci">static float rounded(float x)</div><div class="ttdef"><b>Definition</b> <a href="projection__bf16__train_8c_source.html#l00022">projection_bf16_train.c:22</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="show__config_8c_source.html#l00039">C</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="projection__bf16__train_8c_source.html#l00022">rounded()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03516">ck_gemm_nt_bf16_accurate_storage_rows()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03558">gemm_nt_bf16_accurate_storage_parallel_dispatch()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03524">ck_gemm_nt_bf16_accurate_storage_rows()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03566">gemm_nt_bf16_accurate_storage_parallel_dispatch()</a>.</p>
 
 </div>
 </div>
@@ -6001,13 +6010,13 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03549">3549</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3554</span>{</div>
-<div class="line"><span class="lineno"> 3555</span>    <a class="code hl_function" href="#a590b3c15d67877bbc7596816e02286a2">gemm_nt_bf16_bf16_storage_parallel_dispatch</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K);</div>
-<div class="line"><span class="lineno"> 3556</span>}</div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_a590b3c15d67877bbc7596816e02286a2"><div class="ttname"><a href="#a590b3c15d67877bbc7596816e02286a2">gemm_nt_bf16_bf16_storage_parallel_dispatch</a></div><div class="ttdeci">void gemm_nt_bf16_bf16_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03525">gemm_kernels_bf16.c:3525</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03557">3557</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3562</span>{</div>
+<div class="line"><span class="lineno"> 3563</span>    <a class="code hl_function" href="#a590b3c15d67877bbc7596816e02286a2">gemm_nt_bf16_bf16_storage_parallel_dispatch</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K);</div>
+<div class="line"><span class="lineno"> 3564</span>}</div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_a590b3c15d67877bbc7596816e02286a2"><div class="ttname"><a href="#a590b3c15d67877bbc7596816e02286a2">gemm_nt_bf16_bf16_storage_parallel_dispatch</a></div><div class="ttdeci">void gemm_nt_bf16_bf16_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03533">gemm_kernels_bf16.c:3533</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03525">gemm_nt_bf16_bf16_storage_parallel_dispatch()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03533">gemm_nt_bf16_bf16_storage_parallel_dispatch()</a>.</p>
 
 </div>
 </div>
@@ -6055,30 +6064,30 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03525">3525</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 3530</span>{</div>
-<div class="line"><span class="lineno"> 3531</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno"> 3532</span>    <span class="keywordflow">if</span> (!pool || <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) &lt;= 1 || M &lt; 2 ||</div>
-<div class="line"><span class="lineno"> 3533</span>        (<span class="keywordtype">size_t</span>)M * (<span class="keywordtype">size_t</span>)N &lt;= 4096) {</div>
-<div class="line"><span class="lineno"> 3534</span>        <a class="code hl_function" href="#a7663f588580f9a60fceeec08f79a733b">gemm_nt_bf16_bf16_storage_row_range</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, 0, M);</div>
-<div class="line"><span class="lineno"> 3535</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 3536</span>    }</div>
-<div class="line"><span class="lineno"> 3537</span> </div>
-<div class="line"><span class="lineno"> 3538</span>    ck_gemm_nt_bf16_exact_args_t args = {</div>
-<div class="line"><span class="lineno"> 3539</span>        .A = A, .B = B, .bias = bias, .C = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, .M = M, .N = N, .K = K,</div>
-<div class="line"><span class="lineno"> 3540</span>    };</div>
-<div class="line"><span class="lineno"> 3541</span>    <span class="keywordtype">int</span> active = <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool);</div>
-<div class="line"><span class="lineno"> 3542</span>    <span class="keywordflow">if</span> (active &gt; M) active = M;</div>
-<div class="line"><span class="lineno"> 3543</span>    <span class="keywordtype">int</span> grain = M / (active * 4);</div>
-<div class="line"><span class="lineno"> 3544</span>    <span class="keywordflow">if</span> (grain &lt; 1) grain = 1;</div>
-<div class="line"><span class="lineno"> 3545</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>(</div>
-<div class="line"><span class="lineno"> 3546</span>        pool, active, 0, M, grain, <a class="code hl_function" href="#ad1bda245e4c4035d51f91eac6d2f6e30">ck_gemm_nt_bf16_storage_exact_rows</a>, &amp;args);</div>
-<div class="line"><span class="lineno"> 3547</span>}</div>
-<div class="ttc" id="agemm__kernels__bf16_8c_html_ad1bda245e4c4035d51f91eac6d2f6e30"><div class="ttname"><a href="#ad1bda245e4c4035d51f91eac6d2f6e30">ck_gemm_nt_bf16_storage_exact_rows</a></div><div class="ttdeci">static void ck_gemm_nt_bf16_storage_exact_rows(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03507">gemm_kernels_bf16.c:3507</a></div></div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__bf16_8c_source.html#l03533">3533</a> of file <a class="el" href="gemm__kernels__bf16_8c_source.html">gemm_kernels_bf16.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 3538</span>{</div>
+<div class="line"><span class="lineno"> 3539</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno"> 3540</span>    <span class="keywordflow">if</span> (!pool || <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) &lt;= 1 || M &lt; 2 ||</div>
+<div class="line"><span class="lineno"> 3541</span>        (<span class="keywordtype">size_t</span>)M * (<span class="keywordtype">size_t</span>)N &lt;= 4096) {</div>
+<div class="line"><span class="lineno"> 3542</span>        <a class="code hl_function" href="#a7663f588580f9a60fceeec08f79a733b">gemm_nt_bf16_bf16_storage_row_range</a>(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, 0, M);</div>
+<div class="line"><span class="lineno"> 3543</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 3544</span>    }</div>
+<div class="line"><span class="lineno"> 3545</span> </div>
+<div class="line"><span class="lineno"> 3546</span>    ck_gemm_nt_bf16_exact_args_t args = {</div>
+<div class="line"><span class="lineno"> 3547</span>        .A = A, .B = B, .bias = bias, .C = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, .M = M, .N = N, .K = K,</div>
+<div class="line"><span class="lineno"> 3548</span>    };</div>
+<div class="line"><span class="lineno"> 3549</span>    <span class="keywordtype">int</span> active = <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool);</div>
+<div class="line"><span class="lineno"> 3550</span>    <span class="keywordflow">if</span> (active &gt; M) active = M;</div>
+<div class="line"><span class="lineno"> 3551</span>    <span class="keywordtype">int</span> grain = M / (active * 4);</div>
+<div class="line"><span class="lineno"> 3552</span>    <span class="keywordflow">if</span> (grain &lt; 1) grain = 1;</div>
+<div class="line"><span class="lineno"> 3553</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a201c68c915e80d824c95721b55c5ab83">ck_threadpool_parallel_for_n</a>(</div>
+<div class="line"><span class="lineno"> 3554</span>        pool, active, 0, M, grain, <a class="code hl_function" href="#ad1bda245e4c4035d51f91eac6d2f6e30">ck_gemm_nt_bf16_storage_exact_rows</a>, &amp;args);</div>
+<div class="line"><span class="lineno"> 3555</span>}</div>
+<div class="ttc" id="agemm__kernels__bf16_8c_html_ad1bda245e4c4035d51f91eac6d2f6e30"><div class="ttname"><a href="#ad1bda245e4c4035d51f91eac6d2f6e30">ck_gemm_nt_bf16_storage_exact_rows</a></div><div class="ttdeci">static void ck_gemm_nt_bf16_storage_exact_rows(int begin, int end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l03515">gemm_kernels_bf16.c:3515</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l03507">ck_gemm_nt_bf16_storage_exact_rows()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03451">gemm_nt_bf16_bf16_storage_row_range()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l03515">ck_gemm_nt_bf16_storage_exact_rows()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03451">gemm_nt_bf16_bf16_storage_row_range()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03549">gemm_nt_bf16_bf16_storage()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03557">gemm_nt_bf16_bf16_storage()</a>.</p>
 
 </div>
 </div>
@@ -6149,7 +6158,7 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l00784">gemm_nt_bf16_row_range()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03507">ck_gemm_nt_bf16_storage_exact_rows()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03525">gemm_nt_bf16_bf16_storage_parallel_dispatch()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l03515">ck_gemm_nt_bf16_storage_exact_rows()</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l03533">gemm_nt_bf16_bf16_storage_parallel_dispatch()</a>.</p>
 
 </div>
 </div>
@@ -6590,7 +6599,7 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, and <a class="el" href="gemm__kernels__bf16_8c_source.html#l01536">gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage_workspace_impl()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l02621">audio_encoder_finalize_pytorch_bf16_storage_workspace()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02091">audio_fastconformer_subsampling_pytorch_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09859">ck_attention_muse_eager_bf16_storage_impl()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01806">ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace()</a>, <a class="el" href="axpy__kernels_8c_source.html#l04108">farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage_workspace()</a>, and <a class="el" href="axpy__kernels_8c_source.html#l00681">moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__bf16_8c_source.html#l02621">audio_encoder_finalize_pytorch_bf16_storage_workspace()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l02091">audio_fastconformer_subsampling_pytorch_bf16_storage_workspace()</a>, <a class="el" href="attention__kernels_8c_source.html#l09894">ck_attention_muse_eager_bf16_storage_impl()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01806">ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace()</a>, <a class="el" href="axpy__kernels_8c_source.html#l04108">farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage_workspace()</a>, and <a class="el" href="axpy__kernels_8c_source.html#l00681">moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace()</a>.</p>
 
 </div>
 </div>
@@ -7024,7 +7033,6 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  828</span>        }</div>
 <div class="line"><span class="lineno">  829</span>    }</div>
 <div class="line"><span class="lineno">  830</span>}</div>
-<div class="ttc" id="aprojection__bf16__train_8c_html_afcffd05a471aca5803c90dbe134ae5ca"><div class="ttname"><a href="projection__bf16__train_8c.html#afcffd05a471aca5803c90dbe134ae5ca">rounded</a></div><div class="ttdeci">static float rounded(float x)</div><div class="ttdef"><b>Definition</b> <a href="projection__bf16__train_8c_source.html#l00022">projection_bf16_train.c:22</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="projection__bf16__train_8c_source.html#l00022">rounded()</a>.</p>
 
@@ -8045,49 +8053,49 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="recurrent__gate__kernels_8c_source.html#l00253">253</a> of file <a class="el" href="recurrent__gate__kernels_8c_source.html">recurrent_gate_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  257</span>{</div>
-<div class="line"><span class="lineno">  258</span>    <span class="keywordflow">if</span> (!x || !out || rows &lt; 0 || dim &lt; 0) {</div>
-<div class="line"><span class="lineno">  259</span>        fprintf(stderr, <span class="stringliteral">&quot;HARD KERNEL CONTRACT FAULT: invalid PyTorch BF16 recurrent SiLU arguments\n&quot;</span>);</div>
-<div class="line"><span class="lineno">  260</span>        abort();</div>
-<div class="line"><span class="lineno">  261</span>    }</div>
-<div class="line"><span class="lineno">  262</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  263</span>    pthread_once(&amp;ck_recurrent_sleef_once, ck_bind_recurrent_pytorch_sleef);</div>
-<div class="line"><span class="lineno">  264</span>    <span class="keywordflow">if</span> (!ck_recurrent_pytorch_expf16) {</div>
-<div class="line"><span class="lineno">  265</span>        fprintf(stderr,</div>
-<div class="line"><span class="lineno">  266</span>                <span class="stringliteral">&quot;HARD KERNEL CONTRACT FAULT: PyTorch BF16 recurrent SiLU requires &quot;</span></div>
-<div class="line"><span class="lineno">  267</span>                <span class="stringliteral">&quot;SLEEF Sleef_expf16_u10; set CK_SLEEF_LIBRARY\n&quot;</span>);</div>
-<div class="line"><span class="lineno">  268</span>        abort();</div>
-<div class="line"><span class="lineno">  269</span>    }</div>
-<div class="line"><span class="lineno">  270</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  271</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno">  272</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *src = x + (size_t)row * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">  273</span>        <span class="keywordtype">float</span> *dst = out + (size_t)row * (<span class="keywordtype">size_t</span>)dim;</div>
-<div class="line"><span class="lineno">  274</span>        <span class="keywordtype">int</span> col = 0;</div>
-<div class="line"><span class="lineno">  275</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  276</span>        <span class="keywordflow">for</span> (; col + 16 &lt;= dim; col += 16) {</div>
-<div class="line"><span class="lineno">  277</span>            <span class="keywordtype">float</span> lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
-<div class="line"><span class="lineno">  278</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
-<div class="line"><span class="lineno">  279</span>                lanes[lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[col + lane]));</div>
-<div class="line"><span class="lineno">  280</span>            }</div>
-<div class="line"><span class="lineno">  281</span>            <span class="keyword">const</span> __m512 values = _mm512_load_ps(lanes);</div>
-<div class="line"><span class="lineno">  282</span>            <span class="keyword">const</span> __m512 denominator = _mm512_add_ps(</div>
-<div class="line"><span class="lineno">  283</span>                _mm512_set1_ps(1.0f),</div>
-<div class="line"><span class="lineno">  284</span>                ck_recurrent_pytorch_expf16(</div>
-<div class="line"><span class="lineno">  285</span>                    _mm512_sub_ps(_mm512_setzero_ps(), values)));</div>
-<div class="line"><span class="lineno">  286</span>            _mm512_store_ps(lanes, _mm512_div_ps(values, denominator));</div>
-<div class="line"><span class="lineno">  287</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
-<div class="line"><span class="lineno">  288</span>                dst[col + lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(lanes[lane]));</div>
-<div class="line"><span class="lineno">  289</span>            }</div>
-<div class="line"><span class="lineno">  290</span>        }</div>
-<div class="line"><span class="lineno">  291</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  292</span>        <span class="keywordflow">for</span> (; col &lt; dim; ++col) {</div>
-<div class="line"><span class="lineno">  293</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[col]));</div>
-<div class="line"><span class="lineno">  294</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = value / (1.0f + expf(-value));</div>
-<div class="line"><span class="lineno">  295</span>            dst[col] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a>));</div>
-<div class="line"><span class="lineno">  296</span>        }</div>
-<div class="line"><span class="lineno">  297</span>    }</div>
-<div class="line"><span class="lineno">  298</span>}</div>
+<p class="definition">Definition at line <a class="el" href="recurrent__gate__kernels_8c_source.html#l00270">270</a> of file <a class="el" href="recurrent__gate__kernels_8c_source.html">recurrent_gate_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  274</span>{</div>
+<div class="line"><span class="lineno">  275</span>    <span class="keywordflow">if</span> (!x || !out || rows &lt; 0 || dim &lt; 0) {</div>
+<div class="line"><span class="lineno">  276</span>        fprintf(stderr, <span class="stringliteral">&quot;HARD KERNEL CONTRACT FAULT: invalid PyTorch BF16 recurrent SiLU arguments\n&quot;</span>);</div>
+<div class="line"><span class="lineno">  277</span>        abort();</div>
+<div class="line"><span class="lineno">  278</span>    }</div>
+<div class="line"><span class="lineno">  279</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno">  280</span>    pthread_once(&amp;ck_recurrent_sleef_once, ck_bind_recurrent_pytorch_sleef);</div>
+<div class="line"><span class="lineno">  281</span>    <span class="keywordflow">if</span> (!ck_recurrent_pytorch_expf16) {</div>
+<div class="line"><span class="lineno">  282</span>        fprintf(stderr,</div>
+<div class="line"><span class="lineno">  283</span>                <span class="stringliteral">&quot;HARD KERNEL CONTRACT FAULT: PyTorch BF16 recurrent SiLU requires &quot;</span></div>
+<div class="line"><span class="lineno">  284</span>                <span class="stringliteral">&quot;SLEEF Sleef_expf16_u10; set CK_SLEEF_LIBRARY\n&quot;</span>);</div>
+<div class="line"><span class="lineno">  285</span>        abort();</div>
+<div class="line"><span class="lineno">  286</span>    }</div>
+<div class="line"><span class="lineno">  287</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  289</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *src = x + (size_t)row * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">  290</span>        <span class="keywordtype">float</span> *dst = out + (size_t)row * (<span class="keywordtype">size_t</span>)dim;</div>
+<div class="line"><span class="lineno">  291</span>        <span class="keywordtype">int</span> col = 0;</div>
+<div class="line"><span class="lineno">  292</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno">  293</span>        <span class="keywordflow">for</span> (; col + 16 &lt;= dim; col += 16) {</div>
+<div class="line"><span class="lineno">  294</span>            <span class="keywordtype">float</span> lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
+<div class="line"><span class="lineno">  295</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
+<div class="line"><span class="lineno">  296</span>                lanes[lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[col + lane]));</div>
+<div class="line"><span class="lineno">  297</span>            }</div>
+<div class="line"><span class="lineno">  298</span>            <span class="keyword">const</span> __m512 values = _mm512_load_ps(lanes);</div>
+<div class="line"><span class="lineno">  299</span>            <span class="keyword">const</span> __m512 denominator = _mm512_add_ps(</div>
+<div class="line"><span class="lineno">  300</span>                _mm512_set1_ps(1.0f),</div>
+<div class="line"><span class="lineno">  301</span>                ck_recurrent_pytorch_expf16(</div>
+<div class="line"><span class="lineno">  302</span>                    _mm512_sub_ps(_mm512_setzero_ps(), values)));</div>
+<div class="line"><span class="lineno">  303</span>            _mm512_store_ps(lanes, _mm512_div_ps(values, denominator));</div>
+<div class="line"><span class="lineno">  304</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
+<div class="line"><span class="lineno">  305</span>                dst[col + lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(lanes[lane]));</div>
+<div class="line"><span class="lineno">  306</span>            }</div>
+<div class="line"><span class="lineno">  307</span>        }</div>
+<div class="line"><span class="lineno">  308</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  309</span>        <span class="keywordflow">for</span> (; col &lt; dim; ++col) {</div>
+<div class="line"><span class="lineno">  310</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[col]));</div>
+<div class="line"><span class="lineno">  311</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = value / (1.0f + expf(-value));</div>
+<div class="line"><span class="lineno">  312</span>            dst[col] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a>));</div>
+<div class="line"><span class="lineno">  313</span>        }</div>
+<div class="line"><span class="lineno">  314</span>    }</div>
+<div class="line"><span class="lineno">  315</span>}</div>
 <div class="ttc" id="atokenizer_8h_html_a42cef42021e2391865cfbed2c2ee5278"><div class="ttname"><a href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a></div><div class="ttdeci">__attribute__((visibility(&quot;default&quot;))) CKTokenizer *ck_tokenizer_create(CKTokenizerType type)</div></div>
 <div class="ttc" id="av6_85__simple_8c_html_a49cac1d218fc2817ed1f679a37f25f41"><div class="ttname"><a href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a></div><div class="ttdeci">static void silu(float *x, int n)</div><div class="ttdef"><b>Definition</b> <a href="v6_85__simple_8c_source.html#l00159">v6.5_simple.c:159</a></div></div>
 </div><!-- fragment -->
