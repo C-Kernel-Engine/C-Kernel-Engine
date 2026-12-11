@@ -1,5 +1,11 @@
 var NAVTREEINDEX26 =
 {
+"structCKSection.html#a66b301cef7e5239b28cc6b37437d3ed7":[1,0,83,5],
+"structCKSection.html#a6bf4783cf0480cfc58c2f5f94a493e52":[1,0,83,16],
+"structCKSection.html#a74a02e21d1d89af4a3f64c236b5595d7":[1,0,83,3],
+"structCKSection.html#a77177dc1f5d94b91942e9dd199556661":[1,0,83,14],
+"structCKSection.html#a970402cf9743b507254e92ecdb06b224":[1,0,83,1],
+"structCKSection.html#aa030a13ebf6b121d19344e0249786fb8":[1,0,83,9],
 "structCKSection.html#aa21574168860ae278245951028df3ff0":[1,0,83,23],
 "structCKSection.html#aac276147ba6022404e73010f3ecd203b":[1,0,83,8],
 "structCKSection.html#aaccfd552f51b90a5aa47a76b0e4be4aa":[1,0,83,6],
@@ -243,11 +249,5 @@ var NAVTREEINDEX26 =
 "structMemoryInfo.html#ac9d849331a689ebbfa4c6e65da74f990":[1,0,102,1],
 "structMemoryInfo.html#acc92d92ac02ffaf28749375c652956e2":[1,0,102,3],
 "structMemoryInfo.html#af06394a062088cdac896d705b504ae9b":[1,0,102,12],
-"structMemoryInfo.html#af134427563f2d7794d5cb40fe77aac7f":[1,0,102,2],
-"structMemorySlot.html":[1,0,103],
-"structMemorySlot.html#a2356cb4cf76513cf5ef48c8c2732b5aa":[1,0,103,7],
-"structMemorySlot.html#a2ea9f80423c6a3be54933babf9d1db0f":[1,0,103,5],
-"structMemorySlot.html#a5c71e7350e86f396ab2912410be1a162":[1,0,103,4],
-"structMemorySlot.html#a6173783f7bdc94d89af5a150e3fdc7b3":[1,0,103,1],
-"structMemorySlot.html#a8db087de44e502b76946628000b9ce14":[1,0,103,2]
+"structMemoryInfo.html#af134427563f2d7794d5cb40fe77aac7f":[1,0,102,2]
 };
