@@ -996,6 +996,10 @@ TEST_SUITES = {
         "Checked Packed BF16 Projection Bias and Rounding", "kernels",
         ROOT / "tests" / "test_v8_bf16_packed_bias.py", pytest=True,
     ),
+    "zaya_trace_contract": TestSuite(
+        "ZAYA Paired Trace and BF16 RoPE Input Contracts", "inference",
+        ROOT / "tests" / "test_v8_zaya_trace_comparison.py", pytest=True,
+    ),
     "zaya_decoder": TestSuite(
         "Generated ZAYA BF16 Token Readout and Continuation", "inference",
         ROOT / "tests" / "test_v8_zaya_decoder.py", pytest=True,

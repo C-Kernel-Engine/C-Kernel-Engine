@@ -10,6 +10,8 @@ import subprocess
 import numpy as np
 import pytest
 
+from tests.zaya_reference_inputs import rope_tables
+
 from tests.test_v8_zaya_cca_ingress import SHARD_SHA256
 from version.v8.scripts.build_zaya_cca_ingress_v8 import build_attention
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
@@ -67,8 +69,7 @@ def check_attention(root, torch, geometry, activation=None, load_weights=None, p
     rotary_dim = geometry.get("rotary_dim", 64)
     inputs = activation if activation is not None else (
         torch.randn((rows, config["embed_dim"]), generator=rng) * 0.25).bfloat16()
-    angles = torch.arange(rows)[:, None] * (5000000.0 ** (-torch.arange(0, rotary_dim, 2) / rotary_dim))[None]
-    cosine, sine = angles.cos().bfloat16(), angles.sin().bfloat16()
+    cosine, sine = rope_tables(torch, 0, rows, rotary_dim)
     if publisher is not None:
         cosine, sine, publisher_output = publisher(inputs, weights)
 

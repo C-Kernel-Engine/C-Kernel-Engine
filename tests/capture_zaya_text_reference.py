@@ -78,9 +78,18 @@ def main():
                 taps.setdefault(f"{name}_{part}", []).append(value.detach().float().numpy().copy())
         return capture
 
+    def router_hook(index):
+        def capture(_module, _args, output):
+            logits, probability, ids, _ = output
+            for part, value in (("expert_ids", ids.int()),
+                                ("router_logits", logits.float()), ("route_weights", probability.float())):
+                taps.setdefault(f"layer_{index}_{part}", []).append(value.detach().unsqueeze(0).numpy().copy())
+        return capture
+
     if args.trace_layers:
-        trace_hooks = [layer.register_forward_hook(layer_hook(index))
-                       for index, layer in enumerate(model.model.layers)]
+        for index, layer in enumerate(model.model.layers):
+            trace_hooks.append(layer.register_forward_hook(layer_hook(index)))
+            trace_hooks.append(layer.mlp.gate.register_forward_hook(router_hook(index)))
     tokens, logits, seconds = [], [], []
     cache = None
     with torch.inference_mode():
