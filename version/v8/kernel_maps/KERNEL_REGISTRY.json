@@ -4664,6 +4664,9 @@
     {
       "id": "attention_cross_sgemm_checked_f32",
       "op": "attention_cross_token_major_checked",
+      "runtime_dependencies": [
+        "blas_cblas_sgemm"
+      ],
       "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.external_lp64.v1",
       "variant": "attention_cross_sgemm_checked_f32",
       "quant": {
@@ -4915,6 +4918,9 @@
     {
       "id": "attention_cross_sgemm_pool_checked_f32",
       "op": "attention_cross_token_major_checked",
+      "runtime_dependencies": [
+        "blas_cblas_sgemm"
+      ],
       "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.external_lp64.v1.pool",
       "variant": "attention_cross_sgemm_pool_checked_f32",
       "quant": {
@@ -63845,6 +63851,9 @@
     {
       "id": "gelu_rows_vector_erf_checked_f32",
       "op": "gelu",
+      "runtime_dependencies": [
+        "blas_vs_erf"
+      ],
       "operation_interface": "activation.gelu.erf.rows.checked.fp32.external_lp64.v1",
       "variant": "gelu_rows_vector_erf_checked_f32",
       "quant": {
@@ -64035,6 +64044,9 @@
     {
       "id": "gelu_rows_vector_erf_pool_checked_f32",
       "op": "gelu",
+      "runtime_dependencies": [
+        "blas_vs_erf"
+      ],
       "operation_interface": "activation.gelu.erf.rows.checked.fp32.external_lp64.v1.pool",
       "variant": "gelu_rows_vector_erf_pool_checked_f32",
       "quant": {
@@ -89133,6 +89145,9 @@
     {
       "id": "linear_rows_bf16_blas_checked",
       "op": "linear_rows_bf16_checked",
+      "runtime_dependencies": [
+        "blas_dgemm"
+      ],
       "operation_interface": "projection.row_major.bf16.blas_fp64.rne.checked.v1",
       "variant": "external_dgemm_fp64_then_bf16_rne",
       "quant": {
@@ -89374,6 +89389,9 @@
     {
       "id": "linear_rows_bf16_cblas_checked",
       "op": "linear_rows_bf16_checked",
+      "runtime_dependencies": [
+        "blas_bf16_cblas"
+      ],
       "operation_interface": "projection.row_major.bf16.blas_fp64.rne.checked.v1",
       "variant": "cblas_bf16_input_fp32_compute_bf16_rne",
       "quant": {
@@ -94269,6 +94287,9 @@
     {
       "id": "linear_rows_sgemm_checked_f32",
       "op": "linear_rows_checked",
+      "runtime_dependencies": [
+        "blas_cblas_sgemm"
+      ],
       "operation_interface": "linear.contiguous.lp64_sgemm.checked.fp32.v1",
       "variant": "external_sgemm_with_bias",
       "quant": {
@@ -131457,6 +131478,9 @@
     {
       "id": "routed_geglu_bf16_cblas_checked",
       "op": "routed_geglu_bf16_checked",
+      "runtime_dependencies": [
+        "blas_bf16_cblas"
+      ],
       "operation_interface": "moe.geglu.bf16.expert_major_index_add.checked.v1",
       "variant": "bf16_cblas_ordered_bf16_expert_accumulation",
       "quant": {
