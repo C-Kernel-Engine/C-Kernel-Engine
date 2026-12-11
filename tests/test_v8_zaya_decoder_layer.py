@@ -11,6 +11,7 @@ from tests.test_v8_zaya_cca_ingress import SHARD_SHA256
 from tests.zaya_reference_inputs import rope_tables
 from version.v8.scripts.build_zaya_decoder_layer_v8 import build_layer
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+from version.v8.scripts.zaya_packed_weights_v8 import PackedDecoderWeights
 
 
 def run_layer(directory, torch, config, weights, hidden, prior=None, prefix=None):
@@ -26,6 +27,8 @@ def run_layer(directory, torch, config, weights, hidden, prior=None, prefix=None
 
     payload = {name: bits(weights[name]) if dtype == "BF16" else weights[name].numpy()
                for name, (_, dtype) in schema.items()}
+    if config.get("packed"):
+        payload = PackedDecoderWeights(graph, payload)
     run, arena, view, _ = compile_checked_weight_graph(directory, graph, payload, schema, source_config=source)
     view("hidden", np.float32)[:] = hidden.numpy()
     if prior is not None:
@@ -120,3 +123,29 @@ def test_released_zaya_layer(tmp_path):
     diff = np.abs(native["output"] - expected)
     print(f"Connected layer max_abs={diff.max():.8g} rmse={np.sqrt(np.mean(diff**2)):.8g}")
     np.testing.assert_allclose(native["output"], expected, rtol=0.016, atol=0.001)
+
+
+
+def test_released_zaya_layer36_cached_partition(tmp_path):
+    shard = os.environ.get("CK_ZAYA_LAYER36_SHARD")
+    boundaries = os.environ.get("CK_ZAYA_LAYER36_CACHED_BOUNDARIES")
+    reference = os.environ.get("CK_ZAYA_CACHED_TEXT_REFERENCE")
+    if not shard or not boundaries or not reference:
+        pytest.skip("released ZAYA layer-36 shard, cache and text trajectory are required")
+    if "avx512_bf16" not in Path("/proc/cpuinfo").read_text():
+        pytest.skip("AVX-512 BF16 is unavailable")
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+
+    with np.load(reference, allow_pickle=False) as capture:
+        hidden = torch.from_numpy(capture["layer_35_output_step_1"][0].copy())
+        prior = torch.from_numpy(capture["layer_35_router_state_step_1"][0].copy()).bfloat16()
+        expected = capture["layer_36_output_step_1"][0].copy()
+    with np.load(boundaries, allow_pickle=False) as capture:
+        prefix = {name: capture[name].copy() for name in ("qk_next_history", "v_next_history", "key_rotary", "v_mixed")}
+        np.testing.assert_array_equal(capture["oracle_output"], expected)
+    _, _, schema = build_layer(1, use_prior_state=True, packed=True)
+    with safe_open(shard, framework="pt", device="cpu") as source:
+        weights = {name: source.get_tensor("model.layers.36." + name) for name in schema}
+    native = run_layer(tmp_path / "replay", torch, {"packed": True}, weights, hidden, prior, prefix)
+    np.testing.assert_array_equal(native["output"], expected)

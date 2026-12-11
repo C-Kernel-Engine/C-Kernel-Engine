@@ -214,3 +214,11 @@ projection row count. Multirow prefill keeps its existing partition.
 When reporting speed, retain individual measurements and record host
 contention alongside page faults. A no-major-fault sample still reflects
 competing work that ran on the same cores.
+
+To replay that cached layer directly, set `CK_ZAYA_LAYER36_SHARD`,
+`CK_ZAYA_LAYER36_CACHED_BOUNDARIES`, and `CK_ZAYA_CACHED_TEXT_REFERENCE`
+to the layer shard, `layer36-before.npz`, and
+`publisher-expert-trace.npz`. Run
+`python -m pytest -q tests/test_v8_zaya_decoder_layer.py -k layer36`.
+The test checks the generated residual against the published text
+trajectory and verifies failed-call recovery on the same arena.
