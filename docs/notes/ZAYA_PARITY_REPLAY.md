@@ -275,8 +275,8 @@ Prefill first diverged at layer 8. Cached decode first diverged at
 layer 9, where the history already came from the failing prefill.
 No prefill expert ID changed.
 
-On the layer-8 replay with publisher inputs, attention and the first
-router normalization input were exact. The first router projection
+On the layer-8 replay with publisher inputs, attention and the
+tensor entering the router were exact. The first router projection
 differed at two values. The checked packed bias provider with 512
 pairs reproduced those outputs and the next router state on identical
 operands. However, the isolated layer continued to miss because the
@@ -286,3 +286,23 @@ downstream projection left that mismatch. Keep the router provider
 selection unchanged for the existing passing profile. Promote a
 GELU arithmetic change only with an independent same-input fixture
 and connected checks on both prompt shapes.
+
+The PyTorch dispatch trace identified oneDNN 3.12's BF16 AVX-512
+GELU. Disabling that backend changed the result on identical BF16
+inputs across the tested PyTorch CPU capability settings. The
+existing CKE FP64 GELU, scalar FP32 erf, and a vector erf using
+SLEEF each differed on the retained router activation. A native C
+experiment using the reference's piecewise polynomial matched all
+6,400 released activation values and recovered the isolated layer
+residual when combined with the packed router projection.
+The experiment needs no oneDNN, PyTorch or SLEEF runtime linkage.
+Keep this isolated result separate from the full model gate.
+[oneDNN GELU implementation](https://github.com/uxlfoundation/oneDNN/blob/80afa71049cd69a3df32adcccb623b12cd7baa22/src/cpu/x64/injectors/jit_uni_eltwise_injector.cpp#L1290).
+
+In the connected chat prefill the experimental GELU and packed router
+trial moved the first residual mismatch from layer 8 to layer 14.
+The greedy ID stayed correct and maximum logit error fell to 0.375.
+The number of out-of-bound logits rose from 33,064 to 60,079. The
+combined experiment therefore failed the release gate. That result
+is a negative control for promoting a candidate based on the first
+mismatch, maximum error, or greedy token alone.
