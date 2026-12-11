@@ -17,7 +17,7 @@ def runtime(tmp_path_factory):
 
 
 def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
-                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1, pv_fp32=False):
+                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1, pv_fp32=False, lanes_and_pairs=False):
     q_width, kv_width = heads * head_dim, kv_heads * head_dim
     q_elements, kv_elements = queries * q_width, memory * kv_width
     scratch = q_elements + score_rows * memory
@@ -28,6 +28,9 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
     if pv_fp32:
         assert bf16 and not math_attention
         provider = "attention_ranges_checked_bf16_pv_f32"
+    if lanes_and_pairs:
+        assert bf16 and not math_attention and not pv_fp32
+        provider = "attention_ranges_checked_bf16_softmax_lanes_pv_pairs"
     buffers = {
         "query": {"shape": [queries, q_width]},
         "key": {"shape": [memory, kv_width]},

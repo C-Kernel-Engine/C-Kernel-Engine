@@ -98,14 +98,18 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=3, choices=range(4))
     parser.add_argument("--packed", action="store_true", help="Explicitly select the experimental AVX-512 BF16 profile")
+    parser.add_argument("--reference-arithmetic", action="store_true",
+                        help="Select the optional staged router GELU and attention contracts with --packed")
     parser.add_argument("--trace-layers", action="store_true", help="Write and compare native layer checkpoints")
     parser.add_argument("--benchmark-repeats", type=int, default=0, choices=range(11),
                         help="Time repeated calls on each step’s compiled arena with its input history held fixed")
     args = parser.parse_args()
+    if args.reference_arithmetic and not args.packed:
+        parser.error("--reference-arithmetic requires --packed")
     torch.set_num_threads(1)
     config = json.loads((args.checkpoint / "config.json").read_text())
     geometry = decoder_geometry(config)
-    geometry["packed"] = args.packed
+    geometry.update(packed=args.packed, reference_arithmetic=args.reference_arithmetic)
     with np.load(args.reference, allow_pickle=False) as fixture:
         ids, expected_ids, expected_logits = (fixture[key].copy() for key in ("prompt_ids", "expected_ids", "logits"))
         oracle_trace = {key: fixture[key].copy() for key in fixture.files
@@ -138,6 +142,7 @@ def main():
         limit = 0.02 + 0.02 * np.abs(ref)
         report = {
             "step": step, "input_ids": current.tolist(), "packed": args.packed,
+            "reference_arithmetic": args.reference_arithmetic,
             "native_argmax": int(logits.argmax()),
             "expected_argmax": int(expected_ids[step]), "max_abs": float(error.max()),
             "rmse": float(np.sqrt(np.mean(error ** 2))), "over_bound": int(np.count_nonzero(error > limit)),

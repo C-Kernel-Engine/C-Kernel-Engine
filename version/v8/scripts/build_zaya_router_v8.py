@@ -20,7 +20,7 @@ def router_selection(rows, classes, skip_last, source, bias):
 
 
 def build_router(rows, *, width=2048, router_width=256, experts=16, use_prior_state=False,
-                 expert_inner=None, epsilon=1e-5, packed=False):
+                 expert_inner=None, epsilon=1e-5, packed=False, reference_arithmetic=False):
     if any(type(n) is not int or n < 1 for n in (rows, width, router_width, experts)):
         raise ValueError("invalid router geometry")
     if expert_inner is not None and (type(expert_inner) is not int or expert_inner < 1):
@@ -58,6 +58,9 @@ def build_router(rows, *, width=2048, router_width=256, experts=16, use_prior_st
             projection["params"]["call_constants"]["bias_elements"] = outgoing
             refs["bias"] = stem + ".bias"
             weights[refs["bias"]] = ([outgoing], "BF16")
+            if reference_arithmetic and key in ("down_proj", "router_mlp.fc2"):
+                projection["kernel"] = "linear_rows_bias_bf16_packed_checked"
+                projection["params"]["call_constants"]["pair_chunk"] = min(incoming // 2, 256 if rows == 1 else 512)
         projection.update(
             id=name, weight_refs=refs,
             graph_slots={"inputs": {"input": source}, "outputs": {"output": register(name, outgoing)}},
@@ -68,7 +71,9 @@ def build_router(rows, *, width=2048, router_width=256, experts=16, use_prior_st
         widened, activated = name + "_widened", name + "_fp32"
         emit(widened, "cast_bf16_f32_checked", {"input": source}, {"output": register(widened, router_width, "fp32")},
              {"count": elements}, N=elements)
-        emit(activated, "gelu_rows_erf_checked_f32", {"input": widened},
+        gelu_provider = ("gelu_rows_erf_piecewise_checked_f32" if reference_arithmetic
+                         else "gelu_rows_erf_checked_f32")
+        emit(activated, gelu_provider, {"input": widened},
              {"output": register(activated, router_width, "fp32")},
              {"gelu_input_elements": elements, "gelu_input_stride": router_width,
               "gelu_output_elements": elements, "gelu_output_stride": router_width,

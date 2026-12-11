@@ -328,3 +328,19 @@ Captured-context arithmetic remains an isolated result. The preceding
 full paired-product trial passed the first 28 residual layers and
 reduced the full logit miss count to 11,311.
 [PyTorch softmax implementation](https://github.com/pytorch/pytorch/blob/cf30153c4c131c8164ee7798e5022d810682e2cb/aten/src/ATen/native/cpu/SoftMaxKernel.cpp#L56).
+
+The separate reference-arithmetic profile declares the lane-based
+softmax, paired BF16 value products, and direct piecewise GELU as
+checked providers. Select it with both `--packed` and
+`--reference-arithmetic`. Keep the established `--packed` baseline
+available for A/B comparison. The piecewise GELU reduces through FP32
+and flushes subnormal FP32 results before the declared BF16 cast.
+The included minimax coefficients retain their oneDNN attribution and
+Apache 2.0 license. Numerical runtime dependencies are unchanged.
+[oneDNN GELU coefficient source](https://github.com/uxlfoundation/oneDNN/blob/80afa71049cd69a3df32adcccb623b12cd7baa22/src/cpu/x64/injectors/jit_uni_eltwise_injector.cpp#L2509).
+
+Run `python -m pytest -q tests/test_v8_zaya_reference_arithmetic.py`
+for generated provider and model declaration tests. Set
+`CK_ZAYA_CHAT_GELU_CAPTURE` to `chat-layer8-piecewise.npz` and
+`CK_ZAYA_CHAT_ATTENTION_CAPTURE` to `chat-layer28-inputs.npz` to
+exercise the released same-input cases.
