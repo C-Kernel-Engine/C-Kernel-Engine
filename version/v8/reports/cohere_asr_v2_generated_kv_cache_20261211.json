@@ -1,0 +1,54 @@
+{
+  "schema": "cke.cohere_asr_v2.generated_kv_cache.v1",
+  "host": "cke-amd-zen5-01",
+  "scope": "Opt-in generated decoder cache; timing is advisory on a shared host.",
+  "nano_short": {
+    "status": "pass",
+    "baseline_exact": true,
+    "cache_logit_probe": {
+      "rows": 35,
+      "exact_rows": 13,
+      "max_abs": 0.125
+    },
+    "cache_isolation_probe": "interleaved_distinct_prompt_and_undersize_rejection",
+    "decoder_cache_bytes": 18546704,
+    "covered_samples": 118960,
+    "timing": {
+      "init_seconds": 12.880820067133754,
+      "decoder_prefill_seconds": 0.04745625797659159,
+      "decoder_append_seconds": 0.18130595097318292,
+      "wall_seconds": 7.959018424153328,
+      "audio_seconds": 7.435
+    },
+    "audio": {
+      "bytes": 237964,
+      "sha256": "5fceacff0315d49cb59fcc505bcecf1ed5f2f35c2897b1e65a59f30e5d922150"
+    },
+    "runtime": {
+      "model_library": {
+        "bytes": 73784,
+        "sha256": "0cf0f5ad2afd8b66e553312c4a2ee89a58148f5e5f06fce3d000df421af560be"
+      },
+      "engine_library": {
+        "bytes": 2411304,
+        "sha256": "9ac13ad88df0b8c60e5641b78ceff34ac06b3a41f7d1ca1d80a62c9970fd5d5f"
+      },
+      "tokenizer_library": {
+        "bytes": 70608,
+        "sha256": "9c0aa4ad812eb55b96916804046ebbbd5d23b0ae7400a436a45c64f4cda25068"
+      },
+      "weights": {
+        "bytes": 912595856,
+        "sha256": "31771cb9999648d37226b9bd51505b4f1c148a93868328990350ca0522b49280"
+      },
+      "manifest_map": {
+        "bytes": 98351,
+        "sha256": "38efb27f12f9d12f9cc2c45cf8aca70c54e5478ec11343c57a97c3a8b8271781"
+      },
+      "generated_c": {
+        "bytes": 219887,
+        "sha256": "5c0452e3255041761570fae62b7caad61c45cdb6d10a8f48016d8fb2a0e306c5"
+      }
+    }
+  }
+}
