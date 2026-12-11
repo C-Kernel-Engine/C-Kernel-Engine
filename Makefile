@@ -1629,6 +1629,8 @@ test-cohere-asr-v2-generated-long-audio-auto:
 		set --; \
 		if [ -n "$$CK_COHERE_ASR_V2_LONG_WEIGHTS" ]; then set -- "$$@" --weights "$$CK_COHERE_ASR_V2_LONG_WEIGHTS"; fi; \
 		if [ -n "$$CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS" ]; then set -- "$$@" --max-reference-word-edits "$$CK_COHERE_ASR_V2_LONG_MAX_WORD_EDITS"; fi; \
+		if [ "$$CK_COHERE_ASR_V2_LONG_KV_CACHE" = 1 ]; then set -- "$$@" --kv-cache; fi; \
+		if [ -n "$$CK_COHERE_ASR_V2_LONG_BASELINE" ]; then set -- "$$@" --baseline-report "$$CK_COHERE_ASR_V2_LONG_BASELINE"; fi; \
 		$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/run_cohere_asr_v2_generated_long_v8.py \
 			--runtime-dir "$$CK_COHERE_ASR_V2_LONG_RUNTIME" \
 			--summary-only \
