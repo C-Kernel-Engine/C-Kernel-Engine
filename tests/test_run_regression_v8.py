@@ -53,6 +53,30 @@ class RegressionHarnessV8Tests(unittest.TestCase):
         )
         self.assertEqual(cleaned, "Hello! How can I help?")
 
+    def test_nanbeige_requires_a_visible_greeting(self) -> None:
+        prompts = regression.load_prompts(regression.REGRESSION_DIR / "prompts.json")
+        prompt = prompts["hello"]
+        for profile in ("families.json", "families_arm.json"):
+            families = regression.load_families(regression.REGRESSION_DIR / profile, prompts)
+            family = next(f for f in families if f.family_id == "nanbeige")
+            self.assertTrue(family.coherence_gate)
+            self.assertIn("hello", family.smoke_prompts)
+            for response, stop, expected in [
+                ("<think>Maybe I should say hello", "max_tokens reached", regression.FAIL),
+                ("Hello! How can I help?", "context window reached", regression.FAIL),
+                ("Hello! How can I help?", "", regression.FAIL),
+                ("Hello! How can I help?", "text marker '<|im_end|>'", regression.PASS),
+                ("<think>Maybe I should say hello</think>\nHello! How can I help?", "eos token 42", regression.PASS),
+            ]:
+                stdout = f"Response: {response}\nprompt eval: 1 ms\nstop: {stop}\n"
+                output = subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+                with self.subTest(profile=profile, response=response), tempfile.TemporaryDirectory() as tmp:
+                    with mock.patch.object(regression, "_run_stream", return_value=output):
+                        row = regression.run_prompt(family, prompt, Path(tmp), force_rebuild=False, cache_dir=Path(tmp))
+                    command = row["command"]
+                    self.assertEqual(command[command.index("--max-tokens") + 1], str(prompt.max_tokens))
+                    self.assertEqual(row["coherence"]["status"], expected)
+
     def test_greeting_coherence_passes(self) -> None:
         heuristics = {
             "min_chars": 8,

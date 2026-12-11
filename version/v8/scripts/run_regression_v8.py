@@ -500,6 +500,15 @@ def run_prompt(
         if proc.returncode == 0
         else {"status": SKIP, "metrics": {}, "reasons": []}
     )
+    if proc.returncode == 0 and family.response_contract.get("require_end_of_turn"):
+        stop = re.search(r"(?:^|\n)stop: ([^\r\n]+)\s*\Z", ANSI_ESCAPE_RE.sub("", proc.stdout))
+        reason = stop.group(1).strip() if stop else "missing stop reason"
+        markers = family.response_contract.get("stop_text_markers") or []
+        if not re.fullmatch(r"eos token [0-9]+", reason) and reason not in {
+            f"text marker {marker!r}" for marker in markers
+        }:
+            coherence["status"] = FAIL
+            coherence["reasons"].append(f"incomplete_response:{reason}")
     return {
         "status": PASS if proc.returncode == 0 else FAIL,
         "command": cmd,
