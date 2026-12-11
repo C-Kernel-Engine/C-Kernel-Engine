@@ -51,6 +51,7 @@ var routed__softcapped__experts__checked_8c =
     [ "project_rows", "routed__softcapped__experts__checked_8c.html#aa52ec7035d71f3bd85608915aa1984aa", null ],
     [ "q3_k_expert_matvec", "routed__softcapped__experts__checked_8c.html#a1a7aa6eefd200719031c0270debd3149", null ],
     [ "region", "routed__softcapped__experts__checked_8c.html#a0596a7029552c6390c8ec30dbba5d296", null ],
+    [ "routed_relu2_experts_checked_iq4_nl", "routed__softcapped__experts__checked_8c.html#a430b0b40540eb974f9f841da59118c10", null ],
     [ "routed_softcapped_experts", "routed__softcapped__experts__checked_8c.html#a2ad692a23bdb94af3001498fbf305ab2", null ],
     [ "routed_softcapped_experts_checked_f32", "routed__softcapped__experts__checked_8c.html#a37bc165b431bb8b431fc6801ea12543f", null ],
     [ "routed_softcapped_experts_checked_iq2_s_nvfp4_scaled", "routed__softcapped__experts__checked_8c.html#a96ce2f5b72b340997f0c65e4106c6a99", null ],

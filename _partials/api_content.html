@@ -9632,7 +9632,7 @@ test_rope.py::TestRoPECache::test_cache_values</p>
 
 
 <details open>
-    <summary>Other Functions (2022)</summary>
+    <summary>Other Functions (2023)</summary>
     <div class="accordion-content">
 
 
@@ -27905,6 +27905,16 @@ The IR graph structure (number of layers, op types)</p>
                 <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
             </div>
             <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">int routed_experts_bf16_checked(const uint16_t * input, const int32_t * ids, const float * scores, const uint16_t * gate_up, const uint16_t * down, uint16_t * out, uint16_t * routes, void * workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, expert_arithmetic math, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</pre>
+            <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
+        </div>
+
+
+        <div class="card" style="margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <code style="font-size: 1rem; background: none; color: var(--orange); padding: 0;">routed_relu2_experts_checked_iq4_nl</code>
+                <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
+            </div>
+            <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">int routed_relu2_experts_checked_iq4_nl(const float * hidden, const int32_t * ids, const float * route_weights, const void * up, const void * down, float * output, float * work, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t id_elements, size_t route_elements, size_t up_bytes, size_t down_bytes, size_t output_elements, size_t work_elements)</pre>
             <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
         </div>
 

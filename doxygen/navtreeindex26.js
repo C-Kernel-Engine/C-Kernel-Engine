@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structCKSection.html#ade03ada595b6909fbb58a548d29a2b65":[1,0,83,17],
 "structCKSection.html#ae6657035787375ea5e3ea2c5b28f7161":[1,0,83,24],
 "structCKSection.html#aeb788d634d43d321c22d52573318692f":[1,0,83,10],
 "structCKSection.html#aeea1efa805610505363a8dbe6d734282":[1,0,83,25],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structNUMANode.html#abe328366c0632dadc801508c6bbc44df":[1,0,106,1],
 "structNUMANode.html#ad207fd0ff088689dc91e40729dc9c60a":[1,0,106,2],
 "structNUMATopology.html":[1,0,107],
-"structNUMATopology.html#a2a61e03ff57dd6feb35b92d1e03c0cdd":[1,0,107,0],
-"structNUMATopology.html#a4f4876ca34eed1e6c7732e611a13a674":[1,0,107,1]
+"structNUMATopology.html#a2a61e03ff57dd6feb35b92d1e03c0cdd":[1,0,107,0]
 };
