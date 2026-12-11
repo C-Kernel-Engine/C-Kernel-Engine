@@ -26,16 +26,31 @@ def summarize(graph, plan, providers, identity):
             "build": identity, "providers": used}
 
 
-def matching_tests(directory, revision, paths, representatives=False, clean_only=False):
-    matches = set()
-    best = {}
-    valid = 0
+def records(directory, revision, clean_only=False):
     for path in directory.glob("run-*/*.json"):
         record = json.loads(path.read_text())
         if record["revision"] != revision or (clean_only and not record["clean_checkout"]):
             continue
         if record["format"] != "cke.lowered-consumers.v1":
             raise ValueError(f"{path}: unsupported consumer evidence")
+        yield record
+
+
+def observed_maps(directory, revision, paths=None, clean_only=False):
+    observed = {}
+    for record in records(directory, revision, clean_only):
+        for build in record["builds"]:
+            for provider in build["providers"].values():
+                if paths is None or paths.intersection([provider["map"], *provider["sources"]]):
+                    observed.setdefault(record["test"], set()).add(provider["map"])
+    return observed
+
+
+def matching_tests(directory, revision, paths, representatives=False, clean_only=False):
+    matches = set()
+    best = {}
+    valid = 0
+    for record in records(directory, revision, clean_only):
         valid += 1
         for build in record["builds"]:
             for name, provider in build["providers"].items():
@@ -98,8 +113,9 @@ if __name__ == "__main__":
         with TemporaryDirectory() as rerun:
             subprocess.run([sys.executable, "-m", "pytest", "-q", "--", *hits], check=True,
                            env=dict(os.environ, CK_LOWERED_CONSUMER_DIR=rerun))
-            observed = {json.loads(p.read_text())["test"] for p in Path(rerun).glob("run-*/*.json")}
-            missing = set(hits) - observed
-            if missing:
-                parser.exit(1, "Selected tests skipped or loaded no checked bundle: " +
-                            ", ".join(sorted(missing)) + "\n")
+            expected = observed_maps(args.directory, args.revision, set(args.paths), clean_only=True)
+            actual = observed_maps(Path(rerun), head)
+            for test in hits:
+                missing = expected[test] - actual.get(test, set())
+                if missing:
+                    parser.exit(1, f"No passing replay observed for {test}: {', '.join(sorted(missing))}\n")

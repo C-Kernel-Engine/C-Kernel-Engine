@@ -202,7 +202,9 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         }:
             break
         lower_bound = next_plan.get("passing_lower_bound")
-        requested = next_requested
+        # Retain the failing endpoint when a narrower capture passes internally.
+        upper = next_plan.get("first_failure")
+        requested = next_requested + ([upper] if upper and upper not in next_requested else [])
     result = {
         "schema": "cke.xray_orchestration_report", "schema_version": 1,
         "status": final_report["status"] if final_report else "error",

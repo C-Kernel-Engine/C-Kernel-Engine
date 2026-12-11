@@ -50,15 +50,18 @@ def plan(
     comparisons = report.get("comparisons")
     if not isinstance(comparisons, list):
         raise ValueError("report.comparisons must be an array")
-    results = {str(row.get("checkpoint_id")): str(row.get("status")) for row in comparisons}
+    rows = {row["checkpoint_id"]: row for row in comparisons}
+    if len(rows) != len(comparisons):
+        raise ValueError("duplicate checkpoint comparison")
+    results = {name: row.get("status") for name, row in rows.items()}
     order: List[str] = checkpoint_order or profile["checkpoint_order"]
     first_failure = next((name for name in order if results.get(name) == "fail"), None)
     if first_failure is None:
         ranking = report.get("ranking_divergence")
         if isinstance(ranking, dict):
             measured = [
-                row for row in comparisons
-                if row.get("checkpoint_id") in order and isinstance(row.get("metrics"), dict)
+                rows[name] for name in order if results.get(name) == "pass"
+                and "relative_rmse" in (rows[name].get("metrics") or {})
             ]
             candidates = []
             previous = None
@@ -67,6 +70,11 @@ def plan(
                 if previous is not None:
                     candidates.append((current - previous[1], previous[0], str(row["checkpoint_id"])))
                 previous = (str(row["checkpoint_id"]), current)
+            if all(growth <= 0.0 for growth, _, _ in candidates):
+                observed = {row["checkpoint_id"] for row in measured}
+                pending = [name for name in order if name not in observed]
+                if pending:
+                    return {"status": "sparse", "first_failure": None, "next_checkpoints": pending[:4]}
             if candidates:
                 growth, lower, upper = max(candidates, key=lambda item: item[0])
                 if growth <= 0.0:
@@ -91,9 +99,17 @@ def plan(
         pending = [name for name in order if results.get(name) not in {"pass", "fail"}]
         return {"status": "sparse", "first_failure": None, "next_checkpoints": pending[:4]}
     index = order.index(first_failure)
-    lower = order[index - 1] if index else "<input>"
-    interval = f"{lower}->{first_failure}"
-    expansion = _expand_interval(profile, lower, first_failure)
+    last_pass = next((i for i in range(index - 1, -1, -1) if results.get(order[i]) == "pass"), -1)
+    lower = order[last_pass] if last_pass >= 0 else None
+    interval = f"{lower or '<input>'}->{first_failure}"
+    gap = order[last_pass + 1:index]
+    if gap:
+        return {
+            "status": "sparse", "first_failure": first_failure,
+            "passing_lower_bound": lower, "interval": interval,
+            "next_checkpoints": [gap[len(gap) // 2]],
+        }
+    expansion = _expand_interval(profile, lower or "<input>", first_failure)
     pending = [name for name in expansion if results.get(name) not in {"pass", "fail"}]
     return {
         "status": "granular" if expansion else "attributed_interval",

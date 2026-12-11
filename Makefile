@@ -7106,6 +7106,7 @@ v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
 v8-provider-selection:
+	$(PYTHON) -m pytest -q tests/test_v8_provider_consumer_gate.py
 	$(PYTHON) -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
 
 v8-provider-shards:

@@ -2018,6 +2018,32 @@ class NumericalExecutionContractTests(unittest.TestCase):
         self.assertEqual(result["next_checkpoints"][0], "vision.layer.9.output")
         self.assertEqual(result["next_checkpoints"][-1], "vision.layer.15.output")
 
+    def test_missing_checkpoint_is_not_a_passing_bound(self):
+        profile = planner.load(ROOT / "version/v8/parity_profiles/qwen3vl_pytorch_bf16_v1.json")
+        for order in (["patches", "layer.0", "layer.8", "merge", "projector"],
+                      ["waveform", "mel", "subsample", "encoder", "cross_kv", "logits"]):
+            with self.subTest(order=order):
+                report = {"comparisons": [
+                    {"checkpoint_id": order[-1], "status": "fail"},
+                    {"checkpoint_id": order[0], "status": "pass"},
+                ]}
+                plan = planner.plan(profile, report, order)
+                self.assertEqual(plan["passing_lower_bound"], order[0])
+                self.assertEqual(plan["next_checkpoints"], [order[len(order) // 2]])
+                report["comparisons"].pop()
+                self.assertIsNone(planner.plan(profile, report, order)["passing_lower_bound"])
+
+    def test_ranking_with_missing_evidence_requests_capture(self):
+        profile = planner.load(ROOT / "version/v8/parity_profiles/qwen3vl_pytorch_bf16_v1.json")
+        order = ["inputs", "block", "output"]
+        report = {"ranking_divergence": {}, "comparisons": [
+            {"checkpoint_id": name, "status": "pass", "metrics": {"relative_rmse": 0.0}}
+            for name in reversed(order[:2])
+        ]}
+        plan = planner.plan(profile, report, order)
+        self.assertEqual(plan["status"], "sparse")
+        self.assertEqual(plan["next_checkpoints"], ["output"])
+
     def test_first_failing_layer_expands_only_that_block(self):
         profile = planner.load(
             ROOT / "version" / "v8" / "parity_profiles" / "qwen3vl_pytorch_bf16_v1.json"

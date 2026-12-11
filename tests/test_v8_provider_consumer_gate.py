@@ -1,0 +1,55 @@
+"""Changed-provider coverage must distinguish registration from observed lowering."""
+import json
+import subprocess
+import sys
+from unittest.mock import patch
+
+import pytest
+
+from scripts import check_provider_consumers as gate
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    gate.local_includes.cache_clear()
+    maps = tmp_path / gate.MAPS
+    maps.mkdir(parents=True)
+    (tmp_path / "include").mkdir()
+    (tmp_path / "include/packing.h").write_text("")
+    (tmp_path / "kernel.c").write_text('#include "packing.h"\n')
+    for name in ("covered", "legacy"):
+        (maps / f"{name}.json").write_text(json.dumps({"impl": {"sources": ["kernel.c"]}}))
+    index = tmp_path / gate.INDEX
+    index.parent.mkdir(parents=True)
+    index.write_text(json.dumps({"tests/test_fixture.py::test_a": ["covered.json"]}))
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.email=test@local",
+                 "-c", "user.name=test", "commit", "-qm", "base"]):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True)
+    yield tmp_path
+    gate.local_includes.cache_clear()
+
+
+def test_partial_coverage_and_new_map(checkout, monkeypatch, capsys):
+    (checkout / "include/packing.h").write_text("/* changed packing */")
+    subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+    monkeypatch.setattr(sys, "argv", ["check", "--changed-since", "HEAD", "--staged", "--list"])
+    assert gate.main() == 0
+    output = capsys.readouterr().out
+    assert "No registered generated consumer: version/v8/kernel_maps/legacy.json" in output
+    assert "tests/test_fixture.py::test_a covered.json" in output
+
+    (checkout / gate.MAPS / "new.json").write_text('{"impl":{"sources":["kernel.c"]}}')
+    subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+    with pytest.raises(SystemExit) as failure:
+        gate.main()
+    assert failure.value.code == 1
+
+
+def test_loaded_maps_required_for_each_passing_consumer(checkout, monkeypatch):
+    monkeypatch.chdir(checkout)
+    monkeypatch.setattr(sys, "argv", ["check", str(gate.MAPS / "covered.json")])
+    node = "tests/test_fixture.py::test_a"
+    for evidence, code in (({}, 1), ({node: {"other.json"}}, 1), ({node: {"covered.json"}}, 0)):
+        with patch.object(gate, "observed_replays", return_value=evidence):
+            assert gate.main() == code
