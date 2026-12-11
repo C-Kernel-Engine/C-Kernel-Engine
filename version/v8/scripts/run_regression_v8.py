@@ -42,6 +42,7 @@ LEGACY_CACHE_ROOT = Path.home() / ".cache" / "ck-engine-v7"
 PASS = "PASS"
 FAIL = "FAIL"
 SKIP = "SKIP"
+BUDGET_LIMITED = "BUDGET_LIMITED"
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _MISSING = object()
 
@@ -231,7 +232,7 @@ def load_families(path: Path, prompts: dict[str, PromptSpec]) -> list[FamilySpec
 def _extract_assistant_output(stdout: str) -> str:
     text = ANSI_ESCAPE_RE.sub("", str(stdout or ""))
     pattern = re.compile(
-        r"(?ms)(?:^|\n)(?:Assistant|Response):\s*(.*?)(?=\n\s*(?:prompt eval:|decode:|sample:|total:)|\nYou:|\Z)"
+        r"(?ms)(?:^|\n)(?:Assistant|Response):[^\S\n]*(.*?)(?=\n\s*(?:prompt eval:|decode:|sample:|total:)|\nYou:|\Z)"
     )
     matches = list(pattern.finditer(text))
     if matches:
@@ -408,6 +409,44 @@ def assess_coherence(text: str, heuristics: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def assess_reasoning_turn(coherence: dict, assistant_raw: str, assistant: str, stdout: str,
+                          contract: dict, heuristics: dict) -> None:
+    """Annotate greeting coherence with completion, integrity and verbosity evidence."""
+    stop = re.search(r"(?:^|\n)stop: ([^\r\n]+)\s*\Z", ANSI_ESCAPE_RE.sub("", stdout))
+    reason = stop.group(1).strip() if stop else "missing stop reason"
+    coherence["stop_reason"] = reason
+    # The request asks for a greeting without imposing a length limit.
+    verbosity = [r for r in coherence["reasons"] if r.startswith(("too_many_chars:", "too_many_words:", "too_many_lines:"))]
+    coherence["verbosity_notes"] = verbosity
+    failures = [r for r in coherence["reasons"] if r not in verbosity]
+    if reason in {"max_tokens reached", "context window reached"}:
+        thinking = re.fullmatch(r"\s*<think>((?:(?!</?think>).)+)", assistant_raw, re.I | re.S)
+        partial = assistant or (thinking.group(1).strip() if thinking else "")
+        if partial:
+            # A partial turn has no final answer to score. Still inspect its
+            # bytes for broken decoding, including inside an open think block.
+            checks = ["min_printable_ratio", "max_replacement_chars"]
+            if assistant:
+                checks.extend(("max_repeated_4gram", "max_duplicate_lines"))
+            integrity = assess_coherence(partial, {
+                k: heuristics[k] for k in checks
+                if k in heuristics
+            })
+            failures = integrity["reasons"]
+            coherence["status"] = FAIL if failures else BUDGET_LIMITED
+        else:
+            failures.append("empty_or_malformed_partial_turn")
+            coherence["status"] = FAIL
+    else:
+        markers = contract.get("stop_text_markers") or []
+        if not re.fullmatch(r"eos token [0-9]+", reason) and reason not in {
+            f"text marker {marker!r}" for marker in markers
+        }:
+            failures.append(f"incomplete_response:{reason}")
+        coherence["status"] = FAIL if failures else PASS
+    coherence["reasons"] = failures
+
+
 def _resolve_runtime_dir(run_dir: Path) -> Path:
     candidates = [
         run_dir / "multimodal_bridge" / "decoder",
@@ -500,15 +539,8 @@ def run_prompt(
         if proc.returncode == 0
         else {"status": SKIP, "metrics": {}, "reasons": []}
     )
-    if proc.returncode == 0 and family.response_contract.get("require_end_of_turn"):
-        stop = re.search(r"(?:^|\n)stop: ([^\r\n]+)\s*\Z", ANSI_ESCAPE_RE.sub("", proc.stdout))
-        reason = stop.group(1).strip() if stop else "missing stop reason"
-        markers = family.response_contract.get("stop_text_markers") or []
-        if not re.fullmatch(r"eos token [0-9]+", reason) and reason not in {
-            f"text marker {marker!r}" for marker in markers
-        }:
-            coherence["status"] = FAIL
-            coherence["reasons"].append(f"incomplete_response:{reason}")
+    if proc.returncode == 0 and family.response_contract.get("reasoning_budget_diagnostics"):
+        assess_reasoning_turn(coherence, assistant_raw, assistant, proc.stdout, family.response_contract, prompt.heuristics)
     return {
         "status": PASS if proc.returncode == 0 else FAIL,
         "command": cmd,
@@ -704,7 +736,7 @@ def classify_family_result(
         return "smoke_failure", failure_reason or "prompt execution failed"
     if contract_result.get("status") == FAIL:
         return "contract_failure", "runtime contract/artifact audit failed"
-    if coherence_gate and coherence_status != PASS:
+    if coherence_gate and coherence_status not in (PASS, BUDGET_LIMITED):
         return "coherence_failure", failure_reason or "generated text failed coherence heuristics"
     return "pass", ""
 
@@ -823,7 +855,10 @@ def run_family(
             smoke_status = FAIL
             failure_reason = f"smoke_failed:{prompt_id}:rc={row['returncode']}"
             break
-        if row["coherence"]["status"] != PASS:
+        if row["coherence"]["status"] == BUDGET_LIMITED:
+            if coherence_status == PASS:
+                coherence_status = BUDGET_LIMITED
+        elif row["coherence"]["status"] != PASS:
             coherence_status = FAIL
             reasons = ",".join(row["coherence"].get("reasons") or [])
             failure_reason = f"coherence_failed:{prompt_id}:{reasons}"

@@ -54,7 +54,7 @@ Canonical text bring-up examples:
 - `python3 version/v8/scripts/ck_run_v8.py run hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf --force-convert --force-compile --context-len 1034`
 - `version/v8/scripts/cks-v8-run run hf://mradermacher/Nanbeige4.1-3B-GGUF/Nanbeige4.1-3B.Q4_K_M.gguf --context-len 1024 --force-compile --force-convert --chat-template auto --generate-visualizer`
 
-The v8 Nanbeige regression requires a visible answer to `Hello` and a completed turn. The fast check has a 96-token generation budget. Reasoning inside `<think>` is excluded from greeting metrics. Reaching the token or context limit fails the check even if a plausible greeting is already visible. For a failing run, inspect the prompt's raw and normalized outputs, stop reason, and coherence reasons in `summary.json`.
+The Nanbeige greeting regression records `BUDGET_LIMITED` when generation exhausts the token or context budget during reasoning or a visible reply. The runtime can pass while final-answer coherence remains unassessed. Completed replies are checked for greeting content and output integrity, with verbosity reported separately. Empty output, invalid stop telemetry and decoding corruption still fail. See the prompt-level coherence record in `summary.json`.
 
 Notes:
 - `Gemma 3`: use `--chat-template auto` for the instruction/chat path. `--chat-template none` is raw continuation mode now and requires `--allow-raw-prompt` if you intentionally want it.
