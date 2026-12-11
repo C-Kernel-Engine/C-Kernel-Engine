@@ -637,7 +637,7 @@ int ck_linear_rows_bf16_cblas_checked(
 #include <immintrin.h>
 
 struct packed_projection {
-    const uint16_t *input, *weight;
+    const uint16_t *input, *weight, *bias;
     uint16_t *stage;
     size_t rows, channels, width, chunk;
     atomic_int failed;
@@ -660,6 +660,10 @@ static void project_packed_bf16(size_t begin, size_t end, void *opaque)
                 atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
                 return;
             }
+        const __m512 bias = p->bias
+            ? _mm512_castsi512_ps(_mm512_slli_epi32(
+                _mm512_cvtepu16_epi32(_mm256_loadu_si256((const __m256i *)(p->bias + n))), 16))
+            : _mm512_setzero_ps();
         for (size_t r = 0; r < rows; r += ROW_TILE) {
             const size_t valid = rows - r < ROW_TILE ? rows - r : ROW_TILE;
             __m512 sums[ROW_TILE] = {0};
@@ -681,7 +685,7 @@ static void project_packed_bf16(size_t begin, size_t end, void *opaque)
                 start = stop;
             }
             for (size_t t = 0; t < valid; ++t) {
-                const __m256bh narrowed = _mm512_cvtneps_pbh(sums[t]);
+                const __m256bh narrowed = _mm512_cvtneps_pbh(p->bias ? _mm512_add_ps(sums[t], bias) : sums[t]);
                 _mm256_storeu_si256((void *)(stage + (r + t) * channels + n),
                                     (__m256i)narrowed);
             }
@@ -690,9 +694,9 @@ static void project_packed_bf16(size_t begin, size_t end, void *opaque)
 }
 #endif
 
-int ck_linear_rows_bf16_packed_checked(
+static int linear_rows_bf16_packed_checked(
     const uint16_t *input, size_t input_elements, const uint16_t *weight,
-    size_t weight_elements, uint16_t *output, size_t output_elements,
+    size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements,
     uint16_t *staged, size_t staged_elements, size_t rows, size_t input_width,
     size_t output_width, size_t pair_chunk)
 {
@@ -709,6 +713,9 @@ int ck_linear_rows_bf16_packed_checked(
         overlap(output, out, staged, out) || overlap(staged, out, input, in) ||
         overlap(staged, out, weight, w))
         return -2;
+    if (bias && (bias_elements < output_width || !region_valid(bias, output_width) ||
+                 overlap(output, out, bias, output_width) || overlap(staged, out, bias, output_width)))
+        return -2;
 #if defined(__x86_64__) && defined(__GNUC__)
     if (!__builtin_cpu_supports("avx512bf16"))
         return -4;
@@ -718,7 +725,10 @@ int ck_linear_rows_bf16_packed_checked(
     for (size_t i = 0; i < in; ++i)
         if (!isfinite(bf16_to_float(input[i]))) return -3;
 #if defined(__x86_64__) && defined(__GNUC__)
-    struct packed_projection work = {input, weight, staged, rows, output_width, input_width, pair_chunk, 0};
+    if (bias)
+        for (size_t i = 0; i < output_width; ++i)
+            if (!isfinite(bf16_to_float(bias[i]))) return -3;
+    struct packed_projection work = {input, weight, bias, staged, rows, output_width, input_width, pair_chunk, 0};
     const size_t tiles = output_width / 16;
     if (w >= (1u << 19))
         ck_checked_parallel_for(tiles, 4, project_packed_bf16, &work);
@@ -730,6 +740,26 @@ int ck_linear_rows_bf16_packed_checked(
         if (!isfinite(bf16_to_float(staged[i]))) return -3;
     memcpy(output, staged, out * sizeof(*output));
     return 0;
+}
+
+int ck_linear_rows_bf16_packed_checked(
+    const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements,
+    uint16_t *output, size_t output_elements, uint16_t *staged, size_t staged_elements,
+    size_t rows, size_t input_width, size_t output_width, size_t pair_chunk)
+{
+    return linear_rows_bf16_packed_checked(input, input_elements, weight, weight_elements, NULL, 0,
+        output, output_elements, staged, staged_elements, rows, input_width, output_width, pair_chunk);
+}
+
+int ck_linear_rows_bias_bf16_packed_checked(
+    const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements,
+    const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements, size_t rows, size_t input_width, size_t output_width,
+    size_t pair_chunk)
+{
+    if (!bias) return -2;
+    return linear_rows_bf16_packed_checked(input, input_elements, weight, weight_elements, bias, bias_elements,
+        output, output_elements, staged, staged_elements, rows, input_width, output_width, pair_chunk);
 }
 
 /* Indexed projection of token rows. Each bank matrix is [input, output].

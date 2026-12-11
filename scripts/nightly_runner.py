@@ -992,6 +992,10 @@ TEST_SUITES = {
         "Generated ZAYA BF16 Decoder Layer and Continuation", "inference",
         ROOT / "tests" / "test_v8_zaya_decoder_layer.py", pytest=True,
     ),
+    "bf16_packed_bias": TestSuite(
+        "Checked Packed BF16 Projection Bias and Rounding", "kernels",
+        ROOT / "tests" / "test_v8_bf16_packed_bias.py", pytest=True,
+    ),
     "zaya_decoder": TestSuite(
         "Generated ZAYA BF16 Token Readout and Continuation", "inference",
         ROOT / "tests" / "test_v8_zaya_decoder.py", pytest=True,
