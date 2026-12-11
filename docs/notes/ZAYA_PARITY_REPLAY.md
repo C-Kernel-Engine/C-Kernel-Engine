@@ -257,9 +257,32 @@ The first mapped prefill after startup had two 189.4 ms runs and one
 196.5 ms run without major page faults. The earlier Ryzen PyTorch
 median on the same fixture and affinity was 193.9 ms. After adding the
 single-row setting, the two clean prefill samples were 177.8 ms, and
-the first fixed-history cached pair was 73.8 ms. The PyTorch warmed
-cached samples varied by over four times under contention, so the
-absolute CKE timing is more useful than a speedup ratio. Rebuilding
+the first fixed-history cached pair was 73.8 ms. A serial PyTorch pass
+with seven measured calls per phase gave median times of 196.0 ms
+for prefill and 89.0 ms for the first fixed-history cached token.
+Earlier contended samples were discarded from that comparison. Rebuilding
 and loading a shape-specific replay arena took minutes from disk.
 These timings do not certify a continuously loaded server, other
 prompt shapes, or the self-speculative diffusion path.
+
+## Released 25-token chat counterexample
+
+The chat-template fixture begins with “Explain why a checksum changes
+when a file changes.” The mapped profile selected the expected IDs 107
+and 818 at prefill and the first cached step. The unchanged logit gate
+failed at both steps, with 33,064 and 20,512 logits out of bounds.
+Prefill first diverged at layer 8. Cached decode first diverged at
+layer 9, where the history already came from the failing prefill.
+No prefill expert ID changed.
+
+On the layer-8 replay with publisher inputs, attention and the first
+router normalization input were exact. The first router projection
+differed at two values. The checked packed bias provider with 512
+pairs reproduced those outputs and the next router state on identical
+operands. However, the isolated layer continued to miss because the
+GELU immediately after the first router MLP projection differed at
+234 values despite exact inputs. Applying a packed provider to the
+downstream projection left that mismatch. Keep the router provider
+selection unchanged for the existing passing profile. Promote a
+GELU arithmetic change only with an independent same-input fixture
+and connected checks on both prompt shapes.
