@@ -2033,9 +2033,20 @@ python -m version.v8.scripts.intellect3_gguf_v8 "$SHARD1" "$SHARD2" \
         Capacity is not the number of positions tested.</p>
     <p class="mini-note">Publisher tokenization is checked separately from model execution.
         The original released GGUF evidence used short forced-token histories.
-        Cancellation, HTTP streaming, long histories and matched runtime speed
-        are not certified by this command. The checked path submits positions sequentially;
+        Long histories and matched runtime speed are not certified by this command.
+        The checked path submits positions sequentially;
         page faults on a rotating disk can dominate cold latency.</p>
+    <p>For an experimental local HTTP run, install FastAPI and Uvicorn and replace
+        the prompt flags with <code>--loopback-port 18449</code>. Use a new build
+        directory. This endpoint is not OpenAI compatible and accepts one user
+        turn at a time; an overlapping request receives HTTP 409.</p>
+    <pre><code>curl -N http://127.0.0.1:18449/generate \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Reply with exactly OK.","max_new_tokens":64}'</code></pre>
+    <p>The server emits <code>token</code> events and a terminal <code>done</code>
+        event with stop metadata. Disconnect cancels between native token calls.
+        The arena remains busy until that call returns; each subsequent request
+        starts again at position zero.</p>
 
     <h4 id="qwen4-35b-a3b-bringup">Qwen4-35B-A3B archived Q4_K_M</h4>
     <p>The archived <a href="https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF-old/tree/139730111990ae9f6dee8c4660d15a3b7a127c95">ggml-org Q4_K_M export</a> of <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920">Qwen4-35B-A3B</a> declares the existing <code>qwen4exp</code> GGUF architecture. Its SHA-256 is <code>064e8f1ca0dd253ca8e6ee0120824aec43c005163654e69f7f770bf640197dea</code>. The importer preserves packed projection bytes when splitting concatenated rows and joins the indexer Q and K rows in circuit order. The generated sparse-attention path is separate from the full-attention Flash Next path.</p>

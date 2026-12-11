@@ -257,11 +257,17 @@ def main():
     parser.add_argument("--max-new-tokens", type=int, default=32, help="greedy text output budget")
     parser.add_argument("--prepare-only", action="store_true",
                         help="report publisher text and token IDs without building or running the model")
+    parser.add_argument("--loopback-port", type=int, help="serve experimental local SSE on 127.0.0.1")
     args = parser.parse_args()
-    if bool(args.prompt) != bool(args.chat_assets) or (
+    serve = args.loopback_port is not None
+    if serve and (args.prompt or not args.direct_map or not 1 <= args.loopback_port <= 65535):
+        parser.error("--loopback-port requires --direct-map and excludes explicit prompts")
+    if (bool(args.prompt) or serve) != bool(args.chat_assets) or (
             args.prompt and (args.token_id or args.max_new_tokens < 1
                              or (not args.direct_map and not args.prepare_only))):
         parser.error("text requests require --prompt, --chat-assets and --direct-map or --prepare-only")
+    if serve and args.token_id:
+        parser.error("--loopback-port cannot run forced-token replay")
     if args.prepare_only and (not args.prompt or args.build_dir or args.materialize or args.direct_map):
         parser.error("--prepare-only requires text requests and does not build or map an arena")
     if args.materialize and args.direct_map:
@@ -275,10 +281,10 @@ def main():
         parser.error("token sequence exceeds cache capacity")
     with ExitStack() as stack:
         streams = [stack.enter_context(path.open("rb")) for path in args.shards]
-        chat_metadata = {} if args.prompt else None
+        chat_metadata = {} if args.chat_assets else None
         tensors, sources = read_sources(streams, [GGUFReader(file).file_size() for file in streams],
                                         chat_metadata=chat_metadata)
-        if args.prompt:
+        if args.chat_assets:
             from version.v8.scripts.intellect3_chat_v8 import PublisherChat, REVISION, generate_request
             chat = PublisherChat(args.chat_assets, chat_metadata)
             prepared = [chat.prepare(prompt) for prompt in args.prompt]
@@ -305,16 +311,22 @@ def main():
             layout, _, _, library, run = compile_native_graph(
                 folder, plan, plan["template"], runtime_sources=support, extra_exports=exports)
         if args.materialize:
-            partial, final = folder / "arena.partial", folder / "arena.bin"
+            staging, final = folder / "arena.partial", folder / "arena.bin"
             try:
-                materialize(partial, layout, streams, sources)
-                partial.rename(final)
+                materialize(staging, layout, streams, sources)
+                staging.rename(final)
             finally:
-                partial.unlink(missing_ok=True)
-        if args.prompt:
+                staging.unlink(missing_ok=True)
+        if args.chat_assets:
             with mapped_shards(library, layout, plan, streams, spans) as arena:
                 rows = partial(token_logits, run, arena, layout, plan["config"]["vocab_size"],
                                CONFIG["expert_count"])
+                if serve:
+                    import uvicorn
+                    from version.v8.scripts.intellect3_loopback_v8 import make_app
+
+                    uvicorn.run(make_app(chat, args.capacity, rows), host="127.0.0.1",
+                                port=args.loopback_port, workers=1, proxy_headers=False)
                 for index, request in enumerate(prepared):
                     answer = generate_request(chat, request, args.capacity, args.max_new_tokens, rows)
                     print(json.dumps({"request": index, "publisher_revision": REVISION,
