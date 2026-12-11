@@ -1590,6 +1590,11 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_nemotron35_raw_mel.py",
         pytest=True, timeout_sec=90,
     ),
+    "nemotron35_pee_fusion": TestSuite(
+        "Nemotron 3.5 Transcribe Generated PEE Fusion", "inference",
+        ROOT / "tests" / "test_v8_nemotron35_pee_fusion.py",
+        pytest=True, timeout_sec=90,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",
