@@ -402,21 +402,7 @@ def test_waveform_e2e_gate_has_explicit_numerical_bounds():
     assert "transcript_exact" in source
 
 
-def test_frontend_mel_filter_bank_is_generated_from_bundled_processor_policy(
-    frontend_kernels, tmp_path: Path,
-):
-    runner = load_e2e_runner()
-    library = frontend_kernels[-1]
-    (tmp_path / "processor_config.json").write_text(json.dumps({
-        "sampling_rate": 16000,
-        "n_fft": 512,
-        "feature_size": 128,
-    }), encoding="utf-8")
-    filters = runner.processor_mel_filters(library, tmp_path)
-    assert filters.shape == (128, 257)
-    assert filters.flags.c_contiguous
-    assert np.isfinite(filters).all()
-
+def _reference_mel_filters():
     mel_min = 0.0
     mel_max = 15.0 + np.log(8000.0 / 1000.0) * (27.0 / np.log(6.4))
     mel_freqs = np.linspace(mel_min, mel_max, 130)
@@ -437,7 +423,49 @@ def test_frontend_mel_filter_bank_is_generated_from_bundled_processor_policy(
         2.0 / (filter_freqs[2:130] - filter_freqs[:128]), 0
     )
     reference = np.ascontiguousarray(reference.T)
-    assert np.array_equal(filters.view(np.uint32), reference.view(np.uint32))
+    return reference
+
+
+def test_generated_rounded_slaney_filter_bank(tmp_path: Path):
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+    from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
+
+    graph = projection_graph(1, 128, 257)
+    graph["name"] = "rounded_slaney_filter_bank"
+    graph["native_entry"]["function"] = "ck_rounded_slaney_filter_bank"
+    graph["activation_buffers"] = {"mel_filters": {"shape": [128, 257]}}
+    graph["activation_bindings"] = {"mel_filters": "mel_filters"}
+    graph["block_types"]["block"]["body"]["ops"] = [{
+        "id": "slaney_filters",
+        "op": "audio_mel_filters",
+        "kernel": "audio_mel_filters_slaney_round_triangle_f32",
+        "returns_status": True,
+        "graph_slots": {"inputs": {}, "outputs": {"mel_filters": "mel_filters"}},
+        "params": {"sample_rate": 16000, "n_fft": 512, "n_mels": 128},
+    }]
+    config = {"num_layers": 1, "embed_dim": 128, "intermediate_size": 128, "num_heads": 1,
+              "num_kv_heads": 1, "head_dim": 128, "context_length": 1, "max_seq_len": 1}
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, {}, {}, source_config=config)
+    assert run(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("mel_filters", np.uint32), _reference_mel_filters().view(np.uint32))
+
+
+def test_frontend_mel_filter_bank_is_generated_from_bundled_processor_policy(
+    frontend_kernels, tmp_path: Path,
+):
+    runner = load_e2e_runner()
+    library = frontend_kernels[-1]
+    (tmp_path / "processor_config.json").write_text(json.dumps({
+        "sampling_rate": 16000,
+        "n_fft": 512,
+        "feature_size": 128,
+    }), encoding="utf-8")
+    filters = runner.processor_mel_filters(library, tmp_path)
+    assert filters.shape == (128, 257)
+    assert filters.flags.c_contiguous
+    assert np.isfinite(filters).all()
+
+    np.testing.assert_array_equal(filters.view(np.uint32), _reference_mel_filters().view(np.uint32))
 
     long_source = (
         ROOT / "version/v8/scripts/run_cohere_asr_v2_long_audio_v8.py"

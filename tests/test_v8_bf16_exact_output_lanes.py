@@ -138,7 +138,14 @@ int tail_exceptions(void) {
         output = Path(self.tmp.name) / "parallel.so"
         sources = [ROOT / "src/kernels/gemm_kernels_bf16.c",
                    ROOT / "src/ck_threadpool.c", ROOT / "src/ckernel_strict.c"]
+        exports = output.with_suffix(".map")
+        exports.write_text(
+            "{ global: gemm_nt_bf16; gemm_nt_bf16_parallel_dispatch; ck_set_num_threads; "
+            "ck_threadpool_global_destroy; local: *; };\n", encoding="ascii",
+        )
         subprocess.run(["gcc", "-std=c11", "-O3", "-march=native", "-shared", "-fPIC",
+                        "-ffunction-sections", "-fdata-sections",
+                        f"-Wl,--gc-sections,--no-undefined,--version-script={exports}",
                         "-I" + str(ROOT / "include"), *map(str, sources),
                         "-lm", "-ldl", "-pthread", "-o", str(output)], check=True, timeout=120)
         lib = ctypes.CDLL(str(output))

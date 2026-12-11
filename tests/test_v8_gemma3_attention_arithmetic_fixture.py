@@ -195,9 +195,17 @@ def test_native_attention_replays_captured_operands_in_both_phases():
     meta, queries, keys, values = _fixture()
     with tempfile.TemporaryDirectory(prefix="cke-gemma3-attention-") as directory:
         library = Path(directory) / "libattention.so"
+        exports = library.with_suffix(".map")
+        exports.write_text(
+            "{ global: attention_forward_causal_head_major_gqa_llama_regular_strided_sliding_workspace; "
+            "attention_forward_decode_head_major_gqa_llama_regular_sliding_workspace; local: *; };\n",
+            encoding="ascii",
+        )
         subprocess.run([
             "gcc", "-std=gnu11", "-O2", "-shared", "-fPIC", "-mavx2",
-            "-mfma", "-mf16c", "-I", str(ROOT / "include"),
+            "-mfma", "-mf16c", "-ffunction-sections", "-fdata-sections",
+            f"-Wl,--gc-sections,--no-undefined,--version-script={exports}",
+            "-I", str(ROOT / "include"),
             *[str(ROOT / source) for source in (
                 "src/kernels/attention_kernels.c",
                 "src/kernels/attention_kernels_sliding.c",

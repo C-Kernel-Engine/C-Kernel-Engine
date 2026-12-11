@@ -64,7 +64,8 @@ def test_decoder_compound_provider_has_no_explicit_heap_and_checks_capacity():
     assert "kv_temporary" in body
 
 
-def test_declarative_condition_membership_is_fail_closed():
+def test_declarative_condition_membership_is_fail_closed(monkeypatch):
+    monkeypatch.syspath_prepend(str(BUILD_IR.parent))
     build_ir = _module(BUILD_IR, "cohere_decoder_build_ir")
     item = {"when": {"config_key": "artifact_scope", "in": ["a", "b"]}}
     assert build_ir._template_item_is_active(item, {"artifact_scope": "a"})
