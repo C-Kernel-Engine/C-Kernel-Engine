@@ -35,6 +35,8 @@ def _normalized_template_doc(doc: dict) -> dict:
     normalized.pop("serving", None)
     normalized.pop("required_contracts", None)
     normalized.pop("required_numerical_contracts", None)
+    # The opt-in decision overlay is activated only by the imported checkpoint.
+    normalized.pop("block_bidirectional_contracts", None)
     # v8 makes the seed's implicit projection source explicit. Validate these
     # declarations separately before comparing the inherited graph topology.
     normalized.pop("projection_inputs", None)

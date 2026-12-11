@@ -7,6 +7,81 @@
     "profile_ref": "serving_profiles/qwen_tools_v1.json",
     "default_variant": "publisher"
   },
+  "block_bidirectional_contracts": {
+    "decision_readouts": {
+      "slot_lm": {
+        "numerical_operation": "decoder.decision_slot_lm",
+        "required_numerical_contracts": {
+          "decoder.decision_slot_lm": {
+            "op": "decision_slot_readout",
+            "template_ops": ["decision_slot_readout"],
+            "checkpoint": {
+              "id": "decoder.decision.selected_logits",
+              "producer": "decision_slot_readout",
+              "logical_layout": "selected_rows",
+              "axis_names": ["slot"]
+            },
+            "operation_interface": "decision.slot_lm.bf16_weight.fp32.v1",
+            "phases": {
+              "prefill": {
+                "contract_id": "decision_slot_lm_bf16_weight_fp32_fma_softmax",
+                "validation": "observed",
+                "evidence": "Native FP32 scoring over the declared selected BF16 output rows."
+              }
+            }
+          }
+        }
+      }
+    },
+    "required_contracts": {
+      "decoder.attention_bf16_pytorch": {
+        "phases": {
+          "prefill": {
+            "requires": {
+              "execution.attention_schedule": "block_bidirectional",
+              "numerics.attention_reduction": "bf16_block_online_fp32"
+            },
+            "evidence": "Bounded decision prefill uses complete blocks.",
+            "validation": "observed"
+          }
+        }
+      }
+    },
+    "required_numerical_contracts": {
+      "decoder.projections_bf16_pytorch.prefill": {
+        "phases": {
+          "prefill": {
+            "contract_id": "bf16_weight_bf16_input_accurate_dot_bf16_output",
+            "evidence": "Native BF16 storage-boundary provider for decision circuits.",
+            "validation": "observed"
+          }
+        }
+      },
+      "decoder.projections_bf16_pytorch.decode": {
+        "phases": {
+          "decode": {
+            "contract_id": "bf16_weight_bf16_input_accurate_dot_bf16_output",
+            "evidence": "Native BF16 storage-boundary provider for decision circuits.",
+            "validation": "observed"
+          }
+        }
+      },
+      "decoder.recurrent_dt_gate.bf16_pytorch": {
+        "phases": {
+          "prefill": {
+            "contract_id": "recurrent_dt_gate_libm_fp32_output",
+            "evidence": "Portable FP32 softplus on the decision path.",
+            "validation": "observed"
+          },
+          "decode": {
+            "contract_id": "recurrent_dt_gate_libm_fp32_output",
+            "evidence": "Portable FP32 softplus on the decision path.",
+            "validation": "observed"
+          }
+        }
+      }
+    }
+  },
   "projection_inputs": {
     "recurrent_qkv_proj": {"x": "main_stream_q8"},
     "recurrent_gate_proj": {"x": "main_stream_q8"},
