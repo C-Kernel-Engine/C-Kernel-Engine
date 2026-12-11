@@ -258,11 +258,44 @@ def iq4_nl_blocks(rng, count):
     return packed.ravel(), d[:, None] * codebook[codes]
 
 
+def q4_k_blocks(rng, count):
+    codes = rng.integers(0, 16, (count, 8, 32), dtype=np.uint8)
+    packed = np.zeros((count, 144), np.uint8)
+    packed[:, :2] = np.array([2**-13], dtype="<f2").view("u1")
+    packed[:, 4:8] = 1
+    packed[:, 12:16] = 1
+    packed[:, 16:] = (codes[:, ::2, :] | (codes[:, 1::2, :] << 4)).reshape(count, 128)
+    return packed.ravel(), codes.reshape(count, 256).astype(np.float32) * 2**-13
+
+
+def q6_k_blocks(rng, count):
+    codes = rng.integers(0, 16, (count, 32), dtype=np.uint8)
+    packed = np.empty((count, 210), np.uint8)
+    # All high planes encode 32; the same nonzero low nibble pattern repeats in each plane.
+    packed[:, :128] = np.tile(codes * 17, (1, 4))
+    packed[:, 128:192] = 0xAA
+    packed[:, 192:208] = 1
+    packed[:, 208:] = np.array([2**-13], dtype="<f2").view("u1")
+    return packed.ravel(), np.tile(codes, (1, 8)).astype(np.float32) * 2**-13
+
+
+def q5_0_blocks(rng, count):
+    codes = rng.integers(0, 32, (count, 32), dtype=np.uint8)
+    packed = np.empty((count, 22), np.uint8)
+    packed[:, :2] = np.array([2**-13], dtype="<f2").view("u1")
+    packed[:, 2:6] = np.packbits(codes >> 4, axis=1, bitorder="little")
+    packed[:, 6:] = (codes[:, :16] & 15) | (codes[:, 16:] << 4)
+    return packed.ravel(), (codes.astype(np.float32) - 16) * 2**-13
+
+
 def packed_fixture(schema):
     rng = np.random.default_rng(702)
     shards = [io.BytesIO(), io.BytesIO()]
     types = {
         "Q3_K": (11, 256, packed_blocks, slice(-2, None)),
+        "Q4_K": (12, 256, q4_k_blocks, slice(0, 4)),
+        "Q6_K": (14, 256, q6_k_blocks, slice(-2, None)),
+        "Q5_0": (6, 32, q5_0_blocks, slice(0, 2)),
         "Q5_K": (13, 256, q5_k_blocks, slice(0, 4)),
         "Q5_1": (7, 32, q5_1_blocks, slice(0, 4)),
         "Q8_0": (8, 32, q8_0_blocks, slice(0, 2)),
@@ -316,30 +349,76 @@ def test_released_shard_directories_compile_all_layers(tmp_path):
     assert layout["memory"]["arena"]["total_size"] >= 54781585920
 
 
-def test_all_46_generated_blocks_import_and_run_q8_token_io(tmp_path):
+def test_released_q4km_shard_directories_compile_all_layers(tmp_path):
+    directory = os.environ.get("CK_INTELLECT3_Q4KM_HEADERS")
+    if not directory:
+        pytest.skip("pinned Q4_K_M GGUF directory prefixes are required")
+    heads = [(Path(directory) / f"shard{i}.header").read_bytes() for i in (1, 2)]
+    assert [hashlib.sha256(head).hexdigest() for head in heads] == [
+        "a9c603a91275d7f3a068dd0ee5c1ab4a14ab378b04f1851448f920da814e4f51",
+        "828bcda6f7d62e0bd5fb1c8835740c3a3b0159e1f0ce8da8a5a35ba3e91b9bfa",
+    ]
+    tensors, sources = read_sources([io.BytesIO(head) for head in heads], (39831461024, 31526631264))
+    source, formats = build_plan(tensors, 4)
+    assert formats.count(("Q5_0", ("Q6_K", "Q6_K", "Q8_0"))) == 23
+    assert formats.count(("Q8_0", ("Q8_0", "Q8_0", "Q8_0"))) == 22
+    assert len(source["entries"]) == 780
+    assert sum(entry["size"] for entry in source["entries"]) == 71348730368
+    bad = dict(tensors)
+    up = "blk.1.ffn_up_exps.weight"
+    bad[up] = replace(bad[up], ggml_type=11)
+    with pytest.raises(GGUFError, match="gate/up storage must match"):
+        build_plan(bad, 4)
+    source, spans = direct_shard_plan(source, sources)
+    layout, calls, _, _, _ = compile_native_graph(tmp_path, source, source["template"])
+    providers = [op["call_abi"]["kernel_id"] for op in calls["operations"]]
+    assert len(providers) == 1011
+    assert providers.count("routed_swiglu_experts_checked_q4_k_q5_0") == 23
+    assert providers.count("routed_swiglu_experts_checked_q4_k_q8_0") == 22
+    assert providers[0] == "embedding_lookup_q4_k_checked_f32"
+    assert providers[-1] == "linear_rows_q6_k_checked_f32"
+    assert layout["memory"]["arena"]["activations_base"] >= max(start + end for start, end in spans)
+
+
+@pytest.mark.parametrize("q4km", [False, True], ids=["q3xl", "q4km"])
+def test_all_46_generated_blocks_import_and_run_token_io(tmp_path, q4km):
     width, heads, kv, dim, rotary, experts, vocab = 256, 8, 2, 32, 16, 10, 17
-    formats = [("Q5_1", ("Q8_0",) * 3), ("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))]
+    if q4km:
+        formats = [("Q5_0", ("Q6_K", "Q6_K", "Q8_0")), ("Q8_0", ("Q8_0",) * 3)]
+        kwargs = dict(routed_gate_formats=["Q4_K"] * 45, embedding_type="Q4_K", output_type="Q6_K",
+                      dense_types=("Q4_K", "Q4_K", "Q8_0"),
+                      attention_formats=[{"q": "Q4_K", "k": "Q8_0", "v": "Q6_K" if i % 2 else "Q4_K",
+                                          "output": "Q5_K"} for i in range(46)])
+    else:
+        formats = [("Q5_1", ("Q8_0",) * 3), ("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))]
+        kwargs = {}
     formats = [formats[layer % 2] for layer in range(45)]
     graph, config, schema = build_circuit(
         3, formats, vocab=vocab, width=width, heads=heads, kv_heads=kv,
-        dim=dim, rotary=rotary, experts=experts, inner=256, dense_inner=288)
+        dim=dim, rotary=rotary, experts=experts, inner=256, dense_inner=288, **kwargs)
     shards, tensors, sources, dense = packed_fixture(schema)
     entries = bind_entries(tensors, schema)
     with pytest.raises(GGUFError, match="missing=.*attn_q.bias"):
         bind_entries({k: v for k, v in tensors.items() if k != "blk.3.attn_q.bias"}, schema)
     changed = dict(tensors)
     down = "blk.2.ffn_down_exps.weight"
-    changed[down] = replace(changed[down], ggml_type=7)
+    changed[down] = replace(changed[down], ggml_type=11)
     with pytest.raises(GGUFError, match="blk.2.ffn_down_exps.weight"):
         bind_entries(changed, schema)
     plan = {"config": config, "template": graph, "entries": entries, "quant_summary": {}}
     layout, calls, _, _, run = compile_native_graph(tmp_path, plan, graph)
     providers = [op["call_abi"]["kernel_id"] for op in calls["operations"]]
     assert len(providers) == 1011
-    assert providers.count("routed_swiglu_experts_checked_q3_k_iq4_nl") == 22
-    assert providers.count("routed_swiglu_experts_checked_q3_k_q5_1") == 23
-    assert providers[0] == "embedding_lookup_q8_0_checked_f32"
-    assert providers[-1] == "linear_rows_q8_0_checked_f32"
+    if q4km:
+        assert providers.count("routed_swiglu_experts_checked_q4_k_q8_0") == 22
+        assert providers.count("routed_swiglu_experts_checked_q4_k_q5_0") == 23
+        assert providers[0] == "embedding_lookup_q4_k_checked_f32"
+        assert providers[-1] == "linear_rows_q6_k_checked_f32"
+    else:
+        assert providers.count("routed_swiglu_experts_checked_q3_k_iq4_nl") == 22
+        assert providers.count("routed_swiglu_experts_checked_q3_k_q5_1") == 23
+        assert providers[0] == "embedding_lookup_q8_0_checked_f32"
+        assert providers[-1] == "linear_rows_q8_0_checked_f32"
     path = tmp_path / "arena.bin"
     materialize(path, layout, shards, sources)
 
@@ -377,10 +456,20 @@ def test_all_46_generated_blocks_import_and_run_q8_token_io(tmp_path):
         print(f"position={pos}, argmax={logits.argmax()}, max_abs={np.max(np.abs(logits - expected)):.9g}")
 
 
-def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path):
+@pytest.mark.parametrize("q4km", [False, True], ids=["q3xl", "q4km"])
+def test_direct_shard_arena_runs_without_copying_the_packed_payload(tmp_path, q4km):
+    if q4km:
+        formats = [("Q5_0", ("Q6_K", "Q6_K", "Q8_0")), ("Q8_0", ("Q8_0",) * 3)]
+        kwargs = dict(routed_gate_formats=["Q4_K"] * 2, embedding_type="Q4_K", output_type="Q6_K",
+                      dense_types=("Q4_K", "Q4_K", "Q8_0"),
+                      attention_formats=[{"q": "Q4_K", "k": "Q8_0", "v": storage, "output": "Q5_K"}
+                                         for storage in ("Q6_K", "Q4_K", "Q6_K")])
+    else:
+        formats = [("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))]
+        kwargs = {}
     graph, config, schema = build_circuit(
-        4, [("IQ4_NL", ("Q5_K", "Q5_K", "Q5_1"))], vocab=17, width=256, heads=8,
-        kv_heads=2, dim=32, rotary=16, experts=10, inner=256, dense_inner=288)
+        4, formats, vocab=17, width=256, heads=8,
+        kv_heads=2, dim=32, rotary=16, experts=10, inner=256, dense_inner=288, **kwargs)
     streams, tensors, sources, _ = packed_fixture(schema)
     copied = {"config": config, "template": graph, "entries": bind_entries(tensors, schema),
               "quant_summary": {}}

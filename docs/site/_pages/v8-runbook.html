@@ -991,7 +991,17 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
     <p class="mini-note">The Flash example is for a high-memory host, not the 64 GB P3. 8192 is capacity, not an 8K-input certification. See the evidence table above for numerical and long-context limits.</p>
 
     <h4 id="intellect3-direct-text">INTELLECT-3 direct-mapped text CLI</h4>
-    <p>Use both Bartowski Q3_K_XL shards in split order, and obtain
+    <p>The circuit selects packed providers from each GGUF tensor, not the
+        filename's quantization label. The split Bartowski <code>Q3_K_XL</code>
+        checkpoint has released-weight execution evidence. The split
+        <a href="https://huggingface.co/bartowski/PrimeIntellect_INTELLECT-3-GGUF/tree/1827cd1b39b3f3ced9319c94079d71bad75ee8c3/PrimeIntellect_INTELLECT-3-Q4_K_M"><code>Q4_K_M</code></a>
+        checkpoint was smoke-tested on Ryzen with both original shards
+        directly mapped. The generated loopback server streamed 24 greedy
+        tokens that matched llama.cpp with the same publisher prompt. That
+        reference run exhausted its budget during reasoning. The test does
+        not establish a completed answer, natural stop, longer-trajectory
+        parity, or matched performance.</p>
+    <p>Use both shards of the same Bartowski variant in split order, and obtain
         <code>chat_template.jinja</code>, <code>tokenizer.json</code> and
         <code>generation_config.json</code> from the pinned
         <a href="https://huggingface.co/PrimeIntellect/INTELLECT-3/tree/ff39d4a4688989f3f28868923d030c28e1b7d81c">publisher revision</a>.
