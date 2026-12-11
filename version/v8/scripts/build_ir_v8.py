@@ -5756,6 +5756,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "alignment_attention_dtw": "alignment_attention_dtw",
     "attention_last_query_prob_trace": "attention_last_query_prob_trace",
     "audio_stft_mag_phase_checked": "audio_stft_mag_phase_checked",
+    "audio_raw_log_mel_checked": "audio_raw_log_mel_checked",
     # Header ops
     "audio_wav_decode": "audio_wav_decode",
     "audio_pcm_decode": "audio_pcm_decode",

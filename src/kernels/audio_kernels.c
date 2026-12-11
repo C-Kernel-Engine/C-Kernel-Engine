@@ -8,6 +8,7 @@
 #include "ck_threadpool.h"
 #include "bf16_utils.h"
 #include "pytorch_avx_mathfun_f32.h"
+#include "checked_float_buffer.h"
 
 #include <math.h>
 #include <limits.h>
@@ -1178,6 +1179,57 @@ int audio_log_mel_time_major_f32(
             output[channel] = logf(sum + epsilon);
         }
     }
+    return 0;
+}
+
+int audio_raw_log_mel_left_checked_f32(
+    const float *pcm, size_t pcm_elements, const float *filters, size_t filter_elements,
+    float *output, size_t output_elements, float *work, size_t work_elements,
+    size_t samples, size_t padded_samples, size_t window_samples, size_t fft,
+    size_t hop, size_t channels, size_t frames, float coefficient, float epsilon)
+{
+    if (samples < 2 || samples > padded_samples || padded_samples > 1048576 ||
+        window_samples < 2 || window_samples > fft || fft > 4096 || (fft & 1) ||
+        hop < 32 || hop > fft || !channels || channels > 512 ||
+        frames != samples / hop + 1 || !isfinite(coefficient) ||
+        !isfinite(epsilon) || epsilon <= 0.0f) return -1;
+    const size_t bins = fft / 2 + 1;
+    const size_t filter_count = channels * bins;
+    const size_t output_count = frames * channels;
+    const size_t full_frames = padded_samples / hop + 1;
+    const size_t table_count = bins * fft;
+    const size_t scratch = 2 * padded_samples + fft + 2 * table_count +
+                           full_frames * bins + output_count;
+    if (pcm_elements < samples || filter_elements != filter_count ||
+        output_elements < output_count || work_elements < scratch ||
+        !ck_checked_region(pcm, samples) || !ck_checked_region(filters, filter_count) ||
+        !ck_checked_region(output, output_count) || !ck_checked_region(work, scratch) ||
+        ck_checked_overlap(work, scratch, pcm, samples) ||
+        ck_checked_overlap(work, scratch, filters, filter_count) ||
+        ck_checked_overlap(work, scratch, output, output_count) ||
+        ck_checked_overlap(output, output_count, pcm, samples) ||
+        ck_checked_overlap(output, output_count, filters, filter_count) ||
+        !ck_checked_finite_bulk(pcm, samples) || !ck_checked_finite_bulk(filters, filter_count)) return -1;
+
+    float *preemphasized = work + padded_samples;
+    float *window = preemphasized + padded_samples;
+    float *cosine = window + fft;
+    float *sine = cosine + table_count;
+    float *power = sine + table_count;
+    float *staged = power + full_frames * bins;
+    memcpy(work, pcm, samples * sizeof(float));
+    memset(work + samples, 0, (padded_samples - samples) * sizeof(float));
+    if (audio_preemphasis_pytorch_f32(work, preemphasized, (int)padded_samples, coefficient) ||
+        audio_stft_precompute_tables_fp64_phase_f32((int)fft, window, cosine, sine) ||
+        audio_hann_window_f32(window, (int)window_samples, 1)) return -1;
+    /* A full-width window with a zero suffix preserves left alignment. */
+    memset(window + window_samples, 0, (fft - window_samples) * sizeof(float));
+    if (audio_stft_power_centered_window_f32(preemphasized, (int)padded_samples, window,
+            (int)fft, cosine, sine, (int)fft, (int)hop, 0, power, (int)full_frames) ||
+        audio_log_mel_time_major_f32(power, filters, staged, (int)frames, (int)bins,
+                                   (int)channels, epsilon) ||
+        !ck_checked_finite_bulk(staged, output_count)) return -1;
+    memcpy(output, staged, output_count * sizeof(float));
     return 0;
 }
 
