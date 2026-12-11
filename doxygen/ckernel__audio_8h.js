@@ -34,6 +34,7 @@ var ckernel__audio_8h =
     [ "audio_lstm_step_f32", "ckernel__audio_8h.html#a0803ecc2664811c4a42e061ac2008501", null ],
     [ "audio_lstm_step_out_of_place_f32", "ckernel__audio_8h.html#a8d80ca1e0e5fa047052cd8ec63e49536", null ],
     [ "audio_masked_group_norm_channel_major_f32", "ckernel__audio_8h.html#a78b7c918805e6e77ba3f504801416ad5", null ],
+    [ "audio_mel_filters_slaney_round_triangle_f32", "ckernel__audio_8h.html#a501684c9e595e16e1de00b7bc967c6df", null ],
     [ "audio_pad_or_truncate_f32", "ckernel__audio_8h.html#ad7d987ef94d207f26bd869e78f80b5ed", null ],
     [ "audio_pcm_s16_to_mono_f32", "ckernel__audio_8h.html#a96aaf9c1b604b056eaca65a7c329a239", null ],
     [ "audio_preemphasis_f32", "ckernel__audio_8h.html#a5f3986fca12d8ed653beccd58598c04b", null ],
