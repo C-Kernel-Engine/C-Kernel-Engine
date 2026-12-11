@@ -1,5 +1,8 @@
 var NAVTREEINDEX25 =
 {
+"structCKLayerLayout.html":[1,0,65],
+"structCKLayerLayout.html#a284fb7cde23a33d443234aeb3d34f1aa":[1,0,65,8],
+"structCKLayerLayout.html#a361610425e7a88f29595253c4b6f833d":[1,0,65,5],
 "structCKLayerLayout.html#a38798910bd66aeaa0eb43aa696197c10":[1,0,65,2],
 "structCKLayerLayout.html#a3a1977e0da6a02b0ac3c589fd26a8387":[1,0,65,3],
 "structCKLayerLayout.html#a88394643f188ea8b549cfc62b84c69a3":[1,0,65,7],
@@ -246,8 +249,5 @@ var NAVTREEINDEX25 =
 "structCKSection.html#aeb788d634d43d321c22d52573318692f":[1,0,83,10],
 "structCKSection.html#aeea1efa805610505363a8dbe6d734282":[1,0,83,25],
 "structCKSection.html#aeefc8b6cfe54401ea7adf601307f85ca":[1,0,83,2],
-"structCKSectionConfig.html":[1,0,84],
-"structCKSectionConfig.html#a00a231463e2b815a98384b93f5173853":[1,0,84,2],
-"structCKSectionConfig.html#a2dc3bafd010bc86e6879784f37c2cf26":[1,0,84,15],
-"structCKSectionConfig.html#a3348e1ea8c54d4e25647daa3685da89a":[1,0,84,4]
+"structCKSectionConfig.html":[1,0,84]
 };

@@ -74,18 +74,18 @@ var NAVTREEINDEX =
 "mega__fused__attention__avx_8c.html#ad3b0b6d8d5d3de58e5d56ce84e667b20",
 "pytorch__avx__mathfun__f32_8h_source.html",
 "rope__kernels_8c.html#a4756a1d3ed09d64c10f09ccea44ad8bb",
-"show__config_8c.html#aa89d156e8491ad3112f448c5918b21e2",
-"structCKKokoroShapeLimitsV8.html",
-"structCKLayerLayout.html#a38798910bd66aeaa0eb43aa696197c10",
-"structCKSectionConfig.html#a39652ec04ab2531ba520a9c0738eafa4",
-"structNetworkInterface.html#a6aeca68cb500898ceebc5a70b984ed10",
-"structck__checked__frame__loop.html#a990e5aaa1fa2d5911288d4f7891e9154",
-"system__topology_8h.html#a6a740276441a137e33d3b11888bfd2da",
-"true__bpe_8c.html#aab3d45acbc17a6ebeba4d58fd007e6b1",
-"v6_85_2test__generated_2generic__api__test_8c.html#a9f228497fa96b61a72d4cff046cea846",
-"v6_86_2generated_2ck-kernel-inference_8c.html#a23a9f5483b0f5ce5d88447a876bbb270",
-"v6_86_2test__generated_2int8__q4k__test_8c.html#a0b1cb2a65db4b80edc31b1cb24c56402",
-"v6__simple_8c.html#a1b868b60c170bf93a7bf4ed82f8a9720"
+"show__config_8c.html#a7d98e2dd1964a2c9cdb897cc63f23d0b",
+"structCKKernelSpec.html#ab6e588e0f3701c3c63904c231325185d",
+"structCKLayerLayout.html",
+"structCKSectionConfig.html#a00a231463e2b815a98384b93f5173853",
+"structNetworkInterface.html#a4d1f0f6d6f8e5ba00f06945274ac913b",
+"structck__checked__frame__loop.html#a73e07fdab8778475e08fb988224b76b9",
+"system__topology_8h.html#a5f98c1cce60eca018b6a3adc59298f90",
+"true__bpe_8c.html#aa55a40014a7c834ab58b172d1a1b62f2",
+"v6_85_2test__generated_2generic__api__test_8c.html#a94f4f65438d8c9135b60d9258afd3da3",
+"v6_86_2generated_2ck-kernel-inference_8c.html#a103089856415dfa7dcf06968b94a55ee",
+"v6_86_2test__generated_2generic__api__test_8c.html#afd4a0ad91d058028c6438774b207fd4a",
+"v6__inference_8c.html#af77a445894f2f750d43cf2182cd29e55"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';
