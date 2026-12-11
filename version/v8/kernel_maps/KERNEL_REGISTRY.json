@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 743,
+      "total": 744,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -167,6 +167,7 @@
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
         "gemv": 15,
+        "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
         "group_limited_topk_router": 2,
         "grouped_cross_entropy_checked": 2,
@@ -73711,6 +73712,304 @@
       "notes": "OpenMP-parallel version of gemv_q8_0_q8_0 for single-stream decode throughput.",
       "name": "gemv_q8_0_q8_0_parallel_omp",
       "_source_file": "gemv_q8_0_q8_0_parallel_omp.json"
+    },
+    {
+      "id": "gqa_mix_l2_bf16_checked",
+      "op": "gqa_mix_l2_bf16_checked",
+      "operation_interface": "attention.temporal_gqa_mix_l2.bf16.v1",
+      "variant": "rounded_grouped_residual_plus_l2",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "G",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mixed",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "(H+G)*D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "temperature",
+          "dtype": "bf16",
+          "shape": [
+            "G"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "query_out",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "H",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key_out",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "G",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "stage",
+          "dtype": "bf16",
+          "shape": [
+            "T * (H + G) * D"
+          ],
+          "size_bytes": "2 * T * (H + G) * D",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "T",
+        "H",
+        "G",
+        "D"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_gqa_mix_l2_bf16_checked",
+        "c_declaration": "int ck_gqa_mix_l2_bf16_checked(const uint16_t *query, const uint16_t *key, const uint16_t *mixed, const uint16_t *temperature, uint16_t *query_out, uint16_t *key_out, uint16_t *stage, size_t rows, size_t heads, size_t kv_heads, size_t dim, size_t query_elements, size_t key_elements, size_t mixed_elements);",
+        "sources": [
+          "src/kernels/gqa_mix_l2_bf16_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "mixed",
+            "source": "activation:mixed",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:mixed"
+            ]
+          },
+          {
+            "name": "temperature",
+            "source": "weight:temperature",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:temperature"
+            ]
+          },
+          {
+            "name": "query_out",
+            "source": "output:query_out",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:query_out"
+            ]
+          },
+          {
+            "name": "key_out",
+            "source": "output:key_out",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:key_out"
+            ]
+          },
+          {
+            "name": "stage",
+            "source": "scratch:stage",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kv_heads",
+            "source": "runtime:kv_heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "dim",
+            "source": "runtime:dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "key_elements",
+            "source": "runtime:key_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "mixed_elements",
+            "source": "runtime:mixed_elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "rows",
+          "H": "heads",
+          "G": "kv_heads",
+          "D": "dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": 1,
+            "width": "query_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "key",
+            "elements": "key_elements",
+            "rows": 1,
+            "width": "key_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "mixed",
+            "elements": "mixed_elements",
+            "rows": 1,
+            "width": "mixed_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "temperature",
+            "elements": "kv_heads",
+            "rows": 1,
+            "width": "kv_heads",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "query_out",
+            "elements": "query_elements",
+            "rows": 1,
+            "width": "query_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "key_out",
+            "elements": "key_elements",
+            "rows": 1,
+            "width": "key_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "stage",
+            "elements": "mixed_elements",
+            "rows": 1,
+            "width": "mixed_elements",
+            "element_bytes": 2
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_zaya_attention.py"
+        ]
+      },
+      "name": "gqa_mix_l2_bf16_checked",
+      "_source_file": "gqa_mix_l2_bf16_checked.json"
     },
     {
       "id": "gqa_relative_sink_checked_bf16",
