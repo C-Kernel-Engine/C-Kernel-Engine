@@ -810,7 +810,9 @@ def emit_op(
     section = op.get("section", "")
     op_name = op.get("op", "unknown")
     args = op.get("args", [])
-    linear_emission = resolved_quantized_linear_emission(op)
+    # A prefill continuation projection has already validated and bound its
+    # complete ABI. Decode diagnostic emitters specialize the ordinary ABI.
+    linear_emission = None if op.get("use_bound_linear_call") else resolved_quantized_linear_emission(op)
     quantization_emission = resolved_activation_quantization_emission(op)
     if op_name.startswith("quantize_") and quantization_emission is None:
         raise RuntimeError(
