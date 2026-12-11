@@ -142,3 +142,16 @@ in layer 1 and the first changed expert was in layer 9. On this single
 six-token prefill the no-major-fault samples were 187.3 and 210.4 ms.
 Keep this prefill performance result scoped to the numerically failing
 experimental graph.
+
+## Layer-one probability × value reduction
+
+After selecting the blocked convolution in the experimental composition,
+the first layer-one context mismatch survived on identical input.
+Rotated Q, K and V matched. BF16 scores and probabilities reproduced
+bit for bit with either runtime's staged arithmetic. Swapping only
+the probability × value accumulator from ordered FP64 to ordered FP32
+removed the remaining BF16 output difference. The generated provider
+checks the isolated context and an independent cancellation fixture.
+The experimental layer output matched while the separate router-state
+boundary still differed. Keep the default attention provider selected
+until a connected A/B passes.

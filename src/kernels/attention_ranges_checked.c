@@ -126,7 +126,7 @@ static double biased_attention_dot(const float *q, const float *bias, const floa
     return sum;
 }
 
-enum { ATTENTION_MAX_JOBS = 16 };
+enum { ATTENTION_MAX_JOBS = 16, ATTENTION_BF16_VALUE_FP32 = 2 };
 
 struct attention_rows {
     const void *query, *key, *value;
@@ -148,6 +148,7 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
     const size_t qw = heads * head_dim, kw = kv_heads * head_dim;
     const float scale = work->scale;
     const int bf16 = work->bf16, round_intermediates = work->round_intermediates;
+    const int fp32_values = round_intermediates == ATTENTION_BF16_VALUE_FP32;
     float *staged = work->staged;
 #ifdef CK_ATTENTION_BF16_AVX2
     const int vector_bf16 = bf16 && head_dim >= 16 &&
@@ -216,7 +217,7 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
         }
         size_t d = 0;
 #ifdef CK_ATTENTION_BF16_AVX2
-        if (vector_bf16) {
+        if (vector_bf16 && !fp32_values) {
             d = head_dim / 16 * 16;
             if (!attention_values_bf16_avx2((const uint16_t *)value+head_offset, kw, r, scores,
                                             d, round_intermediates ? 1.0 : denom,
@@ -225,14 +226,16 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
 #endif
         for (; d < head_dim; ++d) {
             double sum = 0.0;
+            float rounded_sum = 0.0;
             for (size_t span = 0; span < 4; span += 2) {
                 for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
                     volatile double product = (double)scores[j] *
                         read_element(value, j * kw + head_offset + d, bf16);
-                    sum += product;
+                    if (fp32_values) rounded_sum += (float)product;
+                    else sum += product;
                 }
             }
-            float v = (float)(round_intermediates ? sum : sum / denom);
+            float v = fp32_values ? rounded_sum : (float)(round_intermediates ? sum : sum / denom);
             if (bf16) v = bf16_to_float(float_to_bf16(v));
             if (!isfinite(v)) return -1;
             staged[t * qw + h * head_dim + d] = v;
@@ -367,6 +370,17 @@ int ck_attention_ranges_checked_bf16(
     return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
         ranges, range_elements, output, output_elements, scratch, scratch_elements,
         query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, 1, NULL);
+}
+
+int ck_attention_ranges_checked_bf16_pv_f32(
+    const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements,
+    const uint16_t *value, size_t value_elements, const int32_t *ranges, size_t range_elements,
+    uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements,
+    size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale)
+{
+    return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
+        ranges, range_elements, output, output_elements, scratch, scratch_elements,
+        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, ATTENTION_BF16_VALUE_FP32, NULL);
 }
 
 int ck_attention_ranges_checked_bf16_math(

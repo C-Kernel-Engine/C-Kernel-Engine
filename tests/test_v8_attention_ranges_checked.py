@@ -1,6 +1,7 @@
 """Compile a checked GQA entry and compare explicit key visibility."""
 import ctypes as C
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,7 @@ def runtime(tmp_path_factory):
 
 
 def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
-                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1):
+                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1, pv_fp32=False):
     q_width, kv_width = heads * head_dim, kv_heads * head_dim
     q_elements, kv_elements = queries * q_width, memory * kv_width
     scratch = q_elements + score_rows * memory
@@ -24,6 +25,9 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
     if math_attention:
         assert bf16
         provider = "attention_ranges_checked_bf16_math"
+    if pv_fp32:
+        assert bf16 and not math_attention
+        provider = "attention_ranges_checked_bf16_pv_f32"
     buffers = {
         "query": {"shape": [queries, q_width]},
         "key": {"shape": [memory, kv_width]},
@@ -394,3 +398,53 @@ def test_generated_episode_prefix_tree_matches_independent_histories(tmp_path, b
     a["ranges"][row] = [0, row + 1, row + 1, row + 1]
     assert invoke(arena, len(arena)) == 0
     assert not np.allclose(a["output"][row], baseline[row])
+
+
+def test_generated_bf16_fp32_value_reduction(tmp_path):
+    torch = pytest.importorskip("torch")
+    observed = []
+    for fp32 in (False, True):
+        folder = tmp_path / str(fp32)
+        folder.mkdir()
+        runtime = build_runtime(folder, 1, 6, heads=1, kv_heads=1, head_dim=16, bf16=True, pv_fp32=fp32)
+        arena, arrays, invoke = put_request(runtime, bf16=True)
+        arrays["query"][:] = 0
+        arrays["key"][:] = 0
+        v = torch.tensor([2.0 ** 20, 2.0 ** -8, -2.0 ** 20, 0, 0, 0], dtype=torch.bfloat16)
+        arrays["value"][:] = v[:, None].view(torch.uint16).numpy()
+        arrays["ranges"][:] = [0, 3, 3, 6]
+        assert invoke(arena, len(arena)) == 0
+        output = arrays["output"].copy()
+        observed.append(torch.from_numpy(output).view(torch.bfloat16))
+        arrays["value"][-1, -1] = 0x7FC0
+        assert invoke(arena, len(arena)) != 0
+        np.testing.assert_array_equal(arrays["output"], output)
+    probability = torch.tensor(1 / 6, dtype=torch.bfloat16).float()
+    expected = torch.zeros((), dtype=torch.float32)
+    for value in v:
+        expected += probability * value.float()
+    torch.testing.assert_close(observed[1], expected.bfloat16().expand_as(observed[1]), rtol=0, atol=0)
+    assert torch.count_nonzero(observed[0] != observed[1]) == observed[1].numel()
+
+
+def test_released_zaya_layer1_fp32_value_reduction(tmp_path):
+    capture = os.environ.get("CK_ZAYA_LAYER1_ATTENTION_CAPTURE")
+    if not capture:
+        pytest.skip("released layer-one Q/K/V operands are required")
+    torch = pytest.importorskip("torch")
+    with np.load(capture, allow_pickle=False) as file:
+        expected = torch.from_numpy(file["oracle_context"].copy()).bfloat16().view(torch.uint16).numpy()
+        inputs = {name: torch.from_numpy(file["oracle_" + checkpoint].copy()).bfloat16().view(torch.uint16).numpy()
+                  for name, checkpoint in (("query", "query_rotary"), ("key", "key_rotary"), ("value", "v_mixed"))}
+    for fp32, count in ((False, 1), (True, 0)):
+        folder = tmp_path / str(fp32)
+        folder.mkdir()
+        runtime = build_runtime(folder, 6, 6, heads=8, kv_heads=2, head_dim=128,
+                                scale=128 ** -0.5, bf16=True, pv_fp32=fp32)
+        arena, arrays, invoke = put_request(runtime, bf16=True)
+        for name, tensor in inputs.items():
+            arrays[name][:] = tensor
+        for row in range(6):
+            arrays["ranges"][row] = 0, row + 1, row + 1, row + 1
+        assert invoke(arena, len(arena)) == 0
+        assert np.count_nonzero(arrays["output"] != expected) == count
