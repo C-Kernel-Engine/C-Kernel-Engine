@@ -593,7 +593,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00512">bind_dgemm()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00510">dgemm</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00509">dgemm_once</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00030">overlap()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00023">region_valid()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00027">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
 
 </div>
 </div>
@@ -702,7 +702,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00583">bf16_gemm</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00582">bf16_gemm_once</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00585">bind_bf16_gemm()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00030">overlap()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00023">region_valid()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00027">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
 
 </div>
 </div>
@@ -780,7 +780,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00414">linear_rows_bf16_checked()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00027">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
 
 </div>
 </div>
@@ -861,6 +861,8 @@ Variables</h2></td></tr>
 <div class="ttc" id="alinear__rows__bf16__checked_8c_html_af6e23ebc8326a53bf6036eeaba4c5805"><div class="ttname"><a href="#af6e23ebc8326a53bf6036eeaba4c5805">linear_rows_bf16_packed_checked</a></div><div class="ttdeci">static int linear_rows_bf16_packed_checked(const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements, uint16_t *staged, size_t staged_elements, size_t rows, size_t input_width, size_t output_width, size_t pair_chunk)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00697">linear_rows_bf16_checked.c:697</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00697">linear_rows_bf16_packed_checked()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
 
 </div>
 </div>
@@ -1185,9 +1187,9 @@ Variables</h2></td></tr>
 <div class="ttc" id="achecked__parallel_8h_html_a18b0bc37fcce12bed458fe50f7715101"><div class="ttname"><a href="checked__parallel_8h.html#a18b0bc37fcce12bed458fe50f7715101">ck_checked_range_fn</a></div><div class="ttdeci">void(* ck_checked_range_fn)(size_t begin, size_t end, void *args)</div><div class="ttdef"><b>Definition</b> <a href="checked__parallel_8h_source.html#l00009">checked_parallel.h:9</a></div></div>
 <div class="ttc" id="achecked__parallel_8h_html_a7081faaa75564b9eb08d0e433cd84f9b"><div class="ttname"><a href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a></div><div class="ttdeci">static void ck_checked_parallel_for(size_t count, int grain, ck_checked_range_fn fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="checked__parallel_8h_source.html#l00024">checked_parallel.h:24</a></div></div>
 <div class="ttc" id="alinear__rows__bf16__checked_8c_html_ae63aeb9881b04da328c7371d97e3fd2a"><div class="ttname"><a href="#ae63aeb9881b04da328c7371d97e3fd2a">project_ordered_tiles</a></div><div class="ttdeci">static void project_ordered_tiles(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00205">linear_rows_bf16_checked.c:205</a></div></div>
-<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_aae60c8c746510dfd7b8c467359b8bc64"><div class="ttname"><a href="routed__geglu__bf16__checked_8c.html#aae60c8c746510dfd7b8c467359b8bc64">project</a></div><div class="ttdeci">static int project(const uint16_t *input, const uint16_t *weight, uint16_t *out, size_t rows, size_t in_width, size_t out_width, projection_workspace work)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00027">routed_geglu_bf16_checked.c:27</a></div></div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_aae60c8c746510dfd7b8c467359b8bc64"><div class="ttname"><a href="routed__geglu__bf16__checked_8c.html#aae60c8c746510dfd7b8c467359b8bc64">project</a></div><div class="ttdeci">static int project(const uint16_t *input, const uint16_t *weight, uint16_t *out, size_t rows, size_t in_width, size_t out_width, projection_workspace work)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00031">routed_geglu_bf16_checked.c:31</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00030">overlap()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00027">project()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00205">project_ordered_tiles()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00023">region_valid()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00030">overlap()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00205">project_ordered_tiles()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00023">region_valid()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00479">ck_linear_rows_bf16_checked()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00491">ck_linear_rows_bias_bf16_checked()</a>.</p>
 

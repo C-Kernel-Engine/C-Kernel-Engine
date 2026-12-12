@@ -1,5 +1,7 @@
 var NAVTREEINDEX27 =
 {
+"structCacheTopology.html#a312d10896e318962d7a948eb04aaddd0":[1,0,13,1],
+"structCacheTopology.html#a7d8f011d2962b633861d25e320df4d7b":[1,0,13,2],
 "structCacheTopology.html#aad6fb272149cb50628325bed91adfa37":[1,0,13,0],
 "structGEMMParams.html":[1,0,100],
 "structGEMMParams.html#a2956e1497d1e97174d5d17e872707769":[1,0,100,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX27 =
 "structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54":[1,0,17,2],
 "structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013":[1,0,17,4],
 "structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513":[1,0,17,0],
-"structck__block__iq3__xxs.html":[1,0,18],
-"structck__block__iq3__xxs.html#a6464d1cd317719299ea7b198d5b70f6a":[1,0,18,0],
-"structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307":[1,0,18,2]
+"structck__block__iq3__xxs.html":[1,0,18]
 };

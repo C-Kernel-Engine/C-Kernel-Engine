@@ -1,5 +1,7 @@
 var NAVTREEINDEX26 =
 {
+"structCKPlanBinding.html":[1,0,79],
+"structCKPlanBinding.html#a86cd6b157f1489dc20f7558c5a69c94f":[1,0,79,1],
 "structCKPlanBinding.html#adf2dd85574e578a94cd1fc656d077505":[1,0,79,0],
 "structCKPlanStep.html":[1,0,80],
 "structCKPlanStep.html#a07deae3fde9109078baca99987e58ad1":[1,0,80,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX26 =
 "structCacheInfo.html#a9ad45f782f3a898bbd3848b8a5f52d83":[1,0,12,5],
 "structCacheInfo.html#aefdbeadd9d601084c823c530a35e4e5c":[1,0,12,2],
 "structCacheInfo.html#af0d7fd2b3b6d58a409f2e91419970a87":[1,0,12,3],
-"structCacheTopology.html":[1,0,13],
-"structCacheTopology.html#a312d10896e318962d7a948eb04aaddd0":[1,0,13,1],
-"structCacheTopology.html#a7d8f011d2962b633861d25e320df4d7b":[1,0,13,2]
+"structCacheTopology.html":[1,0,13]
 };

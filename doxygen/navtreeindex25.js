@@ -1,5 +1,7 @@
 var NAVTREEINDEX25 =
 {
+"structCKLayerGradOffsets.html#a298c68b6ec8832481837dd00c3a6fbdf":[1,0,64,44],
+"structCKLayerGradOffsets.html#a2d059e5b3e882d461ee74d459b54aeae":[1,0,64,2],
 "structCKLayerGradOffsets.html#a338e5dc53f5ef93dfa563d999e27826a":[1,0,64,21],
 "structCKLayerGradOffsets.html#a3c31cc6b97f3bc6b80d0d143a1394257":[1,0,64,47],
 "structCKLayerGradOffsets.html#a40ee9ccba2e0a9b235f9350742fa7c96":[1,0,64,30],
@@ -247,7 +249,5 @@ var NAVTREEINDEX25 =
 "structCKModelRuntimeDescriptorV8.html#ac5af8940d8ac291ed5d286f0de175d00":[1,0,78,4],
 "structCKModelRuntimeDescriptorV8.html#af0560f7439030c528a9b3364bef4b79e":[1,0,78,7],
 "structCKModelRuntimeDescriptorV8.html#af425dd44d5d3c8b98f14d709e846c175":[1,0,78,0],
-"structCKModelRuntimeDescriptorV8.html#af6a006961191329f5cc41410bf97a13e":[1,0,78,11],
-"structCKPlanBinding.html":[1,0,79],
-"structCKPlanBinding.html#a86cd6b157f1489dc20f7558c5a69c94f":[1,0,79,1]
+"structCKModelRuntimeDescriptorV8.html#af6a006961191329f5cc41410bf97a13e":[1,0,78,11]
 };
