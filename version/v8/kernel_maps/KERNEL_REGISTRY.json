@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 745,
+      "total": 746,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -19,6 +19,7 @@
         "affine_pointwise_u8_i8_u8_checked": 1,
         "affine_qdq_u8_checked": 1,
         "affine_quantize_f32_u8_checked": 1,
+        "affine_residual_bf16_f32_checked": 1,
         "affine_spatial_u8_i8_u8_checked": 1,
         "alignment_attention_dtw": 1,
         "argmax_last_row_checked": 1,
@@ -2972,6 +2973,304 @@
       },
       "name": "affine_quantize_f32_u8",
       "_source_file": "affine_quantize_f32_u8.json"
+    },
+    {
+      "id": "affine_residual_bf16_f32_checked",
+      "op": "affine_residual_bf16_f32_checked",
+      "operation_interface": "residual.affine_bf16_branch.fp32_stream.checked.v1",
+      "variant": "bf16_branch_bias_then_scale",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "branch",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "consumption": "required",
+          "storage_class": "activation"
+        },
+        {
+          "name": "residual",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "consumption": "required",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "name": "branch_bias",
+          "dtype": "bf16",
+          "shape": [
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "consumption": "required",
+          "storage_class": "weight"
+        },
+        {
+          "name": "branch_scale",
+          "dtype": "bf16",
+          "shape": [
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "consumption": "required",
+          "storage_class": "weight"
+        },
+        {
+          "name": "residual_bias",
+          "dtype": "bf16",
+          "shape": [
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "consumption": "required",
+          "storage_class": "weight"
+        },
+        {
+          "name": "residual_scale",
+          "dtype": "bf16",
+          "shape": [
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "consumption": "required",
+          "storage_class": "weight"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "consumption": "required",
+          "storage_class": "activation"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "stage",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "consumption": "required",
+          "size_bytes": "4*T*W",
+          "size_resolution": "required",
+          "alignment": 64,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "T",
+        "W"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_affine_residual_bf16_f32_checked",
+        "c_declaration": "int ck_affine_residual_bf16_f32_checked(const uint16_t *branch, const float *residual, const uint16_t *branch_bias, const uint16_t *branch_scale, const uint16_t *residual_bias, const uint16_t *residual_scale, float *output, float *stage, size_t rows, size_t width, size_t elements);",
+        "sources": [
+          "src/kernels/affine_residual_bf16_f32_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "branch",
+            "source": "activation:branch",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:branch"
+            ]
+          },
+          {
+            "name": "residual",
+            "source": "activation:residual",
+            "cast": "const float*",
+            "ports": [
+              "input:residual"
+            ]
+          },
+          {
+            "name": "branch_bias",
+            "source": "weight:branch_bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:branch_bias"
+            ]
+          },
+          {
+            "name": "branch_scale",
+            "source": "weight:branch_scale",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:branch_scale"
+            ]
+          },
+          {
+            "name": "residual_bias",
+            "source": "weight:residual_bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:residual_bias"
+            ]
+          },
+          {
+            "name": "residual_scale",
+            "source": "weight:residual_scale",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:residual_scale"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "stage",
+            "source": "scratch:stage",
+            "cast": "float*"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "rows",
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "branch",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "residual",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "branch_bias",
+            "elements": "width",
+            "rows": 1,
+            "width": "width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "branch_scale",
+            "elements": "width",
+            "rows": 1,
+            "width": "width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "residual_bias",
+            "elements": "width",
+            "rows": 1,
+            "width": "width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "residual_scale",
+            "elements": "width",
+            "rows": 1,
+            "width": "width",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "stage",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_zaya_decoder_layer.py"
+        ]
+      },
+      "name": "affine_residual_bf16_f32_checked",
+      "_source_file": "affine_residual_bf16_f32_checked.json"
     },
     {
       "id": "affine_spatial_u8_i8_u8",
