@@ -61,6 +61,23 @@ def check_conv(root, torch, x, weight, bias, groups, expected, *, packed=True, e
     return True
 
 
+def test_grouped_conv_weight_layout():
+    weight = np.arange(32 * 8 * 3, dtype=np.uint16).reshape(32, 8, 3)
+    packed = pack_grouped_conv_weight(weight, groups=2, input_block=4)
+    expected = [
+        weight[output, channel, tap]
+        for tile in (0, 16)
+        for block in (0, 4)
+        for tap in range(3)
+        for pair in (0, 2)
+        for output in range(tile, tile + 16)
+        for channel in range(block + pair, block + pair + 2)
+    ]
+    assert packed.shape == weight.shape
+    assert packed.flags.c_contiguous
+    np.testing.assert_array_equal(packed.ravel(), expected)
+
+
 def test_generated_packed_grouped_conv(tmp_path):
     torch = pytest.importorskip("torch")
     channels, groups, rows = 32, 2, 3
