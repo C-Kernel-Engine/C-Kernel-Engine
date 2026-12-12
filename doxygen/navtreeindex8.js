@@ -1,5 +1,8 @@
 var NAVTREEINDEX8 =
 {
+"ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65ae58431c6a0ad3a7c32f7a4e746545688":[2,0,0,42,2,12],
+"ckernel__dtype_8h.html#aa20c6f5e693f137425226d2f7085546e":[2,0,0,42,6],
+"ckernel__dtype_8h.html#ad28ce24863b3fe3ef1d1dfbdac821971":[2,0,0,42,5],
 "ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f":[2,0,0,42,7],
 "ckernel__dtype_8h_source.html":[2,0,0,42],
 "ckernel__embedding__checked_8h.html":[2,0,0,43],
@@ -246,8 +249,5 @@ var NAVTREEINDEX8 =
 "ckernel__engine_8h.html#a54f686a9f664492b542e6d7d3181120f":[2,0,0,44,448],
 "ckernel__engine_8h.html#a5523ca801a466c0e8d59f18bf388ba87":[2,0,0,44,39],
 "ckernel__engine_8h.html#a55c1386f68c5ad4abfa7327f586c0c82":[2,0,0,44,83],
-"ckernel__engine_8h.html#a55d24741c224580192c6104c2eb4525a":[2,0,0,44,573],
-"ckernel__engine_8h.html#a55d297a433dfc0178b9df84151a1c6b0":[2,0,0,44,59],
-"ckernel__engine_8h.html#a55ef0ed9f1f51ca4910e3f7457054044":[2,0,0,44,539],
-"ckernel__engine_8h.html#a563c2267c9345e1c1fca0ccb26cce133":[2,0,0,44,612]
+"ckernel__engine_8h.html#a55d24741c224580192c6104c2eb4525a":[2,0,0,44,573]
 };
