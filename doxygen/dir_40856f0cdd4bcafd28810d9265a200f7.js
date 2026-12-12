@@ -54,6 +54,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "concat_features_bf16_checked.c", "concat__features__bf16__checked_8c.html", "concat__features__bf16__checked_8c" ],
     [ "concat_i32_checked.c", "concat__i32__checked_8c.html", "concat__i32__checked_8c" ],
     [ "conv1d_token_major_bf16_checked.c", "conv1d__token__major__bf16__checked_8c.html", "conv1d__token__major__bf16__checked_8c" ],
+    [ "conv1d_token_major_bf16_packed_checked.c", "conv1d__token__major__bf16__packed__checked_8c.html", "conv1d__token__major__bf16__packed__checked_8c" ],
     [ "copy_i32_span_checked.c", "copy__i32__span__checked_8c.html", "copy__i32__span__checked_8c" ],
     [ "decision_scoring_backward.c", "decision__scoring__backward_8c.html", "decision__scoring__backward_8c" ],
     [ "decision_tensor_ops.c", "decision__tensor__ops_8c.html", "decision__tensor__ops_8c" ],
