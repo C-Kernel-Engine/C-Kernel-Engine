@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 744,
+      "total": 745,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -344,6 +344,7 @@
         "softcap_logits_checked": 1,
         "softcapped_swiglu_rows_checked": 1,
         "softmax": 1,
+        "softmax_top1_router_bf16_checked": 1,
         "spatial_im2rows_bf16_checked": 1,
         "spatial_merge": 3,
         "spatial_window_layout_bf16_checked": 1,
@@ -155683,6 +155684,193 @@
       "notes": "Softmax cross-entropy forward + dlogits kernel for v7 training (index-target mean reduction aligned to PyTorch ignore_index semantics).",
       "name": "softmax_cross_entropy_loss",
       "_source_file": "softmax_cross_entropy_loss.json"
+    },
+    {
+      "id": "softmax_top1_router_bf16_checked",
+      "op": "softmax_top1_router_bf16_checked",
+      "operation_interface": "moe.router.bf16_softmax_bias_top1.checked.v1",
+      "variant": "unbiased_probability_optional_reserved_class",
+      "quant": {
+        "weight": "fp32",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "expert",
+          "dtype": "i32",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "route",
+          "dtype": "fp32",
+          "shape": [
+            "T"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "T",
+        "C"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_softmax_top1_router_bf16_checked",
+        "c_declaration": "int ck_softmax_top1_router_bf16_checked(const uint16_t *logits, const float *bias, int32_t *expert, float *route, size_t rows, size_t classes, size_t logits_elements, size_t skip_last);",
+        "sources": [
+          "src/kernels/softmax_top1_router_bf16_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "source": "activation:logits",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "expert",
+            "source": "output:expert",
+            "cast": "int32_t*",
+            "ports": [
+              "output:expert"
+            ]
+          },
+          {
+            "name": "route",
+            "source": "output:route",
+            "cast": "float*",
+            "ports": [
+              "output:route"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "classes",
+            "source": "runtime:classes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "logits_elements",
+            "source": "runtime:logits_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "skip_last",
+            "source": "runtime:skip_last",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "rows",
+          "C": "classes"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "logits",
+            "elements": "logits_elements",
+            "rows": 1,
+            "width": "logits_elements",
+            "element_bytes": 2,
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "bias",
+            "elements": "classes",
+            "rows": 1,
+            "width": "classes",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "expert",
+            "elements": "rows",
+            "rows": 1,
+            "width": "rows",
+            "element_bytes": 4,
+            "storage_dtype": "i32"
+          },
+          {
+            "pointer": "route",
+            "elements": "rows",
+            "rows": 1,
+            "width": "rows",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_zaya_router.py"
+        ]
+      },
+      "name": "softmax_top1_router_bf16_checked",
+      "_source_file": "softmax_top1_router_bf16_checked.json"
     },
     {
       "id": "spatial_average_pool_contiguous",
