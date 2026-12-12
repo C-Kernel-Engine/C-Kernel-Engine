@@ -54,6 +54,8 @@ Canonical text bring-up examples:
 - `python3 version/v8/scripts/ck_run_v8.py run hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf --force-convert --force-compile --context-len 1034`
 - `version/v8/scripts/cks-v8-run run hf://mradermacher/Nanbeige4.1-3B-GGUF/Nanbeige4.1-3B.Q4_K_M.gguf --context-len 1024 --force-compile --force-convert --chat-template auto --generate-visualizer`
 
+The Nanbeige smoke report records stop and rendered-text integrity separately from answer heuristics. A token-limited thinking turn is `BUDGET_LIMITED`. Greeting keywords, brevity and repetition are model-quality diagnostics. Runtime, contract and output-integrity checks gate the family. This smoke test reports numerical parity as `NOT_TESTED`; parity needs matched reference inputs and intermediate tensors or logits.
+
 Notes:
 - `Gemma 3`: use `--chat-template auto` for the instruction/chat path. `--chat-template none` is raw continuation mode now and requires `--allow-raw-prompt` if you intentionally want it.
 - `NaanBeige`: if the first reply echoes `<|im_start|>assistant` or starts with `<think>`, keep `--chat-template auto`, do not force `none`, and treat it as a prompt-wrapper/chat-contract symptom rather than a stable expected reply shape.
