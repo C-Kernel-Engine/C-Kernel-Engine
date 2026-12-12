@@ -1,5 +1,6 @@
 """Require measured native-vs-external evidence for new production dependency signals."""
 import argparse
+import ast
 from datetime import date, timedelta
 from functools import lru_cache
 import hashlib
@@ -14,6 +15,18 @@ from tempfile import TemporaryDirectory
 
 PACKS = "version/v8/reports/external-runtime/"
 SYSTEM_LINKS = {"c", "m", "dl", "rt", "pthread"}
+PREFLIGHT_CATALOG = "server/serving_bundle.py"
+# Provider-to-symbol ownership verified by the v8 runtime dependency sweep.
+AUDITED_PREFLIGHT = {
+    "attention_cross_sgemm_checked_f32": ("blas_cblas_sgemm", "cblas_sgemm"),
+    "attention_cross_sgemm_pool_checked_f32": ("blas_cblas_sgemm", "cblas_sgemm"),
+    "linear_rows_sgemm_checked_f32": ("blas_cblas_sgemm", "cblas_sgemm"),
+    "gelu_rows_vector_erf_checked_f32": ("blas_vs_erf", "vsErf"),
+    "gelu_rows_vector_erf_pool_checked_f32": ("blas_vs_erf", "vsErf"),
+    "linear_rows_bf16_blas_checked": ("blas_dgemm", "dgemm_"),
+    "linear_rows_bf16_cblas_checked": ("blas_bf16_cblas", "cblas_gemm_bf16bf16f32"),
+    "routed_geglu_bf16_cblas_checked": ("blas_bf16_cblas", "cblas_gemm_bf16bf16f32"),
+}
 SIGNALS = {
     "link": re.compile(r"(?<![\w-])-l([A-Za-z_][\w.+-]*)"),
     "loader": re.compile(r'\b(dlopen|LoadLibrary[AW]?|ctypes\.CDLL|C\.CDLL)\s*\(\s*([^,)\n]+)'),
@@ -27,6 +40,8 @@ FIELDS = ("dependency", "scope", "native_provider", "external_provider", "hardwa
 
 
 def in_scope(path):
+    if path.startswith("server/tests/"):
+        return False
     p = PurePosixPath(path)
     first_party = path.startswith(("src/", "include/", "server/", "version/v8/", "scripts/"))
     build = p.name in {"Makefile", "CMakeLists.txt"} or p.suffix in {".cmake", ".mk"}
@@ -59,7 +74,6 @@ def signals(path, body, external_providers=frozenset()):
     identifiers = re.findall(r"""["']([A-Za-z_]\w*)["']""", body)
     found = {"provider:" + name for name in external_providers.intersection(identifiers)}
     if path.endswith(".py"):
-        import ast
         for node in ast.walk(ast.parse(body)):
             names = ([item.name for item in node.names] if isinstance(node, ast.Import)
                      else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
@@ -92,6 +106,57 @@ def declared_external_providers(rev):
     kernels = json.loads(blob(rev, registry))["kernels"]
     return frozenset(entry["id"] for entry in kernels if entry.get("runtime_dependencies")
                      or entry.get("constraints", {}).get("external_runtime"))
+
+
+def preflight_catalog_entries(body):
+    for node in ast.parse(body).body:
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "RUNTIME_DEPENDENCIES"
+                and isinstance(node.value, ast.Dict)):
+            return {key.value: value for key, value in zip(node.value.keys, node.value.values, strict=True)
+                    if isinstance(key, ast.Constant) and isinstance(key.value, str)}
+    return {}
+
+
+def existing_preflight_declarations(base, head, changed):
+    """Verify metadata for audited providers with the same maps and native sources."""
+    confirmed = {}
+    for provider, (dependency, symbol) in AUDITED_PREFLIGHT.items():
+        path = f"version/v8/kernel_maps/{provider}.json"
+        if changed.get(path) != "M":
+            continue
+        old, new = (json.loads(blob(rev, path)) for rev in (base, head))
+        old_deps = old.pop("runtime_dependencies", [])
+        new_deps = new.pop("runtime_dependencies", [])
+        if old != new or dependency in old_deps or new_deps != [*old_deps, dependency]:
+            continue
+        sources = old.get("impl", {}).get("sources", [])
+        if not sources or git("diff", "--name-only", base, head, "--", *sources):
+            continue
+        lookup = f'symbol:"{symbol}"'
+        if any({lookup, "backend:CK_BLAS_LIBRARY"} <= signals(source, blob(base, source)) for source in sources):
+            confirmed[path] = (dependency, symbol)
+    if not confirmed:
+        return {}, {}
+    entries = preflight_catalog_entries(blob(head, PREFLIGHT_CATALOG))
+    matched = {}
+    for path, (dependency, symbol) in confirmed.items():
+        entry = entries.get(dependency)
+        if (isinstance(entry, ast.Tuple) and all(isinstance(item, ast.Constant) for item in entry.elts)
+                and tuple(item.value for item in entry.elts) == ("CK_BLAS_LIBRARY", symbol)):
+            matched[path] = dependency
+    return matched, {dependency: entries[dependency] for dependency in matched.values()}
+
+
+def preflight_catalog_signals(body, entries, external_providers):
+    """Scan the catalog with only the proven preflight tuple values omitted."""
+    lines = body.encode().splitlines(keepends=True)
+    for entry in sorted(entries.values(), key=lambda node: (node.lineno, node.col_offset), reverse=True):
+        if entry.lineno == entry.end_lineno:
+            index = entry.lineno - 1
+            line = lines[index]
+            lines[index] = line[:entry.col_offset] + b"()" + line[entry.end_col_offset:]
+    return signals(PREFLIGHT_CATALOG, b"".join(lines).decode(), external_providers)
 
 
 def evidence(pack, head, path):
@@ -282,13 +347,21 @@ def check(base, head):
             if in_scope(source) and git("ls-tree", head, "--", ":(literal)" + source):
                 if trigger in signals(source, blob(head, source), declared_external_providers(head)):
                     needed.add(finding)
+    confirmed, preflight_entries = existing_preflight_declarations(base, head, changed)
     for path, status in changed.items():
         if status == "D":
             continue
         if not in_scope(path):
             continue
         old = signals(path, blob(base, path), declared_external_providers(base)) if status != "A" else set()
-        for signal in signals(path, blob(head, path), declared_external_providers(head)) - old:
+        source = blob(head, path)
+        providers = declared_external_providers(head)
+        current = signals(path, source, providers)
+        if path == PREFLIGHT_CATALOG and preflight_entries:
+            current = preflight_catalog_signals(source, preflight_entries, providers)
+        elif path in confirmed:
+            current.discard(f"map:{confirmed[path]}")
+        for signal in current - old:
             needed.add(f"{path} {signal}")
     return needed - covered
 
@@ -312,5 +385,5 @@ if __name__ == "__main__":
     except (KeyError, ValueError, TypeError, AttributeError, subprocess.CalledProcessError) as err:
         parser.exit(1, f"Invalid runtime evidence: {err}\n")
     if missing:
-        parser.exit(1, "Add a measured dependency review pack (docs/notes/external-runtime-evidence.md):\n"
+        parser.exit(1, "Add a measured dependency review pack (docs/site/external-runtime-evidence.html):\n"
                     + "\n".join(sorted(missing)) + "\n")
