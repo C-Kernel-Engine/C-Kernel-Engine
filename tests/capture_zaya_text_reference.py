@@ -19,12 +19,21 @@ def main():
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument("--prompt", default=PROMPT)
+    parser.add_argument("--chat", action="store_true", help="Render the prompt as a user chat turn")
+    parser.add_argument("--trace-layers", action="store_true", help="Record every decoder layer output and router state")
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")
     torch.set_num_threads(args.threads)
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
-    prompt_ids = tokenizer(PROMPT, add_special_tokens=True, return_tensors="pt").input_ids
+    if args.chat:
+        prompt_ids = tokenizer.apply_chat_template(
+            [{"role": "user", "content": args.prompt}], add_generation_prompt=True, tokenize=True,
+            return_dict=True, return_tensors="pt",
+        ).input_ids
+    else:
+        prompt_ids = tokenizer(args.prompt, add_special_tokens=True, return_tensors="pt").input_ids
     model = AutoModelForCausalLM.from_pretrained(
         args.model, local_files_only=True, dtype=torch.bfloat16, attn_implementation="eager",
     ).eval()
@@ -39,6 +48,19 @@ def main():
         first_hidden.append(hidden.detach().to(torch.bfloat16).cpu().contiguous().view(torch.uint16).numpy().copy())
 
     hook = model.model.layers[0].register_forward_pre_hook(capture_layer_input, with_kwargs=True)
+    taps = {}
+    trace_hooks = []
+
+    def layer_hook(index):
+        def capture(_module, _args, output):
+            name = f"layer_{index}"
+            for part, value in zip(("output", "router_state"), output, strict=True):
+                taps.setdefault(f"{name}_{part}", []).append(value.detach().float().numpy().copy())
+        return capture
+
+    if args.trace_layers:
+        trace_hooks = [layer.register_forward_hook(layer_hook(index))
+                       for index, layer in enumerate(model.model.layers)]
     tokens, logits, seconds = [], [], []
     cache = None
     with torch.inference_mode():
@@ -56,11 +78,14 @@ def main():
             tokens.append(token)
             current = torch.tensor([[token]], dtype=prompt_ids.dtype)
     hook.remove()
+    for trace_hook in trace_hooks:
+        trace_hook.remove()
+    traced = {f"{name}_step_{index}": value for name, steps in taps.items() for index, value in enumerate(steps)}
     np.savez(args.output / "reference.npz", prompt_ids=prompt_ids.numpy(),
              expected_ids=np.asarray(tokens, dtype=np.int32), logits=np.stack(logits),
-             layer0_prefill_bf16=first_hidden[0], layer0_continuation_bf16=np.concatenate(first_hidden[1:], axis=1))
+             layer0_prefill_bf16=first_hidden[0], layer0_continuation_bf16=np.concatenate(first_hidden[1:], axis=1), **traced)
     report = {
-        "prompt": PROMPT, "prompt_ids": prompt_ids[0].tolist(), "generated_ids": tokens,
+        "prompt": args.prompt, "chat_template": args.chat, "prompt_ids": prompt_ids[0].tolist(), "generated_ids": tokens,
         "generated_text": tokenizer.decode(tokens), "torch": torch.__version__,
         "transformers": transformers.__version__, "attention_implementation": "eager",
         "threads": args.threads, "seconds": seconds,
