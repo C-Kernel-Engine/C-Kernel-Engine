@@ -2,7 +2,7 @@
 # run_all_tests.sh - Comprehensive test suite for C-Kernel-Engine
 # Usage: ./scripts/run_all_tests.sh [quick|full|stress]
 
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
@@ -38,21 +38,15 @@ mkdir -p build/test_configs
 run_test() {
     local name="$1"
     local cmd="$2"
-    local expected_max_diff="${3:-1e-3}"
 
     echo -e "${YELLOW}[TEST]${NC} $name"
 
     if eval "$cmd" 2>&1 | tee build/test_output.log; then
-        # Check if max weight diff is acceptable
-        max_diff=$(grep "Max weight diff" build/test_output.log | awk '{print $4}' || echo "0")
-        if [ -n "$max_diff" ]; then
-            echo -e "       Max diff: $max_diff (threshold: $expected_max_diff)"
-        fi
         echo -e "${GREEN}[PASS]${NC} $name"
-        ((PASSED++))
+        ((++PASSED))
     else
         echo -e "${RED}[FAIL]${NC} $name"
-        ((FAILED++))
+        ((++FAILED))
     fi
     echo ""
 }
@@ -61,7 +55,7 @@ skip_test() {
     local name="$1"
     local reason="$2"
     echo -e "${YELLOW}[SKIP]${NC} $name - $reason"
-    ((SKIPPED++))
+    ((++SKIPPED))
     echo ""
 }
 

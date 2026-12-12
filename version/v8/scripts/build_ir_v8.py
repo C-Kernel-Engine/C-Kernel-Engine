@@ -5601,6 +5601,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "linear_rows_checked_no_bias": "linear_rows_checked_no_bias",
     "token_head_layout_checked": "token_head_layout_checked",
     "add_rows_checked": "add_rows_checked",
+    "threshold_rows_checked": "threshold_rows_checked",
+    "round_rows_fp16_checked": "round_rows_fp16_checked",
     "multiply_add_rows_checked": "multiply_add_rows_checked",
     "indexed_sum_rows_checked": "indexed_sum_rows_checked",
     "silu_mul_rows_checked": "silu_mul_rows_checked",
