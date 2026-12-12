@@ -1,0 +1,123 @@
+<!-- TITLE: V8 runtime dependency sweep -->
+<!-- NAV: contributing -->
+<div class="container">
+<h1>V8 runtime dependency sweep</h1>
+<p>Baseline <code>3dcb070df</code> on the Core i7 P3. This is a source and retained-artifact inventory. No external performance exception was granted by this sweep.</p>
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>733 provider maps</td>
+<td>28 explicitly name runtime dependencies or an external runtime constraint. Six additional map or function names indicate BLAS without either declaration. Two additional GELU operation interfaces declare the external LP64 ABI without naming its runtime.</td>
+</tr>
+<tr>
+<td>40 catalog circuit JSON files</td>
+<td>Five name flagged provider IDs directly. Resolution through contracts or Python circuit builders can add others.</td>
+</tr>
+<tr>
+<td>Model harnesses</td>
+<td>33 v8 <code>run_*.py</code> files directly import a package from the scanner's numerical and tokenizer list. Imports may be startup-only, optional or reference-only.</td>
+</tr>
+<tr>
+<td>Retained P3 ELF artifacts</td>
+<td>Inspected 97 co-located shared-library paths with <code>readelf -Wd</code>. 45 directly list GNU OpenMP, two list Intel OpenMP, and four Nanbeige build artifacts directly list Intel math/compiler runtimes including <code>libsvml.so</code>. Counts are per path and may include duplicate bytes.</td>
+</tr>
+<tr>
+<td>Retained P3 plans</td>
+<td>48 prefill/decode plans in 24 bundle directories. Two Joey plans selected flagged providers when mapped against this revision. None of the 24 passed the existing registry identity check at this checkout. Rebuild with matching registry lineage before making deployment claims.</td>
+</tr>
+</tbody>
+</table>
+<h2>Priorities</h2>
+<ol>
+<li><strong>Sigma-3B:</strong> The text harness selects a BLAS-backed projection and prepares the checkpoint using PyTorch. Compare native CPU and LP64 BLAS projections with the same pinned input, scheduler, seed and thread affinity. The harness accepts <code>--projection-backend native</code> for this comparison. BLAS remains the default. Native projection selection alone does not remove the Python startup packages.</li>
+<li><strong>Cohere Transcribe:</strong> The documented BF16 path uses oneDNN and SLEEF. Measure encoder, prefill and cached decoder time separately on supported hardware. A successful Ryzen measurement cannot establish a P3 capability.</li>
+<li><strong>Joey/Qwen3.5:</strong> The retained Joey calls point to SLEEF activation providers and MKL recurrent math. Profile projections and recurrent state updates separately. Audit the pinned-checkpoint path, including its math libraries; portable fixture parity is separate evidence.</li>
+<li><strong>Other catalog references:</strong> Instella-MoE, Muse Glimmer Text, Qwen3-VL vision and Qwen4 experimental point directly to flagged providers. Re-resolve the intended dtype/phase/CPU before treating those references as runtime requirements.</li>
+</ol>
+<h3>Providers with a BLAS name signal and no explicit dependency declaration</h3>
+<ul>
+<li><code>attention_cross_sgemm_checked_f32</code></li>
+<li><code>attention_cross_sgemm_pool_checked_f32</code></li>
+<li><code>linear_rows_bf16_blas_checked</code></li>
+<li><code>linear_rows_bf16_cblas_checked</code></li>
+<li><code>linear_rows_sgemm_checked_f32</code></li>
+<li><code>routed_geglu_bf16_cblas_checked</code></li>
+</ul>
+<p>Tracing the C implementations identified the symbols a serving preflight needs to verify.</p>
+<table>
+<thead>
+<tr>
+<th>Selected operation</th>
+<th>Symbol required</th>
+<th>Lookup in the C kernel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP32 cross-attention (serial and pool) and FP32 linear rows</td>
+<td><code>cblas_sgemm</code></td>
+<td>Requires an explicit <code>CK_BLAS_LIBRARY</code> path.</td>
+</tr>
+<tr>
+<td>BF16 linear rows using BLAS</td>
+<td><code>dgemm_</code></td>
+<td>Uses the explicit library if configured, otherwise the process symbol table.</td>
+</tr>
+<tr>
+<td>BF16 linear rows and routed GEGLU using CBLAS</td>
+<td><code>cblas_gemm_bf16bf16f32</code></td>
+<td>Routed GEGLU calls the shared linear provider. That provider uses the explicit library if configured, otherwise the process symbol table.</td>
+</tr>
+<tr>
+<td>Vector-erf GELU (serial and pool)</td>
+<td><code>vsErf</code></td>
+<td>Requires an explicit <code>CK_BLAS_LIBRARY</code> path. These two additional maps share the SGEMM source file and are detected by their operation interface.</td>
+</tr>
+</tbody>
+</table>
+<p>This establishes <strong>eight existing providers</strong> for follow-up. Missing symbols can reach the kernel's error return after session initialization. A deployment test for these providers should exercise unset, missing-symbol and working-library cases with the same lookup rules as the C implementation. The companion serving-preflight change adds these eight declarations to the selected provider maps. The two declaration mechanisms have different consumers. In particular, the serving resolver reads <code>runtime_dependencies</code>; an <code>external_runtime</code> constraint alone is not a deployment preflight.</p>
+<p>Run <code>version/v8/scripts/cks-v8-run audit-dependencies --bundles PATH</code> to produce the complete per-provider, per-circuit, per-harness and per-plan JSON. Supply multiple bundle directories if required. The ELF inventory includes direct dynamic dependencies irrespective of vendor and hashes each inspected binary. Use <code>--elf PATH</code> to inspect additional standalone executables or libraries. For release validation, follow with clean-host startup and request replay plus actual dynamic-library load inspection. A zero count of detected signals does not certify runtime independence.</p>
+<h2>Scope of other model claims</h2>
+<p>The following entries summarize retained run instructions from the model audit. They identify workloads for verification. The P3 artifact sweep did not rerun these checkpoints.</p>
+<table>
+<thead>
+<tr>
+<th>Model and lane</th>
+<th>Phase and dependency to verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fish Audio Drama 3 BF16</td>
+<td>Verify the tower prefill and generated codebook frames with both projections. The text backbone has its own oneDNN/MKL/SLEEF requirements. Certify codec output separately before claiming text-to-WAV independence.</td>
+</tr>
+<tr>
+<td>DaisyRose, Arete, DR-Tulu2 BF16</td>
+<td>Reproduce the pinned exact text-serving path with its oneDNN/MKL/SLEEF versions. Inspect Qwen3.6, Qwen3.8 and Qwen3-VL BF16 providers per phase, including the Qwen3-VL vision encoder.</td>
+</tr>
+<tr>
+<td>Archived Qwen4 Q4_K_M</td>
+<td>Inspect selected sparse-attention and cache calls for BF16 MKL GEMM and SLEEF despite packed weights. Audit the head separately.</td>
+</tr>
+<tr>
+<td>MedGemma image/text BF16</td>
+<td>Audit MKL/SLEEF in the measured multimodal path. Each quantized alternative needs its own generated-call manifest.</td>
+</tr>
+<tr>
+<td>Clef, Karpo and Strands full decision backbones</td>
+<td>Audit external math from deployed binaries, including symbols supplied by libtorch. Decision-head-only replay has narrower coverage.</td>
+</tr>
+<tr>
+<td>Bison, Groundhog, TabPFN, Phonon and packed Qwen</td>
+<td>Use the existing portable and accelerated lanes as controls. Record selected backend, checkpoint, phase, dtype and loaded process libraries for each comparison.</td>
+</tr>
+</tbody>
+</table>
+<p>Source recipes include <a href="serving.html">BF16 serving</a>, <a href="model-bringup-guide.html">the model bring-up guide</a>, <a href="v8-runbook.html">the v8 runbook</a>, <a href="v8-clef-decision-head.html">Clef</a>, <a href="v8-karpo-decision-head.html">Karpo</a> and <a href="v8-strands-adapted-decision.html">Strands</a>.</p>
+</div>
