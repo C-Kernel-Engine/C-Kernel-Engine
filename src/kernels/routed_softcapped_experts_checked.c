@@ -114,12 +114,17 @@ static int region(const void *p, size_t bytes)
     return p && bytes && (uintptr_t)p <= UINTPTR_MAX - bytes;
 }
 
-int routed_relu2_experts_checked_iq4_nl(
-    const float *hidden, const int32_t *ids, const float *route_weights,
-    const void *up, const void *down, float *output, float *work,
-    size_t rows, size_t width, size_t inner, size_t experts, size_t top_k,
-    size_t hidden_elements, size_t id_elements, size_t route_elements,
-    size_t up_bytes, size_t down_bytes, size_t output_elements, size_t work_elements)
+#define RELU2_IQ4_ARGS \
+    const float *hidden, const int32_t *ids, const float *route_weights, \
+    const void *up, const void *down, float *output, float *work, \
+    size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, \
+    size_t hidden_elements, size_t id_elements, size_t route_elements, \
+    size_t up_bytes, size_t down_bytes, size_t output_elements, size_t work_elements
+
+static void iq4_nl_expert_matvec(float *out, const void *weight, const void *input,
+                                int rows, int width);
+
+static int routed_relu2_iq4_nl(RELU2_IQ4_ARGS, int pack_activations)
 {
     if (!rows || rows > CHECKED_ROUTED_EXPERT_MAX_ROWS || !width || width > 8192 ||
         !inner || inner > 8192 || width % QK8_0 || inner % QK8_0 ||
@@ -129,7 +134,11 @@ int routed_relu2_experts_checked_iq4_nl(
     const size_t up_row = width / QK8_0 * IQ4_NL_BLOCK_BYTES;
     const size_t down_row = inner / QK8_0 * IQ4_NL_BLOCK_BYTES;
     const size_t matrix = inner * up_row;
-    const size_t scratch = elements + inner;
+    const size_t packed_hidden_bytes = width / QK8_0 * sizeof(block_q8_0);
+    const size_t packed_inner_bytes = inner / QK8_0 * sizeof(block_q8_0);
+    const size_t packed_bytes = packed_hidden_bytes + packed_inner_bytes;
+    const size_t scratch = elements + inner +
+        (pack_activations ? (packed_bytes + sizeof(float) - 1) / sizeof(float) : 0);
     if (matrix > SIZE_MAX / experts || up_bytes != experts * matrix ||
         down_bytes != experts * matrix || hidden_elements < elements ||
         id_elements < routes || route_elements < routes || output_elements < elements ||
@@ -153,23 +162,34 @@ int routed_relu2_experts_checked_iq4_nl(
 
     /* Stage the reduction so bad packed scales cannot partially publish a row. */
     float *activation = work + elements;
+    unsigned char *packed_hidden = (unsigned char *)(activation + inner);
     memset(work, 0, out_bytes);
     for (size_t r = 0; r < rows; ++r) {
         const float *x = hidden + r * width;
         float *y = work + r * width;
+        if (pack_activations && ck_pack_q8_activation_rne(x, packed_hidden, width)) return -1;
         for (size_t k = 0; k < top_k; ++k) {
             const size_t route = r * top_k + k;
             const size_t offset = (size_t)ids[route] * matrix;
             const unsigned char *u = (const unsigned char *)up + offset;
             const unsigned char *d = (const unsigned char *)down + offset;
+            if (pack_activations)
+                iq4_nl_expert_matvec(activation, u, packed_hidden, (int)inner, (int)width);
             for (size_t h = 0; h < inner; ++h) {
-                const float v = expert_dot(x, u + h * up_row, width, EXPERT_IQ4_NL, NULL);
+                const float v = pack_activations ? activation[h] :
+                    expert_dot(x, u + h * up_row, width, EXPERT_IQ4_NL, NULL);
                 if (!isfinite(v)) return -1;
                 activation[h] = v > 0.0f ? v * v : 0.0f;
             }
             if (!ck_checked_finite_bulk(activation, inner)) return -1;
+            unsigned char *packed_inner = pack_activations ? packed_hidden + packed_hidden_bytes : NULL;
+            if (pack_activations && ck_pack_q8_activation_rne(activation, packed_inner, inner)) return -1;
             for (size_t h = 0; h < width; ++h) {
-                const float v = expert_dot(activation, d + h * down_row, inner, EXPERT_IQ4_NL, NULL);
+                float v;
+                if (pack_activations)
+                    iq4_nl_expert_matvec(&v, d + h * down_row, packed_inner, 1, (int)inner);
+                else
+                    v = expert_dot(activation, d + h * down_row, inner, EXPERT_IQ4_NL, NULL);
                 const volatile float term = route_weights[route] * v;
                 y[h] += term;
             }
@@ -179,6 +199,17 @@ int routed_relu2_experts_checked_iq4_nl(
     memcpy(output, work, out_bytes);
     return 0;
 }
+
+#define RELU2_IQ4_PROVIDER(name, pack) \
+    int name(RELU2_IQ4_ARGS) { \
+        return routed_relu2_iq4_nl(hidden, ids, route_weights, up, down, output, work, rows, width, \
+            inner, experts, top_k, hidden_elements, id_elements, route_elements, \
+            up_bytes, down_bytes, output_elements, work_elements, pack); \
+    }
+RELU2_IQ4_PROVIDER(routed_relu2_experts_checked_iq4_nl, 0)
+RELU2_IQ4_PROVIDER(routed_relu2_experts_checked_iq4_nl_q8_activation, 1)
+#undef RELU2_IQ4_PROVIDER
+#undef RELU2_IQ4_ARGS
 
 #define EXPERT_ARGS \
     const float *hidden, const int32_t *ids, const float *route_weights, \

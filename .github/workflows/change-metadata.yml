@@ -41,6 +41,15 @@ jobs:
       - name: Check v8 training capability ledger freshness
         run: python3 version/v8/scripts/build_training_capability_ledger_v8.py --check
 
+      - name: Check new external runtime performance evidence
+        env:
+          CK_PERF_ALLOWED_SIGNERS: ${{ vars.CK_PERF_ALLOWED_SIGNERS }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -m unittest tests.test_external_runtime_evidence
+          python3 scripts/check_external_runtime_evidence.py "$BASE_SHA" "$HEAD_SHA"
+
       - name: Reject new OpenMP dependencies
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
