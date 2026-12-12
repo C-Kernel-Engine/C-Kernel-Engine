@@ -3,17 +3,8 @@
 from collections.abc import Mapping
 from functools import partial
 
-import numpy as np
-
 from version.v8.scripts.bf16_grouped_conv_layout_v8 import pack_grouped_conv_weight
-from version.v8.scripts.reki_projection_layout_v8 import pack_weight
-
-
-def _pack_experts(bank):
-    packed = np.empty_like(bank, order="C")
-    for index, weight in enumerate(bank):
-        packed[index] = pack_weight(weight)
-    return packed
+from version.v8.scripts.reki_projection_layout_v8 import pack_expert_bank, pack_weight
 
 
 class PackedDecoderWeights(Mapping):
@@ -33,7 +24,7 @@ class PackedDecoderWeights(Mapping):
                 ))
             elif kernel == "routed_swiglu_packed_bf16_checked":
                 for port in ("gate_up", "down"):
-                    self._register(refs[port], _pack_experts)
+                    self._register(refs[port], pack_expert_bank)
 
     def _register(self, name, transform):
         if name in self.transforms:
