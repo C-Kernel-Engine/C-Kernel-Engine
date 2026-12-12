@@ -1,5 +1,7 @@
 var NAVTREEINDEX23 =
 {
+"rwkv7__decode_8c.html#ab811dc25cfae0abf4b8763a3db4adda7":[2,0,1,1,197,25],
+"rwkv7__decode_8c.html#ab965315ad8f64e7fc5c60b1743feac19":[2,0,1,1,197,9],
 "rwkv7__decode_8c.html#abdb5656fa05d86d7f6ae2979915822e7":[2,0,1,1,197,13],
 "rwkv7__decode_8c.html#ac0da4f499b4b19090833bfd5f1238d10":[2,0,1,1,197,15],
 "rwkv7__decode_8c.html#acca1409c5060a3c70d106243ae372b64":[2,0,1,1,197,8],
@@ -247,7 +249,5 @@ var NAVTREEINDEX23 =
 "structCKIRV2Binding.html#a0e50855a2852b3018c3b87ae5e53db19":[1,0,53,0],
 "structCKIRV2Binding.html#acbaa32705fa3caa147f63c8beecd6fe5":[1,0,53,1],
 "structCKIRV2Buffer.html":[1,0,54],
-"structCKIRV2Buffer.html#a22f159608ef2fbcdfdd84704ae3f5da4":[1,0,54,7],
-"structCKIRV2Buffer.html#a2f431336505aa19000ed2535be85bc71":[1,0,54,3],
-"structCKIRV2Buffer.html#a3b28242247696e6624bb2b9773c1e1a1":[1,0,54,4]
+"structCKIRV2Buffer.html#a22f159608ef2fbcdfdd84704ae3f5da4":[1,0,54,7]
 };
