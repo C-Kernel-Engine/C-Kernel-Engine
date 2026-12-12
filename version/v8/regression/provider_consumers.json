@@ -60,6 +60,14 @@
     "linear_rows_checked_no_bias_f32.json",
     "sigmoid_topk_router_weight_bias_checked_f32.json"
   ],
+  "tests/test_v8_nemotron35_pee_fusion.py::test_generated_pee_fusion": [
+    "add_rows_checked_f32.json",
+    "layernorm_rows_checked_param_epsilon_f32.json",
+    "linear_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "round_rows_fp16_checked_f32.json",
+    "threshold_rows_checked_f32.json"
+  ],
   "tests/test_v8_nemotron35_raw_mel.py::test_generated_raw_mel_left_window": [
     "audio_raw_log_mel_left_checked_f32.json"
   ],
@@ -70,6 +78,17 @@
     "relu2_rows_checked_f32.json",
     "rmsnorm_rows_checked_f32.json",
     "routed_relu2_experts_checked_iq4_nl.json",
+    "sigmoid_topk_router_weight_bias_checked_f32.json"
+  ],
+  "tests/test_v8_nemotron_iq4_moe_block.py::test_generated_nemotron_iq4_moe_q8_activations": [
+    "add_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
+    "linear_rows_q8_0_checked_q8_activation.json",
+    "relu2_rows_checked_f32.json",
+    "rmsnorm_rows_checked_f32.json",
+    "routed_relu2_experts_checked_iq4_nl.json",
+    "routed_relu2_experts_checked_iq4_nl_q8_activation.json",
     "sigmoid_topk_router_weight_bias_checked_f32.json"
   ],
   "tests/test_v8_reki_action_stack.py::test_generated_expert_stack[1-0]": [
@@ -99,5 +118,84 @@
     "frame_token_grid_bf16_checked.json",
     "linear_rows_bias_bf16_checked.json",
     "slice_bf16_checked.json"
+  ],
+  "tests/test_v8_zaya_attention.py::test_generated_zaya_attention": [
+    "attention_ranges_checked_bf16.json",
+    "concat_features_bf16_checked.json",
+    "conv1d_token_major_bf16_checked.json",
+    "gqa_mix_l2_bf16_checked.json",
+    "linear_rows_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "rope_split_tables_bf16_checked.json",
+    "slice_bf16_checked.json"
+  ],
+  "tests/test_v8_zaya_cca_ingress.py::test_generated_zaya_cca_ingress": [
+    "concat_features_bf16_checked.json",
+    "conv1d_token_major_bf16_checked.json",
+    "linear_rows_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "slice_bf16_checked.json"
+  ],
+  "tests/test_v8_zaya_decoder.py::test_generated_zaya_decoder": [
+    "add_bf16_checked.json",
+    "affine_residual_bf16_f32_checked.json",
+    "attention_ranges_checked_bf16.json",
+    "bias_rows_bf16_checked.json",
+    "cast_bf16_f32_checked.json",
+    "cast_f32_bf16_checked.json",
+    "concat_features_bf16_checked.json",
+    "conv1d_token_major_bf16_checked.json",
+    "gather_weight_rows_bf16_checked.json",
+    "gelu_rows_erf_checked_f32.json",
+    "gqa_mix_l2_bf16_checked.json",
+    "linear_rows_bf16_checked.json",
+    "linear_rows_bias_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "rope_split_tables_bf16_checked.json",
+    "routed_swiglu_fp32_route_sum_bf16_checked.json",
+    "scale_rows_bf16_checked.json",
+    "slice_bf16_checked.json",
+    "softmax_top1_router_bf16_checked.json"
+  ],
+  "tests/test_v8_zaya_decoder_layer.py::test_generated_zaya_layer": [
+    "add_bf16_checked.json",
+    "affine_residual_bf16_f32_checked.json",
+    "attention_ranges_checked_bf16.json",
+    "cast_bf16_f32_checked.json",
+    "cast_f32_bf16_checked.json",
+    "concat_features_bf16_checked.json",
+    "conv1d_token_major_bf16_checked.json",
+    "gelu_rows_erf_checked_f32.json",
+    "gqa_mix_l2_bf16_checked.json",
+    "linear_rows_bf16_checked.json",
+    "linear_rows_bias_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "rope_split_tables_bf16_checked.json",
+    "routed_swiglu_fp32_route_sum_bf16_checked.json",
+    "scale_rows_bf16_checked.json",
+    "slice_bf16_checked.json",
+    "softmax_top1_router_bf16_checked.json"
+  ],
+  "tests/test_v8_zaya_router.py::test_generated_zaya_router[False]": [
+    "cast_bf16_f32_checked.json",
+    "cast_f32_bf16_checked.json",
+    "gelu_rows_erf_checked_f32.json",
+    "linear_rows_bf16_checked.json",
+    "linear_rows_bias_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "routed_swiglu_fp32_route_sum_bf16_checked.json",
+    "softmax_top1_router_bf16_checked.json"
+  ],
+  "tests/test_v8_zaya_router.py::test_generated_zaya_router[True]": [
+    "add_bf16_checked.json",
+    "cast_bf16_f32_checked.json",
+    "cast_f32_bf16_checked.json",
+    "gelu_rows_erf_checked_f32.json",
+    "linear_rows_bf16_checked.json",
+    "linear_rows_bias_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "routed_swiglu_fp32_route_sum_bf16_checked.json",
+    "scale_rows_bf16_checked.json",
+    "softmax_top1_router_bf16_checked.json"
   ]
 }

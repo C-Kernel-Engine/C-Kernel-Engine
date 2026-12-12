@@ -94,7 +94,7 @@ def read_block(header, layer=1, *, payload=None, payload_start=0):
     return geometry, weights
 
 
-def build_block(rows, geometry, layer=1):
+def build_block(rows, geometry, layer=1, *, q8_activations=False):
     """Declare RMSNorm, normalized sigmoid routing, shared/routed ReLU2, and residual."""
     m = geometry
     h, i, s, e, k = m.width, m.inner, m.shared, m.experts, m.top_k
@@ -115,23 +115,35 @@ def build_block(rows, geometry, layer=1):
     routing[0]["graph_slots"]["inputs"]["input"] = "moe_norm"
 
     matrix = e * i * ggml_row_bytes(GGML_TYPE_IQ4_NL, h)
-    author.op("routed", "routed_relu2_experts_checked", "routed_relu2_experts_checked_iq4_nl", {
+    provider = "routed_relu2_experts_checked_iq4_nl"
+    work = elements + i
+    if q8_activations:
+        provider += "_q8_activation"
+        packed_bytes = ggml_row_bytes(GGML_TYPE_Q8_0, h) + ggml_row_bytes(GGML_TYPE_Q8_0, i)
+        work += (packed_bytes + 3) // 4
+    author.op("routed", "routed_relu2_experts_checked", provider, {
         "hidden": "moe_norm", "ids": "indices", "route_weights": "route_weights",
     }, h, {
         "rows": rows, "width": h, "inner": i, "experts": e, "top_k": k,
         "hidden_elements": elements, "id_elements": rows * k, "route_elements": rows * k,
         "up_bytes": matrix, "down_bytes": matrix, "output_elements": elements,
-        "work_elements": elements + i,
+        "work_elements": work,
     }, refs={"up": block + "ffn_up_exps.weight", "down": block + "ffn_down_exps.weight"},
-       R=rows, H=h, I=i, E=e, K=k, W=elements + i)
+       R=rows, H=h, I=i, E=e, K=k, W=work)
 
     def shared(name, source, wi, wo, role):
-        author.op(name, "linear_rows_q8_0_checked", "linear_rows_q8_0_checked_f32",
-                  {"input": source}, wo, {
-                      "input_elements": rows * wi, "output_elements": rows * wo,
-                      "weight_bytes": wo * ggml_row_bytes(GGML_TYPE_Q8_0, wi),
-                      "rows": rows, "width": wi, "channels": wo,
-                  }, refs={"weight": block + f"ffn_{role}_shexp.weight"}, M=rows, K=wi, N=wo)
+        row_bytes = ggml_row_bytes(GGML_TYPE_Q8_0, wi)
+        scalars = {
+            "input_elements": rows * wi, "output_elements": rows * wo,
+            "weight_bytes": wo * row_bytes, "rows": rows, "width": wi, "channels": wo,
+        }
+        variant = "f32"
+        if q8_activations:
+            variant = "q8_activation"
+            scalars["activation_bytes"] = rows * (row_bytes + wo * 4)
+        author.op(name, "linear_rows_q8_0_checked", f"linear_rows_q8_0_checked_{variant}",
+                  {"input": source}, wo, scalars,
+                  refs={"weight": block + f"ffn_{role}_shexp.weight"}, M=rows, K=wi, N=wo)
 
     shared("shared_up", "moe_norm", h, s, "up")
     author.op("shared_activation", "relu2_rows_checked", "relu2_rows_checked_f32",
