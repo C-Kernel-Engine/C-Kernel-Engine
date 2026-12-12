@@ -1521,6 +1521,50 @@ python3 version/v8/scripts/xray_layer_output_sweep_v8.py \
   the same context capacity.
   See <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/inkling2_mini_q8_prefill_chunk64.json">the individual trials</a>.</p>
 
+  <h3 id="inkling2-mini-base">Inkling 2 Mini Base raw text replay</h3>
+  <p>The Base checkpoint uses the same generated fixed text loop. Prepare raw
+  prompt IDs with the Base tokenizer and pass them directly. The replay applies
+  no chat template or implicit prefix and stops greedy decoding on the Base EOS
+  token <code>199999</code>. It checks both artifact identities before compiling.</p>
+  <p>Download <code>config.json</code> and <code>tokenizer.json</code> from the
+  <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/tree/b733a3f3232b24bf3f8015d80ca16705d972d40a">pinned Apache 2.0 publisher checkpoint</a>
+  and <code>Inkling-2-Mini-Base-Q8_0.gguf</code> from the
+  <a href="https://huggingface.co/lyraaaa/Inkling-2-Mini-Base-Q8_0-GGUF/tree/10eb9b59181567b94a81a4705eaf45752f846cf4">pinned community Q8_0 conversion</a>.
+  Budget about 28 GB each for the GGUF and the short-context runtime arena.
+  Use a fresh output directory on a disk with room for the arena. The Python
+  <code>tokenizers</code> package is used only to prepare input IDs and decode
+  output IDs in this example.</p>
+  <pre class="mb-code"><code>base_assets=/path/to/inkling-2-mini-base-assets
+base_gguf=/path/to/Inkling-2-Mini-Base-Q8_0.gguf
+
+python - "$base_assets/tokenizer.json" &gt; inkling-base-prompt.ids &lt;&lt;'PYCODE'
+import sys
+from tokenizers import Tokenizer
+
+tokenizer = Tokenizer.from_file(sys.argv[1])
+prompt = "The capital of France is"
+print(*tokenizer.encode(prompt, add_special_tokens=False).ids)
+PYCODE
+
+python version/v8/scripts/replay_inkling2_text_loop_v8.py \
+  --checkpoint base --config "$base_assets/config.json" --gguf "$base_gguf" \
+  --tokens-file inkling-base-prompt.ids --context-capacity 64 --chunk-tokens 4 \
+  --last-prefill-logit --greedy-tokens 12 --output inkling-base-run
+
+python - "$base_assets/tokenizer.json" inkling-base-run/report.json &lt;&lt;'PYCODE'
+import json
+import sys
+from pathlib import Path
+from tokenizers import Tokenizer
+
+tokenizer = Tokenizer.from_file(sys.argv[1])
+report = json.loads(Path(sys.argv[2]).read_text())
+print(tokenizer.decode(report["generated_ids"], skip_special_tokens=True))
+PYCODE</code></pre>
+  <p>This path covers text inference and cached continuation. The Q8_0 conversion
+  is an inference artifact. Training adapters against the publisher checkpoint,
+  image input, and long-context certification are separate workflows.</p>
+
   <h3 id="inkling2-mini-continuation-replay">Inkling Q8_0 continuation replay</h3>
   <p>The layer 2 Q input contains one changed Q8 scale on the eight-token
   trace. Replacing the incoming layer 1 residual with the captured oracle
