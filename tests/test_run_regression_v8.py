@@ -53,6 +53,37 @@ class RegressionHarnessV8Tests(unittest.TestCase):
         )
         self.assertEqual(cleaned, "Hello! How can I help?")
 
+    def test_nanbeige_distinguishes_reasoning_budget_from_bad_output(self) -> None:
+        prompts = regression.load_prompts(regression.REGRESSION_DIR / "prompts.json")
+        prompt = prompts["hello"]
+        for profile in ("families.json", "families_arm.json"):
+            families = regression.load_families(regression.REGRESSION_DIR / profile, prompts)
+            family = next(f for f in families if f.family_id == "nanbeige")
+            self.assertFalse(family.coherence_gate)
+            self.assertIn("hello", family.smoke_prompts)
+            for response, stop, expected, integrity in [
+                ("<think>Maybe I should say hello", "max_tokens reached", regression.BUDGET_LIMITED, regression.PASS),
+                ("Hello! How can I help?", "context window reached", regression.BUDGET_LIMITED, regression.PASS),
+                ("<think>broken \ufffd", "max_tokens reached", regression.BUDGET_LIMITED, regression.FAIL),
+                ("", "max_tokens reached", regression.BUDGET_LIMITED, regression.FAIL),
+                ("<think>hello", "eos token 42", regression.FAIL, regression.PASS),
+                ("Hello! " + " ".join(f"word{i}" for i in range(60)), "eos token 42", regression.PASS, regression.PASS),
+                ("Entirely unrelated answer.", "eos token 42", regression.FAIL, regression.PASS),
+                ("Hello! How can I help?", "", regression.PASS, regression.FAIL),
+                ("Hello! How can I help?", "text marker '<|im_end|>'", regression.PASS, regression.PASS),
+                ("<think>Maybe I should say hello</think>\nHello! How can I help?", "eos token 42", regression.PASS, regression.PASS),
+            ]:
+                stdout = f"Response: {response}\nprompt eval: 1 ms\nstop: {stop}\n"
+                output = subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+                with self.subTest(profile=profile, response=response), tempfile.TemporaryDirectory() as tmp:
+                    with mock.patch.object(regression, "_run_stream", return_value=output):
+                        row = regression.run_prompt(family, prompt, Path(tmp), force_rebuild=False, cache_dir=Path(tmp))
+                    command = row["command"]
+                    self.assertEqual(command[command.index("--max-tokens") + 1], str(prompt.max_tokens))
+                    self.assertEqual(row["coherence"]["status"], expected)
+                    self.assertEqual(row["coherence"]["output_integrity"]["status"], integrity)
+                    self.assertEqual(row["coherence"]["numerical_parity"], "NOT_TESTED")
+
     def test_greeting_coherence_passes(self) -> None:
         heuristics = {
             "min_chars": 8,

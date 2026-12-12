@@ -46,3 +46,8 @@ Link detailed documentation and machine-readable artifacts instead of duplicatin
 
 <!-- For non-publishable work, replace the five lines above with: -->
 <!-- Not publishable: concrete reason this change has no useful external story -->
+
+<!-- Introducing an external inference/training runtime, including a new use of
+an existing library? Attach the measured native-versus-external evidence pack
+described in [the external runtime dependency review](https://c-kernel-engine.github.io/C-Kernel-Engine/external-runtime-evidence.html). Disclose dependencies
+selected indirectly through build scripts, Python adapters or binary wheels. -->
