@@ -6,6 +6,8 @@ from time import perf_counter
 import numpy as np
 import pytest
 
+from tests.zaya_reference_inputs import rope_tables
+
 from version.v8.scripts.build_zaya_decoder_v8 import build_decoder
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
@@ -23,9 +25,9 @@ def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_
         timings["compile_and_load_seconds"] = perf_counter() - compile_started
     view("prompt_ids", np.int32)[:] = ids
     rotary = geometry.get("rotary_dim", 64)
-    angles = torch.arange(prefix, prefix + rows)[:, None] / (5000000.0 ** (torch.arange(0, rotary, 2) / rotary))
-    view("cosine", np.uint16)[:] = angles.cos().bfloat16().view(torch.uint16).numpy()
-    view("sine", np.uint16)[:] = angles.sin().bfloat16().view(torch.uint16).numpy()
+    cosine, sine = rope_tables(torch, prefix, prefix + rows, rotary)
+    view("cosine", np.uint16)[:] = cosine.view(torch.uint16).numpy()
+    view("sine", np.uint16)[:] = sine.view(torch.uint16).numpy()
     limits = np.arange(prefix + 1, prefix + rows + 1, dtype=np.int32)
     view("ranges", np.int32)[:] = np.stack((np.zeros_like(limits), limits, limits, limits), axis=1)
 
@@ -68,6 +70,10 @@ def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_
             trace[f"layer_{layer}_output"] = view(f"layer_{layer}__output", np.float32).copy()
             state = torch.from_numpy(read(layer, "router_state").copy()).view(torch.bfloat16)
             trace[f"layer_{layer}_router_state"] = state.float().numpy()
+            trace[f"layer_{layer}_expert_ids"] = view(f"layer_{layer}__expert", np.int32).copy()
+            trace[f"layer_{layer}_route_weights"] = view(f"layer_{layer}__moe_route", np.float32).copy()
+            logits_bf16 = torch.from_numpy(read(layer, "moe_logits").copy()).view(torch.bfloat16)
+            trace[f"layer_{layer}_router_logits"] = logits_bf16.float().numpy()
     if not file_backed:
         tokens = view("prompt_ids", np.int32)
         tokens[0] = -1

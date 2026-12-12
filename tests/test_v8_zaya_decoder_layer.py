@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from tests.test_v8_zaya_cca_ingress import SHARD_SHA256
+from tests.zaya_reference_inputs import rope_tables
 from version.v8.scripts.build_zaya_decoder_layer_v8 import build_layer
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
@@ -34,9 +35,9 @@ def run_layer(directory, torch, config, weights, hidden, prior=None, prefix=None
     limits = np.arange(start + 1, stop + 1, dtype=np.int32)
     view("ranges", np.int32)[:] = np.stack((np.zeros_like(limits), limits, limits, limits), axis=1)
     rotary = config.get("rotary_dim", 64)
-    angles = torch.arange(start, stop)[:, None] / (5000000.0 ** (torch.arange(0, rotary, 2) / rotary))
-    view("cosine", np.uint16)[:] = bits(angles.cos().bfloat16())
-    view("sine", np.uint16)[:] = bits(angles.sin().bfloat16())
+    cosine, sine = rope_tables(torch, start, stop, rotary)
+    view("cosine", np.uint16)[:] = bits(cosine)
+    view("sine", np.uint16)[:] = bits(sine)
     for key in ("qk_history", "v_history"):
         view(key, np.uint16).fill(0)
     if prefix is not None:
