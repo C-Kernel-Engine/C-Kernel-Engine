@@ -9,7 +9,7 @@ NORM_WEIGHT = "input_layernorm.weight"
 PROJECTION_STEM = "self_attn.qkv_proj."
 
 
-def _valid_conv(name, source, rows, channels, groups, weight):
+def _valid_conv(name, source, rows, channels, groups, weight, *, packed=False):
     taps = 2
     input_rows = rows + taps - 1
     group_width = channels // groups
@@ -22,19 +22,29 @@ def _valid_conv(name, source, rows, channels, groups, weight):
         "input_rows": input_rows, "rows": rows, "channels": channels,
         "out_channels": channels, "taps": taps, "groups": groups, "input_group_width": group_width,
     }
+    params = {"T": input_rows, "R": rows, "C": channels, "O": channels,
+              "I": group_width, "K": taps, "call_constants": constants}
+    kernel = provider
+    if packed:
+        kernel = "conv1d_token_major_bf16_packed_checked"
+        work = rows * (channels + 2 * group_width + group_width * taps)
+        del constants["staged_elements"]
+        constants.update(workspace_elements=work, input_block=16, pair_chunk=group_width * taps // 2)
+        params["P"] = work
     return {
-        "id": name, "op": provider, "kernel": provider, "returns_status": True,
+        "id": name, "op": provider, "kernel": kernel, "returns_status": True,
         "graph_slots": {"inputs": {"input": source}, "outputs": {"output": name}},
         "weight_refs": {"weight": weight + ".weight", "bias": weight + ".bias"},
-        "params": {"T": input_rows, "R": rows, "C": channels, "O": channels,
-                   "I": group_width, "K": taps, "call_constants": constants},
+        "params": params,
     }
 
 
-def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilon=1e-5):
+def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilon=1e-5, packed=False):
     if (any(type(value) is not int or value < 1 for value in (rows, width, heads, kv_heads, head_dim))
             or heads % kv_heads or head_dim % 2):
         raise ValueError("invalid CCA projection geometry")
+    if packed and (width % 16 or head_dim % 16 or (kv_heads * head_dim // 2) % 16):
+        raise ValueError("packed CCA requires complete 16-channel tiles")
     projections = (
         ("q", "q_proj", heads * head_dim),
         ("k", "k_proj", kv_heads * head_dim),
@@ -56,6 +66,9 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
             id=name, weight_refs={"weight": weight},
             graph_slots={"inputs": {"input": "normalized"}, "outputs": {"output": name}},
         )
+        if packed:
+            projection["kernel"] = "linear_rows_bf16_packed_checked"
+            projection["params"]["call_constants"]["pair_chunk"] = min(width // 2, 256 if rows == 1 else 512)
         buffers[name] = {"shape": [rows, channels]}
         weights[weight] = ([channels, width], "BF16")
         ops.append(projection)
@@ -83,7 +96,7 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
         concat_bf16("qk", "q", "k", q_width, k_width, rows=rows),
         concat_bf16("qk_padded", "external:qk_history", "qk", 2 * channels, rows * channels),
         _valid_conv("qk_depthwise", "qk_padded", rows + 1, channels, channels, depthwise),
-        _valid_conv("qk_mixed", "qk_depthwise", rows, channels, heads + kv_heads, grouped),
+        _valid_conv("qk_mixed", "qk_depthwise", rows, channels, heads + kv_heads, grouped, packed=packed),
         slice_bf16("qk_next_history", "qk_padded", (rows + 2) * channels, rows * channels, 2 * channels),
         concat_bf16("v_padded", "external:v_history", "v_delayed", value_half, rows * value_half),
         slice_bf16("v_previous", "v_padded", (rows + 1) * value_half, 0, rows * value_half),
@@ -103,13 +116,13 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
 
 
 def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_dim=128,
-                    rotary_dim=64, epsilon=1e-5):
+                    rotary_dim=64, epsilon=1e-5, packed=False):
     """Compose CCA, key visibility, split-half RoPE, and attention readout."""
     if (type(prefix_rows) is not int or prefix_rows < 0 or rows + prefix_rows > 131072
             or type(rotary_dim) is not int or not 2 <= rotary_dim <= head_dim or rotary_dim % 2):
         raise ValueError("invalid attention geometry")
     graph, config, weights = build_circuit(
-        rows, width=width, heads=heads, kv_heads=kv_heads, head_dim=head_dim, epsilon=epsilon,
+        rows, width=width, heads=heads, kv_heads=kv_heads, head_dim=head_dim, epsilon=epsilon, packed=packed,
     )
     graph["name"] = "zaya_cca_attention"
     graph["native_entry"]["function"] = "ck_zaya_cca_attention"
@@ -166,8 +179,9 @@ def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, hea
     buffer("ranges", [rows, 4], "i32")
     buffer("context", [rows, q_width])
     scratch = rows * q_width + (16 if rows >= 64 else 1) * memory_rows
+    attention = "attention_ranges_checked_bf16_pv_f32" if packed else "attention_ranges_checked_bf16"
     ops.append({
-        "id": "context", "op": "attention_ranges_checked", "kernel": "attention_ranges_checked_bf16",
+        "id": "context", "op": "attention_ranges_checked", "kernel": attention,
         "returns_status": True,
         "graph_slots": {"inputs": {"query": "query_rotary", "key": key, "value": value,
                                    "ranges": "external:ranges"}, "outputs": {"output": "context"}},
@@ -187,5 +201,8 @@ def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, hea
         id="attention_output", weight_refs={"weight": weight},
         graph_slots={"inputs": {"input": "context"}, "outputs": {"output": "attention_output"}},
     )
+    if packed:
+        projection["kernel"] = "linear_rows_bf16_packed_checked"
+        projection["params"]["call_constants"]["pair_chunk"] = min(q_width // 2, 256)
     ops.append(projection)
     return graph, config, weights

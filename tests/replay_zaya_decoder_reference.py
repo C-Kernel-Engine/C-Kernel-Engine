@@ -30,7 +30,7 @@ def load_weights(checkpoint, schema):
 
 
 def compare_trace(native, oracle, step):
-    result = {"paired_tensors": 0}
+    result = {"paired_tensors": 0, "exact_tensors": 0}
     unmatched = []
     for name, observed in native.items():
         ref_name = f"{name}_step_{step}"
@@ -45,6 +45,7 @@ def compare_trace(native, oracle, step):
         result["paired_tensors"] += 1
         changed = observed != expected
         if not changed.any():
+            result["exact_tensors"] += 1
             continue
         if name.endswith("_expert_ids"):
             if "first_expert_switch" not in result:
@@ -59,6 +60,20 @@ def compare_trace(native, oracle, step):
             }
     result["unpaired_tensors"] = unmatched
     return result
+
+
+def bf16_ulp_distance(native, oracle):
+    """Measure distance only on exact BF16 values widened to FP32."""
+    coordinates = []
+    for values in (native, oracle):
+        if values.dtype != np.float32 or not np.isfinite(values).all():
+            return None
+        fp32_bits = values.view(np.uint32)
+        if np.any(fp32_bits & 0xFFFF):
+            return None
+        bits = (fp32_bits >> 16).astype(np.int32)
+        coordinates.append(np.where(bits < 0x8000, 0x8000 + bits, 0x10000 - bits))
+    return int(np.max(np.abs(coordinates[0] - coordinates[1])))
 
 
 def decoder_geometry(config):
@@ -82,13 +97,15 @@ def main():
     parser.add_argument("--reference", type=Path, required=True, help="Publisher reference.npz")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=3, choices=range(4))
+    parser.add_argument("--packed", action="store_true", help="Explicitly select the experimental AVX-512 BF16 profile")
     parser.add_argument("--trace-layers", action="store_true", help="Write and compare native layer checkpoints")
     parser.add_argument("--benchmark-repeats", type=int, default=0, choices=range(11),
-                        help="Measure repeated prefill on the same compiled arena after the first call")
+                        help="Time repeated calls on each step’s compiled arena with its input history held fixed")
     args = parser.parse_args()
     torch.set_num_threads(1)
     config = json.loads((args.checkpoint / "config.json").read_text())
     geometry = decoder_geometry(config)
+    geometry["packed"] = args.packed
     with np.load(args.reference, allow_pickle=False) as fixture:
         ids, expected_ids, expected_logits = (fixture[key].copy() for key in ("prompt_ids", "expected_ids", "logits"))
         oracle_trace = {key: fixture[key].copy() for key in fixture.files
@@ -112,7 +129,7 @@ def main():
         trace = {} if args.trace_layers else None
         native, cache = run_decoder(args.output / f"step_{step}", torch, current.astype(np.int32),
                                     geometry, weights, history=cache, file_backed=True, timings=timings, trace=trace,
-                                    repeats=args.benchmark_repeats if step == 0 else 0)
+                                    repeats=args.benchmark_repeats)
         logits = native.numpy()[0]
         if not np.isfinite(logits).all():
             raise RuntimeError(f"native step {step} returned nonfinite logits")
@@ -120,9 +137,11 @@ def main():
         error = np.abs(logits - ref)
         limit = 0.02 + 0.02 * np.abs(ref)
         report = {
-            "step": step, "input_ids": current.tolist(), "native_argmax": int(logits.argmax()),
+            "step": step, "input_ids": current.tolist(), "packed": args.packed,
+            "native_argmax": int(logits.argmax()),
             "expected_argmax": int(expected_ids[step]), "max_abs": float(error.max()),
             "rmse": float(np.sqrt(np.mean(error ** 2))), "over_bound": int(np.count_nonzero(error > limit)),
+            "different_logits": int(np.count_nonzero(error)), "bf16_max_ulp": bf16_ulp_distance(logits, ref),
             "logit_atol": 0.02, "logit_rtol": 0.02, **timings,
         }
         if ref.size >= 2:

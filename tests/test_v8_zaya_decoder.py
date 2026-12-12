@@ -10,12 +10,15 @@ from tests.zaya_reference_inputs import rope_tables
 
 from version.v8.scripts.build_zaya_decoder_v8 import build_decoder
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+from version.v8.scripts.zaya_packed_weights_v8 import PackedDecoderWeights
 
 
 def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_backed=False, timings=None, trace=None, repeats=0):
     prefix = 0 if history is None else history[0]["prefix_key"].shape[0]
     rows = len(ids)
     graph, config, schema = build_decoder(rows, prefix_rows=prefix, **geometry)
+    if geometry.get("packed"):
+        weights = PackedDecoderWeights(graph, weights)
     directory.mkdir(parents=True)
     compile_started = perf_counter()
     run, arena, view, _ = compile_checked_weight_graph(
@@ -56,7 +59,7 @@ def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_
             assert status == 0
             np.testing.assert_array_equal(view("readout_logits", np.uint16), logits)
             samples.append({"seconds": elapsed, "major_faults": after.ru_majflt - before.ru_majflt})
-        timings["warm_prefill"] = samples
+        timings["warm_decode" if prefix else "warm_prefill"] = samples
     diagnostics = []
     for layer in range(geometry["layers"]):
         diagnostics.append({
@@ -120,3 +123,41 @@ def test_generated_zaya_decoder(tmp_path):
     for actual, oracle in zip(observed, expected, strict=True):
         for name in oracle:
             np.testing.assert_array_equal(actual[name], oracle[name])
+
+
+def test_packed_profile_declares_providers_and_weight_layouts():
+    geometry = dict(layers=2, vocab=23, width=32, heads=4, kv_heads=2, head_dim=16, rotary_dim=4,
+                    router_width=7, experts=3, expert_inner=16)
+    graph, _, schema = build_decoder(3, packed=True, **geometry)
+    unmodified, _, plain_schema = build_decoder(3, **geometry)
+    assert schema == plain_schema
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    kernels = {op["id"]: op["kernel"] for op in ops}
+    assert kernels["layer_0__q"] == "linear_rows_bf16_packed_checked"
+    assert kernels["layer_0__qk_mixed"] == "conv1d_token_major_bf16_packed_checked"
+    assert kernels["layer_0__context"] == "attention_ranges_checked_bf16_pv_f32"
+    assert kernels["layer_0__moe_expert_output"] == "routed_swiglu_packed_bf16_checked"
+    assert kernels["layer_0__qk_depthwise"] == "conv1d_token_major_bf16_checked"
+    assert kernels["layer_0__moe_fc1"] == "linear_rows_bias_bf16_checked"
+    assert kernels["readout_logits"] == unmodified["block_types"]["block"]["body"]["ops"][-1]["kernel"]
+    weights = {name: np.arange(np.prod(shape), dtype=np.uint16).reshape(shape)
+               for name, (shape, dtype) in schema.items() if dtype == "BF16"}
+    prepared = PackedDecoderWeights(graph, weights)
+    for key in prepared.transforms:
+        assert prepared[key].shape == weights[key].shape
+        assert prepared[key].dtype == weights[key].dtype
+        assert not np.shares_memory(prepared[key], weights[key])
+    assert prepared["model.embed_tokens.weight"] is weights["model.embed_tokens.weight"]
+    assert len(prepared.transforms) == 16
+    with pytest.raises(ValueError, match="complete 16-channel tiles"):
+        build_decoder(3, packed=True, **{**geometry, "head_dim": 8})
+
+
+
+def test_packed_cca_partitions_follow_projection_row_count():
+    for rows, expected in ((1, 256), (6, 512)):
+        graph, _, _ = build_decoder(rows, layers=1, packed=True)
+        ops = {node["id"]: node for node in graph["block_types"]["block"]["body"]["ops"]}
+        for name in ("q", "k", "v_current", "v_delayed"):
+            assert ops[f"layer_0__{name}"]["params"]["call_constants"]["pair_chunk"] == expected
+        assert ops["layer_0__attention_output"]["params"]["call_constants"]["pair_chunk"] == 256

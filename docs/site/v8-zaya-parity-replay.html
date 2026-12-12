@@ -1054,7 +1054,8 @@ logits so tokenizer changes remain visible. Keep the original capture
 when evaluating an alternate provider.</p>
 <p>The report records the oracle and generated-library hashes, raw argmax
 IDs, the oracle's top-two margin, the number of logits outside the bound,
-maximum absolute error, and RMSE. The current per-logit gate uses absolute
+maximum absolute error, exact logit counts, BF16 ULP distance, and RMSE.
+The current per-logit gate uses absolute
 tolerance 0.02 and relative tolerance 0.02. Capture hashes bind the
 evidence to the files used. The native trace reports which tensors
 could be paired, which were missing from an older reference, the first
@@ -1172,6 +1173,150 @@ checks the isolated context and an independent cancellation fixture.
 The experimental layer output matched while the separate router-state
 boundary still differed. Keep the default attention provider selected
 until a connected A/B passes.</p>
+<h2>Routed expert batch shapes</h2>
+<p>The FP32 context trial matched the first five residual checkpoints.
+Layer 5 routed three of the six rows to the same expert. The isolated
+gate/up and down projections disagreed because the one-row reduction
+partition was also used for multirow groups. Sweep the route group
+size before accepting a partition. Here the fixed 256-pair setting
+missed 145 values over the tested shapes. Declaring 256 pairs for one
+row and 512 for multiple rows matched all 48 captured projections from
+four experts, two projections each, and group sizes one through six.
+These are observed CPU-oracle partitions for this profile. Other
+geometries and references still need a paired check.</p>
+<p>The complete candidate is reproducible with checked provider maps and
+the standard compiler. The explicit replay profile leaves router
+projections, depthwise convolution and vocabulary readout on their
+existing providers. Preparation packs projection, grouped-convolution
+and expert tensors according to the selected nodes.</p>
+<pre><code class="language-sh">CK_NUM_THREADS=8 OMP_NUM_THREADS=8 taskset -c 0-7 \
+  python -m tests.replay_zaya_decoder_reference \
+  --checkpoint &quot;$model&quot; --reference &quot;$reference/reference.npz&quot; \
+  --output &quot;$packed_run&quot; --packed --steps 1 --trace-layers --benchmark-repeats 3
+</code></pre>
+<p>For the publisher's corresponding warm decode, pass
+<code>--benchmark-decode-repeats 4</code> to the capture command. It rebuilds the
+same prefill history outside the measured call. CKE holds the generated
+entry's input history fixed for its repeated calls. Compare only runs
+with the same CPU affinity and zero major faults. Measure actual
+multi-token throughput separately from these fixed-step timings.</p>
+<p>The initial experimental 40-layer candidate matched every residual and
+expert ID on the six-token prefill and met <code>atol=0.02, rtol=0.02</code> for all
+262,272 logits. It selected token 142253, matching PyTorch. The
+teacher-forced cached step selected 1390 on both sides, while all logits
+were outside the bound. The first differing residual was layer 36.
+Keep the row shape, cache operands, and contiguous expert grouping in
+the X-Ray capture. Check the first differing arithmetic boundary on
+identical operands before changing the policy or tolerance.</p>
+<h2>Cached projection replay</h2>
+<p>Isolate layer 36 by replaying its prefill and first cached step with
+the PyTorch residual and router state. Keep the published temporal
+history and attention cache fixed. The connected mismatch reproduced
+on the same cache. Input normalization matched; Q differed at two
+values and K at one. The original 512-pair reduction was used for
+the one-row projection. A 256-pair partition reproduced the five
+captured projections on identical operands. It also reproduced all
+25 captured layer boundaries in the generated replay, including its
+FP32 residual. The packed circuit now declares the partition by
+projection row count. Multirow prefill keeps its existing partition.</p>
+<p>When reporting speed, retain individual measurements and record host
+contention alongside page faults. A no-major-fault sample still reflects
+competing work that ran on the same cores.</p>
+<p>To replay that cached layer directly, set <code>CK_ZAYA_LAYER36_SHARD</code>,
+<code>CK_ZAYA_LAYER36_CACHED_BOUNDARIES</code>, and <code>CK_ZAYA_CACHED_TEXT_REFERENCE</code>
+to the layer shard, <code>layer36-before.npz</code>, and
+<code>publisher-expert-trace.npz</code>. Run
+<code>python -m pytest -q tests/test_v8_zaya_decoder_layer.py -k layer36</code>.
+The test checks the generated residual against the published text
+trajectory and verifies failed-call recovery on the same arena.</p>
+<p>Use the same capture for a bounded replay when isolating a new cached
+discrepancy. For example, run:</p>
+<pre><code class="language-sh">CK_NUM_THREADS=8 taskset -c 0-7 python -m tests.replay_zaya_layer_reference \
+  --checkpoint &quot;$model&quot; --reference &quot;$reference/reference.npz&quot; \
+  --native-trace &quot;$native/layers_1.npz&quot; --layer 36 --step 1 --packed \
+  --prefix-cache &quot;$packet/layer36-before.npz&quot; --output &quot;$isolated&quot;
+</code></pre>
+<p>Both isolated cases receive the same cache, with only their incoming
+residual and router state taken from different traces. The report
+records the cache hash. Capture and compare connected cache values
+separately when the fixed-cache replay cannot reproduce a connected
+mismatch.</p>
+<h2>Released six-token paired result</h2>
+<p>On Ryzen 9 9950X3D, with eight pinned physical cores, the corrected
+mapped profile met the 0.02 absolute and 0.02 relative logit gate
+on prefill and the first teacher-forced cached call. All 40 residual
+checkpoints and 40 expert ID tensors matched exactly at each step.
+The greedy IDs were 142253 and 1390. There were zero out-of-bound
+logits at either step. Three prefill logits and two cached logits differed,
+each by one BF16 ULP. The RMSE was 0.00169105 on prefill and
+0.00050319 on the cached call. At prefill, 35 of 40 router state
+tensors and 32 of 40 router logit tensors matched bitwise. All 200
+captured layer fields matched bitwise on the first cached call.</p>
+<p>The first mapped prefill after startup had two 189.4 ms runs and one
+196.5 ms run without major page faults. The earlier Ryzen PyTorch
+median on the same fixture and affinity was 193.9 ms. After adding the
+single-row setting, the two clean prefill samples were 177.8 ms, and
+the first fixed-history cached pair was 73.8 ms. A serial PyTorch pass
+with seven measured calls per phase gave median times of 196.0 ms
+for prefill and 89.0 ms for the first fixed-history cached token.
+Earlier contended samples were discarded from that comparison. Rebuilding
+and loading a shape-specific replay arena took minutes from disk.
+These timings do not certify a continuously loaded server, other
+prompt shapes, or the self-speculative diffusion path.</p>
+<h2>Released 25-token chat counterexample</h2>
+<p>The chat-template fixture begins with “Explain why a checksum changes
+when a file changes.” The mapped profile selected the expected IDs 107
+and 818 at prefill and the first cached step. The unchanged logit gate
+failed at both steps, with 33,064 and 20,512 logits out of bounds.
+Prefill first diverged at layer 8. Cached decode first diverged at
+layer 9, where the history already came from the failing prefill.
+No prefill expert ID changed.</p>
+<p>On the layer-8 replay with publisher inputs, attention and the
+tensor entering the router were exact. The first router projection
+differed at two values. The checked packed bias provider with 512
+pairs reproduced those outputs and the next router state on identical
+operands. However, the isolated layer continued to miss because the
+GELU immediately after the first router MLP projection differed at
+234 values despite exact inputs. Applying a packed provider to the
+downstream projection left that mismatch. Keep the router provider
+selection unchanged for the existing passing profile. Promote a
+GELU arithmetic change only with an independent same-input fixture
+and connected checks on both prompt shapes.</p>
+<p>The PyTorch dispatch trace identified oneDNN 3.12's BF16 AVX-512
+GELU. Disabling that backend changed the result on identical BF16
+inputs across the tested PyTorch CPU capability settings. The
+existing CKE FP64 GELU, scalar FP32 erf, and a vector erf using
+SLEEF each differed on the retained router activation. A native C
+experiment using the reference's piecewise polynomial matched all
+6,400 released activation values and recovered the isolated layer
+residual when combined with the packed router projection.
+The experiment needs no oneDNN, PyTorch or SLEEF runtime linkage.
+Keep this isolated result separate from the full model gate.
+<a href="https://github.com/uxlfoundation/oneDNN/blob/80afa71049cd69a3df32adcccb623b12cd7baa22/src/cpu/x64/injectors/jit_uni_eltwise_injector.cpp#L1290">oneDNN GELU implementation</a>.</p>
+<p>In the connected chat prefill the experimental GELU and packed router
+trial moved the first residual mismatch from layer 8 to layer 14.
+The greedy ID stayed correct and maximum logit error fell to 0.375.
+The number of out-of-bound logits rose from 33,064 to 60,079. The
+combined experiment therefore failed the release gate. That result
+is a negative control for promoting a candidate based on the first
+mismatch, maximum error, or greedy token alone.</p>
+<h2>Sweep attention before staging another model replay</h2>
+<p>Once the first attention mismatch is isolated, rerun the arithmetic
+against independent operands at every layer. This takes only the
+attention and normalization weights for one layer at a time.</p>
+<pre><code class="language-sh">OMP_NUM_THREADS=8 taskset -c 0-7 python -m tests.replay_zaya_attention_reference \
+  --checkpoint &quot;$model&quot; --reference &quot;$chat_reference/reference.npz&quot; \
+  --output &quot;$attention_sweep&quot;
+</code></pre>
+<p>For the 25-token chat fixture, the staged FP64 denominator changed a
+probability in layer 28. Sequential FP32 removed that error and changed
+a probability in layer 16. The CPU reference's FP32 lane reduction and
+rounded reciprocal reproduced the captured probabilities and contexts
+in all 40 layers when composed with FP32 paired value accumulation.
+Captured-context arithmetic remains an isolated result. The preceding
+full paired-product trial passed the first 28 residual layers and
+reduced the full logit miss count to 11,311.
+<a href="https://github.com/pytorch/pytorch/blob/cf30153c4c131c8164ee7798e5022d810682e2cb/aten/src/ATen/native/cpu/SoftMaxKernel.cpp#L56">PyTorch softmax implementation</a>.</p>
 </div>
     </main>
 

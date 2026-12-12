@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from tests.replay_zaya_decoder_reference import compare_trace
+from tests.replay_zaya_decoder_reference import bf16_ulp_distance, compare_trace
 
 
 def test_trace_keeps_expert_switch_separate_from_residual_difference():
@@ -20,6 +20,7 @@ def test_trace_keeps_expert_switch_separate_from_residual_difference():
     }
     report = compare_trace(native, oracle, 0)
     assert report["paired_tensors"] == 3
+    assert report["exact_tensors"] == 1
     assert report["unpaired_tensors"] == ["layer_0_expert_ids"]
     assert report["first_layer_difference"] == {"tensor": "layer_0_output", "max_abs": 0.125}
     assert report["first_expert_switch"] == {
@@ -41,3 +42,13 @@ def test_rope_table_retains_publisher_rounding_at_long_positions():
     cosine, _ = rope_tables(torch, 594, 595, 64)
     assert sine.view(torch.uint16)[0, 9].item() == 0xBBBA
     assert cosine.view(torch.uint16)[0, 4].item() == 0xBC5B
+
+
+
+def test_logit_ulp_distance_reports_bf16_values_only():
+    oracle = np.array([-69.5, 2, -0.0], dtype=np.float32)
+    observed = np.array([-69, 2, 0.0], dtype=np.float32)
+    assert bf16_ulp_distance(observed, oracle) == 1
+    assert bf16_ulp_distance(oracle, oracle) == 0
+    observed[0] = -69.1
+    assert bf16_ulp_distance(observed, oracle) is None

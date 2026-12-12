@@ -20,6 +20,14 @@ def pack_weight(weight):
     return np.ascontiguousarray(tiles.transpose(0, 2, 1, 3)).reshape(channels, width)
 
 
+
+def pack_expert_bank(bank):
+    packed = np.empty_like(bank, order="C")
+    for index, weight in enumerate(bank):
+        packed[index] = pack_weight(weight)
+    return packed
+
+
 def declare_projection(node):
     params = node["params"]
     width, channels = params["K"], params["N"]

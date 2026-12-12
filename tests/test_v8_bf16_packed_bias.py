@@ -58,7 +58,7 @@ def test_packed_bias_before_final_rounding(tmp_path):
     assert torch.all(actual != (torch.nn.functional.linear(x, weights) + bias))
 
 
-@pytest.mark.parametrize("layer", [0, 1])
+@pytest.mark.parametrize("layer", [0, 1, 8])
 def test_pinned_zaya_router_projection(tmp_path, layer):
     model_dir = os.environ.get("CK_ZAYA_PACKED_BIAS_CHECKPOINT")
     fixture = os.environ.get(f"CK_ZAYA_PACKED_BIAS_LAYER{layer}")
