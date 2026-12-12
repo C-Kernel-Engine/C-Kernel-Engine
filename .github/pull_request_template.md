@@ -49,5 +49,5 @@ Link detailed documentation and machine-readable artifacts instead of duplicatin
 
 <!-- Introducing an external inference/training runtime, including a new use of
 an existing library? Attach the measured native-versus-external evidence pack
-described in docs/notes/external-runtime-evidence.md. Disclose dependencies
+described in [the external runtime dependency review](https://c-kernel-engine.github.io/C-Kernel-Engine/external-runtime-evidence.html). Disclose dependencies
 selected indirectly through build scripts, Python adapters or binary wheels. -->

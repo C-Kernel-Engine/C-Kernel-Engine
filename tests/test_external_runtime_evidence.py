@@ -25,8 +25,53 @@ class RuntimeEvidenceTests(unittest.TestCase):
                      "version/v8/circuits/model.json"):
             self.assertEqual(gate.signals(path, '{"kernel": "projection_external"}', providers),
                              {"provider:projection_external"})
-        for path in ("tests/test_model.py", "llama.cpp/CMakeLists.txt", "docs/notes/model.md"):
+        for path in ("tests/test_model.py", "server/tests/test_serving.py", "llama.cpp/CMakeLists.txt", "docs/notes/model.md"):
             self.assertEqual(gate.signals(path, "find_package(vendor)"), set())
+
+    def test_existing_preflight_requires_same_map_sources_and_symbol(self):
+        provider = "linear_rows_sgemm_checked_f32"
+        map_path = f"version/v8/kernel_maps/{provider}.json"
+        source_path = "src/kernels/linear_rows_sgemm_checked.c"
+        catalog_path = gate.PREFLIGHT_CATALOG
+        dependency = "blas_cblas_sgemm"
+        native = 'getenv("CK_BLAS_LIBRARY"); dlsym(handle, "cblas_sgemm");'
+        original_map = {"id": provider, "impl": {"sources": [source_path]}}
+        catalog = 'RUNTIME_DEPENDENCIES = {"blas_cblas_sgemm": ("CK_BLAS_LIBRARY", "cblas_sgemm")}\n'
+        base = {
+            source_path: native,
+            map_path: json.dumps(original_map),
+            catalog_path: "RUNTIME_DEPENDENCIES = {}\n",
+        }
+        head = dict(base)
+        head[map_path] = json.dumps(dict(original_map, runtime_dependencies=[dependency]))
+        head[catalog_path] = catalog
+
+        def git(*args):
+            if args[0] == "merge-base":
+                return b"base"
+            if args[:2] == ("diff", "--name-status"):
+                return b"".join(f"M\0{path}\0".encode() for path in head if head[path] != base[path])
+            if args[:2] == ("diff", "--name-only"):
+                return b"".join(path.encode() for path in args[5:] if head[path] != base[path])
+            self.fail(f"Unexpected Git argument vector: {args}")
+
+        def blob(revision, path):
+            return (base if revision == "base" else head)[path]
+
+        with (patch.object(gate, "git", side_effect=git), patch.object(gate, "blob", side_effect=blob),
+              patch.object(gate, "pack_paths", return_value=[]),
+              patch.object(gate, "declared_external_providers", return_value={provider})):
+            self.assertEqual(gate.check("base", "head"), set())
+            head[catalog_path] = catalog + 'backend = "cblas_sgemm"\n'
+            self.assertEqual(gate.check("base", "head"), {f"{catalog_path} backend:cblas_sgemm"})
+            head[catalog_path] = catalog.replace('"cblas_sgemm"', '"dgemm_"')
+            self.assertIn(f"{map_path} map:{dependency}", gate.check("base", "head"))
+            head[catalog_path] = catalog
+            head[source_path] += ' dlsym(handle, "dgemm_");'
+            self.assertIn(f"{map_path} map:{dependency}", gate.check("base", "head"))
+            head[source_path] = native
+            head[map_path] = json.dumps(dict(original_map, variant="different", runtime_dependencies=[dependency]))
+            self.assertIn(f"{map_path} map:{dependency}", gate.check("base", "head"))
 
     def test_compare_commits_and_require_measured_pack(self):
         def git(*args):
