@@ -1,5 +1,13 @@
 var NAVTREEINDEX28 =
 {
+"structck__block__iq2__xs.html#ad671a4b2ea166d426c0bfdda601e8abf":[1,0,16,1],
+"structck__block__iq3__s.html":[1,0,17],
+"structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e":[1,0,17,1],
+"structck__block__iq3__s.html#a8d744880c002e9966a30c8df7773f794":[1,0,17,3],
+"structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54":[1,0,17,2],
+"structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013":[1,0,17,4],
+"structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513":[1,0,17,0],
+"structck__block__iq3__xxs.html":[1,0,18],
 "structck__block__iq3__xxs.html#a6464d1cd317719299ea7b198d5b70f6a":[1,0,18,0],
 "structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307":[1,0,18,2],
 "structck__block__iq3__xxs.html#ada55438929900fc2e26502f546a85746":[1,0,18,1],
@@ -237,17 +245,9 @@ var NAVTREEINDEX28 =
 "structggml__init__params.html#a5b4bf877ba8af2df9bb60e82d7c1cf01":[1,0,101,2],
 "structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,101,1],
 "structggml__init__params.html#abe8bc32cccaebad17a238bd3055eac68":[1,0,101,0],
-"swiglu__kernels_8c.html":[2,0,1,1,211],
-"swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,211,3],
-"swiglu__kernels_8c.html#a0bf1546bf3001e047de6a2e40461fdc2":[2,0,1,1,211,1],
-"swiglu__kernels_8c.html#a102617ea5d170076dc9e1d6ac167617c":[2,0,1,1,211,10],
-"swiglu__kernels_8c.html#a18063a61725eeeeb371d7c9f1e0d410d":[2,0,1,1,211,13],
-"swiglu__kernels_8c.html#a26369aa07808fb6aae4502d54a1ba650":[2,0,1,1,211,9],
-"swiglu__kernels_8c.html#a2d1ada314dda9d7788371a08067917d6":[2,0,1,1,211,7],
-"swiglu__kernels_8c.html#a2f11fffb4367674cd2d81a375fef8067":[2,0,1,1,211,2],
-"swiglu__kernels_8c.html#a369266c24eacffb87046522897a570d5":[2,0,1,1,211,0],
-"swiglu__kernels_8c.html#a4d4e4e82751b575680dda192237167da":[2,0,1,1,211,4],
-"swiglu__kernels_8c.html#a771ec9e8b054416576cf1788ea8d3747":[2,0,1,1,211,8],
-"swiglu__kernels_8c.html#a9f878d17d42282d00f88d10c0bfd603c":[2,0,1,1,211,14],
-"swiglu__kernels_8c.html#acb190f66cb5c281730a5137b2c9a729c":[2,0,1,1,211,6]
+"swiglu__kernels_8c.html":[2,0,1,1,212],
+"swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,212,3],
+"swiglu__kernels_8c.html#a0bf1546bf3001e047de6a2e40461fdc2":[2,0,1,1,212,1],
+"swiglu__kernels_8c.html#a102617ea5d170076dc9e1d6ac167617c":[2,0,1,1,212,10],
+"swiglu__kernels_8c.html#a18063a61725eeeeb371d7c9f1e0d410d":[2,0,1,1,212,13]
 };

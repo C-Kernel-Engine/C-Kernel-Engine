@@ -77,6 +77,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "frame_token_grid_bf16_checked.c", "frame__token__grid__bf16__checked_8c.html", "frame__token__grid__bf16__checked_8c" ],
     [ "gather_rows_bf16_checked.c", "gather__rows__bf16__checked_8c.html", "gather__rows__bf16__checked_8c" ],
     [ "geglu_kernels.c", "geglu__kernels_8c.html", "geglu__kernels_8c" ],
+    [ "gelu_erf_piecewise_coefficients.h", "gelu__erf__piecewise__coefficients_8h.html", "gelu__erf__piecewise__coefficients_8h" ],
     [ "gelu_kernels.c", "gelu__kernels_8c.html", "gelu__kernels_8c" ],
     [ "gelu_kernels_bf16.c", "gelu__kernels__bf16_8c.html", "gelu__kernels__bf16_8c" ],
     [ "gelu_rows_erf_checked.c", "gelu__rows__erf__checked_8c.html", "gelu__rows__erf__checked_8c" ],
