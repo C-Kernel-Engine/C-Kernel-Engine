@@ -4470,7 +4470,7 @@ test_parity.py::test_gelu_parity</p>
 
 
 <details open>
-    <summary>Softmax (26)</summary>
+    <summary>Softmax (27)</summary>
     <div class="accordion-content">
 
 
@@ -4563,6 +4563,16 @@ test_softmax.py::TestSoftmaxForward::test_exact_vs_fast</p>
                 <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
             </div>
             <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">int ck_prefix_softmax_rows_f32(const float * logits, size_t logits_elements, const int32_t * counts, size_t count_elements, float * output, size_t output_elements, size_t rows, size_t columns)</pre>
+            <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
+        </div>
+
+
+        <div class="card" style="margin-bottom: 1rem;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <code style="font-size: 1rem; background: none; color: var(--orange); padding: 0;">ck_softmax_top1_router_bf16_checked</code>
+                <span class="badge badge-green" style="margin-left: 0.5rem;">Forward</span>
+            </div>
+            <pre style="margin: 0.5rem 0; font-size: 0.8rem; overflow-x: auto;">int ck_softmax_top1_router_bf16_checked(const uint16_t * logits, const float * bias, int32_t * expert, float * route, size_t rows, size_t classes, size_t logits_elements, size_t skip_last)</pre>
             <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem;"></p>
         </div>
 

@@ -75,17 +75,17 @@ var NAVTREEINDEX =
 "prefill__fused__gemm_8c.html#abafc3abe1909ec3e623f7b14ccffff93",
 "rope__kernels_8c.html#a1acd69d400f0d899addb2176e525d70c",
 "rwkv7__decode_8c.html#accc63d21caf6b535bf363db46ba463bb",
-"structCKIRV2Graph.html#a5296e6ba849fa74670cf9290065ac2c9",
-"structCKLayerGradOffsets.html#a82753a3f1720cb7fdad8ef3576354a72",
-"structCKSection.html#a0c37521cc2163ed38a4d65ff9ce2f381",
-"structMemoryInfo.html#a8cf60ff7368ef5b531d0722edf78b2e2",
-"structck__capability__t.html#a691a1ed7473609bba2431299aab8bded",
-"system__topology_8c.html#a685baee571576af254de8ea2cd9eaed8",
-"true__bpe_8c.html#a3104aa4090ca7c3e48fc8b7811019059",
-"v6_85_2test__generated_2generic__api__test_8c.html#a1f366f5af792066942b1a20c0a0f9da6",
-"v6_85__inference_8c.html#ad050fd71ced44460a0c723a1715c40e5",
-"v6_86_2test__generated_2generic__api__test_8c.html#a91f1fd56517ea08a87dc94391c3400b6",
-"v6__cli_8c.html#a0cdc298ad136eb633697b6271887b129"
+"structCKIRV2Buffer.html#a92f6356a2149550923b521d604bc9486",
+"structCKLayerGradOffsets.html#a74e5a33425000ab5ca9b5e36edfa96b3",
+"structCKPoolBlock.html#ad15144404362a0676f0c46a5b5a8d0ba",
+"structMemoryInfo.html#a53dbc361ce7012951ceff084c52b17b9",
+"structck__bump__alloc__t.html#ac6dedb478c486e2b22066b7bef49676d",
+"system__topology_8c.html#a3e80c10682d58f63c4fa70b98e6a7dfb",
+"true__bpe_8c.html#a136114a1da9e0646aff5e045c91cffff",
+"v6_85_2test__generated_2generic__api__test_8c.html#a11428e9f23a9e321a1f3e75a08a018be",
+"v6_85__inference_8c.html#a53864017610873792c507648637f2475",
+"v6_86_2test__generated_2generic__api__test_8c.html#a83458b1e905b9c5349605debf60e4cff",
+"v6_86__simple_8c.html#af54f2c2adca44cf32db5f8ad83ea37b4"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';
