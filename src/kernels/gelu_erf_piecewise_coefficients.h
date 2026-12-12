@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2019 Intel Corporation
+// Coefficients from the oneDNN 3.12 GELU minimax approximation.
+// https://github.com/uxlfoundation/oneDNN/blob/80afa71049cd69a3df32adcccb623b12cd7baa22/src/cpu/x64/injectors/jit_uni_eltwise_injector.cpp
+#ifndef CK_GELU_ERF_PIECEWISE_COEFFICIENTS_H
+#define CK_GELU_ERF_PIECEWISE_COEFFICIENTS_H
+#include <stdint.h>
+
+static const uint32_t ck_gelu_minimax_coefficients[6][25] = {
+    {
+        UINT32_C(0xa6f2cb94), UINT32_C(0x32827792), UINT32_C(0x3381cc0c), UINT32_C(0x34523d4a), UINT32_C(0x351ac44d),
+        UINT32_C(0x35f36d88), UINT32_C(0x36ee8229), UINT32_C(0x37b8a3bb), UINT32_C(0x3867a213), UINT32_C(0x3940033b),
+        UINT32_C(0x3a2a5a1d), UINT32_C(0x3ae35863), UINT32_C(0x3b7828f2), UINT32_C(0x3c08b14b), UINT32_C(0x3c515ed3),
+        UINT32_C(0xbb503236), UINT32_C(0xbd8d8e5e), UINT32_C(0xbe8abcd9), UINT32_C(0xbf0c19a2), UINT32_C(0xbeccb328),
+        UINT32_C(0x3e176ced), UINT32_C(0x3f470d99), UINT32_C(0x3f7abb28), UINT32_C(0x3f800000), UINT32_C(0x00000000),
+    },
+    {
+        UINT32_C(0x3f4c422a), UINT32_C(0x3f4c421f), UINT32_C(0x3f4c4207), UINT32_C(0x3f4c41cb), UINT32_C(0x3f4c413b),
+        UINT32_C(0x3f4c3fad), UINT32_C(0x3f4c3a2f), UINT32_C(0x3f4c2d40), UINT32_C(0x3f4c146a), UINT32_C(0x3f4bc341),
+        UINT32_C(0x3f4ad08c), UINT32_C(0x3f48f8cf), UINT32_C(0x3f45fac7), UINT32_C(0x3f404e07), UINT32_C(0x3f3b980f),
+        UINT32_C(0x3f48dff3), UINT32_C(0x3f78b21b), UINT32_C(0x3fbb0704), UINT32_C(0x40019c32), UINT32_C(0x3fe536d6),
+        UINT32_C(0x3f81331e), UINT32_C(0x3e6c8684), UINT32_C(0x3c98f936), UINT32_C(0x00000000), UINT32_C(0x3f800000),
+    },
+    {
+        UINT32_C(0xb62173f4), UINT32_C(0x3735e4cf), UINT32_C(0x37f2ff89), UINT32_C(0x388c23be), UINT32_C(0x3917535c),
+        UINT32_C(0x39ab2ab0), UINT32_C(0x3a60fadb), UINT32_C(0x3af9b960), UINT32_C(0x3b6e5491), UINT32_C(0x3c0a4ec5),
+        UINT32_C(0x3ca5aa8c), UINT32_C(0x3d2138d9), UINT32_C(0x3d8737d4), UINT32_C(0x3ddfb660), UINT32_C(0x3e0f27ab),
+        UINT32_C(0x3d94004b), UINT32_C(0xbe0efdeb), UINT32_C(0xbf1d96c3), UINT32_C(0xbf89db58), UINT32_C(0xbf6d9897),
+        UINT32_C(0xbef69fb8), UINT32_C(0xbdc4f8a8), UINT32_C(0xbbde6422), UINT32_C(0x00000000), UINT32_C(0x00000000),
+    },
+    {
+        UINT32_C(0xbe081a19), UINT32_C(0xbe084570), UINT32_C(0xbe08639b), UINT32_C(0xbe089837), UINT32_C(0xbe08f409),
+        UINT32_C(0xbe09ab95), UINT32_C(0xbe0b66d0), UINT32_C(0xbe0e400a), UINT32_C(0xbe124df8), UINT32_C(0xbe1bde02),
+        UINT32_C(0xbe2f19c9), UINT32_C(0xbe4931bf), UINT32_C(0xbe685fbc), UINT32_C(0xbe89c95f), UINT32_C(0xbe96cbca),
+        UINT32_C(0xbe8044aa), UINT32_C(0xbe0550f2), UINT32_C(0x3dcfd6a1), UINT32_C(0x3e94c826), UINT32_C(0x3e79345f),
+        UINT32_C(0x3decec91), UINT32_C(0x3ca46568), UINT32_C(0x3aa1e00a), UINT32_C(0x00000000), UINT32_C(0x00000000),
+    },
+    {
+        UINT32_C(0xba3d61db), UINT32_C(0x39f097a3), UINT32_C(0x3a5845dc), UINT32_C(0x3ab1fa35), UINT32_C(0x3b0cefb8),
+        UINT32_C(0x3b653ab6), UINT32_C(0x3bcae527), UINT32_C(0x3c221712), UINT32_C(0x3c6c5840), UINT32_C(0x3cc0a703),
+        UINT32_C(0x3d1dcc19), UINT32_C(0x3d63656d), UINT32_C(0x3d955907), UINT32_C(0x3dbf9910), UINT32_C(0x3dd53f69),
+        UINT32_C(0x3db7dcef), UINT32_C(0x3d639ebe), UINT32_C(0xba6ede48), UINT32_C(0xbd22be69), UINT32_C(0xbd041cf1),
+        UINT32_C(0xbc64f5ab), UINT32_C(0xbb097a32), UINT32_C(0xb8ebf380), UINT32_C(0x00000000), UINT32_C(0x00000000),
+    },
+    {
+        UINT32_C(0x3cb7d80c), UINT32_C(0x3c9b6050), UINT32_C(0x3c978d11), UINT32_C(0x3c92e850), UINT32_C(0x3c8d058b),
+        UINT32_C(0x3c848454), UINT32_C(0x3c6cd623), UINT32_C(0x3c4c824b), UINT32_C(0x3c2a7935), UINT32_C(0x3be0b390),
+        UINT32_C(0x3b0651ac), UINT32_C(0xbb232f53), UINT32_C(0xbbd42fa0), UINT32_C(0xbc2c5366), UINT32_C(0xbc492c9e),
+        UINT32_C(0xbc2a7aa6), UINT32_C(0xbbd55d04), UINT32_C(0xba823a76), UINT32_C(0x3b102aa8), UINT32_C(0x3ae25a7e),
+        UINT32_C(0x3a31f792), UINT32_C(0x38b84375), UINT32_C(0x3689bb5a), UINT32_C(0x00000000), UINT32_C(0x00000000),
+    },
+};
+
+#endif

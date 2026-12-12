@@ -1008,6 +1008,10 @@ TEST_SUITES = {
         "Checked Packed BF16 Grouped Conv1D Arithmetic", "kernels",
         ROOT / "tests" / "test_v8_bf16_packed_grouped_conv.py", pytest=True,
     ),
+    "zaya_reference_arithmetic": TestSuite(
+        "Checked ZAYA Attention Reduction and Piecewise GELU", "kernels",
+        ROOT / "tests" / "test_v8_zaya_reference_arithmetic.py", pytest=True,
+    ),
     "zaya_trace_contract": TestSuite(
         "ZAYA Paired Trace and BF16 RoPE Input Contracts", "inference",
         ROOT / "tests" / "test_v8_zaya_trace_comparison.py", pytest=True,
