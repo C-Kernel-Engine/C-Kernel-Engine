@@ -4,10 +4,12 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from tests.test_v8_inkling2_routed_moe import pack_quant
+from version.v8.scripts import replay_inkling2_text_loop_v8 as replay
 from version.v8.scripts.build_inkling2_decoder_block_v8 import first_block_weights
 from version.v8.scripts.build_inkling2_text_loop_v8 import resident_text_loop, text_token_loop
 from version.v8.scripts.checked_execution_exports_v8 import load_exports
@@ -29,6 +31,50 @@ CONFIG = {
 
 
 class InklingTextLoopTests(unittest.TestCase):
+    def test_base_rejects_other_formats_and_configs_before_opening_weights(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "config.json"
+            config.write_text("{}")
+            output = root / "output"
+            args = ["replay", "--checkpoint", "base", "--gguf", str(root / "missing.gguf"),
+                    "--config", str(config), "--tokens-file", str(root / "missing.ids"), "--output", str(output)]
+            for extra in ([], ["--weight-format", "q4_k_m"]):
+                with self.subTest(extra=extra), patch("sys.argv", args + extra):
+                    with self.assertRaises(SystemExit) as error:
+                        replay.main()
+                    self.assertEqual(error.exception.code, 2)
+                    self.assertFalse(output.exists())
+
+    def test_base_checks_weight_identity_and_uses_the_publisher_eos(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "config.json"
+            config.write_text(json.dumps({"text_config": {"unpadded_vocab_size": 24}, "eos_token_id": 7}))
+            tokens = root / "prompt.ids"
+            tokens.write_text("5 11\n")
+            gguf = root / "base.gguf"
+            gguf.write_bytes(b"test")
+            output = root / "output"
+            args = ["replay", "--checkpoint", "base", "--gguf", str(gguf), "--config", str(config),
+                    "--tokens-file", str(tokens), "--context-capacity", "4", "--chunk-tokens", "2",
+                    "--greedy-tokens", "2", "--stop-id", "9", "--output", str(output)]
+            with (
+                patch("sys.argv", args),
+                patch.object(replay, "BASE_CONFIG_SHA256", hashlib.sha256(config.read_bytes()).hexdigest()),
+                patch.object(replay, "BASE_Q8_BYTES", 4),
+                patch.object(replay, "read_gguf_header") as read_header,
+            ):
+                with self.assertRaisesRegex(ValueError, "bytes differ from the pinned artifact"):
+                    replay.main()
+                read_header.assert_not_called()
+
+            report = json.loads((output / "report.json").read_text())
+            self.assertEqual(report["checkpoint"], "base")
+            self.assertEqual(report["publisher_revision"], replay.BASE_CONFIG_REVISION)
+            self.assertEqual(report["gguf_revision"], replay.BASE_Q8_REVISION)
+            self.assertEqual(report["stop_ids"], [7, 9])
+
     def test_native_full_schedule_split_equivalence(self):
         rng = np.random.default_rng(516)
         ids = np.array([5, 11, 3, 14, 5], dtype=np.int32)

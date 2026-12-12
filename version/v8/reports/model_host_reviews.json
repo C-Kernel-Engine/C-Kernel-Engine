@@ -67,9 +67,9 @@
       "path": "version/v8/scripts/replay_inkling2_text_loop_v8.py",
       "symbol": "main",
       "kind": "Diagnostic loop",
-      "stage": "The greedy replay verifies pinned weights, selects IDs from generated logits, and calls the generated append entry from Python. This finding applies to the replay command.",
+      "stage": "The Python replay validates pinned Base or post-trained weights and selects greedy IDs. Generated C runs prefill and cached append. Base adds its publisher EOS to the stop policy and consumes raw token IDs.",
       "next": "Trace a fresh request through the deployed endpoint before assigning production debt.",
-      "source_sha256": "49a50585363a8f16f4832ad62e2f797e682d3669d2e98fef20d138fdb21d51b7"
+      "source_sha256": "ea41a151e85648d306d398ffe3648427e86f3c71aa9b01632ec13eb6ffe2fee9"
     }
   ],
   "Bison": [
