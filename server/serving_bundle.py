@@ -12,6 +12,10 @@ from typing import Any
 PROTOCOLS = frozenset({"none", "tagged_json", "bare_json", "qwen_xml", "qwen_code_xml", "qwen_code_xml_raw_v2", "gemma4_dsl_v1", "muse_atem_v1", "nemotron_toolcall_v1"})
 SCHEMA = "cke.resolved_serving.v1"
 RUNTIME_DEPENDENCIES = {
+    "blas_cblas_sgemm": ("CK_BLAS_LIBRARY", "cblas_sgemm"),
+    "blas_vs_erf": ("CK_BLAS_LIBRARY", "vsErf"),
+    "blas_dgemm": ("CK_BLAS_LIBRARY", "dgemm_"),
+    "blas_bf16_cblas": ("CK_BLAS_LIBRARY", "cblas_gemm_bf16bf16f32"),
     "mkl_gemm_bf16bf16f32": ("CK_MKL_LIBRARY", "gemm_bf16bf16f32"),
     "mkl_sgemm": ("CK_MKL_LIBRARY", "sgemm_"),
     "mkl_strsm": ("CK_MKL_LIBRARY", "strsm_"),
@@ -186,6 +190,10 @@ def verify_runtime_dependencies(doc: dict[str, Any], *, native_library: Path | N
             raise ValueError(f"unsupported native runtime dependency: {dependency}")
         variable, symbol = RUNTIME_DEPENDENCIES[dependency]
         path = os.environ.get(variable) or None
+        # The SGEMM and vector-erf kernels only dlopen an explicit library.
+        if path is None and dependency in {"blas_cblas_sgemm", "blas_vs_erf"}:
+            missing.append(f"{symbol} (set {variable} to a library that exports it)")
+            continue
         if exports(path, symbol):
             continue
         if path is None and native_library is not None and exports(native_library, symbol):

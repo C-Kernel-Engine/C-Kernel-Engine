@@ -1634,6 +1634,11 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_nemotron35_raw_mel.py",
         pytest=True, timeout_sec=90,
     ),
+    "nemotron35_pee_fusion": TestSuite(
+        "Nemotron 3.5 Transcribe Generated PEE Fusion", "inference",
+        ROOT / "tests" / "test_v8_nemotron35_pee_fusion.py",
+        pytest=True, timeout_sec=90,
+    ),
     "inkling2_mini_q8_decoder_block": TestSuite(
         "Inkling 2 Mini Packed Q8 Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q8_decoder_block.py",
@@ -2465,6 +2470,10 @@ TEST_SUITES = {
     "nightly_verdict_contract": TestSuite(
         "Nightly Required Verdict and Nonblocking Diagnostic Contracts", "inference",
         ROOT / "tests" / "test_verify_nightly_results.py",
+    ),
+    "make_diagnostic_verdicts": TestSuite(
+        "Make and llama.cpp Parity Exit Contracts", "kernels",
+        ROOT / "tests" / "test_make_diagnostic_verdicts.py",
     ),
     "nightly_runner_hardware": TestSuite(
         "Nightly Runner Hardware Capture",
@@ -4000,12 +4009,12 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
                 perf_unit = target_info.get("perf_unit", "")
 
         status = "pass" if result.returncode == 0 else "fail"
+        output_lines = (
+            re.sub(r'\x1b\[[0-9;]*m', '', line).strip()
+            for line in f"{result.stdout}\n{result.stderr}".splitlines()
+        )
         explicit_skip = next(
-            (
-                line.strip()
-                for line in f"{result.stdout}\n{result.stderr}".splitlines()
-                if line.strip().lower().startswith("skip:")
-            ),
+            (line for line in output_lines if line.lower().startswith(("skip:", "[skip]"))),
             "",
         )
         if result.returncode == 0 and explicit_skip:

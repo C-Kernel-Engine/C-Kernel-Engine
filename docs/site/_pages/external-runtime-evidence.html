@@ -1,0 +1,97 @@
+<!-- TITLE: External runtime dependency review -->
+<!-- NAV: contributing -->
+<div class="container">
+<h1>External runtime dependency review</h1>
+<p>Run this review when a PR adds a third-party library to a shipped inference or training path, makes an accelerator mandatory, or starts using an existing external backend for another provider. Base the decision on the best available native CKE implementation on each target for which the change claims a benefit. Until the comparison exists, record the path as experimental. Do not advertise it as native or promote it to the default. Historical dependencies are not evidence for new uses.</p>
+<h2>Questions for the author and reviewer</h2>
+<ol>
+<li><strong>Where does the dependency enter?</strong> Identify the model, operation, phase, CPU/ISA, provider selected at runtime, and whether the library is needed to build, prepare weights, start a session, tokenize, or execute a request. Include version, distribution cost, threading runtime and behavior when the library is absent.</li>
+<li><strong>Where does native CKE spend its time?</strong> Attach a native profile with symbols and the fraction of request time in the candidate kernel. On Linux start with <code>perf stat</code> and <code>perf record</code>; Intel VTune/Advisor and AMD uProf are alternatives. Include commands, thread affinity, and counter limitations. If hardware counters are inaccessible, use sampling and a calibrated throughput or bandwidth microbenchmark. A vendor peak specification or a screenshot of total wall time does not establish a bottleneck.</li>
+<li><strong>How much room remains?</strong> Measure arithmetic intensity and a roofline using sustainable compute and memory bandwidth for that CPU, dtype and thread count. For latency-, synchronization-, or dispatch-bound work, give an appropriate measured ceiling such as operations/s or calls/s and explain the limiting resource. Report achieved and attainable rates in the same units. Explain idle time, cache misses, packing, conversion and thread scaling where they affect the result. High utilization of one kernel alone says little about end-to-end headroom.</li>
+<li><strong>What native improvements did you actually try?</strong> Identify the baseline revision, best native provider, alternatives tested, their measurements, and the most promising untried improvement. Explain why implementing it is unlikely to close the observed gap. If the native implementation is missing or obviously untuned, keep the performance exception open.</li>
+<li><strong>Does the library improve the user workload at comparable quality?</strong> Compare identical weights, shape, cache policy, prompt or batch, output length, numerical tolerance and thread budget. Record cold start separately; include packing, conversion and synchronization in steady-state request cost. Interleave runs, preserve raw timings and report variability. For promoted configurations, both runs must show a median request-time gain larger than the sum of the two median absolute deviations. This is a noise screen, not a confidence interval. Three repeats is a CI floor; collect more when the difference is close to noise. Include a parity result from the same workload and evaluate regressions on affected fallback paths.</li>
+<li><strong>What exactly gets approved?</strong> Name the measured scope and whether dispatch is opt-in. A reviewer should reject promotion if the apparent gain is noise, the native baseline leaves a credible improvement unexplored, or the deployment cost outweighs the benefit. No fixed speedup ratio establishes this judgment.</li>
+</ol>
+<p>Existing CKE tools include <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/scripts/perf_stat_v8_prefill_compare.py">the prefill perf-stat comparison</a> and <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/scripts/profile_v8_prefill_roofline.sh">the prefill roofline driver</a>.</p>
+<h2>Evidence pack</h2>
+<p>Add a JSON record at <code>version/v8/reports/external-runtime/&lt;descriptive-name&gt;.json</code>. Store compact, scrubbed evidence as separate tracked files, for example in a subdirectory beside the record. Each target CPU/workload combination needs its own measurements. To see missing coverage on your committed branch run <code>python3 scripts/check_external_runtime_evidence.py origin/main HEAD</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>classification</code>, <code>covers</code></td>
+<td>Use <code>external_runtime</code> and an array containing the exact path-and-signal strings printed by CI. For an indirectly introduced dependency that CI did not detect, describe the location in this array and submit the pack for review.</td>
+</tr>
+<tr>
+<td><code>dependency</code>, <code>scope</code>, <code>native_provider</code>, <code>external_provider</code></td>
+<td>Library/version, affected execution paths and actual selected implementations.</td>
+</tr>
+<tr>
+<td><code>hardware</code>, <code>workload</code>, <code>controls</code>, <code>reproduce</code></td>
+<td>CPU, ISA, workload dimensions, matching controls, build revisions and runnable commands.</td>
+</tr>
+<tr>
+<td><code>hotspot</code>, <code>bottleneck</code>, <code>native_trials</code>, <code>remaining_headroom</code></td>
+<td>Answers to questions 2–4 with measured quantities.</td>
+</tr>
+<tr>
+<td><code>native_ceiling</code></td>
+<td>Object with positive numeric <code>achieved</code> and <code>attainable</code> rates and their common <code>unit</code>.</td>
+</tr>
+<tr>
+<td><code>target_cpus</code>, <code>approved_cores</code></td>
+<td>Exact CPU names as captured on the hosts. Map each CPU to the core counts eligible for temporary adoption. Include both Ryzen and Core i7 P3 when claiming a benefit on both.</td>
+</tr>
+<tr>
+<td><code>workload_manifest</code>, <code>workload_sha256</code></td>
+<td>Tracked manifest and its SHA-256. Include input and weight hashes, dtype, shapes, prompt/decode lengths, seed, warmup policy, build commands, compiler flags, backend versions and relevant environment.</td>
+</tr>
+<tr>
+<td><code>series</code>, <code>independent_series</code></td>
+<td>Arrays of paths to raw collector records from the author and independent rerunner. Each set covers 1, 2 and 8 physical cores per target for native and candidate. CI recomputes the end-to-end medians and requires a gain for every approved core count. Retain losses at other core counts.</td>
+</tr>
+<tr>
+<td><code>comparators</code></td>
+<td>Objects keyed by <code>llama.cpp</code>, <code>oneDNN</code>, <code>MKL</code>, and <code>PyTorch</code>. Each has a measured <code>backend</code> series label or an <code>inapplicable_reason</code>, e.g. no equivalent operator or numerical contract.</td>
+</tr>
+<tr>
+<td><code>owner</code>, <code>reviewer</code>, <code>expires</code>, <code>native_followup</code></td>
+<td>Accountable owner, trusted independent signer, ISO date within 90 days, and next native optimization or removal criterion. The daily audit flags expired approvals; it does not edit deployment configuration.</td>
+</tr>
+<tr>
+<td><code>artifacts</code></td>
+<td>Object mapping <strong>every</strong> evidence file path, including both sets of measurements, to the SHA-256 of its committed bytes.</td>
+</tr>
+<tr>
+<td><code>numerical_check</code></td>
+<td>Object with <code>metric</code>, measured <code>max_error</code>, and the existing parity <code>limit</code> for the comparison.</td>
+</tr>
+<tr>
+<td><code>parity</code>, <code>deployment_cost</code>, <code>fallback</code></td>
+<td>Observed numerical outcome, footprint and cold start changes, and the tested outcome with the library absent.</td>
+</tr>
+<tr>
+<td><code>profile_artifact</code>, <code>headroom_artifact</code>, <code>timing_artifact</code>, <code>parity_artifact</code></td>
+<td>Repository paths to nonempty evidence files from these runs.</td>
+</tr>
+</tbody>
+</table>
+<p>The Change Metadata job compares first-party source/build signals and v8 map declarations against the merge base. It checks new per-file loader, known backend/import, link, CMake discovery, declared dependencies, and literal references to registered external providers in v8 circuits, TTS, decision and other v8 paths. Reviewers must also check indirect or transitive dependencies, computed or indirect dispatch to existing providers, and packaged artifacts. Source inspection cannot establish the loaded runtime closure.</p>
+<p>A reference oracle, build-only converter, or CKE-owned shared object can trigger a source signal. For those cases use <code>classification: no_new_runtime_dependency</code> with <code>covers</code>, <code>scope</code>, <code>reason</code>, <code>reproduce</code> and a <code>verification_artifact</code> showing the deployed path runs without the alleged new dependency or uses the same existing runtime. Reviewers verify this classification. New external map dependencies require the full pack. The gate verifies serving-preflight declarations for the eight providers in the <a href="model-runtime-dependency-sweep.html">runtime dependency sweep</a> against their existing map definitions and native symbol lookups. A declaration that changes the mapped implementation or required symbol still goes through the evidence gate. Existing OpenMP restrictions continue to apply.</p>
+<h2>Reproduce and attest</h2>
+<p>On a clean Linux checkout, an operator runs the benchmark command under the collector. The benchmark must report the backend it actually selected and print one JSON object with <code>backend</code>, <code>kernel_ms</code>, and <code>request_ms</code> on stdout. Keep informational logs on stderr. Pick logical CPU IDs corresponding to distinct physical cores; on a hybrid CPU identify P/E cores in the controls. Repeat with identical affinity for each backend. Example invocation, substituting the real workload and executable:</p>
+<pre><code class="language-sh">python3 scripts/collect_runtime_benchmark.py --backend native --cpus 0,2 \
+  --workload-manifest /bench/workload.json --repeats 7 -- \
+  /bench/run-kernel-and-request --provider native &gt; /bench/native-2.json
+</code></pre>
+<p>The collector records its argument vector, CPU/ISA, kernel, Git revision, affinity, thread environment, per-run elapsed process time, reported kernel/request time and stdout digest. It cannot independently establish that an arbitrary benchmark reports honest internal timings. Review the executable, compare process-level costs, inspect counters and repeat the experiment. CI never executes commands copied out of a submitted pack.</p>
+<p>The independent operator checks the benchmark revision and workload, reproduces the sweep on the claimed hardware, inspects raw artifacts and signs the <strong>final pack bytes</strong>. Copy the evidence into the repository before signing. For a source-only classification the signer checks the clean deployment evidence. Configure the repository Actions variable <code>CK_PERF_ALLOWED_SIGNERS</code> with SSH allowed-signers records (<code>reviewer-id ssh-ed25519 PUBLIC_KEY</code>). Keep private keys outside PR jobs. To sign locally:</p>
+<pre><code class="language-sh">ssh-keygen -Y sign -f ~/.ssh/perf-review -n cke-runtime-evidence version/v8/reports/external-runtime/NAME.json
+</code></pre>
+<p>Commit the resulting sibling <code>.json.sig</code>. CI rejects missing/untrusted signatures or altered referenced artifacts. A signed record identifies the reviewer who attests to reproduction. It cannot prevent collusion or replace protection of reviewer keys, the workflow and the default branch.</p>
+</div>

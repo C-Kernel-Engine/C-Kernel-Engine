@@ -46,6 +46,7 @@ Raw CLI examples:
 
 After a run exists:
   ./build/ck-cli-v8 --list
+  version/v8/scripts/cks-v8-run audit-dependencies --bundles /path/to/prepared/bundle
 
 Serve over HTTP/SSE (OpenAI Responses shape):
   version/v8/scripts/cks-v8-run serve hf://Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf \\
@@ -164,6 +165,10 @@ needs_bootstrap() {
       ;;
   esac
 }
+
+if [ "${1:-}" = "audit-dependencies" ]; then
+  exec "${CONFIGURED_PY:-$SYSTEM_PY}" "$PROJECT_ROOT/scripts/audit_model_runtime_dependencies.py" "${@:2}"
+fi
 
 if requires_source_integrity "$@"; then
   "$SYSTEM_PY" "$PROJECT_ROOT/scripts/check_source_integrity.py"

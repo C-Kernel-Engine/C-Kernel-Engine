@@ -444,6 +444,9 @@ PY
                 log_step "ggml kernel test library refreshed"
             else
                 log_warn "Could not refresh kernel test library"
+                if [ "$REQUIRE_KERNEL_PARITY" = true ]; then
+                    exit 1
+                fi
             fi
             cd "$ROOT_DIR"
         fi
@@ -465,6 +468,9 @@ if make libck_parity.so 2>&1; then
     fi
 else
     log_warn "libck_parity.so build failed, kernel parity tests will be skipped"
+    if [ "$REQUIRE_KERNEL_PARITY" = true ]; then
+        exit 1
+    fi
 fi
 
 # Exit early if --skip-tests was specified (build only)
@@ -492,6 +498,8 @@ CK_LIB_EXISTS=false
 [ -f "$BUILD_DIR/libck_parity.so" ] && CK_LIB_EXISTS=true
 
 if [ "$REQUIRE_KERNEL_PARITY" = true ]; then
+    # The Python loader must fail even if a library exists but cannot be loaded.
+    export CK_SKIP_IF_MISSING=0
     if [ ! -f "$KERNEL_TEST" ] || [ "$LLAMA_LIB_EXISTS" = false ] || [ "$CK_LIB_EXISTS" = false ]; then
         log_error "Required llama.cpp kernel parity inputs are missing; PyTorch is not a substitute"
         exit 1

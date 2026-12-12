@@ -111,9 +111,12 @@ class Backbone:
 
 
 class Session:
-    def __init__(self, checkpoint, bundle, weights, build_dir):
+    def __init__(self, checkpoint, bundle, weights, build_dir, *, tower_projection="blas"):
         from tokenizers import Tokenizer
 
+        if tower_projection not in {"native", "blas"}:
+            raise ValueError(f"unknown tower projection provider: {tower_projection}")
+        self.tower_settings = dict(TOWER_SETTINGS, blas=tower_projection == "blas")
         self.build_dir = build_dir
         self.weights, self.tables, feedback = load_speech_weights(checkpoint)
         self.codec_weights, self.rotary = load_codec(checkpoint)
@@ -133,7 +136,7 @@ class Session:
             self.feedback = self.compile("feedback", feedback_circuit(), {})
             self.feedback[2]("codebook_embeddings", np.uint16)[:] = feedback
             self.tower_capacity = min(self.backbone.capacity, 256)
-            graph = build_circuit(prefix_rows=self.tower_capacity, **TOWER_SETTINGS)
+            graph = build_circuit(prefix_rows=self.tower_capacity, **self.tower_settings)
             self.tower = self.compile("tower", graph, self.weights, target_isa="avx2")
             self.fill_tables(self.tower[2], prefill=False)
         except BaseException:
@@ -172,7 +175,7 @@ class Session:
 
     def prefill_tower(self, hidden):
         rows = len(hidden) - 1
-        settings = {key: value for key, value in TOWER_SETTINGS.items() if key != "residual_vocab"}
+        settings = {key: value for key, value in self.tower_settings.items() if key != "residual_vocab"}
         run, arena, view, _ = self.compile(
             f"prefill-{rows}", build_prefill_circuit(rows, **settings), self.weights, target_isa="avx2")
         view("hidden", np.uint16)[:] = bf16_bits(hidden[:-1])
@@ -186,8 +189,7 @@ class Session:
         self.fill_tables(view, prefill=True)
         status = run(arena, len(arena))
         if status:
-            raise RuntimeError(f"generated tower prefill failed for {rows} rows (status {status}); "
-                               "check that the tower BLAS provider can resolve dgemm_ via CK_BLAS_LIBRARY")
+            raise RuntimeError(f"generated tower prefill failed for {rows} rows (status {status})")
         for label in self.tables:
             for plane, name in (("key", "k_rotary"), ("value", "v")):
                 target = self.tower[2](f"{label}_prefix_{plane}", np.uint16)
@@ -298,14 +300,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "bundle", "weights", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--tower-projection", choices=("native", "blas"), default="blas",
+                        help="select projections for tower prefill and frame generation")
     parser.add_argument("--text", required=True, action="append")
     parser.add_argument("--max-frames", type=int, default=96)
     parser.add_argument("--require-eos", action="store_true", help="publish only nonempty speech completed by the model")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
-    with Session(args.checkpoint, args.bundle, args.weights, args.output / "build") as session:
+    with Session(args.checkpoint, args.bundle, args.weights, args.output / "build",
+                 tower_projection=args.tower_projection) as session:
         for index, text in enumerate(args.text, 1):
             samples, report = session.synthesize(text, args.max_frames, require_eos=args.require_eos)
+            report["tower_projection"] = args.tower_projection
             stem = args.output / f"request-{index}"
             temporary = stem.with_suffix(".wav.tmp")
             try:

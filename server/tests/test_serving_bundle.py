@@ -148,6 +148,36 @@ def test_selected_native_dependency_fails_before_first_request(setup, monkeypatc
     verify_runtime_dependencies(doc, native_library=complete)
 
 
+@pytest.mark.parametrize(("maps", "symbol", "explicit_library"), [
+    (("linear_rows_sgemm_checked_f32", "attention_cross_sgemm_checked_f32",
+      "attention_cross_sgemm_pool_checked_f32"), "cblas_sgemm", True),
+    (("gelu_rows_vector_erf_checked_f32", "gelu_rows_vector_erf_pool_checked_f32"), "vsErf", True),
+    (("linear_rows_bf16_blas_checked",), "dgemm_", False),
+    (("linear_rows_bf16_cblas_checked", "routed_geglu_bf16_cblas_checked"), "cblas_gemm_bf16bf16f32", False),
+])
+def test_selected_blas_map_preflight(setup, monkeypatch, tmp_path, maps, symbol, explicit_library):
+    declarations = [json.loads((ROOT / "version/v8/kernel_maps" / (name + ".json")).read_text())
+                    ["runtime_dependencies"] for name in maps]
+    assert all(deps == declarations[0] for deps in declarations)
+    _update_test_registry(setup, dependencies=declarations[0])
+    doc = resolve(setup)
+    source = tmp_path / "provider.c"
+    library = tmp_path / "provider.so"
+    source.write_text(f"void {symbol}(void) {{}}\n")
+    subprocess.run(["cc", "-shared", "-fPIC", "-o", str(library), str(source)], check=True)
+    monkeypatch.setenv("CK_BLAS_LIBRARY", str(tmp_path / "missing.so"))
+    with pytest.raises(ValueError, match=symbol):
+        verify_runtime_dependencies(doc, native_library=library)
+    monkeypatch.setenv("CK_BLAS_LIBRARY", str(library))
+    verify_runtime_dependencies(doc)
+    monkeypatch.delenv("CK_BLAS_LIBRARY")
+    if explicit_library:
+        with pytest.raises(ValueError, match=symbol):
+            verify_runtime_dependencies(doc, native_library=library)
+    else:
+        verify_runtime_dependencies(doc, native_library=library)
+
+
 def test_qsa_map_declares_sparse_attention_runtime_dependencies(setup, monkeypatch, tmp_path):
     qsa_map = ROOT / "version/v8/kernel_maps/qsa_attention_bf16.json"
     dependencies = json.loads(qsa_map.read_text())["runtime_dependencies"]

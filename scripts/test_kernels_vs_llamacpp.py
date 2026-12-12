@@ -1716,7 +1716,7 @@ def main():
         test_method = f"test_{args.kernel}"
         if hasattr(tester, test_method):
             getattr(tester, test_method)()
-            tester.print_summary()
+            sys.exit(0 if tester.print_summary() else 1)
         else:
             print(f"{RED}Unknown kernel: {args.kernel}{RESET}")
             print("Available kernels:")

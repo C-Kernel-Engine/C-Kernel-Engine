@@ -1,9 +1,13 @@
 """Operation replay packets reject stale or semantically inconsistent evidence."""
 
+import ctypes
+import ctypes.util
 import hashlib
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,6 +47,61 @@ class TestReplayVerdict(unittest.TestCase):
         self.assertEqual(replay_verdict(False, True, ["value"]), "difference_already_present_at_input")
         self.assertEqual(replay_verdict(False, True, []), "insufficient_capture")
         self.assertEqual(replay_verdict(False, False, []), "outputs_match")
+
+
+class GeneratedProjectionIsolationTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux loader maps")
+    def test_bf16_projection_in_clean_process(self):
+        from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+        from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
+
+        # Midpoints on either side of an odd BF16 mantissa exercise round-to-nearest-even.
+        weights = np.array([[0x3f80, 0x3b80], [0x3f81, 0x3b80]], dtype=np.uint16)
+        config = dict(num_layers=1, embed_dim=2, num_heads=1, num_kv_heads=1, head_dim=2,
+                      intermediate_size=2, context_length=1, max_seq_len=1,
+                      activation_buffer_dtypes={"input": "bf16", "output": "bf16"})
+        probe = """
+import ctypes as C
+from pathlib import Path
+import sys
+folder, offset, mode = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+data = (folder / 'arena.bin').read_bytes()
+storage = C.create_string_buffer(len(data) + 63)
+address = (C.addressof(storage) + 63) & ~63
+C.memmove(address, data, len(data))
+entry = C.CDLL(str(folder / 'generated.so')).ck_xray_bf16_projection
+entry.argtypes = [C.c_void_p, C.c_size_t]
+for _ in range(2):
+    assert entry(address, len(data)) == 0
+    assert list((C.c_uint16 * 2).from_address(address + offset)) == [0x3f80, 0x3f82]
+if mode == 'native':
+    maps = Path('/proc/self/maps').read_text().lower()
+    for name in ('libblas', 'libopenblas', 'libmkl', 'libdnnl', 'libtorch', 'libsleef', 'libblis'):
+        assert name not in maps, name
+"""
+        with tempfile.TemporaryDirectory() as root:
+            for mode in ("native", "blas"):
+                env = {k: v for k, v in os.environ.items() if k not in (
+                    "CK_BLAS_LIBRARY", "CK_MKL_LIBRARY", "CK_SLEEF_LIBRARY", "LD_PRELOAD")}
+                graph = projection_graph(1, 2, 2)
+                if mode == "blas":
+                    library = ctypes.util.find_library("blas")
+                    if not library or not hasattr(ctypes.CDLL(library), "dgemm_"):
+                        continue  # Native isolation is mandatory even on hosts without LP64 BLAS.
+                    env["CK_BLAS_LIBRARY"] = library
+                    op = graph["block_types"]["block"]["body"]["ops"][0]
+                    op["kernel"] = "linear_rows_bf16_blas_checked"
+                    op["params"]["call_constants"]["work_elements"] = 8
+                folder = Path(root) / mode
+                folder.mkdir()
+                _, arena, view, _ = compile_checked_weight_graph(
+                    folder, graph, {"projection.weight": weights},
+                    {"projection.weight": ([2, 2], "BF16")}, source_config=config)
+                view("input", np.uint16)[:] = 0x3f80
+                offset = view("output", np.uint16).ctypes.data - ctypes.addressof(arena)
+                (folder / "arena.bin").write_bytes(bytes(arena))
+                subprocess.run([sys.executable, "-I", "-S", "-c", probe, str(folder), str(offset), mode],
+                               env=env, check=True)
 
 
 class OperationBundleTests(unittest.TestCase):

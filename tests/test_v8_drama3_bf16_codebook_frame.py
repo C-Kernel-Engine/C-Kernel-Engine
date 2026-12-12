@@ -410,13 +410,15 @@ def pinned_tower_weights(root, torch):
     return weights, tables, settings
 
 
-def test_pinned_codebook_frame(tmp_path, record_property):
+@pytest.mark.parametrize("blas", [False, True], ids=["native", "blas"])
+def test_pinned_codebook_frame(tmp_path, record_property, blas):
     root = os.environ.get("CK_DRAMA3_TOWER_RANGES")
-    if not root or not os.environ.get("CK_BLAS_LIBRARY"):
-        pytest.skip("configure CK_DRAMA3_TOWER_RANGES and CK_BLAS_LIBRARY for the pinned tower")
+    if not root or (blas and not os.environ.get("CK_BLAS_LIBRARY")):
+        pytest.skip("configure the pinned Drama tower ranges and, for BLAS replay, CK_BLAS_LIBRARY")
     torch = pytest.importorskip("torch")
     torch.set_num_threads(4)
     weights, tables, settings = pinned_tower_weights(root, torch)
+    settings["blas"] = blas
     report = run_frame(tmp_path, torch, weights, tables, settings)
     record_property("reports", json.dumps(report))
     assert report["codes"] == report["reference_codes"]

@@ -1770,6 +1770,17 @@
       "position_transform": null,
       "description": "Two ascending FP64 dots over packed IQ4_NL and FP32 operands, stored in FP32 at projection boundaries; ReLU squared and weighted routing sum are FP32 in route order."
     },
+    "routed_relu2_iq4_nl_q8_0_fp32_route_ordered": {
+      "operator_family": "routed_relu2_experts_checked",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "iq4_nl", "output": "fp32"},
+      "compute": {"input": "int8", "weight": "int8", "accumulator": "fp32", "contraction": "disabled", "evaluation_order": "rne_q8_0_pack_then_iq4_nl_lookup_then_signed_int32_per_block_dot_then_ascending_fp32_block_sum_then_relu_squared_then_repeat_pack_and_dot_then_fp32_route_order"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "reduction_update", "output_store"]},
+      "reduction": {"kind": "composite", "order": "stage_ordered", "partial_accumulator": "fp32", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Explicit Q8_0 packing with FP16 block scales before both IQ4_NL projections. Block integer sums are scaled and added in FP32; no cross-backend bitwise promise."
+    },
     "audio_stft_mag_phase_direct_f64_accum_fp32": {
       "operator_family": "audio_stft_mag_phase_checked",
       "status": "validated",

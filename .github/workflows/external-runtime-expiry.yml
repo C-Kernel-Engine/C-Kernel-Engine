@@ -1,0 +1,16 @@
+name: External runtime exception expiry
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check evidence, signatures and expiry on the default branch
+        env:
+          CK_PERF_ALLOWED_SIGNERS: ${{ vars.CK_PERF_ALLOWED_SIGNERS }}
+        run: python3 scripts/check_external_runtime_evidence.py --audit-active

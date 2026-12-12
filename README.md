@@ -61,8 +61,10 @@ For an AI coding agent, this two-sentence prompt is sufficient:
 ### Run More Models Now
 
 For a first run, choose a small text model from the table below. For images,
-recordings, speech synthesis, or decision scores, see the [user model directory](https://cke.antshiv.com/guides/models)
-and the [additional model families](#additional-model-families) below.
+recordings, or speech synthesis, see the [user model directory](https://cke.antshiv.com/guides/models)
+and the [additional model families](#additional-model-families) below. For other
+workflows, see [decision models](#decision-models), [robotics](#robotics-and-video),
+and [diffusion](#diffusion-models-and-video-components).
 
 ```bash
 version/v8/scripts/cks-v8-run run \
@@ -135,18 +137,33 @@ the tested checkpoint and its limits.
 
 | Task | Family | What has run |
 |---|---|---|
-| Text generation | Inkling 2 Mini Q8_0 | Generated-C text preview and long-context replay on Q8_0. The mixed low-bit checkpoint has separate selected-expert and Q5_K token lookup/readout tests. [Inkling guide](https://cke.antshiv.com/guides/inkling) · [Mixed expert](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1439) · [Token I/O](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1441) |
+| Text generation | Inkling 2 Mini Q8_0 and UD-Q3_K_XL | Q8_0 has a generated-C preview and long-context replay. The released mixed-format UD-Q3_K_XL checkpoint matched llama.cpp for eight greedy tokens through generated prefill and cached decode. The run hit its token limit; exact logits and serving are not established. [Inkling guide](https://cke.antshiv.com/guides/inkling) · [Low-bit replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1450) |
+| Text generation | Qwen4-35B-A3B archived Q4_K_M | Generated C ran raw continuation and a one-turn chat smoke with a normal stop. Two greedy IDs matched llama.cpp, but full logit rows differed. The newer sharded export, long context, and serving remain unverified. [Pinned archive and command](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#qwen4-35b-a3b-bringup) |
+| Text generation | Prime Intellect INTELLECT-3 Q3_K_XL and Q4_K_M | Generated C reads the original split GGUF shards directly. The experimental loopback reader streams text; Q4_K_M matched 48 greedy IDs across two prompts. That comparison did not establish completed answers, natural stops, or matched latency. [CLI and loopback runbook](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#intellect3-direct-text) |
 | Text and tool use | Ai2 DR-Tulu2-4B BF16 | The generated Qwen3.5 circuit ran text and teacher-forced continuation against CPU PyTorch. A local HTTP trial completed a search tool call and response. [Replay and serving command](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#dr-tulu2-bf16-replay) |
 | Numeric table classification | PriorLabs TabPFN v1 | A generated 12-layer classifier accepts new finite numeric tables at the labeled-row and query-row counts chosen at build time. The tested preset covers 1–100 features and 2–10 classes. [Build, prediction and tested datasets](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#tabpfn-v1) |
 | Text serving | DaisyRose-27B and Arete 27B BF16 | Generated C served pinned short requests. Each checkpoint has its own prompt and reference checks. [DaisyRose serving](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1204) · [Arete acceptance](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1243) |
-| Recurrent and diffusion text generation | RWKV-7 and Nemotron Sigma-3B | RWKV-7 has a short-prompt run and recurrent-state tests. Sigma has a seeded native generation loop and a persistent text REPL with cancellation recovery. [RWKV-7 evidence](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1177) · [Sigma REPL](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
-| Image questions | Nemotron Nano VL | A pinned 12B decoder and RADIO vision encoder/projector accepted uploaded images through a local HTTP service. [Tested bundle and request](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1230) |
+| Recurrent text generation | RWKV-7 | Short-prompt generation and recurrent-state checks. [RWKV-7 evidence](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1177) |
+| Image questions | Nemotron Nano 12B v2 VL | A pinned generated RADIO encoder/projector and decoder read simple images through a local HTTP service. A Pi harness read a user-approved image in a one-shot test. One tile only; broad OCR quality and multi-image serving are not certified. [HTTP evidence](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1230) · [Pi result](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1233) |
+| Image questions | Instella-VL-1B | Generated vision math plus a Python-orchestrated CKE decoder matched the PyTorch answer and stop IDs on two public color fixtures. This is not a standalone generated model bundle or a serving result. [Color-pair replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1162) |
 | Transcription | Whisper Large-v3 and Nemotron Streaming ASR | Large-v3 matched 62 speech tokens and the reference transcript on the tested recording. Nemotron transcribed a 2.16-second WAV and matched all 37 reference token and blank events. [Large-v3 recording](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1090) · [Nemotron WAV replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1264) |
+| Transcription | Cohere Transcribe 2 BF16, Nano and full 2B | Both generated paths covered five minutes of audio; Nano also covered 42 minutes in 79 chunks. An opt-in generated decoder cache preserved the tested token trajectories, not bitwise logits. [Long-audio evidence](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1488) · [Cache replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1490) |
 | Speech synthesis | Kokoro 82M, Ming3 TTS 0.5B, Qwen3-TTS | Kokoro builds from public weights and speaks from a Linux C application. Ming3 and Qwen3-TTS CustomVoice have produced WAVs. Qwen3-TTS Base separately matched the first frame’s 16 speaker-conditioned codec IDs. [Speech guide](https://cke.antshiv.com/guides/speech) · [Kokoro C application](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1355) · [Ming3 speaker trial](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1212) · [Qwen Base scope](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1213) |
 | Document speech | Phonon 31M | A standalone Linux program reads bounded English sentences and writes WAV audio. On a ten-sentence document, Whisper recovered all 107 normalized words in order. [Export and run the reader](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-tts-phonon-bringup.html) |
 | Speech generation | Fish Audio Drama 3 | A repeatable text-to-WAV harness uses Python to coordinate generated frame and codec calls. [Harness and fixture](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1236) |
-| Decision scores | Clef-Flash, Bison-1, Groundhog-1 | Clef-Flash scores supplied features and supports head-only training. Bison and Groundhog have bounded generated BF16 decision-score replays. [Clef-Flash guide](https://cke.antshiv.com/guides/model-clef-flash-decision-head) · [Bison backbone and readout](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1208) · [Groundhog scores](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1218) |
-| Decision models | Karpo, Strands, Inkling Decision | Karpo trains its readout on features from fresh text. Strands accepts fresh JSON questions and returns typed answers. Inkling Decision has a generated BF16 sliding-attention prefix and a separate confidence-gate replay. [Karpo training](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1272) · [Strands harness](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1269) · [Inkling Decision prefix](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1293) |
+
+### Decision models
+
+These paths score choices or return typed decisions rather than generate chat
+continuations. A score replay, a text-to-decision request, and readout training
+are separate evidence.
+
+| Family | Verified boundary |
+|---|---|
+| **Joey-1** | Generated C matched both reference choices on two text questions and reproduced both with a shared prefix. A separate native FP32 readout training run used frozen backbone features. Vision, quantized execution and backbone training remain unverified. [Replay and training commands](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1492) |
+| **Strands** | Accepts fresh JSON questions and returns typed answers. [Request harness](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1269) |
+| **Clef-Flash and Karpo** | Clef-Flash scores supplied features and supports head-only training. Karpo trains its readout on features produced from fresh text. [Clef-Flash guide](https://cke.antshiv.com/guides/model-clef-flash-decision-head) · [Karpo training](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1272) |
+| **Bison-1, Groundhog-1, and Inkling Decision** | Bison and Groundhog have bounded BF16 score replays. Inkling Decision has a generated BF16 sliding-attention prefix and a separate confidence-gate replay; this is not a complete decision workflow. [Bison](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1208) · [Groundhog](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1218) · [Inkling Decision](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1293) |
 
 ### Robotics and video
 
@@ -157,8 +174,24 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 | **SmolVLA** | Produces 50 rows of six unnormalized SO100 action values from a prepared visual observation. The recorded replay matched PyTorch postprocessing within 6.11 × 10⁻⁵ maximum absolute error. [SO100 replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1417) |
 | **Kyutai REKI** | A standalone C process runs the two camera views, positioned text decoder and action schedule for one prepared LIBERO observation. All ten action stages matched the retained trajectory byte for byte. [Replay instructions](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#reki-libero-replay) |
 | **Microduck Velstand** | One generated entry maps 61 observation values to 14 action values. All 32 deterministic inputs passed the pinned ONNX Runtime comparison. [Policy and reference results](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1363) |
-| **Cosmos Policy and Wan VAE** | Cosmos has a recorded three-camera policy replay with outstanding numerical drift. The Wan video encoder separately produced latent means and log variances within the declared Diffusers bounds. [Cosmos replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1418) · [Wan encoder](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1342) |
-| **LingBot-VLA 2** | Generated code runs the RoboTwin action-expert router and its sparse and shared MLP. The evidence covers this part of the policy. [Generated expert comparison](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1413) |
+| **NVIDIA Cosmos Policy (DROID)** | The offline runner accepts three RGB views, literal instructions and robot state, then returns a 32-by-8 action chunk. On the pinned diagnostic all action values met the declared bounds, but connected vision latents did not. Synthetic tests verify that mixed instruction lengths can share one arena without changing results. [Recorded replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1477) · [Mixed-length regression](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1500) |
+| **LingBot-VLA 2.0 (RoboTwin)** | Generated C runs the 36-layer action denoiser for one velocity evaluation with supplied prefix caches. State normalization and action unpacking have a separate exact PyTorch check. A later released replay failed one layer-19 attention bound; native image/text cache generation and the connected denoising schedule are still open. [Denoiser](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1472) · [State/action I/O](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1499) · [Open attention discrepancy](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1502) |
+
+### Diffusion models and video components
+
+| Family | Verified boundary |
+|---|---|
+| **Nemotron Sigma-3B BF16** | Native seeded text diffusion and a resident REPL with cancellation recovery. Short DDPM prompts ran; DDIM trajectory parity and broader answer quality remain open. [REPL and numerical limits](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
+| **Black Forest Labs FLUX 3 Action** | Generated C replayed the four-step joint video/action UniPC sampler on supplied velocities against the pinned publisher implementation. The checkpoint is gated; native denoiser and observation-to-action execution are not verified. [Sampler replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1459) |
+| **Wan video VAE** | Generated BF16 encoding goes from normalized frames through the down blocks, middle attention and latent mean/log-variance projection. This is encoder evidence, not video generation or a connected policy parity result. [Encoder test](tests/test_v8_wan_video_ingress.py) · [Execution scope](docs/site/_pages/v8-model-execution-ownership.html) |
+
+### Pending model work
+
+| Lane | What is still missing |
+|---|---|
+| **Nemotron 3.5 Transcribe 30B-A4B IQ4_NL** | Main has generated raw mel, released PEE pre-encoder projection replays, and the first released routed decoder block. The independently generated audio prefix and the stateful full decoder must be connected before CKE can score a WAV-to-transcript run. This is separate from the working Nemotron Streaming ASR lane. [Audio frontend](docs/site/_pages/v8-nemotron35-generated-raw-mel.html) · [Decoder block](docs/site/_pages/v8-nemotron35-transcribe-iq4nl-block.html) |
+| **Granite Docling V2 2B** | The page reader above verifies the 500M checkpoint only. The 2B checkpoint needs its own import, page, and DocLang structure checks. |
+| **Broader vision serving and OCR** | The tested image bundles and document readers do not certify every family or artifact. Track encoder, decoder, image quality and HTTP/harness evidence separately in the [vision status matrix](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html). |
 
 ## Model Support and Evidence
 
@@ -280,6 +313,13 @@ External contributions follow the same evidence contract and retain their author
 
 Modern CPUs provide wide SIMD, large caches, high core counts, mature profiling tools, and inexpensive memory capacity. They are also widely available and straightforward to connect into distributed systems. Much of that capability is lost when a runtime uses the wrong kernel shape, silently changes reduction order, repeatedly materializes intermediates, or schedules heterogeneous cores poorly.
 
+CKE aims to make AI run on commodity hardware people can already get: small
+workloads on embedded edge CPUs, larger models on ordinary workstations and
+servers, and CPU clusters for HPC. The same compiler and numerical contracts
+should carry across those scales, with models and kernels sized for each
+machine. Linux CPU execution and ARM edge portability have test evidence;
+bare-metal microcontroller deployment and multi-node HPC are roadmap work.
+
 CKE addresses that problem at several levels:
 
 - **Explicit circuits:** Model topology, dimensions, weight policy, position semantics, and required numerical behavior are data, not model-name branches hidden in code generation.
@@ -360,6 +400,8 @@ Inspect the implementation directly:
 | v7 training | FP32 forward/backward, optimizer, gradient accumulation, and training-kernel parity for supported circuits; not every inference kernel has a backprop implementation yet, and coverage is being expanded |
 | BF16 | Portable storage/rounding contracts are tested; native practical validation is resource-gated to AVX-512 BF16 or AMX-capable machines |
 | Audio | Transcription with Whisper, Parakeet, Cohere Transcribe and Nemotron ASR. Speech synthesis includes a standalone Phonon document reader and the model-specific WAV workflows above |
+| Decision models | [Text decisions, score replay and readout training](#decision-models), with checkpoint-specific evidence |
+| Robotics and diffusion | [Offline policy replay](#robotics-and-video) and [text diffusion, sampler and video-encoder runs](#diffusion-models-and-video-components); not physical robot control or general video generation |
 | Distributed CPU | Architectural direction and research target; not yet a completed production runtime |
 
 For the detailed support surface, see the [model and kernel matrix](https://c-kernel-engine.github.io/C-Kernel-Engine/model-kernel-matrix.html), [test report](https://c-kernel-engine.github.io/C-Kernel-Engine/test-report.html), and [roadmap](https://c-kernel-engine.github.io/C-Kernel-Engine/version-history.html).

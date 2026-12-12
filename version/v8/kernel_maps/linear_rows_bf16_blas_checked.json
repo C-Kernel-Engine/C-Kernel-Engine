@@ -1,6 +1,9 @@
 {
   "id": "linear_rows_bf16_blas_checked",
   "op": "linear_rows_bf16_checked",
+  "runtime_dependencies": [
+    "blas_dgemm"
+  ],
   "operation_interface": "projection.row_major.bf16.blas_fp64.rne.checked.v1",
   "variant": "external_dgemm_fp64_then_bf16_rne",
   "quant": {

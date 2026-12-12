@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 749,
+      "total": 752,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -300,8 +300,9 @@
         "rope_split_positions_bf16_checked": 1,
         "rope_split_rows_checked": 1,
         "rope_split_tables_bf16_checked": 1,
+        "round_rows_fp16_checked": 1,
         "routed_geglu_bf16_checked": 2,
-        "routed_relu2_experts_checked": 1,
+        "routed_relu2_experts_checked": 2,
         "routed_softcapped_experts_checked": 25,
         "routed_swiglu_experts_checked": 5,
         "routed_swiglu_fp32_route_sum_bf16_checked": 2,
@@ -360,6 +361,7 @@
         "swiglu": 5,
         "swiglu_bf16_checked": 1,
         "tanh_strided_checked": 1,
+        "threshold_rows_checked": 1,
         "token_head_layout_checked": 2,
         "token_span_mean_backward_checked": 2,
         "token_span_mean_checked": 1,
@@ -4966,6 +4968,9 @@
     {
       "id": "attention_cross_sgemm_checked_f32",
       "op": "attention_cross_token_major_checked",
+      "runtime_dependencies": [
+        "blas_cblas_sgemm"
+      ],
       "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.external_lp64.v1",
       "variant": "attention_cross_sgemm_checked_f32",
       "quant": {
@@ -5217,6 +5222,9 @@
     {
       "id": "attention_cross_sgemm_pool_checked_f32",
       "op": "attention_cross_token_major_checked",
+      "runtime_dependencies": [
+        "blas_cblas_sgemm"
+      ],
       "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.external_lp64.v1.pool",
       "variant": "attention_cross_sgemm_pool_checked_f32",
       "quant": {
@@ -65558,6 +65566,9 @@
     {
       "id": "gelu_rows_vector_erf_checked_f32",
       "op": "gelu",
+      "runtime_dependencies": [
+        "blas_vs_erf"
+      ],
       "operation_interface": "activation.gelu.erf.rows.checked.fp32.external_lp64.v1",
       "variant": "gelu_rows_vector_erf_checked_f32",
       "quant": {
@@ -65748,6 +65759,9 @@
     {
       "id": "gelu_rows_vector_erf_pool_checked_f32",
       "op": "gelu",
+      "runtime_dependencies": [
+        "blas_vs_erf"
+      ],
       "operation_interface": "activation.gelu.erf.rows.checked.fp32.external_lp64.v1.pool",
       "variant": "gelu_rows_vector_erf_pool_checked_f32",
       "quant": {
@@ -91144,6 +91158,9 @@
     {
       "id": "linear_rows_bf16_blas_checked",
       "op": "linear_rows_bf16_checked",
+      "runtime_dependencies": [
+        "blas_dgemm"
+      ],
       "operation_interface": "projection.row_major.bf16.blas_fp64.rne.checked.v1",
       "variant": "external_dgemm_fp64_then_bf16_rne",
       "quant": {
@@ -91385,6 +91402,9 @@
     {
       "id": "linear_rows_bf16_cblas_checked",
       "op": "linear_rows_bf16_checked",
+      "runtime_dependencies": [
+        "blas_bf16_cblas"
+      ],
       "operation_interface": "projection.row_major.bf16.blas_fp64.rne.checked.v1",
       "variant": "cblas_bf16_input_fp32_compute_bf16_rne",
       "quant": {
@@ -96528,6 +96548,9 @@
     {
       "id": "linear_rows_sgemm_checked_f32",
       "op": "linear_rows_checked",
+      "runtime_dependencies": [
+        "blas_cblas_sgemm"
+      ],
       "operation_interface": "linear.contiguous.lp64_sgemm.checked.fp32.v1",
       "variant": "external_sgemm_with_bias",
       "quant": {
@@ -133714,8 +133737,132 @@
       "_source_file": "rope_split_tables_bf16_checked.json"
     },
     {
+      "id": "round_rows_fp16_checked_f32",
+      "op": "round_rows_fp16_checked",
+      "operation_interface": "tensor.round_rows.checked.fp16_rne.fp32.v1",
+      "variant": "fp16_rne_roundtrip_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "round_rows_fp16_checked_f32",
+        "c_declaration": "int round_rows_fp16_checked_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements);",
+        "sources": [
+          "src/kernels/round_rows_fp16_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron35_pee_fusion.py"
+        ]
+      },
+      "notes": "FP32 to FP16 nearest-even and back to FP32. Reject nonfinite input, half overflow, invalid spans and overlap before writing.",
+      "name": "round_rows_fp16_checked_f32",
+      "_source_file": "round_rows_fp16_checked_f32.json"
+    },
+    {
       "id": "routed_geglu_bf16_cblas_checked",
       "op": "routed_geglu_bf16_checked",
+      "runtime_dependencies": [
+        "blas_bf16_cblas"
+      ],
       "operation_interface": "moe.geglu.bf16.expert_major_index_add.checked.v1",
       "variant": "bf16_cblas_ordered_bf16_expert_accumulation",
       "quant": {
@@ -134812,6 +134959,358 @@
       "notes": "Packed GGML IQ4_NL blocks for both matrices, FP32 activations, ordered FP64 dots rounded to FP32, ReLU-squared, and ordered FP32 route reduction. Scalar compatibility baseline; no activation quantization or weight materialization.",
       "name": "routed_relu2_experts_checked_iq4_nl",
       "_source_file": "routed_relu2_experts_checked_iq4_nl.json"
+    },
+    {
+      "id": "routed_relu2_experts_checked_iq4_nl_q8_activation",
+      "op": "routed_relu2_experts_checked",
+      "operation_interface": "moe.routed_relu2.iq4_nl_q8_0_ordered.v1",
+      "variant": "iq4_nl_q8_0_ordered",
+      "quant": {
+        "weight": "iq4_nl",
+        "activation": "fp32_to_q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "ids",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "route_weights",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "up",
+          "dtype": "iq4_nl",
+          "shape": [
+            "E",
+            "I",
+            "H"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "down",
+          "dtype": "iq4_nl",
+          "shape": [
+            "E",
+            "H",
+            "I"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "work",
+          "dtype": "fp32",
+          "shape": [
+            "W"
+          ],
+          "size_bytes": "4 * W",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64,
+          "layout": "contiguous",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "H",
+        "I",
+        "E",
+        "K",
+        "W"
+      ],
+      "impl": {
+        "function": "routed_relu2_experts_checked_iq4_nl_q8_activation",
+        "c_declaration": "int routed_relu2_experts_checked_iq4_nl_q8_activation(const float* hidden, const int32_t* ids, const float* route_weights, const void* up, const void* down, float* output, float* work, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t id_elements, size_t route_elements, size_t up_bytes, size_t down_bytes, size_t output_elements, size_t work_elements);",
+        "sources": [
+          "src/kernels/routed_softcapped_experts_checked.c",
+          "src/kernels/transformer_rows_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "source": "activation:hidden",
+            "cast": "const float*",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "ids",
+            "source": "activation:ids",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:ids"
+            ]
+          },
+          {
+            "name": "route_weights",
+            "source": "activation:route_weights",
+            "cast": "const float*",
+            "ports": [
+              "input:route_weights"
+            ]
+          },
+          {
+            "name": "up",
+            "source": "weight:up",
+            "cast": "const void*",
+            "ports": [
+              "weight:up"
+            ]
+          },
+          {
+            "name": "down",
+            "source": "weight:down",
+            "cast": "const void*",
+            "ports": [
+              "weight:down"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "work",
+            "source": "scratch:work",
+            "cast": "float*"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "inner",
+            "source": "runtime:inner",
+            "value_type": "size_t"
+          },
+          {
+            "name": "experts",
+            "source": "runtime:experts",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          },
+          {
+            "name": "hidden_elements",
+            "source": "runtime:hidden_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "id_elements",
+            "source": "runtime:id_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "route_elements",
+            "source": "runtime:route_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up_bytes",
+            "source": "runtime:up_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down_bytes",
+            "source": "runtime:down_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "work_elements",
+            "source": "runtime:work_elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "routed_relu2_iq4_nl_q8_0_fp32_route_ordered",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "routed_relu2_experts_checked_iq4_nl_q8_activation",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "runtime",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "H": "width",
+          "I": "inner",
+          "E": "experts",
+          "K": "top_k",
+          "W": "work_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "hidden",
+            "elements": "hidden_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "ids",
+            "elements": "id_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "route_weights",
+            "elements": "route_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "up",
+            "elements": "up_bytes",
+            "rows": 1,
+            "width": "up_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq4_nl"
+          },
+          {
+            "pointer": "down",
+            "elements": "down_bytes",
+            "rows": 1,
+            "width": "down_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq4_nl"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron_iq4_moe_block.py"
+        ]
+      },
+      "notes": "Explicit nearest-even Q8_0 packing of hidden and ReLU-squared operands. Signed INT32 dots within each IQ4_NL block and ordered FP32 block and route reductions. Caller-owned workspace includes the two packed activation rows.",
+      "name": "routed_relu2_experts_checked_iq4_nl_q8_activation",
+      "_source_file": "routed_relu2_experts_checked_iq4_nl_q8_activation.json"
     },
     {
       "id": "routed_softcapped_experts_checked_bf16",
@@ -160611,6 +161110,131 @@
       },
       "name": "tanh_strided_f32_checked",
       "_source_file": "tanh_strided_f32_checked.json"
+    },
+    {
+      "id": "threshold_rows_checked_f32",
+      "op": "threshold_rows_checked",
+      "operation_interface": "tensor.threshold_rows.checked.gt.fp32.v1",
+      "variant": "strict_greater_than_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "threshold_rows_checked_f32",
+        "c_declaration": "int threshold_rows_checked_f32(const float *input, size_t input_elements, float *output, size_t output_elements, size_t elements, float threshold);",
+        "sources": [
+          "src/kernels/threshold_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "threshold",
+            "source": "param:threshold"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_nemotron35_pee_fusion.py"
+        ]
+      },
+      "notes": "Emit 1.0 only when the finite FP32 input is strictly greater than the finite threshold. Reject invalid or overlapping input and output before writing.",
+      "name": "threshold_rows_checked_f32",
+      "_source_file": "threshold_rows_checked_f32.json"
     },
     {
       "id": "token_span_mean_backward_checked_bf16",
