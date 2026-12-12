@@ -33,6 +33,11 @@ from version.v8.scripts.replay_inkling2_routed_moe import (
 
 
 GGUF_SHA256 = "d57542f8aea5d7639beba5fc4ae7f584754916f63ac5d5a69328c27f652f45da"
+BASE_CONFIG_REVISION = "b733a3f3232b24bf3f8015d80ca16705d972d40a"
+BASE_CONFIG_SHA256 = "cd497f62c2e3f94a5a4ae325f6bb2bce538e5649b868301a75d803693644a17a"
+BASE_Q8_REVISION = "10eb9b59181567b94a81a4705eaf45752f846cf4"
+BASE_Q8_BYTES = 27_820_092_416
+BASE_Q8_SHA256 = "663d5c709468e815e70ef01edb606d9983bbcaebfdb4283c65304dd0f37ee965"
 Q4_K_M_REVISION = "23c938b028945d4b0fa9f71fb603b5cd1a683e71"
 Q4_K_M_SHA256 = "dac3702abcb5684cbcb1fbd148d94b2d531283be974630ac61964d194db483de"
 Q4_K_M_BYTES = 17478094048
@@ -161,6 +166,8 @@ def compare_oracle_row(actual, expected, position, phase):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gguf", type=Path, required=True)
+    parser.add_argument("--checkpoint", choices=("chat", "base"), default="chat",
+                        help="Select the pinned post-trained or Base artifact")
     parser.add_argument("--weight-format", choices=("q8_0", "q4_k_m", "ud_q3_k_xl"), default="q8_0")
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--tokens-file", type=Path, required=True)
@@ -208,6 +215,9 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.threads <= 64:
         parser.error("threads must be in 1..64")
+    base_checkpoint = args.checkpoint == "base"
+    if base_checkpoint and args.weight_format != "q8_0":
+        parser.error("Inkling 2 Mini Base requires the pinned Q8_0 artifact")
     ud = args.weight_format == "ud_q3_k_xl"
     mixed = args.weight_format != "q8_0"
     if (args.q8_k_expert_hidden or args.q8_k_linear_input or args.q8_k_q6_input) and not mixed:
@@ -229,12 +239,20 @@ def main():
         "q4_k_m": (Q4_K_M_REVISION, Q4_K_M_BYTES, Q4_K_M_SHA256),
         "ud_q3_k_xl": (UD_Q3_K_XL_REVISION, UD_Q3_K_XL_BYTES, UD_Q3_K_XL_SHA256),
     }
-    revision, expected_bytes, expected_sha256 = artifacts[args.weight_format]
+    revision, expected_bytes, expected_sha256 = (
+        (BASE_Q8_REVISION, BASE_Q8_BYTES, BASE_Q8_SHA256) if base_checkpoint else artifacts[args.weight_format]
+    )
     config_bytes = args.config.read_bytes()
     config_digest = hashlib.sha256(config_bytes).hexdigest()
     if ud and config_digest != UD_Q3_K_XL_CONFIG_SHA256:
         parser.error("UD-Q3_K_XL requires the pinned publisher config")
-    config = json.loads(config_bytes)["text_config"]
+    if base_checkpoint and config_digest != BASE_CONFIG_SHA256:
+        parser.error("Inkling 2 Mini Base requires the pinned Base publisher config")
+    publisher_config = json.loads(config_bytes)
+    config = publisher_config["text_config"]
+    stop_ids = set(args.stop_id)
+    if base_checkpoint:
+        stop_ids.add(publisher_config["eos_token_id"])
     try:
         ids = read_token_ids(args.tokens_file)
         if args.append_tokens_file is not None:
@@ -261,7 +279,7 @@ def main():
         parser.error("invalid continuation ID")
     if (args.greedy_tokens < 0 or (args.greedy_tokens and (not resident or forced))
             or len(ids) + args.greedy_tokens > capacity
-            or any(not 0 <= token < config["unpadded_vocab_size"] for token in args.stop_id)):
+            or any(not 0 <= token < config["unpadded_vocab_size"] for token in stop_ids)):
         parser.error("greedy generation requires a resident capacity, valid stop IDs and room for output")
     if args.xray_token_position is not None:
         processed = len(ids) + len(forced) + max(0, args.greedy_tokens - 1)
@@ -291,6 +309,9 @@ def main():
               "q8_k_expert_hidden": args.q8_k_expert_hidden, "q8_k_linear_input": ud or args.q8_k_linear_input,
               "q8_k_q6_input": ud or args.q8_k_q6_input,
               "q8_0_expert_down": args.q8_0_expert_down}
+    if base_checkpoint:
+        report.update(checkpoint="base", publisher_revision=BASE_CONFIG_REVISION,
+                      stop_ids=sorted(stop_ids))
     if args.append_tokens_file is not None:
         report.update(append_ids=forced, completed_append_tokens=0)
     if oracle is not None:
@@ -458,7 +479,6 @@ def main():
                         append_rows.flush()
                     if args.greedy_tokens:
                         generated, generation_seconds = [], 0.0
-                        stop_ids = set(args.stop_id)
                         finish_reason = "length"
                         for step in range(args.greedy_tokens):
                             token = int(logits[-1].argmax())
