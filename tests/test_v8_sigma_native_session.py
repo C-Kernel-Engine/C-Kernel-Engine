@@ -491,22 +491,23 @@ def test_sigma_text_ddim_and_request_controls(tmp_path):
     assert recovered["generated_ids"] == first["generated_ids"]
 
 
-def test_pinned_sigma_text_ddim(tmp_path, record_property):
+@pytest.mark.parametrize("projection_backend", ["native", "blas"])
+def test_pinned_sigma_text_ddim(tmp_path, record_property, projection_backend):
     from types import SimpleNamespace
 
     from version.v8.scripts.run_sigma_text_v8 import GEOMETRY, build_session
 
     checkpoint = os.environ.get("CK_SIGMA_BF16_CHECKPOINT")
-    if not checkpoint or not os.environ.get("CK_BLAS_LIBRARY"):
-        pytest.skip("configure CK_SIGMA_BF16_CHECKPOINT and CK_BLAS_LIBRARY for the pinned text harness")
+    if not checkpoint or (projection_backend == "blas" and not os.environ.get("CK_BLAS_LIBRARY")):
+        pytest.skip("configure the pinned Sigma checkpoint and, for BLAS replay, CK_BLAS_LIBRARY")
     torch = pytest.importorskip("torch")
     safetensors = pytest.importorskip("safetensors")
     pytest.importorskip("tokenizers")
     args = SimpleNamespace(checkpoint=Path(checkpoint), threads=4, prompt_capacity=9, block=3, cache=12,
                            score_temperature_milli=300, sampler="ddim", steps=3, guidance=3.0, isa="avx2")
-    session = build_session(args, tmp_path)
+    session = build_session(args, tmp_path, projection_backend=projection_backend)
     _, _, schema = build_circuit(args.prompt_capacity, args.block, cache_capacity=args.cache,
-                                  score_temperature_milli=300, **GEOMETRY, blas=True)
+                                  score_temperature_milli=300, **GEOMETRY, blas=projection_backend == "blas")
     weights = pinned_weights(args.checkpoint, schema, torch, safetensors)
     result, metrics = compare_ddim_text(tmp_path, session, torch, GEOMETRY, weights, "The capital of France is", 41, .3)
     record_property("ddim_metrics", json.dumps({"text_result": result, "trajectory": metrics}))

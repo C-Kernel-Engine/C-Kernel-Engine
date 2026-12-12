@@ -96,14 +96,15 @@ def slice_bf16(name, source, total, offset, elements):
             }}}
 
 
-def concat_bf16(name, left, right, left_elements, right_elements):
+def concat_bf16(name, left, right, left_width, right_width, *, rows=1):
     provider = "concat_features_bf16_checked"
-    total = left_elements + right_elements
+    total = left_width + right_width
     return {"id": name, "op": provider, "kernel": provider, "returns_status": True,
             "graph_slots": {"inputs": {"left": left, "right": right}, "outputs": {"out": name}},
-            "params": {"R": 1, "A": left_elements, "B": right_elements, "C": total, "call_constants": {
-                "rows": 1, "left_width": left_elements, "right_width": right_elements, "out_width": total,
-                "left_elements": left_elements, "right_elements": right_elements, "out_elements": total,
+            "params": {"R": rows, "A": left_width, "B": right_width, "C": total, "call_constants": {
+                "rows": rows, "left_width": left_width, "right_width": right_width, "out_width": total,
+                "left_elements": rows * left_width, "right_elements": rows * right_width,
+                "out_elements": rows * total,
             }}}
 
 

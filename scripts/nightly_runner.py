@@ -976,6 +976,26 @@ TEST_SUITES = {
         "Generated Cosmos Joint Vision and Action Velocity", "inference",
         ROOT / "tests" / "test_v8_cosmos_joint_velocity.py", pytest=True,
     ),
+    "zaya_cca_ingress": TestSuite(
+        "Generated ZAYA BF16 CCA Temporal Mixing", "inference",
+        ROOT / "tests" / "test_v8_zaya_cca_ingress.py", pytest=True,
+    ),
+    "zaya_cca_attention": TestSuite(
+        "Generated ZAYA BF16 Causal Attention and Cached Append", "inference",
+        ROOT / "tests" / "test_v8_zaya_attention.py", pytest=True,
+    ),
+    "zaya_router": TestSuite(
+        "Generated ZAYA BF16 Router, State and Experts", "inference",
+        ROOT / "tests" / "test_v8_zaya_router.py", pytest=True,
+    ),
+    "zaya_decoder_layer": TestSuite(
+        "Generated ZAYA BF16 Decoder Layer and Continuation", "inference",
+        ROOT / "tests" / "test_v8_zaya_decoder_layer.py", pytest=True,
+    ),
+    "zaya_decoder": TestSuite(
+        "Generated ZAYA BF16 Token Readout and Continuation", "inference",
+        ROOT / "tests" / "test_v8_zaya_decoder.py", pytest=True,
+    ),
     "smolvla_action_ingress": TestSuite(
         "Generated SmolVLA Action and Timestep Ingress", "inference",
         ROOT / "tests" / "test_v8_smolvla_action_ingress.py", pytest=True,
@@ -1588,6 +1608,11 @@ TEST_SUITES = {
     "nemotron35_raw_mel": TestSuite(
         "Nemotron 3.5 Transcribe Generated Raw Mel", "inference",
         ROOT / "tests" / "test_v8_nemotron35_raw_mel.py",
+        pytest=True, timeout_sec=90,
+    ),
+    "nemotron35_pee_fusion": TestSuite(
+        "Nemotron 3.5 Transcribe Generated PEE Fusion", "inference",
+        ROOT / "tests" / "test_v8_nemotron35_pee_fusion.py",
         pytest=True, timeout_sec=90,
     ),
     "inkling2_mini_q8_decoder_block": TestSuite(
@@ -2421,6 +2446,10 @@ TEST_SUITES = {
     "nightly_verdict_contract": TestSuite(
         "Nightly Required Verdict and Nonblocking Diagnostic Contracts", "inference",
         ROOT / "tests" / "test_verify_nightly_results.py",
+    ),
+    "make_diagnostic_verdicts": TestSuite(
+        "Make and llama.cpp Parity Exit Contracts", "kernels",
+        ROOT / "tests" / "test_make_diagnostic_verdicts.py",
     ),
     "nightly_runner_hardware": TestSuite(
         "Nightly Runner Hardware Capture",
@@ -3956,12 +3985,12 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
                 perf_unit = target_info.get("perf_unit", "")
 
         status = "pass" if result.returncode == 0 else "fail"
+        output_lines = (
+            re.sub(r'\x1b\[[0-9;]*m', '', line).strip()
+            for line in f"{result.stdout}\n{result.stderr}".splitlines()
+        )
         explicit_skip = next(
-            (
-                line.strip()
-                for line in f"{result.stdout}\n{result.stderr}".splitlines()
-                if line.strip().lower().startswith("skip:")
-            ),
+            (line for line in output_lines if line.lower().startswith(("skip:", "[skip]"))),
             "",
         )
         if result.returncode == 0 and explicit_skip:
