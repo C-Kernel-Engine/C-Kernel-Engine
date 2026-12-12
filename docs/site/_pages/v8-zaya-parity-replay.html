@@ -289,4 +289,37 @@ Captured-context arithmetic remains an isolated result. The preceding
 full paired-product trial passed the first 28 residual layers and
 reduced the full logit miss count to 11,311.
 <a href="https://github.com/pytorch/pytorch/blob/cf30153c4c131c8164ee7798e5022d810682e2cb/aten/src/ATen/native/cpu/SoftMaxKernel.cpp#L56">PyTorch softmax implementation</a>.</p>
+<p>The separate reference-arithmetic profile declares the lane-based
+softmax, paired BF16 value products, and direct piecewise GELU as
+checked providers. Select it with both <code>--packed</code> and
+<code>--reference-arithmetic</code>. Keep the established <code>--packed</code> baseline
+available for A/B comparison. The piecewise GELU reduces through FP32
+and flushes subnormal FP32 results before the declared BF16 cast.
+The included minimax coefficients retain their oneDNN attribution and
+Apache 2.0 license. Numerical runtime dependencies are unchanged.
+<a href="https://github.com/uxlfoundation/oneDNN/blob/80afa71049cd69a3df32adcccb623b12cd7baa22/src/cpu/x64/injectors/jit_uni_eltwise_injector.cpp#L2509">oneDNN GELU coefficient source</a>.</p>
+<p>Run <code>python -m pytest -q tests/test_v8_zaya_reference_arithmetic.py</code>
+for generated provider and model declaration tests. Set
+<code>CK_ZAYA_CHAT_GELU_CAPTURE</code> to <code>chat-layer8-piecewise.npz</code> and
+<code>CK_ZAYA_CHAT_ATTENTION_CAPTURE</code> to <code>chat-layer28-inputs.npz</code> to
+exercise the released same-input cases.</p>
+<h2>Released mapped 25-token chat result</h2>
+<p>The checked reference-arithmetic profile reproduced the research
+logits byte for byte. Prefill and the first teacher-forced cached step
+selected 107 and 818, matching PyTorch. Both had zero logits outside
+the existing gate, and all 40 residual and expert ID tensors matched
+exactly at both steps. Fifteen prefill logits and eleven cached logits
+differed. Maximum absolute errors were 0.125 and 0.0625 respectively.
+All 200 traced tensors matched bitwise at the first cached step.</p>
+<p>On the same eight Ryzen physical cores, the two clean native samples
+had median times of 389.6 ms prefill and 77.9 ms cached. Seven serial
+PyTorch samples per phase gave medians of 322.3 ms and 86.2 ms. The
+longer prefill therefore remains about 21 percent slower. Rebuilding
+and staging the file-backed arenas is still a separate startup cost.
+The two released fixtures cover only prefill and one teacher-forced
+cached call. Resident serving, additional continuation, and diffusion
+require separate tests.</p>
+<p>The generated library links only the system C library, math library,
+and loader. Local DSL checks and all 26 affected consumer checks
+passed with the mapped changes.</p>
 </div>

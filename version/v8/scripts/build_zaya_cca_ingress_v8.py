@@ -116,7 +116,7 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
 
 
 def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_dim=128,
-                    rotary_dim=64, epsilon=1e-5, packed=False):
+                    rotary_dim=64, epsilon=1e-5, packed=False, reference_arithmetic=False):
     """Compose CCA, key visibility, split-half RoPE, and attention readout."""
     if (type(prefix_rows) is not int or prefix_rows < 0 or rows + prefix_rows > 131072
             or type(rotary_dim) is not int or not 2 <= rotary_dim <= head_dim or rotary_dim % 2):
@@ -179,7 +179,10 @@ def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, hea
     buffer("ranges", [rows, 4], "i32")
     buffer("context", [rows, q_width])
     scratch = rows * q_width + (16 if rows >= 64 else 1) * memory_rows
-    attention = "attention_ranges_checked_bf16_pv_f32" if packed else "attention_ranges_checked_bf16"
+    if reference_arithmetic:
+        attention = "attention_ranges_checked_bf16_softmax_lanes_pv_pairs"
+    else:
+        attention = "attention_ranges_checked_bf16_pv_f32" if packed else "attention_ranges_checked_bf16"
     ops.append({
         "id": "context", "op": "attention_ranges_checked", "kernel": attention,
         "returns_status": True,

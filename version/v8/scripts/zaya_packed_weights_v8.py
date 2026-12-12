@@ -15,7 +15,7 @@ class PackedDecoderWeights(Mapping):
         self.transforms = {}
         for op in graph["block_types"]["block"]["body"]["ops"]:
             kernel, refs = op["kernel"], op.get("weight_refs", {})
-            if kernel == "linear_rows_bf16_packed_checked":
+            if kernel in ("linear_rows_bf16_packed_checked", "linear_rows_bias_bf16_packed_checked"):
                 self._register(refs["weight"], pack_weight)
             elif kernel == "conv1d_token_major_bf16_packed_checked":
                 constants = op["params"]["call_constants"]

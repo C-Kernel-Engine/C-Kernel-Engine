@@ -126,7 +126,7 @@ static double biased_attention_dot(const float *q, const float *bias, const floa
     return sum;
 }
 
-enum { ATTENTION_MAX_JOBS = 16, ATTENTION_BF16_VALUE_FP32 = 2 };
+enum { ATTENTION_MAX_JOBS = 16, ATTENTION_BF16_VALUE_FP32 = 2, ATTENTION_BF16_LANES_AND_PAIRS = 3 };
 
 struct attention_rows {
     const void *query, *key, *value;
@@ -148,7 +148,9 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
     const size_t qw = heads * head_dim, kw = kv_heads * head_dim;
     const float scale = work->scale;
     const int bf16 = work->bf16, round_intermediates = work->round_intermediates;
-    const int fp32_values = round_intermediates == ATTENTION_BF16_VALUE_FP32;
+    const int lanes_and_pairs = round_intermediates == ATTENTION_BF16_LANES_AND_PAIRS;
+    const int fp32_values = lanes_and_pairs || round_intermediates == ATTENTION_BF16_VALUE_FP32;
+    const int wide_softmax = lanes_and_pairs && work->memory_tokens >= 16;
     float *staged = work->staged;
 #ifdef CK_ATTENTION_BF16_AVX2
     const int vector_bf16 = bf16 && head_dim >= 16 &&
@@ -157,6 +159,12 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
     for (size_t row = begin; row < end; ++row) {
         const size_t t = row / heads, h = row % heads;
         const int32_t *r = work->ranges + 4 * t;
+        int32_t merged[4];
+        if (lanes_and_pairs && r[1] == r[2] && r[2] < r[3]) {
+            merged[0] = r[0];
+            merged[1] = merged[2] = merged[3] = r[3];
+            r = merged;
+        }
         const size_t query_head = t * qw + h * head_dim;
         const size_t head_offset = (h / (heads / kv_heads)) * head_dim;
         float largest = -INFINITY;
@@ -202,16 +210,25 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
             }
         }
         double denom = 0.0;
+        float lanes[16] = {0};
         for (size_t span = 0; span < 4; span += 2) {
             for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
                 scores[j] = (float)exp((double)scores[j] - largest);
-                denom += scores[j];
+                if (lanes_and_pairs) lanes[wide_softmax ? j % 16 : 0] += scores[j];
+                else denom += scores[j];
             }
         }
+        if (wide_softmax) {
+            for (size_t stride = 8; stride; stride /= 2)
+                for (size_t lane = 0; lane < stride; ++lane)
+                    lanes[lane] += lanes[lane + stride];
+        }
+        const float inverse = lanes_and_pairs ? 1.0f / lanes[0] : 0.0f;
         if (round_intermediates) {
             for (size_t span = 0; span < 4; span += 2) {
                 for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
-                    scores[j] = bf16_to_float(float_to_bf16((float)(scores[j] / denom)));
+                    const float probability = lanes_and_pairs ? scores[j] * inverse : (float)(scores[j] / denom);
+                    scores[j] = bf16_to_float(float_to_bf16(probability));
                 }
             }
         }
@@ -229,6 +246,16 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
             float rounded_sum = 0.0;
             for (size_t span = 0; span < 4; span += 2) {
                 for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
+                    if (lanes_and_pairs && j % 2 == 0 && j + 1 < (size_t)r[span + 1]) {
+                        volatile double high = (double)scores[j + 1] *
+                            read_element(value, (j + 1) * kw + head_offset + d, bf16);
+                        volatile double low = (double)scores[j] *
+                            read_element(value, j * kw + head_offset + d, bf16);
+                        rounded_sum += (float)high;
+                        rounded_sum += (float)low;
+                        ++j;
+                        continue;
+                    }
                     volatile double product = (double)scores[j] *
                         read_element(value, j * kw + head_offset + d, bf16);
                     if (fp32_values) rounded_sum += (float)product;
@@ -381,6 +408,17 @@ int ck_attention_ranges_checked_bf16_pv_f32(
     return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
         ranges, range_elements, output, output_elements, scratch, scratch_elements,
         query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, ATTENTION_BF16_VALUE_FP32, NULL);
+}
+
+int ck_attention_ranges_checked_bf16_softmax_lanes_pv_pairs(
+    const uint16_t *query, size_t query_elements, const uint16_t *key, size_t key_elements,
+    const uint16_t *value, size_t value_elements, const int32_t *ranges, size_t range_elements,
+    uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements,
+    size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale)
+{
+    return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
+        ranges, range_elements, output, output_elements, scratch, scratch_elements,
+        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, ATTENTION_BF16_LANES_AND_PAIRS, NULL);
 }
 
 int ck_attention_ranges_checked_bf16_math(
