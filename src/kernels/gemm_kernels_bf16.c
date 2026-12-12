@@ -23,6 +23,11 @@
  *   4. CKE thread-pool row parallelization
  */
 
+/* glibc exposes syscall() to strict C11 builds only as a GNU extension. */
+#if defined(__linux__) && defined(__AMX_TILE__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+
 #include <alloca.h>
 #include <limits.h>
 #include <math.h>
