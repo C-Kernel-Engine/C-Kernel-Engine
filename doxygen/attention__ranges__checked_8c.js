@@ -5,6 +5,7 @@ var attention__ranges__checked_8c =
     [ "biased_attention_dot", "attention__ranges__checked_8c.html#a0e56bdee0671afb3c175fe73794d188a", null ],
     [ "ck_attention_ranges_checked_bf16", "attention__ranges__checked_8c.html#a6093d1c4f57f29e5aa07ba35eae38c32", null ],
     [ "ck_attention_ranges_checked_bf16_math", "attention__ranges__checked_8c.html#ac4c3216aa58941e418b672a36ec92ead", null ],
+    [ "ck_attention_ranges_checked_bf16_pv_f32", "attention__ranges__checked_8c.html#a1cc7a12e2221de6cd480889a15be3719", null ],
     [ "ck_attention_ranges_checked_f32", "attention__ranges__checked_8c.html#a0f4ca4e6a1b4dbbfde85deb9da5dff2a", null ],
     [ "ck_attention_relative_ranges_checked_f32", "attention__ranges__checked_8c.html#aca4fd06e9b5f6fedca41a01b5a3676e4", null ],
     [ "evaluate_jobs", "attention__ranges__checked_8c.html#abc75e7bfaeedc8e8914455e41cbb9fcf", null ],

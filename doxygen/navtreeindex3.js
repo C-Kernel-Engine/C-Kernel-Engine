@@ -1,5 +1,6 @@
 var NAVTREEINDEX3 =
 {
+"axpy__kernels_8c.html#afec70d3d2f1748fbe41476b0e1b3d6a4":[2,0,1,1,46,3],
 "axpy__kernels_8c.html#afec70d3d2f1748fbe41476b0e1b3d6a4a242576232286a7fe91f5ce5985e6ab07":[2,0,1,1,46,3,0],
 "axpy__kernels_8c.html#afec70d3d2f1748fbe41476b0e1b3d6a4a27a06b5ddb68dbc9783d1217b83c779f":[2,0,1,1,46,3,2],
 "axpy__kernels_8c.html#afec70d3d2f1748fbe41476b0e1b3d6a4a48e46f5f5f90fe0891bde2b27be3a136":[2,0,1,1,46,3,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX3 =
 "ck__cli__v6_86_8c.html#a3ade69eb08fb57a2ca4db9963bcbb63f":[2,0,1,8,2,30],
 "ck__cli__v6_86_8c.html#a3c04138a5bfe5d72780bb7e82a18e627":[2,0,1,8,2,37],
 "ck__cli__v6_86_8c.html#a3e1588f236c683be3c4af53cc2ac4678":[2,0,1,8,2,44],
-"ck__cli__v6_86_8c.html#a4251c9f67dffb1ec4067d3245f4eb990":[2,0,1,8,2,2],
-"ck__cli__v6_86_8c.html#a44375cb062b5301fc8d3c2e66616c6c2":[2,0,1,8,2,24]
+"ck__cli__v6_86_8c.html#a4251c9f67dffb1ec4067d3245f4eb990":[2,0,1,8,2,2]
 };

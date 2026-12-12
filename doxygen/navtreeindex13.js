@@ -1,5 +1,6 @@
 var NAVTREEINDEX13 =
 {
+"ckernel__rwkv7__decode_8h.html#ab965315ad8f64e7fc5c60b1743feac19":[2,0,0,65,9],
 "ckernel__rwkv7__decode_8h.html#abdb5656fa05d86d7f6ae2979915822e7":[2,0,0,65,13],
 "ckernel__rwkv7__decode_8h.html#ac0da4f499b4b19090833bfd5f1238d10":[2,0,0,65,15],
 "ckernel__rwkv7__decode_8h.html#acca1409c5060a3c70d106243ae372b64":[2,0,0,65,8],
@@ -248,6 +249,5 @@ var NAVTREEINDEX13 =
 "deltanet__chunked__bf16_8c.html#a3b146ec1996c610ace569ee74559ffdb":[2,0,1,1,59,5],
 "deltanet__chunked__bf16_8c.html#a4f847d3e0cda8948c0071ca6ea7a814a":[2,0,1,1,59,14],
 "deltanet__chunked__bf16_8c.html#a53354dd57531d8f38815fb8d67e2a7a1":[2,0,1,1,59,2],
-"deltanet__chunked__bf16_8c.html#a5633679eb79f2e0ee8a4dfec73bd67de":[2,0,1,1,59,12],
-"deltanet__chunked__bf16_8c.html#a59b67675e048b6e93272bb4328efbf66":[2,0,1,1,59,17]
+"deltanet__chunked__bf16_8c.html#a5633679eb79f2e0ee8a4dfec73bd67de":[2,0,1,1,59,12]
 };

@@ -1,5 +1,6 @@
 var NAVTREEINDEX19 =
 {
+"hyper__connection__kernels_8c.html#acce1e0ceb5eeb4134d5c71ee97d76a66":[2,0,1,1,121,3],
 "hyper__connection__kernels_8c.html#ade43e6853729e97fad6bc921fa103c00":[2,0,1,1,121,10],
 "hyper__connection__kernels_8c.html#af0fa93e4b80d562bffc6761cd1f0c2ff":[2,0,1,1,121,12],
 "hyper__connection__kernels_8c.html#af6ff1e0af1098365392123549dbd762c":[2,0,1,1,121,11],
@@ -248,6 +249,5 @@ var NAVTREEINDEX19 =
 "mamba2__kernels_8c.html#adf0af0af231cb0eb1c834c3500c9218a":[2,0,1,1,154,10],
 "mamba2__kernels_8c.html#afd5742d4ec25f1a8f130323a1f4c85a6":[2,0,1,1,154,3],
 "mamba2__kernels_8c.html#afdee118b5ff536686979921f73723179":[2,0,1,1,154,7],
-"mamba2__kernels_8c_source.html":[2,0,1,1,154],
-"mega__fused__attention_8h.html":[2,0,0,74]
+"mamba2__kernels_8c_source.html":[2,0,1,1,154]
 };

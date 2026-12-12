@@ -1,5 +1,6 @@
 var NAVTREEINDEX29 =
 {
+"swiglu__kernels_8c.html#ae2bf28baddabb6f944e7a01f0edf93a2":[2,0,1,1,211,5],
 "swiglu__kernels_8c_source.html":[2,0,1,1,211],
 "swiglu__kernels__bf16_8c.html":[2,0,1,1,212],
 "swiglu__kernels__bf16_8c.html#a41a1dfc5976b7c2e2539a2811dc0b07f":[2,0,1,1,212,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX29 =
 "trie_8c.html#a142d7df0376883bfddd8c48f008ecdcf":[2,0,1,0,0,0,2],
 "trie_8c.html#a245a64683ba5bb40cdffa0c4a6de6980":[2,0,1,0,0,0,1],
 "trie_8c.html#a40e9010120e61b5e94dd0bd1f0b6b41d":[2,0,1,0,0,0,0],
-"trie_8c.html#a734094de5084a9f900ccae8826df8e66":[2,0,1,0,0,0,8],
-"trie_8c.html#a77957858c36d4cf9efea8049948f7df3":[2,0,1,0,0,0,3]
+"trie_8c.html#a734094de5084a9f900ccae8826df8e66":[2,0,1,0,0,0,8]
 };
