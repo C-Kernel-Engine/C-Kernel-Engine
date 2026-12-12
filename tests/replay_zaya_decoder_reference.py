@@ -34,6 +34,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=3, choices=range(4))
     parser.add_argument("--trace-layers", action="store_true", help="Write and compare native layer checkpoints")
+    parser.add_argument("--benchmark-repeats", type=int, default=0, choices=range(11),
+                        help="Measure repeated prefill on the same compiled arena after the first call")
     args = parser.parse_args()
     torch.set_num_threads(1)
     config = json.loads((args.checkpoint / "config.json").read_text())
@@ -70,7 +72,8 @@ def main():
         timings = {}
         trace = {} if args.trace_layers else None
         native, cache = run_decoder(args.output / f"step_{step}", torch, current.astype(np.int32),
-                                    geometry, weights, history=cache, file_backed=True, timings=timings, trace=trace)
+                                    geometry, weights, history=cache, file_backed=True, timings=timings, trace=trace,
+                                    repeats=args.benchmark_repeats if step == 0 else 0)
         logits = native.numpy()[0]
         if not np.isfinite(logits).all():
             raise RuntimeError(f"native step {step} returned nonfinite logits")

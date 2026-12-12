@@ -1,5 +1,6 @@
 """Exercise generated ZAYA token input, tied readout, and continuation."""
 
+from resource import RUSAGE_SELF, getrusage
 from time import perf_counter
 
 import numpy as np
@@ -9,7 +10,7 @@ from version.v8.scripts.build_zaya_decoder_v8 import build_decoder
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
-def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_backed=False, timings=None, trace=None):
+def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_backed=False, timings=None, trace=None, repeats=0):
     prefix = 0 if history is None else history[0]["prefix_key"].shape[0]
     rows = len(ids)
     graph, config, schema = build_decoder(rows, prefix_rows=prefix, **geometry)
@@ -42,6 +43,18 @@ def run_decoder(directory, torch, ids, geometry, weights, history=None, *, file_
     if timings is not None:
         timings["native_seconds"] = perf_counter() - run_started
     logits = view("readout_logits", np.uint16).copy()
+    if repeats:
+        samples = []
+        for _ in range(repeats):
+            before = getrusage(RUSAGE_SELF)
+            started = perf_counter()
+            status = run(arena, len(arena))
+            elapsed = perf_counter() - started
+            after = getrusage(RUSAGE_SELF)
+            assert status == 0
+            np.testing.assert_array_equal(view("readout_logits", np.uint16), logits)
+            samples.append({"seconds": elapsed, "major_faults": after.ru_majflt - before.ru_majflt})
+        timings["warm_prefill"] = samples
     diagnostics = []
     for layer in range(geometry["layers"]):
         diagnostics.append({
@@ -85,7 +98,10 @@ def test_generated_zaya_decoder(tmp_path):
         weights[key] = values.bfloat16().view(torch.uint16).numpy() if dtype == "BF16" else values.numpy()
     tokens = np.array([3, 8, 4, 2, 11], dtype=np.int32)
     full_trace, tail_trace = {}, {}
-    full, expected = run_decoder(tmp_path / "full", torch, tokens, geometry, weights, trace=full_trace)
+    timings = {}
+    full, expected = run_decoder(tmp_path / "full", torch, tokens, geometry, weights,
+                                 trace=full_trace, repeats=2, timings=timings)
+    assert len(timings["warm_prefill"]) == 2
     first, cache = run_decoder(tmp_path / "prefill", torch, tokens[:3], geometry, weights)
     tail, observed = run_decoder(tmp_path / "append", torch, tokens[3:], geometry, weights,
                                  history=cache, trace=tail_trace)

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from resource import RUSAGE_SELF, getrusage
 from pathlib import Path
 from time import perf_counter
 
@@ -22,6 +23,8 @@ def main():
     parser.add_argument("--prompt", default=PROMPT)
     parser.add_argument("--chat", action="store_true", help="Render the prompt as a user chat turn")
     parser.add_argument("--trace-layers", action="store_true", help="Record every decoder layer output and router state")
+    parser.add_argument("--benchmark-repeats", type=int, default=0, choices=range(11),
+                        help="Measure repeated prefill on the same loaded model after one warm-up")
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")
@@ -40,6 +43,23 @@ def main():
     if next(model.parameters()).device.type != "cpu":
         raise RuntimeError("this capture requires CPU inference")
     args.output.mkdir()
+
+    warm_prefill = []
+    if args.benchmark_repeats:
+        first_output = None
+        with torch.inference_mode():
+            for _ in range(args.benchmark_repeats + 1):
+                before = getrusage(RUSAGE_SELF)
+                started = perf_counter()
+                logits = model(input_ids=prompt_ids, use_cache=True, logits_to_keep=1).logits
+                elapsed = perf_counter() - started
+                after = getrusage(RUSAGE_SELF)
+                if first_output is None:
+                    first_output = logits
+                else:
+                    if not torch.equal(first_output, logits):
+                        raise RuntimeError("repeated publisher prefill changed logits")
+                    warm_prefill.append({"seconds": elapsed, "major_faults": after.ru_majflt - before.ru_majflt})
 
     first_hidden = []
 
@@ -88,7 +108,7 @@ def main():
         "prompt": args.prompt, "chat_template": args.chat, "prompt_ids": prompt_ids[0].tolist(), "generated_ids": tokens,
         "generated_text": tokenizer.decode(tokens), "torch": torch.__version__,
         "transformers": transformers.__version__, "attention_implementation": "eager",
-        "threads": args.threads, "seconds": seconds,
+        "threads": args.threads, "seconds": seconds, "warm_prefill": warm_prefill,
     }
     (args.output / "reference.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report))
