@@ -996,6 +996,10 @@ TEST_SUITES = {
         "Checked Packed BF16 Projection Bias and Rounding", "kernels",
         ROOT / "tests" / "test_v8_bf16_packed_bias.py", pytest=True,
     ),
+    "bf16_packed_grouped_conv": TestSuite(
+        "Checked Packed BF16 Grouped Conv1D Arithmetic", "kernels",
+        ROOT / "tests" / "test_v8_bf16_packed_grouped_conv.py", pytest=True,
+    ),
     "zaya_trace_contract": TestSuite(
         "ZAYA Paired Trace and BF16 RoPE Input Contracts", "inference",
         ROOT / "tests" / "test_v8_zaya_trace_comparison.py", pytest=True,

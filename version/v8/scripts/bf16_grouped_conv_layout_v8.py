@@ -1,0 +1,16 @@
+"""Prepare grouped BF16 Conv1D tiles in the checked provider's blocked tap-major layout."""
+
+from .reki_projection_layout_v8 import is_bf16_weight_array, pack_weight
+
+
+def pack_grouped_conv_weight(weight, groups, input_block):
+    if not is_bf16_weight_array(weight, 3):
+        raise ValueError("expected logical [output, input per group, tap] BF16 bits")
+    outputs, inputs, taps = weight.shape
+    if (type(groups) is not int or not groups > 0 or not outputs or not inputs or not taps
+            or outputs % (groups * 16) or (inputs * taps) % 2):
+        raise ValueError("grouped convolution requires complete output tiles and input pairs")
+    if type(input_block) is not int or input_block <= 0 or input_block % 2 or inputs % input_block:
+        raise ValueError("input block must contain complete pairs and divide the input group")
+    ordered = weight.reshape(outputs, inputs // input_block, input_block, taps).swapaxes(2, 3)
+    return pack_weight(ordered.reshape(outputs, inputs * taps)).reshape(weight.shape)

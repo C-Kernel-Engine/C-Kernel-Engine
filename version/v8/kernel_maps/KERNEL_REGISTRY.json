@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 747,
+      "total": 748,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -115,7 +115,7 @@
         "concat_feature_rows_checked": 1,
         "concat_features_bf16_checked": 1,
         "concat_i32_checked": 1,
-        "conv1d_token_major_bf16_checked": 1,
+        "conv1d_token_major_bf16_checked": 2,
         "copy_i32_span_checked": 1,
         "copy_last_logits": 1,
         "copy_last_row_checked": 1,
@@ -48342,6 +48342,303 @@
       },
       "name": "conv1d_token_major_bf16_checked",
       "_source_file": "conv1d_token_major_bf16_checked.json"
+    },
+    {
+      "id": "conv1d_token_major_bf16_packed_checked",
+      "op": "conv1d_token_major_bf16_checked",
+      "operation_interface": "conv1d.token_major.packed_tap_major.bf16.checked.v1",
+      "variant": "packed_tap_major_fp32_pair_reduction",
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "bf16",
+          "shape": [
+            "O",
+            "I",
+            "K"
+          ],
+          "layout": "group_output_tile16_channel_block_tap_input_pair_interleaved",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "O"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "O"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "bf16",
+          "shape": [
+            "P"
+          ],
+          "layout": "contiguous",
+          "access": "read_write",
+          "placement": "local",
+          "consumption": "required",
+          "size_bytes": "2 * P",
+          "size_resolution": "required",
+          "lifetime": "kernel_call",
+          "alignment": 64
+        }
+      ],
+      "dims": [
+        "T",
+        "R",
+        "C",
+        "O",
+        "I",
+        "K",
+        "P"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_conv1d_token_major_bf16_packed_checked",
+        "c_declaration": "int ck_conv1d_token_major_bf16_packed_checked(const uint16_t *input, size_t input_elements, const uint16_t *weight, size_t weight_elements, const uint16_t *bias, size_t bias_elements, uint16_t *output, size_t output_elements, uint16_t *workspace, size_t workspace_elements, size_t input_rows, size_t rows, size_t channels, size_t out_channels, size_t taps, size_t groups, size_t input_group_width, size_t input_block, size_t pair_chunk);",
+        "sources": [
+          "src/kernels/conv1d_token_major_bf16_packed_checked.c",
+          "src/kernels/linear_rows_bf16_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint16_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "workspace",
+            "source": "scratch:workspace",
+            "cast": "uint16_t*"
+          },
+          {
+            "name": "workspace_elements",
+            "source": "runtime:workspace_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_rows",
+            "source": "runtime:input_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "out_channels",
+            "source": "runtime:out_channels",
+            "value_type": "size_t"
+          },
+          {
+            "name": "taps",
+            "source": "runtime:taps",
+            "value_type": "size_t"
+          },
+          {
+            "name": "groups",
+            "source": "runtime:groups",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_group_width",
+            "source": "runtime:input_group_width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_block",
+            "source": "runtime:input_block",
+            "value_type": "size_t"
+          },
+          {
+            "name": "pair_chunk",
+            "source": "runtime:pair_chunk",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_bf16_packed_grouped_conv.py"
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "T": "input_rows",
+          "R": "rows",
+          "C": "channels",
+          "O": "out_channels",
+          "I": "input_group_width",
+          "K": "taps",
+          "P": "workspace_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "input_rows",
+              "channels"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_elements",
+            "rows": 1,
+            "width": "weight_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "out_channels",
+              "input_group_width",
+              "taps"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "bias_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "out_channels"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 2,
+            "exact_elements_product": [
+              "rows",
+              "out_channels"
+            ],
+            "storage_dtype": "bf16"
+          },
+          {
+            "pointer": "workspace",
+            "elements": "workspace_elements",
+            "rows": 1,
+            "width": "workspace_elements",
+            "element_bytes": 2
+          }
+        ]
+      },
+      "name": "conv1d_token_major_bf16_packed_checked",
+      "_source_file": "conv1d_token_major_bf16_packed_checked.json"
     },
     {
       "id": "copy_i32_span_checked",
