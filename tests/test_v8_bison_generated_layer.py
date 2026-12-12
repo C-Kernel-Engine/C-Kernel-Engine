@@ -61,9 +61,9 @@ def test_generated_mixed_backbone_scores_and_recovers(tmp_path, monkeypatch, bla
     final = reference.Gemma4RMSNorm(16).bfloat16()
     graph = Backbone(8, 8, 16, 4, 20, 1e-6, blas=blas)
     geometry = Experts(8, 2, 12) if moe else None
-    hidden = graph.layer(0, Layer(2, 4, "sliding"), "input", moe=geometry)
-    hidden = graph.layer(1, Layer(1, 8, "full", True), hidden, moe=geometry)
-    graph.readout(hidden, 2, 3)
+    sliding_output = graph.layer(0, Layer(2, 4, "sliding"), "input", moe=geometry)
+    full_output = graph.layer(1, Layer(1, 8, "full", True), sliding_output, moe=geometry)
+    graph.readout(full_output, 2, 3)
 
     def bits(value):
         return value.detach().contiguous().view(torch.uint16).numpy()
@@ -92,6 +92,9 @@ def test_generated_mixed_backbone_scores_and_recovers(tmp_path, monkeypatch, bla
     view("answer_rows", np.int32)[:] = [row for _, row, _ in request.answers]
     assert invoke(arena, len(arena)) == 0
     actual = torch.from_numpy(view("scores", np.uint16).copy()).view(torch.bfloat16)
+    packed_states = [torch.from_numpy(view(name, np.uint16).copy()).view(torch.bfloat16)
+                     for name in (sliding_output, full_output)]
+    suffix_start = len(prefix)
     expected = []
     with torch.inference_mode():
         for question in questions:
@@ -100,13 +103,19 @@ def test_generated_mixed_backbone_scores_and_recovers(tmp_path, monkeypatch, bla
             positions = torch.arange(len(tokens))[None]
             row = positions[0, :, None]
             col = positions[0, None, :]
-            for layer, kind in zip(layers, config.layer_types, strict=True):
+            packed_rows = [*range(len(prefix)), *range(suffix_start, suffix_start + len(question.tokens))]
+            for layer, kind, packed in zip(layers, config.layer_types, packed_states, strict=True):
                 allowed = (col <= row) & (col > row - 3) if kind == "sliding_attention" else (
                     (row >= len(prefix)) | (col < len(prefix)))
                 mask = torch.zeros(allowed.shape, dtype=torch.bfloat16).masked_fill(
                     ~allowed, torch.finfo(torch.bfloat16).min)[None, None]
                 state = layer(state, shared_kv_states={}, position_embeddings=rope(state, positions, kind),
                               attention_mask=mask, position_ids=positions)
+                torch.testing.assert_close(
+                    packed[packed_rows], state[0], atol=0.03125, rtol=0.015625,
+                    msg=lambda message: f"{question.name} {kind} block output: {message}",
+                )
+            suffix_start += len(question.tokens)
             expected.append(torch.nn.functional.linear(final(state[0, -1]), options))
     torch.testing.assert_close(actual, torch.stack(expected), atol=0.03125, rtol=0.015625)
 
