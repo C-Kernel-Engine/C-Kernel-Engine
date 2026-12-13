@@ -900,6 +900,7 @@ TEST_SUITES = {
     "tts_ming3_generated_flow_step": TestSuite(
         "Ming3 FP32 Supplied-Prediction Generated Flow Step", "inference",
         ROOT / "tests" / "test_v8_ming3_flow_step.py",
+        unittest_targets=("tests.test_v8_ming3_flow_step",),
         timeout_sec=120,
     ),
     "tts_qwen3_customvoice_oracle_contract": TestSuite(
@@ -955,6 +956,14 @@ TEST_SUITES = {
     "reki_register_attention": TestSuite(
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
+    ),
+    "diffusion_vp_step": TestSuite(
+        "Diffusion VP step and generated DDPM replay", "inference",
+        ROOT / "tests" / "test_v8_diffusion_vp_step.py", pytest=True,
+    ),
+    "cohere_asr_v2_frontend": TestSuite(
+        "Cohere ASR v2 frontend and rounding", "inference",
+        ROOT / "tests" / "test_v8_cohere_asr_v2_frontend.py", pytest=True,
     ),
     "cosmos_camera_policy_replay": TestSuite(
         "Generated Cosmos Camera and Text Policy Replay", "inference",
@@ -2172,6 +2181,7 @@ TEST_SUITES = {
     "whisper_generated_attention_alignment": TestSuite(
         "Generated Selected-Attention Token Alignment", "inference",
         ROOT / "tests" / "test_v8_alignment_attention_dtw_generated.py",
+        unittest_targets=("tests.test_v8_alignment_attention_dtw_generated",),
     ),
     "whisper_native_attention_trace": TestSuite(
         "Native Selected-Attention Trace", "inference",
@@ -2606,6 +2616,7 @@ TEST_SUITES = {
         "Instella VL Generated CLIP Composition",
         "parity",
         ROOT / "tests" / "test_v8_instella_vl_checked.py",
+        unittest_targets=("tests.test_v8_instella_vl_checked",),
         timeout_sec=120,
     ),
     "v8_nemotron_vl_projector_input": TestSuite(
@@ -4423,6 +4434,7 @@ def save_json_report(
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_text(json.dumps(report, indent=2))
     print(f"\nJSON report saved to: {filepath}")
+    return report["capability_evidence"]
 
 
 def _markdown_cell(value: object) -> str:
@@ -4621,11 +4633,25 @@ def main():
     parser.add_argument("--save-baseline", action="store_true", help="Save current perf as baseline")
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
     parser.add_argument("--list", action="store_true", help="List all tests")
+    parser.add_argument("--capability-components", action="store_true",
+                        help="Run and require every named Python component in the v8 capability manifest")
     parser.add_argument("--require-executed", action="store_true", help="Fail selected required suites on SKIP, after saving reports")
     parser.add_argument("--no-fail", action="store_true", help="Always return exit code 0 (for CI warning mode)")
     parser.add_argument("--update-index", action="store_true", help="Update nightly results index (for CI)")
     parser.add_argument("--results-dir", type=str, help="Directory for nightly results (used with --update-index)")
     args = parser.parse_args()
+
+    if args.capability_components:
+        if not args.json or any((args.tests, args.quick, args.category, args.profile,
+                                 args.kernel_map_tests, args.ci, args.no_fail, args.merge_reports,
+                                 args.list, args.update_index, args.github_gaps)):
+            parser.error("--capability-components needs --json and a standalone selection")
+        manifest = json.loads((ROOT / "version/v8/testing/capability_cases.json").read_bytes())
+        required = {case["id"]: case["entrypoint"]["target"] for case in manifest["cases"]
+                    if case["entrypoint"]["kind"] == "python"}
+        if not required or set(required.values()) - TEST_SUITES.keys():
+            parser.error("empty or unknown capability selection, run make test-v8-capability-cases")
+        args.tests = list(dict.fromkeys(required.values()))
 
     gap = None
     if args.replay_gap and not args.github_gaps:
@@ -4875,7 +4901,13 @@ def main():
 
     # Save JSON if requested
     if args.json:
-        save_json_report(results, Path(args.json), start_time, selection=selection)
+        evidence = save_json_report(results, Path(args.json), start_time, selection=selection)
+        if args.capability_components:
+            passed = {case["id"] for case in evidence["cases"] if case["status"] == "pass"}
+            missing = required.keys() - passed
+            if missing or evidence["errors"]:
+                print("Unproven capabilities:", sorted(missing), evidence["errors"])
+                exit_code = 1
     if args.markdown:
         save_markdown_report(results, Path(args.markdown), start_time)
 
