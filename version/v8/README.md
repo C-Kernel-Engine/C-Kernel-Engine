@@ -369,3 +369,12 @@ provider contract. Candidate arrays use at most 64 MiB of separate static
 storage, reported as `muon_candidate_bytes`. The implementation targets small
 matrices. Run `make v8-training-certify-fp32` for the synthetic mixed-optimizer
 trajectory and the ordinary decoder certification.
+
+### Native profiling
+
+Run `make profile-v8-decode V8_MODEL=/path/to/model V8_FORCE_COMPILE=1`
+to build an instrumented v8 runtime. Reuse it with
+`make profile-v8-prefill V8_MODEL=/path/to/model V8_FORCE_COMPILE=0`.
+The CLI saves separate CSV, JSON and log files for each run mode in the
+model directory. The visualizer reads `profile_summary.json` from the last
+successful capture. A decode run includes the initial prompt prefill.
