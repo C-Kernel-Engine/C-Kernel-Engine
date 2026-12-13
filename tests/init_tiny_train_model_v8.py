@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-V8_ROOT = SCRIPT_DIR.parent
+V8_ROOT = SCRIPT_DIR.parent / "version/v8"
 TEMPLATES_DIR = V8_ROOT / "templates"
 TEMPLATE_ALIASES: dict[str, str] = {
     "gemma": "gemma3",

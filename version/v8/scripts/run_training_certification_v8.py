@@ -658,7 +658,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "orchestrator": "version/v8/scripts/run_training_certification_v8.py",
             "shared_codegen": "version/v8/scripts/codegen_train_runtime_v8.py",
             "shared_runtime_builder": "version/v8/scripts/train_runtime_v8.py:_ensure_train_runtime_artifacts",
-            "oracle": "version/v8/scripts/oracle_snapshot_torch_v8.py:SnapshotQwenLikeOracle",
+            "oracle": "tests/oracle_snapshot_torch_v8.py:SnapshotQwenLikeOracle",
         },
         "coverage": {
             "requested": requested_coverage,
@@ -683,7 +683,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         python_exec = str(ROOT / ".venv" / "bin" / "python") if (ROOT / ".venv" / "bin" / "python").exists() else sys.executable
         init_cmd = [
             python_exec,
-            str(TRAIN_SCRIPTS / "init_tiny_train_model_v8.py"),
+            str(ROOT / "tests/init_tiny_train_model_v8.py"),
             "--output-dir", str(args.run_dir),
             "--seed", str(args.seed),
             "--layers", "2",
@@ -702,7 +702,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
         sys.path.insert(0, str(TRAIN_SCRIPTS))
         ck_run = _load_module("cke_shared_train_runtime_v8", TRAIN_SCRIPTS / "train_runtime_v8.py")
-        oracle = _load_module("cke_shared_snapshot_oracle_v8", TRAIN_SCRIPTS / "oracle_snapshot_torch_v8.py")
+        oracle = _load_module("cke_shared_snapshot_oracle_v8", ROOT / "tests/oracle_snapshot_torch_v8.py")
         c_source, library_path = ck_run._ensure_train_runtime_artifacts(
             args.run_dir,
             python_exec,

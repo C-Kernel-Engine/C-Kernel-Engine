@@ -2800,6 +2800,7 @@ TEST_SUITES = {
         "RoPE Pairwise Layout (Llama)",
         "parity",
         ROOT / "version" / "v7" / "scripts" / "parity" / "test_check_decode_attention_contract.py",
+        explicit_only=True,
         timeout_sec=120,
     ),
 }
@@ -2966,16 +2967,28 @@ MAKE_TARGETS = {
         "target": "v6.6-validate-matrix-nightly",
         "timeout_sec": 2400,
     },
+    "v8_kernel_parity_train": {
+        "name": "v8 Backprop Kernel Parity",
+        "category": "training",
+        "target": "v8-kernel-parity-train",
+        "timeout_sec": 1800,
+    },
+    "v8_visualizer_health": {
+        "name": "v8 Visualizer Health",
+        "category": "inference",
+        "target": "v8-visualizer-health",
+        "timeout_sec": 300,
+    },
     "v7_kernel_map_contracts": {
         "name": "v7 Kernel Map Contracts",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-kernel-map-contracts",
         "timeout_sec": 600,
     },
     "v7_training_family_regression_full": {
         "name": "v7 Training Family Regression (full)",
-        "category": "training",
-        "target": "regression-training-full",
+        "category": "archive",
+        "target": "v7-regression-training-full",
         "timeout_sec": 10800,
     },
     "v8_training_certification_fp32": {
@@ -3004,37 +3017,37 @@ MAKE_TARGETS = {
     },
     "v7_backprop_long_epoch_nightly": {
         "name": "v7 Backprop Long-Epoch Drift",
-        "category": "training",
+        "category": "archive",
         "target": "v7-backprop-long-epoch-nightly",
         "timeout_sec": 2400,
     },
     "v7_kernel_parity_train": {
         "name": "v7 Backprop Kernel Parity",
-        "category": "training",
+        "category": "archive",
         "target": "v7-kernel-parity-train",
         "timeout_sec": 1800,
     },
     "v7_ir_visualizer_e2e": {
         "name": "v7 IR Visualizer E2E (nightly)",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-ir-visualizer-e2e-nightly",
         "timeout_sec": 5400,
     },
     "v7_visualizer_health": {
         "name": "v7 Visualizer Health (L1+L2)",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-visualizer-health",
         "timeout_sec": 60,
     },
     "v7_visualizer_generated_e2e": {
         "name": "v7 Visualizer Generated E2E (L3)",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-visualizer-generated-e2e",
         "timeout_sec": 600,
     },
     "v7_core_stabilization_nightly": {
         "name": "v7 Core Stabilization Matrix",
-        "category": "training",
+        "category": "archive",
         "target": "v7-stabilization-nightly",
         "timeout_sec": 7200,
     },
@@ -3395,6 +3408,7 @@ QUICK_TESTS = [
 ]
 
 NIGHTLY_PROFILES = {
+    "legacy-v7": [key for key in MAKE_TARGETS if key.startswith("v7_")],
     "demo-readiness": [
         "v8_validate_contracts",
         "v8_kernel_map_contracts",
@@ -3453,6 +3467,7 @@ NIGHTLY_PROFILES = {
 }
 
 NIGHTLY_PROFILE_TESTS = {
+    "legacy-v7": ["rope_pairwise_layout"],
     "demo-readiness": [
         "v8_instella_moe_circuit_contracts",
         "qwen3vl_private_corpus_contract",
@@ -3590,7 +3605,7 @@ def _select_make_targets(*, category: Optional[str] = None) -> list[str]:
 MAKE_TARGET_FAILURE_ARTIFACTS = {
     "v6.6-validate-matrix-nightly": ROOT / "version" / "legacy" / "v6.6" / "tools" / "model_matrix_report_latest.json",
     "v7-kernel-map-contracts": ROOT / "version" / "v7" / ".cache" / "reports" / "kernel_map_validation_latest.json",
-    "regression-training-full": ROOT / "version" / "v7" / ".cache" / "reports" / "backprop_family_matrix" / "full" / "v7_backprop_family_matrix_latest.json",
+    "v7-regression-training-full": ROOT / "version" / "v7" / ".cache" / "reports" / "backprop_family_matrix" / "full" / "v7_backprop_family_matrix_latest.json",
     "v8-training-certify-fp32": ROOT / "version" / "v8" / ".cache" / "reports" / "training_certification_latest.json",
     "v8-training-workflow-fp32": ROOT / "version" / "v8" / ".cache" / "reports" / "training_workflow_latest.json",
     "v8-training-matrix-nightly": ROOT / "version" / "v8" / ".cache" / "reports" / "training_matrix_latest.json",
@@ -3714,7 +3729,7 @@ def _summarize_make_failure_artifact(target: str, *, start_ts: float) -> str:
             + (f"; failures={detail}" if detail else "")
         )
 
-    if target == "regression-training-full":
+    if target == "v7-regression-training-full":
         summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
         rows = payload.get("results") if isinstance(payload.get("results"), list) else []
         failing = [row for row in rows if isinstance(row, dict) and not bool(row.get("passed", False))]

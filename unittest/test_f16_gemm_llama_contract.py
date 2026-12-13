@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / os.environ.get("CK_BUILD_DIR", "build")
 LLAMA_ROOT = Path(os.getenv("CK_LLAMA_CPP_ROOT") or os.getenv("LLAMA_CPP_DIR", ROOT / "llama.cpp"))
 LLAMA_BIN = LLAMA_ROOT / "build" / "bin"
+WIDE = os.getenv("CK_F16_CONTRACT") == "fp32-input"
 M, N, K = 17, 288, 4304
 
 
@@ -93,7 +94,9 @@ def _run_production(ck: ctypes.CDLL, activation: np.ndarray, weights: np.ndarray
 
 def _run_oracle(ck: ctypes.CDLL, activation: np.ndarray, weights: np.ndarray,
                 bias: np.ndarray | None) -> np.ndarray:
-    output = np.empty((M, N), dtype=np.float32)
+    m, k = activation.shape
+    n = weights.shape[0]
+    output = np.full((m, n), np.nan, dtype=np.float32)
     bias_ptr = (
         bias.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
         if bias is not None else None
@@ -103,7 +106,7 @@ def _run_oracle(ck: ctypes.CDLL, activation: np.ndarray, weights: np.ndarray,
         ctypes.c_void_p(weights.ctypes.data),
         bias_ptr,
         output.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
-        M, N, K,
+        m, n, k,
     )
     if not ok:
         raise RuntimeError("ggml F16 mul_mat oracle is unavailable; refusing CK fallback")
@@ -113,7 +116,7 @@ def _run_oracle(ck: ctypes.CDLL, activation: np.ndarray, weights: np.ndarray,
 def _metrics(actual: np.ndarray, expected: np.ndarray) -> dict[str, object]:
     delta = np.abs(actual.astype(np.float64) - expected.astype(np.float64))
     return {
-        "bit_exact": bool(np.array_equal(actual, expected)),
+        "bit_exact": bool(np.isfinite(expected).all() and np.array_equal(actual.view(np.uint32), expected.view(np.uint32))),
         "different_values": int(np.count_nonzero(actual != expected)),
         "compared_values": int(actual.size),
         "max_abs": float(np.max(delta, initial=0.0)),
@@ -151,7 +154,7 @@ def main() -> int:
         "whisper_small_mlp_down": (1500, 768, 3072),
     }.items():
         shape_activation, shape_weights, _ = _fixture(*shape)
-        baseline = _run_production(
+        baseline = _run_oracle(ck, shape_activation, shape_weights, None) if WIDE else _run_production(
             ck, shape_activation, shape_weights, None,
             threads=16, disable_m4n2=True,
         )
@@ -167,8 +170,10 @@ def main() -> int:
     no_bias = _metrics(production_no_bias, oracle_no_bias)
     with_bias = _metrics(production_bias, oracle_bias)
     repeat = _metrics(repeat_bias, production_bias)
+    rounded = _run_production(ck, activation.astype(np.float16).astype(np.float32), weights, None)
+    sensitive = not np.array_equal(rounded, production_no_bias)
     passed = bool(
-        no_bias["bit_exact"]
+        sensitive == WIDE and no_bias["bit_exact"]
         and with_bias["bit_exact"]
         and repeat["bit_exact"]
         and all(row["bit_exact"] for row in thread_matrix.values())
@@ -181,7 +186,7 @@ def main() -> int:
         "shape": {"tokens": M, "outputs": N, "width": K},
         "contract": {
             "weight_storage": "fp16",
-            "activation_rounding": "fp16_rne_before_dot",
+            "activation_rounding": "fp32_input" if WIDE else "fp16_rne_before_dot",
             "accumulator": "fp32_simd_lanes",
             "simd_lanes": simd_lanes,
             "horizontal_reduction": (
@@ -193,6 +198,8 @@ def main() -> int:
             ),
             "output_storage": "fp32",
         },
+        "sensitive_to_input_rounding": sensitive,
+        "shape_reference": "ggml_graph" if WIDE else "ck_m4n2_disabled",
         "before_bias": no_bias,
         "after_bias": with_bias,
         "thread_determinism": repeat,

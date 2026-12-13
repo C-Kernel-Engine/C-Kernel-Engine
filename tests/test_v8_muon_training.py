@@ -1,6 +1,8 @@
 """Opt-in matrix optimizer, independent tensor arithmetic and native resume."""
 import ctypes as C
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 import numpy as np
@@ -92,13 +94,41 @@ class MuonParity(unittest.TestCase):
                 for actual, ref in zip(scratch[:2*w.size].reshape(2, *shape), expected):
                     np.testing.assert_allclose(actual, ref.numpy(), atol=2e-6, rtol=2e-6)
 
-    def test_generated_hybrid(self):
-        ir = lower(fixture())
-        ir["config"]["muon_parameters"] = ["up"]
-        values = {n: np.eye(4, dtype="f") for n in ("up", "bridge", "score", "features")}
 
-        def forward(p):
-            return p["features"] @ p["up"].T @ p["bridge"].T @ p["score"].T
+def test_generated_hybrid():
+    pytest.importorskip("torch")
+    if not ENGINE.is_file():
+        subprocess.run(["make", "-j4", "build/libckernel_engine.so"], cwd=ENGINE.parents[1], check=True)
+    ir = lower(fixture())
+    ir["config"]["muon_parameters"] = ["up"]
+    registry = training_registry()
+    values = {n: np.eye(4, dtype="f") for n in ("up", "bridge", "score", "features")}
 
-        certify_training(self, ir, training_registry(), values, {"up", "score"}, forward,
-                         optimizer_factory=hybrid, fresh_process=True, check_evaluation=True)
+    def forward(p):
+        return p["features"] @ p["up"].T @ p["bridge"].T @ p["score"].T
+
+    summary, build_digest = certify_training(
+        unittest.TestCase(), ir, registry, values, {"up", "score"}, forward,
+        optimizer_factory=hybrid, fresh_process=True, check_evaluation=True, verify_build=True)
+
+    # Use the actual selected optimizer from the verified training library.
+    # The existing observer publishes evidence only if the entire test passes.
+    provider = next(row for row in registry["kernels"] if row["id"] == "muon_prepare_f32")
+    kernel = provider["id"]
+    assert summary["declared_kernel_providers"][kernel] == provider["impl"]["function"]
+    assert summary["muon_parameters"] == ["up"]
+    rows, cols = ir["tensors"]["weight.up"]["shape"]
+    plan = {
+        "entry": {"function": "ck_train_optimizer_step"},
+        "mode": "training",
+        "operations": [{
+            "call_abi": {"kernel_id": kernel, "source_file": f"{kernel}.json"},
+            "args": [
+                {"name": name, "source": f"runtime:{name}", "expr": str(value)}
+                for name, value in (("rows", rows), ("cols", cols),
+                                    ("capacity", summary["muon_candidate_bytes"] // 4))
+            ],
+        }],
+    }
+    sys.audit("cke.checked_bundle.loaded", {"name": "mixed_optimizer_training"},
+              plan, {kernel: provider}, build_digest)

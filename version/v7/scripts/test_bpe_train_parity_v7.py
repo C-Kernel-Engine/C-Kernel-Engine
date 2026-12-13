@@ -1,1 +1,1 @@
-../../v8/scripts/test_bpe_train_parity_v8.py
+../../../tests/test_bpe_train_parity_v8.py

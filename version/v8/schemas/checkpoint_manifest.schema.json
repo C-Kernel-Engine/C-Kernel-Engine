@@ -42,6 +42,9 @@
         "required": ["checkpoint_id", "producer", "phase", "layer", "tensor_path", "storage_dtype", "exported_dtype", "logical_shape", "physical_shape", "logical_layout", "axis_names", "physical_axis_names", "resolved_contract_id", "kernel_id", "function", "sha256"],
         "properties": {
           "checkpoint_id": {"type": "string", "minLength": 1},
+          "call_idx": {"type": "integer", "minimum": 0},
+          "call_section": {"type": "string", "minLength": 1},
+          "call_op": {"type": "string", "minLength": 1},
           "producer": {"type": "string", "minLength": 1},
           "phase": {"type": "string", "minLength": 1},
           "layer": {"type": "integer", "minimum": -1},
