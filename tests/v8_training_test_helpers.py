@@ -15,7 +15,7 @@ import codegen_train_runtime_v7 as codegen
 import generate_train_layout_v7 as planner
 
 
-def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None):
+def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None):
     try:
         import numpy as np
         import torch
@@ -61,7 +61,8 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
         frozen = set(values) - set(trainable)
         self.assertEqual(lib.ck_train_init(ptr(packed), sizes.ctypes.data_as(ip), len(sizes)), len(sizes))
         params = {n: torch.tensor(v, requires_grad=n in trainable) for n, v in values.items()}
-        opt = torch.optim.AdamW([params[n] for n in sorted(trainable)], lr=learning_rate, weight_decay=.01, foreach=False)
+        opt = (optimizer_factory(params, trainable, learning_rate) if optimizer_factory else
+               torch.optim.AdamW([params[n] for n in sorted(trainable)], lr=learning_rate, weight_decay=.01, foreach=False))
         metadata_inputs = np.ascontiguousarray(integer_inputs, dtype='int32') if integer_inputs is not None else None
         if metadata_inputs is None:
             native_step = lib.ck_train_step_ex
@@ -80,6 +81,8 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
         errors = dict(gradient=0.0, weight=0.0, moment=0.0)
         config = dict(dtype='fp32', optimizer='AdamW', lr=learning_rate, weight_decay=.01,
                       beta1=.9, beta2=.999, eps=1e-8, grad_accum=1)
+        if optimizer_factory:
+            config.update(optimizer="Muon+AdamW", muon_parameters=summary["muon_parameters"])
         if precision_label != "FP32":
             config["precision_policy"] = precision_label
         metadata = dict(runtime_contract_sha256=summary['runtime_contract_sha256'],
@@ -236,7 +239,7 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 self.assertEqual(inferred['optimizer_step'], 0)
                 self.assertEqual(inferred['weight_sha256'], request['weights_sha256'])
                 np.testing.assert_array_equal(inferred['logits'], activations[output_tensor].tolist())
-            print('%s native AdamW: loss %.8f -> %.8f; %d gradient/update comparisons' % (precision_label, losses[0], losses[-1], updates))
+            print('%s native %s: loss %.8f -> %.8f; %d gradient/update comparisons' % (precision_label, config["optimizer"], losses[0], losses[-1], updates))
             print(json.dumps(dict(initialization=initialization_evidence or {"seed":837}, torch_version=torch.__version__, max_abs_errors=errors,
                                   runtime_contract_sha256=summary['runtime_contract_sha256'],
                                   generated_c_sha256=hashlib.sha256(source.encode()).hexdigest(),

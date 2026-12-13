@@ -315,3 +315,23 @@ separate prepared prefill and step arenas. Progression to subsequent
 generated blocks, RNG policy, and serving require additional runtime
 contracts. The real fixture requires about 20 GiB available memory. To retain
 the report, use `-o junit_family=xunit1 --junitxml sigma-native-step.xml`.
+
+### Matrix optimizer
+
+Set `ir2["config"]["muon_parameters"] = ["up"]` before layout and generation
+to select the trainable matrix `weight.up`. Use exact parameter names without
+the `weight.` prefix. The default is AdamW for every parameter. Keep embeddings,
+readouts, biases and norm scales on AdamW. Unknown, frozen and vector targets
+are rejected. The high-level FP32 decoder workflow still certifies AdamW.
+
+The checked FP32 reference implementation follows the
+[Muon algorithm](https://github.com/KellerJordan/Muon) with Nesterov momentum
+0.95, five quintic Newton–Schulz steps, FP64 inner reductions and matrix
+aspect scaling. It shares the learning rate and decoupled weight decay with
+AdamW. Nonzero gradient clipping is unsupported in this opt-in path.
+The first moment slot stores momentum and the second stays reserved.
+The generated runtime identity includes the selected parameter list and
+provider contract. Candidate arrays use at most 64 MiB of separate static
+storage, reported as `muon_candidate_bytes`. The implementation targets small
+matrices. Run `make v8-training-certify-fp32` for the synthetic mixed-optimizer
+trajectory and the ordinary decoder certification.
