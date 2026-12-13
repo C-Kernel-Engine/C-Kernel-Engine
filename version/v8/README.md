@@ -2,7 +2,7 @@
 
 `version/v8` owns current inference and training development.
 
-## Training compiler
+## Training compiler implementation
 
 Training and inference share provider maps and numerical contracts. Training
 adds a reverse pass, saved operands, gradient accumulation, optimizer state and
@@ -11,9 +11,16 @@ a dedicated C emitter. The shared implementation lives in `scripts/lower_ir2_bac
 Run `make v8-training-certify-fp32` for gradient parity or
 `make v8-training-matrix-fp32` for training, resume and inference export.
 
-The v7 compatibility entry points retain legacy registry defaults. Training
-still consumes the v7 IR schema, templates, initialization, legacy bindings
-and build helpers. Keep those resources installed alongside v8.
+The v8 training path runs without the v7 source tree. Use `PYTHONPATH=version/v8`
+for the Python authoring API. The initializer, training IR, shape rules, BPE
+codec, runtime builder and independent snapshot oracle live in `scripts/`.
+Training reads the v8 provider registry and `training/kernel_bindings.json`.
+The latter records training call conventions separately from inference.
+
+The v7 IR tags and generated artifact filenames remain stable for existing
+checkpoints and visualizers. Only the legacy CLI entry points select the old
+registry. Historical evaluation, parity regimen and SVG tools still require the
+archived scripts. Keep those files for manual compatibility runs.
 
 Current scope:
 - keep the inference runner, visualizer, run hub, and regression surface versioned as `v8`

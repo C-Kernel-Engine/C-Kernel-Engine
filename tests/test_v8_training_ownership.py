@@ -7,9 +7,24 @@ VERSION = Path(__file__).resolve().parents[1] / "version"
 
 
 class TrainingOwnership(unittest.TestCase):
+    def test_active_training_sources_use_local_dependencies(self):
+        scripts = VERSION / "v8/scripts"
+        paths = [scripts / (name + "_v8.py") for name in (
+            "train_runtime", "init_tiny_train_model", "build_ir_train", "train_config",
+            "run_training_certification", "run_training_workflow", "run_training_composition",
+            "lower_circuit_training", "oracle_snapshot_torch", "train_bpe",
+            "test_visualizer_health", "test_visualizer_js_units",
+        )]
+        paths.extend((VERSION / "v8/ckernel_engine").rglob("*.py"))
+        paths.extend((VERSION / "v8/training").glob("*.py"))
+        for path in paths:
+            with self.subTest(source=path.name):
+                self.assertTrue(path.resolve().is_relative_to(VERSION / "v8"))
+                self.assertNotRegex(path.read_text(), r"""version/v7/|["']version["'] / ["']v7["']|from version[.]v7|import [a-z_]+_v7\b""")
+
     def test_entry_points(self):
         for name in ("lower_ir2_backward", "generate_train_layout", "codegen_train_runtime"):
-            for lane in ("v7", "v8"):
+            for lane in (("v7", "v8") if (VERSION / "v7").exists() else ("v8",)):
                 path = VERSION / lane / "scripts" / f"{name}_{lane}.py"
                 self.assertEqual(path.resolve(), VERSION / "v8/scripts" / f"{name}_v8.py")
                 spec = importlib.util.spec_from_file_location("training_compat", path)

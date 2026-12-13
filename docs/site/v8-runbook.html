@@ -1568,9 +1568,9 @@ python3 -m http.server 7021 --bind 127.0.0.1 --directory "$RUN"</pre>
     </div>
     <div>
         <strong>Implementation and coverage boundary</strong><br>
-        v8 owns the command, evidence contract, export, and visualizer integration. It currently
-        imports the proven v7 training IR builder, generated-runtime code generator, and PyTorch
-        oracle through explicit interfaces. Certified coverage is the reduced dense/GQA FP32 circuit,
+        v8 owns the command, evidence contract, export, and visualizer integration.
+        The v8 training IR builder, generated-runtime code generator, and PyTorch
+        oracle run without the v7 tree. Certified coverage is the reduced dense/GQA FP32 circuit,
         including the bounded unequal-head matrix case. BF16 training, the v7 interactive plan
         builder, frozen SVG training and gallery, additional model circuits, standalone native executables,
         LoRA/QLoRA, Muon, and training-state offload require separate executable evidence.

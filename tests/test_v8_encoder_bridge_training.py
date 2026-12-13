@@ -98,7 +98,7 @@ class EncoderBridgeTraining(unittest.TestCase):
         ir = lower_circuit_training(graph, weights, **args)
         registry = training_registry()
         lowered = synthesize_ir2_backward(
-            ir, registry, json.loads((ROOT / "version/v7/kernel_maps/kernel_bindings.json").read_text()),
+            ir, registry, json.loads((ROOT / "version/v8/training/kernel_bindings.json").read_text()),
             json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text()),
             strict=True, allow_partial=False, checkpoint_policy="none")
         self.assertEqual(sum(o["kernel_id"] == "attention_cross_backward_checked_f32"

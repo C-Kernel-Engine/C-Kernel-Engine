@@ -8,15 +8,15 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'version/v7'))
-sys.path.insert(0, str(ROOT / 'version/v7/scripts'))
+sys.path.insert(0, str(ROOT / 'version/v8'))
+sys.path.insert(0, str(ROOT / 'version/v8/scripts'))
 import ckernel_engine as cke
-import init_tiny_train_model_v7 as initializer
+import init_tiny_train_model_v8 as initializer
 
 
 def base_artifact(folder):
     initializer.build_tiny_model(folder, seed=41, init='xavier_uniform', template_name='qwen3',
-        template_doc=json.loads((ROOT / 'version/v7/templates/qwen3.json').read_text()),
+        template_doc=json.loads((ROOT / 'version/v8/templates/qwen3.json').read_text()),
         n_layers=2, vocab_size=32, embed_dim=32, hidden_dim=64, num_heads=4,
         num_kv_heads=4, context_len=8, rope_theta=10000., kernel_policy='fp32',
         adamw_beta1=.9, adamw_beta2=.999, adamw_eps=1e-8, adamw_weight_decay=.01,
@@ -200,7 +200,7 @@ with cke.v8.LoRASession.open(sys.argv[2]) as s:
  open(sys.argv[4],'w').write(json.dumps(r['logits'].tolist()))
 assert 'torch' not in sys.modules and 'transformers' not in sys.modules
 '''
-            subprocess.run([sys.executable, '-c', script, str(ROOT / 'version/v7'), str(root / 'runtime'),
+            subprocess.run([sys.executable, '-c', script, str(ROOT / 'version/v8'), str(root / 'runtime'),
                             str(root / 'final'), str(root / 'fresh.json')], check=True, cwd=root)
             self.assertEqual(json.loads((root / 'fresh.json').read_text()), expected)
 

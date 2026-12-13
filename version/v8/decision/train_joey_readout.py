@@ -53,7 +53,7 @@ def train(features, labels, train_mask, output, verify):
     registry = training_registry()
     read = lambda path: json.loads((ROOT / path).read_text())
     ir2 = backward.synthesize_ir2_backward(
-        ir1, registry, read("version/v7/kernel_maps/kernel_bindings.json"),
+        ir1, registry, read("version/v8/training/kernel_bindings.json"),
         read("version/v8/scripts/grad_rules_v8.json"), strict=True, allow_partial=False,
         checkpoint_policy="none",
     )

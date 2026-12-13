@@ -10,9 +10,18 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'version/v7/scripts'))
-import codegen_train_runtime_v7 as codegen
-import generate_train_layout_v7 as planner
+sys.path.insert(0, str(ROOT / 'version/v8/scripts'))
+import codegen_train_runtime_v8 as codegen
+import generate_train_layout_v8 as planner
+
+
+def order_fixture_providers(registry, names):
+    """Keep fault injection targets last without shadowing registered providers."""
+    maps = {item["id"]: item for item in registry["kernels"]}
+    if len(maps) != len(registry["kernels"]) or len(set(names)) != len(names):
+        raise ValueError("duplicate training provider")
+    selected = [maps.pop(name) for name in names]
+    registry["kernels"] = [*maps.values(), *selected]
 
 
 def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None):

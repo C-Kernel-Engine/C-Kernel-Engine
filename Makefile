@@ -6901,7 +6901,7 @@ v8-compile-train-runtime:
 		echo "Set RUN=/path/to/run"; \
 		exit 2; \
 	fi
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) version/v7/scripts/ck_run_v7.py init --run "$(RUN)" --generate-ir --generate-runtime
+	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) version/v8/scripts/init_tiny_train_model_v8.py --output-dir "$(RUN)" --generate-runtime
 
 V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.json
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer

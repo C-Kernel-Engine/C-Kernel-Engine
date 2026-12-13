@@ -29,7 +29,7 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parents[3]
-V7_SCRIPTS = ROOT / "version" / "v7" / "scripts"
+TRAIN_SCRIPTS = ROOT / "version" / "v8" / "scripts"
 DEFAULT_REPORT = ROOT / "version" / "v8" / ".cache" / "reports" / "training_certification_latest.json"
 DEFAULT_RUN_DIR = ROOT / "version" / "v8" / ".cache" / "training_certification" / "fp32_dense_2layer"
 
@@ -90,7 +90,7 @@ def _git_identity() -> dict[str, Any]:
 
 
 def _compiler_identity() -> dict[str, Any]:
-    requested = os.environ.get("CK_V7_COMPILER", "").strip() or os.environ.get("CC", "").strip() or "gcc"
+    requested = os.environ.get("CK_V8_COMPILER", "").strip() or os.environ.get("CC", "").strip() or "gcc"
     resolved = shutil.which(requested)
     version = _run([requested, "--version"])
     return {
@@ -657,8 +657,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "implementation": {
             "orchestrator": "version/v8/scripts/run_training_certification_v8.py",
             "shared_codegen": "version/v8/scripts/codegen_train_runtime_v8.py",
-            "shared_runtime_builder": "version/v7/scripts/ck_run_v7.py:_ensure_train_runtime_artifacts",
-            "oracle": "version/v7/scripts/oracle_snapshot_torch_v7.py:SnapshotQwenLikeOracle",
+            "shared_runtime_builder": "version/v8/scripts/train_runtime_v8.py:_ensure_train_runtime_artifacts",
+            "oracle": "version/v8/scripts/oracle_snapshot_torch_v8.py:SnapshotQwenLikeOracle",
         },
         "coverage": {
             "requested": requested_coverage,
@@ -683,11 +683,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         python_exec = str(ROOT / ".venv" / "bin" / "python") if (ROOT / ".venv" / "bin" / "python").exists() else sys.executable
         init_cmd = [
             python_exec,
-            str(V7_SCRIPTS / "ck_run_v7.py"),
-            "init",
-            "--run", str(args.run_dir),
-            "--allow-non-cache-run-dir",
-            "--train-seed", str(args.seed),
+            str(TRAIN_SCRIPTS / "init_tiny_train_model_v8.py"),
+            "--output-dir", str(args.run_dir),
+            "--seed", str(args.seed),
             "--layers", "2",
             "--vocab-size", str(args.vocab),
             "--embed-dim", str(args.d_model),
@@ -696,18 +694,15 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "--num-kv-heads", "4",
             "--context-len", str(args.seq_len),
             "--template", "qwen3",
-            "--generate-ir",
-            "--generate-runtime",
-            "--train-bridge-lowering", "explicit",
         ]
         init = _run(init_cmd)
         report["commands"] = {"init": init_cmd, "init_rc": int(init.returncode), "init_output": init.stdout[-12000:]}
         if init.returncode != 0:
             raise RuntimeError("tiny model initialization failed")
 
-        sys.path.insert(0, str(V7_SCRIPTS))
-        ck_run = _load_module("cke_shared_ck_run_v7", V7_SCRIPTS / "ck_run_v7.py")
-        oracle = _load_module("cke_shared_snapshot_oracle_v7", V7_SCRIPTS / "oracle_snapshot_torch_v7.py")
+        sys.path.insert(0, str(TRAIN_SCRIPTS))
+        ck_run = _load_module("cke_shared_train_runtime_v8", TRAIN_SCRIPTS / "train_runtime_v8.py")
+        oracle = _load_module("cke_shared_snapshot_oracle_v8", TRAIN_SCRIPTS / "oracle_snapshot_torch_v8.py")
         c_source, library_path = ck_run._ensure_train_runtime_artifacts(
             args.run_dir,
             python_exec,

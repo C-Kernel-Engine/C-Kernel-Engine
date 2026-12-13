@@ -29,9 +29,9 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-V7 = ROOT / "version" / "v7" / "scripts"
-if str(V7) not in sys.path:
-    sys.path.insert(0, str(V7))
+TRAIN_SCRIPTS = ROOT / "version" / "v8" / "scripts"
+if str(TRAIN_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(TRAIN_SCRIPTS))
 CORPUS_SPEC = ROOT / "version" / "v8" / "training" / "english_byte_v1.json"
 DEFAULT_RUN = ROOT / "version" / "v8" / ".cache" / "training_workflow" / "qwen3_4layer_fp32"
 DEFAULT_REPORT = ROOT / "version" / "v8" / ".cache" / "reports" / "training_workflow_latest.json"
@@ -387,7 +387,7 @@ def _load_corpus(args: argparse.Namespace, out_dir: Path, python: str) -> tuple[
         completed = subprocess.run(command, cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if completed.returncode != 0:
             raise RuntimeError("CKE BPE training failed: " + completed.stdout[-4000:])
-        pipeline = _load_module("cke_v7_tokenizer_runtime", V7 / "train_data_pipeline_v7.py")
+        pipeline = _load_module("cke_v8_tokenizer_runtime", TRAIN_SCRIPTS / "train_bpe_v8.py")
         bpe_handle = pipeline._TrueBPEHandle(library, tokenizer_dir, tokenizer_json)
         bpe_encode = pipeline._encode_large_text_with_bpe_handle
         if int(bpe_handle.vocab_size) != int(args.vocab_size):
@@ -805,7 +805,7 @@ def _tokenizer_codec(corpus: Mapping[str, Any]):
         return (lambda text: list(text.encode("utf-8")),
                 lambda ids: bytes(int(value) & 0xff for value in ids).decode("utf-8", errors="replace"),
                 None)
-    pipeline = _load_module("cke_v7_tokenizer_runtime_codec", V7 / "train_data_pipeline_v7.py")
+    pipeline = _load_module("cke_v8_tokenizer_runtime_codec", TRAIN_SCRIPTS / "train_bpe_v8.py")
     handle = pipeline._TrueBPEHandle(ROOT / "build" / "libckernel_tokenizer.so",
                                      Path(tokenizer["binary_dir"]), Path(tokenizer["tokenizer_json"]))
     return handle.encode, handle.decode, handle
@@ -1544,7 +1544,7 @@ def _inference_probe(args: argparse.Namespace) -> int:
 
 
 def _resume_worker(args: argparse.Namespace) -> int:
-    ck_run = _load_module("cke_v7_runtime_worker", V7 / "ck_run_v7.py")
+    ck_run = _load_module("cke_v8_runtime_worker", TRAIN_SCRIPTS / "train_runtime_v8.py")
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     summary = json.loads((args.run_dir / "generated_train_runtime_summary_v7.json").read_text(encoding="utf-8"))
     library = args.run_dir / "libtrain.so"
@@ -1596,14 +1596,14 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             raise RuntimeError("BPE semantic workflow requires vocab_size >= 257")
         train_ids, val_ids, corpus = _load_corpus(args, args.run_dir / "dataset", python)
         batches = _batches(train_ids, args.seq_len, args.epochs)
-        ck_run = _load_module("cke_v7_runtime_workflow", V7 / "ck_run_v7.py")
-        oracle = _load_module("cke_v7_oracle_workflow", V7 / "oracle_snapshot_torch_v7.py")
-        init_cmd = [python, str(V7 / "ck_run_v7.py"), "init", "--run", str(args.run_dir), "--allow-non-cache-run-dir",
-                    "--train-seed", str(args.seed), "--layers", str(args.layers), "--vocab-size", str(args.vocab_size),
+        ck_run = _load_module("cke_v8_runtime_workflow", TRAIN_SCRIPTS / "train_runtime_v8.py")
+        oracle = _load_module("cke_v8_oracle_workflow", TRAIN_SCRIPTS / "oracle_snapshot_torch_v8.py")
+        init_cmd = [python, str(TRAIN_SCRIPTS / "init_tiny_train_model_v8.py"), "--output-dir", str(args.run_dir),
+                    "--seed", str(args.seed), "--layers", str(args.layers), "--vocab-size", str(args.vocab_size),
                     "--embed-dim", str(args.d_model), "--hidden-dim", str(args.hidden),
                     "--num-heads", str(args.num_heads), "--num-kv-heads", str(args.num_kv_heads), "--context-len", str(args.seq_len),
                     "--rope-theta", str(args.rope_theta),
-                    "--template", "qwen3", "--generate-ir", "--generate-runtime", "--train-bridge-lowering", "explicit",
+                    "--template", "qwen3",
                     "--adamw-beta1", str(args.beta1), "--adamw-beta2", str(args.beta2), "--adamw-eps", str(args.eps),
                     "--adamw-weight-decay", str(args.weight_decay)]
         if semantic_template is not None:
@@ -2070,7 +2070,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "unique_train_tokens": train_token_count, "token_presentations": train_token_count*args.epochs,
                 "numerical_contract": "strict_reference_order", "parallel_scaling_certified": False},
             "implementation": {"orchestrator": str(Path(__file__).relative_to(ROOT)), "shared_training_codegen": "version/v8/scripts/codegen_train_runtime_v8.py",
-                "shared_oracle": "version/v7/scripts/oracle_snapshot_torch_v7.py", "v7_training_cli_invoked": False,
+                "shared_oracle": "version/v8/scripts/oracle_snapshot_torch_v8.py", "v7_training_cli_invoked": False,
                 "inference_codegen": "version/v8/scripts/ck_run_v8.py -> build_ir_v8.py -> codegen_v8.py",
                 "visualizer": "version/v8/tools/open_ir_visualizer_v8.py (v7 interface lineage)"},
             "performance": performance,

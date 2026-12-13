@@ -30,17 +30,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[2]
 BUILD_DIR = REPO_ROOT / "build"
 LLAMA_CPP_ROOT = REPO_ROOT / "llama.cpp"
-V7_SCRIPTS = REPO_ROOT / "version" / "v7" / "scripts"
 
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
-if str(V7_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(V7_SCRIPTS))
 
 from xray_operation_bundle_v8 import sha256 as _sha256
 import codegen_v8  # type: ignore  # noqa: E402
 import numeric_parity_qwen3vl_mmproj_v8 as npv8  # type: ignore  # noqa: E402
-import parity_test  # type: ignore  # noqa: E402
+import parity_test_v8 as parity_test  # type: ignore  # noqa: E402
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> None:

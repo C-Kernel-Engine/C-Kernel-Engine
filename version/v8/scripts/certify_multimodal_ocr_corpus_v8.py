@@ -31,7 +31,7 @@ EXECUTION_SOURCE_ROOTS = (
     "version/v8/scripts", "version/v8/circuits", "version/v8/kernel_maps",
     "version/v8/model_maps", "version/v8/contracts", "version/v8/parity_profiles",
     "version/v8/serving_profiles", "version/v8/schemas", "version/v8/src",
-    "version/v7/ckernel_engine", "src", "include",
+    "version/v8/ckernel_engine", "src", "include",
 )
 EXECUTION_SOURCE_SUFFIXES = {".py", ".json", ".c", ".h", ".sh", ".map"}
 

@@ -23,13 +23,13 @@ V7_ROOT = SCRIPT_DIR.parents[1] / "v7"
 # selects the current providers, including declared training map calls.
 LEGACY_ENTRY = Path(__file__).name == "lower_ir2_backward_v7.py"
 REGISTRY_ROOT = V7_ROOT if LEGACY_ENTRY else SCRIPT_DIR.parent
-sys.path.insert(0, str(V7_ROOT / "scripts"))
+sys.path.insert(0, str(SCRIPT_DIR))
 try:
-    import build_ir_v7  # compatibility for template-owned RoPE layout
+    import train_config_v8
 finally:
     sys.path.pop(0)
 KERNEL_REGISTRY_PATH = REGISTRY_ROOT / "kernel_maps" / "KERNEL_REGISTRY.json"
-KERNEL_BINDINGS_PATH = V7_ROOT / "kernel_maps" / "kernel_bindings.json"
+KERNEL_BINDINGS_PATH = REGISTRY_ROOT / ("kernel_maps" if REGISTRY_ROOT == V7_ROOT else "training") / "kernel_bindings.json"
 DEFAULT_GRAD_RULES_PATH = (V7_ROOT / "scripts/grad_rules_v7.json" if LEGACY_ENTRY
                            else SCRIPT_DIR / "grad_rules_v8.json")
 
@@ -128,16 +128,16 @@ def _binding_ids(bindings_doc: Dict[str, Any]) -> Dict[str, Any]:
 
 def _resolve_ir1_config(ir1: Dict[str, Any]) -> Dict[str, Any]:
     config = deepcopy(ir1.get("config", {}))
-    rope_layout = build_ir_v7._normalize_rope_layout_value(config.get("rope_layout"))
+    rope_layout = train_config_v8._normalize_rope_layout_value(config.get("rope_layout"))
     if rope_layout:
         config["rope_layout"] = rope_layout
         return config
 
     template_name = str(ir1.get("template_name", "") or "").strip().lower()
-    template_doc = build_ir_v7._load_builtin_template_doc(template_name)
+    template_doc = train_config_v8._load_builtin_template_doc(template_name)
     if isinstance(template_doc, dict):
         attention_contract = ((template_doc.get("contract") or {}).get("attention_contract") or {})
-        template_rope_layout = build_ir_v7._normalize_rope_layout_value(attention_contract.get("rope_layout"))
+        template_rope_layout = train_config_v8._normalize_rope_layout_value(attention_contract.get("rope_layout"))
         if template_rope_layout:
             config["rope_layout"] = template_rope_layout
     return config
@@ -146,7 +146,7 @@ def _resolve_ir1_config(ir1: Dict[str, Any]) -> Dict[str, Any]:
 def _resolve_backward_kernel_id(spec: Dict[str, Any], config: Dict[str, Any]) -> str:
     kernel_id = str(spec.get("kernel_id", ""))
     if kernel_id in {"rope_backward_qk_f32", "rope_backward_qk_pairwise_f32"}:
-        return build_ir_v7._resolve_rope_backward_qk_kernel(config, kernel_id)
+        return train_config_v8._resolve_rope_backward_qk_kernel(config, kernel_id)
     return kernel_id
 
 

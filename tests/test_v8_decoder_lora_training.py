@@ -14,10 +14,10 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "version/v7/scripts"))
-import build_ir_train_v7 as author
-import init_tiny_train_model_v7 as initializer
-import lower_ir2_backward_v7 as backward
+sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+import build_ir_train_v8 as author
+import init_tiny_train_model_v8 as initializer
+import lower_ir2_backward_v8 as backward
 from version.v8.decision.build_clef_training_ir import training_registry
 from version.v8.training.lora import attach_lora_adapters
 from version.v8.training.lora_weights import prepare_lora_weights, resolve_lora_parameters
@@ -32,7 +32,7 @@ def build(folder, tokens, *, layers=2, width=32, vocab=32, kv_heads=4, epsilon=1
 
     initializer.build_tiny_model(
         folder, seed=41, init="xavier_uniform", template_name="qwen3",
-        template_doc=load("version/v7/templates/qwen3.json"), n_layers=layers,
+        template_doc=load("version/v8/templates/qwen3.json"), n_layers=layers,
         vocab_size=vocab, embed_dim=width, hidden_dim=2 * width, num_heads=4,
         num_kv_heads=kv_heads, context_len=tokens, rope_theta=10000.0,
         kernel_policy="fp32", adamw_beta1=.9, adamw_beta2=.999,
@@ -43,7 +43,7 @@ def build(folder, tokens, *, layers=2, width=32, vocab=32, kv_heads=4, epsilon=1
     manifest["config"]["rms_eps"] = epsilon
     registry = training_registry()
     ir = author.build_ir1_train(
-        manifest, registry, load("version/v7/kernel_maps/kernel_bindings.json"),
+        manifest, registry, load("version/v8/training/kernel_bindings.json"),
         load("version/v8/scripts/grad_rules_v8.json"), max_layers=layers, strict=True,
         bridge_lowering="explicit",
     )
@@ -75,7 +75,7 @@ def build(folder, tokens, *, layers=2, width=32, vocab=32, kv_heads=4, epsilon=1
     values, evidence = prepare_lora_weights(
         ir, base, seeds={"query0": 42, "value1": 43})
     lowered = backward.synthesize_ir2_backward(
-        ir, registry, load("version/v7/kernel_maps/kernel_bindings.json"),
+        ir, registry, load("version/v8/training/kernel_bindings.json"),
         load("version/v8/scripts/grad_rules_v8.json"), strict=True,
         allow_partial=False, checkpoint_policy="none",
     )
@@ -89,7 +89,7 @@ class DecoderLoRATests(unittest.TestCase):
             import torch
         except ImportError as exc:
             self.skipTest("independent PyTorch/NumPy oracle unavailable: " + str(exc))
-        import oracle_snapshot_torch_v7 as oracle
+        import oracle_snapshot_torch_v8 as oracle
         from tests.v8_training_test_helpers import certify_training
 
         cases = [(4, {}), (7, {}), (5, dict(layers=3, kv_heads=2, epsilon=1e-6))]

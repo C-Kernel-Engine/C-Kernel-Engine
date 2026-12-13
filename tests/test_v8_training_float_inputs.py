@@ -166,13 +166,13 @@ class FloatInputContractTests(unittest.TestCase):
                 lib.ck_train_free()
 
     def test_qwen35_actual_training_ir_declares_fresh_state(self):
-        import build_ir_train_v7
-        import init_tiny_train_model_v7
+        import build_ir_train_v8
+        import init_tiny_train_model_v8
 
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            template = backend.load("version/v7/templates/qwen35.json")
-            init_tiny_train_model_v7.build_tiny_model(
+            template = backend.load("version/v8/templates/qwen35.json")
+            init_tiny_train_model_v8.build_tiny_model(
                 folder,
                 seed=42,
                 init="xavier_uniform",
@@ -194,10 +194,10 @@ class FloatInputContractTests(unittest.TestCase):
             )
             manifest = json.loads((folder / "weights_manifest.json").read_text())
             manifest["config"]["train_tokens"] = 1
-            registry = backend.load("version/v7/kernel_maps/KERNEL_REGISTRY.json")
-            bindings = backend.load("version/v7/kernel_maps/kernel_bindings.json")
-            rules = backend.load("version/v7/scripts/grad_rules_v7.json")
-            ir = build_ir_train_v7.build_ir1_train(
+            registry = backend.load("version/v8/kernel_maps/KERNEL_REGISTRY.json")
+            bindings = backend.load("version/v8/training/kernel_bindings.json")
+            rules = backend.load("version/v8/scripts/grad_rules_v8.json")
+            ir = build_ir_train_v8.build_ir1_train(
                 manifest, registry, bindings, rules, max_layers=2, strict=False
             )
             expected = {"input.recurrent_conv_state", "input.recurrent_ssm_state"}
