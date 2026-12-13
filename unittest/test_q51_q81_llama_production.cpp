@@ -11,6 +11,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#if defined(__AVX__) && defined(__linux__)
+#include <dlfcn.h>
+#include <random>
+#endif
 
 extern "C" void gemm_nt_q5_1_q8_1_parallel_dispatch(
         const float *, const void *, const float *, float *, int, int, int);
@@ -55,6 +59,57 @@ static bool activation_boundaries() {
 
 
 struct case_spec { const char * name; int m; int n; int k; };
+
+// Resolve GGML from its own shared object. Linking against a symbol with
+// the same name in both libraries can otherwise compare CKE to itself.
+static bool activation_sweep() {
+#if defined(__AVX__) && defined(__linux__)
+    Dl_info info{};
+    if (!dladdr(reinterpret_cast<void *>(ggml_cpu_init), &info)) return false;
+    void *handle = dlopen(info.dli_fname, RTLD_NOW | RTLD_LOCAL);
+    if (!handle) return false;
+    using pack_fn = void (*)(const float *, void *, int64_t);
+    auto oracle = reinterpret_cast<pack_fn>(dlsym(handle, "quantize_row_q8_1"));
+    if (!oracle || reinterpret_cast<void *>(oracle) == reinterpret_cast<void *>(quantize_row_q8_1)) {
+        std::fprintf(stderr, "Q8_1 independent GGML provider unavailable in %s\n", info.dli_fname);
+        dlclose(handle);
+        return false;
+    }
+    std::mt19937 rng(0x8151);
+    constexpr int blocks = 4096;
+    std::vector<float> input(blocks * QK8_1);
+    for (int b = 0; b < blocks; ++b) {
+        float *x = input.data() + b * QK8_1;
+        const float scale = std::ldexp(1.0f, (b % 19) - 13);
+        for (int i = 0; i < QK8_1; ++i) {
+            const int v = static_cast<int>(rng() % 254) - 127;
+            x[i] = (b % 2 ? v + 0.5f : v + (rng() % 1024) / 1024.f) * scale;
+        }
+        if (b % 2) x[b % QK8_1] = 127.f * scale;
+    }
+    std::vector<block_q8_1> ck(blocks), ref(blocks);
+    oracle(input.data(), ref.data(), input.size());
+    quantize_row_q8_1(input.data(), ck.data(), static_cast<int>(input.size()));
+    dlclose(handle);
+    int bad = 0;
+    for (int b = 0; b < blocks; ++b) {
+        if (std::memcmp(&ck[b], &ref[b], sizeof(ck[b])) == 0) continue;
+        if (bad++ == 0) {
+            const auto *a = reinterpret_cast<const unsigned char *>(&ck[b]);
+            const auto *z = reinterpret_cast<const unsigned char *>(&ref[b]);
+            size_t j = 0;
+            while (a[j] == z[j]) ++j;
+            std::fprintf(stderr, "Q8_1 block=%d field=%s byte=%zu CKE=%u GGML=%u\n",
+                    b, j < 2 ? "scale" : j < 4 ? "scaled_sum" : "quants", j, a[j], z[j]);
+        }
+    }
+    std::printf("Q8_1 independent pack: %d/%d mismatched blocks\n", bad, blocks);
+    return bad == 0;
+#else
+    std::puts("Q8_1 independent AVX packing sweep [SKIP: requires Linux AVX]");
+    return true;
+#endif
+}
 
 static float fixture(int row, int col, float scale, float phase) {
     const float r = static_cast<float>(row);
@@ -150,6 +205,7 @@ int main() {
         {"row_tail", 7, 96, 1024},
     };
     int failed = !activation_boundaries();
+    failed += !activation_sweep();
     for (const auto & spec : cases) failed += !run_case(spec);
     std::printf("Q5_1 x Q8_1 llama.cpp production parity: %s\n",
             failed ? "FAIL" : "PASS");

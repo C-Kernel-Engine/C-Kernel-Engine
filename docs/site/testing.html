@@ -1427,6 +1427,15 @@ python unittest/test_rope.py  # Run specific test
 
   <hr>
 
+  <h3>Isolate precision changes</h3>
+  <p>Run <code>make test-precision-isolation</code> on a host with the pinned
+    GGML build. This also runs during full kernel parity. It checks Q4_K and
+    Q6_K against their quantized graphs, FP32 against its own GEMM oracle,
+    and Q5_1 against Q8_1 activation packing and graph fixtures. Each group
+    runs even when another fails. On Linux AVX builds the packing test resolves
+    GGML directly from its shared library and compares 4,096 blocks, including
+    half-step inputs. A nonzero exit from any group fails the gate.</p>
+
   <h2>Level 2: Full Layer Tests</h2>
   <p>Tests a complete transformer layer with all kernels combined.</p>
 
