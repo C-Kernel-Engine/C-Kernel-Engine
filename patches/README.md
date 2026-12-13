@@ -1,124 +1,72 @@
-# Patches for llama.cpp Parity Testing
+# Comparing CPU prefill with llama.cpp
 
-This directory contains patches and files to apply to the llama.cpp submodule for parity testing.
-
-## Files
-
-| File | Purpose |
-|------|---------|
-| `llama.patch` | Tensor dump hack for ggml-cpu.c (dumps layer 0 intermediates) |
-| `test-kernel-parity.cpp` | Kernel test library exposing GGML internals for parity testing |
-
-## Setup
-
-### 1. Add llama.cpp as submodule (one-time)
+Use the gitlink as the reference for merge gates. To test upstream separately,
+set both variables to an isolated checkout and its full commit before building.
+Run these commands from the CKE root on Linux.
 
 ```bash
-git submodule add https://github.com/ggerganov/llama.cpp.git llama.cpp
-git submodule update --init
-cd llama.cpp && git checkout 07fbe19f1fbcfa09abca7cccc62eaf82c1567b7e
-cd ..
-```
-
-### 2. Apply patches
-
-```bash
-cd llama.cpp
-git apply ../patches/llama.patch
-cp ../patches/test-kernel-parity.cpp tests/
-cd ..
-```
-
-### 3. Build llama.cpp
-
-```bash
-cd llama.cpp
-cmake -B build -DGGML_CPU=ON
-cmake --build build -j$(nproc)
-cd ..
-```
-
-### 4. Run parity tests
-
-```bash
-# Quick kernel tests
-make llamacpp-parity
-
-# Full parity test
+export LLAMA_CPP_DIR="$PWD/llama.cpp"
+export LLAMA_CPP_COMMIT=$(git rev-parse HEAD:llama.cpp)
+test "$(git -C "$LLAMA_CPP_DIR" rev-parse HEAD)" = "$LLAMA_CPP_COMMIT" || exit 1
+cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=ON -DGGML_OPENMP=OFF
+cmake --build "$LLAMA_CPP_DIR/build" -j4 --target ggml ggml-cpu
+make -j4
+make test
 make llamacpp-parity-full
 ```
 
-## Patches
+Use a separate build per revision. The smoke test compiles
+`test-kernel-parity.cpp` directly and leaves upstream sources untouched.
+`python scripts/run_llamacpp_rolling_compat.py` checks upstream independently.
+The report includes Q4/Q6 production graphs, FP16 attention and GEMM.
+Set `CK_LLAMA_ROLLING_CAPTURE_MODEL` to a local supported GGUF for callback
+evidence. Missing capture evidence leaves compatibility incomplete.
 
-### llama_tensor_dump.patch (optional)
-
-Adds tensor dump functionality to llama.cpp for layer-by-layer comparison.
-Creates `.bin` files in `llama_dump/` directory with intermediate activations:
-- `attn_norm-{layer}.bin` - RMSNorm output before attention
-- `Qcur-{layer}.bin` - Q projection output
-- `Kcur-{layer}.bin` - K projection output
-- etc.
-
-To create this patch after modifying llama.cpp:
-```bash
-cd llama.cpp
-git diff > ../patches/llama_tensor_dump.patch
-```
-
-## CI Integration
-
-The parity smoketest script (`scripts/run_parity_smoketest.sh`) will automatically:
-1. Clone llama.cpp if not present (or init submodule)
-2. Checkout the repo's pinned `llama.cpp` gitlink for reproducibility by default
-3. Apply patches from this directory
-4. Build llama.cpp with CPU support
-5. Build the kernel test library
-6. Run parity tests
-
-### GitHub Actions / CI
-
-```yaml
-# In your workflow:
-- name: Run llama.cpp parity tests
-  run: |
-    # Script handles clone, patch, build automatically
-    ./scripts/run_parity_smoketest.sh --quick
-```
-
-### Local Usage
+## Find a slow prompt length
 
 ```bash
-# Quick kernel tests (clones/patches if needed)
-./scripts/run_parity_smoketest.sh --quick
-
-# Full parity test
-./scripts/run_parity_smoketest.sh
-
-# Force rebuild (clean build)
-./scripts/run_parity_smoketest.sh --force-rebuild
-
-# Use specific llama.cpp commit
-LLAMA_CPP_COMMIT=abc1234 ./scripts/run_parity_smoketest.sh
-
-# Via make
-make llamacpp-parity-full
+make test-q4k-prefill-sweep
+cp build/q4k-prefill.json build/reference.json
+# After rebuilding CKE on the same host, choose an explicit noise budget.
+CK_Q4K_BASELINE=build/reference.json CK_Q4K_MAX_REGRESSION_PCT=10 make test-q4k-prefill-sweep
 ```
 
-### Pinned Version
+This nightly gate uses the CKE prefill dispatcher and GGML repacked CPU
+mul_mat with identical Q4_K weights. It checks every FP32 result bit and
+rejects nonfinite values. It includes activation conversion and warm graph
+execution. Weight preparation is outside the timed region. For each length
+the report retains three process runs of seven iterations. A ratio above
+one means CKE took longer. The median ratio must stay at or below
+`CK_Q4K_LLAMA_MAX_RATIO` (default 2.5). A saved baseline also checks median
+CKE milliseconds per length. Keep the CPU idle and use the same affinity,
+thread count (`CK_Q4K_PERF_THREADS`, default 4), and GGML binary.
+The original 4096-wide gate remains `make test-q4k-q8k-llama-performance`.
 
-The script defaults to the current `llama.cpp` gitlink in the superproject for reproducible testing.
-To update the pinned version:
+For a narrower comparison, `make llamacpp-parity-perf` and
+`make llamacpp-parity-perf-large` write `build/q4k.json` and
+`build/q4k-large.json`. These use full matrices through C wrappers including
+Q8_K packing. They compare with GGML reference packing and row dots, which
+can give a different ranking from the repacked graph. Inspect raw samples,
+medians and p95 separately for single-token and prefill shapes. Neither
+measurement establishes end-to-end model throughput.
 
-1. Test with new commit: `LLAMA_CPP_COMMIT=<new_commit> ./scripts/run_parity_smoketest.sh`
-2. If tests pass, update the submodule gitlink: `cd llama.cpp && git checkout <new_commit> && cd .. && git add llama.cpp`
-3. Commit the gitlink update together with any patch/workflow changes that depend on it
-
-### Manual Trigger
+## Trace the upstream graph
 
 ```bash
-# Via GitHub Actions
-gh workflow run nightly.yml -f test_category=llamacpp
-
-# Locally with fresh clone
-rm -rf llama.cpp && ./scripts/run_parity_smoketest.sh
+patches/build-ggml-trace.sh
+# Set trace to the printed checkout directory.
+CK_GGML_TRACE=1 Q4Q6_LLAMA_CPP_DIR="$trace" CK_QUANT_ORACLE_THREADS=4 \
+  make test-q4q6-llama-production-native 2>build/trace.log
+grep '^CK_GGML ' build/trace.log
 ```
+
+The script clones the selected commit into a fresh build directory, checks
+the patch and builds GGML there. Drift fails this build. Only the trace
+build understands `CK_GGML_TRACE=1`. Each line records the first node and
+operation, output type and dimensions, first input type and width, worker
+count, fused span and elapsed microseconds. For a 2D MUL_MAT the output
+dimensions start with outputs and tokens. Times include synchronization.
+Use traces for attribution and repeat measurements on an unpatched build.
+For activation-level checks use `scripts/test_llamacpp_xray_callback_v8.py`.
+Legacy debug diffs and standalone dump tools are outside these gates.

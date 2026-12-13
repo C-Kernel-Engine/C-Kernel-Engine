@@ -166,7 +166,8 @@ static bool compare_f32(
     size_t worst = 0;
     float max_abs = 0.0f;
     for (size_t i = 0; i < static_cast<size_t>(m) * n; ++i) {
-        if (std::memcmp(&ck[i], &llama[i], sizeof(float)) != 0) {
+        if (!std::isfinite(ck[i]) || !std::isfinite(llama[i]) ||
+                std::memcmp(&ck[i], &llama[i], sizeof(float)) != 0) {
             if (first == static_cast<size_t>(m) * n) {
                 first = i;
             }
@@ -368,12 +369,17 @@ static bool run_q4k_performance_gate() {
             "performance-gate output", ck_output.data(), llama_output.data(), m, n);
     const double ratio = llama_ms > 0.0 ? ck_ms / llama_ms : INFINITY;
     const char * max_ratio_text = std::getenv("CK_Q4K_LLAMA_MAX_RATIO");
-    const double max_ratio = max_ratio_text ? std::atof(max_ratio_text) : 0.0;
-    const bool ratio_ok = std::isfinite(ratio) &&
+    char * end = nullptr;
+    const double max_ratio = max_ratio_text ? std::strtod(max_ratio_text, &end) : 0.0;
+    if (max_ratio_text && (*end || !std::isfinite(max_ratio) || max_ratio <= 0.0)) {
+        std::fprintf(stderr, "invalid CK_Q4K_LLAMA_MAX_RATIO=%s\n", max_ratio_text);
+        return false;
+    }
+    const bool ratio_ok = exact && ratio > 0 && std::isfinite(ratio) &&
                           (max_ratio <= 0.0 || ratio <= max_ratio);
     std::printf(
-            "Q4_K performance: M=%d N=%d K=%d repeats=%d ck_ms=%.3f "
-            "llama_ms=%.3f ck_over_llama=%.3f max_ratio=%s [%s]\n",
+            "Q4_K performance: M=%d N=%d K=%d repeats=%d ck_ms=%.6f "
+            "llama_ms=%.6f ck_over_llama=%.6f max_ratio=%s [%s]\n",
             m, n, k, repeats, ck_ms, llama_ms, ratio,
             max_ratio > 0.0 ? max_ratio_text : "report-only",
             ratio_ok ? "PASS" : "FAIL");

@@ -1,0 +1,24 @@
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -3298,2 +3298,5 @@
+         // TODO: move fused-op detection into ggml_graph_plan so fusion decisions are made once at planning time
++        const char * trace = getenv("CK_GGML_TRACE");
++        const bool record = trace && strcmp(trace, "1") == 0;
++        const int64_t started = record && state->ith == 0 ? ggml_time_us() : 0;
+         // Try fused ops, fall back to normal compute
+@@ -3306,2 +3309,15 @@
+
++        if (record) {
++            ggml_barrier(state->threadpool);
++            if (state->ith == 0) {
++                const int64_t elapsed = ggml_time_us() - started;
++                const struct ggml_tensor * src = node->src[0];
++                fprintf(stderr, "CK_GGML node=%d op=%s type=%s ne=%lld,%lld,%lld,%lld src0=%s k=%lld threads=%d span=%d us=%lld\n",
++                        node_n - n_fused, ggml_op_name(node->op), ggml_type_name(node->type),
++                        (long long) node->ne[0], (long long) node->ne[1],
++                        (long long) node->ne[2], (long long) node->ne[3],
++                        src ? ggml_type_name(src->type) : "-", src ? (long long) src->ne[0] : 0,
++                        params.nth, n_fused + 1, (long long) elapsed);
++            }
++        }
+         if (state->ith == 0 && cplan->abort_callback &&

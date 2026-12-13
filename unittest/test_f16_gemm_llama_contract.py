@@ -13,7 +13,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / os.environ.get("CK_BUILD_DIR", "build")
-LLAMA_ROOT = Path(os.environ.get("CK_LLAMA_CPP_ROOT", ROOT / "llama.cpp"))
+LLAMA_ROOT = Path(os.getenv("CK_LLAMA_CPP_ROOT") or os.getenv("LLAMA_CPP_DIR", ROOT / "llama.cpp"))
 LLAMA_BIN = LLAMA_ROOT / "build" / "bin"
 M, N, K = 17, 288, 4304
 

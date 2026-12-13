@@ -2900,6 +2900,12 @@ MAKE_TARGETS = {
         "target": "test-q4q6-llama-production-native",
         "timeout_sec": 300,
     },
+    "q4k_prefill_sweep": {
+        "name": "Q4_K production prefill by prompt length",
+        "category": "bench",
+        "target": "test-q4k-prefill-sweep",
+        "timeout_sec": 300,
+    },
     "q4k_q8k_llama_performance": {
         "name": "Q4_K x Q8_K vs llama.cpp Performance",
         "category": "bench",

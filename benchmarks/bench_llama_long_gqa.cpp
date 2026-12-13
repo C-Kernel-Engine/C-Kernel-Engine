@@ -130,7 +130,7 @@ int main(int argc, char **argv)
 
     ggml_tensor *output = ggml_flash_attn_ext(
         context, q, k, v, mask, 1.0f / sqrtf((float)head_dim), 0.0f, 0.0f);
-    ggml_flash_attn_ext_set_prec(output, GGML_PREC_F32);
+    GGML_ASSERT(ggml_prec_set_acc(output, GGML_PREC_F32));
     ggml_cgraph *graph = ggml_new_graph(context);
     ggml_build_forward_expand(graph, output);
     ggml_threadpool_params threadpool_params =

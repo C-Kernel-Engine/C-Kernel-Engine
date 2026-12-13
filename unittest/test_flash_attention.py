@@ -9,6 +9,7 @@ Validates:
 """
 
 import ctypes
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -33,7 +34,8 @@ from test_utils import (
 ROOT = Path(__file__).resolve().parents[1]
 SRC_PATH = ROOT / "src/kernels/attention_flash_true.c"
 WRAPPER_PATH = ROOT / "unittest/flash_attention_omp_wrapper.c"
-LLAMA_CPP_BIN = ROOT / "llama.cpp/build/bin"
+LLAMA_ROOT = Path(os.getenv("CK_LLAMA_CPP_ROOT") or os.getenv("LLAMA_CPP_DIR", ROOT / "llama.cpp")).resolve()
+LLAMA_CPP_BIN = LLAMA_ROOT / "build/bin"
 
 def get_tile_k():
     env = os.environ.get("CK_FLASH_ATTN_TILE_K")
@@ -613,7 +615,7 @@ int main(int argc, char ** argv) {
     }
 
     struct ggml_tensor * out = ggml_flash_attn_ext(ctx, q_t, k_t, v_t, mask_t, scale, 0.0f, 0.0f);
-    ggml_flash_attn_ext_set_prec(out, GGML_PREC_F32);
+    GGML_ASSERT(ggml_prec_set_acc(out, GGML_PREC_F32));
 
     struct ggml_cgraph * gf = ggml_new_graph(ctx);
     ggml_build_forward_expand(gf, out);
@@ -701,7 +703,8 @@ def ensure_llama_cpp_helper():
     if not libggml.exists():
         return None
 
-    helper_dir = Path(tempfile.gettempdir()) / "ckernel_flash_attn"
+    key = hashlib.sha256(str(LLAMA_ROOT).encode() + libggml.read_bytes()).hexdigest()[:16]
+    helper_dir = Path(tempfile.gettempdir()) / f"ckernel_flash_attn_{key}"
     helper_dir.mkdir(parents=True, exist_ok=True)
     helper_src = helper_dir / "ggml_flash_attn_ref.cpp"
     helper_bin = helper_dir / "ggml_flash_attn_ref"
@@ -715,7 +718,7 @@ def ensure_llama_cpp_helper():
             "-O2",
             "-std=c++11",
             "-I",
-            str(ROOT / "llama.cpp/ggml/include"),
+            str(LLAMA_ROOT / "ggml/include"),
             "-o",
             str(helper_bin),
             str(helper_src),

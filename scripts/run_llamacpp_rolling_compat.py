@@ -93,7 +93,7 @@ def patch_status(probe: pathlib.Path, relative_path: str) -> dict[str, Any]:
 
 def compatibility_status(phases: dict[str, Any]) -> str:
     """Require both numerical and executable capture compatibility."""
-    required = ("ck_build", "quick_parity", "production_graph_parity", "mtmd_adapter_build", "xray_callback")
+    required = ("ck_build", "quick_parity", "fp16_attention", "fp16_gemm", "production_graph_parity", "mtmd_adapter_build", "xray_callback")
     for phase_name in required:
         status = phases.get(phase_name, {}).get("status")
         if status in {"fail", "error"}:
@@ -176,15 +176,14 @@ def main() -> int:
         report["llama_cpp"]["commits_ahead_of_pin"] = count
         report["llama_cpp"]["recent_delta"] = commits
         patches = [
-            patch_status(probe, "patches/llama.patch"),
-            patch_status(probe, "patches/ck-engine-parity-bench.patch"),
+            patch_status(probe, "patches/ggml-cpu-trace.patch"),
         ]
         patch_drift = any(item["status"] != "applies" for item in patches)
         report["phases"]["patch_compatibility"] = {
             "status": "warn" if patch_drift else "pass",
             "blocking": False,
             "reason": (
-                "Legacy tensor-dump or benchmark patches drifted; public callback "
+                "Optional CPU trace patch drifted; public callback "
                 "execution is checked separately."
                 if patch_drift
                 else "Optional patches still apply cleanly."
@@ -206,6 +205,8 @@ def main() -> int:
         environment["LLAMA_CPP_DIR"] = str(probe)
         environment["Q4Q6_LLAMA_CPP_DIR"] = str(probe)
         environment["CK_LLAMA_CPP_ROOT"] = str(probe)
+        environment["V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT"] = str(probe)
+        environment["LD_LIBRARY_PATH"] = str(probe / "build/bin") + os.pathsep + environment.get("LD_LIBRARY_PATH", "")
         environment.setdefault("PYTHON_BIN", str(ROOT / ".venv" / "bin" / "python"))
         with build_log_path.open("w", encoding="utf-8") as log:
             build_result = run(
@@ -243,7 +244,7 @@ def main() -> int:
         graph_log_path = output_dir / "production-graph-parity.log"
         with graph_log_path.open("w", encoding="utf-8") as log:
             graph = run(
-                ["make", "test-q6k-q8k-llama-production-quick"],
+                ["make", "test-q4q6-llama-production-native"],
                 check=False,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -254,6 +255,17 @@ def main() -> int:
             "returncode": graph.returncode,
             "log": str(graph_log_path),
         }
+        for phase, target in (("fp16_attention", "test-attention-f16-split-kv"),
+                              ("fp16_gemm", "test-f16-gemm-llama-contract")):
+            path = output_dir / f"{phase}.log"
+            with path.open("w", encoding="utf-8") as log:
+                result = run(["make", target], check=False, stdout=log,
+                             stderr=subprocess.STDOUT, env=environment)
+            report["phases"][phase] = {
+                "status": "pass" if result.returncode == 0 else "fail",
+                "returncode": result.returncode,
+                "log": str(path),
+            }
         adapter_log_path = output_dir / "mtmd-adapter.log"
         with adapter_log_path.open("w", encoding="utf-8") as log:
             adapter = run(

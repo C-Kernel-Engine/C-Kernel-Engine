@@ -40,9 +40,11 @@ PARITY SMOKETEST SUMMARY
             [{"ck_over_llama_speedup": 0.9, "ck_gflops": 7.26, "llama_gflops": 9.77}],
         )
 
-    def test_legacy_patch_drift_does_not_replace_callback_evidence(self) -> None:
+    def test_trace_patch_drift_does_not_replace_callback_evidence(self) -> None:
         phases = {
             "patch_compatibility": {"status": "warn", "blocking": False},
+            "fp16_attention": {"status": "pass"},
+            "fp16_gemm": {"status": "pass"},
             "ck_build": {"status": "pass"},
             "quick_parity": {"status": "pass"},
             "production_graph_parity": {"status": "pass"},
@@ -59,14 +61,16 @@ PARITY SMOKETEST SUMMARY
 
     def test_missing_production_graph_evidence_is_incomplete(self) -> None:
         phases = {name: {"status": "pass"} for name in
-                  ("ck_build", "quick_parity", "mtmd_adapter_build", "xray_callback")}
+                  ("ck_build", "fp16_attention", "fp16_gemm", "quick_parity", "mtmd_adapter_build", "xray_callback")}
         self.assertEqual(MODULE.compatibility_status(phases), "incomplete")
 
     def test_required_phase_failure_remains_blocking(self) -> None:
-        for phase_name in ("ck_build", "quick_parity", "production_graph_parity", "mtmd_adapter_build", "xray_callback"):
+        for phase_name in ("ck_build", "fp16_attention", "fp16_gemm", "quick_parity", "production_graph_parity", "mtmd_adapter_build", "xray_callback"):
             with self.subTest(phase=phase_name):
                 phases = {
                     "patch_compatibility": {"status": "pass", "blocking": False},
+                    "fp16_attention": {"status": "pass"},
+                    "fp16_gemm": {"status": "pass"},
                     "ck_build": {"status": "pass"},
                     "quick_parity": {"status": "pass"},
                     "production_graph_parity": {"status": "pass"},

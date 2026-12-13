@@ -4,11 +4,7 @@
  * Exposes individual ggml kernel operations for parity testing against
  * C-Kernel-Engine implementations.
  *
- * Build as shared library:
- *   g++ -shared -fPIC -o libggml_kernel_test.so \
- *       tests/test-kernel-parity.cpp \
- *       -I ggml/include -I ggml/src \
- *       -L build -lggml -lm -lpthread
+ * Build from the CKE root with make llama_kernel_test.
  */
 
 #include <cmath>
