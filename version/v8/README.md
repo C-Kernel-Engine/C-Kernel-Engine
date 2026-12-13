@@ -1,6 +1,7 @@
 # Version 8
 
 `version/v8` owns current inference and training development.
+See the [Alpamayo 2 Edge offline replay](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-alpamayo2-edge.html) for the full FP32 camera-to-pose comparison.
 
 ## Training compiler implementation
 
