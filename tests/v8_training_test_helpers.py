@@ -248,6 +248,9 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 self.assertEqual(inferred['optimizer_step'], 0)
                 self.assertEqual(inferred['weight_sha256'], request['weights_sha256'])
                 np.testing.assert_array_equal(inferred['logits'], activations[output_tensor].tolist())
+            if checked_runtime and summary["emitted_training_maps"]:
+                sys.audit("cke.training.certified", summary["emitted_training_maps"],
+                          hashlib.sha256((path / "train.so").read_bytes()).hexdigest())
             print('%s native %s: loss %.8f -> %.8f; %d gradient/update comparisons' % (precision_label, config["optimizer"], losses[0], losses[-1], updates))
             print(json.dumps(dict(initialization=initialization_evidence or {"seed":837}, torch_version=torch.__version__, max_abs_errors=errors,
                                   runtime_contract_sha256=summary['runtime_contract_sha256'],

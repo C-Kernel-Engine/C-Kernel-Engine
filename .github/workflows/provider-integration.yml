@@ -41,6 +41,9 @@ jobs:
         id: consumers
         run: |
           python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
+          if grep -q '^tests/test_v8_hyper_training.py::' /tmp/provider-consumers; then
+            echo "training=true" >> "$GITHUB_OUTPUT"
+          fi
           if grep -Eq '^tests/[^ ]+::' /tmp/provider-consumers; then
             echo "needs_torch=true" >> "$GITHUB_OUTPUT"
           fi
@@ -58,6 +61,9 @@ jobs:
         run: |
           make PYTHON=python test-v8-circuit-replay
           make -j2 PYTHON=python test-v8-artifact-compile-matrix
+      - name: Build native engine for generated training consumers
+        if: steps.consumers.outputs.training == 'true'
+        run: make -j2 PYTHON=python build/libckernel_engine.so
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
 
