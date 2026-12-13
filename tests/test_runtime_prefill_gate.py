@@ -211,3 +211,61 @@ class RuntimeTraceTests(unittest.TestCase):
                 (folder / name).unlink()
             with self.assertRaisesRegex(ValueError, "missing expected export"):
                 compare_captures(*args)
+
+
+class RuntimeBaselineTests(unittest.TestCase):
+    def setUp(self):
+        import copy
+        boundary = dict(layer=0, checkpoint="q_proj", module="self_attn.q_proj",
+                        width=1024, max_abs=0.05, rmse=0.01)
+        cases = [dict(length=n, token_sha256=str(n), prefill_policy="batched",
+                      reference_logits_sha256=str(n), reference_token=7, ck_token=7,
+                      rmse=rmse, max_abs=4, overlap=1.0, logprob_delta=0.005,
+                      decoder_drift=dict(boundaries=[boundary.copy()]))
+                 for n, rmse in [(4, 0.499), (16, 2.258)]]
+        self.old = dict(schema=1, runtime="pytorch", runtime_evidence={"source_sha": "a"},
+                        scope="full_logits", reference_projection="logits_to_keep=1",
+                        ck_threads="6", max_abs=5, max_logprob_delta=0.01,
+                        layer_max_abs=0.1, cases=cases, status="pass")
+        self.old["weights_manifest.json_sha256"] = "weights"
+        self.new = copy.deepcopy(self.old)
+
+    def test_improved_mean_cannot_hide_prefix_or_boundary_regression(self):
+        self.assertEqual(gate.fp32_drift_increases(self.old, self.new), [])
+        short, long = self.new["cases"]
+        short["rmse"], long["rmse"] = 0.751, 0.835
+        long["decoder_drift"]["boundaries"][0]["max_abs"] = 0.06
+        rows = gate.fp32_drift_increases(self.old, self.new)
+        self.assertEqual([(r["length"], r["metric"]) for r in rows], [(4, "rmse"), (16, "max_abs")])
+        self.assertEqual(rows[1]["checkpoint"], "q_proj")
+        short["overlap"] = 0.9
+        short["ck_token"] = 1
+        self.assertEqual({r["metric"] for r in gate.fp32_drift_increases(self.old, self.new)},
+                         {"winner", "rmse", "overlap", "max_abs"})
+
+    def test_incomparable_reports_cannot_pass(self):
+        import copy
+        for mutate in [lambda r: r["cases"].pop(),
+                       lambda r: r["cases"].append(r["cases"][0]),
+                       lambda r: r.update(max_abs=9),
+                       lambda r: r["cases"][0].update(reference_logits_sha256="changed"),
+                       lambda r: r["cases"][0].update(rmse=float("nan")),
+                       lambda r: r["cases"][0]["decoder_drift"]["boundaries"].clear()]:
+            new = copy.deepcopy(self.old)
+            mutate(new)
+            with self.assertRaises(ValueError):
+                gate.fp32_drift_increases(self.old, new)
+
+    def test_unrelated_variant_requires_identical_ck_bits(self):
+        from compare_runtime_baseline import unchanged_outputs
+        for report in (self.old, self.new):
+            for case in report["cases"]:
+                case["ck_logits_sha256"] = "a" * 64
+        self.new["cases"][0]["rmse"] = 0.01
+        self.assertEqual(unchanged_outputs(self.old, self.new), [])
+        self.new["cases"][0]["ck_logits_sha256"] = "b" * 64
+        change, = unchanged_outputs(self.old, self.new)
+        self.assertEqual(change["length"], 4)
+        self.new["weights_manifest.json_sha256"] = "other-precision"
+        with self.assertRaisesRegex(ValueError, "changed CKE contract"):
+            unchanged_outputs(self.old, self.new)

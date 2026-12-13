@@ -1554,6 +1554,23 @@ python "$probe" --runtime pytorch --model "$checkpoint" --ck-dir "$ck_dir" \
   <p>The check compares every exported FP32 bit, including signed zero. It requires
     layer inputs, outputs and each named operation even when both runs omit them.
     Repeatability alone cannot establish numerical correctness.</p>
+  <h3>Check for regressions across prompts</h3>
+  <p>Save a baseline per checkpoint and run the same PyTorch probe with
+    <code>--fp32-drift-baseline before.json --output after.json</code> only when
+    explicitly budgeting drift versus FP32. For an unrelated precision variant,
+    require identical CKE logits against its own matching baseline instead.
+    Select the applicable contract for each pair of saved reports.</p>
+  <pre><code>python tests/compare_runtime_baseline.py --contract unchanged before.json after.json
+python tests/compare_runtime_baseline.py --contract fp32-drift before.json after.json</code></pre>
+  <p>The unchanged contract compares the CKE logit hashes independently of
+    reference scores. Its verdict only describes stability. The FP32 drift
+    contract requires identical reference logits, prompt coverage,
+    thread settings, projection mode and thresholds. It rejects any worse
+    per-prefix error, top-ten overlap, lost winner or increased measured
+    boundary error. Improvements elsewhere cannot offset a regression.
+    The absolute gate must also pass. Use the reference matching the intended
+    arithmetic to investigate changes. A difference alone does not identify
+    a defective kernel.</p>
   <h3>Capture decoder boundaries and CPU operations</h3>
   <pre><code>python "$probe" --runtime pytorch --model "$checkpoint" --ck-dir "$ck_dir" \
   --tokens ids.json --lengths 4 16 --max-abs "$logit_budget" \

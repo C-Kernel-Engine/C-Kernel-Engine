@@ -13,6 +13,7 @@ import time
 import tempfile
 from unittest.mock import patch
 
+from compare_runtime_baseline import fp32_drift_increases
 from runtime_operator_trace import capture_trace, layer_drift
 
 import numpy as np
@@ -193,7 +194,10 @@ def main():
                         help="Also compare a token-major export with a decoder submodule output")
     parser.add_argument("--last-token-only", action="store_true",
                         help="Require PyTorch to project a single vocabulary row")
+    parser.add_argument("--fp32-drift-baseline", type=Path, help="Require no per-case or boundary regression against a PyTorch report")
     args = parser.parse_args()
+    if args.fp32_drift_baseline and (args.runtime != "pytorch" or args.fp32_drift_baseline.resolve() == args.output.resolve()):
+        parser.error("--fp32-drift-baseline requires PyTorch and a separate output path")
     if args.last_token_only and args.runtime != "pytorch":
         parser.error("--last-token-only requires PyTorch")
     if args.probe and args.layer_max_abs is None:
@@ -258,7 +262,10 @@ def main():
                   f"logprob_delta={case['logprob_delta']:.6g} passed={case['passed']}")
         if runtime_evidence(args) != report["runtime_evidence"]:
             raise ValueError("runtime identity changed during replay")
-        if all(c["passed"] for c in report["cases"]):
+        if args.fp32_drift_baseline:
+            report["fp32_drift_increases"] = fp32_drift_increases(json.loads(args.fp32_drift_baseline.read_text()), report)
+            print(f"fp32_drift_increases={len(report['fp32_drift_increases'])}")
+        if not report.get("fp32_drift_increases") and all(c["passed"] for c in report["cases"]):
             report["status"] = "pass"
     except Exception as exc:
         report["error"] = f"{type(exc).__name__}: {exc}"
