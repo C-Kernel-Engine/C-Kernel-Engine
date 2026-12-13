@@ -181,6 +181,13 @@ class CompleteHeadTest(unittest.TestCase):
         head.load_state_dict(state,strict=True);head.eval()
         raw={k:v.float().numpy() for k,v in state.items()}
         raw['output_embedding.weight']=np.random.default_rng(113).normal(0,.02,(16,channels)).astype('f4')
+        if fixture == "clef2" and os.environ.get("CKE_CLEF2_CHECKPOINT"):
+            from version.v8.decision.package_clef_head import compact_output_rows
+
+            rows, _ = compact_output_rows(os.environ["CKE_CLEF2_CHECKPOINT"], np.arange(16))
+            self.assertEqual(hashlib.sha256(rows.tobytes()).hexdigest(),
+                             identity["first_16_output_rows_fp32_sha256"])
+            raw["output_embedding.weight"] = rows
         captures={};handles=[]
         def hook(name):
             def f(_module,_args,output):captures[name]=output.detach().numpy().squeeze(0) if name.startswith('fields') else output.detach().numpy()

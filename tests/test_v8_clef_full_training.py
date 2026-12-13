@@ -124,6 +124,14 @@ class FullHeadTraining(unittest.TestCase):
         raw["output_embedding.weight"] = (
             np.random.default_rng(9).normal(0, 0.2, (16, channels)).astype("f")
         )
+        checkpoint = os.environ.get("CKE_CLEF2_CHECKPOINT") if clef2 else None
+        if checkpoint:
+            from version.v8.decision.package_clef_head import compact_output_rows
+
+            rows, _ = compact_output_rows(checkpoint, np.arange(16))
+            self.assertEqual(hashlib.sha256(rows.tobytes()).hexdigest(),
+                             identity["first_16_output_rows_fp32_sha256"])
+            raw["output_embedding.weight"] = rows
         hidden = np.random.default_rng(42).normal(0, 0.2, (6, channels)).astype("f")
         ir, weights, graph = build_training_ir(
             raw, hidden, questions=2, options=3, heads=heads, feedforward=feedforward,
@@ -841,6 +849,7 @@ class FullHeadTraining(unittest.TestCase):
                     if released and not same_state
                     else "NOT_TESTED"
                 ),
+                lexical_rows="released lm_head.weight[0:16]" if checkpoint else "synthetic",
                 frozen_feature_provenance="synthetic; not generated backbone",
                 head_weights_sha256=(
                     hashlib.sha256(Path(head_path).read_bytes()).hexdigest()
