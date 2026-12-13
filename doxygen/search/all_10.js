@@ -344,6 +344,7 @@ var searchData=
   ['multiply_5fadd_5fchannel_341',['multiply_add_channel',['../strided__unary__checked_8c.html#ad37268252227aa38f17736b8ff2849e2',1,'strided_unary_checked.c']]],
   ['multiply_5fadd_5fchannels_5ff32_5fchecked_342',['multiply_add_channels_f32_checked',['../strided__unary__checked_8c.html#a6f406b1548d7c85ba3afd35fa25af844',1,'strided_unary_checked.c']]],
   ['multiply_5fadd_5frows_5ff32_5fchecked_343',['multiply_add_rows_f32_checked',['../strided__unary__checked_8c.html#a2b1cf26480984e7ccbc80669b8cbf584',1,'strided_unary_checked.c']]],
-  ['murmurhash3_2ec_344',['murmurhash3.c',['../murmurhash3_8c.html',1,'']]],
-  ['murmurhash3_2eh_345',['murmurhash3.h',['../murmurhash3_8h.html',1,'']]]
+  ['muon_5fkernels_2ec_344',['muon_kernels.c',['../muon__kernels_8c.html',1,'']]],
+  ['murmurhash3_2ec_345',['murmurhash3.c',['../murmurhash3_8c.html',1,'']]],
+  ['murmurhash3_2eh_346',['murmurhash3.h',['../murmurhash3_8h.html',1,'']]]
 ];

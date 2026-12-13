@@ -160,6 +160,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "mlp_fused_decode.c", "mlp__fused__decode_8c.html", "mlp__fused__decode_8c" ],
     [ "mlp_kernels.c", "mlp__kernels_8c.html", "mlp__kernels_8c" ],
     [ "mlp_kernels_bf16.c", "mlp__kernels__bf16_8c.html", "mlp__kernels__bf16_8c" ],
+    [ "muon_kernels.c", "muon__kernels_8c.html", "muon__kernels_8c" ],
     [ "optimizer_kernels.c", "optimizer__kernels_8c.html", "optimizer__kernels_8c" ],
     [ "optimizer_kernels_bf16.c", "optimizer__kernels__bf16_8c.html", "optimizer__kernels__bf16_8c" ],
     [ "packed_iq2_s_dot.h", "packed__iq2__s__dot_8h.html", "packed__iq2__s__dot_8h" ],
