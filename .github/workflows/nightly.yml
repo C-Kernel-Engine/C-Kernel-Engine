@@ -237,7 +237,8 @@ jobs:
           git archive HEAD -- Makefile src include version/v8 tests | tar -x -C "$isolated"
           cd "$isolated"
           test ! -e version/v7
-          python -m pytest -q tests/test_v8_optional_tools.py tests/test_v8_training_ownership.py tests/test_v8_profile_ownership.py
+          # The consumer inventory reads Git metadata, which the source export lacks.
+          env -u CK_LOWERED_CONSUMER_DIR python -m pytest -q tests/test_v8_optional_tools.py tests/test_v8_training_ownership.py tests/test_v8_profile_ownership.py
 
       - name: Build CK-Engine
         run: |

@@ -401,3 +401,38 @@ For a generated decoder, run `python version/v8/test/ck_test_runner.py --model D
 The ASan training profiler builds a temporary instrumented generated runtime
 and leaves the original training library intact. Its scope excludes the
 separately built engine library.
+
+## Alpamayo 2 Edge offline projections
+
+The [Alpamayo 2 Edge circuit](scripts/build_alpamayo2_edge_v8.py) generates two
+independent C entries for one sample with 64 waypoints. All four ports use
+row-major BF16 storage.
+
+| Entry | Input | Output |
+| --- | --- | --- |
+| `ck_alpamayo_encode` | `features` [64, 60] from the Fourier encoders for the two action channels and timestep | `embedding` [64, 512] |
+| `ck_alpamayo_readout` | `hidden` [64, 512] from the final expert layer | `velocity` [64, 2] in flow space |
+
+The 28-layer expert belongs between these entries. The replay supplies independent
+hidden states. Flow velocity is an update to a latent action sample. Producing
+poses still requires camera and ego-history conditioning, the reasoning backbone,
+expert attention, flow integration and trajectory decoding.
+
+Run the synthetic test from the repository root with NumPy, PyTorch and pytest.
+The optional capture reads 12 tensors from the [pinned NVIDIA checkpoint](https://huggingface.co/nvidia/Alpamayo2-Edge/tree/b92b6aa326bd3e2235db28f248ad5a30b5890e64).
+It verifies the layout and SHA-256 of the 1,119,236-byte tensor range and widens
+the two LayerNorm parameters to FP32 for the checked provider. The output must
+be a new file.
+
+```sh
+python -m pytest -q tests/test_v8_alpamayo2_edge.py
+mkdir -p build/alpamayo2
+python -m tests.capture_alpamayo2_edge_v8 build/alpamayo2/weights.npz
+CK_ALPAMAYO2_WEIGHTS=build/alpamayo2/weights.npz python -m pytest -qs tests/test_v8_alpamayo2_edge.py
+```
+
+For a direct encoder comparison, also set `CK_ALPAMAYO2_ORACLE` to a trusted local
+copy of NVIDIA's [action_in_proj.py](https://github.com/NVlabs/alpamayo2-edge/blob/02f55a7aeabc1a2b9f7a80445c08e40bddc89f5e/src/alpamayo2_edge/models/action_in_proj.py).
+The test executes that file and captures its Fourier features at the MLP input.
+The relative L2 error limit is 0.01 per output. Both entries must reject a NaN
+in the final input element without changing their previous output.
