@@ -72,6 +72,49 @@ class NightlyVerdictTests(unittest.TestCase):
         )
         return path
 
+    def test_failed_family_cannot_hide_behind_green_summary(self):
+        verifier = _load_verifier()
+        with tempfile.TemporaryDirectory() as tmp:
+            good = {"family_id": "good", "status": "PASS"}
+            for bad in (good, {"family_id": "bad", "status": "FAIL"},
+                        {"family_id": "bad", "status": "PASS", "contract_status": "FAIL"}):
+                path = self._write(Path(tmp), [{"name": "tests", "status": "pass"}],
+                    regression_fast={"status": "pass", "summary_path": "summary.json",
+                                     "family_rows": [good, bad]})
+                errors = verifier.verify_report(path, fast_regression_required=True)
+                self.assertTrue(any("family" in e for e in errors), errors)
+
+    def test_green_summary_cannot_hide_missing_or_invalid_evidence(self):
+        verifier = _load_verifier()
+        with tempfile.TemporaryDirectory() as tmp:
+            for subtests, message in [
+                ([dict(name="Q4", status="pass", max_diff=0.01, tolerance=0.001)], "invalid passing"),
+                ([dict(name="Q4", status="pass", max_diff=True, tolerance=1)], "invalid passing"),
+                ([dict(name="Q4", status="pass", max_diff=float("nan"))], "invalid passing"),
+                ([dict(name="A", status="not_tested", evidence_kind="test_execution")], "required oracle"),
+                ([], "missing planned"),
+            ]:
+                row = dict(name="A", status="pass", execution_kind="python", execution_id="case",
+                           execution_args=["test_A"], sub_tests=subtests)
+                path = self._write(Path(tmp), [row])
+                payload = json.loads(path.read_text())
+                payload["selection"] = dict(require_executed=True, expected_executions=[
+                    dict(kind="python", id="case", args=["test_A" if subtests else "test_B"])])
+                path.write_text(json.dumps(payload))
+                errors = verifier.verify_report(path)
+                self.assertTrue(any(message in error for error in errors), errors)
+
+    def test_skip_only_and_inflated_case_counts_are_rejected(self):
+        verifier = _load_verifier()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(Path(tmp), [{"name": "optional", "status": "skip"}])
+            self.assertIn("no passing nightly execution", verifier.verify_report(path))
+            path = self._write(Path(tmp), [{"name": "suite", "status": "pass"}])
+            data = json.loads(path.read_text())
+            data["summary"]["sub_tests_passed"] = 8
+            path.write_text(json.dumps(data))
+            self.assertIn("subtest summary mismatch for passed", verifier.verify_report(path))
+
     def test_clean_report_passes(self) -> None:
         verifier = _load_verifier()
         with tempfile.TemporaryDirectory() as tmp:

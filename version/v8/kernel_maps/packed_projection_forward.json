@@ -1,0 +1,154 @@
+{
+  "id": "packed_projection_forward",
+  "op": "packed_projection_forward",
+  "operation_interface": "packed_projection_forward.v1",
+  "variant": "frozen_ggml_fp32",
+  "quant": {
+    "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "shape": [
+        "rows",
+        "width"
+      ],
+      "dtype": "fp32",
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "packed",
+      "shape": [
+        "words"
+      ],
+      "dtype": "i32",
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "shape": [
+        "rows",
+        "channels"
+      ],
+      "dtype": "fp32",
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "modes": {
+    "inference": true,
+    "training": true,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_packed_projection_forward",
+    "c_declaration": "int ck_packed_projection_forward(const float *input, const int32_t *packed, float *output, size_t rows, size_t width, size_t channels, size_t words, int format);",
+    "sources": [
+      "src/kernels/packed_projection_train.c",
+      "src/kernels/dequant_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "packed",
+        "source": "activation:packed",
+        "cast": "const int32_t *",
+        "ports": [
+          "input:packed"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels"
+      },
+      {
+        "name": "words",
+        "source": "runtime:words"
+      },
+      {
+        "name": "format",
+        "source": "runtime:format"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "return_status": "zero_success",
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "rows": "rows",
+        "width": "width"
+      },
+      {
+        "pointer": "packed",
+        "rows": "words",
+        "width": 1
+      },
+      {
+        "pointer": "output",
+        "rows": "rows",
+        "width": "channels"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_packed_lora_training.py"
+    ]
+  },
+  "notes": "Immutable GGML words. Frozen input VJP only. No quantized activation or parameter derivative."
+}

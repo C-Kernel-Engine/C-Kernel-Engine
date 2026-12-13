@@ -264,18 +264,18 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_gemm_q4_k.py", "unittest/test_q4k_q8k_llama_packed.cpp"],
-    "bench": ["scripts/bench_gemm_q4_k.py", "benchmarks/bench_q4k_exact_prefill.c"],
+    "unit": ["unittest/test_q4k_q8k_llama_packed.cpp"],
+    "bench": ["unittest/test_provider_matrix.py", "benchmarks/bench_q4k_exact_prefill.c"],
     "parity": [
       {
         "kind": "numpy",
-        "command": "python unittest/test_gemm_q4_k.py --compare-numpy",
+        "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q4_k_q8_k",
         "tolerance": "1e-3",
         "notes": "Compare against numpy matmul (higher tolerance due to quantization)"
       },
       {
         "kind": "llamacpp",
-        "command": "make llamacpp-parity-gemm-q4k",
+        "command": "make test-q4k-q8k-llama-packed",
         "tolerance": "1e-3",
         "notes": "Compare against llama.cpp ggml_gemm_q4k"
       }

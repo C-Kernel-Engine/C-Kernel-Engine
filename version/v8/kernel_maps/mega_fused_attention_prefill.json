@@ -82,12 +82,12 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_mega_fused_attention_prefill.py"],
+    "unit": ["unittest/fusion/test_mega_fused_attention_prefill.py"],
     "bench": ["scripts/bench_mega_fused_attention_prefill.py"],
     "parity": [
       {
         "kind": "llamacpp",
-        "command": "make fusion-test-full-with-lamacpp",
+        "command": "python unittest/test_provider_ggml_graphs.py --provider mega_fused_attention_prefill",
         "tolerance": "1e-4",
         "notes": "Parity check for fused attention vs llama.cpp ggml_flash_attn_ext"
       }

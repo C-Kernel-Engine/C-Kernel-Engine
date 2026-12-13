@@ -52,9 +52,9 @@ DOWNSTREAM CONSISTENCY REQUIREMENTS
   IMPORTANT: All downstream consumers MUST use these same offsets!
 
   This includes:
-    - Generated C code (in ~/.cache/ck-engine-v7/ or similar)
-    - codegen_v7.py - memory layout generation
-    - build_ir_v7.py - weight manifest offsets
+    - Generated C code (in ~/.cache/ck-engine-v8/ or similar)
+    - codegen_v8.py - memory layout generation
+    - build_ir_v8.py - weight manifest offsets
     - Any C runtime that reads .bump files
 
   All generated files (ck-kernel-inference.c, layout.json, etc.) must use
@@ -3515,7 +3515,7 @@ def _scan_cached_models() -> list:
     """Scan cache directories for existing GGUF models."""
     import glob
     cache_dirs = [
-        os.path.expanduser("~/.cache/ck-engine-v7/models"),
+        os.path.expanduser("~/.cache/ck-engine-v8/models"),
         os.path.expanduser("~/.cache/ck-engine/models"),
         ".",
     ]
@@ -6571,7 +6571,7 @@ def main() -> None:
 
                     manifest_hash = calculate_manifest_hash(manifest_dict)
                     template_hash = calculate_template_hash(template_data)
-                    created_by = f"convert_gguf_to_bump_v7.py v{BUMP_VERSION_V5}"
+                    created_by = f"convert_gguf_to_bump_v8.py v{BUMP_VERSION_V5}"
                     metadata = build_bumpv5_metadata(
                         template_data=template_data,
                         config=qwen35_config,
@@ -8127,7 +8127,7 @@ def main() -> None:
                 template_hash = calculate_template_hash(template_data)
 
                 # Build metadata
-                created_by = f"convert_gguf_to_bump_v7.py v{BUMP_VERSION_V5}"
+                created_by = f"convert_gguf_to_bump_v8.py v{BUMP_VERSION_V5}"
                 metadata = build_bumpv5_metadata(
                     template_data=template_data,
                     config=config,

@@ -47,10 +47,10 @@ class V8DSLPolicyTests(unittest.TestCase):
             key = "version/v8/scripts/" + name
             self.assertIn(key, policy["compiler_files"])
             self.assertEqual(policy["model_literal_site_limits"][key], 0)
-        for name, function in (("codegen_train_runtime_v7.py", "generate_c"),
-                               ("lower_ir2_backward_v7.py", "synthesize_ir2_backward"),
-                               ("generate_train_layout_v7.py", "build_layout")):
-            self.assertIn(function, policy["compiler_functions"]["version/v7/scripts/" + name])
+        for name, function in (("codegen_train_runtime_v8.py", "generate_c"),
+                               ("lower_ir2_backward_v8.py", "synthesize_ir2_backward"),
+                               ("generate_train_layout_v8.py", "build_layout")):
+            self.assertIn(function, policy["compiler_functions"]["version/v8/scripts/" + name])
 
     def test_model_literal_inventory_accepts_debt_reduction(self) -> None:
         policy = json.loads(audit.DEFAULT_POLICY.read_text(encoding="utf-8"))

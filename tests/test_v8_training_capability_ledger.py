@@ -24,7 +24,7 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(document["execution_evidence"], "NOT_MEASURED_BY_MAP_INVENTORY")
         self.assertEqual(REPORT.read_text(encoding="utf-8"), self.ledger.render_html(document))
         self.assertTrue(any(row["declared_backward"] for row in document["providers"] if row["family"] == "fp32-tagged"))
-        self.assertFalse(any(row["declared_backward"] for row in document["providers"] if row["family"] == "quantized"))
+        self.assertIn("packed_projection_backward", {row["id"] for row in document["providers"] if row["family"] == "quantized" and row["declared_backward"]})
 
     def test_dtype_tags_and_missing_backward_mode_are_distinct(self) -> None:
         family = self.ledger._family
@@ -33,8 +33,22 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(family({"id": "gemm_backward_f32", "quant": {"output": "fp32"}}, Path("gemm_backward_f32.json")), "fp32-tagged")
         document = self.ledger.inventory()
         uncertain = [row for row in document["providers"] if row["backward_named_without_mode"]]
-        self.assertTrue(uncertain)
-        self.assertTrue(all(not row["declared_backward"] for row in uncertain))
+        self.assertEqual(uncertain, [])
+        for name in ("routed_relu2_experts_checked_iq4_nl", "affine_qdq_u8_f32", "gemm_q4k"):
+            self.assertEqual(family({"id": name}, Path(name + ".json")), "quantized")
+        self.assertNotEqual(family({"id": "mask_u8"}, Path("mask_u8.json")), "quantized")
+
+    def test_missing_provider_mode_and_test_path_are_rejected(self):
+        validate = self.ledger.validate_training_references
+        row = dict(id="dx", declared_backward=False, test_paths=[])
+        rules = {"linear": dict(status="ready", backward_ops=[],
+                                frozen_input_only={"operation": {"kernel_id": "dx"}})}
+        for providers in ([], [row]):
+            with self.assertRaisesRegex(ValueError, "requires backward provider dx"):
+                validate(providers, rules)
+        row.update(declared_backward=True, test_paths=["tests/nonexistent_vjp.py"])
+        with self.assertRaisesRegex(ValueError, "missing test"):
+            validate([row], rules)
 
     def test_authoring_and_map_operations_do_not_infer_compiler_certification(self) -> None:
         document = self.ledger.inventory()

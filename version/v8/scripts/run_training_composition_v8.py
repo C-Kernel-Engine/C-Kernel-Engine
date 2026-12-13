@@ -14,7 +14,7 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "version/v7"))
+sys.path.insert(0, str(ROOT / "version/v8"))
 sys.path.insert(0, str(ROOT / "version/v8/tools"))
 
 import ckernel_engine as cke  # noqa: E402
