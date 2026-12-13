@@ -1,5 +1,6 @@
 """Exercise the optional operator surface without importing archived scripts."""
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import unittest
@@ -16,6 +17,13 @@ class OptionalTools(unittest.TestCase):
         self.assertNotIn("version/v7/", plan)
         self.assertIn("run_parity_1token_v8.py", plan)
         self.assertEqual(plan.count("train_parity_epochs_v8.py"), 4)
+
+    def test_parity_helpers_exist(self):
+        for script, helper in (("run_parity_1token_v8.py", "QK_NORM_PARITY_SCRIPT"),
+                               ("run_training_parity_regimen_v8.py", "INIT_MODEL")):
+            with self.subTest(script=script):
+                path = runpy.run_path(str(V8 / "scripts" / script))[helper]
+                self.assertTrue(path.is_file(), path)
 
     def test_operator_commands_import(self):
         for name in ("scripts/eval_stage_v8", "scripts/build_probe_report_v8",

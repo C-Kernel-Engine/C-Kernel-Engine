@@ -12,8 +12,9 @@ Run `make v8-training-certify-fp32` for gradient parity or
 `make v8-training-matrix-fp32` for training, resume and inference export.
 
 The v8 training path runs without the v7 source tree. Use `PYTHONPATH=version/v8`
-for the Python authoring API. The initializer, training IR, shape rules, BPE
-codec, runtime builder and independent snapshot oracle live in `scripts/`.
+for the Python authoring API. The training IR, shape rules, BPE codec and runtime builder live in `scripts/`.
+The tiny-model initializer and PyTorch snapshot oracle live in the repository
+`tests/` directory for training certification.
 Training reads the v8 provider registry and `training/kernel_bindings.json`.
 The latter records training call conventions separately from inference.
 
@@ -27,8 +28,7 @@ Current scope:
 - preserve stable operator contracts while new vision ops land
 - expose a native `v8` operator surface for text and multimodal bring-up
 
-## Training compiler
-
+## Training checks
 
 Use `make regression-training-fast` for v8 generated FP32 gradients and
 native optimizer, QK norm, RMSNorm, SwiGLU and GEMM parity. The full target
@@ -47,7 +47,14 @@ templates and kernel maps there continue to trigger v8 regression.
 
 ## Runtime tools
 
-What is included here right now:
+The paths below are relative to `version/v8/`. The CLI remains
+`scripts/build_ir_v8.py`. Follow circuit stitching in `dsl_compiler/circuits.py`,
+provider selection in `providers.py`, graph assembly in `graph_ir.py` and
+fusion in `fusion.py` in that package. Follow the numbered lowering stages
+and `memory_layout.py` to the generated calls. See the
+[layered checks](../../docs/LAYERED_TEST_STRATEGY.md) before adding a provider.
+
+Current entry points and inputs:
 - `scripts/ck_run_v8.py`
 - `scripts/cks-v8-run`
 - `scripts/build_ir_v8.py`

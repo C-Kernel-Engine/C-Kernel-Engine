@@ -1,1 +1,1 @@
-../../v8/scripts/check_rms_swiglu_backward_parity_v8.py
+../../../tests/check_rms_swiglu_backward_parity_v8.py

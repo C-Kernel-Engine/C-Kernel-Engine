@@ -1,1 +1,1 @@
-../../v8/scripts/check_gemm_backward_parity_v8.py
+../../../tests/check_gemm_backward_parity_v8.py
