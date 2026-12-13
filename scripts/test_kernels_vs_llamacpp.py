@@ -1570,7 +1570,7 @@ def main():
         print("Build it with:")
         print("  cd llama.cpp")
         print("  g++ -shared -fPIC -o libggml_kernel_test.so \\")
-        print("      ../patches/test-kernel-parity.cpp \\")
+        print("      ../../diagnostics/llama.cpp/test-kernel-parity.cpp \\")
         print("      -I ggml/include -I ggml/src \\")
         print("      -L build -lggml -lm -lpthread")
         if skip_if_missing:

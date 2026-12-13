@@ -1260,7 +1260,7 @@ static int write_run_index(const char *run_dir, const char *output_path) {
     time_t now = time(NULL);
     fprintf(f, "{\n");
     fprintf(f, "  \"schema\": \"ck.run.index.v1\",\n");
-    fprintf(f, "  \"generated_by\": \"ck-cli-v7\",\n");
+    fprintf(f, "  \"generated_by\": \"ck-cli-v8\",\n");
     fprintf(f, "  \"generated_at_epoch\": %lld,\n", (long long)now);
     fprintf(f, "  \"run_dir\": \"%s\",\n", run_dir);
     fprintf(f, "  \"files\": {\n");
@@ -3957,7 +3957,7 @@ static int export_train_final_checkpoint(
     fprintf(mf, "{\n");
     fprintf(mf, "  \"version\": 1,\n");
     fprintf(mf, "  \"format\": \"weights_manifest_v7_runtime_checkpoint\",\n");
-    fprintf(mf, "  \"source\": \"ck_cli_v7_native\",\n");
+    fprintf(mf, "  \"source\": \"ck_cli_v8_native\",\n");
     fprintf(mf, "  \"step\": %d,\n", step > 0 ? step : 1);
     fprintf(mf, "  \"reason\": \"final\",\n");
     if (src_config_json && *src_config_json) {
@@ -4211,7 +4211,7 @@ static int write_train_summary_and_telemetry(
     fprintf(f, "  },\n");
     fprintf(f, "  \"backend\": \"ck\",\n");
     fprintf(f, "  \"train_mode\": \"pretrain\",\n");
-    fprintf(f, "  \"source\": \"ck_cli_v7_native\",\n");
+    fprintf(f, "  \"source\": \"ck_cli_v8_native\",\n");
     fprintf(f, "  \"runtime_init\": {\"num_params\": %d, \"total_floats\": %d},\n", num_params, total_floats);
     fprintf(f, "  \"checkpoints\": {\n");
     fprintf(f, "    \"enabled\": %s,\n", ckpt_enabled ? "true" : "false");
@@ -4263,13 +4263,13 @@ static int write_train_summary_and_telemetry(
                 step_ms
             );
         }
-        fprintf(g, "], \"source\": \"ck_cli_v7_native\"}\n");
+        fprintf(g, "], \"source\": \"ck_cli_v8_native\"}\n");
         fclose(g);
     }
 
     g = fopen(path_parity, "w");
     if (g) {
-        fprintf(g, "{\"steps\": [{\"step\": %d, \"loss_diff\": 0.0, \"max_param_diff\": 0.0, \"worst_param\": \"ck_only\"}], \"source\": \"ck_cli_v7_native\"}\n", total_steps > 0 ? total_steps : 1);
+        fprintf(g, "{\"steps\": [{\"step\": %d, \"loss_diff\": 0.0, \"max_param_diff\": 0.0, \"worst_param\": \"ck_only\"}], \"source\": \"ck_cli_v8_native\"}\n", total_steps > 0 ? total_steps : 1);
         fclose(g);
     }
 
@@ -4282,7 +4282,7 @@ static int write_train_summary_and_telemetry(
             double grad_norm = (telemetry && telemetry->grad_norm && i < telemetry->steps) ? telemetry->grad_norm[i] : 0.0;
             fprintf(g, "%s%.9g", (i ? "," : ""), grad_norm);
         }
-        fprintf(g, "], \"params\": {}, \"source\": \"ck_cli_v7_native\"}\n");
+        fprintf(g, "], \"params\": {}, \"source\": \"ck_cli_v8_native\"}\n");
         fclose(g);
     }
 
@@ -4347,7 +4347,7 @@ static int write_train_summary_and_telemetry(
     if (g) {
         fprintf(g, "{");
         fprintf(g, "\"policy\": \"%s\", ", ckpt_enabled ? "step_interval" : "none");
-        fprintf(g, "\"source\": \"ck_cli_v7_native\", ");
+        fprintf(g, "\"source\": \"ck_cli_v8_native\", ");
         fprintf(g, "\"checkpointing\": %s, ", ckpt_enabled ? "true" : "false");
         fprintf(g, "\"save_every\": %d, ", ckpt_save_every);
         fprintf(g, "\"save_final\": %s, ", ckpt_save_final ? "true" : "false");
@@ -4375,6 +4375,8 @@ static int write_train_summary_and_telemetry(
 }
 
 static int cmd_train_subcommand(int argc, char **argv) {
+    /* ASan is loaded at process startup. Keep it out of uninstrumented child tools. */
+    if (getenv("CK_V8_ASAN_TRAIN_CHILD")) unsetenv("LD_PRELOAD");
     if (argc >= 3 && (!strcmp(argv[2], "--help") || !strcmp(argv[2], "-h"))) {
         print_train_help(argv[0]);
         return 0;
@@ -4395,7 +4397,7 @@ static int cmd_train_subcommand(int argc, char **argv) {
     }
     if (!path_exists(libtrain_path)) {
         fprintf(stderr, "train: missing libtrain.so under run-dir (%s).\n", opt.run_dir);
-        fprintf(stderr, "hint: generate+compile runtime first via existing v7 pipeline.\n");
+        fprintf(stderr, "hint: generate+compile runtime first via the v8 training workflow.\n");
         return 3;
     }
 
@@ -4431,7 +4433,7 @@ static int cmd_train_subcommand(int argc, char **argv) {
         snprintf(diag_path, sizeof(diag_path), "%s/memory_diagnostic_latest.json", opt.run_dir);
         FILE *df = fopen(diag_path, "w");
         if (df) {
-            fprintf(df, "{\"diagnostic\": {\"rc\": %d, \"ok\": %s}, \"meta\": {\"source\": \"ck-cli-v7 train\"}}\n",
+            fprintf(df, "{\"diagnostic\": {\"rc\": %d, \"ok\": %s}, \"meta\": {\"source\": \"ck-cli-v8 train\"}}\n",
                     diag_rc, diag_rc >= 0 ? "true" : "false");
             fclose(df);
         }
@@ -4903,7 +4905,7 @@ static int cmd_profile_subcommand(int argc, char **argv) {
 
     char base_train[16384];
     snprintf(base_train, sizeof(base_train),
-             "'%s' train --run '%s' --allow-non-cache-run-dir --train-token-file '%s' --train-epochs %d --train-seq-len %d --train-total-tokens %d --train-grad-accum %d --train-lr %.9g %s %s",
+             "'%s' train --run '%s' --train-token-file '%s' --train-epochs %d --train-seq-len %d --train-total-tokens %d --train-grad-accum %d --train-lr %.9g %s %s",
              self,
              opt.run_dir,
              opt.token_file,
@@ -4921,13 +4923,13 @@ static int cmd_profile_subcommand(int argc, char **argv) {
     if (strcmp(opt.tool, "perf") == 0) {
         char perf_data[4096], perf_stat_raw[4096], perf_stat_json[4096], folded[4096], svg[4096], manifest[4096];
         char perf_script[4096];
-        snprintf(perf_data, sizeof(perf_data), "%s/v7_train_perf.data", out_dir);
+        snprintf(perf_data, sizeof(perf_data), "%s/v8_train_perf.data", out_dir);
         snprintf(perf_stat_raw, sizeof(perf_stat_raw), "%s/perf_stat_summary.txt", out_dir);
         snprintf(perf_stat_json, sizeof(perf_stat_json), "%s/perf_stat_summary.json", opt.run_dir);
-        snprintf(folded, sizeof(folded), "%s/v7_train_flame.folded", out_dir);
-        snprintf(svg, sizeof(svg), "%s/v7_train_flame.svg", out_dir);
+        snprintf(folded, sizeof(folded), "%s/v8_train_flame.folded", out_dir);
+        snprintf(svg, sizeof(svg), "%s/v8_train_flame.svg", out_dir);
         snprintf(manifest, sizeof(manifest), "%s/flamegraph_manifest.json", opt.run_dir);
-        snprintf(perf_script, sizeof(perf_script), "version/v7/scripts/perf_artifacts_v7.py");
+        snprintf(perf_script, sizeof(perf_script), "version/v8/scripts/perf_artifacts_v8.py");
 
         snprintf(cmd, sizeof(cmd), "perf stat -x, -o '%s' -- %s", perf_stat_raw, base_train);
         rc = run_shell_cmd(cmd);
@@ -4981,7 +4983,7 @@ static int cmd_profile_subcommand(int argc, char **argv) {
         snprintf(cg_out, sizeof(cg_out), "%s/cachegrind_train.out", out_dir);
         snprintf(cg_txt, sizeof(cg_txt), "%s/cachegrind_train_annotated.txt", out_dir);
         snprintf(cg_json, sizeof(cg_json), "%s/cachegrind_summary.json", opt.run_dir);
-        snprintf(cg_script, sizeof(cg_script), "version/v7/scripts/cachegrind_artifacts_v7.py");
+        snprintf(cg_script, sizeof(cg_script), "version/v8/scripts/cachegrind_artifacts_v8.py");
 
         snprintf(cmd, sizeof(cmd),
                  "valgrind --tool=cachegrind --cache-sim=yes --branch-sim=no --cachegrind-out-file='%s' -- %s",
@@ -5037,78 +5039,11 @@ static int cmd_profile_subcommand(int argc, char **argv) {
             }
         }
     } else if (strcmp(opt.tool, "asan") == 0) {
-        char verify_json[4096], diag_json[4096], asan_sum[4096], asan_script[4096], ck_run_script[4096];
-        snprintf(verify_json, sizeof(verify_json), "%s/memory_verification_latest.json", opt.run_dir);
-        snprintf(diag_json, sizeof(diag_json), "%s/memory_diagnostic_latest.json", opt.run_dir);
-        snprintf(asan_sum, sizeof(asan_sum), "%s/asan_summary.json", opt.run_dir);
-        snprintf(asan_script, sizeof(asan_script), "version/v7/scripts/asan_artifacts_v7.py");
-        snprintf(ck_run_script, sizeof(ck_run_script), "version/v7/scripts/ck_run_v7.py");
-        double asan_lr = (double)opt.lr;
-        if (asan_lr >= 1e-3) {
-            asan_lr = 3e-4;
-            fprintf(stderr,
-                    "profile[asan]: lowering --train-lr %.9g -> %.9g to satisfy train safety gate\n",
-                    (double)opt.lr,
-                    asan_lr);
-        }
-
-        char th_prefix[64] = {0};
-        if (opt.threads > 0) {
-            snprintf(th_prefix, sizeof(th_prefix), "CK_NUM_THREADS=%d ", opt.threads);
-        }
-        snprintf(
-            cmd,
-            sizeof(cmd),
-            "%s'%s' '%s' train-e2e --run '%s' --allow-non-cache-run-dir --backend ck --train-verify-memory --train-strict "
-            "--train-epochs %d --train-seq-len %d --train-total-tokens %d --train-grad-accum %d --train-lr %.9g --prompt 'Hello!'",
-            th_prefix,
-            python_exe,
-            ck_run_script,
-            opt.run_dir,
-            opt.epochs,
-            opt.seq_len,
-            opt.total_tokens,
-            opt.grad_accum,
-            asan_lr
-        );
+        snprintf(cmd, sizeof(cmd),
+                 "'%s' version/v8/scripts/profile_training_asan_v8.py -- %s --train-strict",
+                 python_exe, base_train);
         rc = run_shell_cmd(cmd);
         if (rc != 0) return rc;
-
-        int artifacts_rc = -1;
-        if (path_exists(asan_script)) {
-            char diag_arg[4200] = {0};
-            if (path_exists(diag_json)) {
-                snprintf(diag_arg, sizeof(diag_arg), " --memory-diagnostic '%s'", diag_json);
-            }
-            snprintf(
-                cmd,
-                sizeof(cmd),
-                "'%s' '%s' --out-dir '%s' --verify-report '%s'%s",
-                python_exe,
-                asan_script,
-                opt.run_dir,
-                verify_json,
-                diag_arg
-            );
-            artifacts_rc = run_shell_cmd(cmd);
-        }
-        if (artifacts_rc != 0) {
-            FILE *af = fopen(asan_sum, "w");
-            if (af) {
-                time_t now = time(NULL);
-                fprintf(
-                    af,
-                    "{"
-                    "\"generated_at_epoch\": %lld, "
-                    "\"overall_ok\": false, "
-                    "\"verify_report_path\": \"%s\""
-                    "}\n",
-                    (long long)now,
-                    verify_json
-                );
-                fclose(af);
-            }
-        }
     } else if (strcmp(opt.tool, "vtune") == 0) {
         char vt_hot[4096], vt_mem[4096], vt_sum[4096];
         char vt_hot_txt[4096], vt_hot_csv[4096], vt_mem_txt[4096], vt_mem_csv[4096];
@@ -5120,7 +5055,7 @@ static int cmd_profile_subcommand(int argc, char **argv) {
         snprintf(vt_hot_csv, sizeof(vt_hot_csv), "%s/vtune_hotspots.csv", out_dir);
         snprintf(vt_mem_txt, sizeof(vt_mem_txt), "%s/vtune_memory_summary.txt", out_dir);
         snprintf(vt_mem_csv, sizeof(vt_mem_csv), "%s/vtune_memory_summary.csv", out_dir);
-        snprintf(vt_script, sizeof(vt_script), "version/v7/scripts/vtune_artifacts_v7.py");
+        snprintf(vt_script, sizeof(vt_script), "version/v8/scripts/vtune_artifacts_v8.py");
 
         snprintf(cmd, sizeof(cmd), "vtune -collect hotspots -result-dir '%s' -quiet -- %s", vt_hot, base_train);
         rc = run_shell_cmd(cmd);
@@ -5191,7 +5126,7 @@ static int cmd_profile_subcommand(int argc, char **argv) {
         snprintf(adv_txt, sizeof(adv_txt), "%s/advisor_roofline.txt", out_dir);
         snprintf(adv_csv, sizeof(adv_csv), "%s/advisor_roofline.csv", out_dir);
         snprintf(adv_html, sizeof(adv_html), "%s/advisor_roofline.html", out_dir);
-        snprintf(adv_script, sizeof(adv_script), "version/v7/scripts/advisor_artifacts_v7.py");
+        snprintf(adv_script, sizeof(adv_script), "version/v8/scripts/advisor_artifacts_v8.py");
         snprintf(cmd, sizeof(cmd), "advisor --collect=roofline --project-dir '%s' -- %s", adv_dir, base_train);
         int collect_rc = run_shell_cmd(cmd);
 

@@ -43,39 +43,35 @@ if ! python3 scripts/check_source_integrity.py; then
     exit 1
 fi
 
-mapfile -t STAGED_FILES < <(git diff --cached --name-only --diff-filter=ACMR)
+python3 scripts/check_v7_archive.py --staged
+
+mapfile -t STAGED_FILES < <(git diff --cached --name-only --no-renames)
 
 if [ ${#STAGED_FILES[@]} -eq 0 ]; then
     echo -e "${YELLOW}⚠️  No staged files; skipping pre-commit regression${NC}"
     exit 0
 fi
 
-should_run_v7_regression=0
 should_run_v8_regression=0
 for path in "${STAGED_FILES[@]}"; do
     case "$path" in
         Makefile|.githooks/pre-commit|.githooks/pre-push|.github/workflows/nightly.yml)
-            should_run_v7_regression=1
             should_run_v8_regression=1
             ;;
-        scripts/*|src/*|tests/*)
-            should_run_v7_regression=1
+        scripts/*|src/*|include/*|tests/*|unittest/*)
             should_run_v8_regression=1
             ;;
-        version/v7/scripts/*|version/v7/templates/*|version/v7/regression/*|version/v7/test_assets/*|version/v7/src/*|version/v7/kernel_maps/*|version/v7/README.md)
-            should_run_v7_regression=1
-            ;;
-        version/v8/dsl_compiler/*|version/v8/dsl_policy.json|version/v8/tts/*|version/v8/scripts/*|version/v8/circuits/*|version/v8/contracts/*|version/v8/schemas/*|version/v8/regression/*|version/v8/test_assets/*|version/v8/src/*|version/v8/kernel_maps/*|version/v8/README.md)
+        version/v7/scripts/*|version/v7/templates/*|version/v7/kernel_maps/*|version/v7/src/*|version/v8/*)
             should_run_v8_regression=1
             ;;
     esac
-    if [ "$should_run_v7_regression" = "1" ] && [ "$should_run_v8_regression" = "1" ]; then
+    if [ "$should_run_v8_regression" = "1" ]; then
         break
     fi
 done
 
-if [ "$should_run_v7_regression" != "1" ] && [ "$should_run_v8_regression" != "1" ]; then
-    echo -e "${GREEN}✓ Staged changes do not affect v7/v8 runtime or regression paths; skipping fast regression${NC}"
+if [ "$should_run_v8_regression" != "1" ]; then
+    echo -e "${GREEN}✓ Staged changes do not affect v8 runtime or regression paths; skipping fast regression${NC}"
     exit 0
 fi
 
@@ -310,7 +306,7 @@ build_staged_snapshot() {
     fi
     local llama_cpp_root="${CK_LLAMA_CPP_ROOT:-${LLAMA_CPP_ROOT:-$ROOT_DIR/llama.cpp}}"
     local expected_llama_rev=""
-    expected_llama_rev="$(git -C "$ROOT_DIR" ls-tree HEAD -- llama.cpp 2>/dev/null | awk '{print $3}')"
+    expected_llama_rev="$(git -C "$ROOT_DIR" ls-tree HEAD -- third_party/oracles/llama.cpp 2>/dev/null | awk '{print $3}')"
     # A llama.cpp build at a different revision than the pinned gitlink makes
     # oracle helpers fail to compile against stale headers. Only accept builds
     # matching the pin; an explicit CK_LLAMA_CPP_ROOT/LLAMA_CPP_ROOT is trusted.
@@ -367,9 +363,7 @@ seed_precommit_cache_from() {
 
 seed_precommit_cache() {
     mkdir -p "$CACHE_ROOT"
-    # Prefer native v8 cache entries first, then fall back to legacy v7 cache reuse.
     seed_precommit_cache_from "$HOME/.cache/ck-engine-v8/models"
-    seed_precommit_cache_from "$HOME/.cache/ck-engine-v7/models"
 }
 
 mkdir -p "$RUN_ROOT" "$REPORT_ROOT" "$CACHE_ROOT" "$(dirname "$SNAPSHOT_PREFIX")"
@@ -384,9 +378,6 @@ echo -e "${YELLOW}  ↳ cache root: ${CACHE_ROOT}${NC}"
 echo -e "${YELLOW}  ↳ staged snapshot: ${SNAPSHOT_PREFIX}.XXXXXX${NC}"
 echo -e "${YELLOW}  ↳ resource floor: ${PRECOMMIT_MIN_AVAILABLE_GB} GiB available RAM, ${PRECOMMIT_MIN_SWAP_FREE_GB} GiB free swap${NC}"
 echo -e "${YELLOW}  ↳ execution: ${PRECOMMIT_THREADS} CK threads, OMP=1, timeout=${PRECOMMIT_TIMEOUT_SECONDS}s${NC}"
-if [ "$should_run_v7_regression" = "1" ]; then
-    echo -e "${YELLOW}  ↳ enabled: v7-regression-fast${NC}"
-fi
 if [ "$should_run_v8_regression" = "1" ]; then
     echo -e "${YELLOW}  ↳ enabled: v8-regression-fast${NC}"
 fi
@@ -395,30 +386,15 @@ check_resource_headroom
 build_staged_snapshot
 seed_precommit_cache
 
-if [ "$should_run_v7_regression" = "1" ]; then
-    echo -e "${YELLOW}Running v7-kernel-map-contracts in staged snapshot...${NC}"
-    if ! run_precommit_make /tmp/ck_precommit_kernel_maps.log -C "$SNAPSHOT_DIR" v7-kernel-map-contracts; then
-        echo -e "${RED}✗ v7-kernel-map-contracts failed${NC}"
-        echo "  See /tmp/ck_precommit_kernel_maps.log for details"
-        tail -40 /tmp/ck_precommit_kernel_maps.log || true
-        exit 1
-    fi
-    echo -e "${GREEN}✓ v7-kernel-map-contracts passed${NC}"
+check_resource_headroom
+echo -e "${YELLOW}Running v8-provider-generated in staged snapshot...${NC}"
+if ! run_precommit_make /tmp/ck_precommit_kernel_maps.log -C "$SNAPSHOT_DIR" v8-provider-generated; then
+    echo -e "${RED}✗ v8-provider-generated failed${NC}"
+    tail -40 /tmp/ck_precommit_kernel_maps.log || true
+    exit 1
 fi
 
 regression_failed=0
-if [ "$should_run_v7_regression" = "1" ]; then
-    check_resource_headroom
-    if CK_CACHE_DIR="${CACHE_ROOT}" run_precommit_make /tmp/ck_precommit_regression_v7.log -C "$SNAPSHOT_DIR" v7-regression-fast REGRESSION_ARGS="--run-root ${RUN_ROOT}/v7 --report-root ${REPORT_ROOT}/v7"; then
-        echo -e "${GREEN}✓ v7-regression-fast passed${NC}"
-    else
-        echo -e "${RED}✗ v7-regression-fast failed${NC}"
-        echo "  See /tmp/ck_precommit_regression_v7.log for details"
-        tail -40 /tmp/ck_precommit_regression_v7.log || true
-        regression_failed=1
-    fi
-fi
-
 if [ "$should_run_v8_regression" = "1" ]; then
     check_resource_headroom
     if CK_CACHE_DIR="${CACHE_ROOT}" run_precommit_make /tmp/ck_precommit_regression_v8.log -C "$SNAPSHOT_DIR" v8-regression-fast REGRESSION_ARGS="--run-root ${RUN_ROOT}/v8 --report-root ${REPORT_ROOT}/v8"; then

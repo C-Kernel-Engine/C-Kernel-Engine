@@ -6,23 +6,22 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from render_svg_structured_scene_spec11_v7 import render_structured_scene_spec11_svg as _render_structured_scene_spec11_svg_v7
-from render_svg_structured_scene_spec12_v7 import render_structured_scene_spec12_svg as _render_structured_scene_spec12_svg_v7
-from render_svg_structured_scene_spec13b_v7 import render_structured_scene_spec13b_svg as _render_structured_scene_spec13b_svg_v7
-from render_svg_structured_scene_spec14a_v7 import render_structured_scene_spec14a_svg as _render_structured_scene_spec14a_svg_v7
-from render_svg_structured_scene_spec14b_v7 import render_structured_scene_spec14b_svg as _render_structured_scene_spec14b_svg_v7
-from render_svg_structured_scene_spec15a_v7 import render_structured_scene_spec15a_svg as _render_structured_scene_spec15a_svg_v7
-from render_svg_structured_scene_spec15b_v7 import render_structured_scene_spec15b_svg as _render_structured_scene_spec15b_svg_v7
-from render_svg_structured_scene_spec16_v7 import render_structured_scene_spec16_svg as _render_structured_scene_spec16_svg_v7
-from render_svg_structured_scene_gen1_v7 import render_structured_scene_gen1_svg as _render_structured_scene_gen1_svg_v7
-from render_svg_structured_scene_spec09_v7 import render_structured_scene_spec09_svg as _render_structured_scene_spec09_svg_v7
-from render_svg_structured_scene_rich_v7 import render_structured_scene_rich_svg as _render_structured_scene_rich_svg_v7
-from render_svg_structured_scene_v7 import render_structured_scene_svg as _render_structured_scene_svg_v7
-from render_svg_structured_atoms_v7 import render_structured_svg_atoms as _render_structured_svg_atoms_v7
-from spec14b_decode_validate_rerank_v7 import repair_spec14b_scene_response as _repair_spec14b_scene_response_v7
-from spec15a_decode_validate_rerank_v7 import repair_spec15a_scene_response as _repair_spec15a_scene_response_v7
-from spec15b_decode_validate_rerank_v7 import repair_spec15b_scene_response as _repair_spec15b_scene_response_v7
-from spec16_scene_bundle_canonicalizer_v7 import repair_spec16_bundle_response as _repair_spec16_bundle_response_v7
+from render_svg_structured_scene_spec11_v8 import render_structured_scene_spec11_svg as _render_structured_scene_spec11_svg_v8
+from render_svg_structured_scene_spec12_v8 import render_structured_scene_spec12_svg as _render_structured_scene_spec12_svg_v8
+from render_svg_structured_scene_spec13b_v8 import render_structured_scene_spec13b_svg as _render_structured_scene_spec13b_svg_v8
+from render_svg_structured_scene_spec14a_v8 import render_structured_scene_spec14a_svg as _render_structured_scene_spec14a_svg_v8
+from render_svg_structured_scene_spec14b_v8 import render_structured_scene_spec14b_svg as _render_structured_scene_spec14b_svg_v8
+from render_svg_structured_scene_spec15a_v8 import render_structured_scene_spec15a_svg as _render_structured_scene_spec15a_svg_v8
+from render_svg_structured_scene_spec15b_v8 import render_structured_scene_spec15b_svg as _render_structured_scene_spec15b_svg_v8
+from render_svg_structured_scene_spec16_v8 import render_structured_scene_spec16_svg as _render_structured_scene_spec16_svg_v8
+from render_svg_structured_scene_spec09_v8 import render_structured_scene_spec09_svg as _render_structured_scene_spec09_svg_v8
+from render_svg_structured_scene_rich_v8 import render_structured_scene_rich_svg as _render_structured_scene_rich_svg_v8
+from render_svg_structured_scene_v8 import render_structured_scene_svg as _render_structured_scene_svg_v8
+from render_svg_structured_atoms_v8 import render_structured_svg_atoms as _render_structured_svg_atoms_v8
+from spec14b_decode_validate_rerank_v8 import repair_spec14b_scene_response as _repair_spec14b_scene_response_v8
+from spec15a_decode_validate_rerank_v8 import repair_spec15a_scene_response as _repair_spec15a_scene_response_v8
+from spec15b_decode_validate_rerank_v8 import repair_spec15b_scene_response as _repair_spec15b_scene_response_v8
+from spec16_scene_bundle_canonicalizer_v8 import repair_spec16_bundle_response as _repair_spec16_bundle_response_v8
 
 
 _SVG_OPEN_RE = re.compile(r"<svg\b", re.IGNORECASE)
@@ -97,64 +96,60 @@ def is_valid_svg(svg_text: str | None) -> bool:
 
 def render_structured_svg_atoms(text: str, content: dict[str, Any] | None = None) -> str:
     _ = content
-    return _render_structured_svg_atoms_v7(text)
+    return _render_structured_svg_atoms_v8(text)
 
 
 def render_structured_scene_svg(text: str, content: dict[str, Any] | None = None) -> str:
     _ = content
-    return _render_structured_scene_svg_v7(text)
+    return _render_structured_scene_svg_v8(text)
 
 
 def render_structured_scene_rich_svg(text: str, content: dict[str, Any] | None = None) -> str:
     _ = content
-    return _render_structured_scene_rich_svg_v7(text)
+    return _render_structured_scene_rich_svg_v8(text)
 
 
 def render_structured_scene_spec09_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec09_svg_v7(text, content=content)
+    return _render_structured_scene_spec09_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec11_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec11_svg_v7(text, content=content)
+    return _render_structured_scene_spec11_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec12_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec12_svg_v7(text, content=content)
+    return _render_structured_scene_spec12_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec13b_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec13b_svg_v7(text, content=content)
+    return _render_structured_scene_spec13b_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec14a_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec14a_svg_v7(text, content=content)
+    return _render_structured_scene_spec14a_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec14b_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec14b_svg_v7(text, content=content)
+    return _render_structured_scene_spec14b_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec15a_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec15a_svg_v7(text, content=content)
+    return _render_structured_scene_spec15a_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec15b_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec15b_svg_v7(text, content=content)
+    return _render_structured_scene_spec15b_svg_v8(text, content=content)
 
 
 def render_structured_scene_spec16_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_spec16_svg_v7(text, content=content)
+    return _render_structured_scene_spec16_svg_v8(text, content=content)
 
-
-def render_structured_scene_gen1_svg(text: str, content: dict[str, Any] | None = None) -> str:
-    return _render_structured_scene_gen1_svg_v7(text, content=content)
 
 
 _SVG_DSL_RENDERERS: dict[str, Callable[[str, dict[str, Any] | None], str]] = {
     "structured_svg_atoms.v1": render_structured_svg_atoms,
     "structured_svg_scene.v1": render_structured_scene_svg,
     "structured_svg_scene_rich.v1": render_structured_scene_rich_svg,
-    "structured_svg_scene_gen1.v1": render_structured_scene_gen1_svg,
     "structured_svg_scene_spec09.v1": render_structured_scene_spec09_svg,
     "structured_svg_scene_spec11.v1": render_structured_scene_spec11_svg,
     "structured_svg_scene_spec12.v1": render_structured_scene_spec12_svg,
@@ -171,7 +166,6 @@ _RENDERER_MIME_TYPES: dict[str, str] = {
     "structured_svg_atoms.v1": "image/svg+xml",
     "structured_svg_scene.v1": "image/svg+xml",
     "structured_svg_scene_rich.v1": "image/svg+xml",
-    "structured_svg_scene_gen1.v1": "image/svg+xml",
     "structured_svg_scene_spec09.v1": "image/svg+xml",
     "structured_svg_scene_spec11.v1": "image/svg+xml",
     "structured_svg_scene_spec12.v1": "image/svg+xml",
@@ -196,28 +190,28 @@ def _apply_registered_repairer(
     if not name:
         return None
     if name == "spec14b_scene_bundle.v1":
-        return _repair_spec14b_scene_response_v7(
+        return _repair_spec14b_scene_response_v8(
             raw_text=raw_text,
             parsed_output=parsed_output,
             prompt=prompt,
             content_json=content,
         )
     if name == "spec15a_scene_bundle.v1":
-        return _repair_spec15a_scene_response_v7(
+        return _repair_spec15a_scene_response_v8(
             raw_text=raw_text,
             parsed_output=parsed_output,
             prompt=prompt,
             content_json=content,
         )
     if name == "spec15b_scene_bundle.v1":
-        return _repair_spec15b_scene_response_v7(
+        return _repair_spec15b_scene_response_v8(
             raw_text=raw_text,
             parsed_output=parsed_output,
             prompt=prompt,
             content_json=content,
         )
     if name == "spec16_scene_bundle.v1":
-        return _repair_spec16_bundle_response_v7(
+        return _repair_spec16_bundle_response_v8(
             raw_text=raw_text,
             parsed_output=parsed_output,
             prompt=prompt,

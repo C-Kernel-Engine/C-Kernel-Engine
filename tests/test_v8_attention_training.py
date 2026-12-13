@@ -3,6 +3,7 @@
 Synthetic nonzero features, not full Clef head or backbone training.
 """
 from copy import deepcopy
+from tests.v8_training_test_helpers import order_fixture_providers
 import json
 from pathlib import Path
 import unittest
@@ -10,7 +11,7 @@ from tests import test_v8_selective_training as base
 from tests.v8_training_test_helpers import certify_training
 ROOT=Path(__file__).resolve().parents[1]
 REGISTRY=deepcopy(base.REGISTRY)
-REGISTRY['kernels'].extend(json.loads((ROOT/'version/v8/kernel_maps'/f'{n}.json').read_text()) for n in ('attention_cross_token_major_checked_f32','attention_cross_backward_checked_f32'))
+order_fixture_providers(REGISTRY, ('attention_cross_token_major_checked_f32','attention_cross_backward_checked_f32'))
 RULES=json.loads((ROOT/'version/v8/scripts/grad_rules_v8.json').read_text())
 
 def fixture(frozen_key=False):

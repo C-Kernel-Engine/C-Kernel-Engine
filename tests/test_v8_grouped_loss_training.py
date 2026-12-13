@@ -1,6 +1,7 @@
 """Grouped decision loss and indexed scorer through automatic native training."""
 import ctypes as C
 from copy import deepcopy
+from tests.v8_training_test_helpers import order_fixture_providers
 import json
 import math
 from pathlib import Path
@@ -14,8 +15,7 @@ from tests.v8_training_test_helpers import certify_training
 ROOT=Path(__file__).resolve().parents[1]
 FP=C.POINTER(C.c_float);IP=C.POINTER(C.c_int32)
 REGISTRY=deepcopy(pooling.REGISTRY)
-REGISTRY['kernels'].extend(json.loads((ROOT/'version/v8/kernel_maps'/f'{n}.json').read_text()) for n in
-    ('indexed_pair_features_checked_f32','indexed_pair_features_backward_checked_f32','grouped_cross_entropy_checked_f32'))
+order_fixture_providers(REGISTRY, ('indexed_pair_features_checked_f32','indexed_pair_features_backward_checked_f32','grouped_cross_entropy_checked_f32'))
 RULES=json.loads((ROOT/'version/v8/scripts/grad_rules_v8.json').read_text())
 
 

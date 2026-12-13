@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-TARGET = ROOT / "version" / "v7" / "scripts" / "test_visualizer_generated_e2e_v7.py"
+TARGET = Path(__file__).with_name("visualizer_generated_checks_v8.py")
 
 XRAY_FIXTURES = ROOT / "version" / "v8" / "tests" / "fixtures" / "xray"
 XRAY_EXPECTED_KEYS = [

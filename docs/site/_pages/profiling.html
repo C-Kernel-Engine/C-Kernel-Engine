@@ -28,6 +28,23 @@
     disposable profiling boot, server host, or after accepting that the whole machine may need a reboot.
 </div>
 
+<h2 id="native-v8-profiling">Profile decode and prefill with the v8 CLI</h2>
+
+<p>From the repository root, replace <code>/path/to/model</code> with your model path.
+The first command builds an instrumented runtime. The second reuses it for a prefill capture.</p>
+
+<pre><code>make profile-v8-decode V8_MODEL=/path/to/model V8_FORCE_COMPILE=1
+make profile-v8-prefill V8_MODEL=/path/to/model V8_FORCE_COMPILE=0</code></pre>
+
+<p>The decode run includes the initial prompt prefill. To measure decode alone, filter
+<code>profile_decode.csv</code> to rows where <code>mode</code> is <code>decode</code>.</p>
+
+<p>Each mode writes its own files in the model directory. For example, the prefill run writes
+<code>profile_prefill.csv</code>, <code>profile_prefill.json</code> and <code>profile_prefill_run.log</code>.
+The visualizer reads <code>profile_summary.json</code> from the last successful capture.
+If a capture is empty, check the run log and rebuild with <code>V8_FORCE_COMPILE=1</code>.
+The previous summary stays in place.</p>
+
 <h2>Safe v8 Prefill Counter Lane</h2>
 
 <p>For CK-vs-llama.cpp prefill work, start with the safe <code>perf stat</code> lane instead of VTune deep counters:</p>

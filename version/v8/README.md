@@ -1,7 +1,27 @@
 # Version 8
 
-`version/v8` is the active inference lane for text and multimodal bring-up.
-See the [Alpamayo 2 Edge offline replay](alpamayo2/README.md) for the full FP32 camera-to-pose comparison.
+`version/v8` owns current inference and training development.
+See the [Alpamayo 2 Edge offline replay](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-alpamayo2-edge.html) for the full FP32 camera-to-pose comparison.
+
+## Training compiler implementation
+
+Training and inference share provider maps and numerical contracts. Training
+adds a reverse pass, saved operands, gradient accumulation, optimizer state and
+a dedicated C emitter. The shared implementation lives in `scripts/lower_ir2_backward_v8.py`,
+`scripts/generate_train_layout_v8.py` and `scripts/codegen_train_runtime_v8.py`.
+Run `make v8-training-certify-fp32` for gradient parity or
+`make v8-training-matrix-fp32` for training, resume and inference export.
+
+The v8 training path runs without the v7 source tree. Use `PYTHONPATH=version/v8`
+for the Python authoring API. The training IR, shape rules, BPE codec and runtime builder live in `scripts/`.
+The tiny-model initializer and PyTorch snapshot oracle live in the repository
+`tests/` directory for training certification.
+Training reads the v8 provider registry and `training/kernel_bindings.json`.
+The latter records training call conventions separately from inference.
+
+The v7 IR tags and generated artifact filenames remain stable for existing
+checkpoints and visualizers. Only the legacy CLI entry points select the old
+registry. Evaluation, parity, SVG reporting and debug tools now run from v8.
 
 Current scope:
 - keep the inference runner, visualizer, run hub, and regression surface versioned as `v8`
@@ -9,7 +29,33 @@ Current scope:
 - preserve stable operator contracts while new vision ops land
 - expose a native `v8` operator surface for text and multimodal bring-up
 
-What is included here right now:
+## Training checks
+
+Use `make regression-training-fast` for v8 generated FP32 gradients and
+native optimizer, QK norm, RMSNorm, SwiGLU and GEMM parity. The full target
+`make regression-training-full` adds the decoder matrix and authored GQA
+composition. The `training-*` and `regression-backprop-*` aliases follow
+these defaults. For the older family matrix use `make v7-regression-training-full`.
+
+Pre-commit validates the staged v8 provider inventory and runs v8 fast regression.
+Pre-push checks v8 visualizers, contracts, generated training and kernel parity.
+The nightly runner uses v8 by default. Run
+`python scripts/nightly_runner.py --profile legacy-v7` to exercise the
+historical v7 gates, including long-epoch drift and stabilization.
+
+The legacy profile requires the v7 directory. Changes to shared scripts,
+templates and kernel maps there continue to trigger v8 regression.
+
+## Runtime tools
+
+The paths below are relative to `version/v8/`. The CLI remains
+`scripts/build_ir_v8.py`. Follow circuit stitching in `dsl_compiler/circuits.py`,
+provider selection in `providers.py`, graph assembly in `graph_ir.py` and
+fusion in `fusion.py` in that package. Follow the numbered lowering stages
+and `memory_layout.py` to the generated calls. See the
+[layered checks](../../docs/LAYERED_TEST_STRATEGY.md) before adding a provider.
+
+Current entry points and inputs:
 - `scripts/ck_run_v8.py`
 - `scripts/cks-v8-run`
 - `scripts/build_ir_v8.py`
@@ -303,3 +349,91 @@ separate prepared prefill and step arenas. Progression to subsequent
 generated blocks, RNG policy, and serving require additional runtime
 contracts. The real fixture requires about 20 GiB available memory. To retain
 the report, use `-o junit_family=xunit1 --junitxml sigma-native-step.xml`.
+
+### Matrix optimizer
+
+Set `ir2["config"]["muon_parameters"] = ["up"]` before layout and generation
+to select the trainable matrix `weight.up`. Use exact parameter names without
+the `weight.` prefix. The default is AdamW for every parameter. Keep embeddings,
+readouts, biases and norm scales on AdamW. Unknown, frozen and vector targets
+are rejected. The high-level FP32 decoder workflow still certifies AdamW.
+
+The checked FP32 reference implementation follows the
+[Muon algorithm](https://github.com/KellerJordan/Muon) with Nesterov momentum
+0.95, five quintic Newton–Schulz steps, FP64 inner reductions and matrix
+aspect scaling. It shares the learning rate and decoupled weight decay with
+AdamW. Nonzero gradient clipping is unsupported in this opt-in path.
+The first moment slot stores momentum and the second stays reserved.
+The generated runtime identity includes the selected parameter list and
+provider contract. Candidate arrays use at most 64 MiB of separate static
+storage, reported as `muon_candidate_bytes`. The implementation targets small
+matrices. Run `make v8-training-certify-fp32` for the synthetic mixed-optimizer
+trajectory and the ordinary decoder certification.
+
+### Native profiling
+
+Run `make profile-v8-decode V8_MODEL=/path/to/model V8_FORCE_COMPILE=1`
+to build an instrumented v8 runtime. Reuse it with
+`make profile-v8-prefill V8_MODEL=/path/to/model V8_FORCE_COMPILE=0`.
+The CLI saves separate CSV, JSON and log files for each run mode in the
+model directory. The visualizer reads `profile_summary.json` from the last
+successful capture. A decode run includes the initial prompt prefill.
+
+### Optional training and evaluation tools
+
+Run these checks from a source checkout. The PyTorch parity harnesses and
+NumPy decoder diagnostics live in `tests/` alongside the training fixtures.
+The Make targets and `version/v8/test/` commands use those helpers only for
+testing. Generated models do not need the test tree.
+
+Use `make v8-parity-1tok v8-train-parity-3 v8-train-parity-5` for the
+PyTorch comparison and `make v8-train-parity-drift-smoke` for the bounded
+AdamW run. The full sweep is `make v8-train-parity-long-horizon`.
+
+Run `python version/v8/scripts/run_training_parity_regimen_v8.py --stage-profile strict`
+for the combined gate. Supplying `--run-dir` selects weights for the kernel
+harness and deterministic replay. Generated certification, resume and export
+use separate dense FP32 fixtures. Hybrid recurrent models require
+`--no-runtime-checks` and have no generated certification in this regimen.
+
+For historical ledgers, preview checkpoint selection with
+`python version/v8/scripts/eval_stage_v8.py --run DIR --all-stages --dry-run`.
+For a generated decoder, run `python version/v8/test/ck_test_runner.py --model DIR --quick`.
+The ASan training profiler builds a temporary instrumented generated runtime
+and leaves the original training library intact. Its scope excludes the
+separately built engine library.
+
+## Alpamayo 2 Edge offline projections
+
+The [Alpamayo 2 Edge circuit](scripts/build_alpamayo2_edge_v8.py) generates two
+independent C entries for one sample with 64 waypoints. All four ports use
+row-major BF16 storage.
+
+| Entry | Input | Output |
+| --- | --- | --- |
+| `ck_alpamayo_encode` | `features` [64, 60] from the Fourier encoders for the two action channels and timestep | `embedding` [64, 512] |
+| `ck_alpamayo_readout` | `hidden` [64, 512] from the final expert layer | `velocity` [64, 2] in flow space |
+
+The 28-layer expert belongs between these entries. The replay supplies independent
+hidden states. Flow velocity is an update to a latent action sample. Producing
+poses still requires camera and ego-history conditioning, the reasoning backbone,
+expert attention, flow integration and trajectory decoding.
+
+Run the synthetic test from the repository root with NumPy, PyTorch and pytest.
+The optional capture reads 12 tensors from the [pinned NVIDIA checkpoint](https://huggingface.co/nvidia/Alpamayo2-Edge/tree/b92b6aa326bd3e2235db28f248ad5a30b5890e64).
+It verifies the layout and SHA-256 of the 1,119,236-byte tensor range and widens
+the two LayerNorm parameters to FP32 for the checked provider. The output must
+be a new file.
+
+```sh
+python -m pytest -q tests/test_v8_alpamayo2_edge.py
+mkdir -p build/alpamayo2
+python -m tests.capture_alpamayo2_edge_v8 build/alpamayo2/weights.npz
+CK_ALPAMAYO2_WEIGHTS=build/alpamayo2/weights.npz python -m pytest -qs tests/test_v8_alpamayo2_edge.py
+```
+
+For a direct encoder comparison, also set `CK_ALPAMAYO2_ORACLE` to a trusted local
+copy of NVIDIA's [action_in_proj.py](https://github.com/NVlabs/alpamayo2-edge/blob/02f55a7aeabc1a2b9f7a80445c08e40bddc89f5e/src/alpamayo2_edge/models/action_in_proj.py).
+The test executes that file and captures its Fourier features at the MLP input.
+The relative L2 error limit is 0.01 per output. Both entries must reject a NaN
+in the final input element without changing their previous output.

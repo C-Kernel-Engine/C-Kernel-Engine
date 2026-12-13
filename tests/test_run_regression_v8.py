@@ -84,6 +84,51 @@ class RegressionHarnessV8Tests(unittest.TestCase):
                     self.assertEqual(row["coherence"]["output_integrity"]["status"], integrity)
                     self.assertEqual(row["coherence"]["numerical_parity"], "NOT_TESTED")
 
+    def test_advisory_greeting_still_requires_intact_output(self) -> None:
+        prompts = regression.load_prompts(regression.REGRESSION_DIR / "prompts.json")
+        families = regression.load_families(regression.REGRESSION_DIR / "families.json", prompts)
+        family = next(f for f in families if f.family_id == "gemma")
+        self.assertFalse(family.coherence_gate)
+        for stdout, issue in [
+            ("Model loaded! Hello from the compiler", "missing_visible_reply"),
+            ("Response:  \nprompt eval: 1 ms", "missing_visible_reply"),
+            ("Response: Hello \ufffd", "replacement_chars"),
+            (r"Response: Hello \uFFFD", "replacement_chars"),
+            ("Response: Hello\x01\x02", "printable_ratio"),
+            ("Response: " + "hello how can I help " * 8, "repeated_4gram"),
+            ("Response: Hi\nHi\nHi", "duplicate_lines"),
+            ("Assistant: Greetings!", None),
+        ]:
+            proc = subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+            with self.subTest(stdout=stdout), tempfile.TemporaryDirectory() as tmp:
+                with mock.patch.object(regression, "_run_stream", return_value=proc):
+                    row = regression.run_prompt(family, prompts["hello"], Path(tmp),
+                                                force_rebuild=False, cache_dir=Path(tmp))
+                coherence = row["coherence"]
+                self.assertEqual(coherence["numerical_parity"], "NOT_TESTED")
+                integrity = coherence["output_integrity"]
+                if issue:
+                    self.assertEqual(integrity["status"], regression.FAIL)
+                    self.assertTrue(any(r.startswith(issue) for r in integrity["reasons"]), integrity)
+                else:
+                    self.assertEqual(integrity["status"], regression.PASS)
+                    self.assertEqual(coherence["status"], regression.FAIL)
+
+    def test_corrupt_advisory_reply_fails_family_before_repeats(self) -> None:
+        prompts = regression.load_prompts(regression.REGRESSION_DIR / "prompts.json")
+        families = regression.load_families(regression.REGRESSION_DIR / "families.json", prompts)
+        family = next(f for f in families if f.family_id == "gemma")
+        proc = subprocess.CompletedProcess([], 0, stdout="Response: Hello! How can I help? \ufffd", stderr="")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(regression, "_run_stream", return_value=proc) as run:
+            result = regression.run_family(
+                family, prompts, mode="fast", run_root=Path(tmp) / "runs",
+                report_dir=Path(tmp) / "reports", force_rebuild=False, cache_dir=Path(tmp) / "cache",
+            )
+            run.assert_called_once()
+        self.assertEqual(result["status"], regression.FAIL)
+        self.assertEqual(result["smoke_status"], regression.FAIL)
+        self.assertTrue(result["failure_reason"].startswith("output_integrity_failed:hello:replacement_chars"))
+
     def test_greeting_coherence_passes(self) -> None:
         heuristics = {
             "min_chars": 8,
@@ -385,6 +430,14 @@ class RegressionHarnessV8Tests(unittest.TestCase):
             )
         self.assertEqual(result["status"], regression.FAIL)
         self.assertIn("output_mismatch", result["reasons"])
+
+        corrupt = {**baseline, "coherence": {"output_integrity": {"status": regression.FAIL}}}
+        with mock.patch.object(regression, "run_prompt", side_effect=[baseline, corrupt]):
+            result = regression.run_repeatability(
+                family, prompt, baseline, Path("/tmp/repeatability"), cache_dir=Path("/tmp/cache")
+            )
+        self.assertEqual(result["status"], regression.FAIL)
+        self.assertEqual(result["reasons"], ["repeat_output_integrity_failed"])
 
         with mock.patch.object(
             regression,

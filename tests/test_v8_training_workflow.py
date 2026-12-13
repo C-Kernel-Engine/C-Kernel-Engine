@@ -209,7 +209,7 @@ class V8TrainingWorkflowTests(unittest.TestCase):
         self.assertIn('"v7_training_cli_invoked": False', source)
 
     def test_generated_runtime_persists_token_weighted_accumulation_count(self) -> None:
-        source = (ROOT / "version" / "v7" / "scripts" / "codegen_train_runtime_v7.py").read_text(encoding="utf-8")
+        source = (ROOT / "version" / "v8" / "scripts" / "codegen_train_runtime_v8.py").read_text(encoding="utf-8")
         self.assertIn("g_accum_tokens", source)
         self.assertIn("ck_train_get_accum_tokens", source)
         self.assertIn("total_tokens = g_accum_tokens", source)
@@ -297,7 +297,7 @@ class V8TrainingWorkflowTests(unittest.TestCase):
             "ir_report.html",
             "backprop_stitch_runtime_latest.json",
             "open_ir_visualizer_v8.py",
-            "v7 training IR builder",
+            "v8 training IR builder",
             "LoRA/QLoRA",
         )
         for path in (ROOT / "docs/site/_pages/v8-runbook.html", ROOT / "docs/site/v8-runbook.html"):

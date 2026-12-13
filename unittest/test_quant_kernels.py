@@ -807,6 +807,50 @@ CASES = [
 if __name__ != "__main__":
     import pytest
 
+    @pytest.mark.parametrize("bits", [4, 5])
+    @pytest.mark.parametrize("rows,outputs,blocks", [(1, 1, 1), (3, 7, 2), (5, 19, 3)])
+    def test_affine_projection_and_input_gradient(bits, rows, outputs, blocks):
+        """Construct logical lanes first so a shared permutation cannot pass."""
+        rng = np.random.default_rng(1532)
+        width = blocks * 32
+        codes = rng.integers(0, 1 << bits, (outputs * blocks, 32), dtype=np.uint8)
+        scales = rng.integers(1, 9, (len(codes), 1)) / 64.0
+        mins = -rng.integers(1, 9, (len(codes), 1)) / 32.0
+        weights = (scales * codes + mins).reshape(outputs, width)
+        packed = bytearray()
+        for q, d, m in zip(codes, scales[:, 0], mins[:, 0]):
+            packed.extend(struct.pack("<ee", d, m))
+            if bits == 5:
+                packed.extend(np.packbits(q >> 4, bitorder="little").tobytes())
+            packed.extend(((q[:16] & 15) | (q[16:] << 4)).tobytes())
+        raw = ctypes.create_string_buffer(bytes(packed))
+        x = rng.standard_normal((rows, width)).astype("f")
+        dy = rng.standard_normal((rows, outputs)).astype("f")
+        bias = rng.standard_normal(outputs).astype("f")
+        fmt = f"q{bits}_1"
+        for name, expected in (
+            (f"gemm_{fmt}", x @ weights.T),
+            (f"gemm_nt_{fmt}", x @ weights.T + bias),
+            (f"gemm_{fmt}_backward", dy @ weights),
+        ):
+            fn = getattr(lib, name)
+            out = np.empty(expected.shape, dtype="f")
+            if name.startswith("gemm_nt"):
+                args = [x.ctypes.data, raw, bias.ctypes.data, out.ctypes.data]
+                dims = rows, outputs, width
+            else:
+                src = dy if name.endswith("backward") else x
+                args = [out.ctypes.data, raw, src.ctypes.data]
+                dims = outputs, rows, width
+            fn.argtypes = [ctypes.c_void_p] * len(args) + [ctypes.c_int] * 3
+            fn.restype = None
+            for fill in (np.nan, 123.0):
+                out.fill(fill)
+                fn(*args, *dims)
+                np.testing.assert_allclose(out, expected, rtol=2e-5, atol=2e-5, err_msg=name)
+            assert raw.raw[:-1] == packed
+
+
     @pytest.mark.parametrize("name,check", CASES, ids=[name for name, _ in CASES])
     def test_quant_kernel(name, check):
         success, result = check()
