@@ -35,6 +35,7 @@
   "constraints": {
     "notes": "Backward for the full-attention Q+gate split."
   },
+  "modes": {"inference": false, "training": true, "backward": true},
   "impl": {
     "function": "split_q_gate_backward",
     "c_declaration": "void split_q_gate_backward(const float *d_q, const float *d_gate, float *d_packed_qg, int rows, int q_dim, int gate_dim, int group_dim);",

@@ -48,16 +48,13 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_gemm_q5_0_q8_0.py"],
-    "bench": ["scripts/bench_gemm_q5_0_q8_0.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_gemm_q5_0_q8_0.py --compare-numpy",
-        "tolerance": "1e-3",
-        "notes": "Compare dequantized output against numpy fp32 matmul"
-      }
-    ]
+    "unit": [
+      "unittest/test_gemv_kernels_comprehensive.py"
+    ],
+    "bench": [
+      "scripts/bench_gemm_q5_0_q8_0.py"
+    ],
+    "parity": []
   },
   "notes": "Generalized matrix-vector multiplication for Q5_0 weights with Q8_0 activation input. Computes y = W @ x where W is stored transposed (each row is one output feature)."
 }
