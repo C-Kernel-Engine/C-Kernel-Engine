@@ -169,3 +169,27 @@ trials. Other processes were active during the measurements.</p>
 0.0363 mm and maximum rotation element error was 1.79e-6. The 45.5% drop from
 the historical 104.00 s is indicative. A separate profiled run of the
 original build took 90.11 s, illustrating variation under shared host load.</p>
+
+<h2 id="trajectory-diagnostics">Offline trajectory diagnostics</h2>
+<p>After timing the native request and checking parity, the harness calls the
+generated library's <code>ck_edge_metrics</code> on both sets of poses. See the
+<code>trajectory</code> field in <code>report.json</code>. No metric changes inference or filters
+the model output. The calculation assumes the fixed Edge planar ego frame
+with zero initial position and heading and 64 future samples at 0.1 s.</p>
+<p>The C routine sums chord lengths and computes peak vector norms of the first
+three finite differences divided by the corresponding powers of 0.1 s. This
+gives 64 speed, 63 acceleration and 62 jerk samples. Derivatives can amplify
+FP32 pose rounding. Yaw uses the first rotation column and accumulates
+wrapped increments. The course gap compares nontrivial displacement (at least
+1 cm per sample) with the midpoint heading. It is zero if no segment
+qualifies. Reverse motion can yield a gap near pi. Final left displacement is
+the last ego-frame y coordinate.</p>
+<p>For the exact instruction “Continue straight”, net heading changes beyond
+15 degrees are flagged for manual review. That angle is an illustrative
+reporting choice. A curved road can produce a flag even with correct routing.
+The harness reports no verdict for other prompts. Neither parity nor this
+heuristic establishes instruction compliance, safety or driving quality.</p>
+<p><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/alpamayo2-edge-trajectory.json">Recorded diagnostics</a> show both
+paths changing heading by 62.68 degrees to the left and ending 12.02 m left
+of the initial heading line. Both trigger the review flag despite close
+numerical agreement. This is the same recording and seed as the timing run.</p>
