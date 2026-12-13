@@ -2519,7 +2519,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-runtime-prefill-contracts
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -3277,6 +3277,7 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+test: test-runtime-prefill-contracts
 .PHONY: test-runtime-prefill-contracts
 test-runtime-prefill-contracts:
 	@$(PYTHON) -m unittest tests.test_runtime_prefill_gate
