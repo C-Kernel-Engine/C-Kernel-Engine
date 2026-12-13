@@ -8245,30 +8245,27 @@ V8_LIKWID_MAX_GROUPS ?= 2
 V8_LIKWID_CPUS ?= auto
 V8_LIKWID_THREADS ?= 1
 V8_LIKWID_PLOT ?=
-V8_PROFILE_V7_ARGS = \
-	V7_MODEL="$(V8_MODEL)" \
-	V7_PERF_RUNTIME="$(V8_PERF_RUNTIME)" \
-	V7_CHAT_TEMPLATE="$(V8_CHAT_TEMPLATE)" \
-	V7_WEIGHT_DTYPE="$(V8_WEIGHT_DTYPE)" \
-	V7_CLI_ARGS="$(V8_CLI_ARGS)" \
-	V7_WITH_VTUNE="$(V8_WITH_VTUNE)" \
-	V7_WITH_ADVISOR="$(V8_WITH_ADVISOR)" \
-	V7_VTUNE_DEEP="$(V8_VTUNE_DEEP)" \
-	V7_FORCE_COMPILE="$(V8_FORCE_COMPILE)" \
-	V7_PREP_WITH_PYTHON="$(V8_PREP_WITH_PYTHON)" \
-	PROFILE_V7_PERF_DATA="$(PROFILE_V8_PERF_DATA)" \
-	PROFILE_V7_PERF_FOLDED="$(PROFILE_V8_PERF_FOLDED)" \
-	PROFILE_V7_FLAMEGRAPH_SVG="$(PROFILE_V8_FLAMEGRAPH_SVG)" \
-	PROFILE_V7_PERF_STAT_TXT="$(PROFILE_V8_PERF_STAT_TXT)" \
-	PROFILE_V7_VTUNE_TEXT="$(PROFILE_V8_VTUNE_TEXT)" \
-	PROFILE_V7_VTUNE_CSV="$(PROFILE_V8_VTUNE_CSV)" \
-	PROFILE_V7_VTUNE_MEMORY_TEXT="$(PROFILE_V8_VTUNE_MEMORY_TEXT)" \
-	PROFILE_V7_VTUNE_MEMORY_CSV="$(PROFILE_V8_VTUNE_MEMORY_CSV)" \
-	PROFILE_V7_VTUNE_UARCH_TEXT="$(PROFILE_V8_VTUNE_UARCH_TEXT)" \
-	PROFILE_V7_VTUNE_UARCH_CSV="$(PROFILE_V8_VTUNE_UARCH_CSV)" \
-	PROFILE_V7_ADVISOR_TEXT="$(PROFILE_V8_ADVISOR_TEXT)" \
-	PROFILE_V7_ADVISOR_CSV="$(PROFILE_V8_ADVISOR_CSV)" \
-	PROFILE_V7_ADVISOR_HTML="$(PROFILE_V8_ADVISOR_HTML)"
+PROFILE_V8_SCRIPT := version/v8/scripts/ck_run_v8.py
+PERF_ARTIFACTS_V8_SCRIPT := version/v8/scripts/perf_artifacts_v8.py
+VTUNE_ARTIFACTS_V8_SCRIPT := version/v8/scripts/vtune_artifacts_v8.py
+ADVISOR_ARTIFACTS_V8_SCRIPT := version/v8/scripts/advisor_artifacts_v8.py
+PROFILE_V8_SUMMARY_SCRIPT := version/v8/scripts/generate_profile_summary_v8.py
+PROFILE_V8_DEBUG_CFLAGS ?= -fno-omit-frame-pointer -g
+PROFILE_V8_CALLGRAPH ?= dwarf,16384
+PROFILE_V8_COMPILER ?= gcc
+PROFILE_V8_CACHEGRIND_RUNNER := scripts/run_cachegrind_tree.sh
+# Resolve the same v8 runtime for every CLI profiler and propagate build errors.
+define prepare_profile_cli_v8
+model_dir="$$( $(PYTHON) $(RESOLVE_MODEL_DIR_V8_SCRIPT) --model-input "$(V8_MODEL)" )" || exit $$?; \
+if [ "$(V8_FORCE_COMPILE)" = 1 ] || [ ! -s "$$model_dir/libmodel.so" ] || [ ! -s "$$model_dir/weights.bump" ] || ldd "$$model_dir/libmodel.so" 2>/dev/null | grep -q 'libimf.*not found'; then \
+    CK_PROFILE=1 CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+    $(PYTHON) $(PROFILE_V8_SCRIPT) run "$(V8_MODEL)" --generate-only --profile $(V8_FORCE_COMPILE_ARG) \
+        --context-len 1024 --prompt "Hello" --max-tokens 1 $(V8_RUN_ARGS) || exit $$?; \
+    model_dir="$$( $(PYTHON) $(RESOLVE_MODEL_DIR_V8_SCRIPT) --model-input "$(V8_MODEL)" )" || exit $$?; \
+fi; \
+runtime_dir="$$model_dir"; \
+$(MAKE) --no-print-directory ck-cli-v8 CFLAGS="$(CFLAGS) $(PROFILE_V8_DEBUG_CFLAGS)" || exit $$?
+endef
 
 profile-v6-prepare-runtime:
 	@if [ "$(V66_PREP_WITH_PYTHON)" != "1" ]; then \
@@ -9123,16 +9120,105 @@ profile-v7-full:
 	profile-v8-vtune profile-v8-advisor profile-v8-likwid profile-v8-full v8-perf-gate v8-perf-gate-evaluate
 
 profile-v8-prepare-runtime:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-prepare-runtime $(V8_PROFILE_V7_ARGS)
+	@if [ "$(V8_PREP_WITH_PYTHON)" != "1" ]; then \
+		echo "SKIP: python prep disabled (V8_PREP_WITH_PYTHON=$(V8_PREP_WITH_PYTHON))"; \
+	else \
+		prep_model="$(V8_MODEL)"; \
+		# Keep explicit model directory stable; do not remap to *.gguf stem cache dir. \
+		echo "Preparing runtime via ck_run_v8.py (model=$$prep_model, force_compile=$(V8_FORCE_COMPILE))"; \
+		CK_PROFILE=1 \
+		CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+		CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+		$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+			"$$prep_model" \
+			--generate-only \
+			--profile \
+			$(V8_FORCE_COMPILE_ARG) \
+			--context-len 1024 --prompt "Hello" --max-tokens 1 \
+			$(V8_RUN_ARGS); \
+	fi
 
-profile-v8-decode:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-decode $(V8_PROFILE_V7_ARGS)
-
-profile-v8-prefill:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-prefill $(V8_PROFILE_V7_ARGS)
+profile-v8-decode profile-v8-prefill:
+	@set -e; mode="$(@:profile-v8-%=%)"; \
+	if [ "$$mode" = decode ]; then \
+		prompt="The quick brown fox"; tokens=32; \
+	else \
+		prompt="Explain the theory of relativity in simple terms"; tokens=1; \
+	fi; \
+	if [ "$(V8_PERF_RUNTIME)" = cli ]; then \
+		$(prepare_profile_cli_v8); \
+		log="$$runtime_dir/profile_$${mode}_run.log"; \
+		capture=$$(mktemp -d "$$runtime_dir/.profile-XXXXXX"); \
+		trap 'rm -rf "$$capture"' EXIT; \
+		CK_PROFILE=1 CK_PROFILE_CSV="$$capture/run.csv" CK_PROFILE_JSON="$$capture/run.json" \
+			./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+			--prompt "$$prompt" --max-tokens "$$tokens" --timing --quiet-output \
+			$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > "$$log" 2>&1 || { tail -80 "$$log"; exit 1; }; \
+		if [ ! -s "$$capture/run.csv" ] || [ ! -s "$$capture/run.json" ]; then \
+			echo "Missing profile capture. Rebuild with V8_FORCE_COMPILE=1. See $$log"; exit 1; \
+		fi; \
+		$(PYTHON) $(PROFILE_V8_SUMMARY_SCRIPT) --work-dir "$$runtime_dir" --csv "$$capture/run.csv" --out "$$capture/summary.json"; \
+		mv "$$capture/run.csv" "$$runtime_dir/profile_$$mode.csv"; \
+		mv "$$capture/run.json" "$$runtime_dir/profile_$$mode.json"; \
+		mv "$$capture/summary.json" "$$runtime_dir/profile_summary.json"; \
+	else \
+		CK_PROFILE=1 CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run "$(V8_MODEL)" --profile $(V8_FORCE_COMPILE_ARG) \
+			--prompt "$$prompt" --max-tokens "$$tokens" $(V8_RUN_ARGS); \
+	fi
 
 profile-v8-flamegraph:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-flamegraph $(V8_PROFILE_V7_ARGS) V7_FLAMEGRAPH_MODE="$(V8_FLAMEGRAPH_MODE)"
+	@if ! command -v perf >/dev/null 2>&1; then \
+		echo "SKIP: perf not installed"; \
+	elif [ ! -x ./FlameGraph/stackcollapse-perf.pl ] || [ ! -x ./FlameGraph/flamegraph.pl ]; then \
+		echo "SKIP: FlameGraph tools missing (expected ./FlameGraph/stackcollapse-perf.pl and ./FlameGraph/flamegraph.pl)"; \
+	else \
+		mkdir -p build; \
+		fg_mode="$(V8_FLAMEGRAPH_MODE)"; \
+		if [ "$$fg_mode" != "prefill" ]; then fg_mode="decode"; fi; \
+		if [ "$$fg_mode" = "prefill" ]; then \
+			fg_prompt="Explain the theory of relativity in simple terms"; \
+			fg_max_tokens=1; \
+			fg_title="CK v8 Prefill"; \
+			fg_perf_data="build/ck_v8_perf_prefill.data"; \
+			fg_perf_folded="build/ck_v8_perf_prefill.folded"; \
+			fg_svg="build/flamegraph_v8_prefill.svg"; \
+		else \
+			fg_prompt="The quick brown fox"; \
+			fg_max_tokens=32; \
+			fg_title="CK v8 Decode"; \
+			fg_perf_data="$(PROFILE_V8_PERF_DATA)"; \
+			fg_perf_folded="$(PROFILE_V8_PERF_FOLDED)"; \
+			fg_svg="$(PROFILE_V8_FLAMEGRAPH_SVG)"; \
+		fi; \
+		echo "profile-v8-flamegraph mode=$$fg_mode output=$$fg_svg"; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			perf record --all-user -F 999 --call-graph $(PROFILE_V8_CALLGRAPH) -o "$$fg_perf_data" -- \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "$$fg_prompt" --max-tokens "$$fg_max_tokens" --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+			perf record --all-user -F 999 --call-graph $(PROFILE_V8_CALLGRAPH) -o "$$fg_perf_data" -- \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				$(V8_FORCE_COMPILE_ARG) \
+				--prompt "$$fg_prompt" --max-tokens "$$fg_max_tokens" \
+				$(V8_RUN_ARGS); \
+		fi; \
+		perf script -i "$$fg_perf_data" | \
+			./FlameGraph/stackcollapse-perf.pl | \
+			tee "$$fg_perf_folded" | \
+			./FlameGraph/flamegraph.pl --title="$$fg_title" > "$$fg_svg"; \
+		$(PYTHON) $(PERF_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--perf-data "$$fg_perf_data" \
+			--folded "$$fg_perf_folded" \
+			--flamegraph-svg "$$fg_svg" \
+			--mode "$$fg_mode"; \
+	fi
 
 profile-v8-flamegraph-decode:
 	@$(MAKE) --no-print-directory profile-v8-flamegraph V8_FLAMEGRAPH_MODE=decode
@@ -9140,19 +9226,185 @@ profile-v8-flamegraph-decode:
 profile-v8-flamegraph-prefill:
 	@$(MAKE) --no-print-directory profile-v8-flamegraph V8_FLAMEGRAPH_MODE=prefill
 
+.PHONY: profile-v8-flamegraph profile-v8-flamegraph-decode profile-v8-flamegraph-prefill
+
 profile-v8-perf-stat:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-perf-stat $(V8_PROFILE_V7_ARGS)
+	@if ! command -v perf >/dev/null 2>&1; then \
+		echo "SKIP: perf not installed"; \
+	else \
+		mkdir -p build; \
+		perf_events="cycles,instructions,cache-references,cache-misses,LLC-loads,LLC-load-misses,LLC-stores,LLC-store-misses,branches,branch-misses,stalled-cycles-frontend,stalled-cycles-backend,dTLB-loads,dTLB-load-misses,dTLB-stores,dTLB-store-misses,iTLB-load-misses,minor-faults,major-faults"; \
+		if perf list 2>/dev/null | grep -q "dtlb_load_misses.walk_completed"; then \
+			perf_events="$$perf_events,cpu_core/dtlb_load_misses.walk_completed/,cpu_core/dtlb_store_misses.walk_completed/,cpu_core/itlb_misses.walk_completed/,cpu_core/dtlb_load_misses.stlb_hit/,cpu_core/itlb_misses.stlb_hit/"; \
+		fi; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			perf stat --all-user -e "$$perf_events" \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null \
+				2> $(PROFILE_V8_PERF_STAT_TXT) || exit $$?; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			perf stat --all-user -e "$$perf_events" \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				--context-len 1024 --prompt "The quick brown fox" --max-tokens 32 \
+				$(V8_RUN_ARGS) \
+				2> $(PROFILE_V8_PERF_STAT_TXT) || exit $$?; \
+		fi; \
+		cat $(PROFILE_V8_PERF_STAT_TXT); \
+		$(PYTHON) $(PERF_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--perf-stat $(PROFILE_V8_PERF_STAT_TXT); \
+	fi
 
 profile-v8-cachegrind:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-cachegrind $(V8_PROFILE_V7_ARGS)
-	@if [ -f build/cachegrind_v7.out ]; then cp build/cachegrind_v7.out "$(PROFILE_V8_CACHEGRIND_OUT)"; fi
-	@if [ -f build/cachegrind_v7_annotated.txt ]; then cp build/cachegrind_v7_annotated.txt "$(PROFILE_V8_CACHEGRIND_ANNOTATE)"; fi
+	$(PROFILE_V8_CACHEGRIND_RUNNER) \
+		"$(PROFILE_V8_CACHEGRIND_OUT)" "$(PROFILE_V8_CACHEGRIND_ANNOTATE)" -- \
+		$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+		"$(V8_MODEL)" \
+		--context-len 1024 --prompt "Hello" --max-tokens 4 $(V8_RUN_ARGS)
+
 
 profile-v8-vtune:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-vtune $(V8_PROFILE_V7_ARGS)
+	@if [ "$(V8_WITH_VTUNE)" != "1" ]; then \
+		echo "SKIP: VTune probe disabled (V8_WITH_VTUNE=$(V8_WITH_VTUNE))"; \
+	elif ! command -v vtune >/dev/null 2>&1; then \
+		echo "SKIP: vtune not installed"; \
+	elif [ -r /proc/sys/kernel/yama/ptrace_scope ] && [ "$$(cat /proc/sys/kernel/yama/ptrace_scope)" -gt 0 ]; then \
+		echo "SKIP: vtune blocked by kernel.yama.ptrace_scope=$$(cat /proc/sys/kernel/yama/ptrace_scope)"; \
+		echo "      run: sudo sysctl -w kernel.yama.ptrace_scope=0"; \
+	else \
+		mkdir -p build; \
+		vtune_hot_result="build/ck_v8_vtune_hotspots_$$(date +%Y%m%d_%H%M%S)"; \
+		vtune_mem_result=""; \
+		vtune_uarch_result=""; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			vtune -collect hotspots -result-dir "$$vtune_hot_result" -quiet -- \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null || { \
+					echo "SKIP: vtune collect failed for CLI runtime"; \
+					exit 0; \
+				}; \
+			if [ "$(V8_VTUNE_DEEP)" = "1" ]; then \
+				vtune_mem_result="build/ck_v8_vtune_memory_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect memory-access -result-dir "$$vtune_mem_result" -quiet -- \
+					./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+					--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null || { \
+						echo "WARN: vtune memory-access collect failed"; \
+						vtune_mem_result=""; \
+					}; \
+				vtune_uarch_result="build/ck_v8_vtune_uarch_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect uarch-exploration -result-dir "$$vtune_uarch_result" -quiet -- \
+					./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+					--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null || { \
+						echo "WARN: vtune uarch-exploration collect failed"; \
+						vtune_uarch_result=""; \
+					}; \
+			fi; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+			vtune -collect hotspots -result-dir "$$vtune_hot_result" -quiet -- \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				$(V8_FORCE_COMPILE_ARG) \
+				--prompt "The quick brown fox" --max-tokens 32 \
+				$(V8_RUN_ARGS) || { \
+					echo "SKIP: vtune collect failed for python runtime"; \
+					exit 0; \
+				}; \
+			if [ "$(V8_VTUNE_DEEP)" = "1" ]; then \
+				vtune_mem_result="build/ck_v8_vtune_memory_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect memory-access -result-dir "$$vtune_mem_result" -quiet -- \
+					$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+					"$(V8_MODEL)" \
+					$(V8_FORCE_COMPILE_ARG) \
+					--prompt "The quick brown fox" --max-tokens 32 \
+					$(V8_RUN_ARGS) || { \
+						echo "WARN: vtune memory-access collect failed"; \
+						vtune_mem_result=""; \
+					}; \
+				vtune_uarch_result="build/ck_v8_vtune_uarch_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect uarch-exploration -result-dir "$$vtune_uarch_result" -quiet -- \
+					$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+					"$(V8_MODEL)" \
+					$(V8_FORCE_COMPILE_ARG) \
+					--prompt "The quick brown fox" --max-tokens 32 \
+					$(V8_RUN_ARGS) || { \
+						echo "WARN: vtune uarch-exploration collect failed"; \
+						vtune_uarch_result=""; \
+					}; \
+			fi; \
+		fi; \
+		vtune -report hotspots -result-dir "$$vtune_hot_result" -format text -report-output $(PROFILE_V8_VTUNE_TEXT) >/dev/null 2>&1 || true; \
+		vtune -report hotspots -result-dir "$$vtune_hot_result" -format csv -report-output $(PROFILE_V8_VTUNE_CSV) >/dev/null 2>&1 || true; \
+		extra_args=""; \
+		if [ -n "$$vtune_mem_result" ]; then \
+			vtune -report summary -result-dir "$$vtune_mem_result" -format text -report-output $(PROFILE_V8_VTUNE_MEMORY_TEXT) >/dev/null 2>&1 || true; \
+			vtune -report summary -result-dir "$$vtune_mem_result" -format csv -report-output $(PROFILE_V8_VTUNE_MEMORY_CSV) >/dev/null 2>&1 || true; \
+			extra_args="$$extra_args --analysis-name memory-access --analysis-result-dir $$vtune_mem_result --analysis-report-text $(PROFILE_V8_VTUNE_MEMORY_TEXT) --analysis-report-csv $(PROFILE_V8_VTUNE_MEMORY_CSV)"; \
+		fi; \
+		if [ -n "$$vtune_uarch_result" ]; then \
+			vtune -report summary -result-dir "$$vtune_uarch_result" -format text -report-output $(PROFILE_V8_VTUNE_UARCH_TEXT) >/dev/null 2>&1 || true; \
+			vtune -report summary -result-dir "$$vtune_uarch_result" -format csv -report-output $(PROFILE_V8_VTUNE_UARCH_CSV) >/dev/null 2>&1 || true; \
+			extra_args="$$extra_args --analysis-name uarch-exploration --analysis-result-dir $$vtune_uarch_result --analysis-report-text $(PROFILE_V8_VTUNE_UARCH_TEXT) --analysis-report-csv $(PROFILE_V8_VTUNE_UARCH_CSV)"; \
+		fi; \
+		$(PYTHON) $(VTUNE_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--result-dir "$$vtune_hot_result" \
+			--report-text $(PROFILE_V8_VTUNE_TEXT) \
+			--report-csv $(PROFILE_V8_VTUNE_CSV) \
+			$$extra_args; \
+	fi
 
 profile-v8-advisor:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-advisor $(V8_PROFILE_V7_ARGS)
+	@if [ "$(V8_WITH_ADVISOR)" != "1" ]; then \
+		echo "SKIP: Advisor probe disabled (V8_WITH_ADVISOR=$(V8_WITH_ADVISOR))"; \
+	elif ! command -v advisor >/dev/null 2>&1; then \
+		echo "SKIP: advisor not installed"; \
+	else \
+		mkdir -p build; \
+		advisor_result="build/ck_v8_advisor_$$(date +%Y%m%d_%H%M%S)"; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			advisor --collect=roofline --project-dir "$$advisor_result" -- \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) || { \
+					echo "SKIP: advisor collect failed for CLI runtime"; \
+					exit 0; \
+				}; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+			advisor --collect=roofline --project-dir "$$advisor_result" -- \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				$(V8_FORCE_COMPILE_ARG) \
+				--prompt "The quick brown fox" --max-tokens 32 \
+				$(V8_RUN_ARGS) || { \
+					echo "SKIP: advisor collect failed for python runtime"; \
+					exit 0; \
+				}; \
+		fi; \
+		advisor --report=roofline --project-dir "$$advisor_result" --format=text --report-output $(PROFILE_V8_ADVISOR_TEXT) >/dev/null 2>&1 || true; \
+		advisor --report=roofline --project-dir "$$advisor_result" --format=csv --report-output $(PROFILE_V8_ADVISOR_CSV) >/dev/null 2>&1 || true; \
+		advisor --report=roofline --project-dir "$$advisor_result" --format=html --report-output $(PROFILE_V8_ADVISOR_HTML) >/dev/null 2>&1 || true; \
+		advisor_args=""; \
+		if [ -f "$(PROFILE_V8_ADVISOR_TEXT)" ]; then advisor_args="$$advisor_args --report-text $(PROFILE_V8_ADVISOR_TEXT)"; fi; \
+		if [ -f "$(PROFILE_V8_ADVISOR_CSV)" ]; then advisor_args="$$advisor_args --report-csv $(PROFILE_V8_ADVISOR_CSV)"; fi; \
+		if [ -f "$(PROFILE_V8_ADVISOR_HTML)" ]; then advisor_args="$$advisor_args --report-html $(PROFILE_V8_ADVISOR_HTML)"; fi; \
+		$(PYTHON) $(ADVISOR_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--project-dir "$$advisor_result" \
+			$$advisor_args; \
+	fi
 
 profile-v8-likwid:
 	@if ! command -v likwid-perfctr >/dev/null 2>&1; then \
@@ -9161,7 +9413,7 @@ profile-v8-likwid:
 		echo "SKIP: profile-v8-likwid currently requires V8_PERF_RUNTIME=cli"; \
 	else \
 		$(MAKE) --no-print-directory profile-v8-prepare-runtime; \
-		$(MAKE) --no-print-directory ck-cli-v8 CFLAGS="$(CFLAGS) $(PROFILE_V7_DEBUG_CFLAGS)"; \
+		$(MAKE) --no-print-directory ck-cli-v8 CFLAGS="$(CFLAGS) $(PROFILE_V8_DEBUG_CFLAGS)"; \
 		model_dir="$$( CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) $(RESOLVE_MODEL_DIR_V8_SCRIPT) --model-input "$(V8_MODEL)" )"; \
 		runtime_dir="$$model_dir"; \
 		for candidate in "$$model_dir/.ck_build" "$$model_dir/.ck_build_v8"; do \
