@@ -1,5 +1,28 @@
 # CK-Engine Layered Test Strategy
 
+## Reproduce a v8 failure
+
+Run from the repository root with the project environment active. Keep the
+artifact hash, prompt token IDs, CPU, thread count and reference revision fixed.
+Use a separate row per weight type, activation type, accumulator, reduction
+order, shape and mode. Compare each row with its matching oracle.
+
+| Stage | Command | Inspect first |
+|---|---|---|
+| Kernel arithmetic | `make test-v8-quant-oracles test-packed-input-gradients` | Packing, rounding and the input gradient for the covered packed operations |
+| Provider | `make test-kernel-maps` | Contract, dtype, layout, ABI and registry freshness |
+| Circuit | `make test-v8-dsl` | Header inputs, body state, footer reductions and all output edges |
+| Generated runtime | `make test-v8-circuit-replay v8-provider-edge-replay` | First mismatching operation or bridge with nonzero inputs |
+| Artifact compile | `make test-v8-artifact-compile-matrix` | Compile errors and missing providers. Compilation alone cannot certify outputs. |
+| External reference | `make llamacpp-parity` followed by `make llamacpp-parity-full` with the oracle built | Kernel and ISA results. Record the gitlink with `git ls-tree HEAD llama.cpp` and actual checkout with `git -C llama.cpp rev-parse HEAD`. |
+| Performance | `make test-q4k-prefill-sweep` | Check exact outputs before comparing [elapsed times](PERFORMANCE_TESTING_METHODOLOGY.md). |
+
+The [rolling upstream probe](../scripts/run_llamacpp_rolling_compat.py) checks
+FP16 attention and GEMM separately from pinned parity. A probe does not change
+the project pin. Reproduce both the original failure and an adjacent passing
+dtype after a fix. Inspect the [X-Ray trace](site/_pages/xray.html) at the
+last matching input. A skipped hardware case remains unverified.
+
 ## The Problem
 
 When inference produces gibberish or fails, we need to pinpoint **exactly** where:
@@ -50,8 +73,8 @@ Currently, we jump to E2E and get "it works" or "gibberish" with no insight.
 
 ```bash
 # Layer 1: Kernel parity with llama.cpp
-make test-kernels-parity          # Quick: 5 key kernels
-make test-kernels-parity-full     # Full: all quant types + ops
+make test-kernel-parity          # Quick kernel subset
+make test-kernel-parity-full     # Full registered kernel suite
 
 # Layer 2: GGUF → Bump conversion
 make test-bump-conversion         # Validate weights.bump + manifest
@@ -60,7 +83,7 @@ make test-bump-conversion         # Validate weights.bump + manifest
 make test-ir-validation           # Validate lowered JSON structure
 
 # Layer 4: Codegen
-make test-codegen                 # Compile generated C code
+make test-codegen-validation                 # Compile generated C code
 
 # Layer 5: Tensor flow
 make test-tensor-flow             # Validate dimensions through IR
@@ -98,7 +121,7 @@ Verify CK kernels produce **identical output** to llama.cpp reference.
 - GEMV/GEMM: `max_diff < 1e-4` (FP32 accumulation)
 - Softmax: `max_diff < 1e-5`
 
-### Test Script: `scripts/test_kernel_parity_full.py`
+### Test Script: `scripts/test_kernels_vs_llamacpp.py`
 
 ```python
 # Tests to implement:
@@ -454,7 +477,7 @@ echo ""
 
 # Layer 1: Kernel parity
 echo "[1/6] Testing kernel parity with llama.cpp..."
-python3 scripts/test_kernel_parity_full.py || {
+python3 scripts/test_kernels_vs_llamacpp.py || {
     echo "FAILED at Layer 1: Kernel parity"
     echo "  → Check kernel implementations in src/kernels/"
     exit 1

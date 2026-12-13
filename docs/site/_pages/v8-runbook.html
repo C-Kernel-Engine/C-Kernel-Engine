@@ -323,6 +323,27 @@ job-detail UI. Add bounded live metric/log observations, checkpoint/sample artif
 confirmed cancellation separately. No LoRA/QLoRA or new training arithmetic is introduced here.</p>
 </section>
 
+<h2 id="v7-archive">Run historical v7 checks</h2>
+<p>Use v8 for new training and inference work. The v7 archive preserves the sources from
+<code>eb95bea1c</code> with an updated README. To run the historical suite manually, use
+<code>python scripts/nightly_runner.py --profile legacy-v7</code> from the repository root.
+This uses the current shared engine and toolchain. Check out the pinned revision to reproduce
+the original engine sources.</p>
+
+<h2 id="training-parity">Check v8 training against PyTorch</h2>
+
+<p>Start with one token to check the training kernels, including the QK normalization backward pass.
+Then compare three or five epochs and check AdamW drift over a bounded run.</p>
+<pre>make v8-parity-1tok
+make v8-train-parity-3 v8-train-parity-5
+make v8-train-parity-drift-smoke</pre>
+
+<p>For the combined checks, run the strict regimen from the repository root.</p>
+<pre>python version/v8/scripts/run_training_parity_regimen_v8.py --stage-profile strict</pre>
+<p>Use <code>--run-dir</code> to select a checkpoint for kernel comparisons and deterministic replay.
+Generated training, resume and export use separate dense FP32 fixtures.
+For hybrid recurrent checkpoints, use <code>--no-runtime-checks</code> to limit the run to kernel checks.</p>
+
 <h2 id="certified-fp32-training">Training: Certified FP32 Starter</h2>
 
 <div class="card card-green">
@@ -549,14 +570,42 @@ python3 -m http.server 7021 --bind 127.0.0.1 --directory "$RUN"</pre>
     </div>
     <div>
         <strong>Implementation and coverage boundary</strong><br>
-        v8 owns the command, evidence contract, export, and visualizer integration. It currently
-        imports the proven v7 training IR builder, generated-runtime code generator, and PyTorch
-        oracle through explicit interfaces. Certified coverage is the reduced dense/GQA FP32 circuit,
+        v8 owns the command, evidence contract, export, and visualizer integration.
+        The v8 training IR builder, generated-runtime code generator, and PyTorch
+        oracle run without the v7 tree. Certified coverage is the reduced dense/GQA FP32 circuit,
         including the bounded unequal-head matrix case. BF16 training, the v7 interactive plan
         builder, frozen SVG training and gallery, additional model circuits, standalone native executables,
         LoRA/QLoRA, Muon, and training-state offload require separate executable evidence.
     </div>
 </div>
+
+<h2 id="packed-lora">Frozen packed projections in generated training</h2>
+<p>Use <code>attach_packed_lora</code> on a unique, biasless projection of a fixed training
+graph. Pass the original GGML weight bytes in output-major order, without a
+file header. The projection shape comes from the IR. The compiler replaces
+its FP32 placeholder before generating the training layout.</p>
+<pre><code>from version.v8.training.packed_projection import attach_packed_lora
+from version.v8.training.lora_weights import prepare_lora_weights
+
+ir, spec = attach_packed_lora(ir, target="bridge", name="demo", rank=2,
+                              alpha=3, quant="q4_k", packed=bridge_bytes)
+values, report = prepare_lora_weights(ir, remaining_fp32_weights, seeds={"demo": 27})</code></pre>
+<p>The activation, residual, adapter weights and gradients are FP32. The
+frozen base contributes dX = dY W and has no parameter gradient or AdamW
+state. Other trainability flags remain in force. The base is embedded in
+the generated library using immutable words. Its contents participate in
+runtime identity and the adapter preparation digest. Changing the base
+requires recompilation. Treat the generated library and IR as weight data.</p>
+<p>This path supports little-endian GGML Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K,
+Q5_K and Q6_K, whole blocks only, up to 1 MiB per projection. It does not
+support arbitrary GGUF import, NF4, quantized activations, quantizer
+derivatives or the public two-layer LoRA session API. The reference C
+provider decodes one block at a time. On a nonzero return, discard the
+output. The generated runtime rejects a failed step before optimization.</p>
+<p>Run <code>make test-v8-packed-lora</code>. The suite tests all eight native formats and
+compares generated Q4_K and Q8_0 training with PyTorch on small synthetic
+graphs, including an upstream trainable matrix and a separate Q4_K
+adapter-only case. Each run checks 40 updates, resume and export.</p>
 
 <h2 id="full-model-certification">What Full-Model Certification Means</h2>
 
@@ -655,6 +704,61 @@ A known axis mismatch fails in either mode.</p>
 <p>Run <code>python -m pytest -q tests/test_v8_attention_contracts.py tests/test_v8_attention_decode_append_checked.py</code>
 to exercise bias ownership and the generated FP32 prefill-to-decode path with partial rotary tables,
 grouped heads and independent cache slots. Compare the released checkpoint against its publisher separately.</p>
+
+<h2 id="cosmos-droid-prompts">Cosmos DROID prompt sensitivity</h2>
+<p>Use the <a href="v8-cosmos-physics-ab.html">matched prompt experiment</a> to compare
+positive and negative wording about contact order with the same token counts, noise and solver
+schedule. It measures changes in synthetic action latents. Task success remains untested.</p>
+
+<h2 id="alpamayo2-edge">Alpamayo 2 Edge offline replay</h2>
+<p>Use the <a href="v8-alpamayo2-edge.html">Alpamayo 2 Edge replay guide</a> to compare
+the generated C implementation with NVIDIA’s PyTorch reference on one recorded clip.
+The check covers generated tokens, ten velocity predictions and 64 poses.</p>
+
+<h2 id="alpamayo2-edge-projections">Alpamayo 2 Edge offline BF16 projections</h2>
+<p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/scripts/build_alpamayo2_edge_v8.py">Alpamayo 2 Edge circuit</a> generates two
+independent C entries for one sample with 64 waypoints. All four ports use
+row-major BF16 storage.</p>
+<table class="table">
+<thead>
+<tr>
+<th>Entry</th>
+<th>Input</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ck_alpamayo_encode</code></td>
+<td><code>features</code> [64, 60] from the Fourier encoders for the two action channels and timestep</td>
+<td><code>embedding</code> [64, 512]</td>
+</tr>
+<tr>
+<td><code>ck_alpamayo_readout</code></td>
+<td><code>hidden</code> [64, 512] from the final expert layer</td>
+<td><code>velocity</code> [64, 2] in flow space</td>
+</tr>
+</tbody>
+</table>
+<p>The 28-layer expert belongs between these entries. The replay supplies independent
+hidden states. Flow velocity is an update to a latent action sample. Producing
+poses still requires camera and ego-history conditioning, the reasoning backbone,
+expert attention, flow integration and trajectory decoding.</p>
+<p>Run the synthetic test from the repository root with NumPy, PyTorch and pytest.
+The optional capture reads 12 tensors from the <a href="https://huggingface.co/nvidia/Alpamayo2-Edge/tree/b92b6aa326bd3e2235db28f248ad5a30b5890e64">pinned NVIDIA checkpoint</a>.
+It verifies the layout and SHA-256 of the 1,119,236-byte tensor range and widens
+the two LayerNorm parameters to FP32 for the checked provider. The output must
+be a new file.</p>
+<pre><code class="language-sh">python -m pytest -q tests/test_v8_alpamayo2_edge.py
+mkdir -p build/alpamayo2
+python -m tests.capture_alpamayo2_edge_v8 build/alpamayo2/weights.npz
+CK_ALPAMAYO2_WEIGHTS=build/alpamayo2/weights.npz python -m pytest -qs tests/test_v8_alpamayo2_edge.py
+</code></pre>
+<p>For a direct encoder comparison, also set <code>CK_ALPAMAYO2_ORACLE</code> to a trusted local
+copy of NVIDIA's <a href="https://github.com/NVlabs/alpamayo2-edge/blob/02f55a7aeabc1a2b9f7a80445c08e40bddc89f5e/src/alpamayo2_edge/models/action_in_proj.py">action_in_proj.py</a>.
+The test executes that file and captures its Fourier features at the MLP input.
+The relative L2 error limit is 0.01 per output. Both entries must reject a NaN
+in the final input element without changing their previous output.</p>
 
 <h2 id="capra-navigation-replay">Capra-v3 BF16 Navigation Replay</h2>
 

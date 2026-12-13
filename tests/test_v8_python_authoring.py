@@ -18,9 +18,9 @@ from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
-V7_PACKAGE_ROOT = ROOT / "version" / "v7"
-if str(V7_PACKAGE_ROOT) not in sys.path:
-    sys.path.insert(0, str(V7_PACKAGE_ROOT))
+V8_PACKAGE_ROOT = ROOT / "version" / "v8"
+if str(V8_PACKAGE_ROOT) not in sys.path:
+    sys.path.insert(0, str(V8_PACKAGE_ROOT))
 
 import ckernel_engine as cke  # noqa: E402
 
@@ -198,13 +198,13 @@ class V8PythonAuthoringTests(unittest.TestCase):
             )
             semantic, template_path = workflow._apply_semantic_model(args)
             subprocess.run([
-                sys.executable, str(ROOT / "version/v7/scripts/ck_run_v7.py"), "init",
-                "--run", str(run_dir), "--allow-non-cache-run-dir", "--train-seed", "42",
+                sys.executable, str(ROOT / "tests/init_tiny_train_model_v8.py"),
+                "--output-dir", str(run_dir), "--seed", "42",
                 "--init", "normal_0p02", "--layers", "5", "--vocab-size", "384",
                 "--embed-dim", "32", "--hidden-dim", "64", "--num-heads", "4",
                 "--num-kv-heads", "2", "--context-len", "32", "--rope-theta", "1000000",
                 "--template", "qwen3", "--template-file", str(template_path),
-                "--omit-linear-biases", "--generate-ir", "--train-bridge-lowering", "explicit",
+                "--omit-linear-biases", "--generate-runtime",
             ], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
             assert semantic is not None
             evidence = workflow._validate_semantic_operation_trace(run_dir, semantic)
@@ -315,13 +315,13 @@ class V8PythonAuthoringTests(unittest.TestCase):
             )
             _document, template_path = workflow._apply_semantic_model(args)
             subprocess.run([
-                sys.executable, str(ROOT / "version/v7/scripts/ck_run_v7.py"), "init",
-                "--run", str(run_dir), "--allow-non-cache-run-dir", "--train-seed", "42",
+                sys.executable, str(ROOT / "tests/init_tiny_train_model_v8.py"),
+                "--output-dir", str(run_dir), "--seed", "42",
                 "--init", "normal_0p02", "--layers", "5", "--vocab-size", "384",
                 "--embed-dim", "32", "--hidden-dim", "64", "--num-heads", "4",
                 "--num-kv-heads", "2", "--context-len", "32", "--rope-theta", "10000",
                 "--template", "qwen3", "--template-file", str(template_path),
-                "--omit-linear-biases", "--generate-ir", "--train-bridge-lowering", "explicit",
+                "--omit-linear-biases", "--generate-runtime",
             ], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
             ir1 = json.loads((run_dir / "ir1_train_forward.json").read_text())
             rope_ops = [row for row in ir1["ops"] if row.get("op") == "rope_qk"]
@@ -330,7 +330,7 @@ class V8PythonAuthoringTests(unittest.TestCase):
                 [10_000.0] * 5,
             )
 
-            oracle_path = ROOT / "version/v7/scripts/oracle_snapshot_torch_v7.py"
+            oracle_path = ROOT / "tests/oracle_snapshot_torch_v8.py"
             spec = importlib.util.spec_from_file_location("v8_rope_oracle_test", oracle_path)
             assert spec is not None and spec.loader is not None
             oracle = importlib.util.module_from_spec(spec); spec.loader.exec_module(oracle)

@@ -132,9 +132,9 @@ For ck-cli parity, use `--max-tokens 1` even if you only care about prefill. `--
 ## File Structure
 
 ```
-├── patches/
-│   ├── llama.patch                  # Existing raw dump patch (layer 0 only)
-│   └── llama_tensor_dump_ckdmp.patch   # Planned: CKDMP dump for all layers
+├── third_party/diagnostics/llama.cpp/
+│   ├── ggml-cpu-trace.patch         # Active CPU graph trace
+│   └── archive/llama_cpp_debug.diff # Historical dump hooks
 │
 ├── scripts/
 │   ├── llama_to_ck_converter.py     # Optional: raw dump → CKDMP using index.json

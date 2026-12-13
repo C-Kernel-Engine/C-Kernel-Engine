@@ -63,7 +63,7 @@ class PortableTrainingRuntime(unittest.TestCase):
 
     def test_provider_dependency_resolution_rejects_missing_contracts(self):
         compiler = workflow._load_module(
-            "cke_portable_dependency_test", ROOT / "version/v7/scripts/ck_run_v7.py"
+            "cke_portable_dependency_test", ROOT / "version/v8/scripts/train_runtime_v8.py"
         )
         summary = {
             "declared_kernel_providers": {"external": "missing", "base": "present"}
@@ -142,7 +142,7 @@ class PortableTrainingRuntime(unittest.TestCase):
         if not adapters:
             self.assertEqual(summary["init_weight_numel"], [16, 16, 16])
         compiler = workflow._load_module(
-            "cke_portable_training_test", ROOT / "version/v7/scripts/ck_run_v7.py"
+            "cke_portable_training_test", ROOT / "version/v8/scripts/train_runtime_v8.py"
         )
         rng = np.random.default_rng(731)
         initial = rng.normal(0, 0.4, 48).astype("f4")

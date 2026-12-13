@@ -73,8 +73,8 @@ void gemv_q4_1_ref(float *y,
                 const float w0 = d * (float)q0 + m;
                 const float w1 = d * (float)q1 + m;
 
-                sum += w0 * xp[2*i + 0];
-                sum += w1 * xp[2*i + 1];
+                sum += w0 * xp[i];
+                sum += w1 * xp[i + 16];
             }
         }
 
@@ -116,16 +116,12 @@ void gemv_q4_1_avx512(float *y,
             __m512 w_lo = _mm512_fmadd_ps(_mm512_cvtepi32_ps(lo), vscale, vmin);
             __m512 w_hi = _mm512_fmadd_ps(_mm512_cvtepi32_ps(hi), vscale, vmin);
 
-            /* Load interleaved input */
-            __m512 x_even = _mm512_set_ps(
-                xp[30], xp[28], xp[26], xp[24], xp[22], xp[20], xp[18], xp[16],
-                xp[14], xp[12], xp[10], xp[8], xp[6], xp[4], xp[2], xp[0]);
-            __m512 x_odd = _mm512_set_ps(
-                xp[31], xp[29], xp[27], xp[25], xp[23], xp[21], xp[19], xp[17],
-                xp[15], xp[13], xp[11], xp[9], xp[7], xp[5], xp[3], xp[1]);
+            /* GGML packs lanes i and i + 16 into the same byte. */
+            __m512 x_lo = _mm512_loadu_ps(xp);
+            __m512 x_hi = _mm512_loadu_ps(xp + 16);
 
-            acc = _mm512_fmadd_ps(w_lo, x_even, acc);
-            acc = _mm512_fmadd_ps(w_hi, x_odd, acc);
+            acc = _mm512_fmadd_ps(w_lo, x_lo, acc);
+            acc = _mm512_fmadd_ps(w_hi, x_hi, acc);
         }
 
         y[row] = _mm512_reduce_add_ps(acc);
@@ -207,8 +203,8 @@ void gemv_q4_1_backward_ref(float *dX,
                 const float w0 = d * (float)q0 + m;
                 const float w1 = d * (float)q1 + m;
 
-                dxp[2*i + 0] += w0 * dy;
-                dxp[2*i + 1] += w1 * dy;
+                dxp[i] += w0 * dy;
+                dxp[i + 16] += w1 * dy;
             }
         }
     }
@@ -282,8 +278,8 @@ void gemm_nt_q4_1(const float *A,
                     const float w0 = d * (float)q0 + min;
                     const float w1 = d * (float)q1 + min;
 
-                    sum += w0 * ap[2 * i + 0];
-                    sum += w1 * ap[2 * i + 1];
+                    sum += w0 * ap[i];
+                    sum += w1 * ap[i + 16];
                 }
             }
 

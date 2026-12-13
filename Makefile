@@ -478,6 +478,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gelu_rows_erf_checked.c \
 	           src/kernels/head_backward.c \
 	           src/kernels/projection_bf16_train.c \
+	           src/kernels/packed_projection_train.c \
 	           src/kernels/grouped_cross_entropy.c \
 	           src/kernels/token_span_mean_checked.c \
 	           src/kernels/grouped_weighted_rows.c \
@@ -565,6 +566,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/fused/rmsnorm_q8_k_fused.c \
 	           src/kernels/gemm_kernels_f16.c \
 	           src/kernels/optimizer_kernels.c \
+	           src/kernels/muon_kernels.c \
 	           src/kernels/optimizer_kernels_bf16.c \
 	           src/kernels/add_kernels_bf16.c \
 	           src/kernels/topk_kernels.c \
@@ -1452,6 +1454,15 @@ test-audio-v8-contracts:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_whisper_benchmark.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_whisper_f16_gemm_benchmark.py
 	$(MAKE) --no-print-directory test-whisper-pytorch-e2e-auto
+
+.PHONY: test-workflow-graders v8-workflow-observe
+test-workflow-graders:
+	@$(PYTHON) -m unittest server.tests.test_workflow_acceptance
+
+v8-regression-fast: test-workflow-graders
+
+v8-workflow-observe: test-workflow-graders
+	@$(PYTHON) -m server.workflow_acceptance $(WORKFLOW_ARGS)
 
 .PHONY: test-server-schema
 test-server-schema: ck-session-v8 ck-cli-v8
@@ -2533,7 +2544,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients test-provider-matrix
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -2729,7 +2740,10 @@ test-flash-attention: $(LIB)
 
 test_flash_attention: test-flash-attention
 
-test-attention-f16-split-kv: $(LIB)
+test-attention-f16-split-kv: test-fp32-input-attention
+
+.PHONY: test-legacy-f16-attention
+test-legacy-f16-attention: $(LIB)
 	@echo "Running FP16 prefill/decode attention contract tests..."
 	@set -e; \
 	for threads in $${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24}; do \
@@ -2976,7 +2990,7 @@ smollm-train-parity: $(LIB)
 	  --lr 1e-4
 
 # llama.cpp parity test (compares CK kernels against llama.cpp/ggml)
-# The parity helper builds directly from patches/test-kernel-parity.cpp.
+# The parity helper builds directly from third_party/diagnostics/llama.cpp/test-kernel-parity.cpp.
 # AVX-512 is auto-detected and enabled if available
 #
 # RECOMMENDED: Run 'make llamacpp-parity-rebuild' first time or when patches change
@@ -3291,11 +3305,42 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+# Bounded family checks. Keep skipped publisher captures visible in the report.
+.PHONY: test-runtime-family-contracts
+test-runtime-family-contracts: test-runtime-prefill-contracts
+	@mkdir -p $(BUILD_DIR)
+	@OMP_NUM_THREADS=1 CK_NUM_THREADS=$${CK_NUM_THREADS:-6} $(PYTHON) -m pytest -q -rs \
+		--junitxml=$(BUILD_DIR)/runtime-family-contracts.xml \
+		tests/test_v8_gemma4*.py tests/test_v8_nemotron*.py \
+		tests/test_v8_cohere*.py tests/test_v8_instella*.py
+
+test: test-runtime-prefill-contracts
+.PHONY: test-runtime-prefill-contracts
+test-runtime-prefill-contracts:
+	@$(PYTHON) -m unittest tests.test_runtime_prefill_gate
+
 .PHONY: test-llamacpp-contracts
 test-llamacpp-contracts:
-	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
+	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat tests.test_oracle_diagnostics
 
-llamacpp-parity-full: test-llamacpp-contracts
+ORACLE ?= llama.cpp
+.PHONY: patch patch-llama check-oracle stage-oracle check-llama-patch llamacpp-parity-trace
+check-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)"
+
+stage-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)" --stage
+
+check-llama-patch:
+	@$(PYTHON) scripts/oracle_diagnostics.py llama.cpp --require-patch
+
+patch patch-llama:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh
+
+llamacpp-parity-trace:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh --test
+
+llamacpp-parity-full: test-llamacpp-contracts check-llama-patch test-provider-matrix-ggml
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -3323,8 +3368,7 @@ llamacpp-parity-full: test-llamacpp-contracts
 	@echo "Running composed Q8 activation/projection parity at vision dimensions..."
 	@$(MAKE) --no-print-directory test-q8-composed-llama-parity
 	@echo ""
-	@echo "Running native Q4_K/Q6_K x Q8_K production parity matrix..."
-	@$(MAKE) --no-print-directory test-q4q6-llama-production-native
+	@$(MAKE) --no-print-directory test-precision-isolation
 	@echo ""
 	@echo "Running hash-locked private production replay fixtures when configured..."
 	@$(MAKE) --no-print-directory test-private-numerical-replays
@@ -3362,7 +3406,10 @@ test-private-numerical-replays:
 	fi
 
 .PHONY: test-f16-gemm-llama-contract
-test-f16-gemm-llama-contract: $(LIB)
+test-f16-gemm-llama-contract: test-fp32-input-gemm
+
+.PHONY: test-legacy-f16-gemm
+test-legacy-f16-gemm: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_f16_gemm_llama_contract.py
 
@@ -3868,6 +3915,17 @@ $(Q51_Q81_LLAMA_PRODUCTION_BIN): $(LIB) unittest/test_q51_q81_llama_production.c
 		-Wl,-rpath,$(BUILD_DIR) -Wl,-rpath,$(Q4Q6_LLAMA_CPP_BIN_DIR) \
 		-o $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 
+# Run independent math contracts even when the first one fails. No later
+# success may hide an earlier failure. Keep one build and CPU configuration.
+.PHONY: test-precision-isolation
+test-precision-isolation:
+	@failed=""; for lane in test-q4q6-llama-production-native \
+		test-f32-gemm-llama-production test-q51-q81-llama-production-quick; do \
+		echo "Checking $$lane"; \
+		$(MAKE) --no-print-directory "$$lane" || failed="$$failed $$lane"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed precision gates:$$failed" >&2; exit 1; fi
+
 .PHONY: test-q51-q81-llama-production test-q51-q81-llama-production-quick
 test-q51-q81-llama-production: $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 	@set -e; for threads in $${CK_Q51_ORACLE_THREADS:-1 16 20 24}; do \
@@ -4072,6 +4130,11 @@ test-q4k-q8k-llama-packed-quick: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 	CK_NUM_THREADS=4 \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
 		$(Q4K_Q8K_LLAMA_PACKED_BIN) --quick
+
+.PHONY: profile-q4k-prefill
+profile-q4k-prefill: $(Q4K_Q8K_LLAMA_PACKED_BIN)
+	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		scripts/profile_q4k_prefill.sh "$<" "$(BUILD_DIR)/q4k-profile"
 
 .PHONY: test-q4k-prefill-sweep
 test-q4k-prefill-sweep: $(Q4K_Q8K_LLAMA_PACKED_BIN)
@@ -4525,7 +4588,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) tests/test_v8_qwen35moe_contract.py
 	@PYTHONPATH=unittest $(PYTHON) -m pytest -q unittest/test_attention_f16kv_parallel.py
 	@$(PYTHON) -m pytest -q unittest/test_q5_0_q8_0_prefill_tiles.py
-	@if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
+	@set -e; if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
 		$(MAKE) --no-print-directory test-geglu-ggml-native \
 			Q4Q6_LLAMA_CPP_DIR="$${CK_LLAMA_CPP_ROOT}" \
 			Q4Q6_LLAMA_CPP_BIN_DIR="$${CK_LLAMA_CPP_ROOT}/build/bin" || exit $$?; \
@@ -5301,12 +5364,14 @@ help:
 	@echo "  make v6.6-help       Show v6.6 HF URLs + commands"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
-	@echo "  │  V7 TRAINING FOUNDATION                                             │"
+	@echo "  │  V8 TRAINING AND LEGACY V7                                          │"
 	@echo "  └─────────────────────────────────────────────────────────────────────┘"
+	@echo "  make regression-training-fast  v8 gradient and kernel checks"
+	@echo "  make regression-training-full  Add the v8 decoder and composition matrix"
 	@echo "  make v7-help         Show v7 commands and scope"
 	@echo "  make v7-validate-contracts  Static v7 contract checks"
 	@echo "  make v7-parity-1tok  Deterministic fp32 1-token parity (C vs PyTorch)"
-	@echo "  make v7-gate         Required v7.0 correctness gate"
+	@echo "  make v7-gate         Manual legacy correctness gate"
 	@echo "  make v7              Alias for v7-gate"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
@@ -5465,9 +5530,9 @@ libck_parity_llama.so: $(LIB_PARITY_LLAMA)
 # Requires llama.cpp to be cloned in llama.cpp/ subdirectory
 # Prevent the generic test-kernel-% convenience rule from treating this source
 # filename as a requested kernel test target.
-patches/test-kernel-parity.cpp: ;
+third_party/diagnostics/llama.cpp/test-kernel-parity.cpp: ;
 
-$(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
+$(LLAMA_KERNEL_TEST): third_party/diagnostics/llama.cpp/test-kernel-parity.cpp
 	@echo "Building llama.cpp kernel test library..."
 	@if [ ! -d "$(LLAMA_CPP_DIR)" ]; then \
 		echo "ERROR: llama.cpp not found. Clone it first:"; \
@@ -5482,7 +5547,7 @@ $(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
 	cd $(LLAMA_CPP_DIR) && \
 	GGML_LIB_DIR=$$(if [ -f build/bin/libggml.so ]; then echo build/bin; else echo build/lib; fi) && \
 	$(CXX) -shared -fPIC -o libggml_kernel_test.so \
-		"$(CURDIR)/patches/test-kernel-parity.cpp" \
+		"$(CURDIR)/third_party/diagnostics/llama.cpp/test-kernel-parity.cpp" \
 		-I ggml/include -I ggml/src \
 		-L $$GGML_LIB_DIR -lggml -lggml-cpu -lggml-base -lm -lpthread \
 		-Wl,-rpath,$(LLAMA_CPP_ABS)/$$GGML_LIB_DIR
@@ -5587,7 +5652,7 @@ CK_CLI_V8 := version/v8/src/ck_cli_v8.c
 CK_AUDIO_TRANSCRIBE_V8 := version/v8/src/ck_audio_transcribe_v8.c
 CK_AUDIO_ENCODER_DECODER_TRANSCRIBE_V8 := version/v8/src/ck_audio_encoder_decoder_transcribe_v8.c
 CK_SAMPLER_V8 := version/v8/src/ck_sampler_v8.c
-CK_BPE_TRAIN_V7 := version/v7/src/ck_bpe_train.c
+CK_BPE_TRAIN_V8 := version/v8/src/ck_bpe_train.c
 
 # Main orchestrator (ck run, ck list, etc.)
 # Suppress format-truncation warnings - paths are validated at runtime
@@ -5719,9 +5784,9 @@ ck-session-v8: $(BUILD_DIR)/libck_session_v8.so
 	@echo "Built: $(BUILD_DIR)/libck_session_v8.so"
 	@echo "Header: include/ck_session_v8.h"
 
-$(BUILD_DIR)/ck-bpe-train: $(CK_BPE_TRAIN_V7)
+$(BUILD_DIR)/ck-bpe-train: $(CK_BPE_TRAIN_V8)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ $(CK_BPE_TRAIN_V7) -lpthread -lm
+	$(CC) $(CFLAGS) -o $@ $(CK_BPE_TRAIN_V8) -lpthread -lm
 
 ck-bpe-train: $(BUILD_DIR)/ck-bpe-train
 	@echo ""
@@ -6024,6 +6089,12 @@ kernel-coverage:
 
 kernel-coverage-md:
 	@$(PYTHON) scripts/kernel_coverage.py --markdown
+
+.PHONY: test-gate-contracts
+test-gate-contracts:
+	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
+	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
+		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
 
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py
@@ -6384,28 +6455,28 @@ V7_CAPTURE_PROMPT ?= Hello
 V7_CAPTURE_MAX_TOKENS ?= 1
 V7_REPORT_DIR ?= version/v7/.cache/reports
 V7_CLI_TEMPLATE_ARGS = $(if $(filter none,$(V7_CHAT_TEMPLATE)),--no-chat-template,$(if $(findstring --chat-template none,$(V7_RUN_ARGS)),--no-chat-template,))
-V8_MODEL ?= $(V7_MODEL)
-V8_CHAT_TEMPLATE ?= $(V7_CHAT_TEMPLATE)
-V8_WEIGHT_DTYPE ?= $(V7_WEIGHT_DTYPE)
+V8_MODEL ?= hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf
+V8_CHAT_TEMPLATE ?= auto
+V8_WEIGHT_DTYPE ?=
 V8_WEIGHT_DTYPE_ARG := $(if $(strip $(V8_WEIGHT_DTYPE)),--weight-dtype $(V8_WEIGHT_DTYPE),)
 V8_RUN_ARGS ?= $(V8_WEIGHT_DTYPE_ARG) $(if $(filter auto,$(V8_CHAT_TEMPLATE)),,--chat-template $(V8_CHAT_TEMPLATE))
-V8_PERF_RUNTIME ?= $(V7_PERF_RUNTIME)
-V8_CLI_ARGS ?= $(V7_CLI_ARGS)
-V8_WITH_VTUNE ?= $(V7_WITH_VTUNE)
-V8_WITH_ADVISOR ?= $(V7_WITH_ADVISOR)
-V8_VTUNE_DEEP ?= $(V7_VTUNE_DEEP)
-V8_PREP_WITH_PYTHON ?= $(V7_PREP_WITH_PYTHON)
-V8_FORCE_COMPILE ?= $(V7_FORCE_COMPILE)
+V8_PERF_RUNTIME ?= cli
+V8_CLI_ARGS ?=
+V8_WITH_VTUNE ?= 1
+V8_WITH_ADVISOR ?= 1
+V8_VTUNE_DEEP ?= 1
+V8_PREP_WITH_PYTHON ?= 1
+V8_FORCE_COMPILE ?= 1
 V8_FORCE_COMPILE_ARG := $(if $(filter 1,$(V8_FORCE_COMPILE)),--force-compile,)
-V8_FORCE_CONVERT ?= $(V7_FORCE_CONVERT)
+V8_FORCE_CONVERT ?= 1
 V8_FORCE_CONVERT_ARG := $(if $(filter 1,$(V8_FORCE_CONVERT)),--force-convert,)
-V8_AUTO_OPEN ?= $(V7_AUTO_OPEN)
-V8_DEMO_CONTEXT ?= $(V7_DEMO_CONTEXT)
-V8_DEMO_PROMPT ?= $(V7_DEMO_PROMPT)
-V8_DEMO_MAX_TOKENS ?= $(V7_DEMO_MAX_TOKENS)
-V8_CAPTURE_CONTEXT ?= $(V7_CAPTURE_CONTEXT)
-V8_CAPTURE_PROMPT ?= $(V7_CAPTURE_PROMPT)
-V8_CAPTURE_MAX_TOKENS ?= $(V7_CAPTURE_MAX_TOKENS)
+V8_AUTO_OPEN ?= 1
+V8_DEMO_CONTEXT ?= 1024
+V8_DEMO_PROMPT ?= Hello
+V8_DEMO_MAX_TOKENS ?= 16
+V8_CAPTURE_CONTEXT ?= 1024
+V8_CAPTURE_PROMPT ?= Hello
+V8_CAPTURE_MAX_TOKENS ?= 1
 V8_REPORT_DIR ?= version/v8/.cache/reports
 V8_ARCH_CONTRACT_JSON ?= $(V8_REPORT_DIR)/architecture_contracts_latest.json
 V8_CLI_TEMPLATE_ARGS = $(if $(filter none,$(V8_CHAT_TEMPLATE)),--no-chat-template,$(if $(findstring --chat-template none,$(V8_RUN_ARGS)),--no-chat-template,))
@@ -6563,7 +6634,7 @@ V7_BACKPROP_MATRIX_EXTENDED ?= 0
 V7_BACKPROP_MATRIX_CACHE_DIR ?= version/v7/.cache
 V7_BACKPROP_MATRIX_FORCE ?= 0
 V7_BACKPROP_MATRIX_FAMILIES ?=
-BACKPROP_LATEST_VERSION ?= v7
+BACKPROP_LATEST_VERSION ?= v8
 BACKPROP_FAST_TARGET ?= $(BACKPROP_LATEST_VERSION)-regression-backprop-fast
 BACKPROP_FULL_TARGET ?= $(BACKPROP_LATEST_VERSION)-regression-backprop-full
 V7_VISUALIZER_E2E_MODEL ?= $(if $(wildcard $(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen3-0.6B-GGUF),$(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen3-0.6B-GGUF,$(if $(wildcard $(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen2-0.5B-Instruct-GGUF),$(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen2-0.5B-Instruct-GGUF,$(V7_SMOKE_MODEL_QWEN2)))
@@ -6730,10 +6801,10 @@ v7-help:
 	@echo "  - production train safety defaults: max-grad-norm=$(V7_TRAIN_PROD_MAX_GRAD_NORM), enforce=$(V7_TRAIN_ENFORCE_PROD_SAFETY)"
 	@echo "  - v7-backprop-long-epoch defaults to smoke mode (set V7_BACKPROP_LONG_EPOCH_MODE=full for full horizon)"
 	@echo "  - runtime parity bitwise diagnostics: set V7_TRAIN_RUNTIME_PARITY_BITWISE=1 (forces --bitwise-parity)"
-	@echo "  - training family regression: regression-training-fast is the stable entrypoint and currently routes to $(BACKPROP_FAST_TARGET)"
-	@echo "  - compatibility aliases regression-backprop-fast and training-fast route to the same fast training family matrix"
+	@echo "  - training regression: regression-training-fast is the stable entrypoint and currently routes to $(BACKPROP_FAST_TARGET)"
+	@echo "  - compatibility aliases regression-backprop-fast and training-fast route to the same fast training checks"
 	@echo "  - versioned v7-regression-training-* and older backprop-named targets remain compatibility shims"
-	@echo "  - current v7 fast matrix covers qwen2/qwen3/gemma/nanbeige; full adds qwen35"
+	@echo "  - manual v7 fast matrix covers qwen2/qwen3/gemma/nanbeige; full adds qwen35"
 	@echo "  - family override for smoke/triage: V7_BACKPROP_MATRIX_FAMILIES=qwen3 or qwen2,qwen3"
 	@echo "  - canonical CK-vs-Torch train benchmark: make v7-benchmark-training-fp32"
 	@echo "  - locked workload profiler captures: make v7-profile-training-fp32-perf|vtune|advisor"
@@ -6913,12 +6984,14 @@ v8-compile-train-runtime:
 		echo "Set RUN=/path/to/run"; \
 		exit 2; \
 	fi
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) version/v7/scripts/ck_run_v7.py init --run "$(RUN)" --generate-ir --generate-runtime
+	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) tests/init_tiny_train_model_v8.py --output-dir "$(RUN)" --generate-runtime
 
 V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.json
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer
 
-v8-training-certify-fp32:
+v8-training-certify-fp32: $(LIB)
+	@$(PYTHON) -m pytest -q tests/test_v8_muon_training.py
+	@$(PYTHON) -m unittest tests.test_v8_training_ownership tests.test_v8_encoder_bridge_training
 	@$(PYTHON) version/v8/scripts/run_training_certification_v8.py \
 		--run-dir "$(V8_TRAIN_CERT_RUN_DIR)" \
 		--json-out "$(V8_TRAIN_CERT_REPORT)"
@@ -6968,7 +7041,12 @@ v8-training-matrix-fp32:
 
 # The existing nightly already covers the two-layer and four-layer dense lanes.
 # Add one bounded BPE/GQA case automatically; keep the complete depth sweep manual.
-v8-training-matrix-nightly:
+.PHONY: test-v8-packed-lora
+test-v8-packed-lora: $(LIB)
+	@$(PYTHON) -c "import numpy, torch"
+	@$(PYTHON) -m pytest -q tests/test_v8_packed_lora_training.py
+
+v8-training-matrix-nightly: test-v8-packed-lora test-v8-bpe-train-parity
 	@$(PYTHON) version/v8/scripts/run_training_matrix_v8.py \
 		--profile 6l_gqa --epochs 2 --grad-accum 2 \
 		--max-train-tokens 128 --max-validation-tokens 64 \
@@ -7025,6 +7103,7 @@ test-v8-serving-coverage-inventory:
 	@$(PYTHON) version/v8/scripts/build_serving_coverage_inventory_v8.py --check
 
 v8-regression-fast: test-v8-dsl-policy test-v8-artifact-compile-matrix v8-training-python-authoring-smoke test-v8-serving-coverage-inventory
+	@$(PYTHON) -m unittest tests.test_run_regression_v8
 	@echo "Running v8 regression fast suite..."
 	@$(PYTHON) version/v8/scripts/run_regression_v8.py --mode fast --force-rebuild $(REGRESSION_ARGS)
 
@@ -7153,6 +7232,28 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
+.PHONY: test-provider-matrix test-provider-matrix-ggml bench-provider-matrix
+$(BUILD_DIR)/probes.so: unittest/provider_matrix_legacy.c src/ckernel_orchestration.c src/kernels/fused/mega_fused_attention_decode_q5_0.c $(LIB)
+	$(CC) -Iinclude -O2 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -c $< -o $(BUILD_DIR)/probes.o
+	$(CC) -Iinclude -O2 -fPIC -shared -Wl,--gc-sections,-z,defs $(BUILD_DIR)/probes.o \
+		src/kernels/fused/mega_fused_attention_decode_q5_0.c -L$(BUILD_DIR) -lckernel_engine -lm -o $@
+
+PROVIDER_MATRIX_RUN = CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_matrix.py
+test-provider-matrix: $(BUILD_DIR)/probes.so
+	$(PYTHON) -m unittest tests.test_provider_matrix_contract
+	$(PROVIDER_MATRIX_RUN) --json $(BUILD_DIR)/provider-matrix.json
+
+bench-provider-matrix: $(BUILD_DIR)/probes.so
+	$(PROVIDER_MATRIX_RUN) --bench --json $(BUILD_DIR)/provider-times.json $(if $(PROVIDER_BASELINE),--baseline "$(PROVIDER_BASELINE)")
+
+# Rebuild against the selected oracle even if its path changed without a newer timestamp.
+test-provider-matrix-ggml: $(LIB)
+	$(CC) -shared -fPIC -O2 -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/include -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/src \
+		unittest/provider_matrix_ggml.c -L$(Q4Q6_LLAMA_CPP_BIN_DIR) -lggml-cpu -lggml-base -lm \
+		-Wl,-rpath,$(abspath $(Q4Q6_LLAMA_CPP_BIN_DIR)),-z,defs -o $(BUILD_DIR)/matrix_ggml.so
+	$(PROVIDER_MATRIX_RUN) --ggml --json $(BUILD_DIR)/provider-ggml.json
+	CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_ggml_graphs.py --json $(BUILD_DIR)/provider-graphs.json
+
 .PHONY: test-packed-input-gradients
 test-packed-input-gradients: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) unittest/test_packed_input_gradients.py
@@ -7214,37 +7315,109 @@ validate-change-metadata:
 	@git fetch -q origin main 2>/dev/null || true
 	@$(PYTHON) scripts/validate_change_metadata.py commits --base "$$(git merge-base refs/remotes/origin/main HEAD 2>/dev/null || git merge-base HEAD~1 HEAD)" --head HEAD
 
-v8-parity-1tok:
-	@$(MAKE) --no-print-directory v7-parity-1tok
+v8-parity-1tok: $(LIB)
+	@$(PYTHON) tests/run_parity_1token_v8.py --json-out $(V8_REPORT_DIR)/parity_1token_latest.json
+
+V8_KERNEL_PARITY_OPT_JSON ?= $(V8_REPORT_DIR)/optimizer_parity_latest.json
+V8_KERNEL_PARITY_GEMM_JSON ?= $(V8_REPORT_DIR)/gemm_backward_shape_sweep_latest.json
+V8_KERNEL_PARITY_RMS_SWIGLU_JSON ?= $(V8_REPORT_DIR)/rms_swiglu_backward_parity_latest.json
+V8_KERNEL_PARITY_QK_STRICT_ISA ?= 0
+V8_KERNEL_PARITY_QK_JSON ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_latest.json
+V8_KERNEL_PARITY_QK_JSON_STRICT ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_strict_latest.json
 
 v8-qk-norm-backward-parity:
-	@$(MAKE) --no-print-directory v7-qk-norm-backward-parity
+	@$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --json-out $(V8_REPORT_DIR)/qk_norm_backward_parity_latest.json
 
 v8-kernel-parity-train:
-	@$(MAKE) --no-print-directory v7-kernel-parity-train
+	@$(PYTHON) tests/check_optimizer_parity_v8.py --json-out $(V8_KERNEL_PARITY_OPT_JSON)
+	@if [ "$(V8_KERNEL_PARITY_QK_STRICT_ISA)" = "1" ]; then \
+		$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --isa-matrix --strict-isa --json-out $(V8_KERNEL_PARITY_QK_JSON_STRICT); \
+	else \
+		$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --isa-matrix --json-out $(V8_KERNEL_PARITY_QK_JSON); \
+	fi
+	@$(PYTHON) tests/check_rms_swiglu_backward_parity_v8.py --require-fast --json-out $(V8_KERNEL_PARITY_RMS_SWIGLU_JSON)
+	@$(PYTHON) tests/check_gemm_backward_parity_v8.py --json-out $(V8_KERNEL_PARITY_GEMM_JSON)
 
-v8-train-parity-3:
-	@$(MAKE) --no-print-directory v7-train-parity-3
+V8_TRAIN_LONG_HORIZON_EPOCHS ?= 3
+V8_TRAIN_LONG_HORIZON_SEQ_LEN ?= 8
+V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS ?= 4096
+V8_TRAIN_LONG_HORIZON_GRAD_ACCUM ?= 8
+V8_TRAIN_LONG_HORIZON_VOCAB ?= 1024
+V8_TRAIN_LONG_HORIZON_D_MODEL ?= 256
+V8_TRAIN_LONG_HORIZON_HIDDEN ?= 1024
+V8_TRAIN_LONG_HORIZON_LR ?= 5e-4
+V8_TRAIN_LONG_HORIZON_SEED ?= 42
+V8_TRAIN_LONG_HORIZON_TEXT ?= Hello!
+V8_TRAIN_LONG_HORIZON_LOSS_TOL ?= 2e-5
+V8_TRAIN_LONG_HORIZON_PARAM_TOL ?= 3e-5
+V8_TRAIN_LONG_HORIZON_DIAG_EVERY ?= 10
+V8_TRAIN_LONG_HORIZON_JSON ?= $(V8_REPORT_DIR)/train_parity_long_horizon_latest.json
+V8_TRAIN_DRIFT_SMOKE_STEPS ?= 70
+V8_TRAIN_DRIFT_SMOKE_JSON ?= $(V8_REPORT_DIR)/train_parity_drift_smoke_latest.json
+V8_TRAIN_PROD_MAX_GRAD_NORM ?= 1.0
+V8_TRAIN_ENFORCE_PROD_SAFETY ?= 1
+V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR ?= 0
+V8_TRAIN_PROD_SAFETY_FLAGS := $(if $(filter 1,$(V8_TRAIN_ENFORCE_PROD_SAFETY)),--enforce-production-safety,) $(if $(filter 1,$(V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR)),--allow-unsafe-adamw-lr,)
 
-v8-train-parity-5:
-	@$(MAKE) --no-print-directory v7-train-parity-5
+v8-train-parity-3: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 3 --json-out $(V8_REPORT_DIR)/train_parity_epochs_3_latest.json
 
-v8-train-parity-drift-smoke:
-	@$(MAKE) --no-print-directory v7-train-parity-drift-smoke
+v8-train-parity-5: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 5 --json-out $(V8_REPORT_DIR)/train_parity_epochs_5_latest.json
 
-v8-train-parity-long-horizon:
-	@$(MAKE) --no-print-directory v7-train-parity-long-horizon
 
-test-v8-bpe-train-parity:
-	@$(MAKE) --no-print-directory test-v7-bpe-train-parity
+v8-train-parity-drift-smoke: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
+		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
+		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
+		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
+		--grad-accum $(V8_TRAIN_LONG_HORIZON_GRAD_ACCUM) \
+		--optimizer adamw \
+		--lr $(V8_TRAIN_LONG_HORIZON_LR) \
+		--seed $(V8_TRAIN_LONG_HORIZON_SEED) \
+		--vocab $(V8_TRAIN_LONG_HORIZON_VOCAB) \
+		--d-model $(V8_TRAIN_LONG_HORIZON_D_MODEL) \
+		--hidden $(V8_TRAIN_LONG_HORIZON_HIDDEN) \
+		--loss-tol $(V8_TRAIN_LONG_HORIZON_LOSS_TOL) \
+		--param-tol $(V8_TRAIN_LONG_HORIZON_PARAM_TOL) \
+		--diag-every $(V8_TRAIN_LONG_HORIZON_DIAG_EVERY) \
+		--max-grad-norm $(V8_TRAIN_PROD_MAX_GRAD_NORM) \
+		--unsafe-adamw-lr-threshold 1e-3 \
+		$(V8_TRAIN_PROD_SAFETY_FLAGS) \
+		--max-steps $(V8_TRAIN_DRIFT_SMOKE_STEPS) \
+		--train-text "$(V8_TRAIN_LONG_HORIZON_TEXT)" \
+		--json-out "$(V8_TRAIN_DRIFT_SMOKE_JSON)"
+
+v8-train-parity-long-horizon: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
+		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
+		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
+		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
+		--grad-accum $(V8_TRAIN_LONG_HORIZON_GRAD_ACCUM) \
+		--optimizer adamw \
+		--lr $(V8_TRAIN_LONG_HORIZON_LR) \
+		--seed $(V8_TRAIN_LONG_HORIZON_SEED) \
+		--vocab $(V8_TRAIN_LONG_HORIZON_VOCAB) \
+		--d-model $(V8_TRAIN_LONG_HORIZON_D_MODEL) \
+		--hidden $(V8_TRAIN_LONG_HORIZON_HIDDEN) \
+		--loss-tol $(V8_TRAIN_LONG_HORIZON_LOSS_TOL) \
+		--param-tol $(V8_TRAIN_LONG_HORIZON_PARAM_TOL) \
+		--diag-every $(V8_TRAIN_LONG_HORIZON_DIAG_EVERY) \
+		--max-grad-norm $(V8_TRAIN_PROD_MAX_GRAD_NORM) \
+		--unsafe-adamw-lr-threshold 1e-3 \
+		$(V8_TRAIN_PROD_SAFETY_FLAGS) \
+		--train-text "$(V8_TRAIN_LONG_HORIZON_TEXT)" \
+		--json-out "$(V8_TRAIN_LONG_HORIZON_JSON)"
+
+test-v8-bpe-train-parity: tokenizer ck-bpe-train
+	@$(PYTHON) tests/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
 
 v8-gate-train:
-	@$(MAKE) --no-print-directory v7-gate-train
+	@$(MAKE) --no-print-directory v8-regression-backprop-fast
 	@$(MAKE) --no-print-directory v8-validate-contracts
 	@$(MAKE) --no-print-directory v8-kernel-map-gate
 
 v8-gate:
-	@$(MAKE) --no-print-directory v7-gate
 	@$(MAKE) --no-print-directory v8-validate-contracts
 	@$(MAKE) --no-print-directory v8-kernel-map-gate
 	@$(MAKE) --no-print-directory v8-regression-fast
@@ -7596,6 +7769,15 @@ v7-regression-backprop-full:
 		--json-out "$(V7_BACKPROP_MATRIX_REPORT_ROOT)/full/v7_backprop_family_matrix_latest.json" \
 		--md-out "$(V7_BACKPROP_MATRIX_REPORT_ROOT)/full/v7_backprop_family_matrix_latest.md" \
 		$$extra_flags
+
+.PHONY: v8-regression-backprop-fast v8-regression-backprop-full v8-regression-training-fast v8-regression-training-full
+v8-regression-backprop-fast: v8-training-certify-fp32 v8-kernel-parity-train
+
+v8-regression-backprop-full: v8-regression-backprop-fast v8-training-matrix-fp32 v8-training-composition-fp32
+
+v8-regression-training-fast: v8-regression-backprop-fast
+
+v8-regression-training-full: v8-regression-backprop-full
 
 regression-backprop-fast: $(BACKPROP_FAST_TARGET)
 
@@ -8254,30 +8436,27 @@ V8_LIKWID_MAX_GROUPS ?= 2
 V8_LIKWID_CPUS ?= auto
 V8_LIKWID_THREADS ?= 1
 V8_LIKWID_PLOT ?=
-V8_PROFILE_V7_ARGS = \
-	V7_MODEL="$(V8_MODEL)" \
-	V7_PERF_RUNTIME="$(V8_PERF_RUNTIME)" \
-	V7_CHAT_TEMPLATE="$(V8_CHAT_TEMPLATE)" \
-	V7_WEIGHT_DTYPE="$(V8_WEIGHT_DTYPE)" \
-	V7_CLI_ARGS="$(V8_CLI_ARGS)" \
-	V7_WITH_VTUNE="$(V8_WITH_VTUNE)" \
-	V7_WITH_ADVISOR="$(V8_WITH_ADVISOR)" \
-	V7_VTUNE_DEEP="$(V8_VTUNE_DEEP)" \
-	V7_FORCE_COMPILE="$(V8_FORCE_COMPILE)" \
-	V7_PREP_WITH_PYTHON="$(V8_PREP_WITH_PYTHON)" \
-	PROFILE_V7_PERF_DATA="$(PROFILE_V8_PERF_DATA)" \
-	PROFILE_V7_PERF_FOLDED="$(PROFILE_V8_PERF_FOLDED)" \
-	PROFILE_V7_FLAMEGRAPH_SVG="$(PROFILE_V8_FLAMEGRAPH_SVG)" \
-	PROFILE_V7_PERF_STAT_TXT="$(PROFILE_V8_PERF_STAT_TXT)" \
-	PROFILE_V7_VTUNE_TEXT="$(PROFILE_V8_VTUNE_TEXT)" \
-	PROFILE_V7_VTUNE_CSV="$(PROFILE_V8_VTUNE_CSV)" \
-	PROFILE_V7_VTUNE_MEMORY_TEXT="$(PROFILE_V8_VTUNE_MEMORY_TEXT)" \
-	PROFILE_V7_VTUNE_MEMORY_CSV="$(PROFILE_V8_VTUNE_MEMORY_CSV)" \
-	PROFILE_V7_VTUNE_UARCH_TEXT="$(PROFILE_V8_VTUNE_UARCH_TEXT)" \
-	PROFILE_V7_VTUNE_UARCH_CSV="$(PROFILE_V8_VTUNE_UARCH_CSV)" \
-	PROFILE_V7_ADVISOR_TEXT="$(PROFILE_V8_ADVISOR_TEXT)" \
-	PROFILE_V7_ADVISOR_CSV="$(PROFILE_V8_ADVISOR_CSV)" \
-	PROFILE_V7_ADVISOR_HTML="$(PROFILE_V8_ADVISOR_HTML)"
+PROFILE_V8_SCRIPT := version/v8/scripts/ck_run_v8.py
+PERF_ARTIFACTS_V8_SCRIPT := version/v8/scripts/perf_artifacts_v8.py
+VTUNE_ARTIFACTS_V8_SCRIPT := version/v8/scripts/vtune_artifacts_v8.py
+ADVISOR_ARTIFACTS_V8_SCRIPT := version/v8/scripts/advisor_artifacts_v8.py
+PROFILE_V8_SUMMARY_SCRIPT := version/v8/scripts/generate_profile_summary_v8.py
+PROFILE_V8_DEBUG_CFLAGS ?= -fno-omit-frame-pointer -g
+PROFILE_V8_CALLGRAPH ?= dwarf,16384
+PROFILE_V8_COMPILER ?= gcc
+PROFILE_V8_CACHEGRIND_RUNNER := scripts/run_cachegrind_tree.sh
+# Resolve the same v8 runtime for every CLI profiler and propagate build errors.
+define prepare_profile_cli_v8
+model_dir="$$( $(PYTHON) $(RESOLVE_MODEL_DIR_V8_SCRIPT) --model-input "$(V8_MODEL)" )" || exit $$?; \
+if [ "$(V8_FORCE_COMPILE)" = 1 ] || [ ! -s "$$model_dir/libmodel.so" ] || [ ! -s "$$model_dir/weights.bump" ] || ldd "$$model_dir/libmodel.so" 2>/dev/null | grep -q 'libimf.*not found'; then \
+    CK_PROFILE=1 CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+    $(PYTHON) $(PROFILE_V8_SCRIPT) run "$(V8_MODEL)" --generate-only --profile $(V8_FORCE_COMPILE_ARG) \
+        --context-len 1024 --prompt "Hello" --max-tokens 1 $(V8_RUN_ARGS) || exit $$?; \
+    model_dir="$$( $(PYTHON) $(RESOLVE_MODEL_DIR_V8_SCRIPT) --model-input "$(V8_MODEL)" )" || exit $$?; \
+fi; \
+runtime_dir="$$model_dir"; \
+$(MAKE) --no-print-directory ck-cli-v8 CFLAGS="$(CFLAGS) $(PROFILE_V8_DEBUG_CFLAGS)" || exit $$?
+endef
 
 profile-v6-prepare-runtime:
 	@if [ "$(V66_PREP_WITH_PYTHON)" != "1" ]; then \
@@ -9132,16 +9311,105 @@ profile-v7-full:
 	profile-v8-vtune profile-v8-advisor profile-v8-likwid profile-v8-full v8-perf-gate v8-perf-gate-evaluate
 
 profile-v8-prepare-runtime:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-prepare-runtime $(V8_PROFILE_V7_ARGS)
+	@if [ "$(V8_PREP_WITH_PYTHON)" != "1" ]; then \
+		echo "SKIP: python prep disabled (V8_PREP_WITH_PYTHON=$(V8_PREP_WITH_PYTHON))"; \
+	else \
+		prep_model="$(V8_MODEL)"; \
+		# Keep explicit model directory stable; do not remap to *.gguf stem cache dir. \
+		echo "Preparing runtime via ck_run_v8.py (model=$$prep_model, force_compile=$(V8_FORCE_COMPILE))"; \
+		CK_PROFILE=1 \
+		CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+		CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+		$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+			"$$prep_model" \
+			--generate-only \
+			--profile \
+			$(V8_FORCE_COMPILE_ARG) \
+			--context-len 1024 --prompt "Hello" --max-tokens 1 \
+			$(V8_RUN_ARGS); \
+	fi
 
-profile-v8-decode:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-decode $(V8_PROFILE_V7_ARGS)
-
-profile-v8-prefill:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-prefill $(V8_PROFILE_V7_ARGS)
+profile-v8-decode profile-v8-prefill:
+	@set -e; mode="$(@:profile-v8-%=%)"; \
+	if [ "$$mode" = decode ]; then \
+		prompt="The quick brown fox"; tokens=32; \
+	else \
+		prompt="Explain the theory of relativity in simple terms"; tokens=1; \
+	fi; \
+	if [ "$(V8_PERF_RUNTIME)" = cli ]; then \
+		$(prepare_profile_cli_v8); \
+		log="$$runtime_dir/profile_$${mode}_run.log"; \
+		capture=$$(mktemp -d "$$runtime_dir/.profile-XXXXXX"); \
+		trap 'rm -rf "$$capture"' EXIT; \
+		CK_PROFILE=1 CK_PROFILE_CSV="$$capture/run.csv" CK_PROFILE_JSON="$$capture/run.json" \
+			./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+			--prompt "$$prompt" --max-tokens "$$tokens" --timing --quiet-output \
+			$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > "$$log" 2>&1 || { tail -80 "$$log"; exit 1; }; \
+		if [ ! -s "$$capture/run.csv" ] || [ ! -s "$$capture/run.json" ]; then \
+			echo "Missing profile capture. Rebuild with V8_FORCE_COMPILE=1. See $$log"; exit 1; \
+		fi; \
+		$(PYTHON) $(PROFILE_V8_SUMMARY_SCRIPT) --work-dir "$$runtime_dir" --csv "$$capture/run.csv" --out "$$capture/summary.json"; \
+		mv "$$capture/run.csv" "$$runtime_dir/profile_$$mode.csv"; \
+		mv "$$capture/run.json" "$$runtime_dir/profile_$$mode.json"; \
+		mv "$$capture/summary.json" "$$runtime_dir/profile_summary.json"; \
+	else \
+		CK_PROFILE=1 CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run "$(V8_MODEL)" --profile $(V8_FORCE_COMPILE_ARG) \
+			--prompt "$$prompt" --max-tokens "$$tokens" $(V8_RUN_ARGS); \
+	fi
 
 profile-v8-flamegraph:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-flamegraph $(V8_PROFILE_V7_ARGS) V7_FLAMEGRAPH_MODE="$(V8_FLAMEGRAPH_MODE)"
+	@if ! command -v perf >/dev/null 2>&1; then \
+		echo "SKIP: perf not installed"; \
+	elif [ ! -x ./FlameGraph/stackcollapse-perf.pl ] || [ ! -x ./FlameGraph/flamegraph.pl ]; then \
+		echo "SKIP: FlameGraph tools missing (expected ./FlameGraph/stackcollapse-perf.pl and ./FlameGraph/flamegraph.pl)"; \
+	else \
+		mkdir -p build; \
+		fg_mode="$(V8_FLAMEGRAPH_MODE)"; \
+		if [ "$$fg_mode" != "prefill" ]; then fg_mode="decode"; fi; \
+		if [ "$$fg_mode" = "prefill" ]; then \
+			fg_prompt="Explain the theory of relativity in simple terms"; \
+			fg_max_tokens=1; \
+			fg_title="CK v8 Prefill"; \
+			fg_perf_data="build/ck_v8_perf_prefill.data"; \
+			fg_perf_folded="build/ck_v8_perf_prefill.folded"; \
+			fg_svg="build/flamegraph_v8_prefill.svg"; \
+		else \
+			fg_prompt="The quick brown fox"; \
+			fg_max_tokens=32; \
+			fg_title="CK v8 Decode"; \
+			fg_perf_data="$(PROFILE_V8_PERF_DATA)"; \
+			fg_perf_folded="$(PROFILE_V8_PERF_FOLDED)"; \
+			fg_svg="$(PROFILE_V8_FLAMEGRAPH_SVG)"; \
+		fi; \
+		echo "profile-v8-flamegraph mode=$$fg_mode output=$$fg_svg"; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			perf record --all-user -F 999 --call-graph $(PROFILE_V8_CALLGRAPH) -o "$$fg_perf_data" -- \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "$$fg_prompt" --max-tokens "$$fg_max_tokens" --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+			perf record --all-user -F 999 --call-graph $(PROFILE_V8_CALLGRAPH) -o "$$fg_perf_data" -- \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				$(V8_FORCE_COMPILE_ARG) \
+				--prompt "$$fg_prompt" --max-tokens "$$fg_max_tokens" \
+				$(V8_RUN_ARGS); \
+		fi; \
+		perf script -i "$$fg_perf_data" | \
+			./FlameGraph/stackcollapse-perf.pl | \
+			tee "$$fg_perf_folded" | \
+			./FlameGraph/flamegraph.pl --title="$$fg_title" > "$$fg_svg"; \
+		$(PYTHON) $(PERF_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--perf-data "$$fg_perf_data" \
+			--folded "$$fg_perf_folded" \
+			--flamegraph-svg "$$fg_svg" \
+			--mode "$$fg_mode"; \
+	fi
 
 profile-v8-flamegraph-decode:
 	@$(MAKE) --no-print-directory profile-v8-flamegraph V8_FLAMEGRAPH_MODE=decode
@@ -9149,19 +9417,185 @@ profile-v8-flamegraph-decode:
 profile-v8-flamegraph-prefill:
 	@$(MAKE) --no-print-directory profile-v8-flamegraph V8_FLAMEGRAPH_MODE=prefill
 
+.PHONY: profile-v8-flamegraph profile-v8-flamegraph-decode profile-v8-flamegraph-prefill
+
 profile-v8-perf-stat:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-perf-stat $(V8_PROFILE_V7_ARGS)
+	@if ! command -v perf >/dev/null 2>&1; then \
+		echo "SKIP: perf not installed"; \
+	else \
+		mkdir -p build; \
+		perf_events="cycles,instructions,cache-references,cache-misses,LLC-loads,LLC-load-misses,LLC-stores,LLC-store-misses,branches,branch-misses,stalled-cycles-frontend,stalled-cycles-backend,dTLB-loads,dTLB-load-misses,dTLB-stores,dTLB-store-misses,iTLB-load-misses,minor-faults,major-faults"; \
+		if perf list 2>/dev/null | grep -q "dtlb_load_misses.walk_completed"; then \
+			perf_events="$$perf_events,cpu_core/dtlb_load_misses.walk_completed/,cpu_core/dtlb_store_misses.walk_completed/,cpu_core/itlb_misses.walk_completed/,cpu_core/dtlb_load_misses.stlb_hit/,cpu_core/itlb_misses.stlb_hit/"; \
+		fi; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			perf stat --all-user -e "$$perf_events" \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null \
+				2> $(PROFILE_V8_PERF_STAT_TXT) || exit $$?; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			perf stat --all-user -e "$$perf_events" \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				--context-len 1024 --prompt "The quick brown fox" --max-tokens 32 \
+				$(V8_RUN_ARGS) \
+				2> $(PROFILE_V8_PERF_STAT_TXT) || exit $$?; \
+		fi; \
+		cat $(PROFILE_V8_PERF_STAT_TXT); \
+		$(PYTHON) $(PERF_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--perf-stat $(PROFILE_V8_PERF_STAT_TXT); \
+	fi
 
 profile-v8-cachegrind:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-cachegrind $(V8_PROFILE_V7_ARGS)
-	@if [ -f build/cachegrind_v7.out ]; then cp build/cachegrind_v7.out "$(PROFILE_V8_CACHEGRIND_OUT)"; fi
-	@if [ -f build/cachegrind_v7_annotated.txt ]; then cp build/cachegrind_v7_annotated.txt "$(PROFILE_V8_CACHEGRIND_ANNOTATE)"; fi
+	$(PROFILE_V8_CACHEGRIND_RUNNER) \
+		"$(PROFILE_V8_CACHEGRIND_OUT)" "$(PROFILE_V8_CACHEGRIND_ANNOTATE)" -- \
+		$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+		"$(V8_MODEL)" \
+		--context-len 1024 --prompt "Hello" --max-tokens 4 $(V8_RUN_ARGS)
+
 
 profile-v8-vtune:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-vtune $(V8_PROFILE_V7_ARGS)
+	@if [ "$(V8_WITH_VTUNE)" != "1" ]; then \
+		echo "SKIP: VTune probe disabled (V8_WITH_VTUNE=$(V8_WITH_VTUNE))"; \
+	elif ! command -v vtune >/dev/null 2>&1; then \
+		echo "SKIP: vtune not installed"; \
+	elif [ -r /proc/sys/kernel/yama/ptrace_scope ] && [ "$$(cat /proc/sys/kernel/yama/ptrace_scope)" -gt 0 ]; then \
+		echo "SKIP: vtune blocked by kernel.yama.ptrace_scope=$$(cat /proc/sys/kernel/yama/ptrace_scope)"; \
+		echo "      run: sudo sysctl -w kernel.yama.ptrace_scope=0"; \
+	else \
+		mkdir -p build; \
+		vtune_hot_result="build/ck_v8_vtune_hotspots_$$(date +%Y%m%d_%H%M%S)"; \
+		vtune_mem_result=""; \
+		vtune_uarch_result=""; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			vtune -collect hotspots -result-dir "$$vtune_hot_result" -quiet -- \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null || { \
+					echo "SKIP: vtune collect failed for CLI runtime"; \
+					exit 0; \
+				}; \
+			if [ "$(V8_VTUNE_DEEP)" = "1" ]; then \
+				vtune_mem_result="build/ck_v8_vtune_memory_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect memory-access -result-dir "$$vtune_mem_result" -quiet -- \
+					./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+					--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null || { \
+						echo "WARN: vtune memory-access collect failed"; \
+						vtune_mem_result=""; \
+					}; \
+				vtune_uarch_result="build/ck_v8_vtune_uarch_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect uarch-exploration -result-dir "$$vtune_uarch_result" -quiet -- \
+					./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+					--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) > /dev/null || { \
+						echo "WARN: vtune uarch-exploration collect failed"; \
+						vtune_uarch_result=""; \
+					}; \
+			fi; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+			vtune -collect hotspots -result-dir "$$vtune_hot_result" -quiet -- \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				$(V8_FORCE_COMPILE_ARG) \
+				--prompt "The quick brown fox" --max-tokens 32 \
+				$(V8_RUN_ARGS) || { \
+					echo "SKIP: vtune collect failed for python runtime"; \
+					exit 0; \
+				}; \
+			if [ "$(V8_VTUNE_DEEP)" = "1" ]; then \
+				vtune_mem_result="build/ck_v8_vtune_memory_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect memory-access -result-dir "$$vtune_mem_result" -quiet -- \
+					$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+					"$(V8_MODEL)" \
+					$(V8_FORCE_COMPILE_ARG) \
+					--prompt "The quick brown fox" --max-tokens 32 \
+					$(V8_RUN_ARGS) || { \
+						echo "WARN: vtune memory-access collect failed"; \
+						vtune_mem_result=""; \
+					}; \
+				vtune_uarch_result="build/ck_v8_vtune_uarch_$$(date +%Y%m%d_%H%M%S)"; \
+				vtune -collect uarch-exploration -result-dir "$$vtune_uarch_result" -quiet -- \
+					$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+					"$(V8_MODEL)" \
+					$(V8_FORCE_COMPILE_ARG) \
+					--prompt "The quick brown fox" --max-tokens 32 \
+					$(V8_RUN_ARGS) || { \
+						echo "WARN: vtune uarch-exploration collect failed"; \
+						vtune_uarch_result=""; \
+					}; \
+			fi; \
+		fi; \
+		vtune -report hotspots -result-dir "$$vtune_hot_result" -format text -report-output $(PROFILE_V8_VTUNE_TEXT) >/dev/null 2>&1 || true; \
+		vtune -report hotspots -result-dir "$$vtune_hot_result" -format csv -report-output $(PROFILE_V8_VTUNE_CSV) >/dev/null 2>&1 || true; \
+		extra_args=""; \
+		if [ -n "$$vtune_mem_result" ]; then \
+			vtune -report summary -result-dir "$$vtune_mem_result" -format text -report-output $(PROFILE_V8_VTUNE_MEMORY_TEXT) >/dev/null 2>&1 || true; \
+			vtune -report summary -result-dir "$$vtune_mem_result" -format csv -report-output $(PROFILE_V8_VTUNE_MEMORY_CSV) >/dev/null 2>&1 || true; \
+			extra_args="$$extra_args --analysis-name memory-access --analysis-result-dir $$vtune_mem_result --analysis-report-text $(PROFILE_V8_VTUNE_MEMORY_TEXT) --analysis-report-csv $(PROFILE_V8_VTUNE_MEMORY_CSV)"; \
+		fi; \
+		if [ -n "$$vtune_uarch_result" ]; then \
+			vtune -report summary -result-dir "$$vtune_uarch_result" -format text -report-output $(PROFILE_V8_VTUNE_UARCH_TEXT) >/dev/null 2>&1 || true; \
+			vtune -report summary -result-dir "$$vtune_uarch_result" -format csv -report-output $(PROFILE_V8_VTUNE_UARCH_CSV) >/dev/null 2>&1 || true; \
+			extra_args="$$extra_args --analysis-name uarch-exploration --analysis-result-dir $$vtune_uarch_result --analysis-report-text $(PROFILE_V8_VTUNE_UARCH_TEXT) --analysis-report-csv $(PROFILE_V8_VTUNE_UARCH_CSV)"; \
+		fi; \
+		$(PYTHON) $(VTUNE_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--result-dir "$$vtune_hot_result" \
+			--report-text $(PROFILE_V8_VTUNE_TEXT) \
+			--report-csv $(PROFILE_V8_VTUNE_CSV) \
+			$$extra_args; \
+	fi
 
 profile-v8-advisor:
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(MAKE) --no-print-directory profile-v7-advisor $(V8_PROFILE_V7_ARGS)
+	@if [ "$(V8_WITH_ADVISOR)" != "1" ]; then \
+		echo "SKIP: Advisor probe disabled (V8_WITH_ADVISOR=$(V8_WITH_ADVISOR))"; \
+	elif ! command -v advisor >/dev/null 2>&1; then \
+		echo "SKIP: advisor not installed"; \
+	else \
+		mkdir -p build; \
+		advisor_result="build/ck_v8_advisor_$$(date +%Y%m%d_%H%M%S)"; \
+		if [ "$(V8_PERF_RUNTIME)" = "cli" ]; then \
+			$(prepare_profile_cli_v8); \
+			advisor --collect=roofline --project-dir "$$advisor_result" -- \
+				./build/ck-cli-v8 "$$runtime_dir/libmodel.so" "$$runtime_dir/weights.bump" \
+				--prompt "The quick brown fox" --max-tokens 32 --timing --quiet-output \
+				$(V8_CLI_TEMPLATE_ARGS) $(V8_CLI_ARGS) || { \
+					echo "SKIP: advisor collect failed for CLI runtime"; \
+					exit 0; \
+				}; \
+		else \
+			CK_V8_COMPILER="$(PROFILE_V8_COMPILER)" \
+			CK_V8_EXTRA_CFLAGS="$(PROFILE_V8_DEBUG_CFLAGS)" \
+			advisor --collect=roofline --project-dir "$$advisor_result" -- \
+			$(PYTHON) $(PROFILE_V8_SCRIPT) run \
+				"$(V8_MODEL)" \
+				$(V8_FORCE_COMPILE_ARG) \
+				--prompt "The quick brown fox" --max-tokens 32 \
+				$(V8_RUN_ARGS) || { \
+					echo "SKIP: advisor collect failed for python runtime"; \
+					exit 0; \
+				}; \
+		fi; \
+		advisor --report=roofline --project-dir "$$advisor_result" --format=text --report-output $(PROFILE_V8_ADVISOR_TEXT) >/dev/null 2>&1 || true; \
+		advisor --report=roofline --project-dir "$$advisor_result" --format=csv --report-output $(PROFILE_V8_ADVISOR_CSV) >/dev/null 2>&1 || true; \
+		advisor --report=roofline --project-dir "$$advisor_result" --format=html --report-output $(PROFILE_V8_ADVISOR_HTML) >/dev/null 2>&1 || true; \
+		advisor_args=""; \
+		if [ -f "$(PROFILE_V8_ADVISOR_TEXT)" ]; then advisor_args="$$advisor_args --report-text $(PROFILE_V8_ADVISOR_TEXT)"; fi; \
+		if [ -f "$(PROFILE_V8_ADVISOR_CSV)" ]; then advisor_args="$$advisor_args --report-csv $(PROFILE_V8_ADVISOR_CSV)"; fi; \
+		if [ -f "$(PROFILE_V8_ADVISOR_HTML)" ]; then advisor_args="$$advisor_args --report-html $(PROFILE_V8_ADVISOR_HTML)"; fi; \
+		$(PYTHON) $(ADVISOR_ARTIFACTS_V8_SCRIPT) \
+			--model-input "$(V8_MODEL)" \
+			--project-dir "$$advisor_result" \
+			$$advisor_args; \
+	fi
 
 profile-v8-likwid:
 	@if ! command -v likwid-perfctr >/dev/null 2>&1; then \
@@ -9170,7 +9604,7 @@ profile-v8-likwid:
 		echo "SKIP: profile-v8-likwid currently requires V8_PERF_RUNTIME=cli"; \
 	else \
 		$(MAKE) --no-print-directory profile-v8-prepare-runtime; \
-		$(MAKE) --no-print-directory ck-cli-v8 CFLAGS="$(CFLAGS) $(PROFILE_V7_DEBUG_CFLAGS)"; \
+		$(MAKE) --no-print-directory ck-cli-v8 CFLAGS="$(CFLAGS) $(PROFILE_V8_DEBUG_CFLAGS)"; \
 		model_dir="$$( CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) $(RESOLVE_MODEL_DIR_V8_SCRIPT) --model-input "$(V8_MODEL)" )"; \
 		runtime_dir="$$model_dir"; \
 		for candidate in "$$model_dir/.ck_build" "$$model_dir/.ck_build_v8"; do \

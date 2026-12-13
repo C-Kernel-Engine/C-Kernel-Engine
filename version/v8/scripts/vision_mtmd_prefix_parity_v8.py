@@ -124,7 +124,7 @@ def main() -> int:
     llama_root = args.llama_root.resolve(strict=True)
     build = args.llama_build.resolve(strict=True)
     revision = _run(["git", "-C", str(llama_root), "rev-parse", "HEAD"]).strip()
-    pinned = _run(["git", "-C", str(ROOT), "ls-tree", "HEAD", "llama.cpp"]).split()
+    pinned = _run(["git", "-C", str(ROOT), "ls-tree", "HEAD", "third_party/oracles/llama.cpp"]).split()
     if len(pinned) != 4 or pinned[2] != revision:
         raise ValueError("llama.cpp oracle revision does not match CKE gitlink")
     probe = args.output_dir / "llama_mtmd_prefix_probe_v8"
