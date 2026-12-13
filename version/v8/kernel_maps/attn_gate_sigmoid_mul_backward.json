@@ -40,7 +40,7 @@
   "modes": {"inference": false, "training": true, "backward": true},
   "impl": {
     "function": "attn_gate_sigmoid_mul_backward",
-    "c_declaration": "void attn_gate_sigmoid_mul_backward(const float *d_out, const float *x, const float *gate, float *d_x, float *d_gate, int rows, int dim);",
+    "c_declaration": "void attn_gate_sigmoid_mul_backward(const float *d_out, const float *x, const float *gate, float *d_x, float *d_gate, int rows, int num_heads, int state_dim);",
     "sources": ["src/kernels/hybrid_attention_kernels.c"],
     "variants": [
       {"name": "ref", "requires": [], "compile_flags": []}
