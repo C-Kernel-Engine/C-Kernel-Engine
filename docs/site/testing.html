@@ -1877,6 +1877,64 @@ make v6.6-gate
     v6.6 reports still write under <code>version/v6.6/tools/</code> when run manually.
   </p>
 
+  <h2 id="workflow-gate">Practical work samples for instruction models</h2>
+  <p>
+    Use <code>make v8-regression-fast</code> for runtime smoke checks. A correct short
+    answer does not establish numerical parity or certify useful work. Compare
+    tensors with the numerical oracles separately. For a stronger instruction
+    model, start its tool-enabled serving bundle on loopback, then run the direct
+    HTTP observations with the model ID and both expected hashes from the trusted build.
+    Allow 1,450 output tokens per request and enough context for the template,
+    prompts and completions. Use a fresh report path for every attempt.
+  </p>
+  <p>
+    For example, resolve a fresh Gemma 4 run with its circuit's
+    <code>tools</code> variant. This supplies both the parser and the tool response
+    stop markers. A manual parser flag alone can leave extra generated text
+    after a valid call. Run the server in one terminal and the gate in another.
+  </p>
+  <pre class="code-block">python version/v8/scripts/resolve_serving_bundle_v8.py --run "$RUN" --circuit version/v8/circuits/gemma4.json --variant tools
+python version/v8/scripts/ck_serve_v8.py "$GGUF" --run "$RUN" --no-build --host 127.0.0.1 --port 8000 --model-name "$MODEL" --request-output-cap 1536</pre>
+  <pre class="code-block">SERVING_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["identity"])' "$RUN/serving.json")
+SESSION_SHA=$(sha256sum build/libck_session_v8.so | cut -d' ' -f1)
+make test-workflow-graders
+make v8-workflow-observe WORKFLOW_ARGS="--port 8000 --model $MODEL --serving-sha $SERVING_SHA --session-sha $SESSION_SHA --output build/workflows.json"</pre>
+  <p>
+    The offline target checks the graders in CI. The live client collects direct
+    HTTP observations, with a synthetic tool round trip and no external agent.
+    <code>RECORDED</code> means the exchanges completed with a stable bundle identity.
+    It says nothing about numerical parity or model readiness. <code>REVIEW</code>
+    flags an artifact for inspection. A token limit yields <code>BUDGET_LIMITED</code>.
+    Inspect incomplete exchanges for serving, configuration or transport issues.
+    Use <code>--diagnostic</code> instead of hashes for unbound runs, which exit nonzero.
+    Check the publisher processor and SDK separately. Compare model behavior
+    only after matching the numerical oracle, dtype, template and decoding settings.
+  </p>
+  <ul>
+    <li>Summarize a prefill handoff in 45 words while retaining the measurement,
+      decision, owner and next step. The grader checks facts and common contradictions.</li>
+    <li>Call the read-only benchmark tool with the requested dtype and length,
+      then use its fresh synthetic run ID and timings to compute the ratio.</li>
+    <li>Write a Q4_0 unpack function. Check all 256 packed bytes at four scales
+      against the layout in <code>src/kernels/dequant_kernels.c</code>.</li>
+    <li>Write executable-style Python assertions that detect swapped lanes,
+      the wrong zero point and an ignored scale. The runner interprets a limited
+      arithmetic syntax and literal tests without executing model code.</li>
+    <li>Document the Inkling 2 Mini controller from
+      <code>version/v8/scripts/build_inkling2_cross_pass_v8.py</code> and derive
+      the four direct gradients of the mix in <code>src/kernels/message_control_rows_checked.c</code>.
+      This checks an explanation of the math. It does not certify training support.</li>
+    <li>Produce a standalone SVG of a controller path. Check the structure,
+      readable contrast, card alignment, labels and directed connections.</li>
+  </ul>
+  <p>
+    Review each task's <code>note</code>, <code>error</code> and <code>trace</code> for requests,
+    responses, finish reasons and available CKE timings.
+    Review prose quality and visual design separately. Treat model output as
+    untrusted data. Compare the same prompts, budgets, template and decoding
+    settings on a reference runtime before attributing a failure to CKE.
+  </p>
+
   <table class="table table-striped">
     <thead><tr><th>Lane</th><th>Primary command</th><th>Purpose</th><th>Status</th></tr></thead>
     <tbody>

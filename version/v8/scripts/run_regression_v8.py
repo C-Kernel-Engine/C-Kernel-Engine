@@ -790,6 +790,8 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
     lines = [
         "# v8 Regression Report",
         "",
+        "Runtime smoke and contract checks only. Workflow capability and numerical parity are untested.",
+        "",
         f"- mode: `{summary.get('mode')}`",
         f"- generated_at: `{summary.get('generated_at')}`",
         f"- overall: `{summary.get('status')}`",
@@ -1004,6 +1006,9 @@ def main() -> int:
 
     status = aggregate_family_status(family_results)
     summary = {
+        "scope": "runtime_smoke_and_contracts",
+        "workflow_capability": "NOT_TESTED",
+        "numerical_parity": "NOT_TESTED",
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "mode": args.mode,
         "status": status,
@@ -1016,7 +1021,7 @@ def main() -> int:
     (report_dir / "summary.md").write_text(render_markdown_report(summary), encoding="utf-8")
 
     print("=" * 72)
-    print("C-Kernel-Engine v8 Regression")
+    print("C-Kernel-Engine v8 Regression (runtime smoke only, workflows and parity untested)")
     print("=" * 72)
     print(f"mode      : {args.mode}")
     print(f"run_root  : {run_root}")
