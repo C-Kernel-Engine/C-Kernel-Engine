@@ -46,12 +46,12 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_gemv_q5_1.py"],
-    "bench": ["scripts/bench_gemv_q5_1.py"],
+    "unit": ["unittest/test_q5_1_q8_1_neon_parity.py", "tests/test_v8_two_row_batch_decode.py"],
+    "bench": ["unittest/test_provider_matrix.py"],
     "parity": [
       {
         "kind": "numpy",
-        "command": "python unittest/test_gemv_q5_1.py --compare-numpy",
+        "command": "python unittest/test_provider_matrix.py --provider gemv_q5_1",
         "tolerance": "1e-3",
         "notes": "Compare dequantized output against numpy fp32 matmul"
       }

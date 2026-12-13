@@ -19,13 +19,13 @@ from .lora import attach_lora, attach_lora_adapters
 from .lora_weights import prepare_lora_weights, resolve_lora_parameters
 
 ROOT = Path(__file__).resolve().parents[3]
-for folder in (ROOT / 'version/v7/scripts', ROOT / 'version/v8/scripts'):
+for folder in (ROOT / 'version/v8/scripts',):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
-import build_ir_train_v7 as author
-import lower_ir2_backward_v7 as backward
-import generate_train_layout_v7 as planner
-import codegen_train_runtime_v7 as codegen
+import build_ir_train_v8 as author
+from version.v8.scripts import lower_ir2_backward_v8 as backward
+from version.v8.scripts import generate_train_layout_v8 as planner
+from version.v8.scripts import codegen_train_runtime_v8 as codegen
 import run_training_workflow_v8 as workflow
 from version.v8.scripts.lower_circuit_training_v8 import training_registry
 
@@ -85,10 +85,10 @@ def _base_ir(base, tokens):
     config['train_tokens'] = tokens
     manifest = dict(manifest, config=config)
     template, _ = author._choose_template_with_source(manifest, explicit_template=None)
-    require(template == read(ROOT / 'version/v7/templates/qwen3.json'),
+    require(template == read(ROOT / 'version/v8/templates/qwen3.json'),
             'custom base templates require separate certification')
     registry = training_registry()
-    bindings = read(ROOT / 'version/v7/kernel_maps/kernel_bindings.json')
+    bindings = read(ROOT / 'version/v8/training/kernel_bindings.json')
     rules = read(ROOT / 'version/v8/scripts/grad_rules_v8.json')
     ir = author.build_ir1_train(manifest, registry, bindings, rules, max_layers=2,
                                strict=True, bridge_lowering='explicit')
@@ -160,7 +160,7 @@ def prepare_lora(base, *, adapters, tokens, max_parameters=1000000):
     values, evidence = prepare_lora_weights(ir, values, seeds={a.name: a.seed for a in adapters})
     identity = dict(schema='cke.v8.lora_plan.v1', base_manifest_sha256=workflow._sha256(base / 'weights_manifest.json'),
                     base_weights_sha256=hashlib.sha256(blob).hexdigest(),
-                    template_sha256=workflow._sha256(ROOT / 'version/v7/templates/qwen3.json'),
+                    template_sha256=workflow._sha256(ROOT / 'version/v8/templates/qwen3.json'),
                     tokens=tokens, adapters=specs, parameters=schema,
                     initialization=evidence, ir_sha256=digest(ir), registry_sha256=digest(registry),
                     bindings_sha256=digest(bindings), gradient_rules_sha256=digest(rules))
@@ -188,7 +188,7 @@ class LoRAPlan:
         values, evidence = prepare_lora_weights(self._ir, self._values, mode='resume')
         require(evidence['weights_sha256'] == self._identity['initialization']['weights_sha256'],
                 'prepared weights changed')
-        bindings = read(ROOT / 'version/v7/kernel_maps/kernel_bindings.json')
+        bindings = read(ROOT / 'version/v8/training/kernel_bindings.json')
         rules = read(ROOT / 'version/v8/scripts/grad_rules_v8.json')
         require(digest(self._registry) == self._identity['registry_sha256']
                 and digest(bindings) == self._identity['bindings_sha256']
@@ -205,7 +205,7 @@ class LoRAPlan:
         folder = Path(directory).resolve()
         folder.mkdir(parents=True, exist_ok=False)
         (folder / 'train.c').write_text(source)
-        builder = workflow._load_module('cke_lora_shared_builder', ROOT / 'version/v7/scripts/ck_run_v7.py')
+        builder = workflow._load_module('cke_lora_shared_builder', ROOT / 'version/v8/scripts/train_runtime_v8.py')
         engine = ROOT / 'build/libckernel_engine.so'
         require(engine.is_file(), 'build/libckernel_engine.so must be built first')
         builder._compile_train_runtime_with_identity(folder / 'train.c', folder / 'train.so',

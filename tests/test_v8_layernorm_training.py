@@ -4,6 +4,7 @@ Uses existing native arithmetic, automatic backward lowering and native AdamW.
 This is a complete normalization/projection training test, not full Clef training.
 """
 from copy import deepcopy
+from tests.v8_training_test_helpers import order_fixture_providers
 import json
 from pathlib import Path
 import sys
@@ -14,10 +15,8 @@ sys.path.insert(0, str(ROOT))
 from tests import test_v8_selective_training as base
 from tests.v8_training_test_helpers import certify_training
 
-MAPS = [json.loads((ROOT / 'version/v8/kernel_maps' / (name + '.json')).read_text())
-        for name in ('layernorm_train_forward_f32', 'layernorm_train_backward_f32')]
 REGISTRY = deepcopy(base.REGISTRY)
-REGISTRY['kernels'].extend(MAPS)
+order_fixture_providers(REGISTRY, ('layernorm_train_forward_f32', 'layernorm_train_backward_f32'))
 RULES = json.loads((ROOT / 'version/v8/scripts/grad_rules_v8.json').read_text())
 
 

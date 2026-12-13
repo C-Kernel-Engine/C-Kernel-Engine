@@ -46,12 +46,12 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_attention_project.py"],
-    "bench": ["scripts/bench_attention_project.py"],
+    "unit": ["unittest/test_provider_matrix.py"],
+    "bench": ["unittest/test_provider_matrix.py"],
     "parity": [
       {
         "kind": "numpy",
-        "command": "python unittest/test_attention_project.py --compare-numpy",
+        "command": "python unittest/test_provider_matrix.py --provider ck_attention_project_head_major_quant",
         "tolerance": "1e-4",
         "notes": "Compare against reference projection"
       }

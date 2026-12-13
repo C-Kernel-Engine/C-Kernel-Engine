@@ -58,7 +58,7 @@ def _oracle_identity(root: Path) -> dict[str, Any]:
         capture_output=True, text=True, check=True,
     ).stdout.strip()
     pin = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-tree", "HEAD", "llama.cpp"],
+        ["git", "-C", str(ROOT), "ls-tree", "HEAD", "third_party/oracles/llama.cpp"],
         capture_output=True, text=True, check=True,
     ).stdout.split()
     if len(pin) != 4 or pin[2] != source:

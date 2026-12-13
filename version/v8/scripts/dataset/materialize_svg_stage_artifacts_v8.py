@@ -248,7 +248,7 @@ def _write_rows(path: Path, rows: list[str]) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Materialize spec03 SVG pretrain/tokenizer/holdout artifacts from classification manifest")
-    ap.add_argument("--workspace", required=True, help="Dataset workspace root, e.g. version/v7/data/spec03")
+    ap.add_argument("--workspace", required=True, help="Dataset workspace root, e.g. version/v8/data/spec03")
     ap.add_argument("--force", action="store_true", help="Overwrite existing materialized outputs")
     args = ap.parse_args()
 

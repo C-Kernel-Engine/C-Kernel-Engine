@@ -278,86 +278,86 @@ def _build_pipeline_map(workspace: Path, raw_inventory: dict, normalized: dict,
         {
             "tab": "Vocabulary",
             "artifact": "normalized_assets_manifest.json",
-            "script": "normalize_svg_assets_v7.py",
+            "script": "normalize_svg_assets_v8.py",
             "status": "synthesized" if is_synth else ("present" if normalized.get("normalized_entries") else "missing"),
             "detail": (f"Synthesized from render catalog ({normalized.get('normalized_entries', 0)} entries)"
                        if is_synth
                        else f"{normalized.get('normalized_entries', 0)} entries" if normalized.get("normalized_entries")
                        else "Trained without SVG normalization step"),
-            "command": f"python3 version/v7/scripts/dataset/normalize_svg_assets_v7.py --workspace {ws_str}",
+            "command": f"python3 version/v8/scripts/dataset/normalize_svg_assets_v8.py --workspace {ws_str}",
         },
         {
             "tab": "Classification",
             "artifact": "asset_classification_manifest.json",
-            "script": "classify_svg_assets_v7.py",
+            "script": "classify_svg_assets_v8.py",
             "status": "synthesized" if (is_synth and classified.get("entries")) else ("present" if classified.get("entries") else "missing"),
             "detail": (f"Synthesized from render catalog ({len(classified.get('entries', []))} entries)"
                        if is_synth
                        else f"{len(classified.get('entries', []))} entries" if classified.get("entries")
                        else "Trained without asset classification step"),
-            "command": f"python3 version/v7/scripts/dataset/classify_svg_assets_v7.py --workspace {ws_str}",
+            "command": f"python3 version/v8/scripts/dataset/classify_svg_assets_v8.py --workspace {ws_str}",
         },
         {
             "tab": "Gallery",
             "artifact": "asset_classification_manifest.json + SVG files",
-            "script": "classify_svg_assets_v7.py",
+            "script": "classify_svg_assets_v8.py",
             "status": "present" if classified.get("entries") and not is_synth else ("na" if is_synth else "missing"),
             "detail": ("N/A — structured-atoms workspace uses DSL text, not rendered SVG files"
                        if is_synth
                        else f"{len(classified.get('entries', []))} assets" if classified.get("entries")
                        else "No classified SVG assets found"),
-            "command": f"python3 version/v7/scripts/dataset/classify_svg_assets_v7.py --workspace {ws_str}",
+            "command": f"python3 version/v8/scripts/dataset/classify_svg_assets_v8.py --workspace {ws_str}",
         },
         {
             "tab": "Training",
             "artifact": "training_loss_curve.json",
-            "script": "train_e2e_v7.py (generated during training)",
+            "script": "run_training_workflow_v8.py (generated during training)",
             "status": "present" if (training_data and training_data.get("available")) else "missing",
             "detail": (f"{training_data.get('summary', {}).get('total_steps', 0)} steps recorded"
                        if training_data and training_data.get("available")
                        else "No training curve recorded — re-run training with loss logging enabled"),
-            "command": f"python3 version/v7/scripts/train_e2e_v7.py --run-dir {run_str}",
+            "command": f"python3 version/v8/scripts/run_training_workflow_v8.py --run-dir {run_str}",
         },
         {
             "tab": "Overview",
             "artifact": "run_scope.json + agent.md + training.md",
-            "script": "init_run_scope_v7.py",
+            "script": "prepare_run_viewer_v8.py",
             "status": "present" if has_run_brief else "missing",
             "detail": ("Run-local brief files are present"
                        if has_run_brief
                        else "Missing run-local brief files for future agents/operators"),
-            "command": f"python3 version/v7/scripts/init_run_scope_v7.py --run {run_str}",
+            "command": f"python3 version/v8/tools/prepare_run_viewer_v8.py {run_str}",
         },
         {
             "tab": "Embeddings",
             "artifact": "embeddings.json",
-            "script": "export_embeddings.py",
+            "script": "export_embeddings_v8.py",
             "status": "present" if emb_data else "missing",
             "detail": (f"{emb_data.get('num_tokens', '?')} tokens × {emb_data.get('embed_dim', '?')} dims"
                        if emb_data
                        else "Export token embeddings from trained weights"),
-            "command": f"python3 version/v7/tools/export_embeddings.py {run_str}",
+            "command": f"python3 version/v8/tools/export_embeddings_v8.py {run_str}",
         },
         {
             "tab": "Attention",
             "artifact": "attention.json",
-            "script": "export_attention.py",
+            "script": "export_attention_v8.py",
             "status": "present" if attn_data else "missing",
             "detail": (f"{attn_data.get('num_sequences', '?')} sequences, {attn_data.get('num_layers', '?')} layers"
                        if attn_data
                        else "Export attention matrices from probe sequences"),
-            "command": f"python3 version/v7/tools/export_attention.py {run_str} --probe",
+            "command": f"python3 version/v8/tools/export_attention_v8.py {run_str} --probe",
         },
         {
             "tab": "Quality",
             "artifact": "normalized_assets_manifest.json",
-            "script": "normalize_svg_assets_v7.py",
+            "script": "normalize_svg_assets_v8.py",
             "status": "synthesized" if is_synth else ("present" if normalized.get("normalized_entries") else "missing"),
             "detail": (f"Synthesized from render catalog"
                        if is_synth
                        else f"{normalized.get('normalized_entries', 0)} entries" if normalized.get("normalized_entries")
                        else "Requires normalization corpus"),
-            "command": f"python3 version/v7/scripts/dataset/normalize_svg_assets_v7.py --workspace {ws_str}",
+            "command": f"python3 version/v8/scripts/dataset/normalize_svg_assets_v8.py --workspace {ws_str}",
         },
     ]
     return entries
@@ -1908,7 +1908,7 @@ _HTML_SUFFIX = r"""
 <script>
 /* ════════════════════════════════════════════════════════════════════
    Dataset Viewer — C-Kernel-Engine (Antsand brand)
-   All data pre-embedded by build_svg_dataset_visualizer_v7.py
+   All data pre-embedded by build_svg_dataset_visualizer_v8.py
    ════════════════════════════════════════════════════════════════════
 
    ⚠️  DO NOT DELETE OR REGRESS ANY FEATURES IN THIS VIEWER  ⚠️
@@ -2494,8 +2494,8 @@ function renderVocabulary() {
     const el = document.getElementById('panel-vocabulary');
     if (!Object.keys(tagTotals).length && !Object.keys(placeholders).length) {
         el.innerHTML = emptyTabHtml('🔤', 'No Vocabulary Data', 'Normalized SVG corpus not found. The vocabulary tab shows tag frequency analysis from normalized assets.', [
-            'python3 version/v7/scripts/dataset/normalize_svg_assets_v7.py --workspace ' + ws,
-            'python3 version/v7/tools/prepare_run_viewer.py ' + runDir + ' --force'
+            'python3 version/v8/scripts/dataset/normalize_svg_assets_v8.py --workspace ' + ws,
+            'python3 version/v8/tools/prepare_run_viewer_v8.py ' + runDir + ' --force'
         ]);
         return;
     }
@@ -2537,8 +2537,8 @@ function renderClassification() {
     const total = classEntries.length;
     if (!total) {
         el.innerHTML = emptyTabHtml('🏷️', 'No Classification Data', 'No classified assets found. Run the asset classifier to populate families, roles, and split candidates.', [
-            'python3 version/v7/scripts/dataset/classify_svg_assets_v7.py --workspace ' + ws,
-            'python3 version/v7/tools/prepare_run_viewer.py ' + runDir + ' --force'
+            'python3 version/v8/scripts/dataset/classify_svg_assets_v8.py --workspace ' + ws,
+            'python3 version/v8/tools/prepare_run_viewer_v8.py ' + runDir + ' --force'
         ]);
         return;
     }
@@ -2609,8 +2609,8 @@ function renderBrowse() {
     let rows = filteredEntries();
     if (!classEntries.length) {
         el.innerHTML = emptyTabHtml('📋', 'No Assets to Browse', 'The browse tab shows classified and normalized assets. No classified entries found in this workspace.', [
-            'python3 version/v7/scripts/dataset/classify_svg_assets_v7.py --workspace ' + ws,
-            'python3 version/v7/tools/prepare_run_viewer.py ' + runDir + ' --force'
+            'python3 version/v8/scripts/dataset/classify_svg_assets_v8.py --workspace ' + ws,
+            'python3 version/v8/tools/prepare_run_viewer_v8.py ' + runDir + ' --force'
         ]);
         return;
     }
@@ -2725,7 +2725,7 @@ function renderCandidates() {
     const el = document.getElementById('panel-candidates');
     if (!classEntries.length) {
         el.innerHTML = emptyTabHtml('🎯', 'No Candidates Available', 'Split candidates require classified assets. Run the classifier first.', [
-            'python3 version/v7/scripts/dataset/classify_svg_assets_v7.py --workspace ' + ws
+            'python3 version/v8/scripts/dataset/classify_svg_assets_v8.py --workspace ' + ws
         ]);
         return;
     }
@@ -2761,7 +2761,7 @@ function renderQuality() {
     const el = document.getElementById('panel-quality');
     if (!Object.keys(norm).length || (!norm.normalized_entries && !norm.duplicate_normalized_entries)) {
         el.innerHTML = emptyTabHtml('🔍', 'No Quality Data', 'Quality analysis requires a normalized corpus. No normalization data found.', [
-            'python3 version/v7/scripts/dataset/normalize_svg_assets_v7.py --workspace ' + ws
+            'python3 version/v8/scripts/dataset/normalize_svg_assets_v8.py --workspace ' + ws
         ]);
         return;
     }
@@ -2897,8 +2897,8 @@ function renderGallery() {
             : 'No SVG assets found in this dataset. Run the classifier to populate gallery items.';
         document.getElementById('panel-gallery').innerHTML = emptyTabHtml('🖼️', 'No Gallery Data', galleryMsg,
             isSynthesized ? [] : [
-                'python3 version/v7/scripts/dataset/classify_svg_assets_v7.py --workspace ' + ws,
-                'python3 version/v7/tools/prepare_run_viewer.py ' + runDir + ' --force'
+                'python3 version/v8/scripts/dataset/classify_svg_assets_v8.py --workspace ' + ws,
+                'python3 version/v8/tools/prepare_run_viewer_v8.py ' + runDir + ' --force'
             ]);
         return;
     }
@@ -4543,7 +4543,7 @@ function renderTraining() {
             + '<h3 style="color:var(--orange);">📈 Training Dynamics</h3>'
             + '<p>No training telemetry found for this run.</p>'
             + '<p style="font-size:0.8rem;color:var(--text-muted);">Generate with: '
-            + '<code>python3 version/v7/scripts/ck_run_v7.py --run &lt;DIR&gt;</code></p>'
+            + '<code>python3 version/v8/scripts/ck_run_v8.py run &lt;DIR&gt;</code></p>'
             + '</div>';
         return;
     }
@@ -4749,7 +4749,7 @@ renderAll();
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build a standalone SVG dataset visualizer from a split-aware workspace")
-    ap.add_argument("--workspace", required=True, help="Workspace root, e.g. version/v7/data/spec04 or RUN/dataset")
+    ap.add_argument("--workspace", required=True, help="Workspace root, e.g. version/v8/data/spec04 or RUN/dataset")
     ap.add_argument("--output", required=True, help="Output HTML file")
     args = ap.parse_args()
 

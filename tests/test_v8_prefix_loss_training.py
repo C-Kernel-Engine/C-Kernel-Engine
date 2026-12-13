@@ -16,10 +16,10 @@ from version.v8.scripts.lower_circuit_training_v8 import training_registry
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "version/v7/scripts"))
-import codegen_train_runtime_v7 as codegen
-import generate_train_layout_v7 as planner
-import lower_ir2_backward_v7 as backward
+sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+import codegen_train_runtime_v8 as codegen
+import generate_train_layout_v8 as planner
+import lower_ir2_backward_v8 as backward
 
 
 @pytest.mark.parametrize("released", [False, True], ids=["synthetic", "released_karpo"])
@@ -30,7 +30,7 @@ def test_generated_prefix_loss_updates_overlapping_readout_rows(tmp_path, releas
         pytest.skip("native engine is required for generated training")
     registry = training_registry()
     rules = json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text())
-    bindings = json.loads((ROOT / "version/v7/kernel_maps/kernel_bindings.json").read_text())
+    bindings = json.loads((ROOT / "version/v8/training/kernel_bindings.json").read_text())
     if released:
         location = os.environ.get("CK_KARPO_TRAINING_ASSETS")
         if not location:

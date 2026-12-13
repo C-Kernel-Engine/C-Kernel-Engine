@@ -53,3 +53,30 @@ def test_loaded_maps_required_for_each_passing_consumer(checkout, monkeypatch):
     for evidence, code in (({}, 1), ({node: {"other.json"}}, 1), ({node: {"covered.json"}}, 0)):
         with patch.object(gate, "observed_replays", return_value=evidence):
             assert gate.main() == code
+
+
+@pytest.mark.parametrize("path", [
+    "version/v8/dsl_compiler/circuits.py",
+    "version/v8/dsl_compiler/providers.py",
+    "version/v8/dsl_compiler/ir_lower_2.py",
+    "version/v8/circuits/fixture.json",
+    "version/v8/scripts/codegen_core_v8.py",
+])
+def test_stitching_changes_require_fresh_generated_replays(checkout, monkeypatch, path):
+    source = checkout / path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("changed")
+    monkeypatch.setattr(sys, "argv", ["check", str(source)])
+    with patch.object(gate, "observed_replays", return_value={}) as replay:
+        assert gate.main() == 1
+    replay.assert_called_once_with(["tests/test_fixture.py::test_a"])
+
+
+@pytest.mark.parametrize("providers", [["legacy.json"], ["missing.json"], ["covered.json", "covered.json"]])
+def test_lost_or_invalid_consumer_fails_selection(checkout, monkeypatch, providers):
+    (checkout / gate.INDEX).write_text(json.dumps({"tests/test_fixture.py::test_a": providers}))
+    subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+    monkeypatch.setattr(sys, "argv", ["check", "--changed-since", "HEAD", "--staged", "--list"])
+    with pytest.raises(SystemExit) as failure:
+        gate.main()
+    assert failure.value.code != 0

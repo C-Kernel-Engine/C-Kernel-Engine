@@ -914,7 +914,7 @@
     <div class="regression-section">
       <h2>Visualizer Contract Matrix</h2>
       <p class="regression-meta">
-        v7 remains the promoted training/backprop visualizer lane. v8 is the promoted inference and multimodal
+        v7 checks are available manually through the legacy-v7 profile. v8 provides inference and multimodal
         observability lane: decoder-only reports, v8 run hub discovery, dataset viewer contracts, and encoder
         &rarr; bridge &rarr; decoder graph rendering for vision artifacts.
       </p>
@@ -931,21 +931,21 @@
         </thead>
         <tbody>
           <tr>
-            <td><span class="coverage-lane v7">v7</span></td>
+            <td><span class="coverage-lane v7">Legacy v7</span></td>
             <td>Visualizer health</td>
             <td><code>make v7-visualizer-health</code></td>
             <td class="coverage-detail">Source-level tab, panel, render-function, and pure JS utility contracts for the v7 IR Visualizer and Dataset Viewer.</td>
             <td>IR Visualizer, Dataset Viewer, IR Hub</td>
           </tr>
           <tr>
-            <td><span class="coverage-lane v7">v7</span></td>
+            <td><span class="coverage-lane v7">Legacy v7</span></td>
             <td>Generated E2E</td>
             <td><code>make v7-visualizer-generated-e2e</code></td>
             <td class="coverage-detail">Generates and validates <code>ir_report.html</code>, <code>dataset_viewer.html</code>, and <code>ir_hub.html</code> from a real run directory.</td>
-            <td>Nightly generated-file chain</td>
+            <td>Manual generated-file chain</td>
           </tr>
           <tr>
-            <td><span class="coverage-lane v7">v7</span></td>
+            <td><span class="coverage-lane v7">Legacy v7</span></td>
             <td>Training/backprop</td>
             <td><code>make v7-backprop-plumbing</code><br><code>make v7-backprop-stitch-runtime</code></td>
             <td class="coverage-detail">Validated backprop plumbing, gradient stitch runtime, training parity, and training-family regression artifacts.</td>
@@ -963,7 +963,7 @@
             <td>Generated E2E</td>
             <td><code>make v8-visualizer-generated-e2e</code></td>
             <td class="coverage-detail">Generates and validates v8 <code>ir_report.html</code>, <code>dataset_viewer.html</code>, <code>ir_hub_v8.html</code>, embedded JSON, and cross-artifact structure.</td>
-            <td>Nightly generated-file chain</td>
+            <td>Manual generated-file chain</td>
           </tr>
           <tr>
             <td><span class="coverage-lane v8">v8</span></td>
@@ -976,7 +976,7 @@
             <td><span class="coverage-lane v8">v8</span></td>
             <td>Backprop artifact rendering</td>
             <td>Published run artifacts</td>
-            <td class="coverage-detail">Can load v7-style finite-difference, replay, qk-norm, parity, and stitch artifacts when present. Full v8 training runtime is not promoted yet.</td>
+            <td class="coverage-detail">Can load v7-style finite-difference, replay, qk-norm, parity, and stitch artifacts when present. Generated FP32 training has a separate certification gate.</td>
             <td>Training and Parity tabs in the v8 visualizer</td>
           </tr>
         </tbody>
@@ -1033,9 +1033,9 @@
     </div>
 
     <div class="regression-section">
-      <h2>v7 Kernel Map Contracts</h2>
+      <h2>v8 Kernel Map Contracts</h2>
       <p class="regression-meta" id="kernel-map-meta">
-        `make v7-kernel-map-contracts` status is not available in this report yet.
+        `make v8-kernel-map-contracts` status is not available in this report yet.
       </p>
 
       <div class="summary-cards" style="margin: 0 0 1rem 0;">
@@ -1047,7 +1047,7 @@
           <div class="value" id="kernel-map-passed">0</div>
           <div class="label">Maps Passed</div>
         </div>
-        <div class="summary-card failed">
+        <div class="summary-card">
           <div class="value" id="kernel-map-failed">0</div>
           <div class="label">Maps Failed</div>
         </div>
@@ -1117,7 +1117,7 @@
     </div>
 
     <div class="regression-section">
-      <h2>v7 Training Family Regression</h2>
+      <h2>Historical v7 Training Family Regression</h2>
       <p class="regression-meta" id="backprop-regression-meta">
         `make regression-training-full` status is not available in this report yet.
       </p>
@@ -1356,19 +1356,15 @@
       (<code>unittest/test_attention_sliding_contract.py</code>)</li>
     <li><strong>BF16 Tests</strong>: BFloat16 precision tests (when CPU supports it)</li>
     <li><strong>Quantization Tests</strong>: Q4_K, Q6_K quantized kernel tests</li>
-    <li><strong>v7 Kernel Map Contracts</strong>: sync + validator + contract tests for the active v7 map surface
-      (<code>make v7-kernel-map-contracts</code>)</li>
+    <li><strong>v8 Kernel Map Contracts</strong>: provider selection, ABI and registry validation
+      (<code>make v8-kernel-map-contracts</code>)</li>
     <li><strong>v8 Kernel Allocation Debt</strong>: scans every C source under <code>src/kernels</code> for allocator and free calls,
       classifies production, frontend, oracle, and test debt, rejects new call sites or count increases, and publishes remaining
       mapped providers with scratch ownership status (<code>make test-v8-kernel-allocations</code>)</li>
-    <li><strong>v7 Backprop Kernel Parity</strong>: Optimizer + QK-norm backward ISA matrix + RMSNorm/SwiGLU backward + GEMM backward sweep
-      (<code>make v7-kernel-parity-train</code>)</li>
-    <li><strong>v7 Training Family Regression</strong>: family-level <code>A/B/C/D/E/F</code> training regimen across the full decoder family matrix
-      (<code>make regression-training-full</code> nightly, <code>make regression-training-fast</code> for local fast coverage)</li>
-    <li><strong>v7 IR Visualizer E2E</strong>: Runbook-path regression with explicit run-dir wiring, decode profile checks, and tiny train-runtime ASan artifact validation
-      (<code>make visualizer</code>, <code>make visualizer-full</code>)</li>
-    <li><strong>v7 Visualizer Health Gate</strong>: Contract-driven static analysis (160 checks) + JS unit tests (100 test vectors) for IR visualizer, dataset viewer, and IR hub
-      (<code>make v7-visualizer-health</code>)</li>
+    <li><strong>v8 Backprop Kernel Parity</strong>: Optimizer + QK-norm backward ISA matrix + RMSNorm/SwiGLU backward + GEMM backward sweep
+      (<code>make v8-kernel-parity-train</code>)</li>
+    <li><strong>v8 Training</strong> covers FP32 gradient certification, checkpoint resume, inference export and GQA composition.</li>
+    <li><strong>v8 Visualizer Health</strong> checks the visualizer and JavaScript contracts with <code>make v8-visualizer-health</code>.</li>
     <li><strong>v8 Inference Regression</strong>: Family bring-up gate for Gemma3, Qwen2, Qwen3, Qwen3.5, and Nanbeige with build/smoke/coherence/contract checks
       (<code>make regression-fast</code>, aliasing the promoted <code>make v8-regression-fast</code> lane)</li>
     <li><strong>Architecture Contract Dashboard</strong>: v8 template/circuit, lowered IR dataflow, generated-C preservation, runtime-path equivalence, and model contract coverage summary
@@ -1393,7 +1389,7 @@
     <div>
       <strong>Run locally:</strong> <code>make test</code> (kernel-focused), <code>make vision-encoder-full</code> (artifact-backed encoder parity), <code>make visualizer</code> (fast path), <code>make visualizer-full</code> (includes tiny train-runtime ASan checks), <code>make nightly</code> (full matrix).
       <br>
-      <span style="color: var(--text-muted);">Nightly coverage now includes v7 kernel-map contracts, v7 backprop kernel parity, v8 vision kernel parity, published training family regression, visualizer runbook regression checks, and published <code>regression-fast</code> family summaries.</span>
+      <span style="color: var(--text-muted);">Nightly coverage includes v8 kernel contracts, backprop parity, generated training, visualizer checks and <code>regression-fast</code> family summaries.</span>
     </div>
   </div>
 
@@ -1416,8 +1412,8 @@
   <p>
     Contract-driven test coverage for the IR Visualizer and Dataset Viewer.
     Each component declares its tab/function/DOM contracts in JSON; tests
-    validate against those contracts at every push. v7 owns the promoted
-    training/backprop visualizer lane; v8 owns the inference and multimodal
+    validate against those contracts at every push. v7 is available for historical runs.
+    v8 owns the inference and multimodal
     observability lane with its own IR report, run hub, dataset viewer, and
     dedicated vision artifact coverage.
     See the <a href="v7-visualizer-test-runbook.html">full test runbook</a>.
@@ -1680,10 +1676,12 @@ function renderResults(data) {
   renderV8DSLContracts(data.results || []);
   renderVisionEncoderAccuracy(data.vision_encoder_accuracy || null);
   renderVisionVisualizer(data.vision_visualizer || null);
+  document.getElementById('kernel-map-meta').closest('.regression-section').hidden = !data.kernel_map_contracts;
   renderKernelMapContracts(data.kernel_map_contracts || null);
   renderKernelAllocation(data.kernel_allocation || null);
   renderTrainingCertification(data.training_certification || null);
   renderTrainingWorkflow(data.training_workflow || null);
+  document.getElementById('backprop-regression-meta').closest('.regression-section').hidden = !data.backprop_regression;
   renderBackpropRegression(data.backprop_regression || null);
 
   const statusEl = document.getElementById('overall-status');
@@ -2376,7 +2374,7 @@ function renderKernelMapContracts(data) {
   const tbody = document.getElementById('kernel-map-warning-tbody');
 
   if (!data) {
-    metaEl.textContent = 'make v7-kernel-map-contracts status is not available in this report yet.';
+    metaEl.textContent = 'make v8-kernel-map-contracts status is not available in this report yet.';
     statusEl.textContent = '-';
     passedEl.textContent = '0';
     failedEl.textContent = '0';
@@ -2386,6 +2384,22 @@ function renderKernelMapContracts(data) {
   }
 
   const status = String(data.status || 'not_run').toLowerCase();
+  const current = data.version === 'v8';
+  metaEl.closest('.regression-section').querySelector('h2').textContent =
+    current ? 'v8 Kernel Map Contracts' : 'Historical v7 Kernel Map Contracts';
+  const labels = current ? ['Maps', 'Interface hardened', 'Pending contracts'] : ['Maps Passed', 'Maps Failed', 'Warnings'];
+  [passedEl, failedEl, warningsEl].forEach((el, idx) => {
+    el.nextElementSibling.textContent = labels[idx];
+  });
+  if (current) {
+    metaEl.textContent = data.note || '';
+    statusEl.textContent = status.toUpperCase();
+    passedEl.textContent = String(data.kernel_maps ?? '-');
+    failedEl.textContent = String(data.counts?.interface_hardened_maps ?? '-');
+    warningsEl.textContent = String(data.counts?.contract_pending_maps ?? '-');
+    tbody.innerHTML = '<tr><td class="updated-time">Counts describe interface coverage. The gate verdict comes from the nightly contract tests.</td></tr>';
+    return;
+  }
   const kernelMaps = Number(data.kernel_maps || 0);
   const passed = Number(data.passed || 0);
   const failed = Number(data.failed || 0);

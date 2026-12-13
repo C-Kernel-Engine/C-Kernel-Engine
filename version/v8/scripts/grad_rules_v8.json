@@ -2,6 +2,35 @@
   "version": 1,
   "description": "v7 gradient rules for IR2 backward synthesis. 'ready' rules can lower today; 'todo' rules fail-fast unless partial mode is enabled.",
   "rules": {
+    "packed_projection_backward": {
+      "status": "ready",
+      "requires_saved": [
+        "packed"
+      ],
+      "extra_saved": [],
+      "backward_ops": [
+        {
+          "role": "core",
+          "kernel_id": "packed_projection_backward",
+          "map_call": true,
+          "reads": [
+            "grad:output",
+            "saved:packed"
+          ],
+          "input_names": [
+            "d_output",
+            "packed"
+          ],
+          "writes": [
+            {
+              "name": "d_input",
+              "kind": "grad_activation",
+              "target_input": "input"
+            }
+          ]
+        }
+      ]
+    },
     "attention_cross_backward": {
       "requires_saved": [
         "query",

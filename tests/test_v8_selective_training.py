@@ -13,19 +13,19 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / 'version/v7/scripts'))
-import lower_ir2_backward_v7 as backward
-import generate_train_layout_v7 as planner
-import codegen_train_runtime_v7 as codegen
+sys.path.insert(0, str(ROOT / 'version/v8/scripts'))
+import lower_ir2_backward_v8 as backward
+import generate_train_layout_v8 as planner
+import codegen_train_runtime_v8 as codegen
 
 
 def load(name):
     return json.loads((ROOT / name).read_text())
 
 
-REGISTRY = load('version/v7/kernel_maps/KERNEL_REGISTRY.json')
-BINDINGS = load('version/v7/kernel_maps/kernel_bindings.json')
-RULES = load('version/v7/scripts/grad_rules_v7.json')
+REGISTRY = load('version/v8/kernel_maps/KERNEL_REGISTRY.json')
+BINDINGS = load('version/v8/training/kernel_bindings.json')
+RULES = load('version/v8/scripts/grad_rules_v8.json')
 
 
 def fixture():

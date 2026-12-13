@@ -21,16 +21,13 @@ REPO_ROOT = SCRIPT_DIR.parents[2]
 V8_TOOLS = REPO_ROOT / "version" / "v8" / "tools"
 BUILD_DIR = REPO_ROOT / "build"
 LLAMA_CPP_ROOT = Path(os.environ.get("CK_LLAMA_CPP_ROOT", str(REPO_ROOT / "llama.cpp"))).resolve()
-V7_SCRIPTS = REPO_ROOT / "version" / "v7" / "scripts"
 
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
-if str(V7_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(V7_SCRIPTS))
 
 import parity_qwen3vl_mmproj_v8 as parity_harness  # type: ignore  # noqa: E402
 import build_ir_v8  # type: ignore  # noqa: E402
-import parity_test  # type: ignore  # noqa: E402
+import parity_test_v8 as parity_test  # type: ignore  # noqa: E402
 from vision_bridge_runtime_v8 import (  # type: ignore  # noqa: E402
     declare_named_activation_api,
     resolve_vision_bridge_contract,

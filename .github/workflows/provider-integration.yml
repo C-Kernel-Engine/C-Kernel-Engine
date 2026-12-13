@@ -35,6 +35,14 @@ jobs:
           python-version: '3.11'
       - name: Install contract test dependencies
         run: python -m pip install numpy pytest safetensors 'jsonschema>=4.18'
+      - name: Verify test discovery and nightly verdicts
+        run: make PYTHON=python test-gate-contracts COVERAGE_BASE=HEAD^1
+      - name: Preserve test coverage inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-test-coverage
+          path: build/test-coverage.json
       - name: Check generated camera and OCR stitching with nonzero operands
         run: make PYTHON=python v8-provider-edge-replay
       - name: Resolve changed providers to generated consumer tests
@@ -58,6 +66,8 @@ jobs:
         run: |
           make PYTHON=python test-v8-circuit-replay
           make -j2 PYTHON=python test-v8-artifact-compile-matrix
+      - name: Check native arithmetic and packed input gradients
+        run: make -j2 PYTHON=python test-provider-matrix
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
 

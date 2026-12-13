@@ -35,6 +35,9 @@ jobs:
       - name: Check test and circuit inventory hygiene
         run: python3 tests/test_repository_hygiene.py -v
 
+      - name: Verify frozen v7 source archive
+        run: python3 scripts/check_v7_archive.py
+
       - name: Check root layout allowlist
         run: python3 scripts/check_root_layout.py
 

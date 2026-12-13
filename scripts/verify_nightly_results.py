@@ -11,7 +11,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+from collections import Counter
 
 
 VALID_STATUSES = {"pass", "fail", "skip", "timeout"}
@@ -62,6 +62,7 @@ def _result_capability_state(result: dict) -> tuple[str, bool]:
 
 
 def _verify_capability_evidence(payload: dict) -> list[str]:
+    from jsonschema import Draft202012Validator
     report = payload.get("capability_evidence")
     if not isinstance(report, dict):
         return ["current-run capability evidence is missing"]
@@ -226,6 +227,49 @@ def _parse_bool(value: str) -> bool:
     return value.strip().lower() == "true"
 
 
+def execution_errors(payload: dict) -> list[str]:
+    """Reconcile the planned invocations before merging or publishing a run."""
+    selection = payload.get("selection", {})
+    if not isinstance(selection, dict):
+        return ["invalid execution selection"]
+    rows = payload.get("results")
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+        return ["missing execution rows"]
+    errors = []
+    if selection.get("require_executed"):
+        for row in rows:
+            if not isinstance(row.get("sub_tests", []), list):
+                errors.append(f"{row.get('name')}: invalid execution cases")
+                continue
+            if row.get("status") == "skip" or any(
+                isinstance(case, dict) and case.get("status") == "not_tested"
+                and case.get("evidence_kind") == "test_execution"
+                for case in (row.get("sub_tests") or [])
+            ):
+                errors.append(f"{row.get('name')}: required oracle execution is missing")
+    if "expected_executions" in selection or "mode" in selection:
+        expected = selection.get("expected_executions")
+        if not isinstance(expected, list) or not expected or not all(isinstance(r, dict) for r in expected):
+            return errors + ["missing expected execution inventory"]
+        planned = Counter(map(_execution_key, expected))
+        actual = Counter(map(_execution_key, rows))
+        for key, count in planned.items():
+            if not key[0] or not key[1] or count != 1:
+                errors.append(f"invalid or duplicate planned execution {key}")
+        for key in planned - actual:
+            errors.append(f"missing planned execution {key}")
+        for key in actual - planned:
+            errors.append(f"unexpected execution {key}")
+    return errors
+
+
+def invalid_measurement(maximum, tolerance):
+    for value in (maximum, tolerance):
+        if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
+            return True
+    return tolerance is not None and (maximum is None or maximum > tolerance)
+
+
 def verify_report(
     path: Path,
     *,
@@ -260,6 +304,8 @@ def verify_report(
         errors.append("nightly report has no summary object")
         summary = {}
 
+    errors.extend(execution_errors(payload))
+    subcounts = Counter()
     counts = {status: 0 for status in VALID_STATUSES}
     seen_names: set[str] = set()
     for index, row in enumerate(results):
@@ -280,7 +326,10 @@ def verify_report(
         if status in {"fail", "timeout"}:
             errors.append(f"{name}: {status}")
         seen_subtest_ids: set[str] = set()
-        for subtest_index, subtest in enumerate(row.get("sub_tests") or []):
+        if not isinstance(row.get("sub_tests", []), list):
+            errors.append(f"{name}: invalid subtest list")
+            continue
+        for subtest_index, subtest in enumerate(row.get("sub_tests", [])):
             if not isinstance(subtest, dict):
                 errors.append(f"{name}: subtest {subtest_index} is not an object")
                 continue
@@ -291,6 +340,9 @@ def verify_report(
                 if case_id in seen_subtest_ids:
                     errors.append(f"{name}: duplicate subtest case ID {case_id}")
                 seen_subtest_ids.add(case_id)
+            subcounts[subtest_status] += 1
+            if subtest_status == "pass" and invalid_measurement(subtest.get("max_diff"), subtest.get("tolerance")):
+                errors.append(f"{name}: invalid passing measurement {subtest_name}")
             if subtest_status not in {"pass", "fail", "not_tested"}:
                 errors.append(f"{name}: subtest {subtest_name} has invalid status {subtest_status!r}")
             elif subtest_status == "fail":
@@ -299,8 +351,8 @@ def verify_report(
                               metadata.get("gate") == "diagnostic" and
                               metadata.get("blocking") is False)
                 maximum, tolerance = subtest.get("max_diff"), subtest.get("tolerance")
-                measured_failure = (isinstance(maximum, (int, float)) and
-                                    isinstance(tolerance, (int, float)) and
+                measured_failure = (type(maximum) in (int, float) and
+                                    type(tolerance) in (int, float) and
                                     math.isfinite(maximum) and math.isfinite(tolerance) and
                                     maximum > tolerance >= 0)
                 if not (diagnostic and case_id and
@@ -330,6 +382,14 @@ def verify_report(
                 f"summary {key} mismatch: reported={summary.get(key)!r} actual={value}"
             )
 
+    if not counts["pass"]:
+        errors.append("no passing nightly execution")
+    if any(key.startswith("sub_tests_") for key in summary):
+        for field, actual in (("total", sum(subcounts.values())), ("passed", subcounts["pass"]),
+                              ("failed", subcounts["fail"]), ("not_tested", subcounts["not_tested"])):
+            if summary.get("sub_tests_" + field) != actual:
+                errors.append(f"subtest summary mismatch for {field}")
+
     if fast_regression_required:
         regression = payload.get("regression_fast")
         if not isinstance(regression, dict):
@@ -342,6 +402,19 @@ def verify_report(
                 errors.append("required fast regression summary path is missing")
             if not isinstance(regression.get("family_rows"), list) or not regression["family_rows"]:
                 errors.append("required fast regression has no family rows")
+            else:
+                family_ids = set()
+                for row in regression["family_rows"]:
+                    family = row.get("family_id") if isinstance(row, dict) else None
+                    if not isinstance(family, str) or not family.strip() or family in family_ids:
+                        errors.append(f"invalid or duplicate regression family {family}")
+                        continue
+                    family_ids.add(family)
+                    if row.get("status") != "PASS" or any(
+                            str(row.get(field)).lower() in {"fail", "error", "timeout"}
+                            for field in ("build_status", "smoke_status", "contract_status",
+                                          "coherence_status", "first_token_status")):
+                        errors.append(f"required fast regression family did not pass: {family}")
     errors.extend(_verify_capability_evidence(payload))
     return errors
 
