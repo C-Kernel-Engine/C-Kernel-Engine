@@ -478,6 +478,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gelu_rows_erf_checked.c \
 	           src/kernels/head_backward.c \
 	           src/kernels/projection_bf16_train.c \
+	           src/kernels/packed_projection_train.c \
 	           src/kernels/grouped_cross_entropy.c \
 	           src/kernels/token_span_mean_checked.c \
 	           src/kernels/grouped_weighted_rows.c \
@@ -6957,7 +6958,12 @@ v8-training-matrix-fp32:
 
 # The existing nightly already covers the two-layer and four-layer dense lanes.
 # Add one bounded BPE/GQA case automatically; keep the complete depth sweep manual.
-v8-training-matrix-nightly:
+.PHONY: test-v8-packed-lora
+test-v8-packed-lora: $(LIB)
+	@$(PYTHON) -c "import numpy, torch"
+	@$(PYTHON) -m pytest -q tests/test_v8_packed_lora_training.py
+
+v8-training-matrix-nightly: test-v8-packed-lora
 	@$(PYTHON) version/v8/scripts/run_training_matrix_v8.py \
 		--profile 6l_gqa --epochs 2 --grad-accum 2 \
 		--max-train-tokens 128 --max-validation-tokens 64 \

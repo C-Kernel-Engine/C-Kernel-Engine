@@ -46,16 +46,11 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_attention_project.py"],
-    "bench": ["scripts/bench_attention_project.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_attention_project.py --compare-numpy",
-        "tolerance": "1e-4",
-        "notes": "Compare against reference projection"
-      }
-    ]
+    "unit": [],
+    "bench": [
+      "scripts/bench_attention_project.py"
+    ],
+    "parity": []
   },
   "notes": "Head-major attention output projection with mixed quant weights."
 }

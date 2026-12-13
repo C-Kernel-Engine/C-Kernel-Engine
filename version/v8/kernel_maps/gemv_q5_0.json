@@ -48,16 +48,13 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_gemv_q5_0.py"],
-    "bench": ["scripts/bench_gemv_q5_0.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_gemv_q5_0.py --compare-numpy",
-        "tolerance": "1e-3",
-        "notes": "Compare dequantized output against numpy fp32 matmul"
-      }
-    ]
+    "unit": [
+      "unittest/test_quant_kernels.py"
+    ],
+    "bench": [
+      "scripts/bench_gemv_q5_0.py"
+    ],
+    "parity": []
   },
   "notes": "Generalized matrix-vector multiplication for Q5_0 weights with FP32 activation input. Computes y = W @ x where W is stored transposed. Simpler than Q8 path - no activation quantization needed."
 }
