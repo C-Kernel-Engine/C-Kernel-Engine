@@ -166,6 +166,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from codegen_capabilities_v8 import (
+    profile_coordinates,
     activation_quantized_row_bytes_expr,
     is_q4_q6_q8_linear,
     resolved_activation_quantization_emission,
@@ -836,6 +837,12 @@ def emit_op(
         if operand:
             arg["expr"] = operand[2]
 
+    def timed_inline_call() -> str:
+        if profile:
+            lines.insert(1, "    CK_PROFILE_BEGIN();")
+            lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
+        return "\n".join(lines)
+
     if op_name == "residual_save" and int(layer) >= 0:
         by_name = {str(arg.get("name", "")).lower(): str(arg.get("expr", "0")) for arg in args}
         src_expr = by_name.get("src")
@@ -861,7 +868,7 @@ def emit_op(
     def _return_lines(*, append_stop: bool = False) -> str:
         if append_stop and seq_idx is not None:
             lines.append(f"    if (stop_seq == {seq_idx}) return;")
-        return "\n".join(lines)
+        return timed_inline_call()
 
     if op_name == "transpose_kv_to_head_major":
         is_k = op.get("_is_k", True)
@@ -898,7 +905,7 @@ def emit_op(
         )
         if seq_idx is not None:
             lines.append(f"    if (stop_seq == {seq_idx}) return;")
-        return "\n".join(lines)
+        return timed_inline_call()
 
     if op_name == "transpose_cross_kv_to_head_major":
         kind = str(op.get("_cross_kv_kind", "key"))
@@ -929,7 +936,7 @@ def emit_op(
         )
         if seq_idx is not None:
             lines.append(f"    if (stop_seq == {seq_idx}) return;")
-        return "\n".join(lines)
+        return timed_inline_call()
 
     if op_name == "transpose_qkv_to_head_major":
         lines.append(
@@ -951,7 +958,7 @@ def emit_op(
         )
         if seq_idx is not None:
             lines.append(f"    if (stop_seq == {seq_idx}) return;")
-        return "\n".join(lines)
+        return timed_inline_call()
 
     if op_name == "transpose_attn_out_to_token_major":
         lines.append(
@@ -973,7 +980,7 @@ def emit_op(
         )
         if seq_idx is not None:
             lines.append(f"    if (stop_seq == {seq_idx}) return;")
-        return "\n".join(lines)
+        return timed_inline_call()
 
     if op_name == "quantize_input_0" and quantization_emission and quantization_emission["format"] == "q8_k":
         arg_expr_by_name = {}
@@ -997,7 +1004,7 @@ def emit_op(
             lines.append(f"        {k_expr}")
             lines.append("    );")
             if profile:
-                lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             if seq_idx is not None:
                 lines.append(f"    if (stop_seq == {seq_idx}) return;")
             return "\n".join(lines)
@@ -1043,7 +1050,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -1055,7 +1062,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             if dump:
                 raw_expr = y_expr.replace("(float*)", "").replace("(void*)", "").strip()
@@ -1113,7 +1120,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -1127,7 +1134,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             if dump:
                 raw_expr = y_expr.replace("(float*)", "").replace("(void*)", "").strip()
@@ -1169,7 +1176,7 @@ def emit_op(
             lines.append(f"        {k_expr}")
             lines.append("    );")
             if profile:
-                lines.append(f'    CK_PROFILE_END("decode", "gemv_bf16", "{op_name}", {layer});')
+                lines.append(f'    CK_PROFILE_END("decode", "gemv_bf16", "{op_name}", {layer}, {profile_coordinates(op)});')
             raw_expr = y_expr.replace("(float*)", "").replace("(void*)", "").strip()
             hidden_label = "q_proj" if op_name == "q_gate_proj" else op_name
             lines.append(
@@ -1218,7 +1225,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             if seq_idx is not None:
                 lines.append(f"    if (stop_seq == {seq_idx}) return;")
@@ -1257,7 +1264,7 @@ def emit_op(
                 "        }",
             ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             if seq_idx is not None:
                 lines.append(f"    if (stop_seq == {seq_idx}) return;")
@@ -1291,7 +1298,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("        } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -1305,7 +1312,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("        }")
             if dump:
                 raw_expr = y_expr.replace("(float*)", "").replace("(void*)", "").strip()
@@ -1344,7 +1351,7 @@ def emit_op(
             lines.append(f"        {k_expr}")
             lines.append("    );")
             if profile:
-                lines.append(f"    CK_PROFILE_END(\"decode\", \"{function}\", \"{op_name}\", {layer});")
+                lines.append(f"    CK_PROFILE_END(\"decode\", \"{function}\", \"{op_name}\", {layer}, {profile_coordinates(op)});")
             raw_expr = y_expr.replace("(float*)", "").replace("(void*)", "").strip()
             lines.append(
                 f"    ck_debug_export_hidden(model, {layer}, \"out_proj\", "
@@ -1386,7 +1393,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -1400,7 +1407,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
 
             if debug:
@@ -1450,7 +1457,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             if seq_idx is not None:
                 lines.append(f"    if (stop_seq == {seq_idx}) return;")
@@ -1488,7 +1495,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{fp32_function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -1502,7 +1509,7 @@ def emit_op(
             lines.append(f"            {k_expr}")
             lines.append("        );")
             if profile:
-                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'        CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
 
             if debug:
@@ -1630,7 +1637,7 @@ def emit_op(
             lines.append("    );")
             lines.append("    }")
             if profile:
-                lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
 
             raw_expr = y_expr.replace("(float*)", "").replace("(void*)", "").strip()
             lines.append(f'    ck_debug_export_hidden(model, {layer}, "mlp_gate", (const float*){raw_expr}, {half_expr});')
@@ -1695,7 +1702,7 @@ def emit_op(
                 "    }",
             ])
             if profile:
-                lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+                lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
             if active_name is not None:
                 lines.append("    }")
             if seq_idx is not None:
@@ -1728,7 +1735,7 @@ def emit_op(
             lines.append(f"        {expr}{comma}")
         lines.append("    );")
         if profile:
-            lines.append(f'    CK_PROFILE_END("decode", "mamba2_selective_state_update_decode_f32", "{op_name}", {layer});')
+            lines.append(f'    CK_PROFILE_END("decode", "mamba2_selective_state_update_decode_f32", "{op_name}", {layer}, {profile_coordinates(op)});')
         if seq_idx is not None:
             lines.append(f"    if (stop_seq == {seq_idx}) return;")
         return "\n".join(lines)
@@ -1759,7 +1766,7 @@ def emit_op(
     if not args:
         lines.append(f"    {function}();")
         if profile:
-            lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+            lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
         return _return_lines(append_stop=True)
 
     lines.append(f"    {function}(")
@@ -1769,7 +1776,7 @@ def emit_op(
         lines.append(f"        {expr}{comma}")
     lines.append("    );")
     if profile:
-        lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer});')
+        lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
 
     arg_expr_by_name_for_hidden: Dict[str, str] = {}
     for arg in args:
@@ -4476,19 +4483,22 @@ typedef struct {
     double end_us;
     double time_us;
     double cpu_time_us;
+    int call_idx;
+    const char *section;
 } CKProfileEntry;
 
 #define CK_PROFILE_MAX_ENTRIES 16384
 static CKProfileEntry _ck_profile_entries[CK_PROFILE_MAX_ENTRIES];
 static int _ck_profile_count = 0;
+static int _ck_profile_dropped = 0;
 static int _ck_profile_token_id = 0;
 static double _ck_profile_origin_us = -1.0;
 
 static inline void _ck_profile_log(const char *mode, const char *kernel,
-                                    const char *op, int layer,
+                                    const char *op, int layer, int call_idx, const char *section,
                                     struct timespec t0, struct timespec t1,
                                     struct timespec cpu_t0, struct timespec cpu_t1) {
-    if (_ck_profile_count >= CK_PROFILE_MAX_ENTRIES) return;
+    if (_ck_profile_count >= CK_PROFILE_MAX_ENTRIES) { ++_ck_profile_dropped; return; }
     double us = (t1.tv_sec - t0.tv_sec) * 1e6 + (t1.tv_nsec - t0.tv_nsec) / 1e3;
     double cpu_us = (cpu_t1.tv_sec - cpu_t0.tv_sec) * 1e6
                   + (cpu_t1.tv_nsec - cpu_t0.tv_nsec) / 1e3;
@@ -4498,7 +4508,7 @@ static inline void _ck_profile_log(const char *mode, const char *kernel,
     _ck_profile_entries[_ck_profile_count++] = (CKProfileEntry){
         mode, kernel, op, layer,
         start_us - _ck_profile_origin_us, end_us - _ck_profile_origin_us,
-        us, cpu_us
+        us, cpu_us, call_idx, section
     };
 }
 
@@ -4509,14 +4519,14 @@ static void _ck_profile_dump_json(FILE *f) {
         fprintf(f, "    {\\"mode\\":\\"%s\\",\\"kernel\\":\\"%s\\",\\"op\\":\\"%s\\","
                 "\\"layer\\":%d,\\"start_us\\":%.1f,\\"end_us\\":%.1f,"
                 "\\"time_us\\":%.1f,\\"cpu_time_us\\":%.1f,"
-                "\\"token_id\\":%d}%s\\n",
+                "\\"call_idx\\":%d,\\"section\\":\\"%s\\",\\"token_id\\":%d}%s\\n",
                 e->mode, e->kernel, e->op, e->layer, e->start_us, e->end_us,
                 e->time_us, e->cpu_time_us,
-                _ck_profile_token_id,
+                e->call_idx, e->section, _ck_profile_token_id,
                 i < _ck_profile_count - 1 ? "," : "");
     }
-    fprintf(f, "  ],\\n  \\"total_entries\\": %d,\\n  \\"token_id\\": %d\\n}\\n",
-            _ck_profile_count, _ck_profile_token_id);
+    fprintf(f, "  ],\\n  \\"total_entries\\": %d,\\"dropped_entries\\": %d,\\n  \\"token_id\\": %d\\n}\\n",
+            _ck_profile_count, _ck_profile_dropped, _ck_profile_token_id);
 }
 
 static void _ck_profile_dump(void) {
@@ -4555,6 +4565,7 @@ static void _ck_profile_dump(void) {
         }
     }
     _ck_profile_count = 0;
+    _ck_profile_dropped = 0;
     _ck_profile_origin_us = -1.0;
     _ck_profile_token_id++;
 }
@@ -4563,14 +4574,14 @@ static void _ck_profile_dump(void) {
 #define CK_PROFILE_BEGIN() \\
     clock_gettime(CLOCK_MONOTONIC, &_pt0); \\
     clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &_pct0);
-#define CK_PROFILE_END(mode, kernel, op, layer) \\
+#define CK_PROFILE_END(mode, kernel, op, layer, idx, section) \\
     clock_gettime(CLOCK_MONOTONIC, &_pt1); \\
     clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &_pct1); \\
-    _ck_profile_log(mode, kernel, op, layer, _pt0, _pt1, _pct0, _pct1);
+    _ck_profile_log(mode, kernel, op, layer, idx, section, _pt0, _pt1, _pct0, _pct1);
 #else
 #define CK_PROFILE_VARS()
 #define CK_PROFILE_BEGIN()
-#define CK_PROFILE_END(mode, kernel, op, layer)
+#define CK_PROFILE_END(mode, kernel, op, layer, idx, section)
 #endif
 ''')
 

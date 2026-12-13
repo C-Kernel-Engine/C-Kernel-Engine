@@ -44,10 +44,20 @@ jobs:
           if grep -Eq '^tests/[^ ]+::' /tmp/provider-consumers; then
             echo "needs_torch=true" >> "$GITHUB_OUTPUT"
           fi
+          if ! git diff --quiet HEAD^1 HEAD -- version/v8/dsl_compiler version/v8/circuits \
+              version/v8/kernel_maps version/v8/dsl_policy.json version/v8/scripts version/v8/tts \
+              'tests/test_v8_*.py' tests/fixtures/v8/artifact_manifests Makefile .github/workflows/provider-integration.yml; then
+            echo "circuit_replay=true" >> "$GITHUB_OUTPUT"
+          fi
         shell: bash
       - name: Install CPU oracle for selected replay tests
-        if: steps.consumers.outputs.needs_torch == 'true'
+        if: steps.consumers.outputs.needs_torch == 'true' || steps.consumers.outputs.circuit_replay == 'true'
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Replay bounded circuits and check numerical contracts
+        if: steps.consumers.outputs.circuit_replay == 'true'
+        run: |
+          make PYTHON=python test-v8-circuit-replay
+          make -j2 PYTHON=python test-v8-artifact-compile-matrix
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
 

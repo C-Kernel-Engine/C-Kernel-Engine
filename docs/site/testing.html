@@ -1102,6 +1102,21 @@ CK_Q4K_BASELINE=build/reference.json CK_Q4K_MAX_REGRESSION_PCT=10 make test-q4k-
     <code>make llamacpp-parity-perf</code> use row dots, so use the production
     sweep for dispatch decisions and a full model replay for throughput.</p>
 
+  <h2>Attributing Q4_K prefill time</h2>
+  <p>With Linux perf available run <code>make profile-q4k-prefill</code>.
+    The default case uses 1,028 tokens, 2,048 input and output channels and
+    four threads. Under <code>build/q4k-profile</code>, compare the CK and
+    GGML counter CSV files from independently enabled warm regions.
+    The CK log includes Q8_K conversion and dispatch time. Dispatch includes
+    scheduling and synchronization. Standalone x8 weight packing runs outside
+    both timed regions.</p>
+  <p>Inspect <code>perf list</code> before overriding <code>CK_PERF_EVENTS</code>.
+    On supported Ryzen hosts add <code>ls_dmnd_fills_from_sys.dram_io_all</code>
+    and <code>fp_ret_sse_avx_ops.all</code> to the event list for demand fills
+    and floating point operations. These exclude some traffic and integer work.
+    Use memory controller counters for total bandwidth and a sampling profile
+    to distinguish worker waits from compute. Confirm timing with the unprofiled sweep.</p>
+
   <h2>No-root Quantized Performance Workflow</h2>
   <p>
     On shared Xeon systems where <code>perf</code>, VTune, or Advisor are unavailable,
@@ -1471,6 +1486,17 @@ python unittest/test_rope.py  # Run specific test
   <hr>
 
   <h2>Level 3: Per-Stage Layer Diff</h2>
+  <p>Generate with <code>--profile</code>, compile with <code>-DCK_PROFILE</code>
+    and set <code>CK_PROFILE_JSON</code> to a fresh path per phase. For one
+    unfused replay, use the same build, inputs and phase for all three files.</p>
+  <pre><code>python version/v8/scripts/xray_performance_attribution_v8.py --mode prefill \
+    --ck-profile profile.json --call-ir call.json \
+    --numerical-report numerical.json --json-out attribution.json</code></pre>
+  <p>The optional call IR check requires exactly one timer per call. Omit it
+    for aggregate captures. The optional numerical join locates the first
+    measured failing checkpoint by phase, section, layer, call index and operation.
+    A provider mismatch stops the join. Earlier unmeasured operations can still
+    cause that failure. Section and call times describe CKE only.</p>
   <p>Uses real model weights to test each stage within a layer.</p>
 
   <h3>Why This Matters</h3>
@@ -1529,6 +1555,50 @@ pos 4 top1: C=29 Torch=29 [OK]
   </ul>
 
   <hr>
+
+  <h2>Pinning comparison runtimes</h2>
+  <p>CKE pins PyTorch, vLLM, SGLang and KTransformers as shallow Git submodules.
+    Initialize only the sources needed on the comparison machine. This does
+    not install packages or add dependencies to generated C.</p>
+  <pre><code>git submodule update --init --depth 1 -- third_party/oracles
+git submodule status -- third_party/oracles
+python scripts/validate_submodule_pins.py</code></pre>
+  <p>The validation command compares each release tag in the selected CKE
+    commit with its gitlink. The offline <code>--no-fetch</code> check needs
+    initialized checkouts. To upgrade, change the release and gitlink together,
+    then repeat parity testing in an isolated environment.</p>
+  <p>Named server probes require a clean checkout and query the server before
+    and after replay. A release-only match cannot prove which binary was built.
+    The KTransformers probe requires the serving integration to report the exact
+    <code>kt_kernel_commit</code> at <code>/server_info</code>. A host SGLang
+    version alone is insufficient. Generic local probes are explicitly unpinned.
+    PyTorch must report the pinned source SHA through <code>torch.version.git_version</code>.</p>
+
+  <h2>Comparing first-token outputs across runtimes</h2>
+  <p>Use the same weights, tokenizer and explicit token IDs. Supply a JSON array
+    of integers in <code>ids.json</code>. Set your numerical budgets before running.
+    This example checks a local Transformers checkpoint or a supported GGUF
+    loaded into PyTorch FP32 against a generated C model.</p>
+  <pre><code>probe=tests/check_runtime_prefill_v8.py
+python "$probe" --runtime pytorch --model "$checkpoint" --ck-dir "$ck_dir" \
+  --tokens ids.json --lengths 4 8 16 --max-abs "$logit_budget" \
+  --max-logprob-delta "$score_budget" --output build/torch-prefill.json</code></pre>
+  <p>The report records logit hashes, top-ten overlap, the largest logit difference
+    and its token ID. Matching the winner alone cannot establish parity.
+    To locate the first divergent operation on supported models, replay the
+    failing prefix with <code>version/v8/scripts/xray_decoder_pytorch_v8.py</code>.</p>
+  <pre><code>python "$probe" --runtime vllm --port 8000 --model "$served_model" --ck-dir "$ck_dir" \
+  --tokens ids.json --lengths 4 8 16 --max-logprob-delta "$score_budget" \
+  --output build/server-prefill.json</code></pre>
+  <p>The optional loopback client accepts <code>vllm</code>, <code>sglang</code>,
+    <code>ktransformers</code> or <code>local</code>. These labels select a
+    completion protocol probe. The server must accept an integer prompt at
+    <code>/v1/completions</code> and return the exact model ID, prompt length,
+    one generated token ID and its log probability. Text alone fails the gate.
+    Server evidence covers the winning token and score only. Verify model and
+    deployment provenance separately. CKE replay includes model initialization,
+    PyTorch times a loaded forward pass, and server times include HTTP and may
+    include prefix caching. Do not divide those timings into a speedup.</p>
 
   <h2>Level 5: Training Parity</h2>
   <p>The most comprehensive test: forward + backward + weight update.</p>
