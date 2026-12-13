@@ -237,7 +237,8 @@ def _extract_assistant_output(stdout: str) -> str:
     matches = list(pattern.finditer(text))
     if matches:
         return matches[-1].group(1).strip()
-    return text.strip()
+    # Compiler and timing logs are never evidence of generated text.
+    return ""
 
 
 def _strip_think_blocks(text: str) -> str:
@@ -409,16 +410,20 @@ def assess_coherence(text: str, heuristics: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _raw_output_issues(assistant_raw: str, heuristics: dict) -> list[str]:
+    # Inspect all rendered text, including reasoning omitted from answer scoring.
+    integrity_rules = {key: heuristics[key] for key in ("min_printable_ratio", "max_replacement_chars")
+                       if key in heuristics}
+    return assess_coherence(assistant_raw, integrity_rules)["reasons"] if assistant_raw else []
+
+
 def assess_reasoning_turn(coherence: dict, assistant_raw: str, assistant: str, stdout: str,
                           contract: dict, heuristics: dict) -> None:
     """Annotate greeting coherence with completion, integrity and verbosity evidence."""
     stop = re.search(r"(?:^|\n)stop: ([^\r\n]+)\s*\Z", ANSI_ESCAPE_RE.sub("", stdout))
     reason = stop.group(1).strip() if stop else "missing stop reason"
     coherence["stop_reason"] = reason
-    # Inspect all rendered text, including reasoning omitted from answer scoring.
-    integrity_rules = {key: heuristics[key] for key in ("min_printable_ratio", "max_replacement_chars")
-                       if key in heuristics}
-    issues = assess_coherence(assistant_raw, integrity_rules)["reasons"] if assistant_raw else []
+    issues = _raw_output_issues(assistant_raw, heuristics)
     capped = reason in {"max_tokens reached", "context window reached"}
     markers = contract.get("stop_text_markers") or []
     if not capped and not re.fullmatch(r"eos token [0-9]+", reason) and reason not in {
@@ -538,6 +543,16 @@ def run_prompt(
     )
     if proc.returncode == 0 and family.response_contract.get("reasoning_budget_diagnostics"):
         assess_reasoning_turn(coherence, assistant_raw, assistant, proc.stdout, family.response_contract, prompt.heuristics)
+    elif proc.returncode == 0:
+        issues = _raw_output_issues(assistant_raw, prompt.heuristics)
+        if not assistant.strip():
+            issues.append("missing_visible_reply")
+        # Only score repetition on the visible reply. Keyword and length rules
+        # retain their family-specific promotion policy.
+        issues.extend(reason for reason in coherence["reasons"]
+                      if reason.startswith(("repeated_4gram:", "duplicate_lines:")))
+        coherence["output_integrity"] = {"status": FAIL if issues else PASS, "reasons": issues}
+        coherence["numerical_parity"] = "NOT_TESTED"
     return {
         "status": PASS if proc.returncode == 0 else FAIL,
         "command": cmd,
@@ -580,6 +595,8 @@ def run_repeatability(
     reasons: list[str] = []
     if any(row.get("status") != PASS for row in rows):
         reasons.append("repeat_command_failed")
+    if any(row.get("coherence", {}).get("output_integrity", {}).get("status") == FAIL for row in rows):
+        reasons.append("repeat_output_integrity_failed")
     if bool(config.get("require_nonempty", True)) and any(not output.strip() for output in outputs):
         reasons.append("empty_output")
     if len(set(hashes)) != 1:

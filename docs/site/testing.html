@@ -1665,6 +1665,17 @@ make v6.6-gate
 
   <hr>
 
+  <h2>Text regression output integrity</h2>
+  <p>
+    <code>make v8-regression-fast</code> checks the runner before rebuilding models.
+    Ordinary replies must contain visible text from a response label or bridge report,
+    pass raw character checks and stay within the prompt's repetition limits.
+    These checks also apply when greeting keywords are advisory and when repeated
+    replies hash identically. Inspect <code>coherence.output_integrity.reasons</code>
+    in the family report. Reasoning runs marked <code>BUDGET_LIMITED</code> need a
+    longer run to verify the final reply. Smoke checks leave numerical parity untested.
+  </p>
+
   <h2>Sliding-Window Regression Coverage</h2>
   <p>
     Sliding-window attention now has an explicit contract test that is wired into
