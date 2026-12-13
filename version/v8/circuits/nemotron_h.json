@@ -8,10 +8,10 @@
     "default_variant": "chat"
   },
   "projection_inputs": {
-    "mamba_in_proj": {"A": "main_stream_q8"},
-    "q_proj": {"A": "main_stream_q8"},
-    "k_proj": {"A": "main_stream_q8"},
-    "v_proj": {"A": "main_stream_q8"}
+    "mamba_in_proj": {"A": "layer_input"},
+    "q_proj": {"A": "layer_input"},
+    "k_proj": {"A": "layer_input"},
+    "v_proj": {"A": "layer_input"}
   },
   "flags": {
     "use_qkv_bias": false,
@@ -167,7 +167,7 @@
               "op": "mamba_in_proj",
               "graph_slots": {
                 "inputs": {
-                  "A": "main_stream_q8"
+                  "A": "layer_input"
                 },
                 "outputs": {
                   "C": "recurrent_qkv_packed"
@@ -188,7 +188,7 @@
               "op": "q_proj",
               "graph_slots": {
                 "inputs": {
-                  "A": "main_stream_q8"
+                  "A": "layer_input"
                 },
                 "outputs": {
                   "C": "q_scratch"
@@ -199,7 +199,7 @@
               "op": "k_proj",
               "graph_slots": {
                 "inputs": {
-                  "A": "main_stream_q8"
+                  "A": "layer_input"
                 },
                 "outputs": {
                   "C": "k_scratch"
@@ -210,7 +210,7 @@
               "op": "v_proj",
               "graph_slots": {
                 "inputs": {
-                  "A": "main_stream_q8"
+                  "A": "layer_input"
                 },
                 "outputs": {
                   "C": "v_scratch"

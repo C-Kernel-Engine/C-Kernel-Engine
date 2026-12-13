@@ -196,6 +196,12 @@ class V8ModelNoveltyCompositeCircuitTests(unittest.TestCase):
             )
         )
 
+    def test_capability_description_does_not_imply_validation(self):
+        entry = {"numerical_capabilities": {"input_dtype": "fp32", "output_dtype": "bf16"}}
+        self.assertEqual(report._provider_status(entry), ("not_tracked", []))
+        entry["numerical_capabilities"]["status"] = "validated"
+        self.assertEqual(report._provider_status(entry), ("validated", ["validated"]))
+
     def test_cohere_compass_reports_nonzero_with_attribution(self) -> None:
         result = report.build_circuit_report("cohere_compass")
         self.assertTrue(result["composite"])
@@ -234,7 +240,12 @@ class V8ModelNoveltyCompositeCircuitTests(unittest.TestCase):
         for binding, provider_id in vision_kernels.items():
             if binding == "position_embeddings":
                 continue  # overridden by cohere_compass_vision
-            self.assertEqual(bindings[f"vision_encoder.{binding}"], provider_id)
+            if isinstance(provider_id, dict):
+                self.assertTrue(provider_id)
+                for variant, kernel in provider_id.items():
+                    self.assertEqual(bindings[f"vision_encoder.{binding}[{variant}]"], kernel)
+            else:
+                self.assertEqual(bindings[f"vision_encoder.{binding}"], provider_id)
         self.assertEqual(
             bindings["vision_encoder.position_embeddings"],
             "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16",

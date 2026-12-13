@@ -826,10 +826,14 @@ class V8NativeBridgeHostTests(unittest.TestCase):
 
         self.assertIsNone(circuit)
 
-    def test_gemma4_vision_patch_projection_uses_fp16_weight_kernel(self) -> None:
+    def test_gemma4_vision_patch_projection_defers_to_weight_dtype(self) -> None:
         gemma = build_ir_v8._load_builtin_template_doc("gemma4_vision")
         self.assertIsNotNone(gemma)
-        self.assertEqual(gemma["kernels"]["patch_proj"], "gemm_nt_f16")
+        header = gemma["block_types"]["vision_encoder"]["header"]
+        patch = next(item for item in header if isinstance(item, dict) and item.get("id") == "patch_proj")
+        self.assertEqual(patch["op"], "patch_proj")
+        self.assertNotIn("kernel", patch)
+        self.assertNotIn("patch_proj", gemma["kernels"])
 
     def test_gemma4_vision_rope_theta_overrides_common_rope_default(self) -> None:
         circuit = build_ir_v8._load_builtin_template_doc("gemma4_vision")
