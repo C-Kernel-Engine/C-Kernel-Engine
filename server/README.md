@@ -192,3 +192,30 @@ explained in the v8 serving runbook linked above.
 
 Use `cks-v8-run serve` as the model lifecycle entry point rather than adding
 server flags to `ck_chat.py` or `ck_run_v8.py`.
+
+### Gemma 4 serving checks
+
+Use a local snapshot of [Google's Gemma 4 E4B IT processor](https://huggingface.co/google/gemma-4-E4B-it)
+with its original template, tokenizer and processor configuration. The optional
+test runs Transformers offline. It compares both prompts crossing the HTTP
+boundary with the publisher processor's rendering, including the initial BOS
+and tool-result continuation. A scripted session isolates serving from generation.
+
+```sh
+CK_GEMMA4_PROCESSOR=/path/to/snapshot HF_HUB_OFFLINE=1 python -m pytest -q server/tests/test_gemma_tool_protocol.py -k publisher_processor
+```
+
+For the live agent check, use the resolved Gemma 4 tools profile with a
+256-token request output cap. Run the existing SDK test in an environment
+with google-antigravity 0.1.20. Supply the expected hashes from the build
+and use a fresh workspace and report path.
+
+```sh
+python -m server.gemma_antigravity_acceptance --endpoint http://127.0.0.1:8000/v1 --model "$MODEL" \
+  --expected-serving-identity "$SERVING_SHA" --expected-session-library-sha256 "$SESSION_SHA" \
+  --workspace build/gemma-sdk-work --output build/gemma-sdk.json
+```
+
+A tool task outcome measures the combined agent, model and server. Check
+the identity, actual calls and result handling before attributing a failure.
+Neither check establishes numerical parity.

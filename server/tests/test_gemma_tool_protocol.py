@@ -198,3 +198,52 @@ def test_gemma_http_rejects_bad_number_then_serves_valid_call(stream, number):
         assert follow_up.json()["status"] == "completed"
         assert any(item["type"] == "function_call"
                    for item in follow_up.json()["output"])
+
+
+def test_gemma4_publisher_processor_http_roundtrip():
+    """Compare CKE serving with Google's processor, independently of model quality."""
+    import os
+    source = os.environ.get("CK_GEMMA4_PROCESSOR")
+    if not source:
+        pytest.skip("set CK_GEMMA4_PROCESSOR to a local google/gemma-4-E4B-it snapshot")
+    from transformers import AutoProcessor
+    from version.v8.scripts.ck_serve_v8 import create_app as serving_app
+
+    processor = AutoProcessor.from_pretrained(source, local_files_only=True)
+    assert type(processor).__name__ == "Gemma4Processor"
+    tokenizer = processor.tokenizer
+    session = _Session()
+    tools = [{"type": "function", "function": {k: v for k, v in TOOL.items() if k != "type"}}]
+    client = TestClient(serving_app(
+        session, model="gemma-test", chat_template=processor.chat_template,
+        renderer_tokens={"bos_token": tokenizer.bos_token, "eos_token": tokenizer.eos_token},
+        auto_bos_token_text=tokenizer.bos_token, tool_protocol="gemma4_dsl_v1",
+        stop_on_text=["<|tool_response>", "<eos>"],
+    ))
+    messages = [{"role": "user", "content": "Read /tmp/hello.txt"}]
+    publisher_messages = list(messages)
+    for turn in range(2):
+        result = client.post("/v1/chat/completions", json={
+            "model": "gemma-test", "messages": messages, "tools": tools,
+        })
+        assert result.status_code == 200, result.text
+        expected = processor.apply_chat_template(
+            publisher_messages, tools=tools, add_generation_prompt=True, tokenize=False, enable_thinking=False,
+        )
+        assert tokenizer.bos_token + session.prompts[turn] == expected
+        assert "<|tool_response>" in session.stops[turn]
+        choice = result.json()["choices"][0]
+        if turn == 0:
+            assert choice["finish_reason"] == "tool_calls"
+            call, = choice["message"]["tool_calls"]
+            assert call["function"]["name"] == "read_file"
+            assert json.loads(call["function"]["arguments"]) == {"path": "/tmp/hello.txt"}
+            publisher_messages.extend([
+                {"role": "assistant", "content": "", "tool_calls": [{"type": "function",
+                 "function": {"name": "read_file", "arguments": {"path": "/tmp/hello.txt"}}}]},
+                {"role": "tool", "name": "read_file", "content": "cobalt"},
+            ])
+            messages.extend([choice["message"], {"role": "tool", "tool_call_id": call["id"],
+                                                  "content": "cobalt"}])
+        else:
+            assert choice["finish_reason"] == "stop"
