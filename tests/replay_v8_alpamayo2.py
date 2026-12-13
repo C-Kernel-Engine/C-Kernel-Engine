@@ -4,6 +4,7 @@ import argparse
 import ctypes
 import hashlib
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -12,6 +13,49 @@ import numpy as np
 
 from version.v8.alpamayo2.generate import SHARDS, compile_graph, load
 
+
+
+FIELDS = (
+    "path_m",
+    "peak_speed_m_s",
+    "peak_acceleration_m_s2",
+    "peak_jerk_m_s3",
+    "peak_yaw_rate_rad_s",
+    "max_course_heading_gap_rad",
+    "net_yaw_rad",
+    "final_left_m",
+)
+
+
+def measure(library, poses):
+    fn = library.ck_edge_metrics
+    fn.argtypes = [
+        np.ctypeslib.ndpointer(dtype=dtype, shape=shape, flags="C_CONTIGUOUS")
+        for dtype, shape in (
+            (np.float32, (64, 3)),
+            (np.float32, (64, 3, 3)),
+            (np.float64, (len(FIELDS),)),
+        )
+    ]
+    result = np.empty(len(FIELDS), np.float64)
+    status = fn(
+        np.ascontiguousarray(poses["xyz"]), np.ascontiguousarray(poses["rot"]), result
+    )
+    if status or not np.isfinite(result).all():
+        raise ValueError(f"invalid trajectory, status {status}")
+    return dict(zip(FIELDS, result.tolist()))
+
+
+def straight_review(metrics, navigation, threshold_deg=15.0):
+    """Flag heading change for review without inferring lane geometry."""
+    if not 0 < threshold_deg <= 180:
+        raise ValueError("invalid review angle")
+    if navigation.strip().casefold() != "continue straight":
+        return None
+    return {
+        "threshold_deg": threshold_deg,
+        "review": abs(math.degrees(metrics["net_yaw_rad"])) > threshold_deg,
+    }
 
 def inputs(path):
     with np.load(path) as data:
@@ -146,7 +190,17 @@ def main():
         print(elapsed, stages, result["ids"], result["xyz"][-1])
         checks.append(evaluate(result, oracle))
     np.savez(folder / "native.npz", **result, seconds=elapsed, stages=breakdown, input_sha256=digest)
+    library = ctypes.CDLL(str((folder / "generated.so").resolve()))
+    diagnostics = {}
+    for label, poses in (("native", result), ("reference", oracle)):
+        summary = measure(library, poses)
+        diagnostics[label] = {
+            "metrics": summary,
+            "straight_review": straight_review(summary, str(oracle["navigation"])),
+        }
+    print(diagnostics)
     metrics = {
+        "trajectory": diagnostics,
         "seconds": elapsed,
         "oracle_seconds": oracle["seconds"].tolist(),
         "oracle_preparation_seconds": oracle["preparation"].tolist(),
