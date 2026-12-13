@@ -1538,6 +1538,11 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         raise ValueError("training_float_inputs must be a unique ordered tensor list")
     if float_input_order and cfg.get("train_batch_policy") != "fixed":
         raise ValueError("float training inputs require a fixed batch")
+    input_gradient_order = cfg.get("training_input_gradients", [])
+    if (not isinstance(input_gradient_order, list)
+            or any(tid not in float_input_order for tid in input_gradient_order)
+            or len(set(input_gradient_order)) != len(input_gradient_order)):
+        raise ValueError("invalid training input gradient declaration")
     float_inputs = []
     float_offset = 0
     produced = {ref.get("tensor") for op in forward_ops
@@ -1545,7 +1550,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     for tid in float_input_order:
         meta = tensors.get(tid, {})
         if (tid not in tvars_f32 or meta.get("dtype") != "fp32"
-                or meta.get("kind") != "input" or meta.get("requires_grad") is not False
+                or meta.get("kind") != "input"
+                or meta.get("requires_grad") is not (tid in input_gradient_order)
                 or meta.get("persistent", False) or tid in produced):
             raise ValueError("invalid external FP32 training input: " + tid)
         n = tensor_numel[tid]
@@ -1553,6 +1559,21 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
             raise ValueError("float training input capacity exceeded")
         float_inputs.append(dict(tensor=tid, offset=float_offset, count=n, shape=list(meta["shape"]), dtype="fp32"))
         float_offset += n
+    input_gradients = []
+    gradient_count = 0
+    if input_gradient_order:
+        written = {ref.get("tensor") for op in backward_ops
+                   for ref in op.get("dataflow", {}).get("outputs", {}).values()}
+        for tid in input_gradient_order:
+            gid = "grad.act." + tid
+            meta = tensors.get(gid, {})
+            if (gid not in written or gid not in tvars_f32
+                    or meta.get("kind") != "grad_activation" or meta.get("dtype") != "fp32"
+                    or meta.get("shape") != tensors[tid]["shape"]
+                    or tensor_numel[gid] != tensor_numel[tid]):
+                raise ValueError("missing or invalid input gradient: " + tid)
+            input_gradients.append((tvars_f32[gid], gradient_count, tensor_numel[tid]))
+            gradient_count += tensor_numel[tid]
     zero_input_order = cfg.get("training_zero_inputs", [])
     if (not isinstance(zero_input_order, list)
             or any(not isinstance(tid, str) for tid in zero_input_order)
@@ -2027,6 +2048,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     ap("static size_t g_memory_floats = 0;")
     if float_inputs:
         ap("static int g_float_inputs_ready = 0;")
+        if input_gradients:
+            ap("static int g_input_gradients_ready = 0;")
         ap("static int g_float_forward_ready = 0;")
     ap("static float g_dummy_f32[1];")
     ap("static int32_t g_dummy_i32[(CK_NUM_TOKENS > 0 ? CK_NUM_TOKENS : 1)];")
@@ -2155,6 +2178,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         ap("    ck_train_clear_native_contexts();")
     if float_inputs:
         ap("    g_float_inputs_ready = 0;")
+        if input_gradients:
+            ap("    g_input_gradients_ready = 0;")
         ap("    g_float_forward_ready = 0;")
     ap("    if (g_memory != NULL) {")
     ap("        free(g_memory);")
@@ -2273,6 +2298,22 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     ap("    return (int)cursor;")
     ap("}")
     ap("")
+    if input_gradients:
+        ap("int ck_train_get_input_gradient_snapshot_numel(void) { return %d; }" % gradient_count)
+        ap("int ck_train_export_input_gradient_snapshot(float *dst, int dst_numel) {")
+        ap("    if (g_memory == NULL || dst == NULL) return -1;")
+        ap("    if (dst_numel < %d) return -2;" % gradient_count)
+        ap("    uintptr_t begin = (uintptr_t)dst;")
+        ap("    if (begin %% _Alignof(float) != 0 || begin > UINTPTR_MAX - (size_t)%d * sizeof(float)) return -2;" % gradient_count)
+        ap("    uintptr_t end = begin + (size_t)%d * sizeof(float);" % gradient_count)
+        ap("    uintptr_t arena = (uintptr_t)g_memory;")
+        ap("    if (begin < arena + g_memory_floats * sizeof(float) && arena < end) return -2;")
+        ap("    if (!g_input_gradients_ready) return -3;")
+        for var, offset, count in input_gradients:
+            ap("    memcpy(dst + %d, %s, (size_t)%d * sizeof(float));" % (offset, var, count))
+        ap("    return %d;" % gradient_count)
+        ap("}")
+        ap("")
     ap("int ck_train_get_loss(float *loss_out) {")
     ap("    if (loss_out == NULL) return -1;")
     ap("    *loss_out = g_loss_scalar[0];")
@@ -2538,6 +2579,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         ap("    ck_train_clear_native_contexts();")
     if float_inputs:
         ap("    g_float_inputs_ready = 0;")
+        if input_gradients:
+            ap("    g_input_gradients_ready = 0;")
         ap("    g_float_forward_ready = 0;")
     ap("    if (g_memory != NULL && g_memory_floats > 0) {")
     ap("        memset(g_memory, 0, g_memory_floats * sizeof(float));")
@@ -2609,6 +2652,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     ap("}")
     ap("")
     ap("void ck_zero_grad_activations(void) {")
+    if input_gradients:
+        ap("    g_input_gradients_ready = 0;")
     ap("    if (g_memory == NULL) return;")
     ap("    if (CK_GRAD_ACT_SIZE > 0) {")
     ap("        memset(g_memory + CK_GRAD_ACT_OFFSET, 0, CK_GRAD_ACT_SIZE * sizeof(float));")
@@ -3899,6 +3944,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
                 ap("    if (!g_native_contexts_ready || !g_native_forward_ready) return -6;")
         if float_inputs and phase in ("forward", "backward", "backward_trace", "evaluation_loss"):
             ap("    if (!g_float_inputs_ready) return -5;")
+            if input_gradients:
+                ap("    g_input_gradients_ready = 0;")
             if phase == "forward":
                 ap("    g_float_forward_ready = 0;")
             else:
@@ -4920,6 +4967,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         if native_context_specs:
             ap("    g_native_forward_ready = g_native_backward_ready = 0;")
         ap("    g_float_inputs_ready = 0;")
+        if input_gradients:
+            ap("    g_input_gradients_ready = 0;")
         ap("    g_float_forward_ready = 0;")
         ap("    if (!g_memory || !inputs || count != (size_t)%d) return -1;" % float_offset)
         ap("    uintptr_t begin = (uintptr_t)inputs;")
@@ -5173,6 +5222,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     ap("")
 
     ap("int ck_train_step_with_i32_ex(const int32_t *token_ids, const int32_t *targets, int valid_tokens, const int32_t *integer_inputs, size_t integer_count, float *loss_out, float lr) {")
+    if input_gradients:
+        ap("    g_input_gradients_ready = 0;")
     ap("    double t_step0 = ck_now_ms();")
     ap("    g_last_opt_applied = 0;")
     ap("    g_last_opt_calls = 0;")
@@ -5255,6 +5306,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     ap("    if (loss_out != NULL) {")
     ap("        *loss_out = g_loss_scalar[0];")
     ap("    }")
+    if input_gradients:
+        ap("    g_input_gradients_ready = 1;")
     ap("    return fwd + bwd + opt;")
     ap("}")
     ap("")
@@ -5270,6 +5323,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         "evaluation_loss_ops": len(evaluation_loss_ops),
         "evaluation_entry": "ck_train_eval_step",
         "float_inputs": float_inputs,
+        "input_gradient_order": input_gradient_order,
+        "input_gradient_snapshot_floats": gradient_count,
         "native_contexts": native_context_specs,
         "float_input_count": float_offset,
         "zero_input_order": zero_input_order,

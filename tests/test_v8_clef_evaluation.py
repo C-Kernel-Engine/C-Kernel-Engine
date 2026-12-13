@@ -47,14 +47,27 @@ class NativeEvaluation(unittest.TestCase):
 
         self.doc, self.raw, self.records = load_package(self.path, self.pin)
 
-    def runtime(self, name):
+    def runtime(self, name, **kwargs):
         from version.v8.decision.train_clef_head import Runtime
 
         folder = self.folder / name
         folder.mkdir()
-        rt = Runtime(folder, self.doc, self.raw, self.records[0]["arrays"])
+        rt = Runtime(folder, self.doc, self.raw, self.records[0]["arrays"], **kwargs)
         self.addCleanup(rt.close)
         return rt
+
+    def test_hidden_gradient_lifetime(self):
+        arrays = self.records[0]["arrays"]
+        rt = self.runtime("features", differentiate_hidden=True)
+        with self.assertRaises(RuntimeError):
+            rt.hidden_gradient()
+        rt.step(arrays, 0.001)
+        gradient = rt.hidden_gradient()
+        self.assertEqual(gradient.shape, arrays["hidden"].shape)
+        self.assertTrue(np.isfinite(gradient).all() and np.any(gradient))
+        rt.evaluate(arrays)
+        with self.assertRaises(RuntimeError):
+            rt.hidden_gradient()
 
     def state(self, rt):
         from version.v8.decision.train_clef_head import workflow

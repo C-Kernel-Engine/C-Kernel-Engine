@@ -72,6 +72,7 @@ class Runtime:
         first,
         *,
         resume=False,
+        differentiate_hidden=False,
         workspace_limit_bytes=2 * 1024**3,
     ):
         require(
@@ -88,6 +89,7 @@ class Runtime:
             options=g["options"],
             heads=g["heads"],
             feedforward=g["feedforward"],
+            differentiate_hidden=differentiate_hidden,
         )
         self.ir = ir
         engine = self.folder / "libckernel_engine.so"
@@ -156,6 +158,11 @@ class Runtime:
         )
         runtime = json.loads((self.folder / "runtime.json").read_text())
         self.summary = runtime["summary"]
+        require(
+            self.summary.get("input_gradient_order", [])
+            == (["input.hidden"] if differentiate_hidden else []),
+            "runtime hidden gradient mode mismatch",
+        )
         require(
             type(self.summary.get("memory_total_floats")) is int
             and 0 < self.summary["memory_total_floats"] * 4 <= workspace_limit_bytes,
@@ -246,6 +253,13 @@ class Runtime:
 
     def snapshot(self):
         return workflow._weight_export(self.lib)
+
+    def hidden_gradient(self):
+        """Return d(loss)/d(hidden) from the most recent successful step."""
+        if not self.summary.get("input_gradient_order"):
+            raise RuntimeError("build with differentiate_hidden=True")
+        values = workflow._array_export(self.lib, "input_gradient")
+        return values.reshape(self.ir["tensors"]["input.hidden"]["shape"])
 
     def batch(self, arrays):
         # Invalid host metadata must invalidate a previous feature binding too.

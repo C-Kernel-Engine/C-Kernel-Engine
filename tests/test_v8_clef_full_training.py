@@ -126,7 +126,8 @@ class FullHeadTraining(unittest.TestCase):
         )
         hidden = np.random.default_rng(42).normal(0, 0.2, (6, channels)).astype("f")
         ir, weights, graph = build_training_ir(
-            raw, hidden, questions=2, options=3, heads=heads, feedforward=feedforward
+            raw, hidden, questions=2, options=3, heads=heads, feedforward=feedforward,
+            differentiate_hidden=clef2,
         )
         if mixed:
             from tests.clef_mixed_oracle import install, projection_policy
@@ -366,8 +367,9 @@ class FullHeadTraining(unittest.TestCase):
                 opt.zero_grad()
                 if mixed:
                     projection_captures.clear()
+                hidden_leaf = torch.tensor(hidden, requires_grad=clef2)
                 out = head(
-                    torch.tensor(hidden)[None],
+                    hidden_leaf[None],
                     torch.tensor(md["input_ids"])[None],
                     torch.ones(1, 6, dtype=torch.long),
                     [record],
@@ -392,6 +394,17 @@ class FullHeadTraining(unittest.TestCase):
                     0.001,
                 )
                 assert rc > 0
+                if clef2:
+                    self.assertEqual(summary["input_gradient_order"], ["input.hidden"])
+                    self.assertEqual(summary["input_gradient_snapshot_floats"], hidden.size)
+                    actual_hidden = snapshot("input_gradient", hidden.size).reshape(hidden.shape)
+                    expected_hidden = hidden_leaf.grad.numpy()
+                    self.assertTrue(np.any(actual_hidden))
+                    close(actual_hidden, expected_hidden, "input.hidden", atol=3e-5, rtol=3e-4)
+                    errors["hidden_gradient"] = max(
+                        errors.get("hidden_gradient", 0.0),
+                        float(np.max(np.abs(actual_hidden - expected_hidden))),
+                    )
                 bound(abs(nl.value - loss.item()), 3e-5, "loss")
                 native_logits = wf.CERT._activation_snapshot(lib, summary)[
                     "act.option_logits"

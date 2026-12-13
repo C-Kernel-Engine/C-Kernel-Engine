@@ -13,12 +13,12 @@ from tests import test_v8_selective_training as backend
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def graph():
+def graph(*, differentiate=False):
     ir = backend.fixture()
     ir["ops"].pop(0)
     ir["tensors"].pop("weight.features")
     meta = ir["tensors"].pop("act.features")
-    meta.update(kind="input", requires_grad=False, persistent=False)
+    meta.update(kind="input", requires_grad=differentiate, persistent=False)
     ir["tensors"]["input.features"] = meta
 
     def replace(value):
@@ -36,6 +36,8 @@ def graph():
     ir["config"].update(
         train_batch_policy="fixed", training_float_inputs=["input.features"]
     )
+    if differentiate:
+        ir["config"]["training_input_gradients"] = ["input.features"]
     return ir
 
 
@@ -48,8 +50,18 @@ class FloatInputContractTests(unittest.TestCase):
             "trainable",
             "persistent",
             "dynamic",
+            "unknown_gradient",
+            "undeclared_gradient",
+            "duplicate_gradient",
         ):
             ir = graph()
+            if defect == "unknown_gradient":
+                ir["config"]["training_input_gradients"] = ["weight.up"]
+            if defect == "undeclared_gradient":
+                ir["config"]["training_input_gradients"] = ["input.features"]
+            if defect == "duplicate_gradient":
+                ir = graph(differentiate=True)
+                ir["config"]["training_input_gradients"] *= 2
             if defect == "weight":
                 ir["config"]["training_float_inputs"] = ["weight.up"]
             if defect == "duplicate":
@@ -226,6 +238,11 @@ class FloatInputContractTests(unittest.TestCase):
                 )
 
     def test_native_rejection_reuse_and_independent_gradient(self):
+        for differentiate in (False, True):
+            with self.subTest(differentiate=differentiate):
+                self.check_native_gradients(differentiate)
+
+    def check_native_gradients(self, differentiate):
         try:
             import torch
         except ImportError as exc:
@@ -238,7 +255,7 @@ class FloatInputContractTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "version/v8/scripts"))
         import run_training_workflow_v8 as wf
 
-        ir = backend.lower(graph())
+        ir = backend.lower(graph(differentiate=differentiate))
         layout = backend.planner.build_layout(
             ir, {"config": ir["config"]}, 64, strict=True
         )
@@ -380,8 +397,9 @@ class FloatInputContractTests(unittest.TestCase):
                 )
                 for _ in range(4):
                     opt.zero_grad()
+                    features = torch.from_numpy(a).requires_grad_()
                     z = (
-                        torch.from_numpy(a)
+                        features
                         @ params["up"].T
                         @ params["bridge"].T
                         @ params["score"].T
@@ -401,6 +419,19 @@ class FloatInputContractTests(unittest.TestCase):
                         0,
                     )
                     self.assertAlmostEqual(loss.value, expected.item(), delta=3e-5)
+                    if differentiate:
+                        export = lib.ck_train_export_input_gradient_snapshot
+                        export.argtypes = [C.c_void_p, C.c_int]
+                        buf = np.empty_like(a)
+                        self.assertEqual(export(None, 16), -1)
+                        self.assertEqual(export(buf.ctypes.data, 15), -2)
+                        self.assertEqual(export(lib.test_features(), 16), -2)
+                        self.assertEqual(export(buf.ctypes.data, 16), 16)
+                        np.testing.assert_allclose(buf, features.grad.numpy(), atol=3e-6, rtol=3e-4)
+                        supply(b)
+                        self.assertEqual(export(buf.ctypes.data, 16), -3)
+                    else:
+                        self.assertFalse(hasattr(lib, "ck_train_export_input_gradient_snapshot"))
                     grads = np.concatenate(
                         [
                             params[n].grad.numpy().ravel()
