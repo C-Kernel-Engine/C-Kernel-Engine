@@ -1398,7 +1398,11 @@ def _validate_training_storage(ir2, tensors, manifest=None):
 
 def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional[Dict[str, Any]] = None, layout: Optional[Dict[str, Any]] = None, exec_plan: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
     identity = {"evaluation_contract": "forward_and_single_declared_loss_seed_v1", "ir2": ir2, "manifest": manifest or {}, "layout": layout or {}, "exec_plan": exec_plan or {}}
-    declared_ids = set()
+    muon_names = (ir2.get("config") or {}).get("muon_parameters", [])
+    if (not isinstance(muon_names, list) or any(not isinstance(n, str) or not n for n in muon_names)
+            or len(set(muon_names)) != len(muon_names)):
+        raise ValueError("muon_parameters must be a unique list of parameter names")
+    declared_ids = {"muon_prepare_f32"} if muon_names else set()
     for op in list(ir2.get("forward", [])) + list(ir2.get("backward", [])):
         if "map_call" in op and type(op["map_call"]) is not bool:
             raise ValueError("map_call must be boolean")
@@ -1646,6 +1650,43 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         if not isinstance(numel, int) or numel <= 0:
             raise RuntimeError("Missing positive numel for optimizer tensor pair: %s" % wname)
         opt_pairs.append((wname, gvar, wvar, mvar, vvar, int(numel)))
+    # Prepare all selected candidates before publishing any matrix. The
+    # existing first-moment slot holds Muon momentum across checkpoint resume.
+    muon_shapes = {}
+    muon_scratch = 0
+    if muon_names:
+        provider = kernel_map["muon_prepare_f32"]
+        resolved = resolve_decl_for_kernel("muon_prepare_f32")
+        abi = provider.get("call_abi", {})
+        expected = ["grad", "weight", "momentum", "scratch", "capacity", "rows", "cols", "lr", "decay"]
+        sources = ["activation:grad", "activation:weight", "activation:momentum", "output:scratch"]
+        sources.extend("runtime:" + name for name in expected[4:])
+        if ("adamw_update_f32" not in used_decl or not resolved
+                or provider.get("operation_interface") != "optimizer.muon.fp32_nesterov_095_ns5.prepare.v1"
+                or abi.get("version") != 1
+                or [(p["name"], p["source"]) for p in abi["params"]] != list(zip(expected, sources))
+                or [arg for _, arg in resolved[1]] != expected
+                or resolved[0] != "ck_muon_prepare_f32"
+                or provider.get("impl", {}).get("function") != resolved[0]
+                or provider.get("modes", {}).get("training") is not True
+                or provider.get("variant") != "fp32_nesterov_095_ns5"):
+            raise ValueError("missing Muon training contract")
+        used_decl["muon_prepare_f32"] = resolved
+        for name, _, _, _, _, numel in opt_pairs:
+            if name not in muon_names:
+                continue
+            shape = tensors["weight." + name].get("shape")
+            if (not isinstance(shape, list) or len(shape) != 2
+                    or any(type(d) is not int or d < 2 for d in shape)
+                    or math.prod(shape) != numel or tensor_numel["weight." + name] != numel):
+                raise ValueError("Muon requires a contiguous matrix: " + name)
+            need = 3*numel + 2*min(shape)**2
+            muon_shapes[name] = (*shape, need)
+            muon_scratch += need
+        if set(muon_shapes) != set(muon_names):
+            raise ValueError("Muon targets must be trainable parameters")
+        if muon_scratch > 16 * 1024 * 1024:
+            raise ValueError("Muon candidate scratch exceeds 64 MiB")
     parameter_gradient_snapshot_floats = sum(int(row[5]) for row in opt_pairs)
 
     # Runtime weight hydration order for ck_train_init (flattened fp32 payload).
@@ -4942,11 +4983,34 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         ap("    const float max_grad_norm = (float)CK_MAX_GRAD_NORM;")
         ap("    int call_count = 0;")
         ap("    /* Parameter gradients are already a token-weighted mean. */")
+        if muon_shapes:
+            ap("    if (max_grad_norm != 0.0f || !isfinite(lr) || lr < 0.0f) return -7;")
+            for name, grad, weight, moment, variance, count in opt_pairs:
+                if name not in muon_shapes:
+                    ap(f"    for (size_t j = 0; j < {count}; ++j) {{")
+                    ap(f"        if (!isfinite({grad}[j]) || !isfinite({weight}[j]) || "
+                       f"!isfinite({moment}[j]) || !isfinite({variance}[j]) || {variance}[j] < 0.0f) return -8;")
+                    ap("    }")
+            for i, (name, grad, weight, moment, _, _) in enumerate(opt_pairs):
+                if name in muon_shapes:
+                    rows, cols, need = muon_shapes[name]
+                    ap(f"    static float candidate_{i}[{need}];")
+                    ap(f"    if (ck_muon_prepare_f32({grad}, {weight}, {moment}, candidate_{i}, "
+                       f"{need}, {rows}, {cols}, lr, weight_decay) != 0) return -8;")
         ap("    g_opt_step += 1;")
         if skipped_opt_non_fp32:
             ap("    /* skipped non-fp32 optimizer params: %d */" % len(skipped_opt_non_fp32))
 
-        if "adamw_clip_update_multi_f32" in used_decl and len(opt_pairs) > 0:
+        if muon_shapes:
+            for i, (name, grad, weight, moment, variance, numel) in enumerate(opt_pairs):
+                if name in muon_shapes:
+                    ap(f"    memcpy({weight}, candidate_{i}, {numel} * sizeof(float));")
+                    ap(f"    memcpy({moment}, candidate_{i} + {numel}, {numel} * sizeof(float));")
+                else:
+                    ap(f"    adamw_update_f32({grad}, {weight}, {moment}, {variance}, {numel}, "
+                       "lr, beta1, beta2, eps, weight_decay, g_opt_step);")
+            ap(f"    call_count = {len(opt_pairs)};")
+        elif "adamw_clip_update_multi_f32" in used_decl and len(opt_pairs) > 0:
             ap("    /* Fused multi-tensor AdamW + per-tensor norm clip update. */")
             ap("    float *grads[%d] = {%s};" % (len(opt_pairs), ", ".join([gvar for (_wname, gvar, _wvar, _mvar, _vvar, _numel) in opt_pairs])))
             ap("    float *weights[%d] = {%s};" % (len(opt_pairs), ", ".join([wvar for (_wname, _gvar, wvar, _mvar, _vvar, _numel) in opt_pairs])))
@@ -5167,6 +5231,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     ap("        /* Boundary reached: apply one optimizer update per window. */")
     ap("        double t_opt0 = ck_now_ms();")
     ap("        opt = ck_train_optimizer_step(lr);")
+    if muon_shapes:
+        ap("        if (opt < 0) { ck_zero_grad(); g_accum_step = 0; g_accum_tokens = 0; return opt; }")
     ap("        double t_opt1 = ck_now_ms();")
     ap("        opt_ms = t_opt1 - t_opt0;")
     ap("        opt_applied = 1;")
@@ -5227,6 +5293,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
             kid: declaration[0] for kid, declaration in sorted(used_decl.items())
         },
         "optimizer_pairs": len(opt_pairs),
+        "muon_parameters": sorted(muon_shapes),
+        "muon_candidate_bytes": 4 * muon_scratch,
         "runtime_contract_sha256": runtime_contract_sha256,
         "parameter_gradient_order": [wname for (wname, _gvar, _wvar, _mvar, _vvar, _numel) in sorted(opt_pairs, key=lambda x: x[0])],
         "parameter_gradient_numel": [int(_numel) for (_wname, _gvar, _wvar, _mvar, _vvar, _numel) in sorted(opt_pairs, key=lambda x: x[0])],

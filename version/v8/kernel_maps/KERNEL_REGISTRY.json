@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 754,
+      "total": 755,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -244,7 +244,7 @@
         "multimodal_prefix_insert": 1,
         "multiply_add_rows_checked": 2,
         "narrow_f32_bf16_checked": 1,
-        "optimizer": 4,
+        "optimizer": 5,
         "packed_projection_backward": 1,
         "packed_projection_forward": 1,
         "partial_rope_concat": 3,
@@ -111158,6 +111158,180 @@
       ],
       "name": "multiply_add_rows_checked_f32",
       "_source_file": "multiply_add_rows_checked_f32.json"
+    },
+    {
+      "id": "muon_prepare_f32",
+      "op": "optimizer",
+      "variant": "fp32_nesterov_095_ns5",
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "weights": [],
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "cols"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "cols"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "momentum",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "cols"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "capacity"
+          ],
+          "desc": "Candidate weights followed by momentum and temporary storage",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "params": [
+        {
+          "name": "capacity",
+          "dtype": "size_t"
+        },
+        {
+          "name": "rows",
+          "dtype": "size_t"
+        },
+        {
+          "name": "cols",
+          "dtype": "size_t"
+        },
+        {
+          "name": "lr",
+          "dtype": "fp32"
+        },
+        {
+          "name": "decay",
+          "dtype": "fp32"
+        }
+      ],
+      "impl": {
+        "function": "ck_muon_prepare_f32",
+        "c_declaration": "int ck_muon_prepare_f32(const float *grad, const float *weight, const float *momentum, float *scratch, size_t capacity, size_t rows, size_t cols, float lr, float decay);",
+        "sources": [
+          "src/kernels/muon_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_muon_training.py"
+        ]
+      },
+      "notes": "Prepare only. The caller commits weight and momentum together on zero status.",
+      "operation_interface": "optimizer.muon.fp32_nesterov_095_ns5.prepare.v1",
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "weight",
+            "source": "activation:weight",
+            "ports": [
+              "input:weight"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "momentum",
+            "source": "activation:momentum",
+            "ports": [
+              "input:momentum"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "scratch",
+            "source": "output:scratch",
+            "ports": [
+              "output:scratch"
+            ],
+            "cast": "float *"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows"
+          },
+          {
+            "name": "cols",
+            "source": "runtime:cols"
+          },
+          {
+            "name": "lr",
+            "source": "runtime:lr"
+          },
+          {
+            "name": "decay",
+            "source": "runtime:decay"
+          }
+        ]
+      },
+      "name": "muon_prepare_f32",
+      "_source_file": "muon_prepare_f32.json"
     },
     {
       "id": "narrow_f32_bf16_checked",

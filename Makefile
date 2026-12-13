@@ -566,6 +566,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/fused/rmsnorm_q8_k_fused.c \
 	           src/kernels/gemm_kernels_f16.c \
 	           src/kernels/optimizer_kernels.c \
+	           src/kernels/muon_kernels.c \
 	           src/kernels/optimizer_kernels_bf16.c \
 	           src/kernels/add_kernels_bf16.c \
 	           src/kernels/topk_kernels.c \
@@ -6963,6 +6964,7 @@ V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer
 
 v8-training-certify-fp32: $(LIB)
+	@$(PYTHON) -m pytest -q tests/test_v8_muon_training.py
 	@$(PYTHON) -m unittest tests.test_v8_training_ownership tests.test_v8_encoder_bridge_training
 	@$(PYTHON) version/v8/scripts/run_training_certification_v8.py \
 		--run-dir "$(V8_TRAIN_CERT_RUN_DIR)" \

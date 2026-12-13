@@ -52,13 +52,16 @@ class PackedLoRA(unittest.TestCase):
     def test_generated_q4_k(self):
         self.certify("q4_k")
 
+    def test_generated_q4_k_muon(self):
+        self.certify("q4_k", muon=True)
+
     def test_generated_q8_0(self):
         self.certify("q8_0")
 
     def test_adapter_only(self):
         self.certify("q4_k", adapter_only=True)
 
-    def certify(self, quant, adapter_only=False):
+    def certify(self, quant, adapter_only=False, muon=False):
         rng = np.random.default_rng(1534)
         width = FORMATS[quant][1]
         raw = bytearray()
@@ -80,6 +83,11 @@ class PackedLoRA(unittest.TestCase):
                         weight["requires_grad"] = False
                         ir["tensors"][weight["tensor"]]["requires_grad"] = False
         ir2 = lower(ir)
+        optimizer_factory = None
+        if muon:
+            from tests.test_v8_muon_training import hybrid
+            optimizer_factory = hybrid
+            ir2["config"]["muon_parameters"] = ["up"]
         self.assertNotIn("weight.bridge", ir2["tensors"])
         self.assertTrue(any(op["kernel_id"] == "packed_projection_backward"
                             for op in ir2["backward"]))
@@ -101,6 +109,7 @@ class PackedLoRA(unittest.TestCase):
 
         certify_training(self, ir2, training_registry(), values,
                          {"lora.demo.a", "lora.demo.b"} | (set() if adapter_only else {"up", "score"}), oracle,
+                         optimizer_factory=optimizer_factory,
                          probe_parameter="lora.demo.b" if adapter_only else "up",
                          learning_rate=.03 if adapter_only else (.01 if quant == "q4_k" else .02), checked_runtime=True, fresh_process=True, check_evaluation=True,
                          precision_label=quant + " frozen / FP32 LoRA",
