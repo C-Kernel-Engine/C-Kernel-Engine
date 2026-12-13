@@ -6081,6 +6081,12 @@ kernel-coverage:
 kernel-coverage-md:
 	@$(PYTHON) scripts/kernel_coverage.py --markdown
 
+.PHONY: test-gate-contracts
+test-gate-contracts:
+	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
+	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
+		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
+
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py
 
