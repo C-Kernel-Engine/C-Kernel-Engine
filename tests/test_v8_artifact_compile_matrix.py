@@ -157,6 +157,27 @@ def test_real_manifest_compiles_through_both_execution_phases(
         if mode == "prefill":
             args.extend(("--prefill-chunk-len", "32"))
         _run(args)
+        if case["model"] == "nemotron_h":
+            # Check both phases. A successful link cannot detect a Q8 port
+            # bound to the FP32 source of the quantizer.
+            ops = json.loads((mode_dir / "lowered.json").read_text())["operations"]
+            by_layer = {(op["layer"], op["op"]): op for op in ops if "layer" in op}
+            for layer, kind in enumerate(config["layer_kinds"]):
+                if kind not in {"attention", "mamba"}:
+                    continue
+                quant = by_layer[layer, "quantize_input_0"]
+                produced = quant["outputs"]["output"]
+                assert quant["activations"]["input"]["buffer"] == "layer_input"
+                assert produced["dtype"] == "q8_0"
+                assert produced["buffer"] == "main_stream_q8"
+                projections = ("mamba_in_proj",) if kind == "mamba" else ("q_proj", "k_proj", "v_proj")
+                for name in projections:
+                    consumer = by_layer[layer, name]
+                    assert quant["idx"] < consumer["idx"]
+                    # The provider can expose its single activation as A or x.
+                    (activation,) = consumer["activations"].values()
+                    for key in ("dtype", "buffer", "activation_offset"):
+                        assert activation[key] == produced[key], (mode, layer, name, key)
         outputs[f"{mode}_call"] = mode_dir / "call.json"
         outputs[f"{mode}_layout"] = mode_dir / "layout.json"
         if mode == "decode":
