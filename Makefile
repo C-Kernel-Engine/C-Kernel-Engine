@@ -4697,6 +4697,22 @@ test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
 	@$(PYTHON) -m unittest tests.test_v8_q4k_decode_m2 -v
 	@$(PYTHON) -m unittest tests.test_v8_dsl_nightly_registration -v
 
+# Bounded CPU replays. No publisher checkpoints or model downloads are required.
+.PHONY: test-v8-circuit-replay
+test-v8-circuit-replay:
+	@$(PYTHON) -c 'import torch, safetensors.torch, numpy, jsonschema'
+	@OMP_NUM_THREADS=1 CK_NUM_THREADS=4 $(PYTHON) -m pytest -q -rs \
+		tests/test_v8_cosmos_action_loop.py::test_generated_action_loop \
+		tests/test_v8_granite_docling_vision_stack.py::test_generated_stack_retains_taps_before_final_norm \
+		tests/test_v8_parakeet_generated_frontend.py \
+		tests/test_v8_qwen3_tts_codec_waveform.py::Qwen3TTSCodecWaveformTest::test_synthetic_generated_pcm_and_recovery \
+		tests/test_v8_quantized_write_bounds.py \
+		tests/test_v8_gemma4_provider_contracts.py::Gemma4ProviderContractTests::test_vision_patch_projection_follows_stored_weight_dtype \
+		tests/test_v8_model_novelty_report.py::V8ModelNoveltyCompositeCircuitTests \
+		tests/test_v8_qwen36vl_explicit_circuit.py \
+		tests/test_v8_safetensors_to_bump.py::test_nemotron_h_safetensors_to_bump_dry_run_maps_dense_mamba_attention_relu2_without_moe \
+		tests/test_v8_safetensors_to_bump.py::test_qwen3vl_safetensors_vision_maps_temporal_patch_split
+
 test-v8-dsl: test-v8-dsl-policy test-numerical-contracts test-v8-template-circuit-audit
 
 v8-model-kernel-inspect:
