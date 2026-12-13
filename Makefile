@@ -1453,6 +1453,15 @@ test-audio-v8-contracts:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_whisper_f16_gemm_benchmark.py
 	$(MAKE) --no-print-directory test-whisper-pytorch-e2e-auto
 
+.PHONY: test-workflow-graders v8-workflow-gate
+test-workflow-graders:
+	@$(PYTHON) -m unittest server.tests.test_workflow_acceptance
+
+v8-regression-fast: test-workflow-graders
+
+v8-workflow-gate: test-workflow-graders
+	@$(PYTHON) -m server.workflow_acceptance $(WORKFLOW_ARGS)
+
 .PHONY: test-server-schema
 test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests
