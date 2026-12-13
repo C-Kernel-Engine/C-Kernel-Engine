@@ -1,5 +1,6 @@
 """Numerical and compiler acceptance for frozen GGML base projections."""
 import ctypes as C
+import json
 from pathlib import Path
 import struct
 from copy import deepcopy
@@ -9,9 +10,13 @@ import numpy as np
 
 from tests.test_v8_lora_training import fixture, lower, training_registry, prepare_lora_weights
 from tests.v8_training_test_helpers import certify_training
+from version.v8.scripts.codegen_checked_calls_v8 import emit_checked_calls
+from version.v8.scripts.compile_checked_bundle_v8 import (
+    ROOT, IDENTITY_SYMBOL, _compile_checked_plan, compile_checked_provider_replay,
+)
 from version.v8.training.packed_projection import attach_packed_lora, FORMATS
 
-ENGINE = Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"
+MAPS = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps"
 
 
 def graph(width):
@@ -133,32 +138,72 @@ def block(quant, rng):
     return header + ((lo & 15) | (hi << 4)).tobytes(), (q.astype(float)-offset) / 64
 
 
-@unittest.skipUnless(ENGINE.exists(), "build the native engine first")
-class PackedProjectionKernel(unittest.TestCase):
-    def test_forward_and_adjoint(self):
-        lib = C.CDLL(str(ENGINE))
-        rng = np.random.default_rng(903)
-        for quant, (tag, lanes, _) in FORMATS.items():
-            with self.subTest(quant=quant):
-                blocks, codes = zip(*(block(quant, rng) for _ in range(9)))
-                w = np.concatenate(codes).reshape(3, 3*lanes)
-                raw = struct.pack("<i", tag) + b"".join(blocks)
-                words = np.frombuffer(raw + bytes(-len(raw) % 4), dtype="<i4")
-                for suffix, matrix in (("forward", w.T), ("backward", w)):
-                    fn = getattr(lib, "ck_packed_projection_" + suffix)
-                    fn.argtypes = [C.c_void_p]*3 + [C.c_size_t]*4 + [C.c_int]
-                    fn.restype = C.c_int
-                    x = rng.standard_normal((5, matrix.shape[0])).astype("f")
-                    out = np.full((5, matrix.shape[1]), 123., dtype="f")
-                    args = [x.ctypes.data, words.ctypes.data, out.ctypes.data,
-                            5, 3*lanes, 3, words.size, tag]
-                    for pos, value in ((2, x.ctypes.data), (3, 0), (4, 3*lanes-1),
-                                       (5, 2**63), (6, words.size-1), (7, 0)):
-                        bad = args.copy()
-                        bad[pos] = value
-                        self.assertLess(fn(*bad), 0)
-                        self.assertTrue((out == 123.).all())
-                    for _ in range(2):
-                        self.assertEqual(fn(*args), 0)
-                        np.testing.assert_allclose(out, x @ matrix, atol=3e-5, rtol=3e-5)
-                    self.assertEqual(words.tobytes()[:len(raw)], raw)
+def test_generated_packed_projection_adjoint(tmp_path):
+    runners = {}
+    types = ("const float *", "const int32_t *", "float *", "size_t",
+             "size_t", "size_t", "size_t", "int")
+    for direction, mode in (("forward", "prefill"), ("backward", "backward")):
+        provider = f"packed_projection_{direction}"
+        path = tmp_path / direction
+        path.mkdir()
+        kernel = json.loads((MAPS / f"{provider}.json").read_text())
+        abi = kernel["call_abi"]["params"]
+        entry = {
+            "function": f"ck_replay_{provider}",
+            "params": [{"name": arg["name"], "c_type": c_type}
+                       for arg, c_type in zip(abi, types, strict=True)],
+        }
+        call = {
+            "template_op_id": direction,
+            "function": kernel["impl"]["function"],
+            "call_abi": {"kernel_id": provider, "source_file": f"{provider}.json"},
+            "args": [{"name": arg["name"], "source": arg["source"], "expr": arg["name"]}
+                     for arg in abi],
+            "returns_status": True,
+        }
+        if mode == "prefill":
+            _, _, _, _, run = compile_checked_provider_replay(path, entry, [call])
+        else:
+            # The public provider replay helper defaults to prefill. Use the
+            # same checked emitter and verifier for the adjoint in backward mode.
+            circuit = {"name": entry["function"], "native_entry": entry}
+            plan = {
+                "entry": entry, "mode": mode, "operations": [call],
+                "runtime_extent_contract": {"version": 1, "runtime_lengths": {}},
+            }
+            (path / "call.json").write_text(json.dumps(plan))
+            (path / "layout.json").write_text("{}")
+            generated = path / "generated.c"
+            generated.write_text(emit_checked_calls(plan, ROOT, provider_replay=True))
+            policy = {"openmp": False, "fp_contract": "off", "provider_warnings": "error",
+                      "c_standard": "gnu11", "target_isa": "portable", "provider_replay": True}
+            _, _, _, _, run = _compile_checked_plan(
+                path, {"template": circuit}, circuit, {}, plan, {provider: kernel},
+                {entry["function"], IDENTITY_SYMBOL}, set(), generated, policy)
+
+        runners[direction] = run
+
+    rng = np.random.default_rng(903)
+    for quant, (tag, lanes, _) in FORMATS.items():
+        blocks, codes = zip(*(block(quant, rng) for _ in range(9)))
+        weights = np.concatenate(codes).reshape(3, 3 * lanes)
+        raw = struct.pack("<i", tag) + b"".join(blocks)
+        words = np.frombuffer(raw + bytes(-len(raw) % 4), dtype="<i4")
+        for direction, matrix in (("forward", weights.T), ("backward", weights)):
+            run = runners[direction]
+            x = rng.standard_normal((5, matrix.shape[0])).astype("f")
+            out = np.full((5, matrix.shape[1]), 123., dtype="f")
+            x_ptr = x.ctypes.data_as(C.POINTER(C.c_float))
+            out_ptr = out.ctypes.data_as(C.POINTER(C.c_float))
+            packed_ptr = words.ctypes.data_as(C.POINTER(C.c_int32))
+            args = [x_ptr, packed_ptr, out_ptr, 5, 3 * lanes, 3, words.size, tag]
+            for pos, value in ((2, x_ptr), (3, 0), (4, 3 * lanes - 1),
+                               (5, 2**63), (6, words.size - 1), (7, 0)):
+                bad = args.copy()
+                bad[pos] = value
+                assert run(*bad) < 0, (quant, direction, pos)
+                np.testing.assert_array_equal(out, 123.)
+            for _ in range(2):
+                assert run(*args) == 0, (quant, direction)
+                np.testing.assert_allclose(out, x @ matrix, atol=3e-5, rtol=3e-5)
+            assert words.tobytes()[:len(raw)] == raw
