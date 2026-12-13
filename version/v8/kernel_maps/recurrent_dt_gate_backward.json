@@ -39,6 +39,7 @@
   "constraints": {
     "notes": "Backward for softplus(alpha + dt_bias) * a."
   },
+  "modes": {"inference": false, "training": true, "backward": true},
   "impl": {
     "function": "recurrent_dt_gate_backward",
     "c_declaration": "void recurrent_dt_gate_backward(const float *d_gate, const float *alpha, const float *dt_bias, const float *a, float *d_alpha, float *d_dt_bias, float *d_a, int rows, int dim);",

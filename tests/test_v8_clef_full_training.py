@@ -67,9 +67,9 @@ class FullHeadTraining(unittest.TestCase):
         torch.manual_seed(611)
         root = Path(__file__).resolve().parents[1]
         sys.path.insert(0, str(root))
-        sys.path.insert(0, str(root / "version/v7/scripts"))
         sys.path.insert(0, str(root / "version/v8/scripts"))
-        import lower_ir2_backward_v7 as b, generate_train_layout_v7 as l, codegen_train_runtime_v7 as c, run_training_workflow_v8 as wf
+        sys.path.insert(0, str(root / "version/v8/scripts"))
+        import lower_ir2_backward_v8 as b, generate_train_layout_v8 as l, codegen_train_runtime_v8 as c, run_training_workflow_v8 as wf
         from version.v8.decision.build_clef_training_ir import (
             build_training_ir,
             training_registry,
@@ -145,7 +145,7 @@ class FullHeadTraining(unittest.TestCase):
             ir,
             reg,
             json.loads(
-                (root / "version/v7/kernel_maps/kernel_bindings.json").read_text()
+                (root / "version/v8/training/kernel_bindings.json").read_text()
             ),
             json.loads((root / "version/v8/scripts/grad_rules_v8.json").read_text()),
             strict=True,
@@ -890,13 +890,13 @@ class FullHeadTrainingContracts(unittest.TestCase):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[1]
-        sys.path.insert(0, str(root / "version/v7/scripts"))
+        sys.path.insert(0, str(root / "version/v8/scripts"))
         from tests.test_v8_clef_flash_complete_head import synthetic_weights
         from version.v8.decision.build_clef_training_ir import (
             build_training_ir,
             training_registry,
         )
-        import lower_ir2_backward_v7 as backward
+        import lower_ir2_backward_v8 as backward
 
         ir, weights, _ = build_training_ir(
             synthetic_weights(),
@@ -915,7 +915,7 @@ class FullHeadTrainingContracts(unittest.TestCase):
             ir,
             registry,
             json.loads(
-                (root / "version/v7/kernel_maps/kernel_bindings.json").read_text()
+                (root / "version/v8/training/kernel_bindings.json").read_text()
             ),
             json.loads((root / "version/v8/scripts/grad_rules_v8.json").read_text()),
             strict=True,
@@ -925,8 +925,8 @@ class FullHeadTrainingContracts(unittest.TestCase):
         return ir2, registry
 
     def emit(self, ir, registry):
-        import generate_train_layout_v7 as planner
-        import codegen_train_runtime_v7 as codegen
+        import generate_train_layout_v8 as planner
+        import codegen_train_runtime_v8 as codegen
 
         manifest = {"config": ir["config"]}
         layout = planner.build_layout(ir, manifest, 64, strict=True)

@@ -1,5 +1,10 @@
 # Activation Parity Testing Guide: CK vs llama.cpp
 
+For v8, start with the [X-Ray workflow](site/_pages/xray.html) and
+[layered checks](LAYERED_TEST_STRATEGY.md). Record the exact checkpoint,
+tensor type, kernel, shape and reference revision. The manual dump example
+below is historical and assumes a local build.
+
 This guide explains how to systematically debug activation divergence between
 C-Kernel-Engine and llama.cpp, testing one op at a time.
 
@@ -7,7 +12,7 @@ C-Kernel-Engine and llama.cpp, testing one op at a time.
 
 ```bash
 # 1. Built llama.cpp
-cd /home/antshiv/Workspace/C-Kernel-Engine/llama.cpp
+cd "$(git rev-parse --show-toplevel)/llama.cpp"
 cmake -B build && cmake --build build
 
 # 2. Built CK model

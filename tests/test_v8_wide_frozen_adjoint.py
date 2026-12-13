@@ -62,10 +62,10 @@ class WideFrozenAdjointTests(unittest.TestCase):
 
     def test_declared_selection_removes_only_frozen_weight_destination(self):
         from tests.test_v8_selective_training import codegen, planner
-        import lower_ir2_backward_v7 as backward
+        import lower_ir2_backward_v8 as backward
 
         rules = load("version/v8/scripts/grad_rules_v8.json")
-        bindings = load("version/v7/kernel_maps/kernel_bindings.json")
+        bindings = load("version/v8/training/kernel_bindings.json")
         with tempfile.TemporaryDirectory() as tmp:
             ir, default, registry, _, _, _, _ = build(Path(tmp), 3, vocab=16389)
         provider = "gemm_backward_input_accum64_f32"

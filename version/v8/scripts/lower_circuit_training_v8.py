@@ -552,13 +552,4 @@ def lower_circuit_training(
 
 
 def training_registry():
-    registry = json.loads(
-        (ROOT / "version/v7/kernel_maps/KERNEL_REGISTRY.json").read_text()
-    )
-    maps = {k["id"]: k for k in registry["kernels"]}
-    for path in (ROOT / "version/v8/kernel_maps").glob("*.json"):
-        m = json.loads(path.read_text())
-        if "id" in m:
-            maps[m["id"]] = m
-    registry["kernels"] = list(maps.values())
-    return registry
+    return json.loads((ROOT / "version/v8/kernel_maps/KERNEL_REGISTRY.json").read_text())

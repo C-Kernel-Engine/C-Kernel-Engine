@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 752,
+      "total": 755,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -244,7 +244,9 @@
         "multimodal_prefix_insert": 1,
         "multiply_add_rows_checked": 2,
         "narrow_f32_bf16_checked": 1,
-        "optimizer": 4,
+        "optimizer": 5,
+        "packed_projection_backward": 1,
+        "packed_projection_forward": 1,
         "partial_rope_concat": 3,
         "patch_projection": 2,
         "ple_gate_conv_inject": 4,
@@ -7729,14 +7731,14 @@
           "unittest/test_attention.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -8311,14 +8313,14 @@
           "unittest/test_attention.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_gemma4 --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -8791,14 +8793,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_sliding --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -9056,14 +9058,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_sliding_gemma4 --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -15324,14 +15326,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_decode_head_major_gqa_flash_sliding --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -15480,14 +15482,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_decode_head_major_gqa_flash_sliding_gemma4 --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -23119,6 +23121,11 @@
       },
       "constraints": {
         "notes": "Backward for the fused qwen3.5 full-attention gate."
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
       },
       "impl": {
         "function": "attn_gate_sigmoid_mul_backward",
@@ -47289,15 +47296,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention_project.py"
+          "unittest/test_provider_matrix.py"
         ],
         "bench": [
-          "scripts/bench_attention_project.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_attention_project.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider ck_attention_project_head_major_quant",
             "tolerance": "1e-4",
             "notes": "Compare against reference projection"
           }
@@ -47499,7 +47506,7 @@
           "unittest/test_fused_rmsnorm_qkv.py"
         ],
         "bench": [
-          "scripts/bench_fused_qkv.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -47674,15 +47681,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_residual_add.py"
+          "tests/test_v8_prefill_independent_row_parallel.py"
         ],
         "bench": [
-          "scripts/bench_residual_add.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_residual_add.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider ck_residual_add_token_major",
             "tolerance": "1e-6",
             "notes": "Compare against numpy add"
           }
@@ -55195,7 +55202,7 @@
           "unittest/bf16/test_embedding_bf16_fp32.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with BF16 weights and FP32 output for v8 inference streams.",
@@ -55374,7 +55381,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with FP32 weights. Output is FP32 for downstream computation.",
@@ -55553,7 +55560,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with Q4_K quantized weights. Output is FP32 for downstream computation.",
@@ -55732,7 +55739,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -55919,7 +55926,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with Q6_K quantized weights. Output is FP32 for downstream computation.",
@@ -56098,7 +56105,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -59638,7 +59645,7 @@
           "unittest/test_fused_rmsnorm_qkv.py"
         ],
         "bench": [
-          "scripts/bench_fused_qkv.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -66348,7 +66355,7 @@
           "unittest/test_gemm.py"
         ],
         "bench": [
-          "scripts/bench_gemm.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -67585,7 +67592,7 @@
       "notes": "PyTorch 2.13 BF16 Linear parity provider pinned to oneDNN 3.12.0 OpenMP at source commit 80afa71049cd69a3df32adcccb623b12cd7baa22. Exactness is defined at a fixed OpenMP thread count.",
       "tests": {
         "unit": [
-          "unittest/bf16/test_pytorch_onednn_3_12_oracle_contract_bf16.py"
+          "tests/test_v8_cohere_asr_v2_encoder_block.py"
         ],
         "real_shapes": [
           "M=1,N=256,K=6144"
@@ -69333,23 +69340,22 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm_q4_k.py",
           "unittest/test_q4k_q8k_llama_packed.cpp"
         ],
         "bench": [
-          "scripts/bench_gemm_q4_k.py",
+          "unittest/test_provider_matrix.py",
           "benchmarks/bench_q4k_exact_prefill.c"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q4_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q4_k_q8_k",
             "tolerance": "1e-3",
             "notes": "Compare against numpy matmul (higher tolerance due to quantization)"
           },
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm-q4k",
+            "command": "make test-q4k-q8k-llama-packed",
             "tolerance": "1e-3",
             "notes": "Compare against llama.cpp ggml_gemm_q4k"
           }
@@ -69807,7 +69813,7 @@
           "unittest/test_q5_0_q8_0_prefill_tiles.py"
         ],
         "bench": [
-          "scripts/bench_gemm.py",
+          "unittest/test_provider_matrix.py",
           "tests/test_head_major_q5_llama_bench.cpp"
         ],
         "parity": [
@@ -69819,7 +69825,7 @@
           },
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm",
+            "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q5_0_q8_0 --ggml",
             "tolerance": "1e-4",
             "notes": "Compare against llama.cpp ggml_gemm"
           }
@@ -70974,21 +70980,22 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_gemm_q6_k.py"
+          "unittest/test_q6k_q8k_parity.py",
+          "unittest/test_q6k_q8k_llama_production.cpp"
         ],
         "bench": [
-          "scripts/bench_gemm_q6_k.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q6_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q6_k_q8_k",
             "tolerance": "1e-4",
             "notes": "Compare against numpy matmul (moderate tolerance)"
           },
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm-q6k",
+            "command": "make test-q6k-q8k-llama-production",
             "tolerance": "1e-4",
             "notes": "Compare against llama.cpp ggml_gemm_q6k"
           }
@@ -73758,15 +73765,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemv_q4_k_q8_k.py"
+          "unittest/test_q4k_q8k_llama_packed.cpp"
         ],
         "bench": [
-          "scripts/bench_gemv_q4_k_q8_k.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q4_k_q8_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q4_k_q8_k",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -73928,15 +73935,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemv_q5_0.py"
+          "unittest/test_quant_kernels.py"
         ],
         "bench": [
-          "scripts/bench_gemv_q5_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q5_0.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q5_0",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74071,15 +74078,16 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm_q5_0_q8_0.py"
+          "unittest/fusion/test_gemv_fused_quant_bias.py",
+          "unittest/test_gemv_kernels_comprehensive.py"
         ],
         "bench": [
-          "scripts/bench_gemm_q5_0_q8_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q5_0_q8_0.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q5_0_q8_0",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74268,15 +74276,16 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemv_q5_1.py"
+          "unittest/test_q5_1_q8_1_neon_parity.py",
+          "tests/test_v8_two_row_batch_decode.py"
         ],
         "bench": [
-          "scripts/bench_gemv_q5_1.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q5_1.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q5_1",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74696,15 +74705,16 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_gemv_q6_k_q8_k.py"
+          "unittest/test_q6k_q8k_parity.py",
+          "unittest/test_q6k_q8k_llama_production.cpp"
         ],
         "bench": [
-          "scripts/bench_gemv_q6_k_q8_k.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q6_k_q8_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q6_k_q8_k",
             "tolerance": "1e-4",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74928,15 +74938,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm_q8_0_q8_0.py"
+          "unittest/fusion/test_gemv_fused_quant_bias.py"
         ],
         "bench": [
-          "scripts/bench_gemm_q8_0_q8_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q8_0_q8_0.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q8_0_q8_0",
             "tolerance": "1e-4",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -76720,7 +76730,7 @@
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_optimizer_kernels.py -k accumulate",
+            "command": "python unittest/test_provider_matrix.py --provider gradient_accumulate_f32",
             "tolerance": "1e-6",
             "notes": "Vector accumulation correctness."
           }
@@ -76813,7 +76823,7 @@
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_optimizer_kernels.py -k clip",
+            "command": "python unittest/test_provider_matrix.py --provider gradient_clip_norm_f32",
             "tolerance": "1e-5",
             "notes": "Clip norm behavior and returned norm."
           }
@@ -76906,7 +76916,7 @@
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_optimizer_kernels.py -k scale",
+            "command": "python unittest/test_provider_matrix.py --provider gradient_scale_f32",
             "tolerance": "1e-6",
             "notes": "Vector scaling correctness."
           }
@@ -80612,7 +80622,7 @@
         "parity": [
           {
             "kind": "llama.cpp_production_graph",
-            "command": "make test-v8-qwen4-exp-contract",
+            "command": "python unittest/test_provider_ggml_graphs.py --provider hyper_stream_inject_f32",
             "tolerance": "5e-7"
           }
         ]
@@ -98370,7 +98380,7 @@
           "unittest/fusion/test_mega_fused_attention.py"
         ],
         "bench": [
-          "scripts/bench_mega_fused_attention_decode.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": []
       },
@@ -98677,10 +98687,10 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mega_fused_attention_decode_q5_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "bench": [
-          "scripts/bench_mega_fused_attention_decode_q5_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -98967,7 +98977,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mega_fused_attention_prefill.py"
+          "unittest/fusion/test_mega_fused_attention_prefill.py"
         ],
         "bench": [
           "scripts/bench_mega_fused_attention_prefill.py"
@@ -98975,7 +98985,7 @@
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "make fusion-test-full-with-lamacpp",
+            "command": "python unittest/test_provider_ggml_graphs.py --provider mega_fused_attention_prefill",
             "tolerance": "1e-4",
             "notes": "Parity check for fused attention vs llama.cpp ggml_flash_attn_ext"
           }
@@ -99170,17 +99180,17 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mega_fused_outproj_mlp.py"
+          "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py"
         ],
         "bench": [
-          "scripts/bench_mega_fused_outproj_mlp.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_mega_fused_outproj_mlp.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider mega_fused_outproj_mlp_prefill",
             "tolerance": "1e-3",
-            "notes": "Compare fused MLP output against unfused reference"
+            "notes": "Compare fused Q8_0 and Q4_K stages with NumPy"
           }
         ]
       },
@@ -107945,7 +107955,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mrope_qwen3vl.py"
+          "unittest/test_provider_matrix.py",
+          "tests/test_v8_qwen3vl_template.py"
         ],
         "production_shapes": [
           "H=32,Hkv=8,T=1026,D=128"
@@ -111233,6 +111244,180 @@
       "_source_file": "multiply_add_rows_checked_f32.json"
     },
     {
+      "id": "muon_prepare_f32",
+      "op": "optimizer",
+      "variant": "fp32_nesterov_095_ns5",
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "weights": [],
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "cols"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "cols"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "momentum",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "cols"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "capacity"
+          ],
+          "desc": "Candidate weights followed by momentum and temporary storage",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "params": [
+        {
+          "name": "capacity",
+          "dtype": "size_t"
+        },
+        {
+          "name": "rows",
+          "dtype": "size_t"
+        },
+        {
+          "name": "cols",
+          "dtype": "size_t"
+        },
+        {
+          "name": "lr",
+          "dtype": "fp32"
+        },
+        {
+          "name": "decay",
+          "dtype": "fp32"
+        }
+      ],
+      "impl": {
+        "function": "ck_muon_prepare_f32",
+        "c_declaration": "int ck_muon_prepare_f32(const float *grad, const float *weight, const float *momentum, float *scratch, size_t capacity, size_t rows, size_t cols, float lr, float decay);",
+        "sources": [
+          "src/kernels/muon_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_muon_training.py"
+        ]
+      },
+      "notes": "Prepare only. The caller commits weight and momentum together on zero status.",
+      "operation_interface": "optimizer.muon.fp32_nesterov_095_ns5.prepare.v1",
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "weight",
+            "source": "activation:weight",
+            "ports": [
+              "input:weight"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "momentum",
+            "source": "activation:momentum",
+            "ports": [
+              "input:momentum"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "scratch",
+            "source": "output:scratch",
+            "ports": [
+              "output:scratch"
+            ],
+            "cast": "float *"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows"
+          },
+          {
+            "name": "cols",
+            "source": "runtime:cols"
+          },
+          {
+            "name": "lr",
+            "source": "runtime:lr"
+          },
+          {
+            "name": "decay",
+            "source": "runtime:decay"
+          }
+        ]
+      },
+      "name": "muon_prepare_f32",
+      "_source_file": "muon_prepare_f32.json"
+    },
+    {
       "id": "narrow_f32_bf16_checked",
       "op": "narrow_f32_bf16_checked",
       "operation_interface": "tensor.narrow_fp32_bf16_rne.checked.v1",
@@ -111468,6 +111653,318 @@
       },
       "name": "nemotron_group_limited_topk_router_f32",
       "_source_file": "nemotron_group_limited_topk_router_f32.json"
+    },
+    {
+      "id": "packed_projection_backward",
+      "op": "packed_projection_backward",
+      "operation_interface": "packed_projection_backward.v1",
+      "variant": "frozen_ggml_fp32",
+      "quant": {
+        "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "shape": [
+            "rows",
+            "channels"
+          ],
+          "dtype": "fp32",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "packed",
+          "shape": [
+            "words"
+          ],
+          "dtype": "i32",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "shape": [
+            "rows",
+            "width"
+          ],
+          "dtype": "fp32",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "ck_packed_projection_backward",
+        "c_declaration": "int ck_packed_projection_backward(const float *d_output, const int32_t *packed, float *d_input, size_t rows, size_t width, size_t channels, size_t words, int format);",
+        "sources": [
+          "src/kernels/packed_projection_train.c",
+          "src/kernels/dequant_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "packed",
+            "source": "activation:packed",
+            "cast": "const int32_t *",
+            "ports": [
+              "input:packed"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels"
+          },
+          {
+            "name": "words",
+            "source": "runtime:words"
+          },
+          {
+            "name": "format",
+            "source": "runtime:format"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "d_output",
+            "rows": "rows",
+            "width": "channels"
+          },
+          {
+            "pointer": "packed",
+            "rows": "words",
+            "width": 1
+          },
+          {
+            "pointer": "d_input",
+            "rows": "rows",
+            "width": "width"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packed_lora_training.py"
+        ]
+      },
+      "notes": "Immutable GGML words. Frozen input VJP only. No quantized activation or parameter derivative.",
+      "name": "packed_projection_backward",
+      "_source_file": "packed_projection_backward.json"
+    },
+    {
+      "id": "packed_projection_forward",
+      "op": "packed_projection_forward",
+      "operation_interface": "packed_projection_forward.v1",
+      "variant": "frozen_ggml_fp32",
+      "quant": {
+        "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "shape": [
+            "rows",
+            "width"
+          ],
+          "dtype": "fp32",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "packed",
+          "shape": [
+            "words"
+          ],
+          "dtype": "i32",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "shape": [
+            "rows",
+            "channels"
+          ],
+          "dtype": "fp32",
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "modes": {
+        "inference": true,
+        "training": true,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_packed_projection_forward",
+        "c_declaration": "int ck_packed_projection_forward(const float *input, const int32_t *packed, float *output, size_t rows, size_t width, size_t channels, size_t words, int format);",
+        "sources": [
+          "src/kernels/packed_projection_train.c",
+          "src/kernels/dequant_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "packed",
+            "source": "activation:packed",
+            "cast": "const int32_t *",
+            "ports": [
+              "input:packed"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels"
+          },
+          {
+            "name": "words",
+            "source": "runtime:words"
+          },
+          {
+            "name": "format",
+            "source": "runtime:format"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "rows": "rows",
+            "width": "width"
+          },
+          {
+            "pointer": "packed",
+            "rows": "words",
+            "width": 1
+          },
+          {
+            "pointer": "output",
+            "rows": "rows",
+            "width": "channels"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packed_lora_training.py"
+        ]
+      },
+      "notes": "Immutable GGML words. Frozen input VJP only. No quantized activation or parameter derivative.",
+      "name": "packed_projection_forward",
+      "_source_file": "packed_projection_forward.json"
     },
     {
       "id": "patch_projection_image_bf16_native_storage",
@@ -119333,17 +119830,17 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize_batch.py"
+          "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llama_cpp",
-            "command": "python unittest/test_quantize_batch_llama_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_batch_q8_0 --ggml",
             "tolerance": "1e-5",
-            "notes": "Compare batch quantized output against row-by-row quantization"
+            "notes": "Check packed bytes against GGML and independent lane fixtures"
           }
         ]
       },
@@ -119431,17 +119928,17 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize_batch.py"
+          "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llama_cpp",
-            "command": "python unittest/test_quantize_batch_llama_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_batch_q8_k --ggml",
             "tolerance": "1e-5",
-            "notes": "Compare batch quantized output against row-by-row quantization"
+            "notes": "Check packed bytes against GGML and independent lane fixtures"
           }
         ]
       },
@@ -119536,15 +120033,16 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize.py"
+          "unittest/test_quantize_batch_parity.py",
+          "unittest/fusion/test_gemv_fused_quant_bias.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_quantize.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_row_q8_0",
             "tolerance": "1e-5",
             "notes": "Compare quantized output against reference"
           }
@@ -119651,15 +120149,16 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize.py"
+          "unittest/test_quantize_batch_parity.py",
+          "unittest/test_q8_k_quantize_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_quantize.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_row_q8_k",
             "tolerance": "1e-5",
             "notes": "Compare quantized output against reference"
           }
@@ -119750,7 +120249,7 @@
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm-q4k",
+            "command": "make test-q4k-q8k-llama-packed",
             "tolerance": "bit_exact",
             "notes": "Compares grouped Q8_K bytes and loaded repacked Q4_K production output against llama.cpp."
           }
@@ -120311,6 +120810,11 @@
       },
       "constraints": {
         "notes": "Backward for softplus(alpha + dt_bias) * a."
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
       },
       "impl": {
         "function": "recurrent_dt_gate_backward",
@@ -123961,6 +124465,11 @@
       "constraints": {
         "notes": "Backward for the recurrent packed QKV split."
       },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
       "impl": {
         "function": "recurrent_split_qkv_backward",
         "c_declaration": "void recurrent_split_qkv_backward(const float *d_q, const float *d_k, const float *d_v, float *d_packed_qkv, int rows, int q_dim, int k_dim, int v_dim);",
@@ -125879,7 +126388,7 @@
           "unittest/test_rmsnorm.py"
         ],
         "bench": [
-          "scripts/bench_rmsnorm.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -129383,7 +129892,7 @@
           "unittest/test_rope.py"
         ],
         "bench": [
-          "scripts/bench_rope.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -129585,7 +130094,7 @@
           "unittest/test_rope.py"
         ],
         "bench": [
-          "scripts/bench_rope.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -130275,7 +130784,7 @@
         "parity": [
           {
             "kind": "llama.cpp",
-            "command": "make test-rope",
+            "command": "python unittest/test_provider_ggml_graphs.py --provider rope_forward_qk_pairwise_llama_cpu",
             "tolerance": "0",
             "notes": "Production GLM decode rows must be byte-exact against the pinned llama.cpp CPU provider."
           }
@@ -130547,7 +131056,7 @@
           "unittest/test_rope.py"
         ],
         "bench": [
-          "scripts/bench_rope.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -158813,6 +159322,11 @@
       "constraints": {
         "notes": "Backward for the full-attention Q+gate split."
       },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
       "impl": {
         "function": "split_q_gate_backward",
         "c_declaration": "void split_q_gate_backward(const float *d_q, const float *d_gate, float *d_packed_qg, int rows, int q_dim, int gate_dim, int group_dim);",
@@ -159131,6 +159645,11 @@
       },
       "constraints": {
         "notes": "Backward pass for the qwen3next/Qwen3.5 SSM causal depthwise convolution."
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
       },
       "impl": {
         "function": "ssm_conv1d_backward",
@@ -160448,7 +160967,7 @@
           "unittest/test_swiglu.py"
         ],
         "bench": [
-          "scripts/bench_swiglu.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {

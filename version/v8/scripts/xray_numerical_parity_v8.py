@@ -340,6 +340,9 @@ def _resolved_execution(entry: Dict[str, Any]) -> Dict[str, Any]:
     """Keep the exact numerical provider attached to every measured edge."""
     return {
         "producer": entry.get("producer"),
+        "call_idx": entry.get("call_idx"),
+        "call_section": entry.get("call_section"),
+        "call_op": entry.get("call_op"),
         "phase": entry.get("phase"),
         "layer": entry.get("layer"),
         "storage_dtype": entry.get("storage_dtype"),
@@ -425,6 +428,9 @@ def compare_manifests(
     checkpoint_order: list[str] | None = None,
 ) -> Dict[str, Any]:
     validate(profile, PROFILE_SCHEMA, "parity profile")
+    for dtype, limits in profile["dtype_thresholds"].items():
+        if any(type(limit) in (float, int) and not math.isfinite(limit) for limit in limits.values()):
+            raise XRayError(f"nonfinite tolerance for {dtype}")
     subject_index = _index_manifest(subject)
     oracle_index = _index_manifest(oracle)
     rows = []
@@ -432,7 +438,9 @@ def compare_manifests(
     first_non_exact = None
     last_passing_checkpoint = None
     unresolved_contracts = []
-    active_order = checkpoint_order or profile["checkpoint_order"]
+    active_order = profile["checkpoint_order"] if checkpoint_order is None else checkpoint_order
+    if not active_order or len(set(active_order)) != len(active_order):
+        raise XRayError("expected a nonempty, unique checkpoint order")
     for checkpoint_id in active_order:
         left = subject_index.get(checkpoint_id)
         right = oracle_index.get(checkpoint_id)
@@ -456,7 +464,7 @@ def compare_manifests(
                 rows.append(row)
                 first_classification = row
                 break
-            threshold_key = left["storage_dtype"] if left["storage_dtype"] in profile["dtype_thresholds"] else left["exported_dtype"]
+            threshold_key = left["storage_dtype"]
             threshold = profile["dtype_thresholds"].get(threshold_key)
             if threshold is None:
                 row = {"checkpoint_id": checkpoint_id, "status": "fail", "classification": "MISSING_TOLERANCE_PROFILE", "dtype": threshold_key}
@@ -511,6 +519,9 @@ def compare_manifests(
             first_classification = ranking
 
     if first_classification is not None:
+        failed = subject_index.get(first_classification.get("checkpoint_id"))
+        if failed:
+            first_classification.setdefault("resolved_execution", _resolved_execution(failed))
         classification = str(first_classification.get("classification", ""))
         first_classification["fix_owner"] = FIX_OWNERS.get(classification, "first_divergent_edge")
         first_classification["recommended_action"] = REMEDIATIONS.get(
@@ -531,6 +542,10 @@ def compare_manifests(
         "status": "fail" if first_classification is not None else "pass",
         "comparisons": rows,
         "first_divergence": first_classification,
+        "first_failing_call": (
+            first_classification.get("resolved_execution")
+            if first_classification and first_classification.get("metrics") else None
+        ),
         "first_non_exact_checkpoint": first_non_exact,
         "drift_progression": _drift_progression(rows),
         "last_passing_checkpoint": last_passing_checkpoint,
@@ -560,6 +575,10 @@ def main() -> int:
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     divergence = result.get("first_divergence") or {}
     print(f"status={result['status']}")
+    if result.get("first_failing_call"):
+        call = result["first_failing_call"]
+        print(f"first_failing_call={call['phase']}/{call['call_section']} layer={call['layer']} "
+              f"idx={call['call_idx']} op={call['call_op'] or call['producer']} kernel={call['function']}")
     if divergence:
         print(f"fail_at={divergence.get('checkpoint_id', divergence.get('position', 'ranking'))}")
         print(f"class={divergence.get('classification')}")

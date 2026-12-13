@@ -17,15 +17,13 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[2]
 BUILD_DIR = REPO_ROOT / "build"
 LLAMA_CPP_BIN = REPO_ROOT / "llama.cpp" / "build" / "bin"
-V7_SCRIPTS = REPO_ROOT / "version" / "v7" / "scripts"
 
-if str(V7_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(V7_SCRIPTS))
 
-import parity_test  # type: ignore  # noqa: E402
 if __package__:
+    from . import parity_test_v8 as parity_test
     from .xray_operation_bundle_v8 import BundleError, load_bundle, write_bundle
 else:
+    import parity_test_v8 as parity_test
     from xray_operation_bundle_v8 import BundleError, load_bundle, write_bundle
 
 

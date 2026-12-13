@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-TARGET = ROOT / "version" / "v7" / "test" / "test_numerical_parity.py"
+TARGET = ROOT / "tests" / "v8_test_numerical_parity.py"
 
 
 if __name__ == "__main__":
