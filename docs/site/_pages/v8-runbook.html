@@ -323,6 +323,13 @@ job-detail UI. Add bounded live metric/log observations, checkpoint/sample artif
 confirmed cancellation separately. No LoRA/QLoRA or new training arithmetic is introduced here.</p>
 </section>
 
+<h2 id="v7-archive">Run historical v7 checks</h2>
+<p>Use v8 for new training and inference work. The v7 archive preserves the sources from
+<code>eb95bea1c</code> with an updated README. To run the historical suite manually, use
+<code>python scripts/nightly_runner.py --profile legacy-v7</code> from the repository root.
+This uses the current shared engine and toolchain. Check out the pinned revision to reproduce
+the original engine sources.</p>
+
 <h2 id="training-parity">Check v8 training against PyTorch</h2>
 
 <p>Start with one token to check the training kernels, including the QK normalization backward pass.

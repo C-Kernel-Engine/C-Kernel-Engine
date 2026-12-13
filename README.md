@@ -388,7 +388,7 @@ Inspect the implementation directly:
 - [v8 compiler scripts](version/v8/scripts/) parse, validate, lower, and generate C.
 - [C kernels](src/kernels/) implement the numerical and performance primitives.
 - The [v7 training runbook](https://c-kernel-engine.github.io/C-Kernel-Engine/v7-runbook.html)
-  covers legacy compatibility. Start new work with the [v8 training compiler](version/v8/README.md#training-compiler).
+  covers the [frozen archive](version/v7/README.md). Start new work with the [v8 training compiler](version/v8/README.md#training-compiler).
 - [Tests](tests/) and [kernel unit tests](unittest/) preserve compiler, circuit, and numerical behavior.
 
 ## Current Scope
