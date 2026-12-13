@@ -18,13 +18,24 @@ class PrecommitResourceGuardTests(unittest.TestCase):
         cls.source = HOOK.read_text(encoding="utf-8")
         cls.prepush_source = PREPUSH_HOOK.read_text(encoding="utf-8")
 
+    def test_v8_owns_default_gates(self):
+        for source in (self.source, self.prepush_source):
+            self.assertIn("v8-regression-fast REGRESSION_ARGS=", source)
+            self.assertNotIn("v7-regression-fast", source)
+            self.assertNotIn("v7-kernel-map-contracts", source)
+            self.assertNotIn("v7-train-ir-smoke", source)
+            self.assertNotIn("v7-kernel-parity-train", source)
+            self.assertNotIn("python3 version/v7/", source)
+        for target in ("v8-training-certify-fp32", "v8-visualizer-health", "v8-kernel-parity-train"):
+            self.assertIn(target, self.prepush_source)
+
     def test_host_wide_lock_precedes_snapshot_and_model_execution(self) -> None:
         lock = self.source.index("flock -n 9")
         snapshot = self.source.index("build_staged_snapshot\n")
-        v7 = self.source.index('v7-regression-fast REGRESSION_ARGS=')
+        maps = self.source.index('v8-provider-generated; then')
         v8 = self.source.index('v8-regression-fast REGRESSION_ARGS=')
         self.assertLess(lock, snapshot)
-        self.assertLess(lock, v7)
+        self.assertLess(lock, maps)
         self.assertLess(lock, v8)
 
     def test_resource_floor_is_checked_before_each_heavy_stage(self) -> None:
