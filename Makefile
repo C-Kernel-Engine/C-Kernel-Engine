@@ -7094,6 +7094,7 @@ test-v8-serving-coverage-inventory:
 	@$(PYTHON) version/v8/scripts/build_serving_coverage_inventory_v8.py --check
 
 v8-regression-fast: test-v8-dsl-policy test-v8-artifact-compile-matrix v8-training-python-authoring-smoke test-v8-serving-coverage-inventory
+	@$(PYTHON) -m unittest tests.test_run_regression_v8
 	@echo "Running v8 regression fast suite..."
 	@$(PYTHON) version/v8/scripts/run_regression_v8.py --mode fast --force-rebuild $(REGRESSION_ARGS)
 
