@@ -1,0 +1,63 @@
+{
+  "archive_revision": "eb95bea1c43f049a75f9b1d03bb94d55bc4650b6",
+  "candidate_revision": "d755c0a28dbb89084666f859f4a1af1a94153903",
+  "scope": "v8 migration of kernel parity",
+  "comparison": "All migrated NumPy, PyTorch and tokenizers imports and ctypes.CDLL calls have matching Python syntax trees in the named archived source. Counts in the destination do not exceed those in the original.",
+  "files": [
+    {
+      "archived": "version/v7/scripts/check_gemm_backward_parity_v7.py",
+      "migrated": "version/v8/scripts/check_gemm_backward_parity_v8.py",
+      "archived_sha256": "711c8e675270fe070f4cc6094265126e27666250c7df2062222a2ed2166b4997",
+      "migrated_sha256": "5def5371209c5eebe59970b18dab233b762941e8079345993427c73be3cd8a13",
+      "signals": [
+        "import:numpy"
+      ],
+      "matching_python_statements": [
+        "import numpy as np"
+      ]
+    },
+    {
+      "archived": "version/v7/scripts/check_optimizer_parity_v7.py",
+      "migrated": "version/v8/scripts/check_optimizer_parity_v8.py",
+      "archived_sha256": "14171b4e5137e9d0c99402657c1016c8fdcaf4555041b02af5c88c60fa1f307e",
+      "migrated_sha256": "4715ef62b64844e583b78f11fbf0165a9fc2fc4f279c567285a93a37fb3a8b14",
+      "signals": [
+        "import:numpy"
+      ],
+      "matching_python_statements": [
+        "import numpy as np"
+      ]
+    },
+    {
+      "archived": "version/v7/scripts/check_qk_norm_backward_parity_v7.py",
+      "migrated": "version/v8/scripts/check_qk_norm_backward_parity_v8.py",
+      "archived_sha256": "134005a6235f499049640e60c2b0bb4b312237ea4ad64fa7240afd541a513e14",
+      "migrated_sha256": "de94d19e62bdc64392e614e8f77c7c1246669e61bac4375d62debb15fb4e7803",
+      "signals": [
+        "import:numpy",
+        "import:torch"
+      ],
+      "matching_python_statements": [
+        "import numpy as np",
+        "import torch"
+      ]
+    },
+    {
+      "archived": "version/v7/scripts/check_rms_swiglu_backward_parity_v7.py",
+      "migrated": "version/v8/scripts/check_rms_swiglu_backward_parity_v8.py",
+      "archived_sha256": "614bbf0a85f4be3f3450a45b8717eb63a675e8bf2699f9a9b68e72f6ee6b806e",
+      "migrated_sha256": "77274a3405c4d042f8292b973df70269a20a2e8f9b88b4aaad01146886b0e97a",
+      "signals": [
+        "import:numpy",
+        "import:torch"
+      ],
+      "matching_python_statements": [
+        "import numpy as np",
+        "import torch",
+        "import torch.nn.functional as F"
+      ]
+    }
+  ],
+  "local_validation": "Optimizer, QK normalization, RMSNorm, SwiGLU and GEMM gradient parity passed.",
+  "command": "make v8-kernel-parity-train"
+}
