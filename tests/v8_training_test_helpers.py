@@ -10,12 +10,21 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'version/v7/scripts'))
-import codegen_train_runtime_v7 as codegen
-import generate_train_layout_v7 as planner
+sys.path.insert(0, str(ROOT / 'version/v8/scripts'))
+import codegen_train_runtime_v8 as codegen
+import generate_train_layout_v8 as planner
 
 
-def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None):
+def order_fixture_providers(registry, names):
+    """Keep fault injection targets last without shadowing registered providers."""
+    maps = {item["id"]: item for item in registry["kernels"]}
+    if len(maps) != len(registry["kernels"]) or len(set(names)) != len(names):
+        raise ValueError("duplicate training provider")
+    selected = [maps.pop(name) for name in names]
+    registry["kernels"] = [*maps.values(), *selected]
+
+
+def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False):
     try:
         import numpy as np
         import torch
@@ -42,11 +51,30 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
     with tempfile.TemporaryDirectory(prefix='cke-selective-training-') as tmp:
         path = Path(tmp)
         (path / 'train.c').write_text(source)
-        subprocess.run([os.environ.get('CC', 'cc'), '-DCK_NUM_TOKENS=' + str(count), '-O2', '-shared', '-fPIC', '-I' + str(ROOT / 'include'),
-                        *(['-DCK_RUNTIME_CANARY_CHECKS=1','-DCK_RUNTIME_BOUNDS_ASSERT=1','-Werror=incompatible-pointer-types'] if checked_runtime else []),
-                        str(path / 'train.c'), *[str(ROOT / source) for source in extra_sources], str(engine), '-Wl,-rpath,' + str(engine.parent),
-                        '-lm', '-o', str(path / 'train.so')], check=True)
-        lib = ctypes.CDLL(str(path / 'train.so'))
+        library = path / 'train.so'
+        checked_flags = (['-DCK_RUNTIME_CANARY_CHECKS=1', '-DCK_RUNTIME_BOUNDS_ASSERT=1',
+                          '-Werror=incompatible-pointer-types'] if checked_runtime else [])
+        build_digest = None
+        if verify_build:
+            builder = workflow._load_module('cke_test_train_builder', ROOT / 'version/v8/scripts/train_runtime_v8.py')
+            sources = set(builder._resolve_training_provider_sources(summary, registry, engine))
+            sources.update(ROOT / name for name in extra_sources)
+            build = builder._compile_train_runtime_with_identity(
+                path / 'train.c', library, lib_ck=engine, cflags=checked_flags,
+                defines={'CK_NUM_TOKENS': count}, extra_sources=sorted(sources),
+                relocatable=True, optimization='-O2', compiler='cc')
+            build_digest = build['build_identity_sha256']
+            self.assertEqual(workflow._sha256(library), build['output_library_sha256'])
+        else:
+            subprocess.run([os.environ.get('CC', 'cc'), '-DCK_NUM_TOKENS=' + str(count), '-O2',
+                            '-shared', '-fPIC', '-I' + str(ROOT / 'include'), *checked_flags,
+                            str(path / 'train.c'), *[str(ROOT / name) for name in extra_sources],
+                            str(engine), '-Wl,-rpath,' + str(engine.parent),
+                            '-lm', '-o', str(library)], check=True)
+        lib = ctypes.CDLL(str(library))
+        if build_digest is not None:
+            self.assertTrue(workflow.CERT._build_identity_check(lib, build_digest)['passed'])
+            self.assertTrue(workflow.CERT._contract_check(lib, summary['runtime_contract_sha256'])['passed'])
         fp = ctypes.POINTER(ctypes.c_float)
         ip = ctypes.POINTER(ctypes.c_int32)
         ptr = lambda a: a.ctypes.data_as(fp)
@@ -61,7 +89,8 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
         frozen = set(values) - set(trainable)
         self.assertEqual(lib.ck_train_init(ptr(packed), sizes.ctypes.data_as(ip), len(sizes)), len(sizes))
         params = {n: torch.tensor(v, requires_grad=n in trainable) for n, v in values.items()}
-        opt = torch.optim.AdamW([params[n] for n in sorted(trainable)], lr=learning_rate, weight_decay=.01, foreach=False)
+        opt = (optimizer_factory(params, trainable, learning_rate) if optimizer_factory else
+               torch.optim.AdamW([params[n] for n in sorted(trainable)], lr=learning_rate, weight_decay=.01, foreach=False))
         metadata_inputs = np.ascontiguousarray(integer_inputs, dtype='int32') if integer_inputs is not None else None
         if metadata_inputs is None:
             native_step = lib.ck_train_step_ex
@@ -80,6 +109,8 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
         errors = dict(gradient=0.0, weight=0.0, moment=0.0)
         config = dict(dtype='fp32', optimizer='AdamW', lr=learning_rate, weight_decay=.01,
                       beta1=.9, beta2=.999, eps=1e-8, grad_accum=1)
+        if optimizer_factory:
+            config.update(optimizer="Muon+AdamW", muon_parameters=summary["muon_parameters"])
         if precision_label != "FP32":
             config["precision_policy"] = precision_label
         metadata = dict(runtime_contract_sha256=summary['runtime_contract_sha256'],
@@ -236,7 +267,7 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 self.assertEqual(inferred['optimizer_step'], 0)
                 self.assertEqual(inferred['weight_sha256'], request['weights_sha256'])
                 np.testing.assert_array_equal(inferred['logits'], activations[output_tensor].tolist())
-            print('%s native AdamW: loss %.8f -> %.8f; %d gradient/update comparisons' % (precision_label, losses[0], losses[-1], updates))
+            print('%s native %s: loss %.8f -> %.8f; %d gradient/update comparisons' % (precision_label, config["optimizer"], losses[0], losses[-1], updates))
             print(json.dumps(dict(initialization=initialization_evidence or {"seed":837}, torch_version=torch.__version__, max_abs_errors=errors,
                                   runtime_contract_sha256=summary['runtime_contract_sha256'],
                                   generated_c_sha256=hashlib.sha256(source.encode()).hexdigest(),
@@ -244,3 +275,4 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                                   native_training='PASS', full_clef_training='NOT_TESTED'), sort_keys=True))
         finally:
             lib.ck_train_free()
+    return summary, build_digest

@@ -47,6 +47,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from capability_evidence import build_report as build_capability_evidence_report
+from verify_nightly_results import execution_errors, invalid_measurement
 
 UNITTEST_DIR = ROOT / "unittest"
 BF16_DIR = UNITTEST_DIR / "bf16"
@@ -358,8 +359,8 @@ def parse_sub_tests(stdout: str) -> list:
     # Handles ANSI color codes like [92mPASS[0m
     accuracy_pattern = re.compile(
         r'^\s*(\S+(?:\s+\([^)]+\))?)\s+'  # test name (may include parentheses)
-        r'max_diff=(\d+\.?\d*e?[+-]?\d*)\s+'  # max_diff value
-        r'tol=(\d+\.?\d*e?[+-]?\d*)\s+'  # tolerance value
+        r'max_diff=(\S+)\s+'  # max_diff value
+        r'tol=(\S+)\s+'  # tolerance value
         r'\[(?:\x1b\[\d+m)?(PASS|FAIL)(?:\x1b\[\d+m)?\]',  # status with optional ANSI
         re.MULTILINE
     )
@@ -577,9 +578,7 @@ def parse_sub_tests(stdout: str) -> list:
         maximum, tolerance = payload.get("max_diff"), payload.get("tolerance")
         if status not in {"pass", "fail", "not_tested"}:
             raise ValueError("invalid numerical case status")
-        if status == "pass" and (maximum is None or tolerance is None or
-                                 not math.isfinite(maximum) or not math.isfinite(tolerance) or
-                                 maximum < 0 or tolerance < 0 or maximum > tolerance):
+        if status == "pass" and (tolerance is None or invalid_measurement(maximum, tolerance)):
             raise ValueError("PASS numerical case has invalid metrics")
         structured.append(SubTestResult(
             name=payload["name"], case_id=payload["case_id"], status=status,
@@ -2800,6 +2799,7 @@ TEST_SUITES = {
         "RoPE Pairwise Layout (Llama)",
         "parity",
         ROOT / "version" / "v7" / "scripts" / "parity" / "test_check_decode_attention_contract.py",
+        explicit_only=True,
         timeout_sec=120,
     ),
 }
@@ -2972,16 +2972,28 @@ MAKE_TARGETS = {
         "target": "v6.6-validate-matrix-nightly",
         "timeout_sec": 2400,
     },
+    "v8_kernel_parity_train": {
+        "name": "v8 Backprop Kernel Parity",
+        "category": "training",
+        "target": "v8-kernel-parity-train",
+        "timeout_sec": 1800,
+    },
+    "v8_visualizer_health": {
+        "name": "v8 Visualizer Health",
+        "category": "inference",
+        "target": "v8-visualizer-health",
+        "timeout_sec": 300,
+    },
     "v7_kernel_map_contracts": {
         "name": "v7 Kernel Map Contracts",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-kernel-map-contracts",
         "timeout_sec": 600,
     },
     "v7_training_family_regression_full": {
         "name": "v7 Training Family Regression (full)",
-        "category": "training",
-        "target": "regression-training-full",
+        "category": "archive",
+        "target": "v7-regression-training-full",
         "timeout_sec": 10800,
     },
     "v8_training_certification_fp32": {
@@ -3010,37 +3022,37 @@ MAKE_TARGETS = {
     },
     "v7_backprop_long_epoch_nightly": {
         "name": "v7 Backprop Long-Epoch Drift",
-        "category": "training",
+        "category": "archive",
         "target": "v7-backprop-long-epoch-nightly",
         "timeout_sec": 2400,
     },
     "v7_kernel_parity_train": {
         "name": "v7 Backprop Kernel Parity",
-        "category": "training",
+        "category": "archive",
         "target": "v7-kernel-parity-train",
         "timeout_sec": 1800,
     },
     "v7_ir_visualizer_e2e": {
         "name": "v7 IR Visualizer E2E (nightly)",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-ir-visualizer-e2e-nightly",
         "timeout_sec": 5400,
     },
     "v7_visualizer_health": {
         "name": "v7 Visualizer Health (L1+L2)",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-visualizer-health",
         "timeout_sec": 60,
     },
     "v7_visualizer_generated_e2e": {
         "name": "v7 Visualizer Generated E2E (L3)",
-        "category": "parity",
+        "category": "archive",
         "target": "v7-visualizer-generated-e2e",
         "timeout_sec": 600,
     },
     "v7_core_stabilization_nightly": {
         "name": "v7 Core Stabilization Matrix",
-        "category": "training",
+        "category": "archive",
         "target": "v7-stabilization-nightly",
         "timeout_sec": 7200,
     },
@@ -3349,11 +3361,11 @@ MAKE_TARGETS = {
 # Benchmark targets with perf extraction
 BENCH_TARGETS = {
     "bench_gemm": {
-        "name": "GEMM Benchmark",
+        "name": "GEMM Benchmark (CK Native)",
         "category": "bench",
         "target": "bench_gemm",
         "timeout_sec": 300,
-        "perf_pattern": r"(\d+\.?\d*)\s*GFLOPS",
+        "perf_pattern": r"(?m)^CK Native: +([0-9.]+) +GFLOPS",
         "perf_unit": "GFLOPS",
     },
     "q4k_dispatch_matrix": {
@@ -3361,7 +3373,7 @@ BENCH_TARGETS = {
         "category": "bench",
         "target": "bench-q4k-dispatch-matrix-quick",
         "timeout_sec": 300,
-        "perf_pattern": r"qwen35_down\s+\d+\s+\d+\s+\d+\s+\d+\.?\d*\s+\d+\.?\d*\s+\d+\.?\d*\s+\d+\.?\d*\s+\S+\s+\d+\.?\d*x\s+(\d+\.?\d*)x",
+        "perf_pattern": r"(?m)^CKE_Q4K shape=qwen35_down M=32 N=896 K=4864 packed_n_speedup=([0-9.eE+-]+)$",
         "perf_unit": "packed-N speedup",
     },
     "q8_0_fp32_gemm": {
@@ -3401,6 +3413,7 @@ QUICK_TESTS = [
 ]
 
 NIGHTLY_PROFILES = {
+    "legacy-v7": [key for key in MAKE_TARGETS if key.startswith("v7_")],
     "demo-readiness": [
         "v8_validate_contracts",
         "v8_kernel_map_contracts",
@@ -3459,6 +3472,7 @@ NIGHTLY_PROFILES = {
 }
 
 NIGHTLY_PROFILE_TESTS = {
+    "legacy-v7": ["rope_pairwise_layout"],
     "demo-readiness": [
         "v8_instella_moe_circuit_contracts",
         "qwen3vl_private_corpus_contract",
@@ -3596,7 +3610,7 @@ def _select_make_targets(*, category: Optional[str] = None) -> list[str]:
 MAKE_TARGET_FAILURE_ARTIFACTS = {
     "v6.6-validate-matrix-nightly": ROOT / "version" / "legacy" / "v6.6" / "tools" / "model_matrix_report_latest.json",
     "v7-kernel-map-contracts": ROOT / "version" / "v7" / ".cache" / "reports" / "kernel_map_validation_latest.json",
-    "regression-training-full": ROOT / "version" / "v7" / ".cache" / "reports" / "backprop_family_matrix" / "full" / "v7_backprop_family_matrix_latest.json",
+    "v7-regression-training-full": ROOT / "version" / "v7" / ".cache" / "reports" / "backprop_family_matrix" / "full" / "v7_backprop_family_matrix_latest.json",
     "v8-training-certify-fp32": ROOT / "version" / "v8" / ".cache" / "reports" / "training_certification_latest.json",
     "v8-training-workflow-fp32": ROOT / "version" / "v8" / ".cache" / "reports" / "training_workflow_latest.json",
     "v8-training-matrix-nightly": ROOT / "version" / "v8" / ".cache" / "reports" / "training_matrix_latest.json",
@@ -3720,7 +3734,7 @@ def _summarize_make_failure_artifact(target: str, *, start_ts: float) -> str:
             + (f"; failures={detail}" if detail else "")
         )
 
-    if target == "regression-training-full":
+    if target == "v7-regression-training-full":
         summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
         rows = payload.get("results") if isinstance(payload.get("results"), list) else []
         failing = [row for row in rows if isinstance(row, dict) and not bool(row.get("passed", False))]
@@ -3847,6 +3861,17 @@ def _summarize_make_failure_artifact(target: str, *, start_ts: float) -> str:
     return prefix
 
 
+def blocking_case(cases):
+    for case in cases:
+        if case.status == "pass" and invalid_measurement(case.max_diff, case.tolerance):
+            return f"invalid passing measurement: {case.case_id or case.name}"
+        if case.status == "fail" and not (
+            case.metadata.get("gate") == "diagnostic" and case.metadata.get("blocking") is False
+        ):
+            return f"failed subtest: {case.case_id or case.name}"
+    return ""
+
+
 def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
     """Run a Python test file and capture results."""
     if not suite.test_file.exists():
@@ -3921,6 +3946,10 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
             return TestResult(name=suite.name, category=suite.category, status="fail",
                 duration_sec=duration, error_msg="registered unittest suite executed zero cases",
                 stdout=result.stdout, stderr=result.stderr, sub_tests=sub_tests)
+        failure = blocking_case(sub_tests)
+        if result.returncode == 0 and failure:
+            return TestResult(name=suite.name, category=suite.category, status="fail",
+                              duration_sec=duration, error_msg=failure, sub_tests=sub_tests)
         if result.returncode == 0 and explicit_skip:
             return TestResult(
                 name=suite.name,
@@ -4015,9 +4044,9 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
         perf_metric = None
         perf_unit = ""
         if "perf_pattern" in target_info:
-            match = re.search(target_info["perf_pattern"], result.stdout)
-            if match:
-                perf_metric = float(match.group(1))
+            matches = re.findall(target_info["perf_pattern"], result.stdout)
+            if len(matches) == 1:
+                perf_metric = float(matches[0])
                 perf_unit = target_info.get("perf_unit", "")
 
         status = "pass" if result.returncode == 0 else "fail"
@@ -4084,7 +4113,15 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
             if artifact_summary:
                 error_msg = f"{error_msg}\n{artifact_summary}" if error_msg else artifact_summary
 
+        if status == "pass" and "perf_pattern" in target_info and (
+                perf_metric is None or not math.isfinite(perf_metric) or perf_metric <= 0):
+            status = "fail"
+            error_msg = f"{target_info['target']}: expected one positive finite performance measurement"
+            perf_metric = None
         sub_tests = parse_sub_tests(result.stdout)
+        failure = blocking_case(sub_tests)
+        if status != "fail" and failure:
+            status, error_msg = "fail", failure
         result_stdout = result.stdout
         result_stderr = result.stderr
         if target_info.get("redact_output"):
@@ -4149,15 +4186,23 @@ def load_baseline() -> dict:
 
 def save_baseline(results: list[TestResult]):
     """Save current perf metrics as baseline."""
-    baseline = {}
-    for r in results:
-        if r.perf_metric is not None:
-            baseline[r.name] = {
-                "perf": r.perf_metric,
-                "unit": r.perf_unit,
-                "timestamp": datetime.now().isoformat(),
-            }
-    BASELINE_FILE.write_text(json.dumps(baseline, indent=2))
+    measured = [r for r in results if r.perf_metric is not None]
+    if not measured or any(r.status in ("fail", "timeout") for r in results):
+        raise ValueError("no usable performance baseline or failed execution")
+    baseline = json.loads(BASELINE_FILE.read_text()) if BASELINE_FILE.exists() else {}
+    if not isinstance(baseline, dict):
+        raise ValueError("invalid baseline file")
+    for r in measured:
+        if r.status != "pass" or not math.isfinite(r.perf_metric) or r.perf_metric <= 0:
+            raise ValueError(f"invalid baseline measurement: {r.name}")
+        baseline[r.name] = {
+            "perf": r.perf_metric,
+            "unit": r.perf_unit,
+            "timestamp": datetime.now().isoformat(),
+        }
+    temporary = BASELINE_FILE.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(baseline, indent=2, allow_nan=False))
+    temporary.replace(BASELINE_FILE)
     print(f"\nSaved baseline to {BASELINE_FILE}")
 
 
@@ -4553,13 +4598,7 @@ def merge_environment_reports(primary_path: Path, directory: Path, expected_coun
                       "oracle_environment": extra.get("oracle_environment")}
             environment = extra.get("oracle_environment", {})
             label = f"torch={environment.get('torch_version_requested')} {environment.get('lane')}"
-            if extra.get("selection", {}).get("require_executed") and any(
-                row["status"] == "skip" or any(
-                    case["status"] == "not_tested" and case.get("evidence_kind") == "test_execution"
-                    for case in row.get("sub_tests", []))
-                for row in extra["results"]
-            ):
-                errors.append(f"{path}: required oracle execution is missing")
+            errors.extend(f"{path}: {problem}" for problem in execution_errors(extra))
             for row in extra["results"]:
                 row["name"] += f" [{label}]"
                 row["oracle_report_source"] = source
@@ -4722,6 +4761,8 @@ def main():
         if skipped_count > 0:
             print(f"  [CI MODE] Skipping {skipped_count} tests requiring full shared library")
 
+    if not (tests_to_run or make_targets_to_run or bench_targets_to_run or args.prepare):
+        parser.error("selection contains no executable tests")
     xeon_sweep_cache = None
     if args.profile == "xeon-e2e":
         configured_cache = (
@@ -4872,10 +4913,6 @@ def main():
     # Compare with baseline
     compare_with_baseline(results, baseline)
 
-    # Save baseline if requested
-    if args.save_baseline:
-        save_baseline(results)
-
     # Print summary
     exit_code = print_summary(results, start_time)
 
@@ -4885,10 +4922,22 @@ def main():
     if args.markdown:
         save_markdown_report(results, Path(args.markdown), start_time)
 
+    missing_execution = args.require_executed and any(
+        r.status == "skip" or any(c.status == "not_tested" and c.evidence_kind == "test_execution"
+                                  for c in r.sub_tests) for r in results)
+    if args.save_baseline:
+        try:
+            if missing_execution:
+                raise ValueError("missing required execution")
+            save_baseline(results)
+        except (OSError, ValueError) as exc:
+            print(f"Baseline unchanged: {exc}", file=sys.stderr)
+            return 1
+
     # --no-fail: always return 0 for CI warning mode
     if args.no_fail:
         return 0
-    return 1 if args.require_executed and any(result.status == "skip" or any(case.status == "not_tested" and case.evidence_kind == "test_execution" for case in result.sub_tests) for result in results) else exit_code
+    return 1 if missing_execution else exit_code
 
 
 if __name__ == "__main__":

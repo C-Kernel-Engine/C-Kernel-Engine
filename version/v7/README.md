@@ -1,6 +1,9 @@
-# C-Kernel-Engine v7
+# C-Kernel-Engine v7 (legacy, manual only)
 
-v7 is the training foundation track.
+**Legacy compatibility release.** New training development lives in [v8](../v8/README.md).
+The v7 script names for backward lowering, layout and C generation link to the
+shared v8 implementation. Keep the v7 paths for existing IR, templates, model
+initialization, checkpoint tooling and historical regressions.
 
 Scope for `v7.0`:
 - deterministic, fp32-first training contracts
@@ -11,6 +14,11 @@ Deferred to `v7.2`:
 - bf16 compute with fp32 master weights
 - activation recompute/checkpoint policies
 - threaded backward fast mode and deeper perf tuning
+
+## Manual compatibility checks
+
+New development and default CI use [v8](../v8/README.md). Run historical
+checks with `python scripts/nightly_runner.py --profile legacy-v7`.
 
 ## Quick Start
 

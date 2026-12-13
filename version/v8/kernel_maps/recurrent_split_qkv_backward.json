@@ -36,6 +36,7 @@
   "constraints": {
     "notes": "Backward for the recurrent packed QKV split."
   },
+  "modes": {"inference": false, "training": true, "backward": true},
   "impl": {
     "function": "recurrent_split_qkv_backward",
     "c_declaration": "void recurrent_split_qkv_backward(const float *d_q, const float *d_k, const float *d_v, float *d_packed_qkv, int rows, int q_dim, int k_dim, int v_dim);",
