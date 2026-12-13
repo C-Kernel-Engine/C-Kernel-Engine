@@ -488,7 +488,12 @@ def main() -> int:
     )
     if args.generate_runtime:
         import sys
-        from train_runtime_v8 import _ensure_train_runtime_artifacts
+
+        sys.path.insert(0, str(V8_ROOT / "scripts"))
+        try:
+            from train_runtime_v8 import _ensure_train_runtime_artifacts
+        finally:
+            sys.path.pop(0)
 
         _ensure_train_runtime_artifacts(
             args.output_dir.resolve(), sys.executable, True,
