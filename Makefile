@@ -763,6 +763,7 @@ PY_TESTS := unittest/test_layernorm.py \
             unittest/test_softmax.py \
             unittest/test_softmax_backward.py \
             unittest/test_gemm.py \
+            unittest/test_q4_k_quantize.py \
             unittest/test_q4_k_q8_k_matvec.py \
             unittest/test_gemm_fused.py \
             unittest/test_gemm_microkernel.py \

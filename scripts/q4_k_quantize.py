@@ -10,9 +10,8 @@ Notes / constraints
 -------------------
   - Q4_K is a block format: 256 values per block, with 8 sub-blocks of 32.
   - The runtime dequantizes with:
-        w = (d * sc[sub]) * q + (dmin * m[sub])
-    where q is a signed 4-bit value in [-8, 7] (stored as unsigned nibble
-    0..15 and shifted by -8 during dequant).
+        w = (d * sc[sub]) * q - (dmin * m[sub])
+    where q is an unsigned nibble. A byte holds lanes i and i+32.
   - This encoder is *not* intended to be bit-identical to any external tool's
     quantizer. The goal is correctness and reasonable error for generating
     weights compatible with the engine kernels.
@@ -43,28 +42,22 @@ def _fp16_bits(x: float) -> int:
 def pack_q4_k_scales(sc: Sequence[int], m: Sequence[int]) -> bytes:
     if len(sc) != 8 or len(m) != 8:
         raise ValueError("Q4_K expects 8 scale and 8 min values")
-    sc_u = [int(v) & 0x3F for v in sc]
-    m_u = [int(v) & 0x3F for v in m]
+    out = bytearray(SCALES_BYTES)
+    for i in range(4):
+        out[i] = int(sc[i]) | ((int(sc[i + 4]) >> 4) << 6)
+        out[i + 4] = int(m[i]) | ((int(m[i + 4]) >> 4) << 6)
+        out[i + 8] = (int(sc[i + 4]) & 15) | ((int(m[i + 4]) & 15) << 4)
+    return bytes(out)
 
-    out = bytes(
-        [
-            (sc_u[0] & 0x3F) | ((sc_u[1] & 0x03) << 6),
-            ((sc_u[1] >> 2) & 0x0F) | ((sc_u[2] & 0x0F) << 4),
-            ((sc_u[2] >> 4) & 0x03) | ((sc_u[3] & 0x3F) << 2),
-            (sc_u[4] & 0x3F) | ((sc_u[5] & 0x03) << 6),
-            ((sc_u[5] >> 2) & 0x0F) | ((sc_u[6] & 0x0F) << 4),
-            ((sc_u[6] >> 4) & 0x03) | ((sc_u[7] & 0x3F) << 2),
-            (m_u[0] & 0x3F) | ((m_u[1] & 0x03) << 6),
-            ((m_u[1] >> 2) & 0x0F) | ((m_u[2] & 0x0F) << 4),
-            ((m_u[2] >> 4) & 0x03) | ((m_u[3] & 0x3F) << 2),
-            (m_u[4] & 0x3F) | ((m_u[5] & 0x03) << 6),
-            ((m_u[5] >> 2) & 0x0F) | ((m_u[6] & 0x0F) << 4),
-            ((m_u[6] >> 4) & 0x03) | ((m_u[7] & 0x3F) << 2),
-        ]
-    )
-    if len(out) != SCALES_BYTES:
-        raise AssertionError("internal error: packed scales must be 12 bytes")
-    return out
+
+def _encode_factors(values: np.ndarray):
+    unit = _fp16_round_to_f32(float(values.max()) / 63)
+    if not np.isfinite(unit):
+        raise ValueError("Q4_K scale exceeds FP16 range")
+    if unit == 0:
+        return unit, np.zeros(SUB_BLOCKS, dtype=np.uint8)
+    codes = np.rint(values / unit).clip(0, 63)
+    return unit, np.maximum(codes, values > 0).astype(np.uint8)
 
 
 def quantize_q4_k_block(values_256: np.ndarray) -> bytes:
@@ -75,53 +68,20 @@ def quantize_q4_k_block(values_256: np.ndarray) -> bytes:
     if v.size != QK_K:
         raise ValueError("Q4_K block must have 256 values")
 
-    sub_scale = np.empty(SUB_BLOCKS, dtype=np.float32)
+    if not np.isfinite(v).all():
+        raise ValueError("Q4_K requires finite weights")
+    groups = v.reshape(SUB_BLOCKS, SUB_BLOCK)
+    offsets = np.maximum(0, -groups.min(axis=1))
+    scales = (np.maximum(0, groups.max(axis=1)) + offsets) / 15
+    d_f, sc_u8 = _encode_factors(scales)
+    dmin_f, m_u8 = _encode_factors(offsets)
 
-    for sub in range(SUB_BLOCKS):
-        seg = v[sub * SUB_BLOCK : (sub + 1) * SUB_BLOCK]
-        vmin = float(seg.min())
-        vmax = float(seg.max())
-        # Symmetric quantization around 0. We deliberately keep the per-sub-block
-        # offset term disabled (dmin=0, m=0) so offsets never have mixed signs.
-        # This makes the encoder robust while still producing a valid Q4_K block
-        # that the runtime can dequantize.
-        if vmax == 0.0 and vmin == 0.0:
-            sub_scale[sub] = 0.0
-        else:
-            sub_scale[sub] = max(0.0, vmax / 7.0, (-vmin) / 8.0)
-
-    max_scale = float(sub_scale.max())
-    d = 0.0 if max_scale <= 0.0 else (max_scale / 63.0)
-    d_f = _fp16_round_to_f32(d)
-
-    if d_f == 0.0:
-        sc_u8 = np.zeros(SUB_BLOCKS, dtype=np.uint8)
-    else:
-        sc_u8 = np.rint(sub_scale / d_f).astype(np.int32)
-        sc_u8 = np.clip(sc_u8, 0, 63)
-        sc_u8 = np.where((sc_u8 == 0) & (sub_scale > 0), 1, sc_u8).astype(np.uint8)
-
-    scale_q = d_f * sc_u8.astype(np.float32)
-
-    # Offset disabled (symmetric): dmin=0, m[sub]=0 => min_q=0 for all subs.
-    dmin_f = 0.0
-    m_u8 = np.zeros(SUB_BLOCKS, dtype=np.uint8)
-    min_q = np.zeros(SUB_BLOCKS, dtype=np.float32)
-
-    qs = np.empty(128, dtype=np.uint8)
-    for sub in range(SUB_BLOCKS):
-        seg = v[sub * SUB_BLOCK : (sub + 1) * SUB_BLOCK]
-        scale = float(scale_q[sub])
-        off = 0.0
-        if scale == 0.0:
-            q = np.zeros(SUB_BLOCK, dtype=np.int32)
-        else:
-            q = np.rint((seg - off) / scale).astype(np.int32)
-            q = np.clip(q, -8, 7)
-        q_u = (q + 8).astype(np.uint8)
-        base = sub * 16
-        for i in range(16):
-            qs[base + i] = (q_u[2 * i] & 0x0F) | ((q_u[2 * i + 1] & 0x0F) << 4)
+    # Quantize against the rounded factors the runtime will actually decode.
+    step = d_f * sc_u8.astype(np.float32)[:, None]
+    shifted = groups + dmin_f * m_u8.astype(np.float32)[:, None]
+    levels = np.divide(shifted, step, out=np.zeros_like(groups), where=step > 0)
+    codes = np.rint(levels).clip(0, 15).astype(np.uint8)
+    qs = codes[::2] | (codes[1::2] << 4)
 
     header = struct.pack("<H", _fp16_bits(d_f)) + struct.pack("<H", _fp16_bits(dmin_f))
     scales = pack_q4_k_scales(sc_u8.tolist(), m_u8.tolist())
