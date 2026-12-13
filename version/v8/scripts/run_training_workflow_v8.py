@@ -1597,8 +1597,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         train_ids, val_ids, corpus = _load_corpus(args, args.run_dir / "dataset", python)
         batches = _batches(train_ids, args.seq_len, args.epochs)
         ck_run = _load_module("cke_v8_runtime_workflow", TRAIN_SCRIPTS / "train_runtime_v8.py")
-        oracle = _load_module("cke_v8_oracle_workflow", TRAIN_SCRIPTS / "oracle_snapshot_torch_v8.py")
-        init_cmd = [python, str(TRAIN_SCRIPTS / "init_tiny_train_model_v8.py"), "--output-dir", str(args.run_dir),
+        oracle = _load_module("cke_v8_oracle_workflow", ROOT / "tests/oracle_snapshot_torch_v8.py")
+        init_cmd = [python, str(ROOT / "tests/init_tiny_train_model_v8.py"), "--output-dir", str(args.run_dir),
                     "--seed", str(args.seed), "--layers", str(args.layers), "--vocab-size", str(args.vocab_size),
                     "--embed-dim", str(args.d_model), "--hidden-dim", str(args.hidden),
                     "--num-heads", str(args.num_heads), "--num-kv-heads", str(args.num_kv_heads), "--context-len", str(args.seq_len),
@@ -2070,7 +2070,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "unique_train_tokens": train_token_count, "token_presentations": train_token_count*args.epochs,
                 "numerical_contract": "strict_reference_order", "parallel_scaling_certified": False},
             "implementation": {"orchestrator": str(Path(__file__).relative_to(ROOT)), "shared_training_codegen": "version/v8/scripts/codegen_train_runtime_v8.py",
-                "shared_oracle": "version/v8/scripts/oracle_snapshot_torch_v8.py", "v7_training_cli_invoked": False,
+                "shared_oracle": "tests/oracle_snapshot_torch_v8.py", "v7_training_cli_invoked": False,
                 "inference_codegen": "version/v8/scripts/ck_run_v8.py -> build_ir_v8.py -> codegen_v8.py",
                 "visualizer": "version/v8/tools/open_ir_visualizer_v8.py (v7 interface lineage)"},
             "performance": performance,

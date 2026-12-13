@@ -90,7 +90,7 @@
   },
   "tests": {
     "unit": ["unittest/test_gemm.py", "unittest/test_q5_0_q8_0_prefill_tiles.py"],
-    "bench": ["scripts/bench_gemm.py", "tests/test_head_major_q5_llama_bench.cpp"],
+    "bench": ["unittest/test_provider_matrix.py", "tests/test_head_major_q5_llama_bench.cpp"],
     "parity": [
       {
         "kind": "numpy",
@@ -100,7 +100,7 @@
       },
       {
         "kind": "llamacpp",
-        "command": "make llamacpp-parity-gemm",
+        "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q5_0_q8_0 --ggml",
         "tolerance": "1e-4",
         "notes": "Compare against llama.cpp ggml_gemm"
       }

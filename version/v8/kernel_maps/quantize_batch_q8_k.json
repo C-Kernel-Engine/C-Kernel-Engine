@@ -43,13 +43,16 @@
     ]
   },
   "tests": {
-    "unit": [
-      "unittest/test_quantize_batch_parity.py"
-    ],
-    "bench": [
-      "scripts/bench_quantize.py"
-    ],
-    "parity": []
+    "unit": ["unittest/test_quantize_batch_parity.py"],
+    "bench": ["unittest/test_provider_matrix.py"],
+    "parity": [
+      {
+        "kind": "llama_cpp",
+        "command": "python unittest/test_provider_matrix.py --provider quantize_batch_q8_k --ggml",
+        "tolerance": "1e-5",
+        "notes": "Check packed bytes against GGML and independent lane fixtures"
+      }
+    ]
   },
   "notes": "Batch quantize FP32 matrix to Q8_K format. Outputs row-major layout for GEMM compatibility. Used in prefill mode for multi-token activation quantization."
 }
