@@ -428,6 +428,9 @@ def compare_manifests(
     checkpoint_order: list[str] | None = None,
 ) -> Dict[str, Any]:
     validate(profile, PROFILE_SCHEMA, "parity profile")
+    for dtype, limits in profile["dtype_thresholds"].items():
+        if any(type(limit) in (float, int) and not math.isfinite(limit) for limit in limits.values()):
+            raise XRayError(f"nonfinite tolerance for {dtype}")
     subject_index = _index_manifest(subject)
     oracle_index = _index_manifest(oracle)
     rows = []
@@ -435,7 +438,7 @@ def compare_manifests(
     first_non_exact = None
     last_passing_checkpoint = None
     unresolved_contracts = []
-    active_order = checkpoint_order or profile["checkpoint_order"]
+    active_order = profile["checkpoint_order"] if checkpoint_order is None else checkpoint_order
     if not active_order or len(set(active_order)) != len(active_order):
         raise XRayError("expected a nonempty, unique checkpoint order")
     for checkpoint_id in active_order:
@@ -461,7 +464,7 @@ def compare_manifests(
                 rows.append(row)
                 first_classification = row
                 break
-            threshold_key = left["storage_dtype"] if left["storage_dtype"] in profile["dtype_thresholds"] else left["exported_dtype"]
+            threshold_key = left["storage_dtype"]
             threshold = profile["dtype_thresholds"].get(threshold_key)
             if threshold is None:
                 row = {"checkpoint_id": checkpoint_id, "status": "fail", "classification": "MISSING_TOLERANCE_PROFILE", "dtype": threshold_key}

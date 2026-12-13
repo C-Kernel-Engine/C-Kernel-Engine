@@ -383,6 +383,41 @@ class XRayNumericalParityTests(unittest.TestCase):
         )
         self.assertEqual(result["first_divergence"]["classification"], "RANKING_DIVERGENCE")
 
+    def test_quantized_storage_cannot_borrow_float_export_tolerance(self):
+        path = self.root / "export"
+        np.ones(6, dtype=np.float32).tofile(path)
+        for dtype in ("fp16", "q8_k", "q8_0"):
+            entry = self.entry("vision.layer.0.output", path, storage=dtype)
+            result = xray.compare_manifests(self.manifest("ck", [entry]), self.manifest("pytorch", [entry]),
+                                            self.profile, checkpoint_order=[entry["checkpoint_id"]])
+            self.assertEqual(result["first_divergence"]["classification"], "MISSING_TOLERANCE_PROFILE")
+            self.assertEqual(result["first_divergence"]["dtype"], dtype)
+        self.profile["dtype_thresholds"]["fp32"]["max_abs_max"] = float("nan")
+        with self.assertRaises(xray.XRayError):
+            xray.compare_manifests({}, {}, self.profile)
+
+    def test_strict_verdict_checks_pass_rows_against_ir_and_metrics(self):
+        path = self.root / "x"
+        np.ones(6, dtype=np.float32).tofile(path)
+        name = "vision.layer.0.output"
+        entry = dict(self.entry(name, path), call_idx=7, call_section="body", call_op="mlp")
+        result = xray.compare_manifests(self.manifest("ck", [entry]), self.manifest("pytorch", [entry]),
+                                        self.profile, checkpoint_order=[name])
+        edge = dict(entry, id=name)
+        ir = dict(mode="prefill", operations=[dict(idx=7, op="mlp", section="body", layer=0,
+                  function="kernel_test", semantic_checkpoints=[edge])])
+        self.assertTrue(performance.require_verdict(result, ir))
+        for key in ("storage_dtype", "kernel_id", "resolved_contract_id"):
+            bad = copy.deepcopy(ir)
+            bad["operations"][0]["semantic_checkpoints"][0][key] = "wrong"
+            with self.assertRaises(ValueError):
+                performance.require_verdict(result, bad)
+        result["comparisons"][0]["metrics"]["max_abs"] = 9
+        self.assertFalse(performance.require_verdict(result, ir))
+        result["comparisons"] *= 2
+        with self.assertRaises(ValueError):
+            performance.require_verdict(result, ir)
+
     def test_first_failure_joins_only_matching_call(self):
         a, b = self.root / "a", self.root / "b"
         values = np.arange(6, dtype=np.float32)
@@ -398,6 +433,9 @@ class XRayNumericalParityTests(unittest.TestCase):
                    kernel="kernel_test", time_us=25.0)
         report = performance.build_report([row], mode="prefill", ck_wall_ms=None, llama_wall_ms=None)
         self.assertEqual(performance.failing_call_time(report, result)["time_ms"], 0.025)
+        repeated = performance.build_report([row, row], mode="prefill", ck_wall_ms=None, llama_wall_ms=None)
+        with self.assertRaises(ValueError):
+            performance.failing_call_time(repeated, result)
         for change in (dict(call_idx=8), dict(phase="decode"), dict(layer=1),
                        dict(call_section="header"), dict(call_op="other"), dict(function="other")):
             wrong = dict(result["first_failing_call"], **change)
@@ -416,6 +454,9 @@ class XRayNumericalParityTests(unittest.TestCase):
         for rows in ([], [row, row], [dict(row, section="footer")], [dict(row, call_idx=None)]):
             with self.assertRaises(ValueError):
                 performance.check_call_coverage(rows, ir, "prefill")
+        ir["operations"][0]["function"] = "different_kernel"
+        with self.assertRaises(ValueError):
+            performance.check_call_coverage([row], ir, "prefill")
         for value in (None, -1, float("nan"), float("inf")):
             with self.assertRaises(ValueError):
                 performance.build_report([dict(row, time_us=value)], mode="prefill",
