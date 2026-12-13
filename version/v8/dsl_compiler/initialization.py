@@ -71,7 +71,7 @@ def _resolve_tokenizer_contract(
         fallback_type = "bpe"
     elif tok_model == "wordpiece":
         fallback_type = "wordpiece"
-    elif tok_model in {"llama", "sentencepiece", "spm"}:
+    elif tok_model in {"llama", "sentencepiece", "spm", "unigram"}:
         fallback_type = "sentencepiece"
     else:
         fallback_type = template_type
@@ -106,7 +106,7 @@ def _generate_tokenizer_c_code(tokenizer_type: str, vocab_size: int, num_merges:
     The tokenizer type comes from template flags (e.g., "bpe", "wordpiece", "sentencepiece").
     This function generates ALL the C code - codegen just emits it blindly.
 
-    For future tokenizer types, add a new elif branch here.
+    model_type and template_name are ignored compatibility parameters.
     """
     chat_contract_api = _generate_chat_contract_c_api(chat_contract, special_tokens)
 
@@ -405,12 +405,6 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
         }
 
     elif tokenizer_type == "sentencepiece":
-        model_identity = " ".join(
-            value.lower()
-            for value in (model_type, template_name)
-            if isinstance(value, str)
-        )
-        is_gemma_family = "gemma" in model_identity
         add_bos = None
         add_eos = None
         add_space_prefix = None
@@ -431,17 +425,16 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
             pad_id = special_tokens.get("pad_token_id")
             mask_id = special_tokens.get("mask_token_id")
 
-        tokenizer_model_lc = tokenizer_model.strip().lower() if isinstance(tokenizer_model, str) else ""
-        # The artifact declares its tokenizer algorithm independently of the
-        # neural architecture. Merge ranks are not unigram log probabilities.
-        effective_spm_model = tokenizer_model_lc
-
-        # IMPORTANT: SPM add_space_prefix is model-family dependent.
-        # If metadata is missing this flag, default to:
-        # - true for llama-style SPM
-        # - false for unigram SPM (Gemma, etc.)
+        # The artifact owns merge ranks vs. unigram scores. Generic SPM tags
+        # and legacy artifacts without a tag use the native tokenizer default.
+        if tokenizer_model is not None and not isinstance(tokenizer_model, str):
+            raise ValueError("SentencePiece tokenizer_model must be a string")
+        algorithm = (tokenizer_model or "").strip().lower()
+        if algorithm not in {"", "sentencepiece", "spm", "unigram", "llama"}:
+            raise ValueError(f"unsupported SentencePiece tokenizer_model: {algorithm!r}")
+        merge_mode = algorithm == "llama"
         if add_space_prefix is None:
-            add_space_prefix = (effective_spm_model == "llama")
+            add_space_prefix = merge_mode
 
         # Build config setters (only when provided)
         config_lines = []
@@ -459,20 +452,8 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
             "            g_model->tokenizer->config.add_space_prefix = %s;" %
             ("true" if add_space_prefix else "false")
         )
-        if effective_spm_model:
-            if effective_spm_model == "llama":
-                config_lines.append(
-                    "            g_model->tokenizer->config.spm_mode = CK_SPM_MODE_LLAMA;"
-                )
-            else:
-                config_lines.append(
-                    "            g_model->tokenizer->config.spm_mode = CK_SPM_MODE_UNIGRAM;"
-                )
-        elif is_gemma_family:
-            # Defensive default for Gemma when tokenizer_model metadata is absent.
-            config_lines.append(
-                "            g_model->tokenizer->config.spm_mode = CK_SPM_MODE_UNIGRAM;"
-            )
+        spm_mode = "CK_SPM_MODE_LLAMA" if merge_mode else "CK_SPM_MODE_UNIGRAM"
+        config_lines.append(f"            g_model->tokenizer->config.spm_mode = {spm_mode};")
 
         # Special IDs: fall back to current if missing
         special_ids_lines: List[str] = []
@@ -962,11 +943,9 @@ def generate_init_ops(manifest: Dict, config: Dict) -> List[Dict]:
             vocab_size,
             num_merges,
             special_tokens,
-            config.get("model_type"),
-            template.get("name"),
-            explicit_chat_contract,
-            tokenizer_contract,
-            bool(vocab_types_info),
+            chat_contract=explicit_chat_contract,
+            tokenizer_contract=tokenizer_contract,
+            has_vocab_types=bool(vocab_types_info),
         )
 
         if c_code:

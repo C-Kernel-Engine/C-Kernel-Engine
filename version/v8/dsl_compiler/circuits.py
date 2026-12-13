@@ -232,14 +232,26 @@ def should_insert_residual_save(
     return layer_ops[op_idx + 1] in RESIDUAL_SOURCE_BRANCH_STARTERS
 
 
+def _body_variants(body_def: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if "ops_by_kind" not in body_def:
+        return None
+    variants = body_def["ops_by_kind"]
+    if not isinstance(variants, dict) or not variants:
+        raise RuntimeError("HARD CIRCUIT OP FAULT: ops_by_kind requires a nonempty mapping")
+    for kind, ops in variants.items():
+        if not isinstance(kind, str) or not kind or kind != kind.strip().lower() or not isinstance(ops, list):
+            raise RuntimeError(f"HARD CIRCUIT OP FAULT: invalid ops_by_kind entry {kind!r}")
+    return variants
+
+
 def _resolve_body_items_for_layer(
     body_def: Dict[str, Any],
     config: Dict[str, Any],
     layer_idx: int,
     include_inactive: bool = False,
 ) -> List[Dict[str, Any]]:
-    ops_by_kind = body_def.get("ops_by_kind")
-    if not isinstance(ops_by_kind, dict):
+    ops_by_kind = _body_variants(body_def)
+    if ops_by_kind is None:
         return _normalize_template_op_items(
             body_def.get("ops", []),
             include_inactive=include_inactive,
@@ -309,8 +321,8 @@ def _collect_body_items_for_validation(
             config=config,
         )
 
-    ops_by_kind = body_def.get("ops_by_kind")
-    if not isinstance(ops_by_kind, dict):
+    ops_by_kind = _body_variants(body_def)
+    if ops_by_kind is None:
         return _normalize_template_op_items(
             body_def.get("ops", []),
             include_inactive=include_inactive,
@@ -328,7 +340,10 @@ def _collect_body_items_for_validation(
     if not kinds:
         kinds = [str(k).strip().lower() for k in ops_by_kind.keys()]
 
-    collected: List[str] = []
+    # Validate dormant declarations without exposing them to provider selection.
+    for kind in sorted(ops_by_kind.keys() - set(kinds)):
+        _normalize_template_op_items(ops_by_kind[kind], include_inactive=True, config=config)
+    collected: List[Dict[str, Any]] = []
     for kind in kinds:
         collected.extend(
             _normalize_template_op_items(
@@ -373,19 +388,20 @@ def _normalize_block_branches(
     *,
     include_inactive: bool = False,
 ) -> List[Dict[str, Any]]:
-    raw = block_def.get("branches")
+    raw = block_def.get("branches", [])
     if not isinstance(raw, list):
-        return []
+        raise RuntimeError("HARD CIRCUIT BRANCH FAULT: branches must be a list")
     out: List[Dict[str, Any]] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
-        name = str(item.get("name", "") or "").strip()
-        if not name:
-            continue
-        if not include_inactive and not _template_item_is_active(item, config):
-            continue
-        out.append(copy.deepcopy(item))
+    names = set()
+    for index, item in enumerate(raw):
+        name = item.get("name") if isinstance(item, dict) else None
+        if not isinstance(name, str) or not name.strip() or name != name.strip() or "." in name:
+            raise RuntimeError(f"HARD CIRCUIT BRANCH FAULT: invalid name at index {index}")
+        if name in names:
+            raise RuntimeError(f"HARD CIRCUIT BRANCH FAULT: duplicate name {name!r}")
+        names.add(name)
+        if _template_item_is_active(item, config) or include_inactive:
+            out.append(copy.deepcopy(item))
     return out
 
 
@@ -403,24 +419,27 @@ def _normalize_block_footer_items(
     """
     items = _normalize_template_op_items(
         block_def.get("footer", []),
-        include_inactive=include_inactive,
+        include_inactive=True,
         config=config,
     )
-    if include_inactive:
-        return items
-
-    active_branches = {
-        str(branch.get("name", "") or "").strip()
-        for branch in _normalize_block_branches(block_def, config)
-    }
+    branches = _normalize_block_branches(block_def, config, include_inactive=True)
+    declared = {branch["name"] for branch in branches}
+    active_branches = {branch["name"] for branch in branches if _template_item_is_active(branch, config)}
     out: List[Dict[str, Any]] = []
     for item in items:
         inputs = item.get("inputs")
+        if "inputs" in item and not isinstance(inputs, list):
+            raise RuntimeError(f"HARD CIRCUIT BRANCH FAULT: footer {item['op']!r} requires an inputs list")
         required_branches = {
-            value.split(".", 2)[1]
-            for value in inputs if isinstance(value, str) and value.startswith("branch.")
-        } if isinstance(inputs, list) else set()
-        if required_branches.issubset(active_branches):
+            value.strip().split(".", 2)[1]
+            for value in inputs or [] if isinstance(value, str) and value.strip().startswith("branch.")
+        }
+        missing = required_branches - declared
+        if missing:
+            raise RuntimeError(
+                f"HARD CIRCUIT BRANCH FAULT: footer {item['op']!r} reads undeclared branches {sorted(missing)}"
+            )
+        if include_inactive or (_template_item_is_active(item, config) and required_branches.issubset(active_branches)):
             out.append(item)
     return out
 
