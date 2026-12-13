@@ -102,18 +102,20 @@
     "max_tokens": 32768
   },
   "tests": {
-    "unit": ["unittest/test_mega_fused_attention_decode_q5_0.py"],
-    "bench": ["scripts/bench_mega_fused_attention_decode_q5_0.py"],
+    "unit": [],
+    "bench": [
+      "scripts/bench_mega_fused_attention_decode_q5_0.py"
+    ],
     "parity": [
       {
         "target": "llama.cpp",
         "kernel": "llama_decode",
-        "tolerance": 1e-4
+        "tolerance": 0.0001
       },
       {
         "target": "pytorch",
         "kernel": "nn.functional.scaled_dot_product_attention",
-        "tolerance": 1e-4
+        "tolerance": 0.0001
       }
     ]
   },

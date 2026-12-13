@@ -37,6 +37,7 @@
   "constraints": {
     "notes": "Backward for the fused qwen3.5 full-attention gate."
   },
+  "modes": {"inference": false, "training": true, "backward": true},
   "impl": {
     "function": "attn_gate_sigmoid_mul_backward",
     "c_declaration": "void attn_gate_sigmoid_mul_backward(const float *d_out, const float *x, const float *gate, float *d_x, float *d_gate, int rows, int dim);",

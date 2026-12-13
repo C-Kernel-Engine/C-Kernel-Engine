@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 MAPS = ROOT / "version/v8/kernel_maps"
 AUTHORING = ROOT / "version/v7/ckernel_engine/python_authoring/nn.py"
 DEFAULT_OUT = ROOT / "docs/site/_pages/v8-training-capability-ledger.html"
-QUANTIZED = re.compile(r"(?:^|[_-])(?:q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
+QUANTIZED = re.compile(r"(?:^|[_-])(?:iq[1-4][_-]|q[2-8]k(?:[_-]|$)|q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
 
 
 def _family(document: dict[str, Any], path: Path) -> str:
@@ -28,7 +28,7 @@ def _family(document: dict[str, Any], path: Path) -> str:
         path.stem, document.get("id", ""), document.get("variant", ""),
         quant.get("weight", ""), quant.get("activation", ""), quant.get("output", ""),
     ))
-    if QUANTIZED.search(terms):
+    if QUANTIZED.search(terms) or (path.stem.startswith("affine_") and "u8" in terms):
         return "quantized"
     if "bf16" in terms:
         return "bf16-tagged"
@@ -51,6 +51,27 @@ def _authoring_modules() -> tuple[str, list[dict[str, str]]]:
                         "lowering_evidence": "NOT_ASSESSED_BY_MAP_INVENTORY",
                         "backward_evidence": "NOT_ASSESSED_BY_MAP_INVENTORY"})
     return hashlib.sha256(raw).hexdigest(), modules
+
+
+def validate_training_references(providers, rules):
+    """Check every ready derivative, including conditional input-only paths."""
+    by_id = {row["id"]: row for row in providers}
+    if len(by_id) != len(providers):
+        raise ValueError("duplicate kernel map id")
+    for name, rule in rules.items():
+        if rule.get("status") != "ready":
+            continue
+        operations = list(rule["backward_ops"])
+        if "frozen_input_only" in rule:
+            operations.append(rule["frozen_input_only"]["operation"])
+        for op in operations:
+            kid = op["kernel_id"]
+            if kid not in by_id or not by_id[kid]["declared_backward"]:
+                raise ValueError(f"{name} requires backward provider {kid}")
+    for row in providers:
+        for path in row["test_paths"]:
+            if not (ROOT / path).is_file():
+                raise ValueError(f"{row['id']} references missing test {path}")
 
 
 def inventory() -> dict[str, Any]:
@@ -78,8 +99,12 @@ def inventory() -> dict[str, Any]:
             "declared_backward": declared_backward,
             "backward_named_without_mode": named_backward and not declared_backward,
             "declared_training_forward": modes.get("training") is True and not declared_backward,
+            "test_paths": [item for key in ("unit", "parity") for item in tests.get(key, [])
+                           if isinstance(item, str) and re.fullmatch(r"[\w./-]+\.(?:py|c|cpp|sh)", item)],
             "registered_tests": bool(tests.get("parity") or tests.get("unit")),
         })
+    rules = json.loads((MAPS.parent / "scripts/grad_rules_v8.json").read_text())["rules"]
+    validate_training_references(providers, rules)
     authoring_hash, authoring_modules = _authoring_modules()
     operations: list[dict[str, Any]] = []
     by_operation: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
