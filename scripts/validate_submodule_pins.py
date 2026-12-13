@@ -6,8 +6,10 @@ from __future__ import annotations
 import argparse
 import configparser
 import os
+import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 
@@ -49,7 +51,8 @@ def normalize_url(url: str) -> str:
     text = url.strip()
     if text.endswith(".git"):
         text = text[:-4]
-    return text.rstrip("/")
+    text = text.rstrip("/").replace("git@github.com:", "https://github.com/")
+    return text.replace("github.com/ggerganov/llama.cpp", "github.com/ggml-org/llama.cpp")
 
 
 def parse_gitmodules(path: Path) -> list[dict[str, str]]:
@@ -66,6 +69,7 @@ def parse_gitmodules(path: Path) -> list[dict[str, str]]:
                 "name": section[len("submodule ") :].strip().strip('"'),
                 "path": parser.get(section, "path"),
                 "url": parser.get(section, "url"),
+                "release": parser.get(section, "ckeRelease", fallback=""),
             }
         )
     return rows
@@ -91,8 +95,6 @@ def resolve_remote_name(submodule_dir: Path, expected_url: str) -> str:
         url = git(submodule_dir, "remote", "get-url", remote).stdout.strip()
         if normalize_url(url) == expected:
             return remote
-    if "origin" in remotes:
-        return "origin"
     raise RuntimeError(f"{submodule_dir}: no remote matches {expected_url}")
 
 
@@ -123,15 +125,47 @@ def collect_containing_refs(submodule_dir: Path, sha: str, remote: str) -> list[
     return containing
 
 
+def release_sha(url: str, release: str) -> str:
+    if not re.fullmatch(r"v[0-9]+(?:[.][0-9]+){2}", release):
+        raise ValueError(f"invalid oracle release {release!r}")
+    ref = "refs/tags/" + release
+    result = run(["git", "ls-remote", "--exit-code", "--", url, ref, ref + "^{}"])
+    refs = {name: sha for sha, name in (line.split() for line in result.stdout.splitlines())}
+    return refs.get(ref + "^{}") or refs[ref]
+
+
+def runtime_pin(root: Path, runtime: str) -> dict[str, str]:
+    """Require a checked-out, clean source matching the committed gitlink."""
+    if git(root, "diff", "HEAD", "--", ".gitmodules").stdout:
+        raise ValueError("uncommitted runtime pin configuration")
+    item = next(row for row in parse_gitmodules(root / ".gitmodules") if row["name"] == runtime)
+    ok, message = validate_submodule(root, "HEAD", item, fetch=False)
+    if not ok:
+        raise ValueError(message)
+    return {"source_sha": pinned_gitlink_sha(root, "HEAD", item["path"]),
+            "release": item["release"], "url": item["url"]}
+
+
 def validate_submodule(repo_root: Path, treeish: str, item: dict[str, str], fetch: bool) -> tuple[bool, str]:
     submodule_dir = repo_root / item["path"]
     sha = pinned_gitlink_sha(repo_root, treeish, item["path"])
 
-    if not submodule_dir.exists():
-        return False, f"{item['path']}: missing local checkout; run git submodule update --init --recursive"
-    probe = git(submodule_dir, "rev-parse", "--is-inside-work-tree", check=False)
-    if probe.returncode != 0 or probe.stdout.strip() != "true":
-        return False, f"{item['path']}: not a git worktree; run git submodule update --init --recursive"
+    release = item.get("release")
+    if release and fetch:
+        actual = release_sha(item["url"], release)
+        if actual != sha:
+            return False, f"{item['path']}: {release} resolves to {actual}, expected {sha}"
+        # Optional comparison sources need not be cloned for unrelated pushes.
+        return True, f"{item['path']}: {release} points to {sha}"
+    if not (submodule_dir / ".git").exists():
+        return False, f"{item['path']}: run git submodule update --init -- {item['path']}"
+    if release:
+        resolve_remote_name(submodule_dir, item["url"])
+        if git(submodule_dir, "rev-parse", "HEAD").stdout.strip() != sha:
+            return False, f"{item['path']}: checkout differs from {sha}"
+        if git(submodule_dir, "status", "--porcelain", "--ignore-submodules=none").stdout:
+            return False, f"{item['path']}: dirty oracle source"
+        return True, f"{item['path']}: clean checkout at {sha}"
 
     if git(submodule_dir, "cat-file", "-e", f"{sha}^{{commit}}", check=False).returncode != 0:
         return False, f"{item['path']}: pinned commit {sha} is missing locally"
@@ -160,7 +194,13 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_root = Path(args.repo_root).resolve()
-    items = parse_gitmodules(repo_root / ".gitmodules")
+    # Validate the configuration of the pushed commit even when another branch
+    # is checked out locally.
+    with TemporaryDirectory() as tmp:
+        config = Path(tmp) / ".gitmodules"
+        if git(repo_root, "ls-tree", args.treeish, ".gitmodules").stdout:
+            config.write_text(git(repo_root, "show", f"{args.treeish}:.gitmodules").stdout)
+        items = parse_gitmodules(config)
     if not items:
         print("No submodules configured.")
         return 0

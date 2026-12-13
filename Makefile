@@ -906,6 +906,20 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 	@printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > $@.tmp
 	@if [ ! -f $@ ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
 
+# A separate numerical contract for newer GGML. Never overwrite the default library.
+WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
+$(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_F16_FP32_INPUT -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
+.PHONY: test-fp32-input-attention test-fp32-input-gemm
+test-fp32-input-attention test-fp32-input-gemm: $(WIDE_F16_LIB)
+	@set -e; for threads in $(if $(filter test-fp32-input-attention,$@),$${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24},1); do \
+		CK_NUM_THREADS=$$threads CK_F16_CONTRACT=fp32-input CK_BUILD_DIR="$(abspath $(dir $<))" \
+		CK_LLAMA_CPP_ROOT="$(LLAMA_CPP_ABS)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$$LD_LIBRARY_PATH" \
+		$(PYTHON) unittest/$(if $(filter test-fp32-input-attention,$@),test_attention_f16_split_kv,test_f16_gemm_llama_contract).py; \
+	done
+
 $(LIB): $(BUILD_STAMP) $(SRCS) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
@@ -2521,7 +2535,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -2717,7 +2731,10 @@ test-flash-attention: $(LIB)
 
 test_flash_attention: test-flash-attention
 
-test-attention-f16-split-kv: $(LIB)
+test-attention-f16-split-kv: test-fp32-input-attention
+
+.PHONY: test-legacy-f16-attention
+test-legacy-f16-attention: $(LIB)
 	@echo "Running FP16 prefill/decode attention contract tests..."
 	@set -e; \
 	for threads in $${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24}; do \
@@ -2964,7 +2981,7 @@ smollm-train-parity: $(LIB)
 	  --lr 1e-4
 
 # llama.cpp parity test (compares CK kernels against llama.cpp/ggml)
-# The parity helper builds directly from patches/test-kernel-parity.cpp.
+# The parity helper builds directly from third_party/diagnostics/llama.cpp/test-kernel-parity.cpp.
 # AVX-512 is auto-detected and enabled if available
 #
 # RECOMMENDED: Run 'make llamacpp-parity-rebuild' first time or when patches change
@@ -3279,11 +3296,33 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+test: test-runtime-prefill-contracts
+.PHONY: test-runtime-prefill-contracts
+test-runtime-prefill-contracts:
+	@$(PYTHON) -m unittest tests.test_runtime_prefill_gate
+
 .PHONY: test-llamacpp-contracts
 test-llamacpp-contracts:
-	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
+	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat tests.test_oracle_diagnostics
 
-llamacpp-parity-full: test-llamacpp-contracts
+ORACLE ?= llama.cpp
+.PHONY: patch patch-llama check-oracle stage-oracle check-llama-patch llamacpp-parity-trace
+check-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)"
+
+stage-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)" --stage
+
+check-llama-patch:
+	@$(PYTHON) scripts/oracle_diagnostics.py llama.cpp --require-patch
+
+patch patch-llama:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh
+
+llamacpp-parity-trace:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh --test
+
+llamacpp-parity-full: test-llamacpp-contracts check-llama-patch
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -3311,8 +3350,7 @@ llamacpp-parity-full: test-llamacpp-contracts
 	@echo "Running composed Q8 activation/projection parity at vision dimensions..."
 	@$(MAKE) --no-print-directory test-q8-composed-llama-parity
 	@echo ""
-	@echo "Running native Q4_K/Q6_K x Q8_K production parity matrix..."
-	@$(MAKE) --no-print-directory test-q4q6-llama-production-native
+	@$(MAKE) --no-print-directory test-precision-isolation
 	@echo ""
 	@echo "Running hash-locked private production replay fixtures when configured..."
 	@$(MAKE) --no-print-directory test-private-numerical-replays
@@ -3350,7 +3388,10 @@ test-private-numerical-replays:
 	fi
 
 .PHONY: test-f16-gemm-llama-contract
-test-f16-gemm-llama-contract: $(LIB)
+test-f16-gemm-llama-contract: test-fp32-input-gemm
+
+.PHONY: test-legacy-f16-gemm
+test-legacy-f16-gemm: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_f16_gemm_llama_contract.py
 
@@ -3856,6 +3897,17 @@ $(Q51_Q81_LLAMA_PRODUCTION_BIN): $(LIB) unittest/test_q51_q81_llama_production.c
 		-Wl,-rpath,$(BUILD_DIR) -Wl,-rpath,$(Q4Q6_LLAMA_CPP_BIN_DIR) \
 		-o $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 
+# Run independent math contracts even when the first one fails. No later
+# success may hide an earlier failure. Keep one build and CPU configuration.
+.PHONY: test-precision-isolation
+test-precision-isolation:
+	@failed=""; for lane in test-q4q6-llama-production-native \
+		test-f32-gemm-llama-production test-q51-q81-llama-production-quick; do \
+		echo "Checking $$lane"; \
+		$(MAKE) --no-print-directory "$$lane" || failed="$$failed $$lane"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed precision gates:$$failed" >&2; exit 1; fi
+
 .PHONY: test-q51-q81-llama-production test-q51-q81-llama-production-quick
 test-q51-q81-llama-production: $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 	@set -e; for threads in $${CK_Q51_ORACLE_THREADS:-1 16 20 24}; do \
@@ -4060,6 +4112,11 @@ test-q4k-q8k-llama-packed-quick: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 	CK_NUM_THREADS=4 \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
 		$(Q4K_Q8K_LLAMA_PACKED_BIN) --quick
+
+.PHONY: profile-q4k-prefill
+profile-q4k-prefill: $(Q4K_Q8K_LLAMA_PACKED_BIN)
+	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		scripts/profile_q4k_prefill.sh "$<" "$(BUILD_DIR)/q4k-profile"
 
 .PHONY: test-q4k-prefill-sweep
 test-q4k-prefill-sweep: $(Q4K_Q8K_LLAMA_PACKED_BIN)
@@ -4513,7 +4570,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) tests/test_v8_qwen35moe_contract.py
 	@PYTHONPATH=unittest $(PYTHON) -m pytest -q unittest/test_attention_f16kv_parallel.py
 	@$(PYTHON) -m pytest -q unittest/test_q5_0_q8_0_prefill_tiles.py
-	@if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
+	@set -e; if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
 		$(MAKE) --no-print-directory test-geglu-ggml-native \
 			Q4Q6_LLAMA_CPP_DIR="$${CK_LLAMA_CPP_ROOT}" \
 			Q4Q6_LLAMA_CPP_BIN_DIR="$${CK_LLAMA_CPP_ROOT}/build/bin" || exit $$?; \
@@ -5453,9 +5510,9 @@ libck_parity_llama.so: $(LIB_PARITY_LLAMA)
 # Requires llama.cpp to be cloned in llama.cpp/ subdirectory
 # Prevent the generic test-kernel-% convenience rule from treating this source
 # filename as a requested kernel test target.
-patches/test-kernel-parity.cpp: ;
+third_party/diagnostics/llama.cpp/test-kernel-parity.cpp: ;
 
-$(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
+$(LLAMA_KERNEL_TEST): third_party/diagnostics/llama.cpp/test-kernel-parity.cpp
 	@echo "Building llama.cpp kernel test library..."
 	@if [ ! -d "$(LLAMA_CPP_DIR)" ]; then \
 		echo "ERROR: llama.cpp not found. Clone it first:"; \
@@ -5470,7 +5527,7 @@ $(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
 	cd $(LLAMA_CPP_DIR) && \
 	GGML_LIB_DIR=$$(if [ -f build/bin/libggml.so ]; then echo build/bin; else echo build/lib; fi) && \
 	$(CXX) -shared -fPIC -o libggml_kernel_test.so \
-		"$(CURDIR)/patches/test-kernel-parity.cpp" \
+		"$(CURDIR)/third_party/diagnostics/llama.cpp/test-kernel-parity.cpp" \
 		-I ggml/include -I ggml/src \
 		-L $$GGML_LIB_DIR -lggml -lggml-cpu -lggml-base -lm -lpthread \
 		-Wl,-rpath,$(LLAMA_CPP_ABS)/$$GGML_LIB_DIR
@@ -7147,6 +7204,10 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
+
+.PHONY: test-packed-input-gradients
+test-packed-input-gradients: $(LIB)
+	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) unittest/test_packed_input_gradients.py
 
 .PHONY: test-v8-quant-oracles
 test-v8-quant-oracles: $(LIB_QUANT)

@@ -21,7 +21,14 @@ Current scope:
 - preserve stable operator contracts while new vision ops land
 - expose a native `v8` operator surface for text and multimodal bring-up
 
-What is included here right now:
+The paths below are relative to `version/v8/`. The CLI remains
+`scripts/build_ir_v8.py`. Follow circuit stitching in `dsl_compiler/circuits.py`,
+provider selection in `providers.py`, graph assembly in `graph_ir.py` and
+fusion in `fusion.py` in that package. Follow the numbered lowering stages
+and `memory_layout.py` to the generated calls. See the
+[layered checks](../../docs/LAYERED_TEST_STRATEGY.md) before adding a provider.
+
+Current entry points and inputs:
 - `scripts/ck_run_v8.py`
 - `scripts/cks-v8-run`
 - `scripts/build_ir_v8.py`
