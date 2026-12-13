@@ -87,20 +87,112 @@ def build_package(folder,raw,artifacts,model,*,heads,provenance):
     return sha(encoded)
 
 
+def load_clef2_head(payload, embedding, revision):
+    """Decode only the pinned BF16 head. No publisher Python executes here."""
+    from version.v8.decision.training_package import weight_shapes
+
+    fixture = ROOT / "tests/fixtures/decision/clef2"
+    identity = json.loads((fixture / "identity.json").read_text())
+    if revision != identity["revision"] or sha(payload) != identity["joint_head_weights_sha256"]:
+        raise ValueError("Clef 2 head or revision mismatch")
+    config = json.loads((fixture / "joint_head_config.json").read_text())
+    if (embedding.ndim != 2 or embedding.shape[1] != config["hidden_size"]
+            or not 1 <= len(embedding) <= 65536 or embedding.dtype != np.float32
+            or not np.isfinite(embedding).all()):
+        raise ValueError("expected compact finite FP32 output embedding rows")
+    geometry = dict(channels=config["hidden_size"], width=config["width"],
+                    heads=config["heads"], feedforward=config["feedforward"],
+                    vocabulary=len(embedding))
+    shapes = weight_shapes(geometry)
+    raw = {"output_embedding.weight": embedding}
+    from safetensors import deserialize
+    for name, tensor in deserialize(payload):
+        if (name in raw or name not in shapes or tensor["dtype"] != "BF16"
+                or tuple(tensor["shape"]) != shapes[name]):
+            raise ValueError("unexpected Clef 2 tensor: " + name)
+        bits = np.frombuffer(tensor["data"], dtype="<u2").astype(np.uint32)
+        raw[name] = (bits << 16).view(np.float32).reshape(shapes[name])
+    if set(raw) != set(shapes):
+        raise ValueError("incomplete Clef 2 head")
+    return raw, geometry
+
+
+def prepare_clef2_training(output, raw, geometry, dataset, revision):
+    """Bind supplied feature records to the released head and validate before publishing."""
+    import shutil
+    import tempfile
+    from version.v8.decision.training_package import load_package, sha as file_sha
+    from version.v8.decision.training_limits import MAX_DATA_BYTES, MAX_MANIFEST_BYTES, MAX_RECORDS
+
+    if output.exists() or dataset.stat().st_size > MAX_MANIFEST_BYTES:
+        raise ValueError("expected a new output directory and bounded dataset manifest")
+    doc = json.loads(dataset.read_text())
+    if set(doc) != {"geometry", "records", "backbone_id", "backbone_revision", "tokenizer_revision"}:
+        raise ValueError("unexpected Clef 2 dataset fields")
+    if set(doc["geometry"]) != {"tokens", "questions", "options"} or not 2 <= len(doc["records"]) <= MAX_RECORDS:
+        raise ValueError("invalid Clef 2 dataset geometry or record count")
+    model = dict(id="clef-2-head", revision=revision, feature_provenance="supplied",
+                 backbone_id=doc["backbone_id"], backbone_revision=doc["backbone_revision"],
+                 tokenizer_revision=doc["tokenizer_revision"])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        stage = Path(tmp)
+        total = 0
+        for i, record in enumerate(doc["records"]):
+            asset = record["asset"]
+            name = asset["file"]
+            source = dataset.parent / name
+            if (Path(name).name != name or not name.endswith(".npz")
+                    or source.is_symlink() or not source.is_file()):
+                raise ValueError("expected local feature archive")
+            total += source.stat().st_size
+            if total > MAX_DATA_BYTES:
+                raise ValueError("feature archives exceed dataset budget")
+            asset["file"] = f"record-{i}.npz"
+            shutil.copyfile(source, stage / asset["file"])
+        weights = stage / "weights.npz"
+        np.savez(weights, **raw)
+        package = dict(schema="cke.clef.training-package.v1", model=model,
+                       geometry={**geometry, **doc["geometry"]}, records=doc["records"],
+                       weights=dict(file=weights.name, sha256=file_sha(weights)))
+        manifest = stage / "package.json"
+        manifest.write_bytes(canonical(package))
+        digest = file_sha(manifest)
+        load_package(manifest, digest)
+        stage.rename(output)
+    return digest
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--head',type=Path,required=True);p.add_argument('--head-sha256',required=True)
     p.add_argument('--embedding',type=Path,required=True);p.add_argument('--embedding-sha256',required=True)
-    p.add_argument('--registrations',type=Path,required=True,help='Local JSON list: id, npz, question_index, candidate_ids')
+    p.add_argument('--clef2', action='store_true', help='Require pinned Clef 2 BF16 tensors and compact FP32 embedding rows')
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--training-data', type=Path, help='Prepare a Clef 2 training package from supplied labelled features')
+    mode.add_argument('--registrations',type=Path,help='Local JSON list: id, npz, question_index, candidate_ids')
     p.add_argument('--output',type=Path,required=True);p.add_argument('--revision',required=True);p.add_argument('--heads',type=int,default=16)
     args=p.parse_args()
     from safetensors.numpy import load_file
     if sha(args.head.read_bytes())!=args.head_sha256 or sha(args.embedding.read_bytes())!=args.embedding_sha256:raise ValueError('weight identity mismatch')
-    raw=load_file(str(args.head));raw['output_embedding.weight']=np.load(args.embedding,allow_pickle=False)
+    embedding = np.load(args.embedding, allow_pickle=False)
+    if args.training_data and not args.clef2:
+        p.error("--training-data requires --clef2")
+    if args.clef2:
+        raw, geometry = load_clef2_head(args.head.read_bytes(), embedding, args.revision)
+        if args.heads != geometry["heads"]:
+            p.error("Clef 2 requires 16 attention heads")
+        if args.training_data:
+            digest = prepare_clef2_training(args.output, raw, geometry, args.training_data, args.revision)
+            print(json.dumps(dict(package_sha256=digest, implementation_stage="supplied_feature_training")))
+            return
+    else:
+        raw = load_file(str(args.head))
+        raw["output_embedding.weight"] = embedding
     artifacts=[]
     for item in json.loads(args.registrations.read_text()):
         with np.load(item['npz'],allow_pickle=False) as data:inputs={n:data[n].copy() for n in INPUTS}
         artifacts.append(dict(id=item['id'],inputs=inputs,question_index=item['question_index'],candidate_ids=item['candidate_ids']))
-    digest=build_package(args.output,raw,artifacts,dict(id='clef-flash-head',revision=args.revision),heads=args.heads,provenance=dict(head_weights_sha256=args.head_sha256,embedding_file_sha256=args.embedding_sha256,features='supplied',embedding='supplied'))
+    digest=build_package(args.output,raw,artifacts,dict(id='clef-2-head' if args.clef2 else 'clef-flash-head',revision=args.revision),heads=args.heads,provenance=dict(head_weights_sha256=args.head_sha256,embedding_file_sha256=args.embedding_sha256,features='supplied',embedding='supplied'))
     print(json.dumps(dict(package_sha256=digest,implementation_stage='head_only',parity='NOT_TESTED')))
 if __name__=='__main__':main()

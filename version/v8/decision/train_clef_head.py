@@ -335,7 +335,7 @@ class Runtime:
 
 
 def run(
-    package, package_sha256, folder, *, epochs=2, lr=0.001, resume=None, stop_after=None
+    package, package_sha256, folder, *, epochs=2, lr=0.001, resume=None, stop_after=None, workspace_mib=2048
 ):
     require(type(epochs) is int and 1 <= epochs <= MAX_EPOCHS, "epochs outside bounds")
     require(
@@ -362,7 +362,9 @@ def run(
         folder.mkdir(parents=True, exist_ok=False)
     else:
         require(folder.is_dir(), "missing resume runtime")
-    rt = Runtime(folder, doc, raw, records[0]["arrays"], resume=resume is not None)
+    require(type(workspace_mib) is int and workspace_mib in (2048, 4096), "unsupported workspace budget")
+    rt = Runtime(folder, doc, raw, records[0]["arrays"], resume=resume is not None,
+                 workspace_limit_bytes=workspace_mib * 1024**2)
 
     cfg = dict(
         dtype="fp32",
@@ -632,6 +634,7 @@ def main():
     p.add_argument("--lr", type=float, default=0.001)
     p.add_argument("--resume", type=Path)
     p.add_argument("--stop-after", type=int)
+    p.add_argument("--workspace-mib", type=int, choices=(2048, 4096), default=2048)
     args = p.parse_args()
     report = run(
         args.package,
@@ -641,6 +644,7 @@ def main():
         lr=args.lr,
         resume=args.resume,
         stop_after=args.stop_after,
+        workspace_mib=args.workspace_mib,
     )
     write(args.json_out, report)
     return 0 if report["status"] in ("PASS", "CHECKPOINTED") else 1
