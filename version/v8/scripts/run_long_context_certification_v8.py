@@ -1300,6 +1300,7 @@ def run_numerical_parity(
     args: argparse.Namespace,
     env: dict[str, str],
     evidence_dir: Path,
+    native_ids: list[int] | None = None,
 ) -> dict[str, Any]:
     if args.no_llama:
         return {"status": "SKIP", "reason": "disabled by --no-llama"}
@@ -1326,6 +1327,9 @@ def run_numerical_parity(
         "--json-out", str(report_path),
         "--summary",
     ]
+    if args.require_parity_all:
+        command.extend(["--execution-mode", "trajectory", "--ck-prefill-mode", "hybrid",
+                        "--llama-decode-mode", "hybrid"])
     result = run_command(
         command, timeout=args.run_timeout, env=parity_env, output_dir=evidence_dir,
         name="numerical-parity", timed=True,
@@ -1335,9 +1339,23 @@ def run_numerical_parity(
     try:
         payload = json.loads(report_path.read_text(encoding="utf-8"))
         status = oracle_rows(payload, context_tokens, args.parity_new_tokens, args.token_id)
+        if args.require_parity_all:
+            verify_native_oracle(payload, native_ids)
     except (OSError, ValueError) as exc:
         return {"status": "FAIL", "reason": str(exc), "report_path": str(report_path)}
     return {**status, "report_path": str(report_path), "peak_rss_kib": result["peak_rss_kib"]}
+
+
+def verify_native_oracle(payload: dict, native_ids: list[int] | None) -> None:
+    if (payload.get("execution_mode") not in {"persistent_greedy_trajectory",
+                                               "persistent_greedy_trajectory_streaming"}
+            or payload.get("ck_prefill_mode") != "hybrid" or payload.get("llama_decode_mode") != "hybrid"):
+        raise ValueError("expected persistent batched prefill and single-token decode on both engines")
+    if not native_ids or len(native_ids) < len(payload["steps"]):
+        raise ValueError("native trace does not cover every oracle step")
+    for i, row in enumerate(payload["steps"]):
+        if native_ids[i] != row["ck_next"]:
+            raise ValueError(f"native and oracle CKE trajectories differ at generated index {i}")
 
 
 def oracle_rows(payload: dict, prompt: int, count: int, token_id: int) -> dict:
@@ -1692,6 +1710,8 @@ def main() -> int:
         raise ValueError("at least two repetitions are required for first-logit repeatability")
     if args.require_parity_all and (args.no_llama or args.quality_only or args.resume):
         raise ValueError("--require-parity-all needs --no-resume and live performance and llama.cpp lanes")
+    if args.require_parity_all and args.parity_new_tokens > args.decode_tokens + 1:
+        raise ValueError("the requested oracle rows exceed native generated tokens")
     if args.parity_new_tokens < 1:
         raise ValueError("numerical oracle needs at least one output row")
     if args.decode_tokens < 1:
@@ -1882,7 +1902,8 @@ def main() -> int:
             cke = run_cke_perf(runtime_dir, context_tokens, args, env, evidence_dir)
             llama = run_llama_perf(gguf, context_tokens, args, env, evidence_dir)
             parity = run_numerical_parity(
-                gguf, runtime_dir, context_tokens, args, env, evidence_dir
+                gguf, runtime_dir, context_tokens, args, env, evidence_dir,
+                native_ids=cke["samples"][0]["trace"]["token_ids"] if cke["status"] == "PASS" else None,
             )
             status = "PASS" if (
                 cke["status"] == "PASS"

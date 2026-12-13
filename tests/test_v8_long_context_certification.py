@@ -679,3 +679,15 @@ def test_required_oracle_matrix_rejects_skipped_missing_and_failed_cells():
     assert runner.missing_oracle_cells(rows, [8192, 16384], results) == [
         ("a", 16384), ("b", 8192), ("b", 16384)]
     assert runner.missing_oracle_cells(rows[:1], [8192], [ok]) == []
+
+
+def test_native_ids_must_match_persistent_cke_oracle_run():
+    report = {"execution_mode": "persistent_greedy_trajectory",
+              "ck_prefill_mode": "hybrid", "llama_decode_mode": "hybrid",
+              "steps": [{"ck_next": 9}, {"ck_next": 5}]}
+    runner.verify_native_oracle(report, [9, 5, 2])
+    for ids in (None, [9], [9, 6]):
+        with pytest.raises(ValueError):
+            runner.verify_native_oracle(report, ids)
+    with pytest.raises(ValueError):
+        runner.verify_native_oracle(dict(report, ck_prefill_mode="auto"), [9, 5])

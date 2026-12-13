@@ -346,3 +346,11 @@ or agreement of all logits at every length.
 For a fresh oracle sweep add `--no-resume --require-parity-all --no-quality`.
 This requires greedy comparison at every requested model and length, including
 a failure for missing artifacts. Use `--parity-new-tokens` to set its depth.
+
+Strict mode uses persistent runtimes with batched prompt evaluation and
+single-token continuation. It also checks every compared CKE choice against
+the timed native trace. For prompts above 2,048 tokens the reference helper
+processes the prompt from a file in batches of up to 1,024. This limits
+reference memory and argument sizes. Report the two engines' chunk sizes
+when investigating differences. The ordinary sampled lane retains its
+existing runtime-contract replay policy.
