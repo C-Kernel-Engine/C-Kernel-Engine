@@ -1,9 +1,13 @@
-# C-Kernel-Engine v7 (legacy, manual only)
+# C-Kernel-Engine v7 (frozen archive)
 
-**Legacy compatibility release.** New training development lives in [v8](../v8/README.md).
-The v7 script names for backward lowering, layout and C generation link to the
-shared v8 implementation. Keep the v7 paths for existing IR, templates, model
-initialization, checkpoint tooling and historical regressions.
+The v7 sources are frozen at `eb95bea1c`. This notice is the only change
+inside the archive since that revision. All new development belongs in
+[v8](../v8/README.md). Run historical checks manually with
+`python scripts/nightly_runner.py --profile legacy-v7`. The shared engine
+and external dependencies can still change. Check out the historical
+revision to reproduce the original source environment.
+
+## Historical notes
 
 Scope for `v7.0`:
 - deterministic, fp32-first training contracts

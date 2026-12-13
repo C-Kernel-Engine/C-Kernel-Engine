@@ -229,6 +229,14 @@ jobs:
           pip install -c .github/requirements-nightly-constraints.txt -r version/v8/requirements.txt
           pip install -c .github/requirements-nightly-constraints.txt huggingface_hub torch Pillow
 
+      - name: Verify frozen v7 tree and exercise v8 without the archive
+        run: |
+          python scripts/check_v7_archive.py
+          isolated=$(mktemp -d)
+          trap 'rm -rf "$isolated"' EXIT
+          git archive HEAD -- Makefile version/v8 tests/test_v8_optional_tools.py tests/test_v8_training_ownership.py tests/test_v8_profile_ownership.py | tar -x -C "$isolated"
+          (cd "$isolated" && python -m pytest -q tests)
+
       - name: Build CK-Engine
         run: |
           make clean || true

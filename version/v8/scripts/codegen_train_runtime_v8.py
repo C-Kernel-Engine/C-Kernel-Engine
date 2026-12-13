@@ -27,12 +27,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-V7_ROOT = SCRIPT_DIR.parents[1] / "v7"
-# V7 and V8 share the legacy non-map ABI bindings but select separate
-# provider inventories. Existing scripts reach this file through a symlink.
-REGISTRY_ROOT = V7_ROOT if Path(__file__).name == "codegen_train_runtime_v7.py" else SCRIPT_DIR.parent
+REGISTRY_ROOT = SCRIPT_DIR.parent
 DEFAULT_REGISTRY = REGISTRY_ROOT / "kernel_maps" / "KERNEL_REGISTRY.json"
-DEFAULT_BINDINGS = REGISTRY_ROOT / ("kernel_maps" if REGISTRY_ROOT == V7_ROOT else "training") / "kernel_bindings.json"
+DEFAULT_BINDINGS = REGISTRY_ROOT / "training" / "kernel_bindings.json"
 
 
 FALLBACK_DECLS: Dict[str, str] = {

@@ -18,20 +18,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-V7_ROOT = SCRIPT_DIR.parents[1] / "v7"
-# Legacy scripts still consume the v7 registry and rules. The v8 CLI
-# selects the current providers, including declared training map calls.
-LEGACY_ENTRY = Path(__file__).name == "lower_ir2_backward_v7.py"
-REGISTRY_ROOT = V7_ROOT if LEGACY_ENTRY else SCRIPT_DIR.parent
+REGISTRY_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 try:
     import train_config_v8
 finally:
     sys.path.pop(0)
 KERNEL_REGISTRY_PATH = REGISTRY_ROOT / "kernel_maps" / "KERNEL_REGISTRY.json"
-KERNEL_BINDINGS_PATH = REGISTRY_ROOT / ("kernel_maps" if REGISTRY_ROOT == V7_ROOT else "training") / "kernel_bindings.json"
-DEFAULT_GRAD_RULES_PATH = (V7_ROOT / "scripts/grad_rules_v7.json" if LEGACY_ENTRY
-                           else SCRIPT_DIR / "grad_rules_v8.json")
+KERNEL_BINDINGS_PATH = REGISTRY_ROOT / "training" / "kernel_bindings.json"
+DEFAULT_GRAD_RULES_PATH = SCRIPT_DIR / "grad_rules_v8.json"
 
 BACKWARD_BRIDGE_PLAN_SPECS: Dict[str, Dict[str, Any]] = {
     "attn_backward_core": {
