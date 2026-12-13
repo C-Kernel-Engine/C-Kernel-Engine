@@ -15,7 +15,36 @@
 extern "C" void gemm_nt_q5_1_q8_1_parallel_dispatch(
         const float *, const void *, const float *, float *, int, int, int);
 
+extern "C" void quantize_row_q8_1(const float *, void *, int);
+extern "C" const char *ck_quantize_row_q8_1_provider_name();
+
 namespace {
+
+// Both shared libraries export quantize_row_q8_1. An independent byte
+// expectation catches symbol interposition that could mask graph drift.
+static bool activation_boundaries() {
+#if defined(__AVX__)
+    float x[3 * QK8_1] = {127.f, 0.5f, -0.5f, 1.5f, -1.5f, 2.5f, -2.5f};
+    x[QK8_1] = 22.62676239013672f;
+    x[QK8_1 + 1] = 6.146639823913574f;
+    x[QK8_1 + 2] = -16.123794555664062f;
+    block_q8_1 got[3] = {};
+    quantize_row_q8_1(x, got, 3 * QK8_1);
+    const int8_t expected[3 * QK8_1] = {
+        127, 0, 0, 2, -2, 2, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        127, 34, -90};
+    for (int i = 0; i < 3 * QK8_1; ++i) {
+        if (got[i / QK8_1].qs[i % QK8_1] != expected[i]) {
+            std::fprintf(stderr, "Q8_1 %s lane %d got %d expected %d\n",
+                ck_quantize_row_q8_1_provider_name(), i, got[i / QK8_1].qs[i % QK8_1], expected[i]);
+            return false;
+        }
+    }
+#endif
+    return true;
+}
+
 
 struct case_spec { const char * name; int m; int n; int k; };
 
@@ -93,6 +122,7 @@ static bool run_case(const case_spec & spec) {
         if (first == ck.size() && std::memcmp(&ck[i], &llama[i], sizeof(float)) != 0) {
             first = i;
         }
+        if (!std::isfinite(ck[i]) || !std::isfinite(llama[i])) return false;
         max_abs = std::max(max_abs, std::fabs(ck[i] - llama[i]));
     }
     const bool pass = max_abs <= 1.0e-4f;
@@ -111,7 +141,7 @@ int main() {
         {"m4_provider", 4, 128, 640},
         {"row_tail", 7, 96, 1024},
     };
-    int failed = 0;
+    int failed = !activation_boundaries();
     for (const auto & spec : cases) failed += !run_case(spec);
     std::printf("Q5_1 x Q8_1 llama.cpp production parity: %s\n",
             failed ? "FAIL" : "PASS");

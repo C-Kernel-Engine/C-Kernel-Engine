@@ -3309,6 +3309,9 @@ llamacpp-parity-full: test-llamacpp-contracts
 	@echo "Running composed Q8 activation/projection parity at vision dimensions..."
 	@$(MAKE) --no-print-directory test-q8-composed-llama-parity
 	@echo ""
+	@echo "Running Q5_1 x Q8_1 activation rounding and graph parity..."
+	@$(MAKE) --no-print-directory test-q51-q81-llama-production-quick
+	@echo ""
 	@echo "Running native Q4_K/Q6_K x Q8_K production parity matrix..."
 	@$(MAKE) --no-print-directory test-q4q6-llama-production-native
 	@echo ""
