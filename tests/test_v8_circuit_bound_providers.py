@@ -36,6 +36,7 @@ def _load_module(name: str, path: Path):
 
 
 build_ir_v8 = _load_module("build_ir_v8_binding_tests", V8_BUILD_PATH)
+from version.v8.dsl_compiler import circuits, graph_ir
 kimi_tests = _load_module(
     "kimi_template_tests_for_bindings", ROOT / "tests" / "test_v8_kimi_template.py"
 )
@@ -61,7 +62,7 @@ def _binding_overridden(manifest: dict, op_name: str, value):
     else:
         kernels[op_name] = value
 
-    original_loader = build_ir_v8._load_builtin_template_doc
+    original_loader = circuits._load_builtin_template_doc
 
     def patched_loader(name, *args, **kwargs):
         doc = original_loader(name, *args, **kwargs)
@@ -75,11 +76,11 @@ def _binding_overridden(manifest: dict, op_name: str, value):
                     doc_kernels[op_name] = value
         return doc
 
-    build_ir_v8._load_builtin_template_doc = patched_loader
+    circuits._load_builtin_template_doc = patched_loader
     try:
         yield
     finally:
-        build_ir_v8._load_builtin_template_doc = original_loader
+        circuits._load_builtin_template_doc = original_loader
         if saved is sentinel:
             kernels.pop(op_name, None)
         else:
@@ -104,10 +105,12 @@ def _registry_with_added_providers(providers: list):
         registry.setdefault("kernels", []).extend(copy.deepcopy(providers))
         return registry
 
+    graph_ir.load_kernel_registry = patched_loader
     build_ir_v8.load_kernel_registry = patched_loader
     try:
         yield
     finally:
+        graph_ir.load_kernel_registry = original_loader
         build_ir_v8.load_kernel_registry = original_loader
 
 

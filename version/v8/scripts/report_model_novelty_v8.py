@@ -92,7 +92,7 @@ CORE_COMPILER_FILES = {
     "version/v8/scripts/codegen_capabilities_v8.py",
     "version/v8/scripts/memory_planner_v8.py",
 }
-CORE_COMPILER_GLOBS = ("version/v8/scripts/resolve_*_contracts_v8.py",)
+CORE_COMPILER_GLOBS = ("version/v8/scripts/resolve_*_contracts_v8.py", "version/v8/dsl_compiler/*.py")
 
 
 def classify_path(path: str) -> str:

@@ -1364,6 +1364,7 @@ def step_build_ir(
         "planner_sources": _tree_identity(
             [
                 SCRIPTS_DIR / "build_ir_v8.py",
+                *sorted((V8_ROOT / "dsl_compiler").glob("*.py")),
                 SCRIPTS_DIR / "plan_terminal_rows_v8.py",
                 SCRIPTS_DIR / "plan_decision_readout_v8.py",
                 SCRIPTS_DIR / "positioned_feature_prefill_v8.py",
@@ -2319,6 +2320,7 @@ def _whisper_build_inputs(
             [
                 SCRIPTS_DIR / "convert_safetensors_to_bump_v8.py",
                 SCRIPTS_DIR / "build_ir_v8.py",
+                *sorted((V8_ROOT / "dsl_compiler").glob("*.py")),
                 SCRIPTS_DIR / "build_whisper_alignment_trace_manifest_v8.py",
                 SCRIPTS_DIR / "plan_terminal_rows_v8.py",
                 SCRIPTS_DIR / "codegen_v8.py",

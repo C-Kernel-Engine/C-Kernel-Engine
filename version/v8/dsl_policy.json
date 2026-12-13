@@ -23,7 +23,21 @@
     "family"
   ],
   "model_literal_site_limits": {
-    "version/v8/scripts/build_ir_v8.py": 24,
+    "version/v8/dsl_compiler/__init__.py": 0,
+    "version/v8/dsl_compiler/configuration.py": 0,
+    "version/v8/dsl_compiler/dataflow.py": 4,
+    "version/v8/dsl_compiler/initialization.py": 5,
+    "version/v8/dsl_compiler/activations.py": 2,
+    "version/v8/dsl_compiler/kernel_maps.py": 4,
+    "version/v8/dsl_compiler/circuits.py": 0,
+    "version/v8/dsl_compiler/providers.py": 0,
+    "version/v8/dsl_compiler/graph_ir.py": 2,
+    "version/v8/dsl_compiler/fusion.py": 0,
+    "version/v8/dsl_compiler/ir_lower_1.py": 0,
+    "version/v8/dsl_compiler/memory_layout.py": 2,
+    "version/v8/dsl_compiler/ir_lower_2.py": 2,
+    "version/v8/dsl_compiler/ir_lower_3.py": 0,
+    "version/v8/scripts/build_ir_v8.py": 0,
     "version/v8/scripts/template_operation_normalization_v8.py": 0,
     "version/v8/scripts/codegen_core_v8.py": 13,
     "version/v8/scripts/codegen_prefill_v8.py": 10,
@@ -40,13 +54,56 @@
     "version/v8/scripts/native_decoder_features_v8.py": 0
   },
   "compiler_files": {
-    "version/v8/scripts/build_ir_v8.py": {
+    "version/v8/dsl_compiler/__init__.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/configuration.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/dataflow.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/initialization.py": {
       "exclude_functions": [
-        "_hydrate_manifest_template",
         "_resolve_tokenizer_type",
         "_generate_tokenizer_c_code",
         "generate_init_ops"
       ]
+    },
+    "version/v8/dsl_compiler/activations.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/kernel_maps.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/circuits.py": {
+      "exclude_functions": [
+        "_hydrate_manifest_template"
+      ]
+    },
+    "version/v8/dsl_compiler/providers.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/graph_ir.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/fusion.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/ir_lower_1.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/memory_layout.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/ir_lower_2.py": {
+      "exclude_functions": []
+    },
+    "version/v8/dsl_compiler/ir_lower_3.py": {
+      "exclude_functions": []
+    },
+    "version/v8/scripts/build_ir_v8.py": {
+      "exclude_functions": []
     },
     "version/v8/scripts/template_operation_normalization_v8.py": {
       "exclude_functions": []
@@ -94,14 +151,18 @@
     }
   },
   "compiler_functions": {
-    "version/v8/scripts/build_ir_v8.py": [
+    "version/v8/dsl_compiler/configuration.py": [
       "_apply_circuit_runtime_defaults",
-      "_hydrate_manifest_template",
       "_validated_circuit_weight_policy",
       "_ignored_manifest_weights",
-      "_circuit_op_weight_keys",
+      "_circuit_op_weight_keys"
+    ],
+    "version/v8/dsl_compiler/circuits.py": [
+      "_hydrate_manifest_template",
       "_config_layer_int",
-      "apply_layer_attention_dims",
+      "apply_layer_attention_dims"
+    ],
+    "version/v8/dsl_compiler/ir_lower_1.py": [
       "_require_resolved_decode_attention_kernel"
     ],
     "version/v8/scripts/convert_safetensors_to_bump_v8.py": [

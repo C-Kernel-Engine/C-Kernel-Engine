@@ -35,6 +35,7 @@ def _load_module(name: str, path: Path):
 
 
 build_ir_v8 = _load_module("build_ir_v8_qwen3vl_tests", V8_BUILD_PATH)
+from version.v8.dsl_compiler import graph_ir, ir_lower_2
 codegen_core_v8 = _load_module("codegen_core_v8_qwen3vl_tests", V8_CODEGEN_CORE_PATH)
 convert_gguf_to_bump_v8 = _load_module("convert_gguf_to_bump_v8_qwen3vl_tests", V8_CONVERT_PATH)
 run_multimodal_bridge_v8 = _load_module("run_multimodal_bridge_v8_qwen3vl_tests", V8_BRIDGE_PATH)
@@ -471,7 +472,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
                     self.assertEqual(build_ir_v8.main(args), 0)
                 return {name: json.loads(path.read_text()) for name, path in paths.items()}
 
-            with mock.patch.object(build_ir_v8, "_resolve_manifest_numerical_contracts", return_value=[]):
+            with mock.patch.object(graph_ir, "_resolve_manifest_numerical_contracts", return_value=[]):
                 legacy = generate("legacy")
 
             # A stale legacy override must not influence a contract-bearing op.
@@ -1161,7 +1162,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
         # Keep the dtype check in the normal prefill pipeline even when the
         # resolved-provider invariant accepts the selected provider.
         with mock.patch.object(
-            build_ir_v8, "validate_weight_kernel_dtypes",
+            ir_lower_2, "validate_weight_kernel_dtypes",
             side_effect=RuntimeError("dtype validation reached"),
         ) as validator:
             with self.assertRaisesRegex(RuntimeError, "dtype validation reached"):

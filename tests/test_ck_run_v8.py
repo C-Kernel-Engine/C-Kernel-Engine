@@ -197,8 +197,8 @@ def test_refresh_manifest_circuit_snapshot_replaces_stale_graph_policy(
     )
     original_entries = manifest_path_data(manifest_path)["entries"]
     monkeypatch.setattr(ck_run_v8, "V8_ROOT", v8_root)
-    import build_ir_v8
-    monkeypatch.setattr(build_ir_v8, "V8_ROOT", v8_root)
+    from version.v8.dsl_compiler import configuration
+    monkeypatch.setattr(configuration, "V8_ROOT", v8_root)
 
     assert ck_run_v8._refresh_manifest_circuit_snapshot(manifest_path)
     refreshed = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -229,6 +229,7 @@ def test_ir_fingerprint_includes_terminal_row_planner(tmp_path: Path, monkeypatc
     with pytest.raises(FingerprintCaptured):
         ck_run_v8.step_build_ir(manifest, tmp_path)
     assert ck_run_v8.SCRIPTS_DIR / "plan_terminal_rows_v8.py" in captured
+    assert ck_run_v8.V8_ROOT / "dsl_compiler" / "graph_ir.py" in captured
 
 
 def test_bundle_stamp_rejects_changed_inputs_and_outputs(tmp_path: Path) -> None:

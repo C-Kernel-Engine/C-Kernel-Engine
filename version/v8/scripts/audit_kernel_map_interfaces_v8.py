@@ -12,7 +12,7 @@ from typing import Any, Dict
 
 V8_ROOT = Path(__file__).resolve().parents[1]
 KERNEL_MAPS = V8_ROOT / "kernel_maps"
-BUILD_IR = V8_ROOT / "scripts" / "build_ir_v8.py"
+GRAPH_IR = V8_ROOT / "dsl_compiler" / "graph_ir.py"
 BASELINE = V8_ROOT / "contracts" / "kernel_interface_migration_baseline.json"
 NON_MAP_FILES = {
     "KERNEL_REGISTRY.json",
@@ -264,7 +264,7 @@ def build_report() -> Dict[str, Any]:
             "selection_managed_maps": len(selection_managed),
             "production_selected_maps": len(production_selected),
         },
-        "selection": _map_op_conditionals(BUILD_IR),
+        "selection": _map_op_conditionals(GRAPH_IR),
         "interface_hardened_ids": [item[1]["id"] for item in hardened],
         "interface_abi_crossvalidated_ids": [
             item[1]["id"] for item in crossvalidated

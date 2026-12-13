@@ -27,6 +27,7 @@ def _load_module(name: str, path: Path):
 
 
 build_ir_v8 = _load_module("build_ir_v8_glm4_tests", V8_BUILD_PATH)
+from version.v8.dsl_compiler import ir_lower_3
 codegen_core_v8 = _load_module("codegen_core_v8_glm4_tests", V8_CODEGEN_CORE_PATH)
 
 
@@ -405,7 +406,7 @@ class V8GLM4TemplateTests(unittest.TestCase):
             }
         }
         with mock.patch.object(
-            build_ir_v8,
+            ir_lower_3,
             "load_kernel_call_abis",
             return_value={"test_map_selected_rope_provider": standard_abi},
         ):
