@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CKE documentation audit and publication handoff</title>
+<style>body{max-width:72rem;margin:auto;padding:2rem;font:1rem/1.6 system-ui;color:#172334}a{color:#0057a4}table{border-collapse:collapse}td,th{padding:.8rem;border:1px solid #c9d6e3;text-align:left;vertical-align:top}th{background:#edf4fa}code{overflow-wrap:anywhere}@media(max-width:720px){table,th,td,tr{display:block}th{display:none}td:first-child{background:#edf4fa}}</style>
+</head><body><main>
+<h1>CKE documentation audit and publication handoff</h1>
+<p>Snapshot of <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/tree/eb95bea1c">main at eb95bea1c</a> and the <a href="https://cke.antshiv.com/sitemap.xml">official sitemap</a>, 2026-12-13. Recheck the base before publishing. The public guides and the repository reference pages have different audiences and publishing paths. Editing <code>docs/site/_pages</code> does not establish that an official guide has changed.</p>
+<h2>Scope and findings</h2>
+<ul>
+<li>Scanned 503 tracked Markdown, reStructuredText and HTML sources, excluding Doxygen output and duplicate built site pages. Searched for repository paths and literal hyphenated Make commands. This yielded 204 distinct candidates before review. Relative paths, illustrative files, historical notes, generated files and proposed targets count here. See the <a href="documentation-reference-candidates.tsv">candidate list</a> for every matching source. This is a review queue, not a broken-link count.</li>
+<li>Retrieved the homepage and 73 guide articles in the sitemap. Checked article links to other guides and found no missing destination among the downloaded guide names. Compared 53 distinct GitHub file or directory references grouped by revision with current paths. Two TTS files moved out of the current tree. Both references resolve at their cited commit. Two other paths in command examples require downloadable patches, verified below. Examples were inspected statically. Downloads, training sessions, client integrations and model claims were not rerun.</li>
+<li>The <a href="https://cke.antshiv.com/guides/model-capabilities">capability scorecard</a> already distinguishes local and recorded evidence. Preserve that distinction. A guide explaining how to get an answer should link to the deeper validation procedure, without requiring a developer build for the first answer.</li>
+</ul>
+<h2>Official site changes for the editor</h2>
+<table>
+<thead>
+<tr>
+<th>Priority and page</th>
+<th>Finding and requested edit</th>
+<th>Acceptance check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 · <a href="https://cke.antshiv.com/guides/first-build">First build</a> and <a href="https://cke.antshiv.com/guides/troubleshoot-a-run">Troubleshooting</a></td>
+<td>Keep the short installation path. Add a contributor link for reproducing a failure with CKE SHA, submodule SHA, artifact hash, actual tensor types, CPU, threads, token IDs and the first failed test case. Distinguish the pinned oracle from the rolling probe.</td>
+<td>A fresh checkout resolves each documented target. No pending branch is described as released.</td>
+</tr>
+<tr>
+<td>P0 · <a href="https://cke.antshiv.com/guides/model-gemma3-270m-it">Gemma3</a> and <a href="https://cke.antshiv.com/guides/model-gemma4-e4b-it">Gemma4</a></td>
+<td>Keep Gemma3 Q5_K_M as the quick example. Place the Q4_K_M and UD-Q4_K_XL 256-row result and five differing rows at the 520-token boundary beside those artifacts only. Gemma4 Q4_K_M generation, BF16 reference evidence, FP32 checks and vision smoke need distinct rows. Add the exact oracle and evidence link per row.</td>
+<td>A Q4 result cannot make an unexecuted FP32, BF16, backward or longer-context row green. Leave unknowns unverified.</td>
+</tr>
+<tr>
+<td>P0 · <a href="https://cke.antshiv.com/guides/follow-an-operation">Follow an operation</a> and <a href="https://cke.antshiv.com/guides/ir-visualizer">IR visualizer</a></td>
+<td>Add a worked X-Ray example beside Parity Debug. Show token, layer, operation, stitch edge, provider, dtype, shape, error and tolerance. Link to the <a href="../xray.html">repository X-Ray guide</a> using an absolute published URL on the site.</td>
+<td>Show a failing comparison and a missing checkpoint separately. Identify the last matching input before assigning blame.</td>
+</tr>
+<tr>
+<td>P1 · <a href="https://cke.antshiv.com/guides/model-qwen3-tts-customvoice">Qwen3 TTS</a> and <a href="https://cke.antshiv.com/guides/model-ming3-tts-0-5b">Ming3</a></td>
+<td>Keep the historical circuit links at 40ec6baa4. Add current generators <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/eb95bea1c/version/v8/tts/build_qwen3_tts_loop_codec_circuit.py">Qwen3 loop codec</a> and <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/eb95bea1c/version/v8/tts/build_ming3_flow_step_circuit.py">Ming3 flow step</a>.</td>
+<td>Label generated circuit vs recorded JSON. Do not retarget historical JSON links to main.</td>
+</tr>
+<tr>
+<td>P1 · <a href="https://cke.antshiv.com/guides/follow-along-in-jupyter">Recorded training</a> and <a href="https://cke.antshiv.com/guides/train-and-serve-from-jupyter">Train and serve</a></td>
+<td>Both guides already mention a modified checkout. Label the launch commands themselves as recorded-checkout only. The <a href="https://cke.antshiv.com/public-docs/cke/2026-12-03/follow-along/combined-training.patch">combined patch</a> contains decision.ipynb and the <a href="https://cke.antshiv.com/public-docs/cke/2026-12-03/notebook-tutorial/checkout.patch">tutorial patch</a> contains train_and_serve.ipynb. Offer the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/eb95bea1c/version/v8/notebooks/01_generated_training_quickstart.ipynb">main quickstart</a> separately.</td>
+<td>Verify patch application against its named revision in a disposable checkout before republishing. Do not imply equivalent training workloads.</td>
+</tr>
+<tr>
+<td>P1 · <a href="https://cke.antshiv.com/guides/models">Models</a>, <a href="https://cke.antshiv.com/guides/vision">Vision</a>, <a href="https://cke.antshiv.com/guides/transcribe">Transcription</a> and <a href="https://cke.antshiv.com/guides/speech">Speech</a></td>
+<td>Add a contributor note for encoder outputs, reduction order, bridge shape and decoder state. Keep Nemotron streaming ASR distinct from Nemotron 3.5 Transcribe component replays. Keep Cohere recorded dictation separate from streaming latency and Instella's 32-token checkpoint separate from long-context claims.</td>
+<td>Each capability links to an executed artifact and records whether the full pipeline ran.</td>
+</tr>
+<tr>
+<td>P1 · <a href="https://cke.antshiv.com/guides/hardware">Hardware</a> and <a href="https://cke.antshiv.com/guides/long-context">Long context</a></td>
+<td>Add a link to the Q4 sweep and a sample timing table with M, N, K, affinity, thread count, oracle SHA and CK/GGML elapsed-time ratio.</td>
+<td>Separate operation latency, prompt throughput, decode throughput and configured capacity. A lower time ratio is better.</td>
+</tr>
+<tr>
+<td>P2 · <a href="https://cke.antshiv.com/guides/training">Training</a> and <a href="https://cke.antshiv.com/guides/decoder-training-trace">Decoder trace</a></td>
+<td>Link packed input gradient checks to the forward contract. Explain which operand receives the gradient and which packed values stay fixed.</td>
+<td>Distinguish an input-gradient check from full optimizer parity.</td>
+</tr>
+</tbody>
+</table>
+<h2>Repository follow-up</h2>
+<p>The kernel map and codegen pages cite 346 and 364 maps from different September snapshots. Keep those figures with the dated diagrams. For current ownership follow <code>dsl_compiler/providers.py</code> for selection, <code>circuits.py</code> for scheduling and <code>graph_ir.py</code> for assembly. The quickstart previously led with a legacy demo. The index suggested a missing GGUF target. Several parity and performance commands used obsolete or proposed names. The accompanying edits correct these entry points.</p>
+<ol>
+<li>Start from <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/LAYERED_TEST_STRATEGY.md">the contributor checks</a>. The quickstart, v8 compiler overview, kernel map page and performance instructions need to stay synchronized with the Makefile. Keep historical IR demos and design proposals labeled. The repository site is built by <code>docs/site/build.sh</code> using page fragments and shared partials.</li>
+<li>Keep the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1552">gate audit PR</a> conditional until merged. It adds <code>make test-gate-contracts COVERAGE_BASE=origin/main</code> and <code>build/test-coverage.json</code>. On the snapshot, 754 maps included 19 with missing unit links, 24 with missing parity scripts and 38 with missing benchmark paths. These sets overlap. Recount after the map corrections. A direct registration alone cannot certify arithmetic. Fifteen repaired unit links leave four maps to investigate. Check <code>ck_attention_project_head_major_quant</code>, <code>gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage</code>, <code>mega_fused_attention_decode_q5_0</code> and <code>mrope_qk_imrope_positions</code> for direct numerical coverage before changing their declarations.</li>
+<li>For historical references in the TSV, first check each path relative to its version directory. For instance, <code>scripts/build_ir_v8.py</code> exists relative to <code>version/v8</code>. Keep archived reports tied to their date. For live instructions, verify against a clean checkout before deleting or replacing an example.</li>
+<li>On each gate or model merge, record the merged SHA and changed contract, rerun the exact documented command, attach a passing result and a failing or skipped example, then update the affected guide and scorecard together. Recheck each public link after publication. Preserve older evidence when a pin, ISA, artifact or threshold changes.</li>
+</ol>
+</main></body></html>

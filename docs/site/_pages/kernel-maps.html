@@ -41,7 +41,13 @@ main code{overflow-wrap:anywhere}
 
 <p class="lead">
     How CKE v8 decides <em>which physical C kernel</em> executes each logical operation — and why that decision
-    lives in 346 machine-checked JSON maps instead of in Python conditionals.
+    uses the declarations in <code>version/v8/kernel_maps</code>.
+</p>
+<p>On <code>eb95bea1c</code> the inventory contains 754 maps. Older diagrams and migration
+    figures below describe the September snapshot. Run <code>make test-kernel-maps</code>
+    to check current interfaces, provider selection, call ABI and registry freshness.
+    A registered map alone does not establish numerical parity.
+    See the <a href="assets/documentation-audit.html">documentation audit and site handoff</a>.
 </p>
 
 <div class="alert alert-warning">
@@ -50,8 +56,7 @@ main code{overflow-wrap:anywhere}
     </div>
     <div style="min-width: 0;">
         <strong>Two different "kernel map" systems exist in this repository.</strong><br>
-        <code>version/legacy/v6.6/legacy_kernel_maps/README.md</code> documents the <strong>older v6/v7-era</strong> map format
-        (decoder layer plans and buffer layouts consumed by <code>gen_kernel_specs.py</code>). This page is about
+        <code>version/v7/kernel_maps/README.md</code> describes the v7 registry. This page is about
         the <strong>v8</strong> provider-selection system in <code>version/v8/kernel_maps/*.json</code> — a
         different format with a different job. Do not confuse the two.
     </div>
@@ -101,11 +106,11 @@ main code{overflow-wrap:anywhere}
   </div>
   <div class="km-card">
     <h3>Kernel maps own the physical</h3>
-    <p><code>version/v8/kernel_maps/*.json</code> — 346 maps — own the operation interface, numerical-contract identity, port dtype/layout/stride/storage, prefill/decode phase support, persistent-state and alias semantics, the C call ABI, lifecycle status, and priority.</p>
+    <p><code>version/v8/kernel_maps/*.json</code> own the operation interface, numerical-contract identity, port dtype/layout/stride/storage, prefill/decode phase support, persistent-state and alias semantics, the C call ABI, lifecycle status, and priority.</p>
   </div>
   <div class="km-card">
     <h3>The DSL resolves mechanically</h3>
-    <p><code>version/v8/scripts/build_ir_v8.py</code> filters by contract, then by phase/dtype/shape/layout/ISA/alias compatibility, ranks by lifecycle then priority, and <strong>fails closed</strong> on ambiguity. No model-name checks are allowed in the resolver.</p>
+    <p><code>version/v8/dsl_compiler/providers.py</code> filters by contract, then by phase/dtype/shape/layout/ISA/alias compatibility, ranks by lifecycle then priority, and <strong>fails closed</strong> on ambiguity. No model-name checks are allowed in the resolver.</p>
   </div>
 </div>
 
@@ -551,7 +556,7 @@ migration ratchet tracks.</p>
 
 <p>
     Provider selection lives in <code>_provider_selection_metadata</code>, <code>_rank_provider_matches</code>,
-    and <code>find_kernel</code> in <code>version/v8/scripts/build_ir_v8.py</code>. The pipeline:
+    and <code>find_kernel</code> in <code>version/v8/dsl_compiler/providers.py</code>. The pipeline:
 </p>
 
 <div class="img-container svg-viewer km-flow" data-title="Resolver flow: compatibility filters before priority ranking, fail closed on tie or empty result, X-Ray evidence">
@@ -651,9 +656,9 @@ migration ratchet tracks.</p>
 </div>
 
 <ul>
-  <li><strong>Insertion is scheduling, and stays in the DSL.</strong> <code>should_insert_residual_save</code> (<code>build_ir_v8.py:3743</code>) fires when the current op is a pre-norm, the next op starts a branch (attention or MLP), and the previous op is not already a residual save. The op is auto-inserted and stamped <code>"kernel": "memcpy"</code> at <code>build_ir_v8.py:7328</code>; the <code>_memcpy_bytes</code> buffer size (<code>embed_dim &times; seq_len &times; 4</code>) is computed during lowering at <code>build_ir_v8.py:8610</code>. Deciding <em>that</em> a residual must be saved is graph scheduling — it belongs here.</li>
+  <li><strong>Insertion is scheduling, and stays in the DSL.</strong> <code>should_insert_residual_save</code> (<code>dsl_compiler/circuits.py</code>) fires when the current op is a pre-norm, the next op starts a branch (attention or MLP), and the previous op is not already a residual save. The op is auto-inserted and stamped <code>"kernel": "memcpy"</code> at <code>dsl_compiler/graph_ir.py</code>; the <code>_memcpy_bytes</code> buffer size (<code>embed_dim &times; seq_len &times; 4</code>) is computed during lowering at <code>dsl_compiler/ir_lower_1.py</code>. Deciding <em>that</em> a residual must be saved is graph scheduling — it belongs here.</li>
   <li><strong>Selection is hardened.</strong> The <code>memcpy</code> map is selection-managed with declared copy semantics — a byte copy, not residual arithmetic mislabeled under a copy's name. It wins or loses through the same mechanical resolver as every other hardened provider.</li>
-  <li><strong>The debt is named, not hidden.</strong> <code>map_op_to_kernel</code> (<code>build_ir_v8.py:6712</code>) still carries template-override branches: <code>rope_qk</code> via <code>_resolve_rope_qk_kernel</code>, <code>rope_q</code>, <code>mrope_qk</code>, <code>position_embeddings</code> via <code>_resolve_position_embeddings_kernel</code>, <code>kv_cache_store_shared_q</code>, and the <code>assistant_layer_scale</code> override. Separately, <code>_make_decode_kv_store_op</code> (<code>build_ir_v8.py:8782</code>) fabricates decode KV store ops. This is migration debt being actively burned down — tracked by the ratchet below.</li>
+  <li><strong>The debt is named, not hidden.</strong> <code>map_op_to_kernel</code> (<code>dsl_compiler/graph_ir.py</code>) still carries template-override branches: <code>rope_qk</code> via <code>_resolve_rope_qk_kernel</code>, <code>rope_q</code>, <code>mrope_qk</code>, <code>position_embeddings</code> via <code>_resolve_position_embeddings_kernel</code>, <code>kv_cache_store_shared_q</code>, and the <code>assistant_layer_scale</code> override. Separately, <code>_make_decode_kv_store_op</code> (<code>dsl_compiler/ir_lower_1.py</code>) fabricates decode KV store ops. This is migration debt being actively burned down — tracked by the ratchet below.</li>
 </ul>
 
 <h2>Where the Weights Side Fits</h2>
@@ -675,7 +680,7 @@ migration ratchet tracks.</p>
     Kernel maps declare memory symbolically; lowering turns the declarations into one arena with hard bounds.
     Nothing allocates outside this flow — a kernel that needs workspace names a <code>scratch</code> port with a
     sizing formula, and a kernel that keeps state marks the port <code>storage_class: "state"</code>. The pipeline,
-    all in <code>build_ir_v8.py</code> lowering with the arena emitted by <code>codegen_core_v8.py</code>:
+    in <code>version/v8/dsl_compiler/</code> lowering with the arena emitted by <code>codegen_core_v8.py</code>:
 </p>
 
 <div class="svg-expand">
@@ -753,7 +758,7 @@ migration ratchet tracks.</p>
     <text x="622" y="550" class="mp-sub">kernels never read or write beyond valid rows</text>
   </g>
 
-  <text x="24" y="622" class="mp-cap">lowering in build_ir_v8.py · one bump arena emitted by codegen_core_v8.py · plans certified by certify_model_memory_plans_v8.py</text>
+  <text x="24" y="622" class="mp-cap">lowering in dsl_compiler/ · one bump arena emitted by codegen_core_v8.py · plans certified by certify_model_memory_plans_v8.py</text>
 </svg>
 <div class="svg-expand-hint">click / tap the diagram to expand</div>
 </div>
