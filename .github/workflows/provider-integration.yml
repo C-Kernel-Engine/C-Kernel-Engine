@@ -66,6 +66,8 @@ jobs:
         run: |
           make PYTHON=python test-v8-circuit-replay
           make -j2 PYTHON=python test-v8-artifact-compile-matrix
+      - name: Check native arithmetic and packed input gradients
+        run: make -j2 PYTHON=python test-provider-matrix
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
 

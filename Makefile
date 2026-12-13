@@ -2535,7 +2535,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients test-provider-matrix
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -3331,7 +3331,7 @@ patch patch-llama:
 llamacpp-parity-trace:
 	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh --test
 
-llamacpp-parity-full: test-llamacpp-contracts check-llama-patch
+llamacpp-parity-full: test-llamacpp-contracts check-llama-patch test-provider-matrix-ggml
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -7221,6 +7221,28 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
+
+.PHONY: test-provider-matrix test-provider-matrix-ggml bench-provider-matrix
+$(BUILD_DIR)/probes.so: unittest/provider_matrix_legacy.c src/ckernel_orchestration.c src/kernels/fused/mega_fused_attention_decode_q5_0.c $(LIB)
+	$(CC) -Iinclude -O2 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -c $< -o $(BUILD_DIR)/probes.o
+	$(CC) -Iinclude -O2 -fPIC -shared -Wl,--gc-sections,-z,defs $(BUILD_DIR)/probes.o \
+		src/kernels/fused/mega_fused_attention_decode_q5_0.c -L$(BUILD_DIR) -lckernel_engine -lm -o $@
+
+PROVIDER_MATRIX_RUN = CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_matrix.py
+test-provider-matrix: $(BUILD_DIR)/probes.so
+	$(PYTHON) -m unittest tests.test_provider_matrix_contract
+	$(PROVIDER_MATRIX_RUN) --json $(BUILD_DIR)/provider-matrix.json
+
+bench-provider-matrix: $(BUILD_DIR)/probes.so
+	$(PROVIDER_MATRIX_RUN) --bench --json $(BUILD_DIR)/provider-times.json $(if $(PROVIDER_BASELINE),--baseline "$(PROVIDER_BASELINE)")
+
+# Rebuild against the selected oracle even if its path changed without a newer timestamp.
+test-provider-matrix-ggml: $(LIB)
+	$(CC) -shared -fPIC -O2 -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/include -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/src \
+		unittest/provider_matrix_ggml.c -L$(Q4Q6_LLAMA_CPP_BIN_DIR) -lggml-cpu -lggml-base -lm \
+		-Wl,-rpath,$(abspath $(Q4Q6_LLAMA_CPP_BIN_DIR)),-z,defs -o $(BUILD_DIR)/matrix_ggml.so
+	$(PROVIDER_MATRIX_RUN) --ggml --json $(BUILD_DIR)/provider-ggml.json
+	CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_ggml_graphs.py --json $(BUILD_DIR)/provider-graphs.json
 
 .PHONY: test-packed-input-gradients
 test-packed-input-gradients: $(LIB)

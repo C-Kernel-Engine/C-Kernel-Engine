@@ -184,14 +184,14 @@
       "unittest/test_attention.py"
     ],
     "bench": [
-      "scripts/bench_attention.py"
+      "unittest/test_provider_matrix.py"
     ],
     "parity": [
       {
         "kind": "llamacpp",
-        "command": "python test_mega_fusion_parity.py",
+        "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_gemma4 --ggml",
         "tolerance": "1e-4",
-        "notes": "Compare against llama.cpp ggml_flash_attn_ext"
+        "notes": "Compare with the GGML CPU graph and NumPy"
       }
     ]
   },
