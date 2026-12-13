@@ -80612,7 +80612,7 @@
         "parity": [
           {
             "kind": "llama.cpp_production_graph",
-            "command": "make test-v8-qwen4-exp-contract",
+            "command": "python unittest/test_provider_ggml_graphs.py --provider hyper_stream_inject_f32",
             "tolerance": "5e-7"
           }
         ]
@@ -98975,7 +98975,7 @@
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "make fusion-test-full-with-lamacpp",
+            "command": "python unittest/test_provider_ggml_graphs.py --provider mega_fused_attention_prefill",
             "tolerance": "1e-4",
             "notes": "Parity check for fused attention vs llama.cpp ggml_flash_attn_ext"
           }
@@ -130275,7 +130275,7 @@
         "parity": [
           {
             "kind": "llama.cpp",
-            "command": "make test-rope",
+            "command": "python unittest/test_provider_ggml_graphs.py --provider rope_forward_qk_pairwise_llama_cpu",
             "tolerance": "0",
             "notes": "Production GLM decode rows must be byte-exact against the pinned llama.cpp CPU provider."
           }

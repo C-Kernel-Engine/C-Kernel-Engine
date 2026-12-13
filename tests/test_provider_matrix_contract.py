@@ -39,6 +39,20 @@ class ProviderContract(unittest.TestCase):
         self.assertEqual(observed, set(matrix.PROVIDERS) - set(matrix.BACKWARD))
         self.assertEqual(len(matrix.PROVIDERS), len(set(matrix.PROVIDERS)))
 
+    def test_external_graph_targets_keep_provider_and_tolerance(self):
+        graph_script = "unittest/test_provider_ggml_graphs.py"
+        graph_spec = importlib.util.spec_from_file_location("graphs", ROOT / graph_script)
+        graphs = importlib.util.module_from_spec(graph_spec)
+        with patch.dict("sys.modules", {"test_provider_matrix": matrix}):
+            graph_spec.loader.exec_module(graphs)
+        for name, (_, limit) in graphs.CASES.items():
+            data = json.loads((matrix.MAPS / (name + ".json")).read_text())
+            expected = f"python {graph_script} --provider {name}"
+            cases = [r for r in data["tests"]["parity"] if r.get("command") == expected]
+            self.assertEqual(len(cases), 1, name)
+            self.assertEqual(float(cases[0]["tolerance"]), limit)
+            self.assertEqual(data["impl"]["function"], name)
+
     def test_wrong_dtype_or_provider_fails_before_native_call(self):
         name = "gemv_q4_k_q8_k"
         for section, key, value in (

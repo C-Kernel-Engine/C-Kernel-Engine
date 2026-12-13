@@ -7170,9 +7170,10 @@ bench-provider-matrix: $(BUILD_DIR)/probes.so
 # Rebuild against the selected oracle even if its path changed without a newer timestamp.
 test-provider-matrix-ggml: $(LIB)
 	$(CC) -shared -fPIC -O2 -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/include -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/src \
-		unittest/provider_matrix_ggml.c -L$(Q4Q6_LLAMA_CPP_BIN_DIR) -lggml-cpu -lggml-base \
+		unittest/provider_matrix_ggml.c -L$(Q4Q6_LLAMA_CPP_BIN_DIR) -lggml-cpu -lggml-base -lm \
 		-Wl,-rpath,$(abspath $(Q4Q6_LLAMA_CPP_BIN_DIR)),-z,defs -o $(BUILD_DIR)/matrix_ggml.so
 	$(PROVIDER_MATRIX_RUN) --ggml --json $(BUILD_DIR)/provider-ggml.json
+	CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_ggml_graphs.py --json $(BUILD_DIR)/provider-graphs.json
 
 .PHONY: test-packed-input-gradients
 test-packed-input-gradients: $(LIB)
