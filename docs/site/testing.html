@@ -1540,6 +1540,24 @@ pos 4 top1: C=29 Torch=29 [OK]
 
   <hr>
 
+  <h2>Pinning comparison runtimes</h2>
+  <p>CKE pins PyTorch, vLLM, SGLang and KTransformers as shallow Git submodules.
+    Initialize only the sources needed on the comparison machine. This does
+    not install packages or add dependencies to generated C.</p>
+  <pre><code>git submodule update --init --depth 1 -- third_party/oracles
+git submodule status -- third_party/oracles
+python scripts/validate_submodule_pins.py</code></pre>
+  <p>The validation command compares each release tag in the selected CKE
+    commit with its gitlink. The offline <code>--no-fetch</code> check needs
+    initialized checkouts. To upgrade, change the release and gitlink together,
+    then repeat parity testing in an isolated environment.</p>
+  <p>Named server probes require a clean checkout and query the server before
+    and after replay. A release-only match cannot prove which binary was built.
+    The KTransformers probe requires the serving integration to report the exact
+    <code>kt_kernel_commit</code> at <code>/server_info</code>. A host SGLang
+    version alone is insufficient. Generic local probes are explicitly unpinned.
+    PyTorch must report the pinned source SHA through <code>torch.version.git_version</code>.</p>
+
   <h2>Comparing first-token outputs across runtimes</h2>
   <p>Use the same weights, tokenizer and explicit token IDs. Supply a JSON array
     of integers in <code>ids.json</code>. Set your numerical budgets before running.

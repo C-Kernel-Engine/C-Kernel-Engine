@@ -40,6 +40,7 @@ ALLOWED_DIRS = {
     "server",
     "src",
     "tests",
+    "third_party",  # Pinned oracle submodules and CKE diagnostic helpers.
     "tools",
     "unittest",
     "version",
