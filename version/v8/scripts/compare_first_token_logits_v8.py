@@ -494,7 +494,6 @@ def run_llama_greedy_trajectory(
         cmd = [
             str(helper),
             "--model", str(gguf_path),
-            "--tokens-before", ",".join(str(token) for token in prompt_tokens),
             "--ctx", str(int(ctx_len)),
             "--top-k", str(int(top_k)),
             "--logits-out", str(logits_path),
@@ -504,6 +503,16 @@ def run_llama_greedy_trajectory(
             "--decode-mode", "sequential",
             "--flash-attn", attention_mode,
         ]
+        csv = ",".join(str(token) for token in prompt_tokens)
+        if len(prompt_tokens) > 2048 or len(csv) > 100_000:
+            # The unsegmented helper applies decode-mode to prompt evaluation.
+            # Greedy continuation still advances the same context one token at a time.
+            token_path = Path(td) / "tokens.csv"
+            token_path.write_text(csv, encoding="ascii")
+            cmd[cmd.index("--decode-mode") + 1] = "batched"
+            cmd.extend(["--tokens-file", str(token_path), "--batch-tokens", "1024"])
+        else:
+            cmd.extend(["--tokens-before", csv])
         if no_repack:
             cmd.append("--no-repack")
         if capture_step is not None:
