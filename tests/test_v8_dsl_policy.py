@@ -304,6 +304,32 @@ def lower(config):
             self.assertEqual(report["candidate_count"], 2)
             self.assertEqual([row["dispatch_gate"] for row in report["files"]], [True, False])
 
+    def test_v8_dispatch_policy_has_no_function_exceptions(self):
+        policy = json.loads(audit.DEFAULT_POLICY.read_text())
+        self.assertTrue({"model", "model_type", "arch", "family"}.issubset(
+            policy["forbidden_dispatch_keys"]))
+        for path, rules in policy["compiler_files"].items():
+            with self.subTest(path=path):
+                self.assertFalse(rules.get("exclude_functions"))
+
+    def test_dispatch_hidden_in_filters_and_mapping_operations(self):
+        for body in (
+            "return [p for p in providers if p.ready if cfg.family == p.tag]",
+            "return next(p for p in providers if cfg['family'] in p.tags)",
+            "return table.pop(cfg.get('family'))",
+            "return table.setdefault(cfg.family, fallback)",
+            "key = cfg.pop('family')\n    return table[key]",
+            "value = (key := cfg.family)\n    return table[key]",
+        ):
+            for field in ("family", "kernel_id"):
+                source = "def lower(cfg):\n    " + body.replace("family", field)
+                with self.subTest(source=source):
+                    hits = audit.scan_model_dispatch_source(source, ["family"], path="lower.py")
+                    self.assertEqual(bool(hits), field == "family")
+                    for hit in hits:
+                        self.assertEqual(hit["function"], "lower")
+                        self.assertIn(field if "key" not in body else "key", hit["value"])
+
     def test_dispatch_in_new_scopes_and_indirect_reads(self):
         for source in (
             "provider = table[cfg.get('family')]",
@@ -426,6 +452,15 @@ def lower(op):
                 "attn_sliding": False,
             },
         )
+
+    def test_hydration_prefers_explicit_circuit_and_preserves_legacy_lookup(self):
+        for template, model in (({"name": " QWEN3VL "}, "qwen35"), ({}, " QWEN3VL ")):
+            with self.subTest(template=template, model=model):
+                hydrated = build_ir._hydrate_manifest_template({
+                    "template": template, "config": {"model": model},
+                })
+                bridge = hydrated["config"]["multimodal_bridge_contract"]
+                self.assertEqual(bridge["position_policy"], "mrope_2d")
 
     def test_hydration_propagates_multimodal_capability_without_family_dispatch(self) -> None:
         manifest = {

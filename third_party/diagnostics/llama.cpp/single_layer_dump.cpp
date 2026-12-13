@@ -8,7 +8,7 @@
  *   cd llama.cpp
  *   cmake -B build -DGGML_CPU=ON
  *   g++ -I. -I./include -I./ggml/include \
- *       ../patches/single_layer_dump.cpp \
+ *       ../../diagnostics/llama.cpp/single_layer_dump.cpp \
  *       -L./build/src -L./build/ggml/src \
  *       -lllama -lggml -lm -lpthread \
  *       -o build/bin/single-layer-dump

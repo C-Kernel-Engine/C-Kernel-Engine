@@ -93,8 +93,12 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_mrope_qwen3vl.py"],
-    "production_shapes": ["H=32,Hkv=8,T=1026,D=128"],
+    "unit": [
+      "tests/test_v8_qwen3vl_template.py"
+    ],
+    "production_shapes": [
+      "H=32,Hkv=8,T=1026,D=128"
+    ],
     "oracle": "Qwen3-VL explicit-position M-RoPE reference"
   }
 }

@@ -6860,6 +6860,44 @@ static inline void ck_attention_mad_f16_llama(uint16_t *y,
     }
 }
 
+#ifdef CK_F16_FP32_INPUT
+/* FP16 keys with FP32 queries. The four streams and horizontal tree are
+ * part of the numerical contract, including the remainder vector. */
+static inline float ck_attention_dot_f16_f32(const uint16_t *k, const float *q, int n)
+{
+    int i = 0;
+    double total = 0;
+#if defined(__AVX512F__)
+    __m512 a[4] = {0};
+    for (; i + 64 <= n; i += 64) {
+        for (int j = 0; j < 4; ++j) {
+            const int t = i + j * 16;
+            const __m512 key = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)(k + t)));
+            a[j] = _mm512_fmadd_ps(key, _mm512_loadu_ps(q + t), a[j]);
+        }
+    }
+    for (; i + 16 <= n; i += 16) {
+        const __m512 key = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)(k + i)));
+        a[0] = _mm512_fmadd_ps(key, _mm512_loadu_ps(q + i), a[0]);
+    }
+    total = _mm512_reduce_add_ps(_mm512_add_ps(_mm512_add_ps(a[0], a[1]), _mm512_add_ps(a[2], a[3])));
+#elif defined(__AVX__) && defined(__F16C__) && defined(__FMA__)
+    __m256 a[4] = {0};
+    for (; i + 8 <= n; i += 8) {
+        const int j = i < (n & ~31) ? (i / 8) % 4 : 0;
+        const __m256 key = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)(k + i)));
+        a[j] = _mm256_fmadd_ps(key, _mm256_loadu_ps(q + i), a[j]);
+    }
+    const __m256 v = _mm256_add_ps(_mm256_add_ps(a[0], a[1]), _mm256_add_ps(a[2], a[3]));
+    __m128 s = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1));
+    s = _mm_add_ps(s, _mm_movehl_ps(s, s));
+    total = _mm_cvtss_f32(_mm_add_ss(s, _mm_movehdup_ps(s)));
+#endif
+    for (; i < n; ++i) total += (double)(CK_FP16_TO_FP32(k[i]) * q[i]);
+    return (float)total;
+}
+#endif
+
 static void ck_attention_f16_split_work(int ith, int nth, void *opaque)
 {
     ck_attention_f16_split_args_t *args = (ck_attention_f16_split_args_t *) opaque;
@@ -6869,9 +6907,11 @@ static void ck_attention_f16_split_work(int ith, int nth, void *opaque)
         (args->partition_tokens + args->split_chunks - 1) / args->split_chunks;
     const size_t head_stride = (size_t) args->cache_capacity * (size_t) args->aligned_head_dim;
     const float scale = args->attention_scale;
+#ifndef CK_F16_FP32_INPUT
     uint16_t *q_half = (uint16_t *) alloca((size_t) args->aligned_head_dim * sizeof(uint16_t));
     uint16_t *acc_half = (uint16_t *) alloca((size_t) args->aligned_head_dim * sizeof(uint16_t));
 
+#endif
     for (int job = ith; job < total_jobs; job += nth) {
         const int h = job / args->scheduled_chunks;
         const int chunk = job % args->scheduled_chunks;
@@ -6886,17 +6926,26 @@ static void ck_attention_f16_split_work(int ith, int nth, void *opaque)
         const uint16_t *v_head = args->v_cache + (size_t) kv_head * head_stride;
         float *partial = args->partials + (size_t) job * (size_t) partial_stride;
 
+#ifdef CK_F16_FP32_INPUT
+        float *acc = partial + 2;
+        memset(acc, 0, (size_t)args->head_dim * sizeof(float));
+#else
         for (int d = 0; d < args->aligned_head_dim; ++d) {
             q_half[d] = CK_FP32_TO_FP16(q_head[d]);
             acc_half[d] = CK_FP32_TO_FP16(0.0f);
         }
 
+#endif
         float sum = 0.0f;
         float max_score = -INFINITY;
         for (int j = begin; j < end; ++j) {
             const uint16_t *k_vec = k_head + (size_t) j * (size_t) args->aligned_head_dim;
             const uint16_t *v_vec = v_head + (size_t) j * (size_t) args->aligned_head_dim;
+#ifdef CK_F16_FP32_INPUT
+            const float dot = ck_attention_dot_f16_f32(k_vec, q_head, args->head_dim);
+#else
             const float dot = ck_attention_dot_f16_llama(q_half, k_vec, args->head_dim);
+#endif
             const float score = dot * scale;
             const float old_max = max_score;
             float max_scale = 1.0f;
@@ -6907,13 +6956,22 @@ static void ck_attention_f16_split_work(int ith, int nth, void *opaque)
                 max_scale = isfinite(old_max)
                     ? ck_attention_reference_expf(old_max - max_score)
                     : 0.0f;
+#ifdef CK_F16_FP32_INPUT
+                for (int d = 0; d < args->head_dim; ++d) acc[d] *= max_scale;
+#else
                 ck_attention_scale_f16_llama(acc_half, max_scale, args->head_dim);
+#endif
             } else {
                 value_scale = ck_attention_reference_expf(score - max_score);
             }
 
+#ifdef CK_F16_FP32_INPUT
+            for (int d = 0; d < args->head_dim; ++d)
+                acc[d] = fmaf(CK_FP16_TO_FP32(v_vec[d]), value_scale, acc[d]);
+#else
             ck_attention_mad_f16_llama(
                 acc_half, v_vec, value_scale, args->head_dim);
+#endif
 #if defined(__INTEL_LLVM_COMPILER)
             sum = ck_attention_mul_add_rounded_f32(
                 sum, max_scale, value_scale);
@@ -6924,9 +6982,11 @@ static void ck_attention_f16_split_work(int ith, int nth, void *opaque)
 
         partial[0] = max_score;
         partial[1] = sum;
+#ifndef CK_F16_FP32_INPUT
         for (int d = 0; d < args->head_dim; ++d) {
             partial[2 + d] = CK_FP16_TO_FP32(acc_half[d]);
         }
+#endif
         for (int d = args->head_dim; d < args->aligned_head_dim; ++d) {
             partial[2 + d] = 0.0f;
         }

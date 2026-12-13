@@ -1,6 +1,9 @@
 # C-Kernel-Engine v7
 
-v7 is the training foundation track.
+**Legacy compatibility release.** New training development lives in [v8](../v8/README.md).
+The v7 script names for backward lowering, layout and C generation link to the
+shared v8 implementation. Keep the v7 paths for existing IR, templates, model
+initialization, checkpoint tooling and historical regressions.
 
 Scope for `v7.0`:
 - deterministic, fp32-first training contracts

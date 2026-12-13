@@ -822,6 +822,14 @@ static void ck_gemm_f16_input_fp16_work(int ith, int nth, void *opaque)
     const int N = args->N;
     const int K = args->K;
 
+#ifdef CK_F16_FP32_INPUT
+    const int begin = (int)((int64_t)N * ith / nth);
+    const int end = (int)((int64_t)N * (ith + 1) / nth);
+    if (begin < end)
+        gemm_f16(args->Y + (size_t)begin * M, args->W,
+                 args->X + (size_t)begin * K, M, end - begin, K);
+    return;
+#endif
     const int token_groups = (N + 3) / 4;
     for (int group = ith; group < token_groups; group += nth) {
         const int n0 = group * 4;
@@ -979,7 +987,11 @@ void gemm_nt_f16(const float *A,
     }
 
     if (!gemm_f16_input_fp16_threadpool(C, (const uint16_t *)B, A, N, M, K)) {
+#ifdef CK_F16_FP32_INPUT
+        gemm_f16(C, (const uint16_t *)B, A, N, M, K);
+#else
         gemm_f16_input_fp16_ref(C, (const uint16_t *)B, A, N, M, K);
+#endif
     }
 
     if (!bias) {

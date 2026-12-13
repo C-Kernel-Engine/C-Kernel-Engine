@@ -37,6 +37,7 @@
   "constraints": {
     "notes": "Backward pass for the qwen3next/Qwen3.5 SSM causal depthwise convolution."
   },
+  "modes": {"inference": false, "training": true, "backward": true},
   "impl": {
     "function": "ssm_conv1d_backward",
     "c_declaration": "void ssm_conv1d_backward(const float *d_out, const float *conv_x, const float *kernel, float *d_conv_x, float *d_kernel, int kernel_size, int num_channels, int num_tokens, int num_seqs);",

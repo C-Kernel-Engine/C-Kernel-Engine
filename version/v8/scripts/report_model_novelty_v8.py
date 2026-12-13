@@ -447,6 +447,10 @@ def _provider_status(entry: dict[str, Any] | None) -> tuple[str, list[str]]:
     if entry is None:
         return "missing_from_registry", []
     caps = entry.get("numerical_capabilities") or []
+    # Legacy maps describe a single numerical boundary as an object.
+    # An arithmetic description alone provides no validation evidence.
+    if isinstance(caps, dict):
+        caps = [caps]
     statuses = sorted({str(cap.get("status")) for cap in caps if cap.get("status")})
     if not statuses:
         return "not_tracked", []
