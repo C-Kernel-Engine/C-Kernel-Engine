@@ -19,6 +19,13 @@
 
 #include "ckernel_quant.h"
 
+/* Match the scalar reference: round the product to FP32 before adding
+ * the nearest-integer constant. FMA changes half-bin decisions. */
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#elif defined(__GNUC__)
+__attribute__((optimize("fp-contract=off")))
+#endif
 void quantize_row_q8_k_sse(const float *x, void *vy, int k) {
     if (!x || !vy || k <= 0) {
         return;

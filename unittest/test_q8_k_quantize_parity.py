@@ -6,6 +6,7 @@ parity debugging is not polluted by different local SIMD choices.
 """
 
 import ctypes
+import platform
 import sys
 from pathlib import Path
 
@@ -50,16 +51,17 @@ def _edge_row() -> np.ndarray:
 
 
 def test_q8_k_quantizer_variants_match_ref() -> None:
-    lib = load_lib("libckernel_engine.so")
+    lib = load_lib("libckernel_quant.so", "libckernel_engine.so")
     ref = _bind(lib.quantize_row_q8_k_ref)
     variants = {
         "dispatch": _bind(lib.quantize_row_q8_k),
-        "sse": _bind(lib.quantize_row_q8_k_sse),
-        "avx": _bind(lib.quantize_row_q8_k_avx),
-        "avx2": _bind(lib.quantize_row_q8_k_avx2),
     }
-    if hasattr(lib, "quantize_row_q8_k_avx512"):
-        variants["avx512"] = _bind(lib.quantize_row_q8_k_avx512)
+    machine = platform.machine().lower()
+    if machine in {"x86_64", "amd64"}:
+        for isa in ("sse", "avx", "avx2", "avx512"):
+            variants[isa] = _bind(getattr(lib, f"quantize_row_q8_k_{isa}"))
+    elif machine in {"aarch64", "arm64"}:
+        variants["neon"] = _bind(lib.quantize_row_q8_k_neon)
 
     rng = np.random.default_rng(1234)
     rows = [

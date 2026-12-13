@@ -35,14 +35,19 @@ from .kernel_maps import (
 )
 
 
+def _manifest_circuit_name(template_doc: Optional[Dict[str, Any]], cfg: Dict[str, Any]) -> str:
+    """Prefer the declared circuit. Older manifests store its lookup name in config."""
+    if template_doc is not None:
+        name = str(template_doc.get("name", "") or "").strip().lower()
+        if name:
+            return name
+    return str(cfg.get("model", "") or "").strip().lower()
+
+
 def _hydrate_manifest_template(manifest: Dict[str, Any]) -> Dict[str, Any]:
     template_doc = manifest.get("template") if isinstance(manifest.get("template"), dict) else None
     cfg = manifest.get("config") if isinstance(manifest.get("config"), dict) else {}
-    template_name = ""
-    if isinstance(template_doc, dict):
-        template_name = str(template_doc.get("name", "") or "").strip().lower()
-    if not template_name:
-        template_name = str(cfg.get("model", "") or "").strip().lower()
+    template_name = _manifest_circuit_name(template_doc, cfg)
     built_in = _load_builtin_template_doc(template_name)
     if built_in and isinstance(template_doc, dict):
         manifest["template"] = _merge_template_defaults(built_in, template_doc)

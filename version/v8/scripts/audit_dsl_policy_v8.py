@@ -7,7 +7,7 @@ import argparse
 import ast
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -71,6 +71,9 @@ def _scope_nodes(function: ast.Module | ast.FunctionDef | ast.AsyncFunctionDef |
     return nodes
 
 
+_MAPPING_LOOKUPS = {"get", "pop", "setdefault"}
+
+
 def _reads_dispatch_key(node: ast.AST, keys: set[str]) -> bool:
     for child in ast.walk(node):
         if isinstance(child, ast.Attribute) and child.attr in keys:
@@ -84,12 +87,35 @@ def _reads_dispatch_key(node: ast.AST, keys: set[str]) -> bool:
                 return True
         if not isinstance(child, ast.Call) or not isinstance(child.func, ast.Attribute):
             continue
-        if child.func.attr != "get" or not child.args:
+        if child.func.attr not in _MAPPING_LOOKUPS or not child.args:
             continue
         key = child.args[0]
         if isinstance(key, ast.Constant) and isinstance(key.value, str) and key.value in keys:
             return True
     return False
+
+
+def _dispatch_tests(nodes: list[ast.AST]) -> Iterator[ast.expr]:
+    """Yield expressions that choose a branch, provider or filtered operation."""
+    for node in nodes:
+        if isinstance(node, (ast.If, ast.IfExp, ast.While)):
+            # A presence check that only rejects an unsupported CLI argument
+            # selects no model. Comparisons and provider selection still count.
+            if (isinstance(node, ast.If) and isinstance(node.test, ast.Attribute)
+                    and len(node.body) == 1 and isinstance(node.body[0], ast.Raise)):
+                continue
+            yield node.test
+        elif isinstance(node, ast.match_case) and node.guard is not None:
+            yield node.guard
+        elif isinstance(node, ast.Match):
+            yield node.subject
+        elif isinstance(node, ast.Subscript):
+            yield node.slice
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+              and node.func.attr in _MAPPING_LOOKUPS and node.args):
+            yield node.args[0]
+        elif isinstance(node, ast.comprehension):
+            yield from node.ifs
 
 
 def scan_model_dispatch_source(
@@ -128,7 +154,7 @@ def scan_model_dispatch_source(
                 if isinstance(node, ast.Assign):
                     targets = node.targets
                     value = node.value
-                elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and node.value is not None:
                     targets = [node.target]
                     value = node.value
                 else:
@@ -144,25 +170,7 @@ def scan_model_dispatch_source(
                             tainted.add(child.id)
                             changed = True
 
-        for node in nodes:
-            if isinstance(node, (ast.If, ast.IfExp, ast.While)):
-                # A presence check that only rejects an unsupported CLI argument
-                # selects no model. Comparisons and provider selection still count.
-                if (isinstance(node, ast.If) and isinstance(node.test, ast.Attribute)
-                        and len(node.body) == 1 and isinstance(node.body[0], ast.Raise)):
-                    continue
-                test = node.test
-            elif isinstance(node, ast.match_case) and node.guard is not None:
-                test = node.guard
-            elif isinstance(node, ast.Match):
-                test = node.subject
-            elif isinstance(node, ast.Subscript):
-                test = node.slice
-            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                  and node.func.attr == "get" and node.args):
-                test = node.args[0]
-            else:
-                continue
+        for test in _dispatch_tests(nodes):
             depends = _reads_dispatch_key(test, keys) or any(
                 isinstance(child, ast.Name) and child.id in tainted for child in ast.walk(test)
             )

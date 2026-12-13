@@ -7127,7 +7127,11 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
-v8-provider-selection:
+.PHONY: test-v8-quant-oracles
+test-v8-quant-oracles: $(LIB_QUANT)
+	$(PYTHON) -m pytest -q unittest/test_quant_kernels.py unittest/test_q8_k_quantize_parity.py
+
+v8-provider-selection: test-v8-quant-oracles
 	$(PYTHON) -m pytest -q tests/test_v8_provider_consumer_gate.py tests/test_v8_generated_decision_abi.py
 	$(PYTHON) -m unittest tests.test_v8_kernel_call_abi tests.test_v8_codegen_capabilities
 
