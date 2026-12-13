@@ -354,3 +354,10 @@ processes the prompt from a file in batches of up to 1,024. This limits
 reference memory and argument sizes. Report the two engines' chunk sizes
 when investigating differences. The ordinary sampled lane retains its
 existing runtime-contract replay policy.
+
+Multi-token replay now mirrors the CKE schedule when the reference mode
+is automatic. Earlier runs on sequential-decode contracts paired sequential
+CKE with hybrid llama.cpp. Reproduce that diagnostic comparison explicitly
+with `--ck-prefill-mode sequential --llama-decode-mode hybrid`. Keep it
+separate from like-for-like comparisons. JSON records the requested modes,
+runtime policy and selected modes.

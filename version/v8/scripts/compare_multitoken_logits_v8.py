@@ -33,6 +33,7 @@ from compare_first_token_logits_v8 import (  # type: ignore
     load_ck_logits_segmented,
     load_runtime_contract,
     parse_tokens_csv,
+    resolve_llama_decode_mode,
     run_llama_greedy_trajectory,
     run_llama_logits,
     run_llama_logits_segmented,
@@ -1252,6 +1253,18 @@ def run_multitoken_parity(
     }
 
 
+def resolve_replay_modes(ck: str, llama: str, policy: str, execution: str) -> tuple[str, str]:
+    """Pair equivalent prompt schedules by default, retaining explicit diagnostic overrides."""
+    if ck == "auto":
+        if execution == "trajectory" or policy == "hybrid":
+            ck = "hybrid"
+        else:
+            ck = "sequential" if policy == "sequential_decode" else "batched"
+    if ck == "hybrid" and llama == "auto":
+        return ck, "hybrid"
+    return ck, resolve_llama_decode_mode(llama, ck, policy)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Tokenizer-free multi-token greedy parity (CK vs llama.cpp)")
     ap.add_argument("--model-dir", required=True, type=Path, help="run dir or .ck_build dir containing libmodel.so")
@@ -1416,10 +1429,10 @@ def main() -> int:
         re.sub(r"\s+", ",", args.tokens_file.read_text(encoding="ascii").strip())
     )
     runtime_contract = load_runtime_contract(model_dir)
-    llama_decode_mode = str(args.llama_decode_mode)
-    if llama_decode_mode == "auto":
-        prefill_policy = str(runtime_contract.get("prefill_policy") or "batched").strip().lower()
-        llama_decode_mode = "hybrid" if prefill_policy == "sequential_decode" else "batched"
+    policy = str(runtime_contract.get("prefill_policy") or "batched").strip().lower()
+    ck_mode, llama_decode_mode = resolve_replay_modes(
+        args.ck_prefill_mode, args.llama_decode_mode, policy, args.execution_mode
+    )
     stop_tokens = set(parse_tokens_csv(args.stop_tokens)) if str(args.stop_tokens).strip() else set()
     if args.execution_mode == "trajectory":
         if args.append_on_divergence not in {"stop", "llama"}:
@@ -1494,12 +1507,15 @@ def main() -> int:
             top_k=int(args.top_k),
             threads=int(args.threads),
             append_on_divergence=str(args.append_on_divergence),
-            ck_prefill_mode=str(args.ck_prefill_mode),
+            ck_prefill_mode=ck_mode,
             llama_decode_mode=llama_decode_mode,
             llama_no_repack=bool(args.llama_no_repack),
             stop_token_ids=stop_tokens,
         )
 
+    report["requested_ck_prefill_mode"] = args.ck_prefill_mode
+    report["requested_llama_decode_mode"] = args.llama_decode_mode
+    report["runtime_prefill_policy"] = policy
     _apply_acceptance_contract(report, bool(args.require_bit_exact))
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)

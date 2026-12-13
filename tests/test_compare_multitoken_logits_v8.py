@@ -833,3 +833,14 @@ class PersistentTrajectoryParityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_auto_replay_pairs_schedules_and_keeps_explicit_diagnostics():
+    resolve = runner.resolve_replay_modes
+    assert resolve("auto", "auto", "sequential_decode", "replay") == ("sequential", "sequential")
+    assert resolve("auto", "auto", "batched", "replay") == ("batched", "batched")
+    assert resolve("auto", "auto", "hybrid", "replay") == ("hybrid", "hybrid")
+    assert resolve("hybrid", "auto", "batched", "replay") == ("hybrid", "hybrid")
+    assert resolve("auto", "auto", "batched", "trajectory") == ("hybrid", "hybrid")
+    assert resolve("auto", "hybrid", "sequential_decode", "replay") == ("sequential", "hybrid")
+    assert resolve("sequential", "batched", "batched", "replay") == ("sequential", "batched")
