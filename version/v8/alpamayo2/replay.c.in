@@ -23,7 +23,7 @@ enum {
 typedef struct {
     float x[MAX_PROMPT * 2048], a[MAX_PROMPT * 2048], b[MAX_PROMPT * 2048];
     float q[MAX_PROMPT * 2048], k[MAX_PROMPT * 1152], v[MAX_PROMPT * 1152];
-    float ff[MAX_PROMPT * 9216], stage[MAX_PROMPT * 9216], scores[16 * CAP];
+    float ff[MAX_PROMPT * 9216], stage[MAX_PROMPT * 9216];
     float keys[28][CAP * 1024], values[28][CAP * 1024];
     float intermediate[900*576*3];
     uint8_t resized[320*576*3];
@@ -38,9 +38,20 @@ static double now(void) {
     return t.tv_sec + 1e-9 * t.tv_nsec;
 }
 
-static void normalize(const float *x, const float *gamma, const float *beta, float *out, int rows,
-                      int width, float eps) {
-    for (int i = 0; i < rows; i++) {
+typedef struct {
+    const float *x, *gamma, *beta;
+    float *out;
+    int width;
+    float eps;
+} Normalization;
+
+static void normalize_range(size_t begin, size_t end, void *opaque) {
+    const Normalization *job = opaque;
+    const float *x = job->x, *gamma = job->gamma, *beta = job->beta;
+    float *out = job->out;
+    int width = job->width;
+    float eps = job->eps;
+    for (size_t i = begin; i < end; i++) {
         const float *row = x + i * width;
         double mean = 0, square = 0;
         if (beta) {
@@ -56,8 +67,19 @@ static void normalize(const float *x, const float *gamma, const float *beta, flo
     }
 }
 
-static void activate(float *x, int n, int kind) {
-    for (int i = 0; i < n; i++) {
+static void normalize(const float *x, const float *gamma, const float *beta, float *out, int rows,
+                      int width, float eps) {
+    Normalization job = {x, gamma, beta, out, width, eps};
+    ck_checked_parallel_for(rows, 16, normalize_range, &job);
+}
+
+typedef struct { float *x; int kind; } Activation;
+
+static void activate_range(size_t begin, size_t end, void *opaque) {
+    const Activation *job = opaque;
+    float *x = job->x;
+    int kind = job->kind;
+    for (size_t i = begin; i < end; i++) {
         float z = x[i];
         switch (kind) {
         case RELU2:
@@ -76,9 +98,22 @@ static void activate(float *x, int n, int kind) {
     }
 }
 
+static void activate(float *x, int n, int kind) {
+    Activation job = {x, kind};
+    ck_checked_parallel_for(n, 8192, activate_range, &job);
+}
+
+typedef struct { float *x; const float *delta; } Residual;
+
+static void add_range(size_t begin, size_t end, void *opaque) {
+    const Residual *job = opaque;
+    for (size_t i = begin; i < end; i++)
+        job->x[i] += job->delta[i];
+}
+
 static void add(float *x, const float *delta, int n) {
-    for (int i = 0; i < n; i++)
-        x[i] += delta[i];
+    Residual job = {x, delta};
+    ck_checked_parallel_for(n, 32768, add_range, &job);
 }
 
 // Separable bilinear interpolation with a widened triangular filter for downsampling.
@@ -126,53 +161,7 @@ static void rotate(State *s, float *data, int rows, int heads) {
         }
 }
 
-typedef struct {
-    const float *q, *k, *v;
-    float *out, *scores;
-    int rows, prefix, dim, kv_heads, causal;
-} Attention;
-
-static void heads(size_t begin, size_t end, void *opaque) {
-    const Attention *a = opaque;
-    const int d = a->dim, stride = d*a->kv_heads;
-    const float scale = 1.f/sqrtf(d);
-    for (size_t h=begin; h<end; h++) {
-        int offset = h*a->kv_heads/16*d;
-        float *scores = a->scores+h*CAP;
-        for (int i=0; i<a->rows; i++) {
-            int total=a->prefix+(a->causal ? i+1 : a->rows);
-            const float *q=a->q+(i*16+h)*d;
-            float peak=-INFINITY;
-            for (int j=0; j<total; j++) {
-                const float *k=a->k+j*stride+offset;
-                float partial[8]={0};
-                for (int c=0;c<d;c+=8)
-                    for (int lane=0;lane<8;lane++)
-                        partial[lane]+=q[c+lane]*k[c+lane];
-                float score=0;
-                for (int lane=0;lane<8;lane++) score+=partial[lane];
-                scores[j]=score*scale;
-                if(scores[j]>peak) peak=scores[j];
-            }
-            double sum=0;
-            for(int j=0;j<total;j++) sum+=(scores[j]=expf(scores[j]-peak));
-            float inv=1./sum;
-            float values[128]={0};
-            for(int j=0;j<total;j++){
-                const float *v=a->v+j*stride+offset;
-                float weight=scores[j]*inv;
-                for(int c=0;c<d;c++) values[c]+=weight*v[c];
-            }
-            memcpy(a->out+(i*16+h)*d,values,d*sizeof(float));
-        }
-    }
-}
-
-static void attention(const float *q,const float *k,const float *v,float *out,float *scores,
-                      int rows,int prefix,int dim,int kv_heads,int causal) {
-    Attention a={q,k,v,out,scores,rows,prefix,dim,kv_heads,causal};
-    ck_checked_parallel_for(16,1,heads,&a);
-}
+#include "attention.h"
 
 static void cache_step(State *s, int layer, int rows, int prefix, int causal) {
     float *keys = s->keys[layer], *values = s->values[layer];
@@ -181,7 +170,7 @@ static void cache_step(State *s, int layer, int rows, int prefix, int causal) {
     // Expert rows replace only the suffix on every Euler step.
     memcpy(keys + prefix * 1024, s->k, rows * 1024 * sizeof(float));
     memcpy(values + prefix * 1024, s->v, rows * 1024 * sizeof(float));
-    attention(s->q, keys, values, s->b, s->scores, rows, prefix, 128, 8, causal);
+    attention(s->q, keys, values, s->b, s->stage, rows, prefix, 128, 8, causal);
 }
 
 #define LINEAR(X, W, B, Y, M, K, N)                                                                     \
@@ -201,7 +190,7 @@ static int vision(State *s, const float *w0, const uint8_t *rgb, int height, int
                   float *destination) {
     BUFFERS;
     int m = height * width;
-    float *scores = s->scores;
+    float *scores = s->stage;
     for (int i = 0; i < m; i++) {
         int col = (i / 4 % (width / 2)) * 2 + i % 2;
         int y = (i / (width * 2)) * 2 + (i % 4) / 2;
