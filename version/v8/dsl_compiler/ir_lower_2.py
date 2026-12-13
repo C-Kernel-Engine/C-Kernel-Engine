@@ -584,6 +584,12 @@ def generate_ir_lower_2(
                         f"op={op_type} layer={ir_op.get('layer', '<none>')} "
                         f"planner returned no buffer for exact input port {input_name!r}"
                     )
+                # GraphIR inserts a quantizer between the semantic source
+                # and a Q8 provider. Preserve that port's physical view.
+                if needs_q8_input:
+                    exact_slot = _get_declared_dataflow_slot(
+                        ir_op, "inputs", input_name, input_name
+                    ) or exact_slot
                 buf_name = _resolve_logical_buffer_name(
                     planner_buf,
                     exact_slot,
