@@ -1596,6 +1596,7 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
 
     # Collect declarations required by kernels in this IR.
     used_decl: Dict[str, Tuple[str, List[Tuple[str, str]], str]] = {}
+    emitted_training_maps = {}
     skipped_ops: List[str] = []
     explicit_forward_bridge_plans = 0
     explicit_backward_bridge_plans = 0
@@ -4972,6 +4973,17 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
                 ap("    if (%s(%s) != 0) return -7000 - %s;" % (call_fn, ", ".join(call_args), op_id))
             else:
                 ap("    %s(%s);" % (call_fn, ", ".join(call_args)))
+            if op.get("map_call") and not trace_canary:
+                provider = kernel_map[kid]
+                if provider.get("_source_file"):
+                    entry = emitted_training_maps.setdefault(kid, {
+                        "map": "version/v8/kernel_maps/" + provider["_source_file"],
+                        "sources": sorted(provider["impl"]["sources"]),
+                        "calls": 0, "scalar_bindings": [],
+                    })
+                    entry["calls"] += 1
+                    constants = (op.get("params") or {}).get("call_constants", {})
+                    entry["scalar_bindings"].append(sorted((k, str(v)) for k, v in constants.items()))
             if op.get("loss_value_tensor") is not None:
                 loss_tid = op["loss_value_tensor"]
                 if (op.get("role") != "loss_seed" or loss_tid not in io_outputs.values()
@@ -5456,6 +5468,7 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
             }
             for op in backward_ops
         ],
+        "emitted_training_maps": emitted_training_maps,
         "skipped_ops": skipped_ops,
     }
     return ("\n".join(lines), summary)

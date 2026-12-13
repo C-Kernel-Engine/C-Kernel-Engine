@@ -27,6 +27,10 @@ class _Consumers:
         sys.addaudithook(self.observe)
 
     def observe(self, event, args):
+        if event == "cke.training.certified" and self.builds is not None:
+            providers, identity = args
+            self.builds[identity] = dict(circuit="native_training", entry="ck_train_step_ex",
+                                         phase="training", build=identity, providers=providers)
         if event == "cke.checked_bundle.loaded" and self.builds is not None:
             from version.v8.scripts.lowered_consumers_v8 import summarize
             graph, plan, providers, identity = args
