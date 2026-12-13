@@ -28,6 +28,15 @@ class RuntimeEvidenceTests(unittest.TestCase):
         for path in ("tests/test_model.py", "server/tests/test_serving.py", "llama.cpp/CMakeLists.txt", "docs/notes/model.md"):
             self.assertEqual(gate.signals(path, "find_package(vendor)"), set())
 
+    def test_python_link_flags_are_distinct_from_unary_negation(self):
+        path = "version/v8/scripts/build_model.py"
+        source = 'key = value[:-len("_suffix")]\nrank = lambda entry: -len(entry)\n'
+        self.assertEqual(gate.signals(path, source), set())
+        self.assertEqual(gate.signals(path, source + 'link_args = ["-lcustom"]\n'),
+                         {"link:custom"})
+        self.assertEqual(gate.signals(path, source + '# Link with -lvendor\n'),
+                         {"link:vendor"})
+
     def test_existing_preflight_requires_same_map_sources_and_symbol(self):
         provider = "linear_rows_sgemm_checked_f32"
         map_path = f"version/v8/kernel_maps/{provider}.json"

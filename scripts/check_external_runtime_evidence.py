@@ -4,6 +4,7 @@ import ast
 from datetime import date, timedelta
 from functools import lru_cache
 import hashlib
+from io import StringIO
 import json
 import math
 import os
@@ -12,6 +13,7 @@ import re
 from statistics import median
 import subprocess
 from tempfile import TemporaryDirectory
+import tokenize
 
 PACKS = "version/v8/reports/external-runtime/"
 SYSTEM_LINKS = {"c", "m", "dl", "rt", "pthread"}
@@ -73,7 +75,14 @@ def signals(path, body, external_providers=frozenset()):
     # without introducing a loader or link flag in that file.
     identifiers = re.findall(r"""["']([A-Za-z_]\w*)["']""", body)
     found = {"provider:" + name for name in external_providers.intersection(identifiers)}
+    link_sources = [body]
     if path.endswith(".py"):
+        # Python code can spell unary negation as -len(...). Link arguments
+        # appear in strings or comments, so scan only those tokens for -l flags.
+        link_sources = [
+            token.string for token in tokenize.generate_tokens(StringIO(body).readline)
+            if tokenize.tok_name[token.type] in {"STRING", "FSTRING_MIDDLE", "COMMENT"}
+        ]
         for node in ast.walk(ast.parse(body)):
             names = ([item.name for item in node.names] if isinstance(node, ast.Import)
                      else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
@@ -82,7 +91,8 @@ def signals(path, body, external_providers=frozenset()):
                 if package in {"torch", "onnxruntime", "tensorflow", "jax", "scipy", "numpy", "tokenizers", "safetensors"}:
                     found.add("import:" + package)
     for kind, pattern in SIGNALS.items():
-        for m in pattern.finditer(body):
+        sources = link_sources if kind == "link" else [body]
+        for m in (match for source in sources for match in pattern.finditer(source)):
             name = " ".join(m[0].split()) if kind == "loader" else " ".join(m[1].split())
             if kind == "link" and (name in SYSTEM_LINKS or name.startswith("ckernel_")):
                 continue
