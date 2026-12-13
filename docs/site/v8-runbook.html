@@ -1351,6 +1351,114 @@ job-detail UI. Add bounded live metric/log observations, checkpoint/sample artif
 confirmed cancellation separately. No LoRA/QLoRA or new training arithmetic is introduced here.</p>
 </section>
 
+<!-- v8 training designer -->
+<h2 id="training-designer">Config Init + Pipeline Designer</h2>
+<style>
+#train-plan .controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem}
+#train-plan select, #train-plan input {display:block;width:100%;box-sizing:border-box;margin-top:.4rem;padding:.6rem;background:#132231;color:#eef6ff;border:1px solid #58708a;border-radius:5px}
+#train-plan pre, #train-plan output {white-space:pre-wrap;overflow-wrap:anywhere;display:block}
+#train-plan output {font: .9rem/1.6 monospace;max-height:20rem;overflow:auto;margin-top:.8rem}
+</style>
+<section id="train-plan" class="v8-runbook-card">
+    <p>Choose a small, reproducible v8 training path. Run the commands from the repository root with the development environment active. The fixtures initialize their own weights.</p>
+    <div class="controls">
+        <label>Training objective<select id="train-mode">
+            <option value="decision">Decision model</option>
+            <option value="full">Full FP32 pretraining</option>
+            <option value="lora">LoRA</option>
+            <option value="packed">QLoRA-style packed adapters</option>
+            <option value="hyper">Hyperconnection parity</option>
+        </select></label>
+        <label>Validation fixture<select id="train-profile"></select></label>
+    </div>
+    <p id="train-path" aria-live="polite"></p>
+    <div class="cmd-block">
+        <button class="copy-btn" type="button">Copy</button>
+        <pre id="train-command"></pre>
+    </div>
+    <details>
+        <summary>Gradient X-ray</summary>
+        <p>Run the full gate and open the resulting XML locally. The viewer lists reported problems and ranks joint decision tensors by directional error relative to tolerance. Only the command checks the required inventory.</p>
+        <div class="cmd-block">
+            <button class="copy-btn" type="button">Copy</button>
+            <pre>make v8-training-gradient-gate V8_TRAIN_CERT_REPORT=/tmp/cke-v8-cert.json</pre>
+        </div>
+        <label>Open /tmp/cke-v8-cert.json.gradients.xml<input type="file" id="train-report" accept=".xml"></label>
+        <output id="train-results" aria-live="polite"></output>
+    </details>
+</section>
+<script>
+(function () {
+    const mode = document.getElementById('train-mode');
+    const profile = document.getElementById('train-profile');
+    const pytest = 'python -m pytest -q ';
+    function decision(label, template, layers, test) {
+        const init = 'python version/v8/scripts/init_tiny_train_model_v8.py --output-dir "$sample" --template ' +
+            template + ' --init xavier_uniform --seed 42 --layers ' + layers +
+            ' --vocab-size 128 --embed-dim 8 --hidden-dim 16 --num-heads 2 --num-kv-heads 1 --context-len 6 --kernel-policy fp32 --rope-theta 10000';
+        return [label, 'Six tokens → FP32 decoder → synthetic Clef head → grouped option loss. Check every retained decoder tensor and one scorer projection by finite differences. Lexical rows stay frozen.' +
+            (layers === 4 ? ' Three recurrent layers save each state for reverse traversal before gated attention.' : ''),
+            '# Save a separate example initialization for inspection\nsample=$(mktemp -d)\necho "$sample"\n' + init +
+            "\n# Run the independent joint training fixture\n" + pytest + "'tests/test_v8_clef_joint_training.py::" + test + "'"];
+    }
+    const choices = {
+        decision: [
+            decision('Qwen3.5 hybrid · 4 layers', 'qwen35', 4, 'test_recurrent_joint_step[4-51]'),
+            decision('Qwen3 · 2 layers', 'qwen3', 2, 'test_native_joint_step[qwen3]'),
+            decision('Gemma3 · 2 layers', 'gemma3', 2, 'test_native_joint_step[gemma3]')
+        ],
+        full: [['Qwen3 · 4 layers', 'Tiny English fixture → full-weight AdamW → restart → export and visualization.', 'make v8-training-workflow-fp32']],
+        lora: [['Qwen3 · query and value', 'Freeze the decoder and train low-rank query and value adapters. Verify adapter updates, resume and export.', pytest + 'tests/test_v8_decoder_lora_training.py tests/test_v8_lora_training.py']],
+        packed: [['Q4_K and Q8_0 · projections', 'Frozen packed projections → input and adapter gradients → adapter updates. These fixtures cover packed linear layers only. Quantized weights stay fixed.', 'make test-v8-packed-lora']],
+        hyper: [['FP32 · stream mixer', 'Expand → mix → inject → classify. Compare 40 generated AdamW updates with PyTorch on a small graph.', pytest + 'tests/test_v8_hyper_training.py']]
+    };
+    function render() {
+        const item = choices[mode.value][profile.selectedIndex];
+        document.getElementById('train-path').textContent = item[1];
+        document.getElementById('train-command').textContent = '(\nset -e\nmake build/libckernel_engine.so\n' + item[2] + '\n)';
+    }
+    function reset() {
+        profile.replaceChildren();
+        choices[mode.value].forEach(item => profile.add(new Option(item[0])));
+        render();
+    }
+    mode.addEventListener('change', reset);
+    profile.addEventListener('change', render);
+    reset();
+    document.getElementById('train-report').addEventListener('change', async function () {
+        const out = document.getElementById('train-results');
+        const file = this.files[0];
+        out.textContent = '';
+        if (!file) return;
+        try {
+            const xml = new DOMParser().parseFromString(await file.text(), 'application/xml');
+            if (this.files[0] !== file) return;
+            const cases = xml.querySelectorAll('testcase');
+            if (xml.querySelector('parsererror') || !cases.length) throw Error();
+            const issues = [], rows = [];
+            cases.forEach(c => {
+                const name = c.getAttribute('name');
+                const issue = c.querySelector('failure,error,skipped');
+                if (issue) issues.push(issue.tagName + ' · ' + name + ' ' + (issue.getAttribute('message') || ''));
+                c.querySelectorAll('property[name^="gradient."]').forEach(p => {
+                    const g = JSON.parse(p.getAttribute('value'));
+                    const ratio = g.absolute_error / g.tolerance;
+                    if (!Number.isFinite(ratio) || g.tolerance <= 0) throw Error();
+                    rows.push([ratio, name, p.getAttribute('name').slice(9), g]);
+                });
+            });
+            rows.sort((a,b) => b[0] - a[0]);
+            out.textContent = [cases.length + ' reported cases · ' + issues.length + ' problems · ' + rows.length + ' tensor probes',
+                ...issues, ...rows.map(([r,n,t,g]) => (100*r).toFixed(2) + '% of tolerance · ' + n + ' · ' + t +
+                    ' · analytic ' + g.analytic.toPrecision(6) + ' · numerical ' + g.numerical.toPrecision(6))].join('\n');
+        } catch (_) {
+            out.textContent = 'Could not read this report. Select the gradient gate JUnit XML.';
+        }
+    });
+})();
+</script>
+<!-- end v8 training designer -->
+
 <h2 id="certified-fp32-training">Training: Certified FP32 Starter</h2>
 
 <div class="card card-green">

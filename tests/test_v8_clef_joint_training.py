@@ -101,7 +101,7 @@ def probes(layer):
     )
 
 
-def execute(path, m, w, s, t, decoder_count=34, recurrent=0):
+def execute(path, m, w, s, t, properties, decoder_count=34, recurrent=0):
     for layer in range(recurrent):
         s += probes(layer)
     engine = b.ROOT / "build/libckernel_engine.so"
@@ -218,6 +218,12 @@ def execute(path, m, w, s, t, decoder_count=34, recurrent=0):
             fd = (
                 (4 * central(eps / 2) - central(eps)) / 3 if recurrent else central(eps)
             )
+            # Persist only scalar diagnostics in the JUnit case, even on mismatch.
+            properties.append(("gradient." + name, json.dumps({
+                "analytic": float(norm), "numerical": float(fd),
+                "absolute_error": abs(float(norm) - float(fd)),
+                "tolerance": 2e-4 + 5e-4 * float(norm),
+            })))
             np.testing.assert_allclose(fd, norm, atol=2e-4, rtol=5e-4, err_msg=name)
     finally:
         lib.ck_train_free()
@@ -238,7 +244,7 @@ def head():
 
 
 @pytest.mark.parametrize("family", ["qwen3", "gemma3"])
-def test_native_joint_step(tmp_path, family, head):
+def test_native_joint_step(tmp_path, family, head, request):
     decoder, m = tiny(family, tmp_path)
     graph, weights, _ = head
     src, summary = compile_clef_training(decoder, graph)
@@ -248,15 +254,16 @@ def test_native_joint_step(tmp_path, family, head):
     assert "output.weight" not in summary["init_weight_order"]
     if not (b.ROOT / "build/libckernel_engine.so").is_file():
         pytest.skip("native engine unavailable")
-    execute(tmp_path, m, weights, src, summary)
+    execute(tmp_path, m, weights, src, summary, request.node.user_properties)
 
 
 @pytest.mark.parametrize("layers,count", [(1, 15), (2, 28), (4, 51)])
-def test_recurrent_joint_step(tmp_path, head, layers, count):
+def test_recurrent_joint_step(tmp_path, head, layers, count, request):
     decoder, manifest = tiny("qwen35", tmp_path, layers)
     source, summary = compile_clef_training(decoder, head[0])
     assert not summary["skipped_ops"]
-    execute(tmp_path, manifest, head[1], source, summary, count, min(3, layers))
+    execute(tmp_path, manifest, head[1], source, summary,
+            request.node.user_properties, count, min(3, layers))
 
 
 def test_bad_recurrent_extent(tmp_path, head):
@@ -278,7 +285,7 @@ def test_incompatible_head_rejected(tmp_path, head):
         attach_clef_head(decoder, graph)
 
 
-def test_gated_attention_joint_gradients(tmp_path, head):
+def test_gated_attention_joint_gradients(tmp_path, head, request):
     hybrid, manifest = tiny("qwen35", tmp_path, layers=4)
     assert not hybrid["warnings"]
     assert hybrid["config"]["q_dim"] != hybrid["config"]["attn_out_dim"]
@@ -318,7 +325,8 @@ def test_gated_attention_joint_gradients(tmp_path, head):
     src, summary = compile_clef_training(decoder, head[0])
     if not (b.ROOT / "build/libckernel_engine.so").is_file():
         pytest.skip("native engine unavailable")
-    execute(tmp_path, manifest, head[1], src, summary, decoder_count=12)
+    execute(tmp_path, manifest, head[1], src, summary,
+            request.node.user_properties, decoder_count=12)
 
 
 def test_backward_port_contracts():
