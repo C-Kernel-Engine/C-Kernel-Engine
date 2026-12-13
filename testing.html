@@ -1623,6 +1623,24 @@ layer.0.wv   max_diff=4.891e-06
 
   <hr>
 
+  <h2 id="test-gate-contracts">Check test coverage before bringing up a model</h2>
+  <pre><code>git fetch origin main
+make test-gate-contracts COVERAGE_BASE=origin/main</code></pre>
+  <p>Stage new files first. Open <code>build/test-coverage.json</code> and look up each
+    provider by its v8 map filename. The audit checks unit paths, simple parity script
+    references, simple single-target Make commands and benchmark paths. Generated Make targets may require manual review. It reports existing gaps and rejects new broken
+    references, loss of the last unit or generated consumer link on a retained map,
+    and new maps without either link. Omit <code>COVERAGE_BASE</code> for inventory only
+    plus the verdict tests.</p>
+  <p>A file, a direct nightly registration and a generated consumer each tell you
+    where to look. Run the relevant tests for each dtype and shape to establish parity.
+    Required nightly reports reconcile planned and observed executions and check
+    numeric tolerances even when the producer reports success.</p>
+  <p>For performance, <code>make bench-q4k-dispatch-matrix-quick</code> measures a
+    dispatch comparison. The runner reads the named Q4 speed ratio and CK Native
+    GEMM rate. Keep the CPU, threads, shape and reference revision fixed. Measure
+    the generated model separately before making throughput claims.</p>
+
   <h2>Test Configurations</h2>
   <p>We test across multiple model configurations to catch edge cases.</p>
 
