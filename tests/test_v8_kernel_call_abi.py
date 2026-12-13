@@ -45,6 +45,7 @@ assert SPEC is not None and SPEC.loader is not None
 build_ir_v8 = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = build_ir_v8
 SPEC.loader.exec_module(build_ir_v8)
+from version.v8.dsl_compiler import configuration
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
@@ -81,14 +82,14 @@ class V8KernelCallABITests(unittest.TestCase):
             next(param for param in broken["call_abi"]["params"]
                  if param["name"] == f"{semantic}_cache")["source"] = (
                      f"runtime:kv_cache_{semantic}_layer")
-            original_lookup = build_ir_v8._kernel_map_by_id
+            original_lookup = configuration._kernel_map_by_id
             try:
-                build_ir_v8._kernel_map_by_id = lambda _registry, _id: broken
+                configuration._kernel_map_by_id = lambda _registry, _id: broken
                 with self.assertRaisesRegex(RuntimeError, "in-place FP16 cache binding"):
                     build_ir_v8._attention_input_port_name(
                         registry, kernel_id, semantic)
             finally:
-                build_ir_v8._kernel_map_by_id = original_lookup
+                configuration._kernel_map_by_id = original_lookup
         broken = json.loads(json.dumps(provider))
         broken["prefill_append_min_prefix"] = "64"
         with tempfile.TemporaryDirectory() as temp:
@@ -104,7 +105,7 @@ class V8KernelCallABITests(unittest.TestCase):
             self.assertEqual(build_ir_v8._attention_input_port_name(
                 registry, kernel_id, semantic), f"{semantic}_cache")
         provider["prior_cache_binding"]["store_kernel"] = "kv_cache_store_batch_f16"
-        with patch.object(build_ir_v8, "_kernel_map_by_id", return_value=provider):
+        with patch.object(configuration, "_kernel_map_by_id", return_value=provider):
             with self.assertRaisesRegex(RuntimeError, "in-place BF16 cache binding"):
                 build_ir_v8._attention_input_port_name(registry, kernel_id, "k")
 
@@ -140,24 +141,24 @@ class V8KernelCallABITests(unittest.TestCase):
                 broken = dict(provider)
                 broken["inputs"] = [dict(port) for port in provider["inputs"]]
                 next(port for port in broken["inputs"] if port["name"] == "k_cache")["access"] = "write"
-                original_lookup = build_ir_v8._kernel_map_by_id
+                original_lookup = configuration._kernel_map_by_id
                 try:
-                    build_ir_v8._kernel_map_by_id = lambda _registry, _id: broken
+                    configuration._kernel_map_by_id = lambda _registry, _id: broken
                     with self.assertRaisesRegex(RuntimeError, "read-only state"):
                         build_ir_v8._attention_input_port_name(registry, name, "k")
                 finally:
-                    build_ir_v8._kernel_map_by_id = original_lookup
+                    configuration._kernel_map_by_id = original_lookup
                 broken = dict(provider)
                 broken["call_abi"] = dict(provider["call_abi"])
                 broken["call_abi"]["params"] = [dict(param) for param in provider["call_abi"]["params"]]
                 next(param for param in broken["call_abi"]["params"]
                      if param["name"] == "k_cache")["source"] = "scratch:k_scratch"
                 try:
-                    build_ir_v8._kernel_map_by_id = lambda _registry, _id: broken
+                    configuration._kernel_map_by_id = lambda _registry, _id: broken
                     with self.assertRaisesRegex(RuntimeError, "runtime:kv_cache_k_layer"):
                         build_ir_v8._attention_input_port_name(registry, name, "k")
                 finally:
-                    build_ir_v8._kernel_map_by_id = original_lookup
+                    configuration._kernel_map_by_id = original_lookup
 
     def test_rwkv7_projection_metadata_matches_each_explicit_layer_graph(self) -> None:
         circuit = load_json(ROOT / "version/v8/circuits/rwkv7.json")

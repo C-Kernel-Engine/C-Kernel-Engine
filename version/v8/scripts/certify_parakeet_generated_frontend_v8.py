@@ -74,13 +74,22 @@ def _runtime_artifacts(runtime_dir: Path, manifest_map: Path) -> dict[str, Path]
     }
 
 
+def _compiler_sources(compiler_sources: dict[str, Path] | None) -> dict[str, Path]:
+    sources = dict(compiler_sources or COMPILER_SOURCES)
+    if "build_ir" in sources:
+        stages = sources["build_ir"].parent.parent / "dsl_compiler"
+        for stage in sorted(stages.glob("*.py")):
+            sources[f"dsl_compiler/{stage.name}"] = stage
+    return sources
+
+
 def create_build_manifest(
     runtime_dir: Path,
     manifest_map: Path,
     compiler_sources: dict[str, Path] | None = None,
 ) -> dict[str, object]:
     runtime_dir = runtime_dir.resolve()
-    sources = compiler_sources or COMPILER_SOURCES
+    sources = _compiler_sources(compiler_sources)
     artifacts = _runtime_artifacts(runtime_dir, manifest_map.resolve())
     missing = [
         str(path)
@@ -223,7 +232,7 @@ def certify(
         wav_path,
         fixture_path,
         build_manifest_path,
-        *(compiler_sources or COMPILER_SOURCES).values(),
+        *_compiler_sources(compiler_sources).values(),
     )
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
@@ -342,7 +351,7 @@ def certify(
             "fixture": _identity(fixture_path),
             "compiler_sources": {
                 name: _identity(path)
-                for name, path in (compiler_sources or COMPILER_SOURCES).items()
+                for name, path in _compiler_sources(compiler_sources).items()
             },
             "loaded_libraries": {
                 name: _identity(path) for name, path in loaded_libraries.items()

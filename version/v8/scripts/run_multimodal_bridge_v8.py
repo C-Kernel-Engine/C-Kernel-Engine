@@ -1246,6 +1246,7 @@ def _compiler_source_fingerprint() -> dict[str, Any]:
     return _source_set_fingerprint(
         [
             SCRIPT_DIR,
+            SCRIPT_DIR.parent / "dsl_compiler",
             SCRIPT_DIR.parent / "circuits",
             SCRIPT_DIR.parent / "kernel_maps",
             SCRIPT_DIR.parent / "schemas",
