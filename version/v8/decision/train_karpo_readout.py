@@ -39,14 +39,14 @@ class ReadoutTrainer:
         if not engine.is_file():
             raise ValueError("native engine is unavailable for training")
         graph = build_training_ir(initial, questions)
-        backend = ROOT / "version/v7/scripts"
+        backend = ROOT / "version/v8/scripts"
         backward = workflow._load_module("karpo_shared_backward", ROOT / "version/v8/scripts/lower_ir2_backward_v8.py")
         planner = workflow._load_module("karpo_shared_train_layout", ROOT / "version/v8/scripts/generate_train_layout_v8.py")
         codegen = workflow._load_module("karpo_shared_train_codegen", ROOT / "version/v8/scripts/codegen_train_runtime_v8.py")
-        compiler = workflow._load_module("karpo_shared_train_build", backend / "ck_run_v7.py")
+        compiler = workflow._load_module("karpo_shared_train_build", backend / "train_runtime_v8.py")
         registry = training_registry()
         ir = backward.synthesize_ir2_backward(
-            graph, registry, json.loads((ROOT / "version/v7/kernel_maps/kernel_bindings.json").read_text()),
+            graph, registry, json.loads((ROOT / "version/v8/training/kernel_bindings.json").read_text()),
             json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text()),
             strict=True, allow_partial=False, checkpoint_policy="none",
         )

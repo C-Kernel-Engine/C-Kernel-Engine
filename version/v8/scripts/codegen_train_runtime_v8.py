@@ -32,7 +32,7 @@ V7_ROOT = SCRIPT_DIR.parents[1] / "v7"
 # provider inventories. Existing scripts reach this file through a symlink.
 REGISTRY_ROOT = V7_ROOT if Path(__file__).name == "codegen_train_runtime_v7.py" else SCRIPT_DIR.parent
 DEFAULT_REGISTRY = REGISTRY_ROOT / "kernel_maps" / "KERNEL_REGISTRY.json"
-DEFAULT_BINDINGS = V7_ROOT / "kernel_maps" / "kernel_bindings.json"
+DEFAULT_BINDINGS = REGISTRY_ROOT / ("kernel_maps" if REGISTRY_ROOT == V7_ROOT else "training") / "kernel_bindings.json"
 
 
 FALLBACK_DECLS: Dict[str, str] = {

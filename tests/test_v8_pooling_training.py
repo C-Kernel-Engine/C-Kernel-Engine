@@ -3,6 +3,7 @@
 Shared generated trainer, nonzero synthetic features, not full Clef training.
 """
 from copy import deepcopy
+from tests.v8_training_test_helpers import order_fixture_providers
 import json
 from pathlib import Path
 import unittest
@@ -13,7 +14,7 @@ ROOT=Path(__file__).resolve().parents[1]
 NAMES=('token_span_mean_checked_f32','token_span_mean_backward_checked_f32',
        'grouped_softmax_weighted_rows_checked_f32','grouped_weighted_rows_backward_checked_f32')
 REGISTRY=deepcopy(gelu.REGISTRY)
-REGISTRY['kernels'].extend(json.loads((ROOT/'version/v8/kernel_maps'/f'{n}.json').read_text()) for n in NAMES)
+order_fixture_providers(REGISTRY, NAMES)
 RULES=json.loads((ROOT/'version/v8/scripts/grad_rules_v8.json').read_text())
 SPANS=((0,1),(0,2),(1,2),(2,3),(2,4),(3,4))
 COUNTS=(2,1,2,1)

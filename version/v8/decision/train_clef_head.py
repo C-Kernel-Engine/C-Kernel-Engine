@@ -99,7 +99,7 @@ class Runtime:
                 ir,
                 reg,
                 json.loads(
-                    (ROOT / "version/v7/kernel_maps/kernel_bindings.json").read_text()
+                    (ROOT / "version/v8/training/kernel_bindings.json").read_text()
                 ),
                 json.loads(
                     (ROOT / "version/v8/scripts/grad_rules_v8.json").read_text()
@@ -122,7 +122,7 @@ class Runtime:
             (self.folder / "train.c").write_text(source)
             compiler = workflow._load_module(
                 "cke_shared_train_runtime_builder",
-                ROOT / "version/v7/scripts/ck_run_v7.py",
+                ROOT / "version/v8/scripts/train_runtime_v8.py",
             )
             compiler._compile_train_runtime_with_identity(
                 self.folder / "train.c",

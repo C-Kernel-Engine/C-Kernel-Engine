@@ -17,7 +17,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 MAPS = ROOT / "version/v8/kernel_maps"
-AUTHORING = ROOT / "version/v7/ckernel_engine/python_authoring/nn.py"
+AUTHORING = ROOT / "version/v8/ckernel_engine/python_authoring/nn.py"
 DEFAULT_OUT = ROOT / "docs/site/_pages/v8-training-capability-ledger.html"
 QUANTIZED = re.compile(r"(?:^|[_-])(?:iq[1-4][_-]|q[2-8]k(?:[_-]|$)|q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
 
