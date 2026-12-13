@@ -1,8 +1,9 @@
 """
 Quantized Kernel Unit Tests
 
-Tests all quantization formats:
+Tested quantization formats:
 - Q4_0: Simple 4-bit (32 weights/block)
+- Q5_0 and Q5_1: 5-bit blocks with a separate high-bit plane
 - Q4_K: K-quant 4-bit with nested scales (256 weights/block)
 - Q8_0: Simple 8-bit (32 weights/block)
 - F16: IEEE half-precision
@@ -22,7 +23,7 @@ for path in (ROOT, UNITS):
         sys.path.append(str(path))
 
 from lib_loader import load_lib
-from test_utils import print_system_info
+
 
 # Load the library
 try:
@@ -30,7 +31,7 @@ try:
 except Exception as e:
     print(f"Warning: Could not load quantization library: {e}")
     print("Run 'make libckernel_quant.so' first")
-    sys.exit(0)
+    sys.exit(1)
 
 # Constants
 QK4_0 = 32          # Q4_0 block size
@@ -90,8 +91,8 @@ def dequant_q4_0_block_ref(block_data: bytes) -> np.ndarray:
         packed = qs[i]
         q0 = (packed & 0x0F) - 8
         q1 = (packed >> 4) - 8
-        output[2*i + 0] = d * q0
-        output[2*i + 1] = d * q1
+        output[i] = d * q0
+        output[i + 16] = d * q1
     return output
 
 
@@ -139,13 +140,13 @@ def dequant_q5_0_block_ref(block_data: bytes) -> np.ndarray:
         lo0 = packed & 0x0F
         lo1 = packed >> 4
         # Extract high bits
-        hi0 = ((qh >> (2 * i + 0)) & 1) << 4
-        hi1 = ((qh >> (2 * i + 1)) & 1) << 4
+        hi0 = ((qh >> i) & 1) << 4
+        hi1 = ((qh >> (i + 16)) & 1) << 4
         # Combine: 5-bit signed value (-16 to +15)
         q0 = (lo0 | hi0) - 16
         q1 = (lo1 | hi1) - 16
-        output[2*i + 0] = d * q0
-        output[2*i + 1] = d * q1
+        output[i] = d * q0
+        output[i + 16] = d * q1
     return output
 
 
@@ -197,14 +198,14 @@ def dequant_q5_1_block_ref(block_data: bytes) -> np.ndarray:
         lo0 = packed & 0x0F
         lo1 = packed >> 4
         # Extract high bits
-        hi0 = ((qh >> (2 * i + 0)) & 1) << 4
-        hi1 = ((qh >> (2 * i + 1)) & 1) << 4
+        hi0 = ((qh >> i) & 1) << 4
+        hi1 = ((qh >> (i + 16)) & 1) << 4
         # Combine: 5-bit unsigned value (0 to 31)
         q0 = lo0 | hi0
         q1 = lo1 | hi1
         # Dequantize: w = d * q + m
-        output[2*i + 0] = d * q0 + m
-        output[2*i + 1] = d * q1 + m
+        output[i] = d * q0 + m
+        output[i + 16] = d * q1 + m
     return output
 
 
@@ -410,7 +411,7 @@ def gemv_f16_ref(W: np.ndarray, x: np.ndarray) -> np.ndarray:
 # Test Functions
 # ============================================================================
 
-def test_dequant_q4_0():
+def check_dequant_q4_0():
     """Test Q4_0 dequantization accuracy."""
     np.random.seed(42)
     block_data = create_random_q4_0_block()
@@ -435,7 +436,7 @@ def test_dequant_q4_0():
         return False, str(e)
 
 
-def test_gemv_q4_0():
+def check_gemv_q4_0():
     """Test Q4_0 GEMV accuracy."""
     np.random.seed(42)
     M, K = 32, 64
@@ -464,7 +465,7 @@ def test_gemv_q4_0():
         return False, str(e)
 
 
-def test_dequant_q5_0():
+def check_dequant_q5_0():
     """Test Q5_0 dequantization accuracy."""
     np.random.seed(42)
     block_data = create_random_q5_0_block()
@@ -489,7 +490,7 @@ def test_dequant_q5_0():
         return False, str(e)
 
 
-def test_gemv_q5_0():
+def check_gemv_q5_0():
     """Test Q5_0 GEMV accuracy."""
     np.random.seed(42)
     M, K = 32, 64
@@ -518,7 +519,7 @@ def test_gemv_q5_0():
         return False, str(e)
 
 
-def test_dequant_q5_1():
+def check_dequant_q5_1():
     """Test Q5_1 dequantization accuracy."""
     np.random.seed(42)
     block_data = create_random_q5_1_block()
@@ -543,7 +544,7 @@ def test_dequant_q5_1():
         return False, str(e)
 
 
-def test_dequant_q8_0():
+def check_dequant_q8_0():
     """Test Q8_0 dequantization accuracy."""
     np.random.seed(42)
     block_data = create_random_q8_0_block()
@@ -568,7 +569,7 @@ def test_dequant_q8_0():
         return False, str(e)
 
 
-def test_gemv_q8_0():
+def check_gemv_q8_0():
     """Test Q8_0 GEMV accuracy."""
     np.random.seed(42)
     M, K = 32, 64
@@ -597,7 +598,7 @@ def test_gemv_q8_0():
         return False, str(e)
 
 
-def test_dequant_q4_k():
+def check_dequant_q4_k():
     """Test Q4_K dequantization accuracy."""
     np.random.seed(42)
     block_data = create_random_q4_k_block()
@@ -622,7 +623,7 @@ def test_dequant_q4_k():
         return False, str(e)
 
 
-def test_gemv_q4_k():
+def check_gemv_q4_k():
     """Test Q4_K GEMV accuracy."""
     np.random.seed(42)
     M, K = 64, 256
@@ -651,7 +652,7 @@ def test_gemv_q4_k():
         return False, str(e)
 
 
-def test_gemv_f16():
+def check_gemv_f16():
     """Test F16 GEMV accuracy."""
     np.random.seed(42)
     M, K = 32, 64
@@ -684,7 +685,7 @@ def test_gemv_f16():
         return False, str(e)
 
 
-def test_gemm_nt_f16():
+def check_gemm_nt_f16():
     """Test F16 NT GEMM wrapper with FP16-rounded activation contract."""
     np.random.seed(42)
     M, N, K = 5, 7, 33
@@ -718,7 +719,7 @@ def test_gemm_nt_f16():
         return False, str(e)
 
 
-def test_backward_q4_k():
+def check_backward_q4_k():
     """Test Q4_K backward pass accuracy."""
     np.random.seed(42)
     M, K = 64, 256
@@ -754,36 +755,75 @@ def test_backward_q4_k():
         return False, str(e)
 
 
-# ============================================================================
-# Main
-# ============================================================================
+def check_q4_0_lanes():
+    """Use known signed lanes, independent of the random block decoder."""
+    rng = np.random.default_rng(413)
+    weights = rng.integers(-8, 8, size=(2, 64)).astype(np.float32)
+    blocks = (weights.astype(np.int8) + 8).astype(np.uint8).reshape(-1, 32)
+    packed = b"".join(struct.pack("<e", 1.0) + (b[:16] | (b[16:] << 4)).tobytes()
+                      for b in blocks)
+    x = np.arange(64, dtype=np.float32)
+    dy = np.array([3, -2], dtype=np.float32)
+    ptr = ctypes.c_void_p
+    size = ctypes.c_int
+    for name, src, expected in (
+        ("gemv_q4_0_ref", x, weights @ x),
+        ("gemv_q4_0", x, weights @ x),
+        ("gemv_q4_0_backward_ref", dy, weights.T @ dy),
+        ("gemv_q4_0_backward", dy, weights.T @ dy),
+    ):
+        fn = getattr(lib, name)
+        fn.argtypes = [ptr, ptr, ptr, size, size]
+        fn.restype = None
+        actual = np.full_like(expected, np.nan)
+        fn(actual.ctypes.data, packed, src.ctypes.data, 2, 64)
+        np.testing.assert_array_equal(actual, expected, err_msg=name)
+    fn = lib.gemm_nt_q4_0
+    fn.argtypes = [ptr, ptr, ptr, ptr, size, size, size]
+    fn.restype = None
+    batch = np.stack([x, x[::-1]])
+    actual = np.full((2, 2), np.nan, dtype=np.float32)
+    fn(batch.ctypes.data, packed, None, actual.ctypes.data, 2, 2, 64)
+    np.testing.assert_array_equal(actual, batch @ weights.T)
+    return True, 0.0
+
+
+CASES = [
+    ("Q4_0 packed lane forward and backward", check_q4_0_lanes),
+    ("Q4_0 Dequantization", check_dequant_q4_0),
+    ("Q4_0 GEMV Forward", check_gemv_q4_0),
+    ("Q5_0 Dequantization", check_dequant_q5_0),
+    ("Q5_0 GEMV Forward", check_gemv_q5_0),
+    ("Q5_1 Dequantization", check_dequant_q5_1),
+    ("Q8_0 Dequantization", check_dequant_q8_0),
+    ("Q8_0 GEMV Forward", check_gemv_q8_0),
+    ("Q4_K Dequantization", check_dequant_q4_k),
+    ("Q4_K GEMV Forward", check_gemv_q4_k),
+    ("Q4_K GEMV Backward", check_backward_q4_k),
+    ("F16 GEMV Forward", check_gemv_f16),
+    ("F16 NT GEMM Wrapper", check_gemm_nt_f16),
+]
+
+if __name__ != "__main__":
+    import pytest
+
+    @pytest.mark.parametrize("name,check", CASES, ids=[name for name, _ in CASES])
+    def test_quant_kernel(name, check):
+        success, result = check()
+        assert success, f"{name}: {result}"
+
 
 if __name__ == "__main__":
-    print_system_info()
+    print(f"Kernel library: {lib._name}")
 
     print("\n" + "=" * 70)
     print("  Quantized Kernel Unit Tests")
     print("=" * 70)
 
-    tests = [
-        ("Q4_0 Dequantization", test_dequant_q4_0),
-        ("Q4_0 GEMV Forward", test_gemv_q4_0),
-        ("Q5_0 Dequantization", test_dequant_q5_0),
-        ("Q5_0 GEMV Forward", test_gemv_q5_0),
-        ("Q5_1 Dequantization", test_dequant_q5_1),
-        ("Q8_0 Dequantization", test_dequant_q8_0),
-        ("Q8_0 GEMV Forward", test_gemv_q8_0),
-        ("Q4_K Dequantization", test_dequant_q4_k),
-        ("Q4_K GEMV Forward", test_gemv_q4_k),
-        ("Q4_K GEMV Backward", test_backward_q4_k),
-        ("F16 GEMV Forward", test_gemv_f16),
-        ("F16 NT GEMM Wrapper", test_gemm_nt_f16),
-    ]
-
     passed = 0
     failed = 0
 
-    for name, test_fn in tests:
+    for name, test_fn in CASES:
         print(f"\nTest: {name}")
         success, result = test_fn()
         if success:
