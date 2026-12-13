@@ -763,6 +763,7 @@ PY_TESTS := unittest/test_layernorm.py \
             unittest/test_softmax.py \
             unittest/test_softmax_backward.py \
             unittest/test_gemm.py \
+            unittest/test_q4_k_quantize.py \
             unittest/test_q4_k_q8_k_matvec.py \
             unittest/test_gemm_fused.py \
             unittest/test_gemm_microkernel.py \
@@ -2054,7 +2055,7 @@ libckernel_quant.so: $(LIB_QUANT)
 
 test-libs: $(LIB_GELU) $(LIB_RMSNORM) $(LIB_LN) $(LIB_SOFT) $(LIB_SWIGLU) $(LIB_SIGMOID) $(LIB_ATTENTION) $(LIB_ROPE) $(LIB_RELU) $(LIB_VISION) $(LIB_QUANT) $(LIB_PARITY)
 
-test-quant: $(LIB_QUANT)
+test-quant: $(LIB_QUANT) $(LIB)
 	@set -e; \
 	LD_LIBRARY_PATH=$(BUILD_DIR):$$LD_LIBRARY_PATH $(PYTHON) $(PYTHONFLAGS) unittest/test_quant_kernels.py; \
 	LD_LIBRARY_PATH=$(BUILD_DIR):$$LD_LIBRARY_PATH $(PYTHON) $(PYTHONFLAGS) unittest/test_q4_k_q8_k_matvec.py; \
@@ -2518,7 +2519,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -2961,7 +2962,7 @@ smollm-train-parity: $(LIB)
 	  --lr 1e-4
 
 # llama.cpp parity test (compares CK kernels against llama.cpp/ggml)
-# Patches applied: llama.patch, test-kernel-parity.cpp, ck-engine-parity-bench.patch
+# The parity helper builds directly from patches/test-kernel-parity.cpp.
 # AVX-512 is auto-detected and enabled if available
 #
 # RECOMMENDED: Run 'make llamacpp-parity-rebuild' first time or when patches change
@@ -3276,7 +3277,11 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
-llamacpp-parity-full:
+.PHONY: test-llamacpp-contracts
+test-llamacpp-contracts:
+	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
+
+llamacpp-parity-full: test-llamacpp-contracts
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -3323,7 +3328,7 @@ test-llamacpp-parity-full: llamacpp-parity-full
 
 .PHONY: test-q8-composed-llama-parity
 test-q8-composed-llama-parity: $(LIB)
-	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(CURDIR)/llama.cpp/build/bin:$${LD_LIBRARY_PATH}" \
+	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_q8_composed_llama_parity.py
 
 .PHONY: test-private-numerical-replay-runner test-private-numerical-replays
@@ -3344,7 +3349,7 @@ test-private-numerical-replays:
 
 .PHONY: test-f16-gemm-llama-contract
 test-f16-gemm-llama-contract: $(LIB)
-	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(CURDIR)/llama.cpp/build/bin:$${LD_LIBRARY_PATH}" \
+	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_f16_gemm_llama_contract.py
 
 .PHONY: test-whisper-f16-gemm-performance
@@ -3489,12 +3494,12 @@ llamacpp-parity-full-all-isa-variants:
 # Parity tests with performance benchmarks (CK vs llama.cpp)
 llamacpp-parity-perf:
 	@echo "Running llama.cpp parity + performance benchmarks..."
-	@./scripts/run_parity_smoketest.sh --perf
+	@./scripts/run_parity_smoketest.sh --require-kernel-parity --kernels --skip-build --perf
 
 # Parity tests with 7B dimension performance benchmarks
 llamacpp-parity-perf-large:
 	@echo "Running llama.cpp parity + large (7B) performance benchmarks..."
-	@./scripts/run_parity_smoketest.sh --perf-large
+	@./scripts/run_parity_smoketest.sh --require-kernel-parity --kernels --skip-build --perf-large
 
 # AVX-512 specific parity test
 llamacpp-parity-avx512:
@@ -3782,6 +3787,10 @@ else
 	@echo "Q4_K/Q6_K x Q8_K ISA compile matrix: PASS (AVX2, AVX-VNNI, AVX-512/VNNI)"
 endif
 
+# Switching GGML revisions can change the SONAME even when CKE sources are unchanged.
+.PHONY: force-ggml-relink
+$(Q4K_Q8K_LLAMA_PACKED_BIN) $(Q6K_Q8K_LLAMA_PRODUCTION_BIN): force-ggml-relink
+
 $(Q4K_Q8K_LLAMA_PACKED_BIN): $(LIB) unittest/test_q4k_q8k_llama_packed.cpp $(Q4K_Q8K_LLAMA_PACKED_PREFILL_OBJ) $(Q4K_Q8K_LLAMA_PACKED_DECODE_OBJ)
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) -O3 $(AVX_FLAGS) -Iinclude -I$(V8_SRC_DIR) \
@@ -4049,6 +4058,11 @@ test-q4k-q8k-llama-packed-quick: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 	CK_NUM_THREADS=4 \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
 		$(Q4K_Q8K_LLAMA_PACKED_BIN) --quick
+
+.PHONY: test-q4k-prefill-sweep
+test-q4k-prefill-sweep: $(Q4K_Q8K_LLAMA_PACKED_BIN)
+	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		$(PYTHON) scripts/check_q4k_prefill.py "$<" "$(Q4Q6_LLAMA_CPP_DIR)" "$(BUILD_DIR)/q4k-prefill.json"
 
 .PHONY: test-q4k-q8k-llama-performance
 test-q4k-q8k-llama-performance: $(Q4K_Q8K_LLAMA_PACKED_BIN)
@@ -5450,13 +5464,11 @@ $(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
 		echo "Building llama.cpp..."; \
 		cd $(LLAMA_CPP_DIR) && mkdir -p build && cd build && cmake .. && make -j$$(nproc); \
 	fi
-	@mkdir -p "$(LLAMA_CPP_DIR)/tests"
-	@cp patches/test-kernel-parity.cpp "$(LLAMA_CPP_DIR)/tests/test-kernel-parity.cpp"
 	@# Detect library location (build/bin or build/lib)
 	cd $(LLAMA_CPP_DIR) && \
 	GGML_LIB_DIR=$$(if [ -f build/bin/libggml.so ]; then echo build/bin; else echo build/lib; fi) && \
 	$(CXX) -shared -fPIC -o libggml_kernel_test.so \
-		tests/test-kernel-parity.cpp \
+		"$(CURDIR)/patches/test-kernel-parity.cpp" \
 		-I ggml/include -I ggml/src \
 		-L $$GGML_LIB_DIR -lggml -lggml-cpu -lggml-base -lm -lpthread \
 		-Wl,-rpath,$(LLAMA_CPP_ABS)/$$GGML_LIB_DIR

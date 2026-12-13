@@ -162,7 +162,7 @@ int main(int argc, char ** argv) {
     }
     ggml_tensor * out = ggml_flash_attn_ext(
         ctx, q, k, v, mask, 1.0f / sqrtf((float) D), 0.0f, 0.0f);
-    ggml_flash_attn_ext_set_prec(out, GGML_PREC_F32);
+    GGML_ASSERT(ggml_prec_set_acc(out, GGML_PREC_F32));
     ggml_cgraph * graph = ggml_new_graph(ctx);
     ggml_build_forward_expand(graph, out);
     ggml_threadpool_params tp_params = ggml_threadpool_params_default(threads);
@@ -198,7 +198,8 @@ _LLAMA_HELPER_CACHE = {}
 
 
 def _llama_root():
-    value = os.environ.get("V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT", "").strip()
+    value = (os.getenv("V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT") or os.getenv("CK_LLAMA_CPP_ROOT")
+             or os.getenv("LLAMA_CPP_DIR", "")).strip()
     return Path(value).resolve() if value else (Path(__file__).resolve().parents[1] / "llama.cpp")
 
 

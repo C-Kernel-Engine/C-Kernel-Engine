@@ -336,11 +336,11 @@ def main() -> int:
     print_system_info()
 
     try:
-        lib = load_lib("libckernel_quant.so", "libckernel_engine.so")
+        lib = load_lib("libckernel_engine.so")
     except Exception as exc:
         print(f"Warning: Could not load quantization library: {exc}")
-        print("Run 'make libckernel_quant.so' first")
-        return 0
+        print("Run make build/libckernel_engine.so first")
+        return 1
 
     lib.quantize_row_q8_k.argtypes = [
         ctypes.POINTER(ctypes.c_float),

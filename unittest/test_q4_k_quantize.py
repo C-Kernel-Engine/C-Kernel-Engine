@@ -8,6 +8,7 @@ exact).
 """
 
 import ctypes
+import struct
 import sys
 from pathlib import Path
 
@@ -44,7 +45,7 @@ def main():
     except Exception as exc:
         print(f"Warning: Could not load quantization library: {exc}")
         print("Run 'make libckernel_quant.so' first")
-        sys.exit(0)
+        sys.exit(1)
 
     lib.dequant_q4_k_row.argtypes = [
         ctypes.c_void_p,
@@ -60,6 +61,19 @@ def main():
     qz = quantize_q4_k_row(z)
     dz = dequant_q4_k_row_c(lib, qz, 256)
     assert float(np.max(np.abs(dz))) == 0.0
+
+    # Each group spans 15 steps. Both FP16 factors are exactly one.
+    steps = [1, 2, 3, 4, 16, 32, 48, 63]
+    mins = [4, 3, 2, 1, 15, 14, 13, 63]
+    lanes = np.tile(np.arange(16, dtype=np.float32), 2)
+    groups = [step * (lanes if i % 2 == 0 else 15 - lanes) - offset
+              for i, (step, offset) in enumerate(zip(steps, mins))]
+    x = np.concatenate(groups)
+    expected = struct.pack("<ee", 1, 1)
+    expected += bytes([65, 130, 195, 196, 4, 3, 2, 193, 240, 224, 208, 255])
+    expected += bytes(i | ((15 - i) << 4) for i in range(16)) * 8
+    assert quantize_q4_k_row(x) == expected
+    np.testing.assert_array_equal(dequant_q4_k_row_c(lib, expected, 256), x)
 
     # 2) A structured ramp catches packing/order issues.
     for n in (256, 512, 1024):

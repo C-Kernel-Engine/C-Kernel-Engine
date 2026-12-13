@@ -93,7 +93,7 @@ while [[ $# -gt 0 ]]; do
             echo "  LLAMA_CPP_COMMIT  Pin to specific llama.cpp commit (default: repo llama.cpp gitlink)"
             echo ""
             echo "CI Usage:"
-            echo "  # Fresh clone, checkout, patch, build, and test:"
+            echo "  # Fresh clone, checkout, build, and test:"
             echo "  rm -rf llama.cpp && ./scripts/run_parity_smoketest.sh"
             echo ""
             echo "  # Use specific commit:"
@@ -157,7 +157,7 @@ fi
 LLAMA_CPP_COMMIT="${LLAMA_CPP_COMMIT:-$DEFAULT_LLAMA_CPP_COMMIT}"
 LLAMA_CPP_REPO="https://github.com/ggerganov/llama.cpp.git"
 
-if [ -d "$LLAMA_DIR/.git" ] || git -C "$LLAMA_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [ -e "$LLAMA_DIR/.git" ]; then
     ACTUAL_LLAMA_CPP_COMMIT="$(git -C "$LLAMA_DIR" rev-parse HEAD)"
     if [ "$ACTUAL_LLAMA_CPP_COMMIT" != "$LLAMA_CPP_COMMIT" ]; then
         log_error "llama.cpp revision $ACTUAL_LLAMA_CPP_COMMIT does not match required $LLAMA_CPP_COMMIT"
@@ -229,29 +229,23 @@ if [ "$SKIP_BUILD" = false ]; then
     fi
 
     NEED_CHECKOUT=false
-    NEED_PATCHES=false
 
-    if [ ! -d "$LLAMA_DIR" ]; then
+    if [ ! -e "$LLAMA_DIR/.git" ]; then
         log_warn "llama.cpp not found."
 
         # Try submodule first
-        if [ -f "$ROOT_DIR/.gitmodules" ] && grep -q "llama.cpp" "$ROOT_DIR/.gitmodules"; then
+        if [ "$LLAMA_DIR" = "$ROOT_DIR/llama.cpp" ] && [ -f "$ROOT_DIR/.gitmodules" ] && grep -q "llama.cpp" "$ROOT_DIR/.gitmodules"; then
             log_step "Initializing llama.cpp submodule..."
             cd "$ROOT_DIR"
             git submodule update --init llama.cpp
             NEED_CHECKOUT=true
-            NEED_PATCHES=true
         else
             # Clone directly (for CI environments without submodule setup)
             log_step "Cloning llama.cpp from $LLAMA_CPP_REPO..."
             cd "$ROOT_DIR"
-            git clone --depth 100 "$LLAMA_CPP_REPO" llama.cpp
+            git clone --depth 100 "$LLAMA_CPP_REPO" "$LLAMA_DIR"
             NEED_CHECKOUT=true
-            NEED_PATCHES=true
         fi
-    elif [ ! -f "$LLAMA_DIR/build/bin/llama-cli" ]; then
-        # Directory exists but not built - may need patches
-        NEED_PATCHES=true
     fi
 
     # Checkout pinned version for reproducibility
@@ -262,44 +256,11 @@ if [ "$SKIP_BUILD" = false ]; then
         # Fetch if needed (shallow clone may not have the commit)
         if ! git cat-file -e "$LLAMA_CPP_COMMIT" 2>/dev/null; then
             log_step "Fetching commit $LLAMA_CPP_COMMIT..."
-            git fetch --depth 100 origin "$LLAMA_CPP_COMMIT" 2>/dev/null || \
-            git fetch origin 2>/dev/null || \
-            log_warn "Could not fetch commit, using current HEAD"
+            git fetch --depth 100 origin "$LLAMA_CPP_COMMIT"
         fi
-
-        # Checkout the pinned commit
-        git checkout "$LLAMA_CPP_COMMIT" 2>/dev/null || \
-            log_warn "Could not checkout $LLAMA_CPP_COMMIT, using current HEAD"
+        git checkout --detach "$LLAMA_CPP_COMMIT"
 
         log_step "llama.cpp at: $(git rev-parse --short HEAD)"
-        cd "$ROOT_DIR"
-    fi
-
-    # Apply patches if needed
-    if [ "$NEED_PATCHES" = true ] && [ -d "$PATCHES_DIR" ] && [ -d "$LLAMA_DIR" ]; then
-        cd "$LLAMA_DIR"
-
-        # Apply tensor dump patch
-        if [ -f "$PATCHES_DIR/llama.patch" ]; then
-            log_step "Applying tensor dump patch..."
-            git apply "$PATCHES_DIR/llama.patch" 2>/dev/null || \
-                log_warn "Patch already applied or failed to apply"
-        fi
-
-        # Copy kernel parity test file
-        if [ -f "$PATCHES_DIR/test-kernel-parity.cpp" ]; then
-            log_step "Copying kernel parity test..."
-            mkdir -p tests
-            cp "$PATCHES_DIR/test-kernel-parity.cpp" tests/
-        fi
-
-        # Copy performance comparison tool
-        if [ -f "$PATCHES_DIR/ck-engine-parity-bench.patch" ]; then
-            log_step "Applying CK-Engine parity/perf bench patch..."
-            git apply "$PATCHES_DIR/ck-engine-parity-bench.patch" 2>/dev/null || \
-                log_warn "Patch already applied or failed to apply"
-        fi
-
         cd "$ROOT_DIR"
     fi
 
@@ -352,107 +313,22 @@ if [ "$SKIP_BUILD" = false ]; then
         log_step "llama.cpp already built"
     fi
 
-    # Build ck-perf-compare if patch was applied and it exists
-    if [ -f "$LLAMA_DIR/tests/ck-perf-compare.cpp" ] && [ ! -f "$LLAMA_DIR/build/bin/ck-perf-compare" ]; then
-        log_step "Building ck-perf-compare tool..."
-        cd "$LLAMA_DIR"
-        cmake --build build --target ck-perf-compare -j$(nproc) 2>/dev/null || \
-            log_warn "Could not build ck-perf-compare (may need manual cmake reconfig)"
-        cd "$ROOT_DIR"
-    fi
-
-    # Build kernel test library
-    if [ ! -f "$LLAMA_DIR/libggml_kernel_test.so" ]; then
-        log_step "Building ggml kernel test library..."
-        cd "$LLAMA_DIR"
-
-        if [ -f "tests/test-kernel-parity.cpp" ]; then
-            # Need LD_LIBRARY_PATH for linking
-            export LD_LIBRARY_PATH="$PWD/build/bin:$LD_LIBRARY_PATH"
-
-            # The helper includes scalar reference arithmetic; keep its compiler
-            # controlled independently of the upstream ggml build.
-            CXX_COMPILER="${PARITY_HELPER_CXX:-g++}"
-            CXX_FLAGS="${PARITY_HELPER_CXXFLAGS:-${GCC_ARCH:--march=native}}"
-
-            log_step "Using $CXX_COMPILER with flags: $CXX_FLAGS"
-            if $CXX_COMPILER -shared -fPIC $CXX_FLAGS -o libggml_kernel_test.so \
-                tests/test-kernel-parity.cpp \
-                -I ggml/include -I ggml/src \
-                -L build/bin -lggml -lggml-cpu -lggml-base -lm -lpthread \
-                -Wl,-rpath,'$ORIGIN/build/bin' 2>&1; then
-                log_step "Built ggml kernel test library"
-            else
-                log_warn "Could not build kernel test library"
-            fi
-        else
-            log_warn "test-kernel-parity.cpp not found in tests/"
-        fi
-        cd "$ROOT_DIR"
-    else
-        log_step "ggml kernel test library already exists"
-    fi
 else
     log_step "[1/5] Skipping llama.cpp build (--skip-build)"
 fi
 
-# Keep the patched kernel parity helper in sync even when --skip-build is used.
-if [ -d "$LLAMA_DIR" ] && [ -f "$PATCHES_DIR/test-kernel-parity.cpp" ]; then
-    mkdir -p "$LLAMA_DIR/tests"
-    parity_source_changed=false
-    if [ ! -f "$LLAMA_DIR/tests/test-kernel-parity.cpp" ]; then
-        parity_source_changed=true
-    elif command -v cmp >/dev/null 2>&1; then
-        cmp -s "$PATCHES_DIR/test-kernel-parity.cpp" "$LLAMA_DIR/tests/test-kernel-parity.cpp" || parity_source_changed=true
-    elif ! "$PYTHON_BIN" - "$PATCHES_DIR/test-kernel-parity.cpp" "$LLAMA_DIR/tests/test-kernel-parity.cpp" <<'PY'
-import filecmp
-import sys
-
-sys.exit(0 if filecmp.cmp(sys.argv[1], sys.argv[2], shallow=False) else 1)
-PY
-    then
-        parity_source_changed=true
-    fi
-    if [ "$parity_source_changed" = true ]; then
-        log_step "Syncing patched kernel parity source into llama.cpp/tests..."
-        cp "$PATCHES_DIR/test-kernel-parity.cpp" "$LLAMA_DIR/tests/test-kernel-parity.cpp"
-    fi
-
-    if [ -f "$LLAMA_DIR/build/bin/libggml.so" ] || [ -f "$LLAMA_DIR/build/lib/libggml.so" ]; then
-        if [ "$REQUIRE_KERNEL_PARITY" = true ] || [ ! -f "$LLAMA_DIR/libggml_kernel_test.so" ] || \
-           [ "$LLAMA_DIR/tests/test-kernel-parity.cpp" -nt "$LLAMA_DIR/libggml_kernel_test.so" ] || \
-           [ "$PATCHES_DIR/test-kernel-parity.cpp" -nt "$LLAMA_DIR/libggml_kernel_test.so" ]; then
-            log_step "Refreshing ggml kernel test library..."
-            cd "$LLAMA_DIR"
-
-            export LD_LIBRARY_PATH="$PWD/build/bin:$PWD/build/lib:$LD_LIBRARY_PATH"
-
-            CXX_COMPILER="${PARITY_HELPER_CXX:-g++}"
-            CXX_FLAGS="${PARITY_HELPER_CXXFLAGS:-${GCC_ARCH:--march=native}}"
-
-            GGML_LIB_DIR="build/bin"
-            if [ ! -f "$GGML_LIB_DIR/libggml.so" ]; then
-                GGML_LIB_DIR="build/lib"
-            fi
-
-            log_step "Using $CXX_COMPILER with flags: $CXX_FLAGS"
-            if $CXX_COMPILER -shared -fPIC $CXX_FLAGS -o libggml_kernel_test.so \
-                tests/test-kernel-parity.cpp \
-                -I ggml/include -I ggml/src \
-                -L "$GGML_LIB_DIR" -lggml -lggml-cpu -lggml-base -lm -lpthread \
-                -Wl,-rpath,'$ORIGIN/build/bin' 2>&1; then
-                log_step "ggml kernel test library refreshed"
-            else
-                log_warn "Could not refresh kernel test library"
-                if [ "$REQUIRE_KERNEL_PARITY" = true ]; then
-                    exit 1
-                fi
-            fi
-            cd "$ROOT_DIR"
-        fi
-    else
-        log_warn "llama.cpp core libs missing; cannot refresh kernel parity helper"
-    fi
+# Compile the checked-in helper directly. Never modify upstream source files.
+if [ -f "$LLAMA_DIR/build/bin/libggml.so" ] || [ -f "$LLAMA_DIR/build/lib/libggml.so" ]; then
+    GGML_LIB_DIR="$LLAMA_DIR/build/bin"
+    [ -f "$GGML_LIB_DIR/libggml.so" ] || GGML_LIB_DIR="$LLAMA_DIR/build/lib"
+    export LD_LIBRARY_PATH="$GGML_LIB_DIR:${LD_LIBRARY_PATH:-}"
+    log_step "Refreshing ggml kernel test library..."
+    CXX_FLAGS="${PARITY_HELPER_CXXFLAGS:-${GCC_ARCH:--march=native}}"
+    "${PARITY_HELPER_CXX:-g++}" -shared -fPIC $CXX_FLAGS \
+        -o "$LLAMA_DIR/libggml_kernel_test.so" "$PATCHES_DIR/test-kernel-parity.cpp" \
+        -I "$LLAMA_DIR/ggml/include" -I "$LLAMA_DIR/ggml/src" \
+        -L "$GGML_LIB_DIR" -lggml -lggml-cpu -lggml-base -lm -lpthread \
+        -Wl,-rpath,"$GGML_LIB_DIR"
 fi
 
 # Step 2: Build CK parity library
@@ -639,37 +515,6 @@ fi
 if [ "$PERF_MODE" = true ]; then
     log_step "[3d/5] Running performance benchmarks..."
 
-    # Try native C++ perf comparison first (most accurate)
-    PERF_COMPARE="$LLAMA_DIR/build/bin/ck-perf-compare"
-    MODEL_DIR="$HOME/.cache/ck-engine-v6.5/models/Qwen--Qwen2-0.5B-Instruct-GGUF"
-
-    if [ -f "$PERF_COMPARE" ] && [ -d "$MODEL_DIR" ]; then
-        GGUF_FILE=$(find "$MODEL_DIR" -name "*.gguf" -type f | head -1)
-        CK_LIB="$MODEL_DIR/ck-kernel-inference.so"
-        CK_WEIGHTS="$MODEL_DIR/weights.bump"
-
-        if [ -f "$GGUF_FILE" ] && [ -f "$CK_LIB" ] && [ -f "$CK_WEIGHTS" ]; then
-            log_step "Running native C++ performance comparison..."
-            set +e
-            N_TOKENS=50
-            [ "$PERF_LARGE" = true ] && N_TOKENS=200
-            "$PERF_COMPARE" -m "$GGUF_FILE" -l "$CK_LIB" -w "$CK_WEIGHTS" -n $N_TOKENS -r 3
-            RET=$?
-            set -e
-
-            if [ $RET -eq 0 ]; then
-                log_success "Native performance comparison completed"
-                incr_passed
-            else
-                log_error "Native performance comparison failed"
-                incr_failed
-            fi
-        else
-            log_warn "Model files not found for native perf compare, falling back to Python"
-        fi
-    fi
-
-    # Fall back to Python benchmark if native not available
     if [ -f "$KERNEL_TEST" ]; then
         set +e
         if [ "$PERF_LARGE" = true ]; then
@@ -689,8 +534,8 @@ if [ "$PERF_MODE" = true ]; then
             incr_failed
         fi
     else
-        log_warn "Kernel test script not found, skipping performance benchmarks"
-        incr_skipped
+        log_error "Missing performance benchmark script"
+        incr_failed
     fi
 fi
 
@@ -827,9 +672,7 @@ if [ "$KERNELS_ONLY" = false ] && [ "$QUICK_MODE" = false ]; then
             fi
         else
             log_warn "Tensor dump directories not found, skipping full model parity"
-            log_warn "  To generate dumps:"
-            log_warn "    1. Run llama.cpp with tensor dump patch: llama.cpp/build/bin/llama-cli -m model.gguf -p 'Hello' -n 1"
-            log_warn "    2. Run CK with --parity flag: python scripts/ck_run_v5.py run model_dir --parity"
+            log_warn "Use scripts/test_llamacpp_xray_callback_v8.py for current callback diagnostics."
             incr_skipped
         fi
     else

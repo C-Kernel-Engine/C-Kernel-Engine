@@ -1069,6 +1069,22 @@ permalink: /testing/
     considered production-ready.
   </div>
 
+  <h2>Diagnosing Q4_K prefill regressions</h2>
+  <p>Run <code>make test-q4k-prefill-sweep</code> on an idle CPU with a built
+    llama.cpp checkout. Each prompt length from 16 through 1,028 tokens must
+    match the repacked GGML matrix product exactly. A time ratio above one
+    means CKE took longer. Inspect each length in <code>build/q4k-prefill.json</code>.</p>
+  <pre><code>cp build/q4k-prefill.json build/reference.json
+# Rebuild CKE after the change, then compare on the same CPU and GGML build.
+CK_Q4K_BASELINE=build/reference.json CK_Q4K_MAX_REGRESSION_PCT=10 make test-q4k-prefill-sweep</code></pre>
+  <p>Choose the regression budget from repeated measurements on your host.
+    The comparison uses median CKE time across three process runs. For upstream
+    operation shapes and fusion spans run <code>patches/build-ggml-trace.sh</code>
+    and use its separate checkout with <code>CK_GGML_TRACE=1</code>.
+    Repeat timings on an uninstrumented build. The helper timings in
+    <code>make llamacpp-parity-perf</code> use row dots, so use the production
+    sweep for dispatch decisions and a full model replay for throughput.</p>
+
   <h2>No-root Quantized Performance Workflow</h2>
   <p>
     On shared Xeon systems where <code>perf</code>, VTune, or Advisor are unavailable,
