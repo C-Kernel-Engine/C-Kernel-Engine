@@ -30,14 +30,22 @@ static bool activation_boundaries() {
     x[QK8_1 + 2] = -16.123794555664062f;
     block_q8_1 got[3] = {};
     quantize_row_q8_1(x, got, 3 * QK8_1);
-    const int8_t expected[3 * QK8_1] = {
-        127, 0, 0, 2, -2, 2, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        127, 34, -90};
-    for (int i = 0; i < 3 * QK8_1; ++i) {
-        if (got[i / QK8_1].qs[i % QK8_1] != expected[i]) {
-            std::fprintf(stderr, "Q8_1 %s lane %d got %d expected %d\n",
-                ck_quantize_row_q8_1_provider_name(), i, got[i / QK8_1].qs[i % QK8_1], expected[i]);
+    const int8_t expected[3][QK8_1] = {
+        {127, 0, 0, 2, -2, 2, -2}, {127, 34, -90}, {}};
+    const float scales[] = {1.f, x[QK8_1] / 127.f, 0.f};
+    for (int b = 0; b < 3; ++b) {
+        int sum = 0;
+        for (int lane = 0; lane < QK8_1; ++lane) {
+            sum += expected[b][lane];
+            if (got[b].qs[lane] != expected[b][lane]) {
+                std::fprintf(stderr, "Q8_1 %s block %d lane %d got %d expected %d\n",
+                    ck_quantize_row_q8_1_provider_name(), b, lane, got[b].qs[lane], expected[b][lane]);
+                return false;
+            }
+        }
+        if (got[b].d != ggml_fp32_to_fp16(scales[b]) ||
+            got[b].s != ggml_fp32_to_fp16(scales[b] * sum)) {
+            std::fprintf(stderr, "Q8_1 scale or scaled sum mismatch at block %d\n", b);
             return false;
         }
     }
