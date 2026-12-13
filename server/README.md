@@ -42,6 +42,12 @@ The current session ABI deliberately fails closed when a generated model lacks
 the required tokenizer or chat capability. It does not infer a tokenizer or
 chat template from the model name.
 
+For local runs without a serving bundle, display decoding may hide special
+tokens. The renderer can recover a hidden spelling from the added tokens in
+`tokenizer.json` only when the loaded native vocabulary maps it back to the
+manifest ID. Ambiguous or unverified spellings stay unresolved. The same
+lookup prevents a duplicate leading BOS when the encoder adds it automatically.
+
 ## Experimental two-request HTTP decode
 
 The opt-in flags, delivery limits, failure behavior and certification boundary
