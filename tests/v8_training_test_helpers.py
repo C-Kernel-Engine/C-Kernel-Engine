@@ -15,7 +15,7 @@ import codegen_train_runtime_v7 as codegen
 import generate_train_layout_v7 as planner
 
 
-def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None):
+def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False):
     try:
         import numpy as np
         import torch
@@ -42,11 +42,30 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
     with tempfile.TemporaryDirectory(prefix='cke-selective-training-') as tmp:
         path = Path(tmp)
         (path / 'train.c').write_text(source)
-        subprocess.run([os.environ.get('CC', 'cc'), '-DCK_NUM_TOKENS=' + str(count), '-O2', '-shared', '-fPIC', '-I' + str(ROOT / 'include'),
-                        *(['-DCK_RUNTIME_CANARY_CHECKS=1','-DCK_RUNTIME_BOUNDS_ASSERT=1','-Werror=incompatible-pointer-types'] if checked_runtime else []),
-                        str(path / 'train.c'), *[str(ROOT / source) for source in extra_sources], str(engine), '-Wl,-rpath,' + str(engine.parent),
-                        '-lm', '-o', str(path / 'train.so')], check=True)
-        lib = ctypes.CDLL(str(path / 'train.so'))
+        library = path / 'train.so'
+        checked_flags = (['-DCK_RUNTIME_CANARY_CHECKS=1', '-DCK_RUNTIME_BOUNDS_ASSERT=1',
+                          '-Werror=incompatible-pointer-types'] if checked_runtime else [])
+        build_digest = None
+        if verify_build:
+            builder = workflow._load_module('cke_test_train_builder', ROOT / 'version/v7/scripts/ck_run_v7.py')
+            sources = set(builder._resolve_training_provider_sources(summary, registry, engine))
+            sources.update(ROOT / name for name in extra_sources)
+            build = builder._compile_train_runtime_with_identity(
+                path / 'train.c', library, lib_ck=engine, cflags=checked_flags,
+                defines={'CK_NUM_TOKENS': count}, extra_sources=sorted(sources),
+                relocatable=True, optimization='-O2', compiler='cc')
+            build_digest = build['build_identity_sha256']
+            self.assertEqual(workflow._sha256(library), build['output_library_sha256'])
+        else:
+            subprocess.run([os.environ.get('CC', 'cc'), '-DCK_NUM_TOKENS=' + str(count), '-O2',
+                            '-shared', '-fPIC', '-I' + str(ROOT / 'include'), *checked_flags,
+                            str(path / 'train.c'), *[str(ROOT / name) for name in extra_sources],
+                            str(engine), '-Wl,-rpath,' + str(engine.parent),
+                            '-lm', '-o', str(library)], check=True)
+        lib = ctypes.CDLL(str(library))
+        if build_digest is not None:
+            self.assertTrue(workflow.CERT._build_identity_check(lib, build_digest)['passed'])
+            self.assertTrue(workflow.CERT._contract_check(lib, summary['runtime_contract_sha256'])['passed'])
         fp = ctypes.POINTER(ctypes.c_float)
         ip = ctypes.POINTER(ctypes.c_int32)
         ptr = lambda a: a.ctypes.data_as(fp)
@@ -247,3 +266,4 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                                   native_training='PASS', full_clef_training='NOT_TESTED'), sort_keys=True))
         finally:
             lib.ck_train_free()
+    return summary, build_digest
