@@ -49,11 +49,11 @@
   },
   "tests": {
     "unit": ["unittest/fusion/test_gemv_fused_quant_bias.py"],
-    "bench": ["scripts/bench_gemm_q8_0_q8_0.py"],
+    "bench": ["unittest/test_provider_matrix.py"],
     "parity": [
       {
         "kind": "numpy",
-        "command": "python unittest/test_gemm_q8_0_q8_0.py --compare-numpy",
+        "command": "python unittest/test_provider_matrix.py --provider gemv_q8_0_q8_0",
         "tolerance": "1e-4",
         "notes": "Compare dequantized output against numpy fp32 matmul"
       }

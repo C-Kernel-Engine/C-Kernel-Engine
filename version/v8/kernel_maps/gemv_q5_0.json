@@ -49,11 +49,11 @@
   },
   "tests": {
     "unit": ["unittest/test_quant_kernels.py"],
-    "bench": ["scripts/bench_gemv_q5_0.py"],
+    "bench": ["unittest/test_provider_matrix.py"],
     "parity": [
       {
         "kind": "numpy",
-        "command": "python unittest/test_gemv_q5_0.py --compare-numpy",
+        "command": "python unittest/test_provider_matrix.py --provider gemv_q5_0",
         "tolerance": "1e-3",
         "notes": "Compare dequantized output against numpy fp32 matmul"
       }

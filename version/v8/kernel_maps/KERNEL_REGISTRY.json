@@ -7729,14 +7729,14 @@
           "unittest/test_attention.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -8311,14 +8311,14 @@
           "unittest/test_attention.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_gemma4 --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -8791,14 +8791,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_sliding --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -9056,14 +9056,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_causal_head_major_gqa_flash_strided_sliding_gemma4 --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp ggml_flash_attn_ext with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -15324,14 +15324,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_decode_head_major_gqa_flash_sliding --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -15480,14 +15480,14 @@
           "unittest/test_attention_sliding.py"
         ],
         "bench": [
-          "scripts/bench_attention.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "python test_mega_fusion_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider attention_forward_decode_head_major_gqa_flash_sliding_gemma4 --ggml",
             "tolerance": "1e-4",
-            "notes": "Compare against llama.cpp with sliding window"
+            "notes": "Compare with the GGML CPU graph and NumPy"
           }
         ]
       },
@@ -47289,15 +47289,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention_project.py"
+          "unittest/test_provider_matrix.py"
         ],
         "bench": [
-          "scripts/bench_attention_project.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_attention_project.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider ck_attention_project_head_major_quant",
             "tolerance": "1e-4",
             "notes": "Compare against reference projection"
           }
@@ -47499,7 +47499,7 @@
           "unittest/test_fused_rmsnorm_qkv.py"
         ],
         "bench": [
-          "scripts/bench_fused_qkv.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -47677,12 +47677,12 @@
           "tests/test_v8_prefill_independent_row_parallel.py"
         ],
         "bench": [
-          "scripts/bench_residual_add.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_residual_add.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider ck_residual_add_token_major",
             "tolerance": "1e-6",
             "notes": "Compare against numpy add"
           }
@@ -55195,7 +55195,7 @@
           "unittest/bf16/test_embedding_bf16_fp32.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with BF16 weights and FP32 output for v8 inference streams.",
@@ -55374,7 +55374,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with FP32 weights. Output is FP32 for downstream computation.",
@@ -55553,7 +55553,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with Q4_K quantized weights. Output is FP32 for downstream computation.",
@@ -55732,7 +55732,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -55919,7 +55919,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with Q6_K quantized weights. Output is FP32 for downstream computation.",
@@ -56098,7 +56098,7 @@
           "unittest/test_embedding.py"
         ],
         "bench": [
-          "scripts/bench_embedding.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -59638,7 +59638,7 @@
           "unittest/test_fused_rmsnorm_qkv.py"
         ],
         "bench": [
-          "scripts/bench_fused_qkv.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -66348,7 +66348,7 @@
           "unittest/test_gemm.py"
         ],
         "bench": [
-          "scripts/bench_gemm.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -69336,19 +69336,19 @@
           "unittest/test_q4k_q8k_llama_packed.cpp"
         ],
         "bench": [
-          "scripts/bench_gemm_q4_k.py",
+          "unittest/test_provider_matrix.py",
           "benchmarks/bench_q4k_exact_prefill.c"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q4_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q4_k_q8_k",
             "tolerance": "1e-3",
             "notes": "Compare against numpy matmul (higher tolerance due to quantization)"
           },
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm-q4k",
+            "command": "make test-q4k-q8k-llama-packed",
             "tolerance": "1e-3",
             "notes": "Compare against llama.cpp ggml_gemm_q4k"
           }
@@ -69806,7 +69806,7 @@
           "unittest/test_q5_0_q8_0_prefill_tiles.py"
         ],
         "bench": [
-          "scripts/bench_gemm.py",
+          "unittest/test_provider_matrix.py",
           "tests/test_head_major_q5_llama_bench.cpp"
         ],
         "parity": [
@@ -69818,7 +69818,7 @@
           },
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm",
+            "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q5_0_q8_0 --ggml",
             "tolerance": "1e-4",
             "notes": "Compare against llama.cpp ggml_gemm"
           }
@@ -70976,18 +70976,18 @@
           "unittest/test_q6k_q8k_parity.py"
         ],
         "bench": [
-          "scripts/bench_gemm_q6_k.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q6_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemm_nt_q6_k_q8_k",
             "tolerance": "1e-4",
             "notes": "Compare against numpy matmul (moderate tolerance)"
           },
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm-q6k",
+            "command": "make test-q6k-q8k-llama-production",
             "tolerance": "1e-4",
             "notes": "Compare against llama.cpp ggml_gemm_q6k"
           }
@@ -73760,12 +73760,12 @@
           "unittest/test_q4k_q8k_llama_packed.cpp"
         ],
         "bench": [
-          "scripts/bench_gemv_q4_k_q8_k.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q4_k_q8_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q4_k_q8_k",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -73930,12 +73930,12 @@
           "unittest/test_quant_kernels.py"
         ],
         "bench": [
-          "scripts/bench_gemv_q5_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q5_0.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q5_0",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74073,12 +74073,12 @@
           "unittest/fusion/test_gemv_fused_quant_bias.py"
         ],
         "bench": [
-          "scripts/bench_gemm_q5_0_q8_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q5_0_q8_0.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q5_0_q8_0",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74271,12 +74271,12 @@
           "tests/test_v8_two_row_batch_decode.py"
         ],
         "bench": [
-          "scripts/bench_gemv_q5_1.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q5_1.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q5_1",
             "tolerance": "1e-3",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74699,12 +74699,12 @@
           "unittest/test_q6k_q8k_parity.py"
         ],
         "bench": [
-          "scripts/bench_gemv_q6_k_q8_k.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemv_q6_k_q8_k.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q6_k_q8_k",
             "tolerance": "1e-4",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -74931,12 +74931,12 @@
           "unittest/fusion/test_gemv_fused_quant_bias.py"
         ],
         "bench": [
-          "scripts/bench_gemm_q8_0_q8_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_gemm_q8_0_q8_0.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider gemv_q8_0_q8_0",
             "tolerance": "1e-4",
             "notes": "Compare dequantized output against numpy fp32 matmul"
           }
@@ -76720,7 +76720,7 @@
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_optimizer_kernels.py -k accumulate",
+            "command": "python unittest/test_provider_matrix.py --provider gradient_accumulate_f32",
             "tolerance": "1e-6",
             "notes": "Vector accumulation correctness."
           }
@@ -76813,7 +76813,7 @@
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_optimizer_kernels.py -k clip",
+            "command": "python unittest/test_provider_matrix.py --provider gradient_clip_norm_f32",
             "tolerance": "1e-5",
             "notes": "Clip norm behavior and returned norm."
           }
@@ -76906,7 +76906,7 @@
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_optimizer_kernels.py -k scale",
+            "command": "python unittest/test_provider_matrix.py --provider gradient_scale_f32",
             "tolerance": "1e-6",
             "notes": "Vector scaling correctness."
           }
@@ -98370,7 +98370,7 @@
           "unittest/fusion/test_mega_fused_attention.py"
         ],
         "bench": [
-          "scripts/bench_mega_fused_attention_decode.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": []
       },
@@ -98677,10 +98677,10 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mega_fused_attention_decode_q5_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "bench": [
-          "scripts/bench_mega_fused_attention_decode_q5_0.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -99173,14 +99173,14 @@
           "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py"
         ],
         "bench": [
-          "scripts/bench_mega_fused_outproj_mlp.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_mega_fused_outproj_mlp.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider mega_fused_outproj_mlp_prefill",
             "tolerance": "1e-3",
-            "notes": "Compare fused MLP output against unfused reference"
+            "notes": "Compare fused Q8_0 and Q4_K stages with NumPy"
           }
         ]
       },
@@ -107945,7 +107945,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mrope_qwen3vl.py"
+          "unittest/test_provider_matrix.py"
         ],
         "production_shapes": [
           "H=32,Hkv=8,T=1026,D=128"
@@ -119336,14 +119336,14 @@
           "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llama_cpp",
-            "command": "python unittest/test_quantize_batch_llama_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_batch_q8_0 --ggml",
             "tolerance": "1e-5",
-            "notes": "Compare batch quantized output against row-by-row quantization"
+            "notes": "Check packed bytes against GGML and independent lane fixtures"
           }
         ]
       },
@@ -119434,14 +119434,14 @@
           "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "llama_cpp",
-            "command": "python unittest/test_quantize_batch_llama_parity.py",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_batch_q8_k --ggml",
             "tolerance": "1e-5",
-            "notes": "Compare batch quantized output against row-by-row quantization"
+            "notes": "Check packed bytes against GGML and independent lane fixtures"
           }
         ]
       },
@@ -119539,12 +119539,12 @@
           "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_quantize.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_row_q8_0",
             "tolerance": "1e-5",
             "notes": "Compare quantized output against reference"
           }
@@ -119654,12 +119654,12 @@
           "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
-          "scripts/bench_quantize.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
             "kind": "numpy",
-            "command": "python unittest/test_quantize.py --compare-numpy",
+            "command": "python unittest/test_provider_matrix.py --provider quantize_row_q8_k",
             "tolerance": "1e-5",
             "notes": "Compare quantized output against reference"
           }
@@ -119750,7 +119750,7 @@
         "parity": [
           {
             "kind": "llamacpp",
-            "command": "make llamacpp-parity-gemm-q4k",
+            "command": "make test-q4k-q8k-llama-packed",
             "tolerance": "bit_exact",
             "notes": "Compares grouped Q8_K bytes and loaded repacked Q4_K production output against llama.cpp."
           }
@@ -125879,7 +125879,7 @@
           "unittest/test_rmsnorm.py"
         ],
         "bench": [
-          "scripts/bench_rmsnorm.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -129383,7 +129383,7 @@
           "unittest/test_rope.py"
         ],
         "bench": [
-          "scripts/bench_rope.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -129585,7 +129585,7 @@
           "unittest/test_rope.py"
         ],
         "bench": [
-          "scripts/bench_rope.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -130547,7 +130547,7 @@
           "unittest/test_rope.py"
         ],
         "bench": [
-          "scripts/bench_rope.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {
@@ -160448,7 +160448,7 @@
           "unittest/test_swiglu.py"
         ],
         "bench": [
-          "scripts/bench_swiglu.py"
+          "unittest/test_provider_matrix.py"
         ],
         "parity": [
           {

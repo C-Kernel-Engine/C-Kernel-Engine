@@ -2806,6 +2806,12 @@ TEST_SUITES = {
 
 # Make targets to run (non-Python tests)
 MAKE_TARGETS = {
+    "provider_matrix": {
+        "name": "Native provider arithmetic, packing and gradient matrix",
+        "category": "kernels",
+        "target": "test-provider-matrix",
+        "timeout_sec": 600,
+    },
     "rwkv_world_tokenizer": {
         "name": "RWKV World Native Trie and Capacity",
         "category": "inference",
