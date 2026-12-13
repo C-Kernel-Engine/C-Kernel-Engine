@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "version" / "v8" / "scripts"
 
 
+performance = load_module("xray_performance_attribution_v8", SCRIPTS / "xray_performance_attribution_v8.py")
 xray = load_module("xray_numerical_parity_v8", SCRIPTS / "xray_numerical_parity_v8.py")
 builder = load_module("build_xray_checkpoint_manifest_v8", SCRIPTS / "build_xray_checkpoint_manifest_v8.py")
 
@@ -382,6 +383,48 @@ class XRayNumericalParityTests(unittest.TestCase):
         )
         self.assertEqual(result["first_divergence"]["classification"], "RANKING_DIVERGENCE")
 
+    def test_first_failure_joins_only_matching_call(self):
+        a, b = self.root / "a", self.root / "b"
+        values = np.arange(6, dtype=np.float32)
+        values.tofile(a)
+        (values + 1).tofile(b)
+        name = "vision.layer.0.output"
+        entry = dict(self.entry(name, a), call_idx=7, call_section="body", call_op="mlp")
+        result = xray.compare_manifests(
+            self.manifest("ck", [entry]), self.manifest("pytorch", [self.entry(name, b)]),
+            self.profile, checkpoint_order=[name])
+        self.assertEqual(result["first_failing_call"]["call_idx"], 7)
+        row = dict(mode="prefill", section="body", call_idx=7, op="mlp", layer=0,
+                   kernel="kernel_test", time_us=25.0)
+        report = performance.build_report([row], mode="prefill", ck_wall_ms=None, llama_wall_ms=None)
+        self.assertEqual(performance.failing_call_time(report, result)["time_ms"], 0.025)
+        for change in (dict(call_idx=8), dict(phase="decode"), dict(layer=1),
+                       dict(call_section="header"), dict(call_op="other"), dict(function="other")):
+            wrong = dict(result["first_failing_call"], **change)
+            with self.assertRaises(ValueError):
+                performance.failing_call_time(report, {"first_failing_call": wrong})
+        with self.assertRaises(xray.XRayError):
+            xray.compare_manifests(self.manifest("ck", [entry]),
+                                   self.manifest("pytorch", [self.entry(name, b)]),
+                                   self.profile, checkpoint_order=[name, name])
+
+    def test_strict_call_coverage_rejects_incomplete_or_invalid_timers(self):
+        row = dict(mode="prefill", section="body", call_idx=7, op="mlp", layer=0,
+                   kernel="kernel_test", time_us=25.0)
+        ir = dict(mode="prefill", operations=[dict(idx=7, section="body", op="mlp", layer=0)])
+        performance.check_call_coverage([row], ir, "prefill")
+        for rows in ([], [row, row], [dict(row, section="footer")], [dict(row, call_idx=None)]):
+            with self.assertRaises(ValueError):
+                performance.check_call_coverage(rows, ir, "prefill")
+        for value in (None, -1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                performance.build_report([dict(row, time_us=value)], mode="prefill",
+                                         ck_wall_ms=None, llama_wall_ms=None)
+        path = self.root / "profile.json"
+        path.write_text(json.dumps(dict(entries=[row], dropped_entries=1)))
+        with self.assertRaises(ValueError):
+            performance._rows(path, "prefill")
+
     def test_builder_uses_call_ir_as_checkpoint_authority(self):
         tensor = self.root / "tensor.f32"; np.arange(6, dtype=np.float32).tofile(tensor)
         checkpoint = {
@@ -390,13 +433,14 @@ class XRayNumericalParityTests(unittest.TestCase):
             "phase": "prefill", "layer": 0, "kernel_id": "residual", "function": "residual_forward",
             "resolved_contract_id": "contract.residual",
         }
-        call_ir = {"operations": [{"semantic_checkpoints": [checkpoint]}]}
+        call_ir = {"operations": [{"idx": 7, "section": "body", "op": "add", "semantic_checkpoints": [checkpoint]}]}
         report = {"torch": {"tensors": {"layer_out@0": {"path": str(tensor), "shape": [2, 3]}}},
                   "comparisons": {"layer_out@0": {"ck_path": str(tensor), "shape": [6]}}}
         manifest = builder.build_manifest(
             backend="pytorch", call_ir=call_ir, tensor_report=report, model="fixture", source="unit",
             phase="prefill", storage_dtype_override="bf16",
         )
+        self.assertEqual(manifest["checkpoints"][0]["call_idx"], 7)
         self.assertEqual(manifest["checkpoints"][0]["producer"], "mlp_residual")
         self.assertEqual(manifest["checkpoints"][0]["kernel_id"], "residual")
         self.assertEqual(manifest["checkpoints"][0]["storage_dtype"], "bf16")
