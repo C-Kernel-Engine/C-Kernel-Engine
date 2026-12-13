@@ -2236,9 +2236,15 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
     else:
         lines.append("        if (chunk == 1 && consumed > 0) {")
         lines.append("            ck_decode(model, tokens[consumed]);")
+    lines.append("#ifdef CK_HAS_PREFILL")
+    lines.append('            ck_trace_pos("chunk_decode", -1, chunk, start_pos + consumed, model->pos);')
+    lines.append("#endif")
     lines.append("        } else {")
     publish_readout = ", consumed + chunk == num_tokens" if readout_start is not None else ""
     lines.append(f"            ck_prefill_range(model, tokens + consumed, chunk, start_pos + consumed{publish_readout});")
+    lines.append("#ifdef CK_HAS_PREFILL")
+    lines.append('            ck_trace_pos("chunk_prefill", -1, chunk, start_pos + consumed, model->pos);')
+    lines.append("#endif")
     lines.append("        }")
     lines.append("        if (ck_model_cancel_requested()) return;")
     lines.append("        consumed += chunk;")

@@ -848,14 +848,16 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         "",
         "## Performance",
         "",
-        "| Model | Context | Status | CKE prefill | llama.cpp prefill | Relative | CKE decode | Active cores avg/p10 | Longest low interval | Peak RAM | First-logit repeatable | Numerical parity |",
-        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|",
+        "| Model | Context | Status | CKE prefill | llama.cpp prefill | Relative | CKE decode | Active cores avg/p10 | Longest low interval | Peak RAM | First-logit repeatable | Prompt tokens (batched / decode) | Output IDs repeatable | Oracle top-1 | Bit-exact rows |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|",
     ]
     for row in report.get("performance", []):
         cke = row.get("cke") or {}
         llama = row.get("llama_cpp") or {}
         cke_timing = cke.get("timing") or {}
         llama_timing = llama.get("timing") or {}
+        prompt_path = cke.get("prompt_path") or {}
+        oracle = row.get("numerical_parity") or {}
         ratio = row.get("relative_prefill")
         peak = cke.get("peak_rss_kib")
         active_cores = cke.get("average_active_cores")
@@ -871,7 +873,9 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
             f"{f'{longest_low:.2f} s' if isinstance(longest_low, float) else '-'} | "
             f"{f'{peak / 1048576:.2f} GiB' if isinstance(peak, int) else '-'} | "
             f"{cke.get('first_logits_repeatable', '-')} | "
-            f"{(row.get('numerical_parity') or {}).get('status', '-')} |"
+            f"{prompt_path.get('prefill', '-')} / {prompt_path.get('decode', '-')} | "
+            f"{cke.get('generated_tokens_repeatable', '-')} | "
+            f"{oracle.get('status', '-')} | {oracle.get('bit_exact_rows', '-')}/{oracle.get('compared_rows', '-')} |"
         )
     lines += [
         "", "## Engineering Quality", "",
@@ -1135,6 +1139,43 @@ def classify_build_failure(build: dict[str, Any]) -> tuple[str, str]:
     return "FAIL", detail[-2000:]
 
 
+def prefill_path(stderr: str, context_tokens: int) -> dict[str, int]:
+    """Count executed chunks, rejecting gaps, duplicated spans and stale generated C."""
+    spans = re.findall(
+        r"\[CK_TRACE_POS\] chunk_(prefill|decode) token=-1 count=(\d+) before_pos=(\d+) after_pos=(\d+)",
+        stderr,
+    )
+    totals = {"prefill": 0, "decode": 0}
+    cursor = 0
+    for kind, count, start, end in spans:
+        if int(count) <= 0 or int(start) != cursor or int(end) != cursor + int(count):
+            raise ValueError(f"invalid {kind} chunk at position {cursor}: {start}..{end}, count={count}")
+        totals[kind] += int(count)
+        cursor = int(end)
+    if cursor != context_tokens:
+        raise ValueError(f"traced {cursor}/{context_tokens} prompt tokens, rebuild the generated runtime")
+    return totals
+
+
+def verify_generation(trace: dict, timing: dict, prompt: int, decode: int) -> None:
+    # Prefill produces the first token, then each decode step produces one more.
+    if trace.get("schema") != "cke.native_token_trace" or trace.get("schema_version") != 1:
+        raise ValueError("missing native token trace schema")
+    if trace.get("prompt_tokens") != prompt or timing.get("prompt_tokens") != prompt:
+        raise ValueError(f"expected {prompt} prompt tokens in trace and timing")
+    if trace.get("stop_reason") != "token_limit":
+        raise ValueError(f"unexpected stop: {trace.get('stop_reason')}")
+    if trace.get("generated_tokens") != decode + 1 or timing.get("decode_tokens") != decode:
+        raise ValueError(f"expected {decode + 1} generated tokens and {decode} decode steps")
+    ids = trace.get("token_ids")
+    vocab = trace.get("first_logits_count")
+    if (type(vocab) is not int or vocab <= 0 or not isinstance(ids, list) or len(ids) != decode + 1
+            or any(type(t) is not int or not 0 <= t < vocab for t in ids)):
+        raise ValueError("invalid generated token count or vocabulary ID")
+    if not re.fullmatch(r"[0-9a-f]{16}", str(trace.get("first_logits_fnv1a64", ""))):
+        raise ValueError("missing or malformed first-logit hash")
+
+
 def run_cke_perf(
     runtime_dir: Path,
     context_tokens: int,
@@ -1151,6 +1192,7 @@ def run_cke_perf(
     samples = []
     for repetition in range(args.repetitions):
         trace_path = evidence_dir / f"cke-{repetition + 1}.trace.json"
+        trace_path.unlink(missing_ok=True)
         command = [
             str(args.ck_cli),
             "--lib", str(runtime_dir / "libmodel.so"),
@@ -1168,7 +1210,7 @@ def run_cke_perf(
             "--token-trace-json", str(trace_path),
         ]
         result = run_command(
-            command, timeout=args.run_timeout, env=env, output_dir=evidence_dir,
+            command, timeout=args.run_timeout, env={**env, "CK_TRACE_POS": "1"}, output_dir=evidence_dir,
             name=f"cke-{repetition + 1}", timed=True,
         )
         sample: dict[str, Any] = {
@@ -1182,8 +1224,16 @@ def run_cke_perf(
             "stderr_path": result["stderr_path"],
         }
         if result["returncode"] == 0:
-            sample["timing"] = parse_timing(result["stdout"] + result["stderr"])
-            sample["trace"] = json.loads(trace_path.read_text(encoding="utf-8"))
+            try:
+                timing = parse_timing(result["stdout"] + result["stderr"])
+                trace = json.loads(trace_path.read_text(encoding="utf-8"))
+                if not isinstance(trace, dict):
+                    raise ValueError("invalid trace document")
+                verify_generation(trace, timing, context_tokens, args.decode_tokens)
+                sample["prompt_path"] = prefill_path(result["stderr"], context_tokens)
+                sample.update(timing=timing, trace=trace)
+            except (ValueError, OSError) as exc:
+                sample["error"] = str(exc)
         else:
             sample["error"] = result["error"] or result["stderr"][-2000:]
         samples.append(sample)
@@ -1194,11 +1244,16 @@ def run_cke_perf(
         and int(sample["utilization"].get("sample_count", 0)) > 0
     ]
     hashes = [sample["trace"].get("first_logits_fnv1a64") for sample in successful]
-    consumed = all(
-        int(sample["trace"].get("prompt_tokens", -1)) == context_tokens
-        and int(sample["timing"].get("prompt_tokens", -1)) == context_tokens
-        for sample in successful
-    ) and len(successful) == args.repetitions
+    consumed = len(successful) == args.repetitions and args.repetitions >= 2
+    repeated = consumed and len(set(hashes)) == 1
+    path = successful[0]["prompt_path"] if successful else None
+    path_stable = consumed and all(sample["prompt_path"] == path for sample in successful)
+    first_difference = None
+    if consumed:
+        baseline = successful[0]["trace"]["token_ids"]
+        first_difference = next((i for i, token in enumerate(baseline)
+                                 if any(s["trace"]["token_ids"][i] != token for s in successful[1:])), None)
+    decode_stable = consumed and first_difference is None
     minimum_active_cores = max(1.0, float(args.threads) * args.min_active_core_fraction)
     utilization_verified = bool(successful) and all(
         isinstance(sample.get("resource_usage"), dict)
@@ -1207,14 +1262,17 @@ def run_cke_perf(
     )
     return {
         "status": (
-            "PASS" if consumed and len(set(hashes)) == 1 and hashes[0]
-            and utilization_verified else "FAIL"
+            "PASS" if repeated and path_stable and decode_stable and utilization_verified else "FAIL"
         ),
         "samples": samples,
         "timing": median_timing(successful),
         "peak_rss_kib": max((sample.get("peak_rss_kib") or 0 for sample in samples), default=0),
         "first_logits_hashes": hashes,
-        "first_logits_repeatable": bool(hashes and len(hashes) == args.repetitions and len(set(hashes)) == 1),
+        "first_logits_repeatable": repeated,
+        "generated_tokens_repeatable": decode_stable,
+        "first_different_generated_index": first_difference,
+        "prompt_path": path,
+        "prompt_path_repeatable": path_stable,
         "consumed_token_count_verified": consumed,
         "utilization_verified": utilization_verified,
         "minimum_active_cores": minimum_active_cores,
@@ -1247,10 +1305,12 @@ def run_numerical_parity(
         return {"status": "SKIP", "reason": "disabled by --no-llama"}
     if gguf is None or not gguf.is_file():
         return {"status": "SKIP", "reason": "no local GGUF numerical oracle"}
-    if context_tokens != args.parity_context:
+    if not args.require_parity_all and context_tokens != args.parity_context:
         return {"status": "SKIP", "reason": f"parity is sampled at {args.parity_context} tokens"}
     report_path = evidence_dir / "numerical-parity.json"
-    token_csv = ",".join([str(args.token_id)] * context_tokens)
+    report_path.unlink(missing_ok=True)
+    token_file = evidence_dir / "oracle_tokens.txt"
+    token_file.write_text(f"{args.token_id}\n" * context_tokens, encoding="ascii")
     parity_env = dict(env)
     parity_env["CK_LLAMA_CPP_ROOT"] = str(args.llama_root)
     command = [
@@ -1258,7 +1318,7 @@ def run_numerical_parity(
         str(SCRIPT_DIR / "compare_multitoken_logits_v8.py"),
         "--model-dir", str(runtime_dir),
         "--gguf", str(gguf),
-        "--tokens", token_csv,
+        "--tokens-file", str(token_file),
         "--max-new-tokens", str(args.parity_new_tokens),
         "--ctx-len", str(context_tokens + args.parity_new_tokens + 8),
         "--threads", str(args.threads),
@@ -1272,19 +1332,32 @@ def run_numerical_parity(
     )
     if result["returncode"] != 0 or not report_path.is_file():
         return {"status": "FAIL", "reason": result["error"] or result["stderr"][-2000:]}
-    payload = json.loads(report_path.read_text(encoding="utf-8"))
-    steps = payload.get("steps") if isinstance(payload.get("steps"), list) else []
-    top1 = sum(bool(step.get("top1_match")) for step in steps)
-    bit_exact = sum(bool(step.get("bit_exact", float(step.get("max_abs_diff", 1.0)) == 0.0)) for step in steps)
-    passed = bool(steps and payload.get("first_divergence") is None and top1 == len(steps))
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        status = oracle_rows(payload, context_tokens, args.parity_new_tokens, args.token_id)
+    except (OSError, ValueError) as exc:
+        return {"status": "FAIL", "reason": str(exc), "report_path": str(report_path)}
+    return {**status, "report_path": str(report_path), "peak_rss_kib": result["peak_rss_kib"]}
+
+
+def oracle_rows(payload: dict, prompt: int, count: int, token_id: int) -> dict:
+    if not isinstance(payload, dict) or payload.get("initial_tokens") != [token_id] * prompt:
+        raise ValueError("numerical oracle used a different prompt")
+    steps = payload.get("steps")
+    if not isinstance(steps, list) or not steps or len(steps) != count:
+        raise ValueError(f"expected {count} numerical oracle rows")
+    for i, row in enumerate(steps):
+        if not isinstance(row, dict) or row.get("step") != i or row.get("prefix_len") != prompt + i:
+            raise ValueError(f"missing or out-of-order numerical oracle row {i}")
+    matched = sum(row.get("top1_match") is True and type(row.get("ck_next")) is int
+                  and row["ck_next"] == row.get("llama_next") for row in steps)
+    exact = sum(row.get("bit_exact") is True for row in steps)
+    passed = payload.get("pass") is True and payload.get("first_divergence") is None and matched == count
     return {
-        "status": "PASS" if passed else "FAIL",
-        "compared_rows": len(steps),
-        "top1_exact_rows": top1,
-        "bit_exact_rows": bit_exact,
+        "status": "PASS" if passed else "FAIL", "acceptance_contract": "greedy_top1",
+        "compared_rows": count, "top1_exact_rows": matched, "bit_exact_rows": exact,
+        "full_logits_bit_exact": passed and exact == count,
         "first_divergence": payload.get("first_divergence"),
-        "report_path": str(report_path),
-        "peak_rss_kib": result["peak_rss_kib"],
     }
 
 
@@ -1317,6 +1390,8 @@ def run_llama_perf(
         timing = parse_llama_bench(result["stdout"])
     except (ValueError, json.JSONDecodeError) as exc:
         return {"status": "FAIL", "reason": str(exc)}
+    if timing["prompt_tokens"] != context_tokens or timing["decode_tokens"] != args.decode_tokens:
+        return {"status": "FAIL", "reason": "llama-bench token counts differ", "timing": timing}
     return {
         "status": "PASS",
         "timing": timing,
@@ -1540,12 +1615,19 @@ def certify_quality_at_context(
     ), None
 
 
+def missing_oracle_cells(rows: list[dict], contexts: list[int], results: list[dict]) -> list[tuple]:
+    expected = {(model["id"], length) for model in rows for length in contexts}
+    proven = {(r["model_id"], r["context_tokens"]) for r in results
+              if r.get("status") == "PASS" and (r.get("numerical_parity") or {}).get("status") == "PASS"}
+    return sorted(expected - proven)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
     parser.add_argument("--quality-prompts", type=Path, default=DEFAULT_PROMPTS)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--contexts", default="2048,8192,32768,65536,131072,262144")
+    parser.add_argument("--contexts", default="2048,8192,12288,16384,32768,65536,131072,262144")
     parser.add_argument("--models", default="all", help="Comma-separated IDs or all")
     parser.add_argument(
         "--threads", type=int, default=0,
@@ -1561,6 +1643,8 @@ def main() -> int:
     )
     parser.add_argument("--repetitions", type=int, default=2)
     parser.add_argument("--decode-tokens", type=int, default=8)
+    parser.add_argument("--require-parity-all", action="store_true",
+                        help="Require a greedy llama.cpp comparison for every requested model and length")
     parser.add_argument("--parity-context", type=int, default=2048)
     parser.add_argument("--parity-new-tokens", type=int, default=8)
     parser.add_argument("--token-id", type=int, default=100)
@@ -1606,6 +1690,12 @@ def main() -> int:
 
     if args.repetitions < 2:
         raise ValueError("at least two repetitions are required for first-logit repeatability")
+    if args.require_parity_all and (args.no_llama or args.quality_only or args.resume):
+        raise ValueError("--require-parity-all needs --no-resume and live performance and llama.cpp lanes")
+    if args.parity_new_tokens < 1:
+        raise ValueError("numerical oracle needs at least one output row")
+    if args.decode_tokens < 1:
+        raise ValueError("at least one decode step is required")
     if args.threads < 0:
         raise ValueError("--threads must be non-negative")
     if args.quality_min_root_prefill_tokens < 0:
@@ -1671,7 +1761,9 @@ def main() -> int:
                    "cpu_plan": cpu_plan, "repetitions": args.repetitions,
                    "min_active_core_fraction": args.min_active_core_fraction,
                    "decode_tokens": args.decode_tokens, "token_id": args.token_id,
+                   "prefill_chunk_tokens": args.prefill_chunk_tokens, "no_llama": args.no_llama,
                    "capacity_workload": "deterministic_fixed_token",
+                   "require_parity_all": args.require_parity_all,
                    "parity_context": args.parity_context,
                    "parity_new_tokens": args.parity_new_tokens,
                    "quality_context": args.quality_context,
@@ -1686,17 +1778,28 @@ def main() -> int:
         previous = json.loads(summary_path.read_text(encoding="utf-8"))
         if previous.get("schema") == report["schema"]:
             previous_config = previous.get("config", {})
+            if not args.quality_only and previous.get("performance"):
+                for key in ("threads", "token_id", "decode_tokens", "repetitions", "prefill_chunk_tokens",
+                            "min_active_core_fraction", "parity_context", "parity_new_tokens", "no_llama"):
+                    if previous_config.get(key) != report["config"][key]:
+                        raise ValueError(f"changed {key}, use a fresh output directory or --no-resume")
+
             quality_resume_compatible = all(
                 previous_config.get(key) == value
                 for key, value in quality_signature.items()
             )
             report = previous
     report.setdefault("config", {}).update(quality_signature)
+    if not args.quality_only:
+        report["config"]["contexts"] = contexts
 
     completed = {
         (row.get("model_id"), int(row.get("context_tokens", 0)))
         for row in report.get("performance", [])
         if row.get("status") == "PASS"
+        and (row.get("cke") or {}).get("generated_tokens_repeatable") is True
+        and (row.get("cke") or {}).get("prompt_path_repeatable") is True
+        and row.get("runtime_context") == row.get("context_tokens", 0) + args.decode_tokens + 8
     }
     required_quality_ids = {str(prompt["id"]) for prompt in quality_prompts}
     quality_ids_by_model: dict[str, set[str]] = {}
@@ -1794,7 +1897,7 @@ def main() -> int:
                 "numerical_parity": parity,
                 "providers": provider_summary(runtime_dir),
             }
-            if cke.get("timing") and llama.get("timing"):
+            if cke["status"] == llama["status"] == "PASS":
                 result["relative_prefill"] = (
                     float(cke["timing"]["prompt_tok_s"]) / float(llama["timing"]["prompt_tok_s"])
                 )
@@ -1849,6 +1952,15 @@ def main() -> int:
             if event:
                 report["events"].append(event)
             publish(report, args.output_dir)
+
+    if args.require_parity_all:
+        missing = missing_oracle_cells(rows, contexts, report["performance"])
+        if missing:
+            report["events"].append({"status": "FAIL", "model_id": "matrix",
+                                     "reason": f"missing greedy oracle comparisons: {missing}"})
+            publish(report, args.output_dir)
+            print(f"Missing greedy oracle comparisons: {missing}", file=sys.stderr)
+            return 1
 
     failed = any(
         row.get("status") == "FAIL"

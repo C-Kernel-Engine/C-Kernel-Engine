@@ -1256,7 +1256,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Tokenizer-free multi-token greedy parity (CK vs llama.cpp)")
     ap.add_argument("--model-dir", required=True, type=Path, help="run dir or .ck_build dir containing libmodel.so")
     ap.add_argument("--gguf", default=None, type=Path, help="GGUF path for llama.cpp runtime")
-    ap.add_argument("--tokens", required=True, help="comma-separated prompt token IDs")
+    token_input = ap.add_mutually_exclusive_group(required=True)
+    token_input.add_argument("--tokens", help="comma-separated prompt token IDs")
+    token_input.add_argument("--tokens-file", type=Path, help="comma- or whitespace-separated token IDs")
     ap.add_argument("--max-new-tokens", type=int, default=16)
     ap.add_argument("--ctx-len", type=int, default=256)
     ap.add_argument("--top-k", type=int, default=20)
@@ -1409,7 +1411,10 @@ def main() -> int:
 
     model_dir = discover_ck_model_dir(args.model_dir)
     gguf_path = discover_gguf(args.gguf, model_dir)
-    prompt_tokens = parse_tokens_csv(args.tokens)
+    prompt_tokens = parse_tokens_csv(
+        args.tokens if args.tokens_file is None else
+        re.sub(r"\s+", ",", args.tokens_file.read_text(encoding="ascii").strip())
+    )
     runtime_contract = load_runtime_contract(model_dir)
     llama_decode_mode = str(args.llama_decode_mode)
     if llama_decode_mode == "auto":

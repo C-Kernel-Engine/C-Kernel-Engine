@@ -322,3 +322,27 @@ useful point:
    - Qwen2 p4096 prefill
    - Qwen3.5 p4096 only after coherence/parity is fixed
    - Gemma3 after routing is fixed
+
+## Repeating this sweep with the current v8 runner
+
+Use a fresh output directory and regenerate C before running
+`version/v8/scripts/run_long_context_certification_v8.py` with
+`--contexts 8192,12288,16384,32768 --decode-tokens 32 --repetitions 2`.
+Keep model, ISA, thread count, chunk size and external runtime revision fixed
+when comparing results. The historical measurements above predate chunk tracing.
+
+The runner enables `CK_TRACE_POS` to count prompt tokens processed by batch
+prefill and by single-token continuation. Missing or discontinuous spans fail
+the check. A fallback can be valid and expensive. Review the split before
+attributing a prefill slowdown to a GEMM kernel.
+
+One prefill result plus 32 decode steps gives 33 output IDs. Repeatability
+requires the same first-logit hash, output IDs and prompt path on every run.
+This measures self-consistency on repeated input tokens. The separate oracle
+probe checks greedy top-1 at its configured context and reports bit-exact rows
+independently. Neither result certifies long-context retrieval, server behavior
+or agreement of all logits at every length.
+
+For a fresh oracle sweep add `--no-resume --require-parity-all --no-quality`.
+This requires greedy comparison at every requested model and length, including
+a failure for missing artifacts. Use `--parity-new-tokens` to set its depth.

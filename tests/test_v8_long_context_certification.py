@@ -5,6 +5,8 @@ import json
 import os
 import sys
 import tempfile
+
+import pytest
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -41,7 +43,7 @@ def test_catalog_covers_promoted_long_context_families() -> None:
 
 def test_default_context_ladder_reaches_256k() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
-    assert 'default="2048,8192,32768,65536,131072,262144"' in source
+    assert 'default="2048,8192,12288,16384,32768,65536,131072,262144"' in source
     assert '"capacity_workload": "deterministic_fixed_token"' in source
     assert '"workload": "deterministic_fixed_token"' in source
 
@@ -562,18 +564,28 @@ def test_native_cli_has_no_fixed_32k_context_clamp_and_traces_logits() -> None:
     source = (ROOT / "version" / "v8" / "src" / "ck_cli_v8.c").read_text(encoding="utf-8")
     assert "CK_CLI_MAX_CONTEXT" not in source
     assert "first_logits_fnv1a64" in source
-    assert "explicit prompt has %d tokens" in source
+    assert "n > ctx - existing_tokens - max_tokens" in source
+    assert "opt->reject_prompt_token_truncation" in source
+    for flag in ("--prompt-token-file", "--prompt-tokens"):
+        block = source.split(f'!strcmp(arg, "{flag}")', 1)[1].split("} else", 1)[0]
+        assert "opt->reject_prompt_token_truncation = true;" in block
     assert '"--prompt-token-file"' in source
 
 
 def test_capacity_runner_uses_prompt_token_file(monkeypatch, tmp_path: Path) -> None:
     commands: list[list[str]] = []
+    tokens = [[10, 11], [10, 11]]
 
     def fake_run(command, **_kwargs):
+        assert _kwargs["env"]["CK_TRACE_POS"] == "1"
         commands.append(command)
         trace_path = Path(command[command.index("--token-trace-json") + 1])
+        assert not trace_path.exists()
         trace_path.write_text(
-            json.dumps({"prompt_tokens": 4, "first_logits_fnv1a64": "abcd"}),
+            json.dumps({"schema": "cke.native_token_trace", "schema_version": 1,
+                        "prompt_tokens": 4, "first_logits_fnv1a64": "0123456789abcdef",
+                        "generated_tokens": 2, "first_logits_count": 128, "stop_reason": "token_limit",
+                        "token_ids": tokens[(len(commands)-1) % 2]}),
             encoding="utf-8",
         )
         return {
@@ -590,14 +602,14 @@ def test_capacity_runner_uses_prompt_token_file(monkeypatch, tmp_path: Path) -> 
                 "prefill 4 tok 1.00 ms 4000.00 tok/s | "
                 "decode 1 tok 1.00 ms 1000.00 tok/s"
             ),
-            "stderr": "",
+            "stderr": "[CK_TRACE_POS] chunk_prefill token=-1 count=4 before_pos=0 after_pos=4 rope_pos=4",
             "error": "",
         }
 
     monkeypatch.setattr(runner, "run_command", fake_run)
     args = SimpleNamespace(
         token_id=100, repetitions=2, ck_cli=tmp_path / "ck-cli",
-        decode_tokens=0, run_timeout=10, threads=2,
+        decode_tokens=1, run_timeout=10, threads=2,
         min_active_core_fraction=0.5,
     )
     result = runner.run_cke_perf(
@@ -609,3 +621,61 @@ def test_capacity_runner_uses_prompt_token_file(monkeypatch, tmp_path: Path) -> 
     assert all("--prompt-token-file" in command for command in commands)
     assert all("--prompt-tokens" not in command for command in commands)
     assert result["status"] == "PASS"
+
+    assert result["prompt_path"] == {"prefill": 4, "decode": 0}
+    assert result["generated_tokens_repeatable"]
+    tokens[1][1] = 75
+    changed = runner.run_cke_perf(
+        tmp_path / "runtime", 4, args, os.environ.copy(), tmp_path / "evidence"
+    )
+    assert changed["first_logits_repeatable"]
+    assert changed["status"] == "FAIL"
+    assert changed["first_different_generated_index"] == 1
+
+
+def test_chunk_evidence_detects_fallback_gaps_and_missing_trace():
+    first = "[CK_TRACE_POS] chunk_prefill token=-1 count=512 before_pos=0 after_pos=512"
+    rest = "[CK_TRACE_POS] chunk_decode token=-1 count=7680 before_pos=512 after_pos=8192"
+    assert runner.prefill_path(first + "\n" + rest, 8192) == {"prefill": 512, "decode": 7680}
+    for invalid in ("", first, rest, first + first, first + rest.replace("7680", "7679")):
+        with pytest.raises(ValueError):
+            runner.prefill_path(invalid, 8192)
+
+
+@pytest.mark.parametrize("bad", [
+    {"token_ids": [5]}, {"token_ids": [5, -1]}, {"token_ids": [5, 128]},
+    {"generated_tokens": 1}, {"stop_reason": "eos"}, {"first_logits_fnv1a64": None},
+    {"first_logits_count": 0}, {"prompt_tokens": 1024},
+])
+def test_capacity_rejects_bad_decode_evidence(bad):
+    trace = {"schema": "cke.native_token_trace", "schema_version": 1,
+             "prompt_tokens": 8192, "first_logits_fnv1a64": "0123456789abcdef",
+             "generated_tokens": 2, "first_logits_count": 128, "stop_reason": "token_limit",
+             "token_ids": [5, 6]}
+    with pytest.raises(ValueError):
+        runner.verify_generation({**trace, **bad}, {"prompt_tokens": 8192, "decode_tokens": 1}, 8192, 1)
+
+def test_oracle_distinguishes_top1_from_exact_math_and_requires_complete_steps():
+    rows = [dict(step=i, prefix_len=4+i, ck_next=1, llama_next=1, top1_match=True, bit_exact=i==0)
+            for i in range(2)]
+    payload = {"initial_tokens": [100]*4, "pass": True, "steps": rows}
+    result = runner.oracle_rows(payload, 4, 2, 100)
+    assert result["status"] == "PASS"
+    assert not result["full_logits_bit_exact"]
+    assert result["bit_exact_rows"] == 1
+    for bad in ({"initial_tokens": [101]*4}, {"steps": rows[:1]}, {"steps": rows[::-1]}):
+        with pytest.raises(ValueError):
+            runner.oracle_rows({**payload, **bad}, 4, 2, 100)
+    rows[1]["ck_next"] = 2
+    assert runner.oracle_rows(payload, 4, 2, 100)["status"] == "FAIL"
+
+
+def test_required_oracle_matrix_rejects_skipped_missing_and_failed_cells():
+    rows = [{"id": "a"}, {"id": "b"}]
+    ok = {"model_id": "a", "context_tokens": 8192, "status": "PASS",
+          "numerical_parity": {"status": "PASS"}}
+    results = [ok, dict(ok, context_tokens=16384, numerical_parity={"status": "SKIP"}),
+               dict(ok, model_id="b", status="FAIL")]
+    assert runner.missing_oracle_cells(rows, [8192, 16384], results) == [
+        ("a", 16384), ("b", 8192), ("b", 16384)]
+    assert runner.missing_oracle_cells(rows[:1], [8192], [ok]) == []
