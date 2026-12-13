@@ -444,3 +444,26 @@ nested `candidate_ids` and an `asset` object with local NPZ basename `file`
 and `sha256`. Supply distinct records for both splits with identical geometry.
 The 4 GiB budget covers the native training arena. Packaging, checkpoint
 snapshots and the independent PyTorch comparison need additional memory.
+
+### Clef 2 Qwen4 text checkpoint inspection
+
+The v8 safetensors importer recognizes the released Qwen4 MoE topology and
+checks the text layouts before conversion. It uses the existing experimental
+Qwen4 circuit. To inspect a local checkpoint without writing the 111 GB payload,
+set `CKE_CLEF2_CHECKPOINT` to its directory and run
+
+```sh
+python version/v8/scripts/convert_safetensors_to_bump_v8.py \
+  --checkpoint "$CKE_CLEF2_CHECKPOINT" --dtype preserve --dry-run \
+  --output /tmp/clef2.bump --config-out /tmp/clef2-config.json \
+  --manifest-out /tmp/clef2-manifest.json
+python -m pytest -q tests/test_v8_clef2_backbone.py
+```
+
+The pinned index has 1,102 text tensors, 333 vision tensors and 31 auxiliary
+prediction tensors. Only the text tensors enter the 975 weight entries.
+The 128 PLE parts are concatenated in numeric order. The native router test
+compares FP32 top-eight selection, probabilities and gradients with PyTorch
+using synthetic hidden states. Without the checkpoint it uses seeded router
+weights and skips the five released conversion samples. These checks cover
+import and routing. Full decoder execution and tokenizer integration remain open.
