@@ -1,6 +1,7 @@
 # Version 8
 
 `version/v8` is the active inference lane for text and multimodal bring-up.
+See the [Alpamayo 2 Edge offline replay](alpamayo2/README.md) for the full FP32 camera-to-pose comparison.
 
 Current scope:
 - keep the inference runner, visualizer, run hub, and regression surface versioned as `v8`
