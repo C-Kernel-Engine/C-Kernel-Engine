@@ -48,7 +48,62 @@ def tiny(name, path, layers=2):
     return ir, m
 
 
-def execute(path, m, w, s, t, decoder_count=34):
+def check_recurrence(lib, layer):
+    """Compare every saved state and all five input gradients with independent autograd."""
+    import torch
+
+    def load(name, *shape):
+        getter = getattr(lib, f"probe_{layer}_{name}")
+        getter.restype = C.POINTER(C.c_float)
+        return torch.from_numpy(np.ctypeslib.as_array(getter(), shape=shape).copy())
+
+    x = {name: load(name, 6, 2, 8).requires_grad_() for name in ("q", "k", "v")}
+    x.update({name: load(name, 6, 2).requires_grad_() for name in ("g", "beta")})
+    state = torch.zeros(2, 8, 8)
+    outputs = []
+    tape = []
+    for step in range(6):
+        q, k, v, g, beta = (x[n][step] for n in ("q", "k", "v", "g", "beta"))
+        state = state * g.exp()[:, None, None]
+        delta = (v - (state * k[:, :, None]).sum(1)) * beta.sigmoid()[:, None]
+        state = state + k[:, :, None] * delta[:, None, :]
+        tape.append(state)
+        outputs.append((state * q[:, :, None]).sum(1) / 8**0.5)
+    out = torch.stack(outputs)
+    out.backward(load("d_out", 6, 2, 8))
+    for name, ref in [("out", out), ("tape", torch.stack(tape))] + [
+        ("d_" + n, v.grad) for n, v in x.items()
+    ]:
+        np.testing.assert_allclose(
+            load(name, *ref.shape).numpy(),
+            ref.detach().numpy(),
+            atol=3e-6,
+            rtol=3e-4,
+            err_msg=f"layer {layer} DeltaNet {name}",
+        )
+
+
+def probes(layer):
+    names = dict(
+        q="qk_l2_norm_0_q",
+        k="qk_l2_norm_0_k",
+        v="split_conv_qkv_0_v",
+        g="dt_gate_0_gate",
+        beta="beta_proj_0_y",
+        out="core_0_out",
+        tape="core_0_state_out",
+    )
+    return "".join(
+        f"\nfloat *probe_{layer}_{prefix}{n}(void) {{return {grad}act_L{layer}_recurrent_{var};}}\n"
+        for n, var in names.items()
+        for prefix, grad in [("", ""), ("d_", "grad_act_")]
+        if not prefix or n != "tape"
+    )
+
+
+def execute(path, m, w, s, t, decoder_count=34, recurrent=0):
+    for layer in range(recurrent):
+        s += probes(layer)
     engine = b.ROOT / "build/libckernel_engine.so"
     (path / "train.c").write_text(s)
     subprocess.run(
@@ -112,6 +167,8 @@ def execute(path, m, w, s, t, decoder_count=34):
         rc = lib.ck_train_step_with_i32_ex(*args, C.byref(loss), 0.001)
         assert np.isfinite(loss.value)
         assert rc > 0
+        for layer in range(recurrent):
+            check_recurrence(lib, layer)
         updated = wf._weight_export(lib)
         grads = wf._grad_export(lib)
 
@@ -149,11 +206,18 @@ def execute(path, m, w, s, t, decoder_count=34):
             norm = np.linalg.norm(g[name])
             assert norm > 0, name
             split(direction, t["init_weight_order"], sizes)[name][:] = g[name] / norm
-            eps = 0.001
+            # Bound the first-order loss change on steep recurrent paths.
+            eps = 0.001 / max(1.0, float(norm))
+
+            def central(h):
+                return (
+                    evaluate(initial + h * direction)
+                    - evaluate(initial - h * direction)
+                ) / (2 * h)
+
             fd = (
-                evaluate(initial + eps * direction)
-                - evaluate(initial - eps * direction)
-            ) / (2 * eps)
+                (4 * central(eps / 2) - central(eps)) / 3 if recurrent else central(eps)
+            )
             np.testing.assert_allclose(fd, norm, atol=2e-4, rtol=5e-4, err_msg=name)
     finally:
         lib.ck_train_free()
@@ -187,9 +251,18 @@ def test_native_joint_step(tmp_path, family, head):
     execute(tmp_path, m, weights, src, summary)
 
 
-def test_partial_hybrid_decoder_rejected(tmp_path, head):
+@pytest.mark.parametrize("layers,count", [(1, 15), (2, 28), (4, 51)])
+def test_recurrent_joint_step(tmp_path, head, layers, count):
+    decoder, manifest = tiny("qwen35", tmp_path, layers)
+    source, summary = compile_clef_training(decoder, head[0])
+    assert not summary["skipped_ops"]
+    execute(tmp_path, manifest, head[1], source, summary, count, min(3, layers))
+
+
+def test_bad_recurrent_extent(tmp_path, head):
     decoder, _ = tiny("qwen35", tmp_path)
-    with pytest.raises(RuntimeError, match="Unresolved backward coverage"):
+    decoder["config"]["num_seqs"] = 2
+    with pytest.raises(ValueError, match="recurrent training state"):
         compile_clef_training(decoder, head[0])
 
 
@@ -223,22 +296,9 @@ def test_gated_attention_joint_gradients(tmp_path, head):
         if op["layer"] == 3 and op["op"] in {"q_gate_proj", "k_proj", "v_proj"}
     }
     assert len(projections) == 3 and len(set(projections.values())) == 1
-    partial = b.backward.synthesize_ir2_backward(
-        hybrid,
-        b.REGISTRY,
-        b.BINDINGS,
-        b.RULES,
-        strict=False,
-        allow_partial=True,
-        checkpoint_policy="none",
-    )
-    unresolved = partial["unresolved"]
-    assert [(item["op"], item["reason"]) for item in unresolved] == [
-        ("recurrent_core", "missing_backward_input")
-    ] * 3
-    assert all("state_out" in message for message in partial["warnings"])
-    with pytest.raises(RuntimeError, match="Unresolved backward coverage"):
-        compile_clef_training(hybrid, head[0])
+    lowered = b.lower(hybrid)
+    assert not lowered["unresolved"]
+    assert lowered["stats"]["grad_weight_tensors"] == 52
 
     # Exercise the fourth layer alone. Preserve the actual offsets in weights.bump.
     manifest["config"].update(
@@ -259,3 +319,44 @@ def test_gated_attention_joint_gradients(tmp_path, head):
     if not (b.ROOT / "build/libckernel_engine.so").is_file():
         pytest.skip("native engine unavailable")
     execute(tmp_path, manifest, head[1], src, summary, decoder_count=12)
+
+
+def test_backward_port_contracts():
+    """Catch swapped or missing operands before invoking a native kernel."""
+    import re
+
+    kernels = {m["id"]: m for m in b.REGISTRY["kernels"]}
+    for name, rule in b.RULES["rules"].items():
+        if not (
+            name.startswith("recurrent_")
+            or name
+            in (
+                "geglu_backward",
+                "split_q_gate_backward",
+                "attn_gate_sigmoid_mul_backward",
+            )
+        ):
+            continue
+        op = rule["backward_ops"][0]
+        kid = op["kernel_id"]
+        decl = kernels[kid]["impl"]["c_declaration"]
+        names = re.findall(r"(\w+)\s*[,)]", decl)
+        params = b.BINDINGS["bindings"][kid]["params"]
+        assert names == [param["name"] for param in params], kid
+        assert len(op["input_names"]) == len(op["reads"]), kid
+        assert len(set(op["input_names"])) == len(op["reads"]), kid
+        if name == "geglu_backward":
+            assert dict(zip(op["input_names"], op["reads"])) == {
+                "input": "saved:input",
+                "d_output": "grad:out",
+            }
+
+
+def test_cannot_drop_a_state_consumer(tmp_path):
+    decoder, _ = tiny("qwen35", tmp_path)
+    cores = [o for o in decoder["ops"] if o["op"] == "recurrent_core"]
+    cores[1]["dataflow"]["inputs"]["state_in"] = cores[0]["dataflow"]["outputs"][
+        "state_out"
+    ]
+    with pytest.raises(ValueError, match="state must be terminal"):
+        b.lower(decoder)

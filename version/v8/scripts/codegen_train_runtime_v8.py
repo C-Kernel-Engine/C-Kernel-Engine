@@ -3929,6 +3929,49 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         batched_grad_accumulate_tensors += len(batch_rows)
         return True
 
+    def emit_sequence_update(fn, args, call_args, inputs, outputs, reverse):
+        """Run the native one-token update over one independent training sequence."""
+        heads = _derived_recurrent_num_heads(cfg)
+        dim = _derived_recurrent_head_dim(cfg)
+        steps = int(cfg["train_tokens"])
+        width = heads * dim
+        state = width * dim
+        if cfg.get("num_seqs", 1) != 1 or dim > 4096 or not 0 < steps * state <= 2147483647:
+            raise ValueError("unsupported recurrent training state extent")
+        ports = {**inputs, **outputs}
+        offsets = {}
+        for port, tid in ports.items():
+            if port == "state_out":
+                count = steps * state
+            elif port in {"state_in", "d_state_in", "d_state_out"}:
+                count = state
+            else:
+                stride = heads if port in {"g", "beta", "d_g", "d_beta"} else width
+                count = steps * stride
+                offsets[port] = f"{tvars_f32[tid]} + (size_t)step * {stride}"
+            if tensor_numel[tid] != count:
+                raise ValueError("incompatible DeltaNet sequence geometry: " + port)
+        tape = tvars_f32[ports["state_out"]]
+        initial = tvars_f32[ports["state_in"]]
+        offsets.update(
+            state_in=f"(step ? {tape} + (size_t)(step - 1) * {state} : {initial})",
+            state_out=f"{tape} + (size_t)step * {state}",
+            num_heads=str(heads), state_dim=str(dim),
+        )
+        if reverse:
+            carry = tvars_f32[outputs["d_state_out"]]
+            previous = tvars_f32[outputs["d_state_in"]]
+            offsets.update(d_state_in=previous, d_state_out=carry)
+            ap(f"    memset({carry}, 0, (size_t){state} * sizeof(float));")
+            ap("    for (int step = g_active_tokens - 1; step >= 0; --step) {")
+        else:
+            ap("    for (int step = 0; step < g_active_tokens; ++step) {")
+        actual = [offsets.get(name, value) for (_, name), value in zip(args, call_args)]
+        ap(f"        {fn}({', '.join(actual)});")
+        if reverse:
+            ap(f"        memcpy({carry}, {previous}, (size_t){state} * sizeof(float));")
+        ap("    }")
+
     def emit_ops(fn_name: str, ops: List[Dict[str, Any]], phase: str, *, trace_canary: bool = False) -> None:
         if trace_canary:
             ap("int %s(int *failed_op_id, int *first_corrupt_idx) {" % fn_name)
@@ -4919,7 +4962,13 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
                 # Keep IR/kernel id stable while allowing runtime CE backend selection
                 # via CK_TRAIN_USE_CE_PTREF for parity diagnostics.
                 call_fn = "ck_train_ce_dispatch"
-            if op.get("map_call") and kernel_map[kid].get("training_contract", {}).get("return_status") == "zero_success":
+            if kid == "recurrent_conv_state_update_backward_f32":
+                boundary = io_outputs["d_state_out"]
+                ap(f"    memset({tvars_f32[boundary]}, 0, (size_t){tensor_numel[boundary]} * sizeof(float));")
+            if kid in ("gated_deltanet_autoregressive_forward", "gated_deltanet_autoregressive_backward_f32"):
+                emit_sequence_update(call_fn, args, call_args, io_inputs, io_outputs,
+                                     reverse=kid.endswith("backward_f32"))
+            elif op.get("map_call") and kernel_map[kid].get("training_contract", {}).get("return_status") == "zero_success":
                 ap("    if (%s(%s) != 0) return -7000 - %s;" % (call_fn, ", ".join(call_args), op_id))
             else:
                 ap("    %s(%s);" % (call_fn, ", ".join(call_args)))

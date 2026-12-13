@@ -528,16 +528,26 @@ multimodal inputs, quantized weights and released backbone checkpoints.
 | --- | --- | --- |
 | Qwen3 | Two-layer FP32 joint step with 34 decoder tensors | Released checkpoint parity |
 | Gemma 3 | Two-layer FP32 joint step with 34 decoder tensors and corrected GeGLU backward binding | Released checkpoint and sliding-window parity |
-| Qwen3.5 | Isolated gated attention block with 12 decoder tensors | Hybrid recurrence and sequence backward |
+| Qwen3.5 | Four-layer hybrid with 51 retained decoder tensors and 3 DeltaNet state histories | Grouped recurrent heads and long contexts |
 | Qwen3.6 and Qwen3.8 | No dedicated training template verified | Validate variant-specific topology and gradients |
 | Qwen4 MoE | Released gate routing and decision head tested separately | Complete connected backbone |
 | Gemma 2 and Gemma 4 | No dedicated training template verified | Validate variant-specific topology and gradients |
 
 Counts include input embeddings and final normalization. They exclude the
-replaced LM projection and the frozen compact lexical table. The hybrid
-four-layer fixture has three recurrent cores with unresolved output-state
-derivatives. Strict joint compilation rejects it. The isolated full-attention
-case uses the fourth layer's actual tensor offsets and checks the gate,
-query, key, value, normalization, residual and MLP paths with directional
-finite differences. No inference circuit or model alias counts as a training
-certificate.
+replaced LM projection and the frozen compact lexical table. Run `make v8-training-gradient-gate` to check the
+joint training graphs. The same target runs in pre-push and nightly FP32
+certification. The four-layer hybrid fixture has three recurrent layers and
+one gated attention layer. Its 51 retained decoder parameter tensors each
+receive an AdamW update and a directional finite-difference check.
+
+For each recurrent layer, v8 saves FP32 states of shape
+`[tokens, heads, head_dim, head_dim]` and replays the one-token derivative in
+reverse order. The terminal state gradient starts at zero only when there is
+no state consumer. Cross-window carry, multiple simultaneous sequences and
+unequal recurrent Q/K/V widths are unsupported. Tiny SSM decay starts at
+−1, consistent with the converter's negative exponential transform.
+
+The regression compares each state and the Q, K, V, gate and beta gradients
+against independent PyTorch autograd. The layer number and port identify
+the failing boundary. The finite-difference test bounds loss perturbations
+on steep paths and uses Richardson extrapolation for recurrent fixtures.

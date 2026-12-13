@@ -993,6 +993,13 @@ def synthesize_ir2_backward(
                 issues.append("Missing bindings `%s` for backward op=%s" % (kernel_id, fwd.get("op")))
 
             bwd_inputs: Dict[str, Dict[str, Any]] = {}
+            for key in spec.get("terminal_outputs", []):
+                tid = fwd_outputs[key]["tensor"]
+                if tid in grad_for_tensor or any(
+                    inp.get("tensor") == tid for consumer in forward_ops
+                    for inp in consumer["dataflow"]["inputs"].values()
+                ):
+                    raise ValueError("state must be terminal for zero boundary gradient: " + tid)
             read_specs = list(spec.get("reads", []) or [])
             input_names = spec.get("input_names", ["in_%d" % i for i in range(len(read_specs))])
             if (not isinstance(input_names, list) or len(input_names) != len(read_specs)

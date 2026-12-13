@@ -6922,7 +6922,12 @@ v8-compile-train-runtime:
 V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.json
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer
 
-v8-training-certify-fp32: $(LIB)
+.PHONY: v8-training-gradient-gate
+v8-training-gradient-gate: $(LIB)
+	@$(PYTHON) -c "import torch, pytest"
+	@$(PYTHON) -m pytest -q tests/test_v8_clef_joint_training.py tests/test_v8_training_float_inputs.py
+
+v8-training-certify-fp32: $(LIB) v8-training-gradient-gate
 	@$(PYTHON) -m pytest -q tests/test_v8_muon_training.py
 	@$(PYTHON) -m unittest tests.test_v8_training_ownership tests.test_v8_encoder_bridge_training
 	@$(PYTHON) version/v8/scripts/run_training_certification_v8.py \
