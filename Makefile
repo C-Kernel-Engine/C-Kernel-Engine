@@ -3348,8 +3348,7 @@ llamacpp-parity-full: test-llamacpp-contracts check-llama-patch
 	@echo "Running composed Q8 activation/projection parity at vision dimensions..."
 	@$(MAKE) --no-print-directory test-q8-composed-llama-parity
 	@echo ""
-	@echo "Running native Q4_K/Q6_K x Q8_K production parity matrix..."
-	@$(MAKE) --no-print-directory test-q4q6-llama-production-native
+	@$(MAKE) --no-print-directory test-precision-isolation
 	@echo ""
 	@echo "Running hash-locked private production replay fixtures when configured..."
 	@$(MAKE) --no-print-directory test-private-numerical-replays
@@ -3895,6 +3894,17 @@ $(Q51_Q81_LLAMA_PRODUCTION_BIN): $(LIB) unittest/test_q51_q81_llama_production.c
 		-lm -lpthread -ldl \
 		-Wl,-rpath,$(BUILD_DIR) -Wl,-rpath,$(Q4Q6_LLAMA_CPP_BIN_DIR) \
 		-o $(Q51_Q81_LLAMA_PRODUCTION_BIN)
+
+# Run independent math contracts even when the first one fails. No later
+# success may hide an earlier failure. Keep one build and CPU configuration.
+.PHONY: test-precision-isolation
+test-precision-isolation:
+	@failed=""; for lane in test-q4q6-llama-production-native \
+		test-f32-gemm-llama-production test-q51-q81-llama-production-quick; do \
+		echo "Checking $$lane"; \
+		$(MAKE) --no-print-directory "$$lane" || failed="$$failed $$lane"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed precision gates:$$failed" >&2; exit 1; fi
 
 .PHONY: test-q51-q81-llama-production test-q51-q81-llama-production-quick
 test-q51-q81-llama-production: $(Q51_Q81_LLAMA_PRODUCTION_BIN)
@@ -4558,7 +4568,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) tests/test_v8_qwen35moe_contract.py
 	@PYTHONPATH=unittest $(PYTHON) -m pytest -q unittest/test_attention_f16kv_parallel.py
 	@$(PYTHON) -m pytest -q unittest/test_q5_0_q8_0_prefill_tiles.py
-	@if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
+	@set -e; if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
 		$(MAKE) --no-print-directory test-geglu-ggml-native \
 			Q4Q6_LLAMA_CPP_DIR="$${CK_LLAMA_CPP_ROOT}" \
 			Q4Q6_LLAMA_CPP_BIN_DIR="$${CK_LLAMA_CPP_ROOT}/build/bin" || exit $$?; \
