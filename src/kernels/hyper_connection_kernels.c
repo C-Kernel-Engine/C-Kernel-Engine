@@ -456,3 +456,163 @@ void hyper_stream_inject_f32(const float *hyper_input,
         }
     }
 }
+
+/* Training uses FP32 master parameters throughout. The caller owns the
+ * normalized inputs, pre-SiLU projections and sigmoid gates saved for backward. */
+int hyper_connection_mix_f32(const float *x, const float *gamma,
+                              const float *down, const float *up, const float *inject,
+                              float *mixed, float *routing, float *normalized,
+                              float *pre, float *gates, int rows, int streams,
+                              int hidden_dim, int rank, float eps) {
+    if (rows <= 0 || streams <= 0 || hidden_dim <= 0 || rank <= 0 ||
+        !isfinite(eps) || eps <= 0.0f) return -1;
+    if (!x || !gamma || !down || !up || !inject || !mixed || !routing ||
+        !normalized || !pre || !gates) return -1;
+    const size_t width = (size_t)streams * hidden_dim;
+    const float scale = 1.0f / streams;
+    for (int r = 0; r < rows; ++r) {
+        const float *src = x + r * width;
+        float *n = normalized + r * width;
+        float *z = pre + (size_t)r * rank;
+        float *gate = gates + r * width;
+        float *y = mixed + (size_t)r * hidden_dim;
+        memset(y, 0, hidden_dim * sizeof(float));
+        for (int s = 0; s < streams; ++s) {
+            size_t base = (size_t)s * hidden_dim;
+            float ss = 0;
+            for (int i = 0; i < hidden_dim; ++i)
+                ss += src[base+i] * src[base+i];
+            float inv = 1.0f / sqrtf(ss / hidden_dim + eps);
+            for (int i = 0; i < hidden_dim; ++i)
+                n[base+i] = src[base+i] * inv * gamma[base+i];
+        }
+        for (int j = 0; j < rank; ++j) {
+            float sum = 0;
+            for (size_t i = 0; i < width; ++i)
+                sum += down[j*width+i] * n[i];
+            z[j] = sum * scale;
+        }
+        for (size_t i = 0; i < width; ++i) {
+            float sum = 0;
+            for (int j = 0; j < rank; ++j)
+                sum += up[i*rank+j] * (z[j] / (1.0f + expf(-z[j])));
+            gate[i] = 1.0f / (1.0f + expf(-sum));
+            y[i % hidden_dim] += scale * n[i] * gate[i];
+        }
+        for (int s = 0; s < streams; ++s) {
+            float sum = 0;
+            for (size_t i = 0; i < width; ++i)
+                sum += inject[s*width+i] * n[i];
+            routing[(size_t)r*streams+s] = 2.0f / (1.0f + expf(-sum * scale));
+        }
+    }
+    for (size_t i = 0; i < (size_t)rows * hidden_dim; ++i)
+        if (!isfinite(mixed[i])) return -2;
+    for (size_t i = 0; i < (size_t)rows * streams; ++i)
+        if (!isfinite(routing[i])) return -2;
+    return 0;
+}
+
+int hyper_connection_mix_backward_f32(const float *d_mixed, const float *d_routing,
+        const float *x, const float *gamma, const float *down, const float *up,
+        const float *inject, const float *normalized, const float *pre,
+        const float *gates, const float *routing, float *d_x, float *d_gamma,
+        float *d_down, float *d_up, float *d_inject, float *d_pre,
+        int rows, int streams, int hidden_dim, int rank, float eps) {
+    if (rows <= 0 || streams <= 0 || hidden_dim <= 0 || rank <= 0 ||
+        !isfinite(eps) || eps <= 0.0f) return -1;
+    if (!d_mixed || !d_routing || !x || !gamma || !down || !up || !inject ||
+        !normalized || !pre || !gates || !routing || !d_x || !d_gamma ||
+        !d_down || !d_up || !d_inject || !d_pre) return -1;
+    const size_t width = (size_t)streams * hidden_dim;
+    const float scale = 1.0f / streams;
+    memset(d_gamma, 0, width * sizeof(float));
+    memset(d_down, 0, width * rank * sizeof(float));
+    memset(d_up, 0, width * rank * sizeof(float));
+    memset(d_inject, 0, width * streams * sizeof(float));
+    for (int r = 0; r < rows; ++r) {
+        const float *src = x + r * width;
+        const float *n = normalized + r * width;
+        const float *z = pre + (size_t)r * rank;
+        const float *gate = gates + r * width;
+        const float *dy = d_mixed + (size_t)r * hidden_dim;
+        float *dz = d_pre + (size_t)r * rank;
+        /* Reuse the input-gradient destination for d(normalized). */
+        float *dx = d_x + r * width;
+        memset(dz, 0, rank * sizeof(float));
+        for (size_t i = 0; i < width; ++i) {
+            float g = dy[i % hidden_dim] * scale * gate[i];
+            dx[i] = g;
+            float ds = g * n[i] * (1.0f - gate[i]);
+            for (int j = 0; j < rank; ++j) {
+                d_up[i*rank+j] += ds * (z[j] / (1.0f + expf(-z[j])));
+                dz[j] += ds * up[i*rank+j];
+            }
+        }
+        for (int j = 0; j < rank; ++j) {
+            float sig = 1.0f / (1.0f + expf(-z[j]));
+            dz[j] *= scale * sig * (1.0f + z[j] * (1.0f - sig));
+            for (size_t i = 0; i < width; ++i) {
+                d_down[j*width+i] += dz[j] * n[i];
+                dx[i] += dz[j] * down[j*width+i];
+            }
+        }
+        for (int s = 0; s < streams; ++s) {
+            size_t pos = (size_t)r * streams + s;
+            float a = routing[pos];
+            float ds = d_routing[pos] * a * (1.0f - 0.5f*a) * scale;
+            for (size_t i = 0; i < width; ++i) {
+                d_inject[s*width+i] += ds * n[i];
+                dx[i] += ds * inject[s*width+i];
+            }
+        }
+        for (int s = 0; s < streams; ++s) {
+            size_t base = (size_t)s * hidden_dim;
+            float ss = 0, dot = 0;
+            for (size_t i = base; i < base + hidden_dim; ++i) {
+                ss += src[i] * src[i];
+                dot += dx[i] * gamma[i] * src[i];
+            }
+            float inv = 1.0f / sqrtf(ss / hidden_dim + eps);
+            for (size_t i = base; i < base + hidden_dim; ++i) {
+                d_gamma[i] += dx[i] * src[i] * inv;
+                dx[i] = inv * (dx[i] * gamma[i] - src[i] * dot * inv * inv / hidden_dim);
+            }
+        }
+    }
+    for (size_t i = 0; i < (size_t)rows * width; ++i)
+        if (!isfinite(d_x[i])) return -2;
+    return 0;
+}
+
+void hyper_stream_expand_backward_f32(const float *d_output, float *d_input,
+                                      int rows, int streams, int hidden_dim) {
+    for (int r = 0; r < rows; ++r) {
+        for (int i = 0; i < hidden_dim; ++i) {
+            float sum = 0;
+            for (int s = 0; s < streams; ++s)
+                sum += d_output[((size_t)r*streams+s)*hidden_dim+i];
+            d_input[(size_t)r*hidden_dim+i] = sum;
+        }
+    }
+}
+
+void hyper_stream_inject_backward_f32(const float *d_output, const float *block_output,
+        const float *injection_weight, float *d_hyper_input, float *d_block_output,
+        float *d_injection_weight, int rows, int streams, int hidden_dim) {
+    memset(d_block_output, 0, (size_t)rows * hidden_dim * sizeof(float));
+    for (int r = 0; r < rows; ++r) {
+        for (int s = 0; s < streams; ++s) {
+            size_t pos = (size_t)r*streams+s;
+            float sum = 0;
+            for (int i = 0; i < hidden_dim; ++i) {
+                size_t k = (size_t)r*hidden_dim+i;
+                float dy = d_output[pos*hidden_dim+i];
+                d_hyper_input[pos*hidden_dim+i] = dy;
+                d_block_output[k] += dy * injection_weight[pos];
+                sum += dy * block_output[k];
+            }
+            d_injection_weight[pos] = sum;
+        }
+    }
+}

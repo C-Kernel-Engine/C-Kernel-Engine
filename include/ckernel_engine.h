@@ -73,6 +73,22 @@ void hyper_stream_expand_f32(const float *input,
                              int rows,
                              int streams,
                              int hidden_dim);
+int hyper_connection_mix_f32(const float *x, const float *gamma,
+                              const float *down, const float *up, const float *inject,
+                              float *mixed, float *routing, float *normalized,
+                              float *pre, float *gates, int rows, int streams,
+                              int hidden_dim, int rank, float eps);
+int hyper_connection_mix_backward_f32(const float *d_mixed, const float *d_routing,
+        const float *x, const float *gamma, const float *down, const float *up,
+        const float *inject, const float *normalized, const float *pre,
+        const float *gates, const float *routing, float *d_x, float *d_gamma,
+        float *d_down, float *d_up, float *d_inject, float *d_pre,
+        int rows, int streams, int hidden_dim, int rank, float eps);
+void hyper_stream_expand_backward_f32(const float *d_output, float *d_input,
+                                      int rows, int streams, int hidden_dim);
+void hyper_stream_inject_backward_f32(const float *d_output, const float *block_output,
+        const float *injection_weight, float *d_hyper_input, float *d_block_output,
+        float *d_injection_weight, int rows, int streams, int hidden_dim);
 void hyper_connection_mix_bf16(const float *hyper_input,
                                const float *norm_weight,
                                const uint16_t *mix_down_weight,

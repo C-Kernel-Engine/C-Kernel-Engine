@@ -1,0 +1,286 @@
+{
+  "id": "hyper_connection_mix_f32",
+  "op": "hyper_connection_mix",
+  "variant": "fp32_training",
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "streams*hidden_dim"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "mixed",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "hidden_dim"
+      ]
+    },
+    {
+      "name": "routing",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "streams"
+      ]
+    },
+    {
+      "name": "normalized",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "streams*hidden_dim"
+      ]
+    },
+    {
+      "name": "pre",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "rank"
+      ]
+    },
+    {
+      "name": "gates",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "streams*hidden_dim"
+      ]
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        1,
+        "streams*hidden_dim"
+      ]
+    },
+    {
+      "name": "down",
+      "dtype": "fp32",
+      "shape": [
+        "rank",
+        "streams*hidden_dim"
+      ]
+    },
+    {
+      "name": "up",
+      "dtype": "fp32",
+      "shape": [
+        [
+          "streams",
+          "hidden_dim"
+        ],
+        "rank"
+      ]
+    },
+    {
+      "name": "inject",
+      "dtype": "fp32",
+      "shape": [
+        "streams",
+        "streams*hidden_dim"
+      ]
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "streams",
+    "hidden_dim",
+    "rank",
+    "eps"
+  ],
+  "params": [],
+  "impl": {
+    "function": "hyper_connection_mix_f32",
+    "c_declaration": "int hyper_connection_mix_f32(const float *x, const float *gamma, const float *down, const float *up, const float *inject, float *mixed, float *routing, float *normalized, float *pre, float *gates, int rows, int streams, int hidden_dim, int rank, float eps);",
+    "sources": [
+      "src/kernels/hyper_connection_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float *"
+      },
+      {
+        "name": "gamma",
+        "source": "weight:gamma",
+        "cast": "const float *"
+      },
+      {
+        "name": "down",
+        "source": "weight:down",
+        "cast": "const float *"
+      },
+      {
+        "name": "up",
+        "source": "weight:up",
+        "cast": "const float *"
+      },
+      {
+        "name": "inject",
+        "source": "weight:inject",
+        "cast": "const float *"
+      },
+      {
+        "name": "mixed",
+        "source": "output:mixed",
+        "cast": "float *"
+      },
+      {
+        "name": "routing",
+        "source": "output:routing",
+        "cast": "float *"
+      },
+      {
+        "name": "normalized",
+        "source": "output:normalized",
+        "cast": "float *"
+      },
+      {
+        "name": "pre",
+        "source": "output:pre",
+        "cast": "float *"
+      },
+      {
+        "name": "gates",
+        "source": "output:gates",
+        "cast": "float *"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows"
+      },
+      {
+        "name": "streams",
+        "source": "runtime:streams"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "runtime:hidden_dim"
+      },
+      {
+        "name": "rank",
+        "source": "runtime:rank"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "buffer_spans": [
+      {
+        "pointer": "x",
+        "rows": "rows",
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "gamma",
+        "rows": 1,
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "down",
+        "rows": "rank",
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "up",
+        "rows": [
+          "streams",
+          "hidden_dim"
+        ],
+        "width": "rank"
+      },
+      {
+        "pointer": "inject",
+        "rows": "streams",
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "mixed",
+        "rows": "rows",
+        "width": "hidden_dim"
+      },
+      {
+        "pointer": "routing",
+        "rows": "rows",
+        "width": "streams"
+      },
+      {
+        "pointer": "normalized",
+        "rows": "rows",
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "pre",
+        "rows": "rows",
+        "width": "rank"
+      },
+      {
+        "pointer": "gates",
+        "rows": "rows",
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      }
+    ],
+    "return_status": "zero_success"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_hyper_training.py"
+    ]
+  }
+}
