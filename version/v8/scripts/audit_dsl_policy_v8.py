@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when cleaned generic DSL functions contain model-specific literals."""
+"""Audit generic compiler code for model dispatch and model-specific literals."""
 
 from __future__ import annotations
 
@@ -59,9 +59,9 @@ def scan_source(source: str, functions: list[str], forbidden: list[str], *, path
     return findings
 
 
-def _scope_nodes(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.AST]:
+def _scope_nodes(function: ast.Module | ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> list[ast.AST]:
     nodes: list[ast.AST] = []
-    stack = list(reversed(function.body))
+    stack = [function.body] if isinstance(function, ast.Lambda) else list(reversed(function.body))
     while stack:
         node = stack.pop()
         nodes.append(node)
@@ -73,6 +73,12 @@ def _scope_nodes(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.A
 
 def _reads_dispatch_key(node: ast.AST, keys: set[str]) -> bool:
     for child in ast.walk(node):
+        if isinstance(child, ast.Attribute) and child.attr in keys:
+            return True
+        if (isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
+                and child.func.id == "getattr" and len(child.args) >= 2
+                and isinstance(child.args[1], ast.Constant) and child.args[1].value in keys):
+            return True
         if isinstance(child, ast.Subscript) and isinstance(child.slice, ast.Constant):
             if child.slice.value in keys:
                 return True
@@ -98,13 +104,23 @@ def scan_model_dispatch_source(
     excluded = set(exclude_functions or [])
     keys = set(dispatch_keys)
     findings: list[dict[str, Any]] = []
-    functions = [
-        node for node in ast.walk(tree)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name not in excluded
-    ]
-    for function in functions:
+    for function in ast.walk(tree):
+        if isinstance(function, ast.Module):
+            name = "<module>"
+        elif isinstance(function, ast.Lambda):
+            name = "<lambda>"
+        elif isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            name = function.name
+            if name in excluded:
+                continue
+        else:
+            continue
         nodes = _scope_nodes(function)
         tainted: set[str] = set()
+        if not isinstance(function, ast.Module):
+            args = function.args
+            tainted.update(arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)
+                           if arg.arg in keys)
         changed = True
         while changed:
             changed = False
@@ -130,7 +146,14 @@ def scan_model_dispatch_source(
 
         for node in nodes:
             if isinstance(node, (ast.If, ast.IfExp, ast.While)):
+                # A presence check that only rejects an unsupported CLI argument
+                # selects no model. Comparisons and provider selection still count.
+                if (isinstance(node, ast.If) and isinstance(node.test, ast.Attribute)
+                        and len(node.body) == 1 and isinstance(node.body[0], ast.Raise)):
+                    continue
                 test = node.test
+            elif isinstance(node, ast.match_case) and node.guard is not None:
+                test = node.guard
             elif isinstance(node, ast.Match):
                 test = node.subject
             elif isinstance(node, ast.Subscript):
@@ -147,8 +170,8 @@ def scan_model_dispatch_source(
                 findings.append(
                     {
                         "path": path,
-                        "function": function.name,
-                        "line": node.lineno,
+                        "function": name,
+                        "line": test.lineno,
                         "kind": "model_dispatch",
                         "value": ast.unparse(test),
                     }
@@ -232,6 +255,8 @@ def audit(policy_path: Path = DEFAULT_POLICY) -> dict[str, Any]:
         raise DSLPolicyError("compiler_files must be an object")
     if not isinstance(dispatch_keys, list) or not all(isinstance(item, str) and item for item in dispatch_keys):
         raise DSLPolicyError("forbidden_dispatch_keys must be a string list")
+    if compiler_files and not dispatch_keys:
+        raise DSLPolicyError("compiler_files requires non-empty forbidden_dispatch_keys")
     for relative_path, file_policy in compiler_files.items():
         if not isinstance(file_policy, dict):
             raise DSLPolicyError("each compiler_files entry must be an object")
@@ -251,6 +276,22 @@ def audit(policy_path: Path = DEFAULT_POLICY) -> dict[str, Any]:
         )
     if not isinstance(literal_site_limits, dict):
         raise DSLPolicyError("model_literal_site_limits must be an object")
+    # A new compiler stage must participate in both independent checks.
+    # The v7 training policy shares this auditor and has its own scope.
+    check_stages = policy_path.resolve() == DEFAULT_POLICY or any(
+        path.startswith("version/v8/") for path in compiler_files
+    )
+    stages = REPO_ROOT / "version/v8/dsl_compiler"
+    modules = sorted(stages.rglob("*.py")) if check_stages else []
+    for module in modules:
+        relative_path = module.relative_to(REPO_ROOT).as_posix()
+        missing = [key for key, scope in (
+            ("compiler_files", compiler_files),
+            ("model_literal_site_limits", literal_site_limits),
+        ) if relative_path not in scope]
+        if missing:
+            findings.append({"kind": "missing_compiler_policy", "path": relative_path,
+                             "missing": missing})
     inventory: dict[str, Any] = {}
     total_sites = 0
     for relative_path, limit in literal_site_limits.items():
@@ -282,13 +323,38 @@ def audit(policy_path: Path = DEFAULT_POLICY) -> dict[str, Any]:
     }
 
 
+def inventory_scripts(policy_path: Path) -> dict[str, Any]:
+    """Report potential dispatch across v8 tooling, including approved exclusions."""
+    policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    files = policy.get("compiler_files", {})
+    root = REPO_ROOT / "version/v8"
+    paths = sorted(path for path in root.rglob("*.py")
+                   if not any(part.startswith(".") for part in path.relative_to(root).parts))
+    rows = []
+    for path in paths:
+        relative = path.relative_to(REPO_ROOT).as_posix()
+        hits = scan_model_dispatch_source(
+            path.read_text(encoding="utf-8"), policy.get("forbidden_dispatch_keys", []), path=relative
+        )
+        if hits:
+            rows.append({"path": relative, "dispatch_gate": relative in files,
+                         "excluded_functions": files.get(relative, {}).get("exclude_functions", []),
+                         "candidates": hits})
+    return {"checked_files": len(paths), "files_with_candidates": len(rows),
+            "candidate_count": sum(len(row["candidates"]) for row in rows), "files": rows}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
     parser.add_argument("--json-out", type=Path)
+    parser.add_argument("--inventory-scripts", action="store_true",
+                        help="Include advisory dispatch candidates from all v8 tools and compiler modules")
     args = parser.parse_args()
     try:
         report = audit(args.policy)
+        if args.inventory_scripts:
+            report["script_inventory"] = inventory_scripts(args.policy)
     except (DSLPolicyError, OSError, ValueError, SyntaxError) as exc:
         report = {"status": "error", "error": str(exc)}
     if args.json_out:

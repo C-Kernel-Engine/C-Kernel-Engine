@@ -6,6 +6,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -155,6 +156,178 @@ def lower(config):
                 with self.subTest(selection=selection, field=field):
                     findings = audit.scan_model_dispatch_source(source, ["family"], path="x.py")
                     self.assertEqual(bool(findings), expected)
+
+    def test_builtin_circuits_normalize_after_inheritance_and_composition(self):
+        paths = sorted((ROOT / "version/v8/circuits").glob("*.json"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(circuit=path.stem):
+                template = build_ir._load_builtin_template_doc(path.stem)
+                self.assertTrue(template.get("block_types"))
+                for name, block in template["block_types"].items():
+                    for inventory in (False, True):
+                        with self.subTest(block=name, inventory=inventory):
+                            build_ir._normalize_template_op_items(
+                                block.get("header", []), include_inactive=inventory, config={})
+                            build_ir._collect_body_items_for_validation(
+                                block.get("body", []), {}, include_inactive=inventory)
+                            build_ir._normalize_block_footer_items(
+                                block, {}, include_inactive=inventory)
+
+    def test_compiler_never_silently_drops_malformed_operations(self):
+        bad_items = [None, 7, {}, " ", {"op": "add", "id": ""},
+                     {"op": "add", "lowering": {"enabled": "false"}}]
+        for item in bad_items:
+            for normalize in (
+                lambda ops: build_ir._normalize_template_op_items(ops, config={}),
+                lambda ops: build_ir._resolve_body_items_for_layer({"ops": ops}, {}, 0),
+                lambda ops: build_ir._normalize_block_footer_items({"footer": ops}, {}),
+            ):
+                with self.subTest(item=item):
+                    with self.assertRaisesRegex(RuntimeError, "HARD CIRCUIT OP FAULT.*index 1"):
+                        normalize(["add", item])
+        with self.assertRaisesRegex(RuntimeError, "ordered operation list"):
+            build_ir._normalize_template_op_items("add")
+        with self.assertRaisesRegex(RuntimeError, "duplicate id"):
+            build_ir._template_section_id_map([{"op": "a", "id": "x"}, {"op": "b", "id": "x"}])
+        self.assertEqual(build_ir._extract_template_ops(["add", "add"]), ["add", "add"])
+
+    def test_bad_variant_cannot_silently_select_generic_body(self):
+        config = {"layer_kinds": ["dense"]}
+        for variants in (None, [], {}, {"dense": "add"}, {" Dense ": ["add"]}):
+            body = {"ops": ["add"], "ops_by_kind": variants}
+            with self.subTest(variants=variants):
+                with self.assertRaisesRegex(RuntimeError, "ops_by_kind"):
+                    build_ir._resolve_body_items_for_layer(body, config, 0)
+                with self.assertRaisesRegex(RuntimeError, "ops_by_kind"):
+                    build_ir._collect_body_items_for_validation(body, config)
+        body = {"ops_by_kind": {"dense": ["add"], "other": [None]}}
+        with self.assertRaisesRegex(RuntimeError, "invalid op"):
+            build_ir._collect_body_items_for_validation(body, config)
+        body["ops_by_kind"]["other"] = ["mul"]
+        self.assertEqual(build_ir._collect_body_items_for_validation(body, config), [{"op": "add"}])
+
+    def test_conditions_are_checked_before_filtering(self):
+        for condition in (None, {"config_key": "", "equals": 0},
+                          {"config_key": "a..b", "in": [0]},
+                          {"config_key": "a", "in": []},
+                          {"config_key": "a", "equals": 0, "typo": 1}):
+            for inventory in (True, False):
+                item = {"op": "add", "status": "disabled", "when": condition}
+                with self.subTest(condition=condition, inventory=inventory):
+                    with self.assertRaisesRegex(RuntimeError, "HARD CIRCUIT CONDITION FAULT.*add"):
+                        build_ir._normalize_template_op_items([item], include_inactive=inventory)
+
+    def test_footer_distinguishes_inactive_and_undeclared_producers(self):
+        branch = {"name": "encoder", "when": {"config_key": "enabled", "equals": True}}
+        stitch = {"op": "collect", "inputs": ["branch.encoder", "branch.skip"]}
+        block = {"branches": [branch, {"name": "skip"}], "footer": [stitch]}
+        normalize = build_ir._normalize_block_footer_items
+        self.assertEqual(normalize(block, {"enabled": False}), [])
+        self.assertEqual(normalize(block, {"enabled": True}), [stitch])
+        disabled = dict(stitch, status="disabled")
+        self.assertEqual(normalize(dict(block, footer=[disabled]), {"enabled": True}), [])
+        for inventory in (False, True):
+            for inputs in ("branch.missing", ["branch.missing"], [" branch.missing"]):
+                with self.subTest(inputs=inputs, inventory=inventory):
+                    with self.assertRaisesRegex(RuntimeError, "HARD CIRCUIT BRANCH FAULT"):
+                        normalize({"footer": [dict(disabled, inputs=inputs)]}, {}, include_inactive=inventory)
+        for branches in ([], [branch], [branch, branch], [None], ["skip"], [{}], {}):
+            with self.subTest(branches=branches):
+                with self.assertRaisesRegex(RuntimeError, "HARD CIRCUIT BRANCH FAULT"):
+                    normalize(dict(block, branches=branches), {"enabled": True})
+
+    def test_sentencepiece_mode_is_independent_of_model_and_template_names(self):
+        def generate(name, algorithm):
+            manifest = {
+                "template": {"name": name, "contract": {
+                    "tokenizer_contract": {"tokenizer_type": "sentencepiece"}}},
+                "entries": [{"name": key, "size": 0} for key in
+                            ("vocab_offsets", "vocab_strings", "vocab_merges")],
+                "special_tokens": {} if algorithm is None else {"tokenizer_model": algorithm},
+            }
+            ops = build_ir.generate_init_ops(manifest, {"vocab_size": 32, "model_type": name})
+            return next(op["c_code"] for op in ops if op["op"] == "tokenizer_init")
+
+        for tag in (None, "sentencepiece", "spm", "unigram", "llama"):
+            with self.subTest(tag=tag):
+                code = generate("gemma3", tag)
+                self.assertEqual(code, generate("renamed_encoder", tag))
+                mode = "LLAMA" if tag == "llama" else "UNIGRAM"
+                self.assertIn(f"spm_mode = CK_SPM_MODE_{mode};", code["init"])
+                prefix = "true" if tag == "llama" else "false"
+                self.assertIn(f"add_space_prefix = {prefix};", code["init"])
+        with self.assertRaisesRegex(ValueError, "circuit/imported tokenizer type mismatch"):
+            generate("gemma3", "bpe")
+        for bad in ("unknown_algorithm", 123):
+            with self.assertRaisesRegex(ValueError, "SentencePiece tokenizer_model"):
+                generate("gemma3", bad)
+        policy = json.loads(audit.DEFAULT_POLICY.read_text())
+        init = policy["compiler_files"]["version/v8/dsl_compiler/initialization.py"]
+        self.assertEqual(init["exclude_functions"], [])
+
+    def test_compiler_stage_cannot_drop_either_policy_check(self):
+        module = "version/v8/dsl_compiler/fusion.py"
+        policy = json.loads(audit.DEFAULT_POLICY.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "policy.json"
+            for section in ("compiler_files", "model_literal_site_limits"):
+                with self.subTest(section=section):
+                    entry = policy[section].pop(module)
+                    path.write_text(json.dumps(policy), encoding="utf-8")
+                    report = audit.audit(path)
+                    self.assertEqual(report["status"], "fail")
+                    self.assertIn({"kind": "missing_compiler_policy", "path": module,
+                                   "missing": [section]}, report["findings"])
+                    policy[section][module] = entry
+
+    def test_empty_dispatch_keys_cannot_disable_gate(self):
+        policy = json.loads(audit.DEFAULT_POLICY.read_text(encoding="utf-8"))
+        policy["forbidden_dispatch_keys"] = []
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "policy.json"
+            path.write_text(json.dumps(policy), encoding="utf-8")
+            with self.assertRaisesRegex(audit.DSLPolicyError, "forbidden_dispatch_keys"):
+                audit.audit(path)
+
+    def test_inventory_separates_tooling_from_blocking_policy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            stage = root / "version/v8/dsl_compiler/circuits.py"
+            tool = root / "version/v8/tts/example.py"
+            for file in (stage, tool):
+                file.parent.mkdir(parents=True)
+                file.write_text("def select(cfg): return table[cfg.family]", encoding="utf-8")
+            with patch.object(audit, "REPO_ROOT", root):
+                report = audit.inventory_scripts(audit.DEFAULT_POLICY)
+            self.assertEqual(report["checked_files"], 2)
+            self.assertEqual(report["candidate_count"], 2)
+            self.assertEqual([row["dispatch_gate"] for row in report["files"]], [True, False])
+
+    def test_dispatch_in_new_scopes_and_indirect_reads(self):
+        for source in (
+            "provider = table[cfg.get('family')]",
+            "select = lambda cfg: table[cfg.family]",
+            "def select(*, family): return table[family]",
+            "def select(cfg):\n    key = getattr(cfg, 'family')\n    return table.get(key)",
+            "def select(cfg):\n    if cfg.family == 'unseen': return 1",
+            "def select(cfg):\n    match cfg.op:\n        case 'add' if cfg.family: return 1",
+        ):
+            for field in ("family", "kernel_id"):
+                with self.subTest(source=source, field=field):
+                    hits = audit.scan_model_dispatch_source(
+                        source.replace("family", field), ["family"], path="stage.py")
+                    self.assertEqual(bool(hits), field == "family")
+                    for hit in hits:
+                        self.assertGreater(hit["line"], 0)
+                        self.assertEqual(hit["path"], "stage.py")
+
+    def test_cli_rejection_does_not_allow_value_based_branch(self):
+        source = "def main(args):\n    if args.model: raise ValueError()"
+        for condition, expected in (("args.model", False), ("args.model == 'new'", True)):
+            hits = audit.scan_model_dispatch_source(
+                source.replace("args.model", condition), ["model"], path="cli.py")
+            self.assertEqual(bool(hits), expected)
 
     def test_ast_policy_allows_exact_operation_dispatch(self) -> None:
         source = """
