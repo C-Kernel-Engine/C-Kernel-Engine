@@ -19,8 +19,7 @@ The latter records training call conventions separately from inference.
 
 The v7 IR tags and generated artifact filenames remain stable for existing
 checkpoints and visualizers. Only the legacy CLI entry points select the old
-registry. Historical evaluation, parity regimen and SVG tools still require the
-archived scripts. Keep those files for manual compatibility runs.
+registry. Evaluation, parity, SVG reporting and debug tools now run from v8.
 
 Current scope:
 - keep the inference runner, visualizer, run hub, and regression surface versioned as `v8`
@@ -371,3 +370,22 @@ to build an instrumented v8 runtime. Reuse it with
 The CLI saves separate CSV, JSON and log files for each run mode in the
 model directory. The visualizer reads `profile_summary.json` from the last
 successful capture. A decode run includes the initial prompt prefill.
+
+### Optional training and evaluation tools
+
+Use `make v8-parity-1tok v8-train-parity-3 v8-train-parity-5` for the
+PyTorch comparison and `make v8-train-parity-drift-smoke` for the bounded
+AdamW run. The full sweep is `make v8-train-parity-long-horizon`.
+
+Run `python version/v8/scripts/run_training_parity_regimen_v8.py --stage-profile strict`
+for the combined gate. Supplying `--run-dir` selects weights for the kernel
+harness and deterministic replay. Generated certification, resume and export
+use separate dense FP32 fixtures. Hybrid recurrent models require
+`--no-runtime-checks` and have no generated certification in this regimen.
+
+For historical ledgers, preview checkpoint selection with
+`python version/v8/scripts/eval_stage_v8.py --run DIR --all-stages --dry-run`.
+For a generated decoder, run `python version/v8/test/ck_test_runner.py --model DIR --quick`.
+The ASan training profiler builds a temporary instrumented generated runtime
+and leaves the original training library intact. Its scope excludes the
+separately built engine library.

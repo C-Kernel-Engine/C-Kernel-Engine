@@ -361,9 +361,7 @@ seed_precommit_cache_from() {
 
 seed_precommit_cache() {
     mkdir -p "$CACHE_ROOT"
-    # Prefer native v8 cache entries first, then fall back to legacy v7 cache reuse.
     seed_precommit_cache_from "$HOME/.cache/ck-engine-v8/models"
-    seed_precommit_cache_from "$HOME/.cache/ck-engine-v7/models"
 }
 
 mkdir -p "$RUN_ROOT" "$REPORT_ROOT" "$CACHE_ROOT" "$(dirname "$SNAPSHOT_PREFIX")"
