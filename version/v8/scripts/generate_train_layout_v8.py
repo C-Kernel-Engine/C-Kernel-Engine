@@ -162,6 +162,55 @@ def _build_optimizer_specs(layout_tensors: List[Dict[str, Any]]) -> List[Dict[st
     return specs
 
 
+def activation_lifetimes(ir2, placed, strict):
+    """Logical forward values retained until reverse reads, in schedule order."""
+    rows = {t["id"]: t for t in placed}
+    produced = {}
+    retained = {}
+    for op in ir2.get("forward", []):
+        for ref in op.get("dataflow", {}).get("outputs", {}).values():
+            produced[ref["tensor"]] = op["op_id"]
+    # Some kernels write a saved cache outside their public output ports.
+    for tid, row in rows.items():
+        producer = row.get("producer")
+        if row["kind"] == "saved_activation" and producer:
+            produced.setdefault(tid, producer.get("op_id"))
+
+    recompute = set((ir2.get("checkpoint_summary") or {}).get("demoted_saved_tensors", []))
+    rematerialized = set()
+    for op in ir2.get("backward", []):
+        flow = op.get("dataflow", {})
+        for port, ref in flow.get("inputs", {}).items():
+            tid = ref.get("tensor")
+            if tid in recompute:
+                if strict and tid not in rematerialized:
+                    raise RuntimeError(f"checkpoint read before recompute: {tid} op={op['op_id']}")
+                continue
+            row = rows.get(tid)
+            if not row or row["kind"] not in ("activation", "saved_activation"):
+                continue
+            if tid not in produced:
+                if strict:
+                    raise ValueError(f"uninitialized saved activation without producer: {tid} op={op['op_id']}")
+                continue
+            entry = retained.setdefault(tid, dict(
+                tensor=tid, bytes=row["bytes"], offset=row["offset"],
+                producer=produced[tid], consumers=[]))
+            entry["consumers"].append(dict(op_id=op["op_id"], port=port, kernel=op.get("kernel_id")))
+            entry["last_read"] = op["op_id"]
+        if op.get("role") == "checkpoint_rematerialize":
+            contract = op["rematerialize_contract"]
+            tid = contract["saved_tensor"]
+            saved = op["save_for_backward"].get(contract["saved_key"], {})
+            if strict and (tid not in recompute or saved.get("tensor") != tid or tid in rematerialized):
+                raise ValueError(f"invalid checkpoint writer for {tid}")
+            rematerialized.add(tid)
+    if strict and recompute != rematerialized:
+        raise ValueError(f"missing checkpoint writers: {sorted(recompute - rematerialized)}")
+    return dict(retained_bytes=sum(t["bytes"] for t in retained.values()),
+                tensors=list(retained.values()), recomputed=sorted(recompute))
+
+
 def build_layout(ir2: Dict[str, Any], manifest: Optional[Dict[str, Any]], align_bytes: int, strict: bool) -> Dict[str, Any]:
     tensors = ir2.get("tensors") or {}
     if not isinstance(tensors, dict):
@@ -268,6 +317,7 @@ def build_layout(ir2: Dict[str, Any], manifest: Optional[Dict[str, Any]], align_
             "checkpoint_policy": checkpoint_policy,
             "checkpoint_rematerialize_ops": int(checkpoint_summary.get("checkpoint_rematerialize_ops", 0) or 0),
         },
+        "activation_lifetimes": activation_lifetimes(ir2, placed, strict),
         "regions": region_rows,
         "tensors": placed,
         "total_bytes": int(total_bytes),

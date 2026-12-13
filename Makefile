@@ -6927,7 +6927,7 @@ v8-training-gradient-gate: $(LIB)
 	@$(PYTHON) -c "import torch, pytest"
 	@$(PYTHON) -m pytest -q --junitxml="$(V8_TRAIN_CERT_REPORT).gradients.xml" tests/test_v8_clef_joint_training.py tests/test_v8_training_float_inputs.py tests/test_v8_hyper_training.py \
 		tests/test_v8_decoder_lora_training.py tests/test_v8_lora_training.py tests/test_v8_packed_lora_training.py \
-		tests/test_v8_gradient_gate.py
+		tests/test_v8_gradient_gate.py tests/test_v8_gradient_circuit.py
 	@$(PYTHON) version/v8/scripts/check_gradient_gate_v8.py "$(V8_TRAIN_CERT_REPORT).gradients.xml"
 
 v8-training-certify-fp32: $(LIB) v8-training-gradient-gate

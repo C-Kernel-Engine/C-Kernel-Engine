@@ -74,6 +74,39 @@ def validate_training_references(providers, rules):
                 raise ValueError(f"{row['id']} references missing test {path}")
 
 
+def validate_forward_contracts(providers, doc):
+    """A map may bind a derivative directly or use a compiler-managed rule."""
+    rules = doc["rules"]
+    managed = doc["training_provider_rules"]
+    excluded = doc["non_differentiable_providers"]
+    unsupported = set(doc["unsupported_training_providers"])
+    seen = set()
+    for provider in providers:
+        kid = provider["id"]
+        direct = provider.get("direct_gradient_rule")
+        if not provider["declared_training_forward"] and not direct:
+            continue
+        seen.add(kid)
+        if sum((bool(direct), kid in managed, kid in excluded, kid in unsupported)) != 1:
+            raise ValueError(f"{kid} requires exactly one training gradient contract")
+        if kid in excluded or kid in unsupported:
+            continue
+        binding = direct or managed[kid]
+        names = binding if isinstance(binding, list) else [binding]
+        if not names:
+            raise ValueError(f"{kid} has an empty gradient contract")
+        for name in names:
+            rule = rules.get(name, {})
+            if rule.get("status") != "ready" or not rule.get("backward_ops"):
+                raise ValueError(f"{kid} lacks a ready backward rule: {name}")
+    stale = (set(managed) | set(excluded) | unsupported) - seen
+    if stale:
+        raise ValueError(f"stale training gradient contracts: {sorted(stale)}")
+    for op, name in doc["template_op_to_rule"].items():
+        if name is not None and not rules.get(name, {}).get("backward_ops"):
+            raise ValueError(f"{op} lacks backward operations for {name}")
+
+
 def inventory() -> dict[str, Any]:
     providers: list[dict[str, Any]] = []
     source_hash = hashlib.sha256()
@@ -96,6 +129,7 @@ def inventory() -> dict[str, Any]:
             "id": str(document["id"]), "op": str(document["op"]),
             "map": str(path.relative_to(ROOT)), "family": _family(document, path),
             "quant": document.get("quant", {}),
+            "direct_gradient_rule": document.get("training_contract", {}).get("differentiation", {}).get("gradient_rule"),
             "declared_backward": declared_backward,
             "backward_named_without_mode": named_backward and not declared_backward,
             "declared_training_forward": modes.get("training") is True and not declared_backward,
@@ -103,8 +137,9 @@ def inventory() -> dict[str, Any]:
                            if isinstance(item, str) and re.fullmatch(r"[\w./-]+\.(?:py|c|cpp|sh)", item)],
             "registered_tests": bool(tests.get("parity") or tests.get("unit")),
         })
-    rules = json.loads((MAPS.parent / "scripts/grad_rules_v8.json").read_text())["rules"]
-    validate_training_references(providers, rules)
+    doc = json.loads((MAPS.parent / "scripts/grad_rules_v8.json").read_text())
+    validate_training_references(providers, doc["rules"])
+    validate_forward_contracts(providers, doc)
     authoring_hash, authoring_modules = _authoring_modules()
     operations: list[dict[str, Any]] = []
     by_operation: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)

@@ -37,6 +37,15 @@ class V8TrainingWorkflowTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.workflow = _load()
 
+    def test_gradient_health_tracks_scale_without_rejecting_matching_zeros(self):
+        result = self.workflow._compare_named_snapshot(
+            np.array([0, 0, 1e-4, 1e4]), np.array([0, 1, 1, 1]),
+            ["inactive", "lost", "tiny", "large"], [1] * 4, atol=1e-6, gradient=True)
+        self.assertFalse(result["passed"])
+        self.assertTrue(result["tensors"][0]["passed"])
+        self.assertEqual([t["gradient_health"]["signal"] for t in result["tensors"]],
+                         ["BOTH_ZERO", "ZERO_VS_NONZERO", "SMALL_VS_REFERENCE", "LARGE_VS_REFERENCE"])
+
     def test_named_update_comparison_reports_gradient_ownership_and_rejects_routing(self) -> None:
         expected = np.array([1000.0, 0.0, 2.0], dtype=np.float32)
         actual = np.array([1000.0, 1.0, 2.0], dtype=np.float32)

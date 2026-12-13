@@ -112,6 +112,10 @@ def _load_train_layout_offsets(
         if tid in (tensor_dtypes or {}) and row.get("dtype") != tensor_dtypes[tid]:
             raise RuntimeError("layout dtype disagrees with IR: " + tid)
 
+        if tid.startswith(("optimizer.m.", "optimizer.v.")):
+            grad = "grad.weight." + tid.split(".", 2)[2]
+            if grad not in tensor_numel or nbytes != 4 * tensor_numel[grad] or row.get("dtype") != "fp32":
+                raise RuntimeError(f"invalid optimizer capacity for {tid}")
         off_f = int(off_b // 4)
 
         if tid.startswith("optimizer.m."):
@@ -1725,6 +1729,13 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         init_weight_specs.append((wname, var, int(numel)))
 
     layout_info = _load_train_layout_offsets(layout, tensor_numel, {tid: m.get("dtype", "fp32") for tid, m in tensors.items()})
+    if __package__:
+        from .validate_train_memory_layout_v8 import _validate_layout
+    else:
+        from validate_train_memory_layout_v8 import _validate_layout
+    audit = _validate_layout(layout, ir2, strict=True)
+    if not audit["passed"]:
+        raise RuntimeError("invalid training layout: " + "; ".join(audit["failures"] + audit["warnings"]))
     typed_vars = {**tvars_f32, **tvars_bf16}
     tensor_offsets = layout_info["tensor_offsets_floats"]
     region_offsets = layout_info["region_offsets_floats"]
@@ -4018,6 +4029,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
             op_id = op.get("op_id")
             op_name = op.get("op")
             if not isinstance(kid, str):
+                if op.get("requires_grad") or phase.startswith("backward"):
+                    raise ValueError(f"missing kernel_id for {phase} op_id={op_id} {op_name}")
                 skipped_ops.append("op_id=%s missing kernel_id" % op_id)
                 ap("    /* skip op_id=%s (%s): missing kernel_id */" % (op_id, op_name))
                 idx += 1
@@ -4033,6 +4046,8 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
             if resolved is None:
                 if op.get("map_call"):
                     raise ValueError("training map call has no callable declaration: " + kid)
+                if op.get("requires_grad") or phase.startswith("backward"):
+                    raise ValueError(f"no callable declaration for {phase} op_id={op_id} {kid}")
                 skipped_ops.append("op_id=%s kernel_id=%s no callable declaration" % (op_id, kid))
                 ap("    /* skip op_id=%s (%s): kernel `%s` has no callable declaration */" % (op_id, op_name, kid))
                 idx += 1
