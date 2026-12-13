@@ -53,16 +53,13 @@
     }
   },
   "tests": {
-    "unit": ["unittest/test_quantize.py"],
-    "bench": ["scripts/bench_quantize.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_quantize.py --compare-numpy",
-        "tolerance": "1e-5",
-        "notes": "Compare quantized output against reference"
-      }
-    ]
+    "unit": [
+      "unittest/fusion/test_gemv_fused_quant_bias.py"
+    ],
+    "bench": [
+      "scripts/bench_quantize.py"
+    ],
+    "parity": []
   },
   "notes": "Quantize FP32 vector to Q8_0 format. Used in fused kernels to prepare activations for quantized GEMM."
 }

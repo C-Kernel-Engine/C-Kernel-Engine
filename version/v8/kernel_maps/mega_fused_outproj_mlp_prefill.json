@@ -68,16 +68,13 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_mega_fused_outproj_mlp.py"],
-    "bench": ["scripts/bench_mega_fused_outproj_mlp.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_mega_fused_outproj_mlp.py --compare-numpy",
-        "tolerance": "1e-3",
-        "notes": "Compare fused MLP output against unfused reference"
-      }
-    ]
+    "unit": [
+      "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py"
+    ],
+    "bench": [
+      "scripts/bench_mega_fused_outproj_mlp.py"
+    ],
+    "parity": []
   },
   "notes": "Mega-fused OutProj + MLP: Quantize attn_out → OutProj → Residual → RMSNorm → MLP (w1*w3→SwiGLU→w2) → Residual. Fuses 8 operations into 1."
 }

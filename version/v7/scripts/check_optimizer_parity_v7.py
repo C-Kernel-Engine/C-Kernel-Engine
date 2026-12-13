@@ -1,1 +1,1 @@
-../../v8/scripts/check_optimizer_parity_v8.py
+../../../tests/check_optimizer_parity_v8.py

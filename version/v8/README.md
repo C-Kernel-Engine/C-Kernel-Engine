@@ -1,6 +1,19 @@
 # Version 8
 
-`version/v8` is the active inference lane for text and multimodal bring-up.
+`version/v8` owns current inference and training development.
+
+## Training compiler
+
+Training and inference share provider maps and numerical contracts. Training
+adds a reverse pass, saved operands, gradient accumulation, optimizer state and
+a dedicated C emitter. The shared implementation lives in `scripts/lower_ir2_backward_v8.py`,
+`scripts/generate_train_layout_v8.py` and `scripts/codegen_train_runtime_v8.py`.
+Run `make v8-training-certify-fp32` for gradient parity or
+`make v8-training-matrix-fp32` for training, resume and inference export.
+
+The v7 compatibility entry points retain legacy registry defaults. Training
+still consumes the v7 IR schema, templates, initialization, legacy bindings
+and build helpers. Keep those resources installed alongside v8.
 
 Current scope:
 - keep the inference runner, visualizer, run hub, and regression surface versioned as `v8`
@@ -9,7 +22,6 @@ Current scope:
 - expose a native `v8` operator surface for text and multimodal bring-up
 
 ## Training compiler
-
 
 Use `make regression-training-fast` for v8 generated FP32 gradients and
 native optimizer, QK norm, RMSNorm, SwiGLU and GEMM parity. The full target
@@ -28,7 +40,14 @@ templates and kernel maps there continue to trigger v8 regression.
 
 ## Runtime tools
 
-What is included here right now:
+The paths below are relative to `version/v8/`. The CLI remains
+`scripts/build_ir_v8.py`. Follow circuit stitching in `dsl_compiler/circuits.py`,
+provider selection in `providers.py`, graph assembly in `graph_ir.py` and
+fusion in `fusion.py` in that package. Follow the numbered lowering stages
+and `memory_layout.py` to the generated calls. See the
+[layered checks](../../docs/LAYERED_TEST_STRATEGY.md) before adding a provider.
+
+Current entry points and inputs:
 - `scripts/ck_run_v8.py`
 - `scripts/cks-v8-run`
 - `scripts/build_ir_v8.py`
@@ -322,3 +341,23 @@ separate prepared prefill and step arenas. Progression to subsequent
 generated blocks, RNG policy, and serving require additional runtime
 contracts. The real fixture requires about 20 GiB available memory. To retain
 the report, use `-o junit_family=xunit1 --junitxml sigma-native-step.xml`.
+
+### Matrix optimizer
+
+Set `ir2["config"]["muon_parameters"] = ["up"]` before layout and generation
+to select the trainable matrix `weight.up`. Use exact parameter names without
+the `weight.` prefix. The default is AdamW for every parameter. Keep embeddings,
+readouts, biases and norm scales on AdamW. Unknown, frozen and vector targets
+are rejected. The high-level FP32 decoder workflow still certifies AdamW.
+
+The checked FP32 reference implementation follows the
+[Muon algorithm](https://github.com/KellerJordan/Muon) with Nesterov momentum
+0.95, five quintic Newton–Schulz steps, FP64 inner reductions and matrix
+aspect scaling. It shares the learning rate and decoupled weight decay with
+AdamW. Nonzero gradient clipping is unsupported in this opt-in path.
+The first moment slot stores momentum and the second stays reserved.
+The generated runtime identity includes the selected parameter list and
+provider contract. Candidate arrays use at most 64 MiB of separate static
+storage, reported as `muon_candidate_bytes`. The implementation targets small
+matrices. Run `make v8-training-certify-fp32` for the synthetic mixed-optimizer
+trajectory and the ordinary decoder certification.

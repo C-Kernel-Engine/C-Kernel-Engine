@@ -2,7 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict
+
+
+def profile_coordinates(op: Dict[str, Any]) -> str:
+    """Pass declared call coordinates through to the generated timer."""
+    index = op.get("idx", -1)
+    section = op.get("section") or "unknown"
+    if type(index) is not int or index < -1 or not re.fullmatch(r"[A-Za-z0-9_.-]+", section):
+        raise ValueError("invalid profile call coordinates")
+    return f'{index}, "{section}"'
+
 
 
 def resolved_quantized_linear_emission(op: Dict[str, Any]) -> Dict[str, Any] | None:

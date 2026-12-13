@@ -40,9 +40,9 @@ class ReadoutTrainer:
             raise ValueError("native engine is unavailable for training")
         graph = build_training_ir(initial, questions)
         backend = ROOT / "version/v7/scripts"
-        backward = workflow._load_module("karpo_shared_backward", backend / "lower_ir2_backward_v7.py")
-        planner = workflow._load_module("karpo_shared_train_layout", backend / "generate_train_layout_v7.py")
-        codegen = workflow._load_module("karpo_shared_train_codegen", backend / "codegen_train_runtime_v7.py")
+        backward = workflow._load_module("karpo_shared_backward", ROOT / "version/v8/scripts/lower_ir2_backward_v8.py")
+        planner = workflow._load_module("karpo_shared_train_layout", ROOT / "version/v8/scripts/generate_train_layout_v8.py")
+        codegen = workflow._load_module("karpo_shared_train_codegen", ROOT / "version/v8/scripts/codegen_train_runtime_v8.py")
         compiler = workflow._load_module("karpo_shared_train_build", backend / "ck_run_v7.py")
         registry = training_registry()
         ir = backward.synthesize_ir2_backward(

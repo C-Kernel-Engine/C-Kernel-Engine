@@ -1,1 +1,1 @@
-../../v8/scripts/check_qk_norm_backward_parity_v8.py
+../../../tests/check_qk_norm_backward_parity_v8.py

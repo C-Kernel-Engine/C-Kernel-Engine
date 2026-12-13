@@ -23,9 +23,9 @@ for folder in (ROOT / 'version/v7/scripts', ROOT / 'version/v8/scripts'):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 import build_ir_train_v7 as author
-import lower_ir2_backward_v7 as backward
-import generate_train_layout_v7 as planner
-import codegen_train_runtime_v7 as codegen
+from version.v8.scripts import lower_ir2_backward_v8 as backward
+from version.v8.scripts import generate_train_layout_v8 as planner
+from version.v8.scripts import codegen_train_runtime_v8 as codegen
 import run_training_workflow_v8 as workflow
 from version.v8.scripts.lower_circuit_training_v8 import training_registry
 

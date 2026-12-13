@@ -34,7 +34,7 @@ except Exception as exc:  # pragma: no cover - env dependent
     _TORCH_IMPORT_ERROR = exc
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 UNITTEST_DIR = ROOT / "unittest"
 
 

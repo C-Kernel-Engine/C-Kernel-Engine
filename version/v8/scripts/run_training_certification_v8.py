@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Native v8 orchestration for generated FP32 forward/backward certification.
 
-The generated training implementation is shared with the proven v7 codegen path.
+The v8 backend also serves the legacy v7 commands.
 This command owns the v8 evidence contract: explicit parameter mapping, loaded
 library provenance, PyTorch comparison, negative controls, and fail-closed JSON.
 """
@@ -656,7 +656,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         },
         "implementation": {
             "orchestrator": "version/v8/scripts/run_training_certification_v8.py",
-            "shared_codegen": "version/v7/scripts/codegen_train_runtime_v7.py",
+            "shared_codegen": "version/v8/scripts/codegen_train_runtime_v8.py",
             "shared_runtime_builder": "version/v7/scripts/ck_run_v7.py:_ensure_train_runtime_artifacts",
             "oracle": "version/v7/scripts/oracle_snapshot_torch_v7.py:SnapshotQwenLikeOracle",
         },

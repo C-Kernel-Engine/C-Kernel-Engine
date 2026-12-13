@@ -30,7 +30,7 @@ class Qwen3VLCorpusCertificationTests(unittest.TestCase):
 
     def test_default_oracle_commit_matches_checked_in_gitlink(self) -> None:
         result = subprocess.run(
-            ["git", "ls-tree", "HEAD", "llama.cpp"], cwd=ROOT,
+            ["git", "ls-tree", "HEAD", "third_party/oracles/llama.cpp"], cwd=ROOT,
             capture_output=True, text=True,
         )
         if result.returncode != 0 or not result.stdout.strip():
