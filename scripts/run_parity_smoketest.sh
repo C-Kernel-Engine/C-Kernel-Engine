@@ -152,7 +152,7 @@ incr_skipped() { TESTS_SKIPPED=$((TESTS_SKIPPED + 1)); }
 # Update this when upgrading llama.cpp version
 DEFAULT_LLAMA_CPP_COMMIT="$(git -C "$ROOT_DIR" ls-tree HEAD third_party/oracles/llama.cpp 2>/dev/null | awk '{print $3}')"
 if [ -z "$DEFAULT_LLAMA_CPP_COMMIT" ]; then
-    DEFAULT_LLAMA_CPP_COMMIT="b344b48b1fd6c54eaaf976d1743f7f0459e5d196"
+    DEFAULT_LLAMA_CPP_COMMIT="c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61"
 fi
 LLAMA_CPP_COMMIT="${LLAMA_CPP_COMMIT:-$DEFAULT_LLAMA_CPP_COMMIT}"
 LLAMA_CPP_REPO="https://github.com/ggerganov/llama.cpp.git"

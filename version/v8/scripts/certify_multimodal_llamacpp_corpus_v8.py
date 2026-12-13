@@ -35,7 +35,7 @@ apply_profile = _PROFILE_MODULE.apply_profile
 BRIDGE = ROOT / "version" / "v8" / "scripts" / "run_multimodal_bridge_v8.py"
 PARITY = ROOT / "version" / "v8" / "scripts" / "compare_multimodal_multitoken_logits_v8.py"
 DEFAULT_NATIVE_CLI = ROOT / "build" / "ck-cli-v8"
-PINNED_LLAMA_COMMIT = "b344b48b1fd6c54eaaf976d1743f7f0459e5d196"
+PINNED_LLAMA_COMMIT = "c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61"
 DEFAULT_PROMPT = "Extract visible form fields as compact JSON."
 MODEL_PROFILES = BUILTIN_PROFILES
 
