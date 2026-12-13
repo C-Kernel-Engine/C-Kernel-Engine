@@ -47674,7 +47674,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_residual_add.py"
+          "tests/test_v8_prefill_independent_row_parallel.py"
         ],
         "bench": [
           "scripts/bench_residual_add.py"
@@ -69333,7 +69333,6 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm_q4_k.py",
           "unittest/test_q4k_q8k_llama_packed.cpp"
         ],
         "bench": [
@@ -70974,7 +70973,7 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_gemm_q6_k.py"
+          "unittest/test_q6k_q8k_parity.py"
         ],
         "bench": [
           "scripts/bench_gemm_q6_k.py"
@@ -73758,7 +73757,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemv_q4_k_q8_k.py"
+          "unittest/test_q4k_q8k_llama_packed.cpp"
         ],
         "bench": [
           "scripts/bench_gemv_q4_k_q8_k.py"
@@ -73928,7 +73927,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemv_q5_0.py"
+          "unittest/test_quant_kernels.py"
         ],
         "bench": [
           "scripts/bench_gemv_q5_0.py"
@@ -74071,7 +74070,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm_q5_0_q8_0.py"
+          "unittest/fusion/test_gemv_fused_quant_bias.py"
         ],
         "bench": [
           "scripts/bench_gemm_q5_0_q8_0.py"
@@ -74268,7 +74267,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemv_q5_1.py"
+          "unittest/test_q5_1_q8_1_neon_parity.py",
+          "tests/test_v8_two_row_batch_decode.py"
         ],
         "bench": [
           "scripts/bench_gemv_q5_1.py"
@@ -74696,7 +74696,7 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_gemv_q6_k_q8_k.py"
+          "unittest/test_q6k_q8k_parity.py"
         ],
         "bench": [
           "scripts/bench_gemv_q6_k_q8_k.py"
@@ -74928,7 +74928,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm_q8_0_q8_0.py"
+          "unittest/fusion/test_gemv_fused_quant_bias.py"
         ],
         "bench": [
           "scripts/bench_gemm_q8_0_q8_0.py"
@@ -98967,7 +98967,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mega_fused_attention_prefill.py"
+          "unittest/fusion/test_mega_fused_attention_prefill.py"
         ],
         "bench": [
           "scripts/bench_mega_fused_attention_prefill.py"
@@ -99170,7 +99170,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_mega_fused_outproj_mlp.py"
+          "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py"
         ],
         "bench": [
           "scripts/bench_mega_fused_outproj_mlp.py"
@@ -119333,7 +119333,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize_batch.py"
+          "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
           "scripts/bench_quantize.py"
@@ -119431,7 +119431,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize_batch.py"
+          "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
           "scripts/bench_quantize.py"
@@ -119536,7 +119536,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize.py"
+          "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
           "scripts/bench_quantize.py"
@@ -119651,7 +119651,7 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize.py"
+          "unittest/test_quantize_batch_parity.py"
         ],
         "bench": [
           "scripts/bench_quantize.py"
