@@ -1,5 +1,24 @@
 # Performance Testing Methodology
 
+## Reproduce a current Q4 comparison
+
+The historical plan below includes proposed commands such as `make perf-full`.
+For current builds with the llama.cpp oracle available, run the following from
+the repository root.
+
+```bash
+make test-q4k-prefill-sweep
+make test-q4k-q8k-llama-performance
+```
+
+Inspect `build/q4k-prefill.json` for the sweep. It checks exact outputs at
+M = 16, 32, 64, 128, 256 and 1028 with N = K = 2048. It compares the median
+of three CK/GGML time ratios per shape. Below 1 means CKE was faster. The
+second target uses a different production shape. Record CPU, affinity,
+threads and both revisions. For cached model runs use
+`make profile-v8-prefill-ops-quick` and record the actual prompt length.
+Measure end-to-end throughput separately.
+
 ## 1. Introduction
 
 This document outlines the comprehensive performance testing methodology for C-Kernel-Engine, designed to ensure systematic performance evaluation, regression detection, and continuous improvement.
