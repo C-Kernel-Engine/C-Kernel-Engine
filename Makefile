@@ -6952,7 +6952,8 @@ v8-compile-train-runtime:
 V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.json
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer
 
-v8-training-certify-fp32:
+v8-training-certify-fp32: $(LIB)
+	@$(PYTHON) -m unittest tests.test_v8_training_ownership tests.test_v8_encoder_bridge_training
 	@$(PYTHON) version/v8/scripts/run_training_certification_v8.py \
 		--run-dir "$(V8_TRAIN_CERT_RUN_DIR)" \
 		--json-out "$(V8_TRAIN_CERT_REPORT)"
