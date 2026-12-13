@@ -2126,9 +2126,11 @@ def test_nemotron_h_safetensors_to_bump_dry_run_maps_dense_mamba_attention_relu2
 
     ir1_ops = json.loads((out / "ir1_decode.json").read_text(encoding="utf-8"))["ops"]
     ir1_by_op = {(op["layer"], op["op"]): op for op in ir1_ops if "layer" in op}
-    ir1_mamba_in = ir1_by_op[(0, "mamba_in_proj")]
-    assert ir1_mamba_in["dataflow"]["inputs"]["x"]["slot"] == "layer_input"
-    assert ir1_mamba_in["dataflow"]["inputs"]["x"]["from_op"] == ir1_by_op[(0, "block_rmsnorm")]["op_id"]
+    for layer, projection in ((0, "mamba_in_proj"), (1, "q_proj"), (1, "k_proj"), (1, "v_proj")):
+        source = ir1_by_op[(layer, projection)]["dataflow"]["inputs"]["x"]
+        assert source["slot"] == "layer_input"
+        assert source["dtype"] == "fp32"
+        assert source["from_op"] == ir1_by_op[(layer, "block_rmsnorm")]["op_id"]
 
     lowered_ops = json.loads(lowered.read_text(encoding="utf-8"))["operations"]
     by_op = {(op["layer"], op["op"]): op for op in lowered_ops}
@@ -2982,7 +2984,11 @@ def test_qwen3vl_safetensors_vision_maps_temporal_patch_split(tmp_path: Path) ->
     native_calls = json.loads(native_call.read_text(encoding="utf-8"))["operations"]
     native_functions = {op.get("function") for op in native_calls}
     assert "patch_projection_image_bf16_native_storage" in native_functions
-    assert "mrope_qk_vision_bf16_storage" in native_functions
+    rope = next(op for op in native_calls if op["op"] == "rope_qk")
+    contract = rope["resolved_contract"]
+    assert contract["kernel_id"] == "mrope_qk_vision_bf16_storage"
+    assert contract["resolved_contract_id"] == "vision_mrope_fp32_input_fp32_compute_bf16_output"
+    assert rope["function"] == contract["function"] == "mrope_qk_vision_bf16_storage_parallel_dispatch"
     assert "gemm_nt_bf16_native_bf16_storage" in native_functions
     assert (
         "attention_forward_full_head_major_gqa_sdpa_bf16_storage"

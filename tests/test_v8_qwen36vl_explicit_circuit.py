@@ -226,10 +226,15 @@ class Qwen36VLExplicitCircuitTests(unittest.TestCase):
         api = codegen_prefill_v8.emit_multimodal_bridge_api([embedding_op], config)
         self.assertIn("return ck_multimodal_prefix_insert_f32(", api)
         self.assertIn("if (prefix_tokens > 0)", api)
-        self.assertEqual(
-            api.count("ck_parallel_prefill_release_transient_caches();"),
-            3,
-        )
+        for entry in ("from_embeddings", "segments_grid_ex", "visual_spans", "mixed_grid_ex"):
+            with self.subTest(entry=entry):
+                signature = f"CK_EXPORT int ck_model_forward_{entry}("
+                self.assertIn(signature, api)
+                body = api.split(signature, 1)[1].split("\n}", 1)[0]
+                release = "ck_parallel_prefill_release_transient_caches();"
+                self.assertEqual(body.count(release), 1)
+                self.assertLess(body.index("ck_prefill_from_embedded("), body.index(release))
+                self.assertLess(body.index(release), body.index("if (output) memcpy"))
         self.assertNotIn("for (int i = 0; i < count; ++i)", api)
 
     def test_explicit_stitch_cannot_fall_back_to_codegen_helpers(self) -> None:
