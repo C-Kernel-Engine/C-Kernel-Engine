@@ -5575,7 +5575,7 @@ CK_CLI_V8 := version/v8/src/ck_cli_v8.c
 CK_AUDIO_TRANSCRIBE_V8 := version/v8/src/ck_audio_transcribe_v8.c
 CK_AUDIO_ENCODER_DECODER_TRANSCRIBE_V8 := version/v8/src/ck_audio_encoder_decoder_transcribe_v8.c
 CK_SAMPLER_V8 := version/v8/src/ck_sampler_v8.c
-CK_BPE_TRAIN_V7 := version/v7/src/ck_bpe_train.c
+CK_BPE_TRAIN_V8 := version/v8/src/ck_bpe_train.c
 
 # Main orchestrator (ck run, ck list, etc.)
 # Suppress format-truncation warnings - paths are validated at runtime
@@ -5707,9 +5707,9 @@ ck-session-v8: $(BUILD_DIR)/libck_session_v8.so
 	@echo "Built: $(BUILD_DIR)/libck_session_v8.so"
 	@echo "Header: include/ck_session_v8.h"
 
-$(BUILD_DIR)/ck-bpe-train: $(CK_BPE_TRAIN_V7)
+$(BUILD_DIR)/ck-bpe-train: $(CK_BPE_TRAIN_V8)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ $(CK_BPE_TRAIN_V7) -lpthread -lm
+	$(CC) $(CFLAGS) -o $@ $(CK_BPE_TRAIN_V8) -lpthread -lm
 
 ck-bpe-train: $(BUILD_DIR)/ck-bpe-train
 	@echo ""
@@ -6372,28 +6372,28 @@ V7_CAPTURE_PROMPT ?= Hello
 V7_CAPTURE_MAX_TOKENS ?= 1
 V7_REPORT_DIR ?= version/v7/.cache/reports
 V7_CLI_TEMPLATE_ARGS = $(if $(filter none,$(V7_CHAT_TEMPLATE)),--no-chat-template,$(if $(findstring --chat-template none,$(V7_RUN_ARGS)),--no-chat-template,))
-V8_MODEL ?= $(V7_MODEL)
-V8_CHAT_TEMPLATE ?= $(V7_CHAT_TEMPLATE)
-V8_WEIGHT_DTYPE ?= $(V7_WEIGHT_DTYPE)
+V8_MODEL ?= hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf
+V8_CHAT_TEMPLATE ?= auto
+V8_WEIGHT_DTYPE ?=
 V8_WEIGHT_DTYPE_ARG := $(if $(strip $(V8_WEIGHT_DTYPE)),--weight-dtype $(V8_WEIGHT_DTYPE),)
 V8_RUN_ARGS ?= $(V8_WEIGHT_DTYPE_ARG) $(if $(filter auto,$(V8_CHAT_TEMPLATE)),,--chat-template $(V8_CHAT_TEMPLATE))
-V8_PERF_RUNTIME ?= $(V7_PERF_RUNTIME)
-V8_CLI_ARGS ?= $(V7_CLI_ARGS)
-V8_WITH_VTUNE ?= $(V7_WITH_VTUNE)
-V8_WITH_ADVISOR ?= $(V7_WITH_ADVISOR)
-V8_VTUNE_DEEP ?= $(V7_VTUNE_DEEP)
-V8_PREP_WITH_PYTHON ?= $(V7_PREP_WITH_PYTHON)
-V8_FORCE_COMPILE ?= $(V7_FORCE_COMPILE)
+V8_PERF_RUNTIME ?= cli
+V8_CLI_ARGS ?=
+V8_WITH_VTUNE ?= 1
+V8_WITH_ADVISOR ?= 1
+V8_VTUNE_DEEP ?= 1
+V8_PREP_WITH_PYTHON ?= 1
+V8_FORCE_COMPILE ?= 1
 V8_FORCE_COMPILE_ARG := $(if $(filter 1,$(V8_FORCE_COMPILE)),--force-compile,)
-V8_FORCE_CONVERT ?= $(V7_FORCE_CONVERT)
+V8_FORCE_CONVERT ?= 1
 V8_FORCE_CONVERT_ARG := $(if $(filter 1,$(V8_FORCE_CONVERT)),--force-convert,)
-V8_AUTO_OPEN ?= $(V7_AUTO_OPEN)
-V8_DEMO_CONTEXT ?= $(V7_DEMO_CONTEXT)
-V8_DEMO_PROMPT ?= $(V7_DEMO_PROMPT)
-V8_DEMO_MAX_TOKENS ?= $(V7_DEMO_MAX_TOKENS)
-V8_CAPTURE_CONTEXT ?= $(V7_CAPTURE_CONTEXT)
-V8_CAPTURE_PROMPT ?= $(V7_CAPTURE_PROMPT)
-V8_CAPTURE_MAX_TOKENS ?= $(V7_CAPTURE_MAX_TOKENS)
+V8_AUTO_OPEN ?= 1
+V8_DEMO_CONTEXT ?= 1024
+V8_DEMO_PROMPT ?= Hello
+V8_DEMO_MAX_TOKENS ?= 16
+V8_CAPTURE_CONTEXT ?= 1024
+V8_CAPTURE_PROMPT ?= Hello
+V8_CAPTURE_MAX_TOKENS ?= 1
 V8_REPORT_DIR ?= version/v8/.cache/reports
 V8_ARCH_CONTRACT_JSON ?= $(V8_REPORT_DIR)/architecture_contracts_latest.json
 V8_CLI_TEMPLATE_ARGS = $(if $(filter none,$(V8_CHAT_TEMPLATE)),--no-chat-template,$(if $(findstring --chat-template none,$(V8_RUN_ARGS)),--no-chat-template,))
@@ -6963,7 +6963,7 @@ test-v8-packed-lora: $(LIB)
 	@$(PYTHON) -c "import numpy, torch"
 	@$(PYTHON) -m pytest -q tests/test_v8_packed_lora_training.py
 
-v8-training-matrix-nightly: test-v8-packed-lora
+v8-training-matrix-nightly: test-v8-packed-lora test-v8-bpe-train-parity
 	@$(PYTHON) version/v8/scripts/run_training_matrix_v8.py \
 		--profile 6l_gqa --epochs 2 --grad-accum 2 \
 		--max-train-tokens 128 --max-validation-tokens 64 \
@@ -7226,8 +7226,8 @@ v8-train-parity-drift-smoke:
 v8-train-parity-long-horizon:
 	@$(MAKE) --no-print-directory v7-train-parity-long-horizon
 
-test-v8-bpe-train-parity:
-	@$(MAKE) --no-print-directory test-v7-bpe-train-parity
+test-v8-bpe-train-parity: tokenizer ck-bpe-train
+	@$(PYTHON) version/v8/scripts/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
 
 v8-gate-train:
 	@$(MAKE) --no-print-directory v7-gate-train

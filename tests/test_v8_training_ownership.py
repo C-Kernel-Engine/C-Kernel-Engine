@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import subprocess
 
 VERSION = Path(__file__).resolve().parents[1] / "version"
 
@@ -21,6 +22,14 @@ class TrainingOwnership(unittest.TestCase):
             with self.subTest(source=path.name):
                 self.assertTrue(path.resolve().is_relative_to(VERSION / "v8"))
                 self.assertNotRegex(path.read_text(), r"""version/v7/|["']version["'] / ["']v7["']|from version[.]v7|import [a-z_]+_v7\b""")
+
+    def test_clean_bpe_build_uses_v8_sources(self):
+        plan = subprocess.check_output(
+            ["make", "--no-print-directory", "-Bn", "ck-bpe-train"],
+            cwd=VERSION.parent, text=True,
+        )
+        self.assertIn("version/v8/src/ck_bpe_train.c", plan)
+        self.assertNotIn("version/v7/", plan)
 
     def test_entry_points(self):
         for name in ("lower_ir2_backward", "generate_train_layout", "codegen_train_runtime"):
