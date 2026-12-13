@@ -4059,6 +4059,11 @@ test-q4k-q8k-llama-packed-quick: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 		LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
 		$(Q4K_Q8K_LLAMA_PACKED_BIN) --quick
 
+.PHONY: profile-q4k-prefill
+profile-q4k-prefill: $(Q4K_Q8K_LLAMA_PACKED_BIN)
+	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		scripts/profile_q4k_prefill.sh "$<" "$(BUILD_DIR)/q4k-profile"
+
 .PHONY: test-q4k-prefill-sweep
 test-q4k-prefill-sweep: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \

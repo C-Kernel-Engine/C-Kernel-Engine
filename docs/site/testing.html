@@ -1085,6 +1085,21 @@ CK_Q4K_BASELINE=build/reference.json CK_Q4K_MAX_REGRESSION_PCT=10 make test-q4k-
     <code>make llamacpp-parity-perf</code> use row dots, so use the production
     sweep for dispatch decisions and a full model replay for throughput.</p>
 
+  <h2>Attributing Q4_K prefill time</h2>
+  <p>With Linux perf available run <code>make profile-q4k-prefill</code>.
+    The default case uses 1,028 tokens, 2,048 input and output channels and
+    four threads. Under <code>build/q4k-profile</code>, compare the CK and
+    GGML counter CSV files from independently enabled warm regions.
+    The CK log includes Q8_K conversion and dispatch time. Dispatch includes
+    scheduling and synchronization. Standalone x8 weight packing runs outside
+    both timed regions.</p>
+  <p>Inspect <code>perf list</code> before overriding <code>CK_PERF_EVENTS</code>.
+    On supported Ryzen hosts add <code>ls_dmnd_fills_from_sys.dram_io_all</code>
+    and <code>fp_ret_sse_avx_ops.all</code> to the event list for demand fills
+    and floating point operations. These exclude some traffic and integer work.
+    Use memory controller counters for total bandwidth and a sampling profile
+    to distinguish worker waits from compute. Confirm timing with the unprofiled sweep.</p>
+
   <h2>No-root Quantized Performance Workflow</h2>
   <p>
     On shared Xeon systems where <code>perf</code>, VTune, or Advisor are unavailable,
