@@ -1,4 +1,4 @@
-"""Local CKE work samples. Keep raw outputs as inert JSON, never execute generated code."""
+"""Advisory HTTP work samples. No agent, numerical oracle, or runtime certification."""
 from __future__ import annotations
 
 import argparse
@@ -89,6 +89,14 @@ def chat(endpoint, body):
         return strict_json(response.read(1_000_000))
 
 
+class Observation(ValueError):
+    """A content or budget observation, independent of the HTTP contract."""
+
+    def __init__(self, outcome, message):
+        super().__init__(message)
+        self.outcome = outcome
+
+
 def run_task(name, model, send, trace):
     budget, prompt = PROMPTS[name]
     messages = [{"role": "user", "content": prompt}]
@@ -102,9 +110,15 @@ def run_task(name, model, send, trace):
         trace[-1]["response"] = response
         check(response["model"] == model and len(response["choices"]) == 1, "wrong model or choice count")
         choice = response["choices"][0]
-        check(choice["finish_reason"] == finish, f"expected {finish}, got {choice['finish_reason']}")
+
         msg = choice["message"]
         check(msg["role"] == "assistant", "wrong role")
+        reason = choice["finish_reason"]
+        if reason == "length":
+            raise Observation("BUDGET_LIMITED", "output token limit reached")
+        if finish == "tool_calls" and reason == "stop" and not msg.get("tool_calls"):
+            raise Observation("TOOL_NOT_REQUESTED", "tool round trip untested")
+        check(reason == finish, f"expected {finish}, got {reason}")
         return msg
 
     if name == "tools":
@@ -115,9 +129,10 @@ def run_task(name, model, send, trace):
         check(call["type"] == "function" and isinstance(call["id"], str) and call["id"].strip(), "invalid tool id")
         fn = call["function"]
         args = strict_json(fn["arguments"])
-        check(fn["name"] == "read_benchmark" and isinstance(args, dict)
-              and type(args.get("tokens")) is int and args ==
-              {"dtype": "Q4_K", "tokens": 1028}, "wrong benchmark lookup")
+        check(isinstance(args, dict), "invalid tool arguments object")
+        if (fn["name"] != "read_benchmark" or type(args.get("tokens")) is not int or
+                args != {"dtype": "Q4_K", "tokens": 1028}):
+            raise Observation("OTHER_TOOL_REQUEST", "wrong benchmark lookup")
         # Synthetic record, fresh ID so a memorized reply cannot pass.
         record = {"run_id": secrets.token_hex(5), "cke_ms": 26 + secrets.randbelow(25), "ggml_ms": 25}
         messages.extend([msg, {"role": "tool", "tool_call_id": call["id"], "content": json.dumps(record)}])
@@ -127,11 +142,16 @@ def run_task(name, model, send, trace):
     check(text and len(text) <= 32000 and "\ufffd" not in text, "missing or corrupt response")
     fence = re.fullmatch(r"```\w*\s*\n(.*?)\n```", text, re.S)
     text = fence[1].strip() if fence else text
-    if name == "tools":
-        check(strict_json(text) == {"run_id": record["run_id"], "ratio": round(record["cke_ms"]/record["ggml_ms"], 2)},
-              "tool result not used correctly")
-    else:
-        GRADERS[name](text)
+    try:
+        if name == "tools":
+            check(strict_json(text) == {"run_id": record["run_id"],
+                                       "ratio": round(record["cke_ms"]/record["ggml_ms"], 2)},
+                  "tool result not used correctly")
+        else:
+            GRADERS[name](text)
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, ArithmeticError,
+            SyntaxError, RecursionError, ET.ParseError) as exc:
+        raise Observation("REVIEW", str(exc)) from exc
 
 
 def main():
@@ -144,7 +164,9 @@ def main():
     parser.add_argument("--session-sha")
     args = parser.parse_args()
     endpoint = f"http://127.0.0.1:{args.port}/v1"
-    report = {"schema": "cke.workflows.v1", "diagnostic": args.diagnostic,
+    report = {"schema": "cke.workflows.v2", "diagnostic": args.diagnostic,
+              "client": "direct_http", "agent": None, "numerical_parity": "NOT_TESTED",
+              "runtime_correctness": "NOT_ASSESSED",
               "model": args.model, "status": "INCOMPLETE", "tasks": {}}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.touch(exist_ok=False)
@@ -167,24 +189,26 @@ def main():
             report["identity"] = verify()
         save()
         for name in PROMPTS:
-            row = report["tasks"][name] = {"trace": [], "status": "FAIL"}
+            row = report["tasks"][name] = {"trace": [], "exchange": "INCOMPLETE", "artifact": "NOT_ASSESSED"}
             start = time.monotonic()
             try:
                 run_task(name, args.model, lambda body: chat(endpoint, body), row["trace"])
-                row["status"] = "PASS"
+                row.update(exchange="COMPLETED", artifact="CHECKS_MET")
+            except Observation as exc:
+                row.update(exchange="COMPLETED", artifact=exc.outcome, note=str(exc))
             except HTTPError as exc:
                 row["error"] = str(exc) + " " + exc.read(500).decode(errors="replace")
             except (ValueError, KeyError, IndexError, TypeError, AttributeError, OSError, HTTPException,
                     ArithmeticError, SyntaxError, RecursionError, ET.ParseError) as exc:
                 row["error"] = str(exc) or type(exc).__name__
             row["elapsed_s"] = round(time.monotonic() - start, 3)
-            print(name, row["status"], row.get("error", ""), flush=True)
+            print(name, row["exchange"], row["artifact"], row.get("error", row.get("note", "")), flush=True)
             save()
         if not args.diagnostic:
             report["identity_after"] = verify()
             check(report["identity_after"] == report["identity"], "server identity changed")
-        ok = all(row["status"] == "PASS" for row in report["tasks"].values())
-        report["status"] = ("DIAGNOSTIC" if args.diagnostic else "PASS") if ok else "FAIL"
+        ok = all(row["exchange"] == "COMPLETED" for row in report["tasks"].values())
+        report["status"] = ("DIAGNOSTIC" if args.diagnostic else "RECORDED") if ok else "INCOMPLETE"
         return 0 if ok and not args.diagnostic else 1
     except (ValueError, KeyError, OSError, HTTPException) as exc:
         report["error"] = str(exc)

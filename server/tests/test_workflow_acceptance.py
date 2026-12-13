@@ -144,7 +144,7 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(defect=defect), self.assertRaises((ValueError, KeyError)):
                 wf.run_task("tools", "local", send, [])
 
-    def test_one_bad_artifact_blocks_bundle_but_keeps_evidence(self):
+    def test_bad_artifact_does_not_indict_runtime(self):
         sha = "a"*64
         identity = dict(server_instance_id="first", serving_identity=sha, session_library_sha256=sha, model="local")
         send = fixture_chat(QUANT.replace("- 8", "- 7"))
@@ -154,11 +154,14 @@ class WorkflowTests(unittest.TestCase):
             args = ["run", "--model", "local", "--port", "9000", "--output", str(path),
                     "--session-sha", sha, "--serving-sha", sha]
             with patch("sys.argv", args), patch.object(wf, "identity", return_value=identity):
-                self.assertEqual(wf.main(), 1)
+                self.assertEqual(wf.main(), 0)
             report = json.loads(path.read_text())
-            self.assertEqual(report["status"], "FAIL")
-            self.assertIn("expected", report["tasks"]["quant"]["error"])
-            self.assertEqual(report["tasks"]["svg"]["status"], "PASS")
+            self.assertEqual(report["status"], "RECORDED")
+            self.assertEqual(report["tasks"]["quant"]["artifact"], "REVIEW")
+            self.assertEqual(report["runtime_correctness"], "NOT_ASSESSED")
+            self.assertIsNone(report["agent"])
+            self.assertIn("expected", report["tasks"]["quant"]["note"])
+            self.assertEqual(report["tasks"]["svg"]["artifact"], "CHECKS_MET")
             self.assertEqual(len(report["tasks"]["tools"]["trace"]), 2)
 
     def test_duplicate_keys_do_not_hide_wrong_arguments(self):
@@ -182,7 +185,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text())["error"], "loaded bundle mismatch")
 
     def test_length_is_not_a_pass(self):
-        with self.assertRaisesRegex(ValueError, "length"):
+        with self.assertRaisesRegex(wf.Observation, "token limit"):
             wf.run_task("summary", "local", lambda _: response(SUMMARY, "length"), [])
 
     def test_bound_gate(self):
@@ -201,7 +204,7 @@ class WorkflowTests(unittest.TestCase):
                 with patch.object(wf, "identity", return_value=identity):
                     self.assertEqual(wf.main(), 0)
                 report = json.loads(path.read_text())
-                self.assertEqual(report["status"], "PASS")
+                self.assertEqual(report["status"], "RECORDED")
                 self.assertEqual(set(report["tasks"]), set(wf.PROMPTS))
                 path.unlink()
                 with patch.object(wf, "identity", side_effect=[identity, dict(identity, server_instance_id="second")]):

@@ -588,8 +588,8 @@ make v6.6-gate
     Use <code>make v8-regression-fast</code> for runtime smoke checks. A correct short
     answer does not establish numerical parity or certify useful work. Compare
     tensors with the numerical oracles separately. For a stronger instruction
-    model, start its tool-enabled serving bundle on loopback, then run the live
-    gate with the model ID and both expected hashes from the trusted build.
+    model, start its tool-enabled serving bundle on loopback, then run the direct
+    HTTP observations with the model ID and both expected hashes from the trusted build.
     Allow 1,450 output tokens per request and enough context for the template,
     prompts and completions. Use a fresh report path for every attempt.
   </p>
@@ -604,13 +604,17 @@ python version/v8/scripts/ck_serve_v8.py "$GGUF" --run "$RUN" --no-build --host 
   <pre class="code-block">SERVING_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["identity"])' "$RUN/serving.json")
 SESSION_SHA=$(sha256sum build/libck_session_v8.so | cut -d' ' -f1)
 make test-workflow-graders
-make v8-workflow-gate WORKFLOW_ARGS="--port 8000 --model $MODEL --serving-sha $SERVING_SHA --session-sha $SESSION_SHA --output build/workflows.json"</pre>
+make v8-workflow-observe WORKFLOW_ARGS="--port 8000 --model $MODEL --serving-sha $SERVING_SHA --session-sha $SESSION_SHA --output build/workflows.json"</pre>
   <p>
-    The offline target exercises positive and negative controls and runs as part
-    of fast regression. Only the live target requests model work. It checks the
-    loaded bundle and server instance before and after the suite. All six tasks
-    must pass in one run. For local investigation, replace both hash arguments
-    with <code>--diagnostic</code>. This writes a report and always exits nonzero.
+    The offline target checks the graders in CI. The live client collects direct
+    HTTP observations, with a synthetic tool round trip and no external agent.
+    <code>RECORDED</code> means the exchanges completed with a stable bundle identity.
+    It says nothing about numerical parity or model readiness. <code>REVIEW</code>
+    flags an artifact for inspection. A token limit yields <code>BUDGET_LIMITED</code>.
+    Inspect incomplete exchanges for serving, configuration or transport issues.
+    Use <code>--diagnostic</code> instead of hashes for unbound runs, which exit nonzero.
+    Check the publisher processor and SDK separately. Compare model behavior
+    only after matching the numerical oracle, dtype, template and decoding settings.
   </p>
   <ul>
     <li>Summarize a prefill handoff in 45 words while retaining the measurement,
@@ -630,8 +634,8 @@ make v8-workflow-gate WORKFLOW_ARGS="--port 8000 --model $MODEL --serving-sha $S
       readable contrast, card alignment, labels and directed connections.</li>
   </ul>
   <p>
-    Review each task's <code>error</code> and <code>trace</code> for requests,
-    responses, finish reasons and available CKE timings. Truncation fails.
+    Review each task's <code>note</code>, <code>error</code> and <code>trace</code> for requests,
+    responses, finish reasons and available CKE timings.
     Review prose quality and visual design separately. Treat model output as
     untrusted data. Compare the same prompts, budgets, template and decoding
     settings on a reference runtime before attributing a failure to CKE.
