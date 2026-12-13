@@ -86,7 +86,7 @@ The reference timer includes NVIDIA's prompt formatting, tokenization and image
 preparation. The C timer starts with token IDs and original 1600×900 RGB frames.
 See `oracle_preparation_seconds` for the full reference preparation cost.
 
-## CPU measurements
+## Original CPU measurements
 
 Three consecutive requests per implementation used the same eight physical
 performance cores on an Intel Core i7-14700T (Linux logical CPUs 0,2,4,6,8,10,12,14).
@@ -111,3 +111,33 @@ difference was 1.34e-5 across the ten steps, the largest Euclidean position
 difference was 4.11e-5 m and the largest rotation entry difference was 2.15e-6.
 The reference generated a left-turn explanation for a straight-ahead prompt.
 Treat this as evidence of an implementation match only.
+
+## Tiled CPU replay
+
+On AVX2 with FMA, attention now packs each head into the idle projection
+scratch buffer. Six queries share one 16-column tile for QK and for the
+weighted values. Causal masking uses a different limit per row. Short queries
+and other targets use the original loop. Changing dot product order can
+change FP32 rounding. The oracle gates above are unchanged.
+
+The shared checked projection processes 96-row windows, uses six AVX2 rows
+per tile, and parallelizes large finite checks and copies. It still validates
+the entire staged output before publication. Normalization, activation and
+residual jobs also use the CKE worker pool.
+
+[Updated report](../reports/alpamayo2-edge-tiled.json) on the same eight
+performance cores and input SHA-256, using the commands above under
+`taskset -c 0,2,4,6,8,10,12,14`. The reference was rerun before the native
+trials. Other processes were active during the measurements.
+
+| Path | Run 1 (s) | Run 2 (s) | Run 3 (s) | Median (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Generated C | 56.33 | 56.73 | 59.85 | 56.73 |
+| NVIDIA PyTorch CPU | 48.58 | 57.35 | 50.39 | 50.39 |
+
+The native median was 12.6% above the refreshed reference. Stage medians were
+27.57 s for vision and history, 23.13 s for prefill, 2.60 s for decoding and
+4.41 s for expert and poses. All 19 IDs matched. Maximum position error was
+0.0363 mm and maximum rotation element error was 1.79e-6. The 45.5% drop from
+the historical 104.00 s is indicative. A separate profiled run of the
+original build took 90.11 s, illustrating variation under shared host load.
