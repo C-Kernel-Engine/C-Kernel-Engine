@@ -1,0 +1,20 @@
+{
+  "classification": "no_new_runtime_dependency",
+  "scope": "v8 migration of training support",
+  "reason": "NumPy and PyTorch serve model initialization, checkpoint inspection and gradient reference generation. The Hugging Face tokenizer is the parity oracle. Both BPE loaders open the CKE tokenizer shared object.",
+  "reproduce": "Check out 57c07dae1e8e5db4bf842ccf065794e19205607c. Compare the archived and migrated paths and statements in the verification artifact using git show and Python ast.unparse. Run make test-v8-bpe-train-parity v8-training-certify-fp32.",
+  "covers": [
+    "version/v8/scripts/dump_embeddings_v8.py import:numpy",
+    "version/v8/scripts/dump_embeddings_v8.py import:torch",
+    "version/v8/scripts/init_tiny_train_model_v8.py import:numpy",
+    "version/v8/scripts/oracle_snapshot_torch_v8.py import:numpy",
+    "version/v8/scripts/oracle_snapshot_torch_v8.py import:torch",
+    "version/v8/scripts/test_bpe_train_parity_v8.py import:tokenizers",
+    "version/v8/scripts/test_bpe_train_parity_v8.py loader:ctypes.CDLL(str(lib_path",
+    "version/v8/scripts/train_bpe_v8.py loader:ctypes.CDLL(str(lib_path"
+  ],
+  "verification_artifact": "version/v8/reports/external-runtime/review/training-support-migration.json",
+  "artifacts": {
+    "version/v8/reports/external-runtime/review/training-support-migration.json": "c1b0a54b242f283fc3b377512e98abf5fcb14aa331b39e219b5244e95bb1682a"
+  }
+}
