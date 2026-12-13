@@ -34,7 +34,7 @@ def _git_output(*command: str) -> str | None:
 
 
 def _checked_in_llama_commit() -> str | None:
-    tree = _git_output("git", "-C", str(REPO_ROOT), "ls-tree", "HEAD", "llama.cpp")
+    tree = _git_output("git", "-C", str(REPO_ROOT), "ls-tree", "HEAD", "third_party/oracles/llama.cpp")
     if not tree:
         return None
     fields = tree.split()

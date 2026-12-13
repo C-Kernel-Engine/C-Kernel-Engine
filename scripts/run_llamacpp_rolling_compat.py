@@ -45,7 +45,7 @@ def git_output(args: list[str], *, cwd: pathlib.Path = ROOT) -> str:
 
 
 def pinned_commit() -> str:
-    row = git_output(["ls-tree", "HEAD", "llama.cpp"])
+    row = git_output(["ls-tree", "HEAD", "third_party/oracles/llama.cpp"])
     fields = row.split()
     if len(fields) < 3:
         raise RuntimeError("HEAD does not contain a llama.cpp gitlink")

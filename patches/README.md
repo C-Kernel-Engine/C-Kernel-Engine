@@ -5,8 +5,9 @@ set both variables to an isolated checkout and its full commit before building.
 Run these commands from the CKE root on Linux.
 
 ```bash
-export LLAMA_CPP_DIR="$PWD/llama.cpp"
-export LLAMA_CPP_COMMIT=$(git rev-parse HEAD:llama.cpp)
+git submodule update --init -- third_party/oracles/llama.cpp
+export LLAMA_CPP_DIR="$PWD/third_party/oracles/llama.cpp"
+export LLAMA_CPP_COMMIT=$(git rev-parse HEAD:third_party/oracles/llama.cpp)
 test "$(git -C "$LLAMA_CPP_DIR" rev-parse HEAD)" = "$LLAMA_CPP_COMMIT" || exit 1
 cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=ON -DGGML_OPENMP=OFF

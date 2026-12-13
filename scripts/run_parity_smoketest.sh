@@ -94,7 +94,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "CI Usage:"
             echo "  # Fresh clone, checkout, build, and test:"
-            echo "  rm -rf llama.cpp && ./scripts/run_parity_smoketest.sh"
+            echo "  ./scripts/run_parity_smoketest.sh"
             echo ""
             echo "  # Use specific commit:"
             echo "  LLAMA_CPP_COMMIT=abc123 ./scripts/run_parity_smoketest.sh"
@@ -150,9 +150,9 @@ incr_skipped() { TESTS_SKIPPED=$((TESTS_SKIPPED + 1)); }
 
 # Pinned llama.cpp commit for reproducible parity testing
 # Update this when upgrading llama.cpp version
-DEFAULT_LLAMA_CPP_COMMIT="$(git ls-tree HEAD llama.cpp 2>/dev/null | awk '{print $3}')"
+DEFAULT_LLAMA_CPP_COMMIT="$(git -C "$ROOT_DIR" ls-tree HEAD third_party/oracles/llama.cpp 2>/dev/null | awk '{print $3}')"
 if [ -z "$DEFAULT_LLAMA_CPP_COMMIT" ]; then
-    DEFAULT_LLAMA_CPP_COMMIT="07fbe19f1fbcfa09abca7cccc62eaf82c1567b7e"
+    DEFAULT_LLAMA_CPP_COMMIT="b344b48b1fd6c54eaaf976d1743f7f0459e5d196"
 fi
 LLAMA_CPP_COMMIT="${LLAMA_CPP_COMMIT:-$DEFAULT_LLAMA_CPP_COMMIT}"
 LLAMA_CPP_REPO="https://github.com/ggerganov/llama.cpp.git"
@@ -234,10 +234,10 @@ if [ "$SKIP_BUILD" = false ]; then
         log_warn "llama.cpp not found."
 
         # Try submodule first
-        if [ "$LLAMA_DIR" = "$ROOT_DIR/llama.cpp" ] && [ -f "$ROOT_DIR/.gitmodules" ] && grep -q "llama.cpp" "$ROOT_DIR/.gitmodules"; then
+        if [[ "$LLAMA_DIR" = "$ROOT_DIR/llama.cpp" || "$LLAMA_DIR" = "$ROOT_DIR/third_party/oracles/llama.cpp" ]] && [ -f "$ROOT_DIR/.gitmodules" ] && grep -q "llama.cpp" "$ROOT_DIR/.gitmodules"; then
             log_step "Initializing llama.cpp submodule..."
             cd "$ROOT_DIR"
-            git submodule update --init llama.cpp
+            git submodule update --init -- third_party/oracles/llama.cpp
             NEED_CHECKOUT=true
         else
             # Clone directly (for CI environments without submodule setup)
