@@ -167,6 +167,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "packed_iq3_avx2.h", "packed__iq3__avx2_8h.html", null ],
     [ "packed_iq3_s_dot.h", "packed__iq3__s__dot_8h.html", "packed__iq3__s__dot_8h" ],
     [ "packed_iq3_xxs_dot.h", "packed__iq3__xxs__dot_8h.html", "packed__iq3__xxs__dot_8h" ],
+    [ "packed_projection_train.c", "packed__projection__train_8c.html", "packed__projection__train_8c" ],
     [ "packed_q3_k_dot.h", "packed__q3__k__dot_8h.html", "packed__q3__k__dot_8h" ],
     [ "packed_text_io_checked.c", "packed__text__io__checked_8c.html", "packed__text__io__checked_8c" ],
     [ "projection_bf16_train.c", "projection__bf16__train_8c.html", "projection__bf16__train_8c" ],

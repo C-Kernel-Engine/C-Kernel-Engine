@@ -1,5 +1,11 @@
 var NAVTREEINDEX28 =
 {
+"structck__block__iq2__s.html#a6a0133ad7d6d5d8d8c05bd31541c10b2":[1,0,15,1],
+"structck__block__iq2__s.html#a6fba8b6f0b51a84ca6e1b7cf59b44fac":[1,0,15,3],
+"structck__block__iq2__s.html#a94b2e5cfb2f914ddd1afd7c90a1d0677":[1,0,15,4],
+"structck__block__iq2__xs.html":[1,0,16],
+"structck__block__iq2__xs.html#a09ff99c3a9a2f6276853893d57e56e23":[1,0,16,0],
+"structck__block__iq2__xs.html#a14ed22b17b8850504a1bac2bc60d5b30":[1,0,16,2],
 "structck__block__iq2__xs.html#ad671a4b2ea166d426c0bfdda601e8abf":[1,0,16,1],
 "structck__block__iq3__s.html":[1,0,17],
 "structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e":[1,0,17,1],
@@ -243,11 +249,5 @@ var NAVTREEINDEX28 =
 "structck__threadpool__profile__t.html#ad41c003f93d8a0942620e09d199b185b":[1,0,39,3],
 "structggml__init__params.html":[1,0,101],
 "structggml__init__params.html#a5b4bf877ba8af2df9bb60e82d7c1cf01":[1,0,101,2],
-"structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,101,1],
-"structggml__init__params.html#abe8bc32cccaebad17a238bd3055eac68":[1,0,101,0],
-"swiglu__kernels_8c.html":[2,0,1,1,212],
-"swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,212,3],
-"swiglu__kernels_8c.html#a0bf1546bf3001e047de6a2e40461fdc2":[2,0,1,1,212,1],
-"swiglu__kernels_8c.html#a102617ea5d170076dc9e1d6ac167617c":[2,0,1,1,212,10],
-"swiglu__kernels_8c.html#a18063a61725eeeeb371d7c9f1e0d410d":[2,0,1,1,212,13]
+"structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,101,1]
 };

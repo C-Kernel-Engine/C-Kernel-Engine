@@ -1,5 +1,11 @@
 var NAVTREEINDEX27 =
 {
+"structCPUInfo.html#ad5a579994982f5cee575bb9674abd238":[1,0,99,9],
+"structCPUInfo.html#ade0ca8a679c8ba6761283507550f2b84":[1,0,99,13],
+"structCPUInfo.html#ae25e58f2b50c70a860e5dcafa0af8d37":[1,0,99,17],
+"structCPUInfo.html#aec1d73dace532ccaa255243ad9222d44":[1,0,99,27],
+"structCPUInfo.html#aef5b41cc946c52f34e354c69a66bcde3":[1,0,99,39],
+"structCPUInfo.html#af5794c564eefe3fab7338e7fe1c5f61b":[1,0,99,16],
 "structCacheInfo.html":[1,0,12],
 "structCacheInfo.html#a2bbafb632144b03c4ac4d74fea63b438":[1,0,12,0],
 "structCacheInfo.html#a2d480cc7cf9fcab61720174ffad45770":[1,0,12,4],
@@ -243,11 +249,5 @@ var NAVTREEINDEX27 =
 "structck__audio__conv1d__job.html#afad6469bb1f8abae4e19d8a84eb7eaf1":[1,0,14,2],
 "structck__block__iq2__s.html":[1,0,15],
 "structck__block__iq2__s.html#a1b5f8241ddc3e6ee2bdce3efa85c7c77":[1,0,15,0],
-"structck__block__iq2__s.html#a60e958ccb62bc07deeab2da747993cad":[1,0,15,2],
-"structck__block__iq2__s.html#a6a0133ad7d6d5d8d8c05bd31541c10b2":[1,0,15,1],
-"structck__block__iq2__s.html#a6fba8b6f0b51a84ca6e1b7cf59b44fac":[1,0,15,3],
-"structck__block__iq2__s.html#a94b2e5cfb2f914ddd1afd7c90a1d0677":[1,0,15,4],
-"structck__block__iq2__xs.html":[1,0,16],
-"structck__block__iq2__xs.html#a09ff99c3a9a2f6276853893d57e56e23":[1,0,16,0],
-"structck__block__iq2__xs.html#a14ed22b17b8850504a1bac2bc60d5b30":[1,0,16,2]
+"structck__block__iq2__s.html#a60e958ccb62bc07deeab2da747993cad":[1,0,15,2]
 };
