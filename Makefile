@@ -7306,8 +7306,8 @@ validate-change-metadata:
 	@git fetch -q origin main 2>/dev/null || true
 	@$(PYTHON) scripts/validate_change_metadata.py commits --base "$$(git merge-base refs/remotes/origin/main HEAD 2>/dev/null || git merge-base HEAD~1 HEAD)" --head HEAD
 
-v8-parity-1tok:
-	@$(MAKE) --no-print-directory v7-parity-1tok
+v8-parity-1tok: $(LIB)
+	@$(PYTHON) tests/run_parity_1token_v8.py --json-out $(V8_REPORT_DIR)/parity_1token_latest.json
 
 V8_KERNEL_PARITY_OPT_JSON ?= $(V8_REPORT_DIR)/optimizer_parity_latest.json
 V8_KERNEL_PARITY_GEMM_JSON ?= $(V8_REPORT_DIR)/gemm_backward_shape_sweep_latest.json
@@ -7329,17 +7329,76 @@ v8-kernel-parity-train:
 	@$(PYTHON) tests/check_rms_swiglu_backward_parity_v8.py --require-fast --json-out $(V8_KERNEL_PARITY_RMS_SWIGLU_JSON)
 	@$(PYTHON) tests/check_gemm_backward_parity_v8.py --json-out $(V8_KERNEL_PARITY_GEMM_JSON)
 
-v8-train-parity-3:
-	@$(MAKE) --no-print-directory v7-train-parity-3
+V8_TRAIN_LONG_HORIZON_EPOCHS ?= 3
+V8_TRAIN_LONG_HORIZON_SEQ_LEN ?= 8
+V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS ?= 4096
+V8_TRAIN_LONG_HORIZON_GRAD_ACCUM ?= 8
+V8_TRAIN_LONG_HORIZON_VOCAB ?= 1024
+V8_TRAIN_LONG_HORIZON_D_MODEL ?= 256
+V8_TRAIN_LONG_HORIZON_HIDDEN ?= 1024
+V8_TRAIN_LONG_HORIZON_LR ?= 5e-4
+V8_TRAIN_LONG_HORIZON_SEED ?= 42
+V8_TRAIN_LONG_HORIZON_TEXT ?= Hello!
+V8_TRAIN_LONG_HORIZON_LOSS_TOL ?= 2e-5
+V8_TRAIN_LONG_HORIZON_PARAM_TOL ?= 3e-5
+V8_TRAIN_LONG_HORIZON_DIAG_EVERY ?= 10
+V8_TRAIN_LONG_HORIZON_JSON ?= $(V8_REPORT_DIR)/train_parity_long_horizon_latest.json
+V8_TRAIN_DRIFT_SMOKE_STEPS ?= 70
+V8_TRAIN_DRIFT_SMOKE_JSON ?= $(V8_REPORT_DIR)/train_parity_drift_smoke_latest.json
+V8_TRAIN_PROD_MAX_GRAD_NORM ?= 1.0
+V8_TRAIN_ENFORCE_PROD_SAFETY ?= 1
+V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR ?= 0
+V8_TRAIN_PROD_SAFETY_FLAGS := $(if $(filter 1,$(V8_TRAIN_ENFORCE_PROD_SAFETY)),--enforce-production-safety,) $(if $(filter 1,$(V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR)),--allow-unsafe-adamw-lr,)
 
-v8-train-parity-5:
-	@$(MAKE) --no-print-directory v7-train-parity-5
+v8-train-parity-3: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 3 --json-out $(V8_REPORT_DIR)/train_parity_epochs_3_latest.json
 
-v8-train-parity-drift-smoke:
-	@$(MAKE) --no-print-directory v7-train-parity-drift-smoke
+v8-train-parity-5: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 5 --json-out $(V8_REPORT_DIR)/train_parity_epochs_5_latest.json
 
-v8-train-parity-long-horizon:
-	@$(MAKE) --no-print-directory v7-train-parity-long-horizon
+
+v8-train-parity-drift-smoke: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
+		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
+		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
+		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
+		--grad-accum $(V8_TRAIN_LONG_HORIZON_GRAD_ACCUM) \
+		--optimizer adamw \
+		--lr $(V8_TRAIN_LONG_HORIZON_LR) \
+		--seed $(V8_TRAIN_LONG_HORIZON_SEED) \
+		--vocab $(V8_TRAIN_LONG_HORIZON_VOCAB) \
+		--d-model $(V8_TRAIN_LONG_HORIZON_D_MODEL) \
+		--hidden $(V8_TRAIN_LONG_HORIZON_HIDDEN) \
+		--loss-tol $(V8_TRAIN_LONG_HORIZON_LOSS_TOL) \
+		--param-tol $(V8_TRAIN_LONG_HORIZON_PARAM_TOL) \
+		--diag-every $(V8_TRAIN_LONG_HORIZON_DIAG_EVERY) \
+		--max-grad-norm $(V8_TRAIN_PROD_MAX_GRAD_NORM) \
+		--unsafe-adamw-lr-threshold 1e-3 \
+		$(V8_TRAIN_PROD_SAFETY_FLAGS) \
+		--max-steps $(V8_TRAIN_DRIFT_SMOKE_STEPS) \
+		--train-text "$(V8_TRAIN_LONG_HORIZON_TEXT)" \
+		--json-out "$(V8_TRAIN_DRIFT_SMOKE_JSON)"
+
+v8-train-parity-long-horizon: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
+		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
+		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
+		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
+		--grad-accum $(V8_TRAIN_LONG_HORIZON_GRAD_ACCUM) \
+		--optimizer adamw \
+		--lr $(V8_TRAIN_LONG_HORIZON_LR) \
+		--seed $(V8_TRAIN_LONG_HORIZON_SEED) \
+		--vocab $(V8_TRAIN_LONG_HORIZON_VOCAB) \
+		--d-model $(V8_TRAIN_LONG_HORIZON_D_MODEL) \
+		--hidden $(V8_TRAIN_LONG_HORIZON_HIDDEN) \
+		--loss-tol $(V8_TRAIN_LONG_HORIZON_LOSS_TOL) \
+		--param-tol $(V8_TRAIN_LONG_HORIZON_PARAM_TOL) \
+		--diag-every $(V8_TRAIN_LONG_HORIZON_DIAG_EVERY) \
+		--max-grad-norm $(V8_TRAIN_PROD_MAX_GRAD_NORM) \
+		--unsafe-adamw-lr-threshold 1e-3 \
+		$(V8_TRAIN_PROD_SAFETY_FLAGS) \
+		--train-text "$(V8_TRAIN_LONG_HORIZON_TEXT)" \
+		--json-out "$(V8_TRAIN_LONG_HORIZON_JSON)"
 
 test-v8-bpe-train-parity: tokenizer ck-bpe-train
 	@$(PYTHON) tests/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"

@@ -27,7 +27,7 @@ from pack_training_tokens_v8 import _TrueBPEHandle
 
 ROOT = Path(__file__).resolve().parents[3]
 CK_CHAT_SCRIPT = ROOT / "scripts" / "ck_chat.py"
-PROBE_CONTRACT_DIR = ROOT / "version" / "v7" / "data" / "probe_contracts"
+PROBE_CONTRACT_DIR = ROOT / "version" / "v8" / "data" / "probe_contracts"
 CONTRACT_SCHEMA = "ck.probe_report_contract.v1"
 REPORT_SCHEMA = "ck.probe_report.v1"
 DEFAULT_TOKENIZER_LIB = ROOT / "build" / "libckernel_tokenizer.so"
@@ -993,7 +993,9 @@ def main() -> int:
     run_dir = Path(args.run).expanduser().resolve()
     if not run_dir.exists():
         raise SystemExit(f"run dir not found: {run_dir}")
-    model_dir = run_dir / ".ck_build"
+    model_dir = run_dir / ".ck_build_v8"
+    if not (model_dir / "libmodel.so").exists():
+        model_dir = run_dir
     if not model_dir.exists():
         raise SystemExit(f"model dir not found: {model_dir}")
 
