@@ -55,14 +55,15 @@ measurement establishes end-to-end model throughput.
 ## Trace the upstream graph
 
 ```bash
-patches/build-ggml-trace.sh
-# Set trace to the printed checkout directory.
-CK_GGML_TRACE=1 Q4Q6_LLAMA_CPP_DIR="$trace" CK_QUANT_ORACLE_THREADS=4 \
-  make test-q4q6-llama-production-native 2>build/trace.log
-grep '^CK_GGML ' build/trace.log
+make check-llama-patch       # also required by make llamacpp-parity-full
+make patch                   # isolated trace build only
+make llamacpp-parity-trace   # fresh build, Q4/Q6 replay and trace assertions
+
 ```
 
-The script clones the selected commit into a fresh build directory, checks
+The trace target prints the log and checkout paths. Each checkout includes
+`cke-diagnostics.json` with the gitlink SHA and patch hashes.
+The script clones the pinned commit into a fresh build directory, checks
 the patch and builds GGML there. Drift fails this build. Only the trace
 build understands `CK_GGML_TRACE=1`. Each line records the first node and
 operation, output type and dimensions, first input type and width, worker

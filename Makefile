@@ -2979,7 +2979,7 @@ smollm-train-parity: $(LIB)
 	  --lr 1e-4
 
 # llama.cpp parity test (compares CK kernels against llama.cpp/ggml)
-# The parity helper builds directly from patches/test-kernel-parity.cpp.
+# The parity helper builds directly from third_party/diagnostics/llama.cpp/test-kernel-parity.cpp.
 # AVX-512 is auto-detected and enabled if available
 #
 # RECOMMENDED: Run 'make llamacpp-parity-rebuild' first time or when patches change
@@ -3296,9 +3296,26 @@ test-llamacpp-parity: llamacpp-parity
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
 .PHONY: test-llamacpp-contracts
 test-llamacpp-contracts:
-	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
+	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat tests.test_oracle_diagnostics
 
-llamacpp-parity-full: test-llamacpp-contracts
+ORACLE ?= llama.cpp
+.PHONY: patch patch-llama check-oracle stage-oracle check-llama-patch llamacpp-parity-trace
+check-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)"
+
+stage-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)" --stage
+
+check-llama-patch:
+	@$(PYTHON) scripts/oracle_diagnostics.py llama.cpp --require-patch
+
+patch patch-llama:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh
+
+llamacpp-parity-trace:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh --test
+
+llamacpp-parity-full: test-llamacpp-contracts check-llama-patch
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -5455,9 +5472,9 @@ libck_parity_llama.so: $(LIB_PARITY_LLAMA)
 # Requires llama.cpp to be cloned in llama.cpp/ subdirectory
 # Prevent the generic test-kernel-% convenience rule from treating this source
 # filename as a requested kernel test target.
-patches/test-kernel-parity.cpp: ;
+third_party/diagnostics/llama.cpp/test-kernel-parity.cpp: ;
 
-$(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
+$(LLAMA_KERNEL_TEST): third_party/diagnostics/llama.cpp/test-kernel-parity.cpp
 	@echo "Building llama.cpp kernel test library..."
 	@if [ ! -d "$(LLAMA_CPP_DIR)" ]; then \
 		echo "ERROR: llama.cpp not found. Clone it first:"; \
@@ -5472,7 +5489,7 @@ $(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
 	cd $(LLAMA_CPP_DIR) && \
 	GGML_LIB_DIR=$$(if [ -f build/bin/libggml.so ]; then echo build/bin; else echo build/lib; fi) && \
 	$(CXX) -shared -fPIC -o libggml_kernel_test.so \
-		"$(CURDIR)/patches/test-kernel-parity.cpp" \
+		"$(CURDIR)/third_party/diagnostics/llama.cpp/test-kernel-parity.cpp" \
 		-I ggml/include -I ggml/src \
 		-L $$GGML_LIB_DIR -lggml -lggml-cpu -lggml-base -lm -lpthread \
 		-Wl,-rpath,$(LLAMA_CPP_ABS)/$$GGML_LIB_DIR

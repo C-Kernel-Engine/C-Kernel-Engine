@@ -206,7 +206,7 @@ The implementation maintains exact numerical parity with the original:
 ## Next Steps
 
 1. **Apply llama.cpp patches** to enable full comparison testing
-   - Add attention flash test function to `patches/test-kernel-parity.cpp`
+   - Add attention flash test function to `third_party/diagnostics/llama.cpp/test-kernel-parity.cpp`
    - Rebuild llama.cpp test library with patches
 
 2. **Run performance benchmarks** to verify speedup

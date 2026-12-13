@@ -34,7 +34,6 @@ ALLOWED_DIRS = {
     "docs",
     "include",
     "llama.cpp",
-    "patches",
     "research",
     "scripts",
     "server",

@@ -1096,7 +1096,7 @@ permalink: /testing/
 CK_Q4K_BASELINE=build/reference.json CK_Q4K_MAX_REGRESSION_PCT=10 make test-q4k-prefill-sweep</code></pre>
   <p>Choose the regression budget from repeated measurements on your host.
     The comparison uses median CKE time across three process runs. For upstream
-    operation shapes and fusion spans run <code>patches/build-ggml-trace.sh</code>
+    operation shapes and fusion spans run <code>make llamacpp-parity-trace</code>
     and use its separate checkout with <code>CK_GGML_TRACE=1</code>.
     Repeat timings on an uninstrumented build. The helper timings in
     <code>make llamacpp-parity-perf</code> use row dots, so use the production
