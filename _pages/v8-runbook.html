@@ -705,6 +705,11 @@ A known axis mismatch fails in either mode.</p>
 to exercise bias ownership and the generated FP32 prefill-to-decode path with partial rotary tables,
 grouped heads and independent cache slots. Compare the released checkpoint against its publisher separately.</p>
 
+<h2 id="alpamayo2-edge">Alpamayo 2 Edge offline replay</h2>
+<p>Use the <a href="v8-alpamayo2-edge.html">Alpamayo 2 Edge replay guide</a> to compare
+the generated C implementation with NVIDIA’s PyTorch reference on one recorded clip.
+The check covers generated tokens, ten velocity predictions and 64 poses.</p>
+
 <h2 id="alpamayo2-edge-projections">Alpamayo 2 Edge offline BF16 projections</h2>
 <p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/scripts/build_alpamayo2_edge_v8.py">Alpamayo 2 Edge circuit</a> generates two
 independent C entries for one sample with 64 waypoints. All four ports use

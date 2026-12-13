@@ -1336,6 +1336,39 @@ separate profiling evidence and no equivalent performance gate. First HTTP audio
 is not first audible headset output. Qwen TTS was not tested.</p>
 </section>
 
+<section id="gemma4-special-tokens">
+<h2>Gemma 4 prompt rendering and special tokens</h2>
+<p>If a local run without a serving bundle reports an undefined <code>bos_token</code>,
+check the manifest, <code>tokenizer.json</code> and the loaded vocabulary together.
+Display decoding can hide a special token. In that case the renderer accepts a single
+spelling from <code>added_tokens</code> only if native lookup returns the same ID as
+the manifest. Ambiguous spellings and failed lookups leave the variable unresolved.
+The same check helps avoid a second beginning-of-sequence (BOS) token when the
+encoder adds one automatically.</p>
+
+<h3>Compare HTTP prompts offline</h3>
+<p>From the repository root, point <code>CK_GEMMA4_PROCESSOR</code> at a local
+<a href="https://huggingface.co/google/gemma-4-E4B-it">Gemma 4 E4B IT snapshot</a>
+with the original template, tokenizer and processor configuration. Use Transformers
+with Gemma 4 support and a matching PyTorch and torchvision installation.</p>
+<pre><code>CK_GEMMA4_PROCESSOR=/path/to/snapshot HF_HUB_OFFLINE=1 \
+  python -m pytest -q server/tests/test_gemma_tool_protocol.py -k publisher_processor</code></pre>
+<p>The scripted session compares the initial prompt and the continuation after a tool result
+with Google’s processor. It accounts for the BOS supplied by the encoder and requires
+no running model server.</p>
+
+<h3>Check a live tool session</h3>
+<p>Start the server with the resolved Gemma 4 <code>tools</code> profile and a 256-token
+output cap. Use <code>google-antigravity</code> 0.1.20. Set <code>MODEL</code> to the
+served model ID and supply the expected serving identity and session library hash from
+the build. Choose fresh paths for the workspace and report.</p>
+<pre><code>python -m server.gemma_antigravity_acceptance --endpoint http://127.0.0.1:8000/v1 --model "$MODEL" \
+  --expected-serving-identity "$SERVING_SHA" --expected-session-library-sha256 "$SESSION_SHA" \
+  --workspace build/gemma-sdk-work --output build/gemma-sdk.json</code></pre>
+<p>A live task exercises the agent, model and server together. Inspect the identity,
+tool calls and result handling when diagnosing failures. Neither check measures numerical parity.</p>
+</section>
+
 <section id="daisyrose-bf16-acceptance">
 <h2>DaisyRose BF16 serving acceptance</h2>
 <p>Use the <a href="https://huggingface.co/RadixArk/DaisyRose-27B/tree/64a4ec665091bb0c1931babce4e97e686eef3c5c">pinned DaisyRose checkpoint</a>
