@@ -7307,7 +7307,7 @@ validate-change-metadata:
 	@$(PYTHON) scripts/validate_change_metadata.py commits --base "$$(git merge-base refs/remotes/origin/main HEAD 2>/dev/null || git merge-base HEAD~1 HEAD)" --head HEAD
 
 v8-parity-1tok: $(LIB)
-	@$(PYTHON) version/v8/scripts/run_parity_1token_v8.py --json-out $(V8_REPORT_DIR)/parity_1token_latest.json
+	@$(PYTHON) tests/run_parity_1token_v8.py --json-out $(V8_REPORT_DIR)/parity_1token_latest.json
 
 V8_KERNEL_PARITY_OPT_JSON ?= $(V8_REPORT_DIR)/optimizer_parity_latest.json
 V8_KERNEL_PARITY_GEMM_JSON ?= $(V8_REPORT_DIR)/gemm_backward_shape_sweep_latest.json
@@ -7351,14 +7351,14 @@ V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR ?= 0
 V8_TRAIN_PROD_SAFETY_FLAGS := $(if $(filter 1,$(V8_TRAIN_ENFORCE_PROD_SAFETY)),--enforce-production-safety,) $(if $(filter 1,$(V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR)),--allow-unsafe-adamw-lr,)
 
 v8-train-parity-3: $(LIB)
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py --epochs 3 --json-out $(V8_REPORT_DIR)/train_parity_epochs_3_latest.json
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 3 --json-out $(V8_REPORT_DIR)/train_parity_epochs_3_latest.json
 
 v8-train-parity-5: $(LIB)
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py --epochs 5 --json-out $(V8_REPORT_DIR)/train_parity_epochs_5_latest.json
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 5 --json-out $(V8_REPORT_DIR)/train_parity_epochs_5_latest.json
 
 
 v8-train-parity-drift-smoke: $(LIB)
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py \
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
 		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
 		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
 		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
@@ -7380,7 +7380,7 @@ v8-train-parity-drift-smoke: $(LIB)
 		--json-out "$(V8_TRAIN_DRIFT_SMOKE_JSON)"
 
 v8-train-parity-long-horizon: $(LIB)
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py \
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
 		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
 		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
 		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \

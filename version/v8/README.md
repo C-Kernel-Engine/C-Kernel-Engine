@@ -380,6 +380,11 @@ successful capture. A decode run includes the initial prompt prefill.
 
 ### Optional training and evaluation tools
 
+Run these checks from a source checkout. The PyTorch parity harnesses and
+NumPy decoder diagnostics live in `tests/` alongside the training fixtures.
+The Make targets and `version/v8/test/` commands use those helpers only for
+testing. Generated models do not need the test tree.
+
 Use `make v8-parity-1tok v8-train-parity-3 v8-train-parity-5` for the
 PyTorch comparison and `make v8-train-parity-drift-smoke` for the bounded
 AdamW run. The full sweep is `make v8-train-parity-long-horizon`.

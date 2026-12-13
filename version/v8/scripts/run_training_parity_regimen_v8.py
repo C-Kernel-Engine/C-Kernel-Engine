@@ -43,7 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-TRAIN_PARITY = SCRIPT_DIR / "train_parity_epochs_v8.py"
+TRAIN_PARITY = ROOT / "tests" / "train_parity_epochs_v8.py"
 CHECK_REPLAY = SCRIPT_DIR / "check_replay_determinism_v8.py"
 CHECK_STITCH = SCRIPT_DIR / "run_training_certification_v8.py"
 CHECK_REPLAY_ACCUM = SCRIPT_DIR / "run_training_workflow_v8.py"
