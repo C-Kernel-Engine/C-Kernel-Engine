@@ -388,7 +388,7 @@ Inspect the implementation directly:
 - [v8 compiler scripts](version/v8/scripts/) parse, validate, lower, and generate C.
 - [C kernels](src/kernels/) implement the numerical and performance primitives.
 - The [v7 training runbook](https://c-kernel-engine.github.io/C-Kernel-Engine/v7-runbook.html)
-  covers the current FP32 forward/backward path for supported training circuits.
+  covers legacy compatibility. Start new work with the [v8 training compiler](version/v8/README.md#training-compiler).
 - [Tests](tests/) and [kernel unit tests](unittest/) preserve compiler, circuit, and numerical behavior.
 
 ## Current Scope
@@ -397,7 +397,7 @@ Inspect the implementation directly:
 |---|---|
 | v8 text inference | Active GGUF/safetensors conversion, generated runtimes, quantized prefill, KV-cached decode, and model-family regression lanes |
 | v8 vision inference | Local document readers for Unlimited-OCR, Granite Docling and OCRia Nano, alongside Qwen3-VL and other artifact-specific image-question lanes |
-| v7 training | FP32 forward/backward, optimizer, gradient accumulation, and training-kernel parity for supported circuits; not every inference kernel has a backprop implementation yet, and coverage is being expanded |
+| v8 training | FP32 forward/backward, optimizer, accumulation and training parity on supported circuits. v7 entry points remain available for legacy workflows. |
 | BF16 | Portable storage/rounding contracts are tested; native practical validation is resource-gated to AVX-512 BF16 or AMX-capable machines |
 | Audio | Transcription with Whisper, Parakeet, Cohere Transcribe and Nemotron ASR. Speech synthesis includes a standalone Phonon document reader and the model-specific WAV workflows above |
 | Decision models | [Text decisions, score replay and readout training](#decision-models), with checkpoint-specific evidence |

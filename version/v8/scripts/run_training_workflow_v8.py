@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generated-C training-to-export certification for a tiny Qwen3-style model.
 
-This v8-owned command selectively reuses the proven v7 training IR/code generator.
+This command uses the v8 training compiler with the legacy IR schema.
 It does not invoke v7's training orchestration or use Python to update CKE weights.
 """
 
@@ -2069,7 +2069,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "configuration": {**configuration, "training_config_sha256": training_config_sha256,
                 "unique_train_tokens": train_token_count, "token_presentations": train_token_count*args.epochs,
                 "numerical_contract": "strict_reference_order", "parallel_scaling_certified": False},
-            "implementation": {"orchestrator": str(Path(__file__).relative_to(ROOT)), "shared_training_codegen": "version/v7/scripts/codegen_train_runtime_v7.py",
+            "implementation": {"orchestrator": str(Path(__file__).relative_to(ROOT)), "shared_training_codegen": "version/v8/scripts/codegen_train_runtime_v8.py",
                 "shared_oracle": "version/v7/scripts/oracle_snapshot_torch_v7.py", "v7_training_cli_invoked": False,
                 "inference_codegen": "version/v8/scripts/ck_run_v8.py -> build_ir_v8.py -> codegen_v8.py",
                 "visualizer": "version/v8/tools/open_ir_visualizer_v8.py (v7 interface lineage)"},

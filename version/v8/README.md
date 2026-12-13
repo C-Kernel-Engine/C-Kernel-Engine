@@ -1,6 +1,19 @@
 # Version 8
 
-`version/v8` is the active inference lane for text and multimodal bring-up.
+`version/v8` owns current inference and training development.
+
+## Training compiler
+
+Training and inference share provider maps and numerical contracts. Training
+adds a reverse pass, saved operands, gradient accumulation, optimizer state and
+a dedicated C emitter. The shared implementation lives in `scripts/lower_ir2_backward_v8.py`,
+`scripts/generate_train_layout_v8.py` and `scripts/codegen_train_runtime_v8.py`.
+Run `make v8-training-certify-fp32` for gradient parity or
+`make v8-training-matrix-fp32` for training, resume and inference export.
+
+The v7 compatibility entry points retain legacy registry defaults. Training
+still consumes the v7 IR schema, templates, initialization, legacy bindings
+and build helpers. Keep those resources installed alongside v8.
 
 Current scope:
 - keep the inference runner, visualizer, run hub, and regression surface versioned as `v8`
