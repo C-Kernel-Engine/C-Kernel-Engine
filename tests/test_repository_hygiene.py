@@ -76,6 +76,9 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertEqual(coverage_losses(before, inventory(files)), [])
         for path in files:
             self.assertTrue(coverage_losses(before, inventory(files - {path})), path)
+        maps["a.json"]["tests"]["parity"].append({"command":"make parity-test"})
+        resolved = kernel_test_inventory(files, maps, {}, set(), "parity-test: lib")
+        self.assertIn("a.json: unresolved_make_targets parity-test", coverage_losses(resolved,inventory(files)))
         maps["new.json"] = {"tests": {"oracle": "planned"}}
         self.assertTrue(any("new.json" in e for e in coverage_losses(before, inventory(files))))
 

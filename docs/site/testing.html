@@ -1574,7 +1574,7 @@ layer.0.wv   max_diff=4.891e-06
 make test-gate-contracts COVERAGE_BASE=origin/main</code></pre>
   <p>Stage new files first. Open <code>build/test-coverage.json</code> and look up each
     provider by its v8 map filename. The audit checks unit paths, simple parity script
-    references and benchmark paths. It reports existing gaps and rejects new broken
+    references, simple single-target Make commands and benchmark paths. Generated Make targets may require manual review. It reports existing gaps and rejects new broken
     references, loss of the last unit or generated consumer link on a retained map,
     and new maps without either link. Omit <code>COVERAGE_BASE</code> for inventory only
     plus the verdict tests.</p>

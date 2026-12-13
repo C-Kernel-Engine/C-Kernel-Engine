@@ -239,8 +239,9 @@ def print_missing_tests(markdown=False):
             print("    All FP32 kernels have BF16 tests!")
 
 
-def kernel_test_inventory(files, maps, consumers, registered):
+def kernel_test_inventory(files, maps, consumers, registered, makefile=""):
     """Inventory declared links. File presence alone never certifies execution."""
+    targets = set(re.findall(r"^([a-zA-Z0-9_.-]+)\s*:", makefile, re.M))
     linked = defaultdict(list)
     for node, providers in consumers.items():
         if node.split("::", 1)[0] in files:
@@ -260,14 +261,18 @@ def kernel_test_inventory(files, maps, consumers, registered):
             bench = [bench]
         benchmarks = {p for p in bench if isinstance(p, str) and p.endswith((".py", ".sh", ".cpp", ".c"))}
         parity_scripts = set()
+        unresolved = set()
         for spec in tests.get("parity", []):
             if isinstance(spec, dict) and spec.get("command"):
                 parts = shlex.split(spec["command"])
+                if len(parts)==2 and parts[0]=="make" and parts[1] not in targets:
+                    unresolved.add(parts[1])
                 if len(parts) >= 2 and parts[0] in {"python", "python3", "bash"} and parts[1].endswith((".py", ".sh")):
                     parity_scripts.add(parts[1])
         rows[filename] = {
             "unit_files": sorted(present), "missing": sorted(paths - files),
             "missing_benchmarks": sorted(benchmarks - files),
+            "unresolved_make_targets": sorted(unresolved),
             "missing_parity_scripts": sorted(parity_scripts - files),
             "nightly_files": sorted(present & registered),
             "generated_consumers": sorted(linked[filename]),
@@ -280,7 +285,7 @@ def coverage_losses(previous, current):
     errors = []
     for name, row in current.items():
         old = previous.get(name, {})
-        for key in ("missing", "missing_benchmarks", "missing_parity_scripts"):
+        for key in ("missing", "missing_benchmarks", "missing_parity_scripts", "unresolved_make_targets"):
             for path in sorted(set(row[key]) - set(old.get(key, []))):
                 errors.append(f"{name}: {key} {path}")
         for key in ("unit_files", "generated_consumers"):
@@ -308,13 +313,13 @@ def audit_tests(output, base):
     def is_map(path):
         p = Path(path)
         return str(p.parent) == folder and p.suffix == ".json" and p.name not in {
-            "KERNEL_REGISTRY.json", "KERNEL_SOURCES.json"}
+            "KERNEL_REGISTRY.json", "KERNEL_SOURCES.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 
     registered = {s.test_file.relative_to(ROOT).as_posix() for s in TEST_SUITES.values()
                   if not s.explicit_only}
     files = {p for p in git("ls-files", "-z").decode().split("\0") if p and (ROOT / p).is_file()}
     maps = {Path(p).name: json.loads((ROOT / p).read_bytes()) for p in sorted(files) if is_map(p)}
-    rows = kernel_test_inventory(files, maps, json.loads((ROOT / index).read_bytes()), registered)
+    rows = kernel_test_inventory(files, maps, json.loads((ROOT / index).read_bytes()), registered, (ROOT / "Makefile").read_text())
     errors = []
     if not rows:
         raise ValueError("no tracked v8 maps")
@@ -327,7 +332,7 @@ def audit_tests(output, base):
                 if member.isfile() and is_map(member.name):
                     old_maps[Path(member.name).name] = json.load(archive.extractfile(member))
         old_index = json.loads(git("show", f"{sha}:{index}")) if index in old_files else {}
-        previous = kernel_test_inventory(old_files, old_maps, old_index, set())
+        previous = kernel_test_inventory(old_files, old_maps, old_index, set(), git("show", f"{sha}:Makefile").decode())
         errors = coverage_losses(previous, rows)
 
     inventory = sorted(p for p in files if Path(p).name.startswith("test_")
@@ -337,6 +342,7 @@ def audit_tests(output, base):
                "maps_with_missing_links": sum(bool(r["missing"]) for r in rows.values()),
                "maps_with_missing_benchmarks": sum(bool(r["missing_benchmarks"]) for r in rows.values()),
                "maps_with_missing_parity_scripts": sum(bool(r["missing_parity_scripts"]) for r in rows.values()),
+               "maps_with_unresolved_make_targets": sum(bool(r["unresolved_make_targets"]) for r in rows.values()),
                "maps_with_direct_nightly_files": sum(bool(r["nightly_files"]) for r in rows.values()),
                "maps_with_generated_consumers": sum(bool(r["generated_consumers"]) for r in rows.values())}
     output.parent.mkdir(parents=True, exist_ok=True)
