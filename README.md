@@ -500,7 +500,7 @@ Depending on the circuit and model lane, generated `libmodel.so` runtimes can pr
 - Prompt prefill over full token batches.
 - Autoregressive decode with per-layer KV cache.
 - Quantized and floating-point kernel paths selected by explicit capability.
-- FP32 teacher-forced forward/backward for supported v7 training circuits.
+- FP32 teacher-forced forward/backward for supported v8 training workflows.
 - Bounded semantic tensor exports for parity attribution.
 - IR and memory visualizations for inspecting the generated program.
 

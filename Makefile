@@ -906,6 +906,20 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 	@printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > $@.tmp
 	@if [ ! -f $@ ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
 
+# A separate numerical contract for newer GGML. Never overwrite the default library.
+WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
+$(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_F16_FP32_INPUT -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
+.PHONY: test-fp32-input-attention test-fp32-input-gemm
+test-fp32-input-attention test-fp32-input-gemm: $(WIDE_F16_LIB)
+	@set -e; for threads in $(if $(filter test-fp32-input-attention,$@),$${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24},1); do \
+		CK_NUM_THREADS=$$threads CK_F16_CONTRACT=fp32-input CK_BUILD_DIR="$(abspath $(dir $<))" \
+		CK_LLAMA_CPP_ROOT="$(LLAMA_CPP_ABS)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$$LD_LIBRARY_PATH" \
+		$(PYTHON) unittest/$(if $(filter test-fp32-input-attention,$@),test_attention_f16_split_kv,test_f16_gemm_llama_contract).py; \
+	done
+
 $(LIB): $(BUILD_STAMP) $(SRCS) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
@@ -2521,7 +2535,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -5289,12 +5303,14 @@ help:
 	@echo "  make v6.6-help       Show v6.6 HF URLs + commands"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
-	@echo "  │  V7 TRAINING FOUNDATION                                             │"
+	@echo "  │  V8 TRAINING AND LEGACY V7                                          │"
 	@echo "  └─────────────────────────────────────────────────────────────────────┘"
+	@echo "  make regression-training-fast  v8 gradient and kernel checks"
+	@echo "  make regression-training-full  Add the v8 decoder and composition matrix"
 	@echo "  make v7-help         Show v7 commands and scope"
 	@echo "  make v7-validate-contracts  Static v7 contract checks"
 	@echo "  make v7-parity-1tok  Deterministic fp32 1-token parity (C vs PyTorch)"
-	@echo "  make v7-gate         Required v7.0 correctness gate"
+	@echo "  make v7-gate         Manual legacy correctness gate"
 	@echo "  make v7              Alias for v7-gate"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
@@ -6551,7 +6567,7 @@ V7_BACKPROP_MATRIX_EXTENDED ?= 0
 V7_BACKPROP_MATRIX_CACHE_DIR ?= version/v7/.cache
 V7_BACKPROP_MATRIX_FORCE ?= 0
 V7_BACKPROP_MATRIX_FAMILIES ?=
-BACKPROP_LATEST_VERSION ?= v7
+BACKPROP_LATEST_VERSION ?= v8
 BACKPROP_FAST_TARGET ?= $(BACKPROP_LATEST_VERSION)-regression-backprop-fast
 BACKPROP_FULL_TARGET ?= $(BACKPROP_LATEST_VERSION)-regression-backprop-full
 V7_VISUALIZER_E2E_MODEL ?= $(if $(wildcard $(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen3-0.6B-GGUF),$(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen3-0.6B-GGUF,$(if $(wildcard $(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen2-0.5B-Instruct-GGUF),$(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen2-0.5B-Instruct-GGUF,$(V7_SMOKE_MODEL_QWEN2)))
@@ -6718,10 +6734,10 @@ v7-help:
 	@echo "  - production train safety defaults: max-grad-norm=$(V7_TRAIN_PROD_MAX_GRAD_NORM), enforce=$(V7_TRAIN_ENFORCE_PROD_SAFETY)"
 	@echo "  - v7-backprop-long-epoch defaults to smoke mode (set V7_BACKPROP_LONG_EPOCH_MODE=full for full horizon)"
 	@echo "  - runtime parity bitwise diagnostics: set V7_TRAIN_RUNTIME_PARITY_BITWISE=1 (forces --bitwise-parity)"
-	@echo "  - training family regression: regression-training-fast is the stable entrypoint and currently routes to $(BACKPROP_FAST_TARGET)"
-	@echo "  - compatibility aliases regression-backprop-fast and training-fast route to the same fast training family matrix"
+	@echo "  - training regression: regression-training-fast is the stable entrypoint and currently routes to $(BACKPROP_FAST_TARGET)"
+	@echo "  - compatibility aliases regression-backprop-fast and training-fast route to the same fast training checks"
 	@echo "  - versioned v7-regression-training-* and older backprop-named targets remain compatibility shims"
-	@echo "  - current v7 fast matrix covers qwen2/qwen3/gemma/nanbeige; full adds qwen35"
+	@echo "  - manual v7 fast matrix covers qwen2/qwen3/gemma/nanbeige; full adds qwen35"
 	@echo "  - family override for smoke/triage: V7_BACKPROP_MATRIX_FAMILIES=qwen3 or qwen2,qwen3"
 	@echo "  - canonical CK-vs-Torch train benchmark: make v7-benchmark-training-fp32"
 	@echo "  - locked workload profiler captures: make v7-profile-training-fp32-perf|vtune|advisor"
@@ -7148,6 +7164,10 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
+.PHONY: test-packed-input-gradients
+test-packed-input-gradients: $(LIB)
+	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) unittest/test_packed_input_gradients.py
+
 .PHONY: test-v8-quant-oracles
 test-v8-quant-oracles: $(LIB_QUANT)
 	$(PYTHON) -m pytest -q unittest/test_quant_kernels.py unittest/test_q8_k_quantize_parity.py
@@ -7208,11 +7228,25 @@ validate-change-metadata:
 v8-parity-1tok:
 	@$(MAKE) --no-print-directory v7-parity-1tok
 
+V8_KERNEL_PARITY_OPT_JSON ?= $(V8_REPORT_DIR)/optimizer_parity_latest.json
+V8_KERNEL_PARITY_GEMM_JSON ?= $(V8_REPORT_DIR)/gemm_backward_shape_sweep_latest.json
+V8_KERNEL_PARITY_RMS_SWIGLU_JSON ?= $(V8_REPORT_DIR)/rms_swiglu_backward_parity_latest.json
+V8_KERNEL_PARITY_QK_STRICT_ISA ?= 0
+V8_KERNEL_PARITY_QK_JSON ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_latest.json
+V8_KERNEL_PARITY_QK_JSON_STRICT ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_strict_latest.json
+
 v8-qk-norm-backward-parity:
-	@$(MAKE) --no-print-directory v7-qk-norm-backward-parity
+	@$(PYTHON) version/v8/scripts/check_qk_norm_backward_parity_v8.py --json-out $(V8_REPORT_DIR)/qk_norm_backward_parity_latest.json
 
 v8-kernel-parity-train:
-	@$(MAKE) --no-print-directory v7-kernel-parity-train
+	@$(PYTHON) version/v8/scripts/check_optimizer_parity_v8.py --json-out $(V8_KERNEL_PARITY_OPT_JSON)
+	@if [ "$(V8_KERNEL_PARITY_QK_STRICT_ISA)" = "1" ]; then \
+		$(PYTHON) version/v8/scripts/check_qk_norm_backward_parity_v8.py --isa-matrix --strict-isa --json-out $(V8_KERNEL_PARITY_QK_JSON_STRICT); \
+	else \
+		$(PYTHON) version/v8/scripts/check_qk_norm_backward_parity_v8.py --isa-matrix --json-out $(V8_KERNEL_PARITY_QK_JSON); \
+	fi
+	@$(PYTHON) version/v8/scripts/check_rms_swiglu_backward_parity_v8.py --require-fast --json-out $(V8_KERNEL_PARITY_RMS_SWIGLU_JSON)
+	@$(PYTHON) version/v8/scripts/check_gemm_backward_parity_v8.py --json-out $(V8_KERNEL_PARITY_GEMM_JSON)
 
 v8-train-parity-3:
 	@$(MAKE) --no-print-directory v7-train-parity-3
@@ -7230,12 +7264,11 @@ test-v8-bpe-train-parity: tokenizer ck-bpe-train
 	@$(PYTHON) version/v8/scripts/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
 
 v8-gate-train:
-	@$(MAKE) --no-print-directory v7-gate-train
+	@$(MAKE) --no-print-directory v8-regression-backprop-fast
 	@$(MAKE) --no-print-directory v8-validate-contracts
 	@$(MAKE) --no-print-directory v8-kernel-map-gate
 
 v8-gate:
-	@$(MAKE) --no-print-directory v7-gate
 	@$(MAKE) --no-print-directory v8-validate-contracts
 	@$(MAKE) --no-print-directory v8-kernel-map-gate
 	@$(MAKE) --no-print-directory v8-regression-fast
@@ -7587,6 +7620,15 @@ v7-regression-backprop-full:
 		--json-out "$(V7_BACKPROP_MATRIX_REPORT_ROOT)/full/v7_backprop_family_matrix_latest.json" \
 		--md-out "$(V7_BACKPROP_MATRIX_REPORT_ROOT)/full/v7_backprop_family_matrix_latest.md" \
 		$$extra_flags
+
+.PHONY: v8-regression-backprop-fast v8-regression-backprop-full v8-regression-training-fast v8-regression-training-full
+v8-regression-backprop-fast: v8-training-certify-fp32 v8-kernel-parity-train
+
+v8-regression-backprop-full: v8-regression-backprop-fast v8-training-matrix-fp32 v8-training-composition-fp32
+
+v8-regression-training-fast: v8-regression-backprop-fast
+
+v8-regression-training-full: v8-regression-backprop-full
 
 regression-backprop-fast: $(BACKPROP_FAST_TARGET)
 

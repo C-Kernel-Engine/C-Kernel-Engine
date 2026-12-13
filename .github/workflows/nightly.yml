@@ -223,7 +223,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -c .github/requirements-nightly-constraints.txt -r requirements.txt
-          pip install -c .github/requirements-nightly-constraints.txt -r version/v7/requirements.txt
           pip install -c .github/requirements-nightly-constraints.txt -r server/requirements.txt
           # v8 inference (ck_run_v8.py) hard-requires its own requirement set —
           # tiktoken in particular — and refuses to auto-bootstrap inside CI.
@@ -400,27 +399,19 @@ jobs:
                   "scripts/",
                   "src/",
                   "tests/",
+                  "include/",
+                  "unittest/",
                   "version/v7/scripts/",
                   "version/v7/templates/",
-                  "version/v7/regression/",
-                  "version/v7/test_assets/",
+                  "version/v7/kernel_maps/",
                   "version/v7/src/",
-                  "version/v8/scripts/",
-                  "version/v8/circuits/",
-                  "version/v8/contracts/",
-                  "version/v8/schemas/",
-                  "version/v8/kernel_maps/",
-                  "version/v8/regression/",
-                  "version/v8/test_assets/",
-                  "version/v8/src/",
+                  "version/v8/",
               )
               exact = {
                   "Makefile",
                   ".githooks/pre-commit",
                   ".githooks/pre-push",
                   ".github/workflows/nightly.yml",
-                  "version/v7/README.md",
-                  "version/v8/README.md",
               }
               for path in paths:
                   if path in exact or path.startswith(prefixes):
@@ -739,56 +730,24 @@ jobs:
                   ).strip()
           regression_payload = _normalize_regression_payload(regression_payload)
 
-          kernel_map_report = Path("version/v7/.cache/reports/kernel_map_validation_latest.json")
-          kernel_map_result = results_by_name.get("v7 Kernel Map Contracts")
+          kernel_map_report = Path("version/v8/.cache/reports/kernel_interface_audit_latest.json")
+          kernel_map_result = results_by_name.get("v8 Kernel Map Contracts") or {}
+          status = str(kernel_map_result.get("status", "not_run")).lower()
           kernel_map_payload = {
-              "status": "not_run",
+              "version": "v8",
+              "status": "fail" if status in ("fail", "timeout", "error") else status,
               "kernel_maps": 0,
-              "passed": 0,
-              "failed": 0,
-              "warnings": 0,
-              "sample_warnings": [],
-              "note": "v7-kernel-map-contracts did not publish a nightly summary.",
+              "note": kernel_map_result.get("error_msg") or "No current v8 interface inventory.",
           }
-          if kernel_map_report.exists():
-              doc = json.loads(kernel_map_report.read_text(encoding="utf-8"))
-              summary = doc.get("summary") if isinstance(doc.get("summary"), dict) else {}
-              warnings = doc.get("warnings") if isinstance(doc.get("warnings"), list) else []
-              kernel_map_payload = {
-                  "status": str(summary.get("status", "not_run")).lower(),
-                  "generated_at": _utc_mtime(kernel_map_report),
-                  "summary_path": str(kernel_map_report),
-                  "kernel_maps": int(summary.get("kernel_maps", 0) or 0),
-                  "passed": int(summary.get("passed", 0) or 0),
-                  "failed": int(summary.get("failed", 0) or 0),
-                  "warnings": int(summary.get("warnings", 0) or 0),
-                  "strict": bool(summary.get("strict", False)),
-                  "sample_warnings": [str(item) for item in warnings[:5]],
-                  "note": f"Source: {kernel_map_report}",
-              }
-          elif isinstance(kernel_map_result, dict):
-              result_status = str(kernel_map_result.get("status", "not_run")).lower()
-              kernel_map_payload = {
-                  "status": "fail" if result_status in ("fail", "timeout") else result_status,
-                  "kernel_maps": 0,
-                  "passed": 0,
-                  "failed": 0,
-                  "warnings": 0,
-                  "sample_warnings": [],
-                  "note": (
-                      "v7-kernel-map-contracts ran but did not publish "
-                      "kernel_map_validation_latest.json. "
-                      + str(kernel_map_result.get("error_msg", "") or "")
-                  ).strip(),
-              }
-          else:
-              prev = _load_previous_payload("kernel_map_contracts")
-              if prev and (prev.get("kernel_maps") or prev.get("summary_path")):
-                  kernel_map_payload = dict(prev)
-                  kernel_map_payload["note"] = (
-                      f"{prev.get('note', 'Preserved previous kernel-map snapshot.')} "
-                      "Preserved because this workflow did not publish a fresh kernel-map summary."
-                  ).strip()
+          if kernel_map_result and kernel_map_report.exists():
+              counts = json.loads(kernel_map_report.read_text(encoding="utf-8"))["counts"]
+              kernel_map_payload.update(
+                  generated_at=_utc_mtime(kernel_map_report),
+                  summary_path=str(kernel_map_report),
+                  kernel_maps=counts["kernel_maps"],
+                  counts=counts,
+                  note=kernel_map_result.get("error_msg") or f"Source: {kernel_map_report}",
+              )
 
           kernel_allocation_report = Path(
               "version/v8/.cache/reports/kernel_allocation_audit_latest.json"
@@ -843,88 +802,6 @@ jobs:
                   kernel_allocation_payload["note"] = (
                       f"{prev.get('note', 'Preserved previous allocation-debt snapshot.')} "
                       "Preserved because this workflow did not publish a fresh allocation audit."
-                  ).strip()
-
-          def _stage_group_status(row_passed, failed_stage_ids, prefix):
-              if row_passed:
-                  return "PASS"
-              prefix_failures = [stage for stage in failed_stage_ids if str(stage).startswith(prefix)]
-              if prefix_failures:
-                  return "FAIL"
-              return "PASS" if failed_stage_ids else "-"
-
-          backprop_report = Path("version/v7/.cache/reports/backprop_family_matrix/full/v7_backprop_family_matrix_latest.json")
-          backprop_result = results_by_name.get("v7 Training Family Regression (full)")
-          backprop_payload = {
-              "status": "not_run",
-              "mode": "full",
-              "stage_profile": "default",
-              "families_total": 0,
-              "families_passed": 0,
-              "families_failed": 0,
-              "family_rows": [],
-              "note": "regression-training-full did not publish a nightly summary.",
-          }
-          if backprop_report.exists():
-              doc = json.loads(backprop_report.read_text(encoding="utf-8"))
-              row_payloads = []
-              for row in doc.get("results") or []:
-                  if not isinstance(row, dict):
-                      continue
-                  row_summary = row.get("summary") if isinstance(row.get("summary"), dict) else {}
-                  failed_stage_ids = [str(stage) for stage in row_summary.get("failed_stage_ids") or []]
-                  row_passed = bool(row.get("passed", False))
-                  row_payloads.append({
-                      "family": row.get("family"),
-                      "status": "PASS" if row_passed else "FAIL",
-                      "a_status": _stage_group_status(row_passed, failed_stage_ids, "A"),
-                      "b_status": _stage_group_status(row_passed, failed_stage_ids, "B"),
-                      "c_status": _stage_group_status(row_passed, failed_stage_ids, "C"),
-                      "d_status": _stage_group_status(row_passed, failed_stage_ids, "D"),
-                      "e_status": _stage_group_status(row_passed, failed_stage_ids, "E"),
-                      "f_status": _stage_group_status(row_passed, failed_stage_ids, "F"),
-                      "failed_stage_ids": failed_stage_ids,
-                      "report_json": row.get("report_json"),
-                  })
-              summary = doc.get("summary") if isinstance(doc.get("summary"), dict) else {}
-              families_passed = int(summary.get("passed_families", 0) or 0)
-              families_total = int(summary.get("total_families", len(row_payloads)) or len(row_payloads))
-              backprop_payload = {
-                  "status": "pass" if bool(summary.get("passed", False)) else "fail",
-                  "mode": str(doc.get("mode", "fast") or "fast"),
-                  "stage_profile": str(doc.get("stage_profile", "default") or "default"),
-                  "generated_at": str(doc.get("generated_at") or _utc_mtime(backprop_report)),
-                  "summary_path": str(backprop_report),
-                  "families_total": families_total,
-                  "families_passed": families_passed,
-                  "families_failed": max(0, families_total - families_passed),
-                  "family_rows": row_payloads,
-                  "failed_families": list(summary.get("failed_families") or []),
-                  "note": f"Source: {backprop_report}",
-              }
-          elif isinstance(backprop_result, dict):
-              result_status = str(backprop_result.get("status", "not_run")).lower()
-              backprop_payload = {
-                  "status": "fail" if result_status in ("fail", "timeout") else result_status,
-                  "mode": "fast",
-                  "stage_profile": "default",
-                  "families_total": 0,
-                  "families_passed": 0,
-                  "families_failed": 0,
-                  "family_rows": [],
-                  "note": (
-                      "regression-training-full ran but did not publish "
-                      "v7_backprop_family_matrix_latest.json. "
-                      + str(backprop_result.get("error_msg", "") or "")
-                  ).strip(),
-              }
-          else:
-              prev = _load_previous_payload("backprop_regression")
-              if prev and (prev.get("family_rows") or prev.get("families_total")):
-                  backprop_payload = dict(prev)
-                  backprop_payload["note"] = (
-                      f"{prev.get('note', 'Preserved previous backprop family snapshot.')} "
-                      "Preserved because this workflow did not publish a fresh backprop family summary."
                   ).strip()
 
           training_cert_report = Path("version/v8/.cache/reports/training_certification_latest.json")
@@ -1066,12 +943,12 @@ jobs:
           data["regression_fast"] = regression_payload
           data["kernel_map_contracts"] = kernel_map_payload
           data["kernel_allocation"] = kernel_allocation_payload
-          data["backprop_regression"] = backprop_payload
+          data.pop("backprop_regression", None)  # Legacy v7 family data belongs to historical runs.
           data["training_certification"] = training_cert_payload
           data["training_workflow"] = training_workflow_payload
           latest_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
           Path("build/nightly_report.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
-          print("Attached v8 inference/training and v7 training summaries to nightly latest.json")
+          print("Attached v8 inference and training summaries to nightly latest.json")
           PY
 
       - name: Download independent oracle environment reports
@@ -1261,8 +1138,6 @@ jobs:
             build/llama_xray_callback/**
             build/kernel-oracle-captures/**
             build/regression-reports/**
-            version/v7/.cache/reports/kernel_map_validation_latest.json
-            version/v7/.cache/reports/backprop_family_matrix/**
             version/v8/.cache/reports/**
           retention-days: 7
 

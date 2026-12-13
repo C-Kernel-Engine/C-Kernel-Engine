@@ -255,8 +255,8 @@ def main() -> int:
             "returncode": graph.returncode,
             "log": str(graph_log_path),
         }
-        for phase, target in (("fp16_attention", "test-attention-f16-split-kv"),
-                              ("fp16_gemm", "test-f16-gemm-llama-contract")):
+        for phase, target in (("fp16_attention", "test-fp32-input-attention"),
+                              ("fp16_gemm", "test-fp32-input-gemm")):
             path = output_dir / f"{phase}.log"
             with path.open("w", encoding="utf-8") as log:
                 result = run(["make", target], check=False, stdout=log,

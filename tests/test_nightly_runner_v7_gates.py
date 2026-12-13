@@ -29,6 +29,23 @@ nightly = _load_module("nightly_runner_v7_gate_test", SCRIPT)
 
 
 class NightlyRunnerV7GateTests(unittest.TestCase):
+    def test_legacy_profile_is_manual(self):
+        legacy = {key for key in nightly.MAKE_TARGETS if key.startswith("v7_")}
+        self.assertEqual(set(nightly.NIGHTLY_PROFILES["legacy-v7"]), legacy)
+        self.assertEqual(len(legacy), 8)
+        for category in (None, "training", "inference", "parity"):
+            self.assertFalse(legacy.intersection(nightly._select_make_targets(category=category)))
+        self.assertEqual(nightly.NIGHTLY_PROFILE_TESTS["legacy-v7"], ["rope_pairwise_layout"])
+        for key, suite in nightly.TEST_SUITES.items():
+            if "v7" in suite.test_file.parts:
+                self.assertTrue(suite.explicit_only, key)
+                self.assertNotIn(key, nightly.QUICK_TESTS)
+        active = nightly._select_make_targets()
+        for key in ("v8_kernel_map_contracts", "v8_visualizer_health", "v8_kernel_parity_train",
+                    "v8_training_certification_fp32", "v8_training_workflow_fp32",
+                    "v8_training_matrix_gqa", "v8_training_composition_gqa"):
+            self.assertIn(key, active)
+
     def test_v7_make_targets_include_kernel_map_and_training_matrix(self) -> None:
         self.assertIn("v7_kernel_map_contracts", nightly.MAKE_TARGETS)
         self.assertEqual(
@@ -38,7 +55,7 @@ class NightlyRunnerV7GateTests(unittest.TestCase):
         self.assertIn("v7_training_family_regression_full", nightly.MAKE_TARGETS)
         self.assertEqual(
             nightly.MAKE_TARGETS["v7_training_family_regression_full"]["target"],
-            "regression-training-full",
+            "v7-regression-training-full",
         )
         self.assertEqual(
             nightly.MAKE_TARGETS["v8_training_certification_fp32"]["target"],
@@ -115,15 +132,15 @@ class NightlyRunnerV7GateTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            original = nightly.MAKE_TARGET_FAILURE_ARTIFACTS["regression-training-full"]
-            nightly.MAKE_TARGET_FAILURE_ARTIFACTS["regression-training-full"] = report
+            original = nightly.MAKE_TARGET_FAILURE_ARTIFACTS["v7-regression-training-full"]
+            nightly.MAKE_TARGET_FAILURE_ARTIFACTS["v7-regression-training-full"] = report
             try:
                 summary = nightly._summarize_make_failure_artifact(
-                    "regression-training-full",
+                    "v7-regression-training-full",
                     start_ts=0.0,
                 )
             finally:
-                nightly.MAKE_TARGET_FAILURE_ARTIFACTS["regression-training-full"] = original
+                nightly.MAKE_TARGET_FAILURE_ARTIFACTS["v7-regression-training-full"] = original
             self.assertIn("families:3/4", summary)
             self.assertIn("qwen3:B2,C2", summary)
 

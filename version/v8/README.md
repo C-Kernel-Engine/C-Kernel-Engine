@@ -28,6 +28,26 @@ Current scope:
 - preserve stable operator contracts while new vision ops land
 - expose a native `v8` operator surface for text and multimodal bring-up
 
+## Training compiler
+
+
+Use `make regression-training-fast` for v8 generated FP32 gradients and
+native optimizer, QK norm, RMSNorm, SwiGLU and GEMM parity. The full target
+`make regression-training-full` adds the decoder matrix and authored GQA
+composition. The `training-*` and `regression-backprop-*` aliases follow
+these defaults. For the older family matrix use `make v7-regression-training-full`.
+
+Pre-commit validates the staged v8 provider inventory and runs v8 fast regression.
+Pre-push checks v8 visualizers, contracts, generated training and kernel parity.
+The nightly runner uses v8 by default. Run
+`python scripts/nightly_runner.py --profile legacy-v7` to exercise the
+historical v7 gates, including long-epoch drift and stabilization.
+
+The legacy profile requires the v7 directory. Changes to shared scripts,
+templates and kernel maps there continue to trigger v8 regression.
+
+## Runtime tools
+
 What is included here right now:
 - `scripts/ck_run_v8.py`
 - `scripts/cks-v8-run`
