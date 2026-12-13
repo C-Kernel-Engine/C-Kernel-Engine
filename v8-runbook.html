@@ -1351,6 +1351,27 @@ job-detail UI. Add bounded live metric/log observations, checkpoint/sample artif
 confirmed cancellation separately. No LoRA/QLoRA or new training arithmetic is introduced here.</p>
 </section>
 
+<h2 id="v7-archive">Run historical v7 checks</h2>
+<p>Use v8 for new training and inference work. The v7 archive preserves the sources from
+<code>eb95bea1c</code> with an updated README. To run the historical suite manually, use
+<code>python scripts/nightly_runner.py --profile legacy-v7</code> from the repository root.
+This uses the current shared engine and toolchain. Check out the pinned revision to reproduce
+the original engine sources.</p>
+
+<h2 id="training-parity">Check v8 training against PyTorch</h2>
+
+<p>Start with one token to check the training kernels, including the QK normalization backward pass.
+Then compare three or five epochs and check AdamW drift over a bounded run.</p>
+<pre>make v8-parity-1tok
+make v8-train-parity-3 v8-train-parity-5
+make v8-train-parity-drift-smoke</pre>
+
+<p>For the combined checks, run the strict regimen from the repository root.</p>
+<pre>python version/v8/scripts/run_training_parity_regimen_v8.py --stage-profile strict</pre>
+<p>Use <code>--run-dir</code> to select a checkpoint for kernel comparisons and deterministic replay.
+Generated training, resume and export use separate dense FP32 fixtures.
+For hybrid recurrent checkpoints, use <code>--no-runtime-checks</code> to limit the run to kernel checks.</p>
+
 <h2 id="certified-fp32-training">Training: Certified FP32 Starter</h2>
 
 <div class="card card-green">
