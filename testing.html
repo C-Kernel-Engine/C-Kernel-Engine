@@ -1656,6 +1656,37 @@ make test-gate-contracts COVERAGE_BASE=origin/main</code></pre>
     </tbody>
   </table>
 
+  <h2 id="native-provider-matrix">Reproduce a provider failure</h2>
+  <pre><code>make test-provider-matrix
+python unittest/test_provider_matrix.py --provider gemv_q4_k_q8_k
+make test-provider-matrix-ggml</code></pre>
+  <p>The first command compares native C outputs with deterministic NumPy references.
+    Inspect <code>build/provider-matrix.json</code> for the failing symbol, arguments,
+    quantization contract and maximum absolute difference. The three frozen input
+    gradient cases use integer lanes recorded before serialization. The last command
+    needs a built llama.cpp checkout and checks attention with GGML graphs and Q8
+    packing against GGML reference bytes. The GGML results are in
+    <code>build/provider-ggml.json</code>. The companion
+    <code>build/provider-graphs.json</code> checks stream injection, pairwise
+    RoPE at positions 1, 127 and 1028, and a quantized fused prefill against
+    GGML flash attention. The prefill fixture enables Q8_0 output projection.
+    These are bounded fixtures, separate from model trajectory certification.</p>
+  <p>Private legacy projections use FP32 weights through a test-only adapter.
+    Fused Q5 decode covers one worker and the first token. These cases leave
+    multi-worker scheduling and longer context to separate tests.
+    On a matching oneDNN 3.12 build, run
+    <code>python unittest/bf16/test_pytorch_onednn_3_12_oracle_contract_bf16.py</code>.
+    On a build without oneDNN, <code>--expect-unavailable</code> checks rejection only.</p>
+  <pre><code>export CK_NUM_THREADS=2 OMP_NUM_THREADS=1
+make bench-provider-matrix
+cp build/provider-times.json build/before.json
+# After rebuilding the candidate on the same CPU and affinity
+make bench-provider-matrix PROVIDER_BASELINE=build/before.json</code></pre>
+  <p>The optional comparison rejects a median above 120% of the baseline.
+    Each sample includes Python-to-C call overhead. Use these small shapes for
+    triage. Confirm any regression with the production shape, fixed thread settings
+    and a generated runtime before attributing model throughput.</p>
+
   <hr>
 
   <h2>Running the Full Test Suite</h2>
