@@ -1540,6 +1540,47 @@ python scripts/validate_submodule_pins.py</code></pre>
 python "$probe" --runtime pytorch --model "$checkpoint" --ck-dir "$ck_dir" \
   --tokens ids.json --lengths 4 8 16 --max-abs "$logit_budget" \
   --max-logprob-delta "$score_budget" --output build/torch-prefill.json</code></pre>
+  <p>Run <code>make test-runtime-family-contracts</code> for the Gemma 4,
+    Nemotron, Cohere and Instella suites. Inspect skips in
+    <code>build/runtime-family-contracts.xml</code> before making coverage claims.
+    Publisher checkpoints and hardware-specific captures have separate requirements.</p>
+  <p>For repeatability without an external model, run identical inputs twice
+    with <code>CK_DEBUG_EXPORT_HIDDEN</code> set to separate empty directories.
+    Supply the actual replay policy, prompt length, layer count and hidden width.
+    This example checks a sequential 42-layer decoder.</p>
+  <pre><code>python tests/runtime_operator_trace.py run1 run2 --policy sequential_decode \
+  --tokens 4 --layers 42 --width 2560 --require attn_norm --require q_proj \
+  --require mlp_down --output build/repeat.json</code></pre>
+  <p>The check compares every exported FP32 bit, including signed zero. It requires
+    layer inputs, outputs and each named operation even when both runs omit them.
+    Repeatability alone cannot establish numerical correctness.</p>
+  <h3>Capture decoder boundaries and CPU operations</h3>
+  <pre><code>python "$probe" --runtime pytorch --model "$checkpoint" --ck-dir "$ck_dir" \
+  --tokens ids.json --lengths 4 16 --max-abs "$logit_budget" \
+  --max-logprob-delta "$score_budget" --layer-max-abs "$hidden_budget" \
+  --probe attn_norm=input_layernorm --probe q_proj_last=self_attn.q_proj \
+  --last-token-only --trace-dir build/traces --output build/diagnostic.json</code></pre>
+  <p>This example assumes a decoder that exports token-major FP32 hidden states
+    and has the named PyTorch modules. Verify the layouts and operation semantics
+    before choosing probes. Compare the final token at the first block input,
+    every requested submodule and each block output. Missing captures or changed
+    replay outputs fail the check. A first threshold crossing identifies a
+    measured boundary. To establish a kernel bug, replay identical inputs with
+    the same packing and accumulation contract. A GGUF loaded by Transformers
+    can use FP32 activations where CKE uses quantized activations.</p>
+  <p>Use <code>--last-token-only</code> on models supporting
+    <code>logits_to_keep=1</code>. Check the projection shape in the trace.
+    Loading GGUF requires compatible Transformers, gguf and accelerate packages.
+    The separate CPU profiler replay retains raw traces and hashes. Inclusive
+    times overlap across nested operators and cannot be added as wall time.</p>
+  <p>For a dedicated local server, add <code>--trace-dir</code> to the server
+    probe below. This starts and stops process-wide profiling. Disable prompt
+    caching and concurrent traffic. For vLLM configure the torch profiler with
+    <code>torch_profiler_record_shapes</code> enabled and the same output directory.
+    SGLang receives CPU and shape options directly. KTransformers requires an
+    SGLang-compatible host reporting the pinned backend revision. Each worker
+    trace needs the requested filename prefix and shaped CPU events. A server
+    trace alone cannot establish which backend executed an operation.</p>
   <p>The report records logit hashes, top-ten overlap, the largest logit difference
     and its token ID. Matching the winner alone cannot establish parity.
     To locate the first divergent operation on supported models, replay the

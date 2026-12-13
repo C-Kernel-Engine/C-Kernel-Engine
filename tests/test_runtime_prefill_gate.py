@@ -90,3 +90,124 @@ class RuntimePrefillTests(unittest.TestCase):
         values = iter([(2, -0.3), (2, -0.3), (3, -0.3)])
         with self.assertRaisesRegex(ValueError, "nondeterministic"):
             gate.measure(lambda ids: next(values), [1, 2], 2)
+
+
+class RuntimeTraceTests(unittest.TestCase):
+    def test_loopback_profile_protocol_and_cleanup(self):
+        import gzip
+        import http.server
+        import tempfile
+        import threading
+        import runtime_operator_trace as trace
+
+        requests = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                requests.append((self.path, data))
+                if self.path == "/stop_profile":
+                    prefix = requests[-2][1]["profile_prefix"]
+                    event = dict(ph="X", cat="cpu_op", name="aten::cat", dur=2.5,
+                                 args={"Input Dims": [[[1, 4], [1, 4]], []]})
+                    with gzip.open(folder / (prefix + ".trace.json.gz"), "wt") as out:
+                        json.dump({"traceEvents": [event, event]}, out)
+                self.send_response(200)
+                self.end_headers()
+
+        with tempfile.TemporaryDirectory() as tmp, http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+            folder = Path(tmp)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                for runtime in ("vllm", "sglang", "ktransformers"):
+                    args = argparse.Namespace(trace_dir=folder, runtime=runtime,
+                                              port=server.server_port, timeout=3)
+                    result, = trace.capture_trace(args, lambda _: (7, -0.25), [1, 3], (7, -0.25))
+                    self.assertEqual(result["operators"][0]["inclusive_cpu_us"], 5)
+                    self.assertEqual(requests[-2][0], "/start_profile")
+                    self.assertEqual(requests[-2][1].get("record_shapes", False), runtime != "vllm")
+                with self.assertRaises(ZeroDivisionError):
+                    trace.capture_trace(args, lambda _: 1 / 0, [1], (7, -0.25))
+                self.assertEqual(requests[-1][0], "/stop_profile")
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    trace.capture_trace(args, lambda _: (9, -0.25), [1], (7, -0.25))
+            finally:
+                server.shutdown()
+                worker.join()
+
+    def test_invalid_and_stale_traces(self):
+        import tempfile
+        import runtime_operator_trace as trace
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "old.trace.json"
+            args = argparse.Namespace(runtime="vllm", trace_dir=Path(tmp))
+            for dims, duration in [([], 1), ([[1, -2]], 1), ([[1, 2]], float("nan"))]:
+                path.write_text(json.dumps(dict(traceEvents=[dict(ph="X", cat="cpu_op", name="mm",
+                    dur=duration, args={"Input Dims": dims})])))
+                with self.assertRaises(ValueError):
+                    trace.summarize(path)
+            with patch.object(trace, "control"), self.assertRaisesRegex(ValueError, "missing fresh"):
+                trace.capture_trace(args, lambda _: (7, -0.25), [1], (7, -0.25))
+
+    def test_layer_drift_localizes_first_failure_and_removes_hooks(self):
+        import tempfile
+        import torch
+        from types import SimpleNamespace
+        from runtime_operator_trace import layer_drift
+
+        layer = torch.nn.Sequential(torch.nn.Identity())
+        model = SimpleNamespace(model=SimpleNamespace(layers=[layer]))
+        x = torch.arange(6, dtype=torch.float32).reshape(1, 2, 3)
+        def run(ids):
+            return layer(x).numpy()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            prefix = "tok_0000_layer_000_"
+            x.numpy().tofile(folder / (prefix + "layer_input.f32"))
+            last = x.numpy()[0, -1]
+            (last + 1).tofile(folder / (prefix + "inner_last.f32"))
+            (last + 2).tofile(folder / (prefix + "layer_out_last.f32"))
+            args = model, run, [1, 2], x.numpy(), folder, 0.1
+            report = layer_drift(*args, ["inner_last=0"])
+            self.assertEqual(report["first_over_budget"]["checkpoint"], "inner_last")
+            self.assertEqual(len(report["boundaries"]), 3)
+            with self.assertRaises(AttributeError):
+                layer_drift(*args, ["inner_last=missing"])
+            self.assertFalse(layer._forward_pre_hooks)
+            self.assertFalse(layer._forward_hooks)
+            self.assertFalse(layer[0]._forward_hooks)
+            np.array([0], dtype=np.float32).tofile(folder / (prefix + "layer_input.f32"))
+            with self.assertRaisesRegex(ValueError, "unexpected shape"):
+                layer_drift(*args)
+
+    def test_sequential_final_token_and_missing_in_both_runs(self):
+        import tempfile
+        from runtime_operator_trace import compare_captures, read_boundary
+        with tempfile.TemporaryDirectory() as tmp:
+            left, right = Path(tmp) / "first", Path(tmp) / "second"
+            name = "tok_0001_layer_000_q_proj.f32"
+            for folder in (left, right):
+                folder.mkdir()
+                for token in (0, 1):
+                    for key in ("layer_input", "layer_out", "q_proj"):
+                        np.array([token, token + 1], np.float32).tofile(
+                            folder / f"tok_{token:04d}_layer_000_{key}.f32")
+            args = left, right, "sequential_decode", 2, 1, 2, ["q_proj"]
+            self.assertEqual(compare_captures(*args)["exports"], 6)
+            np.testing.assert_array_equal(read_boundary(left, "sequential_decode", 2, 0,
+                                                        "layer_out_last", 2), [1, 2])
+            with self.assertRaises(ValueError):
+                read_boundary(left, "batched", 2, 0, "layer_out_last", 2)
+            for value, reason in [(3, "element 1"), (float("inf"), "finite")]:
+                np.array([1, value], np.float32).tofile(right / name)
+                with self.assertRaisesRegex(ValueError, reason):
+                    compare_captures(*args)
+            for folder in (left, right):
+                (folder / name).unlink()
+            with self.assertRaisesRegex(ValueError, "missing expected export"):
+                compare_captures(*args)

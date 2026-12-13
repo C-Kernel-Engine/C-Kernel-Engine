@@ -3277,6 +3277,15 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+# Bounded family checks. Keep skipped publisher captures visible in the report.
+.PHONY: test-runtime-family-contracts
+test-runtime-family-contracts: test-runtime-prefill-contracts
+	@mkdir -p $(BUILD_DIR)
+	@OMP_NUM_THREADS=1 CK_NUM_THREADS=$${CK_NUM_THREADS:-6} $(PYTHON) -m pytest -q -rs \
+		--junitxml=$(BUILD_DIR)/runtime-family-contracts.xml \
+		tests/test_v8_gemma4*.py tests/test_v8_nemotron*.py \
+		tests/test_v8_cohere*.py tests/test_v8_instella*.py
+
 test: test-runtime-prefill-contracts
 .PHONY: test-runtime-prefill-contracts
 test-runtime-prefill-contracts:

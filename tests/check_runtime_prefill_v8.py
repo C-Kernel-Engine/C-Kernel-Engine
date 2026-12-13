@@ -10,6 +10,10 @@ import os
 import statistics
 import sys
 import time
+import tempfile
+from unittest.mock import patch
+
+from runtime_operator_trace import capture_trace, layer_drift
 
 import numpy as np
 
@@ -122,11 +126,15 @@ def torch_reference(args):
             raise ValueError(f"checkpoint {key}: {str(info[key])[:240]}")
     model.eval()
 
+    projection = {"logits_to_keep": 1} if args.last_token_only else {}
+
     @torch.inference_mode()
     def run(tokens):
-        result = model(input_ids=torch.tensor([tokens]), use_cache=False)
+        result = model(input_ids=torch.tensor([tokens]), use_cache=False, **projection)
+        if args.last_token_only and result.logits.shape[:2] != (1, 1):
+            raise ValueError("reference ignored logits_to_keep=1")
         return result.logits[0, -1].float().cpu().numpy().copy()
-    return run
+    return run, model
 
 
 def measure(fn, tokens, repeats):
@@ -179,7 +187,22 @@ def main():
     parser.add_argument("--max-logprob-delta", type=float, required=True)
     parser.add_argument("--max-abs", type=float, help="Required for full-logit PyTorch comparisons")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--trace-dir", type=Path, help="Separate profiled replay, shared server trace directory")
+    parser.add_argument("--layer-max-abs", type=float, help="Check last-token decoder block boundaries")
+    parser.add_argument("--probe", action="append", default=[], metavar="CK_EXPORT=TORCH_MODULE",
+                        help="Also compare a token-major export with a decoder submodule output")
+    parser.add_argument("--last-token-only", action="store_true",
+                        help="Require PyTorch to project a single vocabulary row")
     args = parser.parse_args()
+    if args.last_token_only and args.runtime != "pytorch":
+        parser.error("--last-token-only requires PyTorch")
+    if args.probe and args.layer_max_abs is None:
+        parser.error("--probe requires --layer-max-abs")
+    if args.trace_dir and args.runtime == "local":
+        parser.error("profiling requires a named runtime")
+    if args.layer_max_abs is not None and (args.runtime != "pytorch" or
+            not math.isfinite(args.layer_max_abs) or args.layer_max_abs < 0):
+        parser.error("layer checks require PyTorch and a finite nonnegative budget")
     full = args.runtime == "pytorch"
     if full != (args.max_abs is not None) or (not full and not args.port):
         parser.error("provide --max-abs for PyTorch or --port for a local server")
@@ -201,7 +224,12 @@ def main():
         report["runtime_evidence"] = runtime_evidence(args)
         for file in ("weights_manifest.json", "libmodel.so"):
             report[file + "_sha256"] = hashlib.sha256((args.ck_dir / file).read_bytes()).hexdigest()
-        reference = torch_reference(args) if full else lambda ids: local_completion(args, ids)
+        if full:
+            reference, model = torch_reference(args)
+            report["reference_projection"] = "logits_to_keep=1" if args.last_token_only else "model_default"
+        else:
+            def reference(ids):
+                return local_completion(args, ids)
         for length in args.lengths:
             ids = tokens[:length]
             case = dict(length=length, token_sha256=hashlib.sha256(np.asarray(ids, dtype="<i4").tobytes()).hexdigest())
@@ -214,6 +242,18 @@ def main():
             ck, case["ck_replay"] = measure(capture, ids, args.repeats)
             other, case["reference"] = measure(reference, ids, args.repeats)
             case.update(compare(ck, other, args))
+            if args.layer_max_abs is not None:
+                report["layer_max_abs"] = args.layer_max_abs
+                with tempfile.TemporaryDirectory() as folder:
+                    with patch.dict(os.environ, CK_DEBUG_EXPORT_HIDDEN=folder):
+                        if not np.array_equal(capture(ids), ck):
+                            raise ValueError("CK boundary export changed the logits")
+                    drift = layer_drift(model, reference, ids, other, Path(folder), args.layer_max_abs, args.probe,
+                                        policy=case["prefill_policy"])
+                case["decoder_drift"] = drift
+                case["passed"] &= drift["first_over_budget"] is None
+            if args.trace_dir:
+                case["reference_traces"] = capture_trace(args, reference, ids, other)
             print(f"length={length} winner={case['ck_token']}/{case['reference_token']} "
                   f"logprob_delta={case['logprob_delta']:.6g} passed={case['passed']}")
         if runtime_evidence(args) != report["runtime_evidence"]:
