@@ -1411,6 +1411,19 @@ cache_layout: kv_cache_v1 · layer/head/token/channel strides</code></pre>
 </ul>
 
 <h2>Gates and Commands</h2>
+<h3>Correlate an unfused replay with its numerical evidence</h3>
+<pre><code>python version/v8/scripts/xray_performance_attribution_v8.py \
+  --ck-profile profile.json --mode prefill --call-ir call.json \
+  --numerical-report parity.json --require-parity --json-out attribution.json</code></pre>
+<p>Use a single capture and the matching call IR. This strict check requires one
+timer per call in execution order, matching physical functions, and every declared
+semantic checkpoint on a passing run. Each storage dtype needs its own tolerance
+even if the export uses FP32. A failed measured edge can carry a timer only when
+its provider, contract, dtype, section and operation match. Missing evidence and
+a failed numerical verdict both block the check. The timing of a divergent
+operation alone cannot establish the cause of the error.</p>
+<p>For a fused, partial or repeated capture use the timing summary without the
+strict options. An aggregate cannot certify a single execution.</p>
 
 <h3>KV decode replay</h3>
 <p>The numerical kernel suite writes <code>build/kv-decode-xray.json</code> and

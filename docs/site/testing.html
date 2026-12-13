@@ -1486,6 +1486,17 @@ python unittest/test_rope.py  # Run specific test
   <hr>
 
   <h2>Level 3: Per-Stage Layer Diff</h2>
+  <p>Generate with <code>--profile</code>, compile with <code>-DCK_PROFILE</code>
+    and set <code>CK_PROFILE_JSON</code> to a fresh path per phase. For one
+    unfused replay, use the same build, inputs and phase for all three files.</p>
+  <pre><code>python version/v8/scripts/xray_performance_attribution_v8.py --mode prefill \
+    --ck-profile profile.json --call-ir call.json \
+    --numerical-report numerical.json --json-out attribution.json</code></pre>
+  <p>The optional call IR check requires exactly one timer per call. Omit it
+    for aggregate captures. The optional numerical join locates the first
+    measured failing checkpoint by phase, section, layer, call index and operation.
+    A provider mismatch stops the join. Earlier unmeasured operations can still
+    cause that failure. Section and call times describe CKE only.</p>
   <p>Uses real model weights to test each stage within a layer.</p>
 
   <h3>Why This Matters</h3>
