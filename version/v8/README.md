@@ -490,3 +490,34 @@ shard. The package SHA-256 binds the resulting FP32 embedding file.
 With `CKE_CLEF2_CHECKPOINT` set, the released inference and training tests
 use the first 16 rows and check their content hash. Without it they retain
 the synthetic lexical fixture. Both modes use synthetic hidden states.
+
+### Training a decoder with a Clef decision objective
+
+Use `version.v8.decision.build_clef_training_ir` with a strict FP32 decoder IR1
+from `build_ir1_train`. Supply a head trained or initialized for the decoder's
+hidden width and representation. Matching width alone does not establish
+semantic compatibility. The lexical table must use the same tokenizer.
+
+```python
+from version.v8.decision.build_clef_training_ir import build_training_ir, compile_clef_training
+
+head, head_weights, _ = build_training_ir(
+    raw, hidden_example, questions=2, options=3, heads=heads,
+    feedforward=feedforward, differentiate_hidden=True,
+)
+source, summary = compile_clef_training(decoder_ir, head)
+```
+
+The example array sets the fixed token count and hidden width. The compiled
+graph takes decoder token IDs and separate compact lexical IDs, reads final
+normalized activations, and replaces the vocabulary projection with grouped
+option loss. Pack decoder and head weights in `summary["init_weight_order"]`.
+Frozen lexical rows remain outside AdamW. The compiler rejects unresolved
+derivatives, skipped calls and missing parameter gradient writers.
+
+Run `python -m pytest -q tests/test_v8_clef_joint_training.py` with the native
+engine built. Two-layer Qwen3 and Gemma 3 fixtures each check directional
+finite differences for 34 decoder tensors and one scorer tensor, plus AdamW
+updates and frozen lexical rows. These use six tokens and a synthetic head.
+The proof covers these template graphs only. It excludes long sliding windows,
+multimodal inputs, quantized weights and released backbone checkpoints.
