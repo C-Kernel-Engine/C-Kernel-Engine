@@ -1210,8 +1210,8 @@ main code{overflow-wrap:anywhere}
     </tr>
     <tr>
         <td>3. Resolve + lower</td>
-        <td><code>version/v8/scripts/build_ir_v8.py</code> (+ <code>version/v8/kernel_maps/*.json</code>)</td>
-        <td>The fail-closed resolver binds each circuit-required operation to one provider from the 364 kernel maps, with operation-class and phase validation on circuit-bound providers (merged in <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/453">#453</a> / <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/461">#461</a>). Any miss is a <code>HARD KERNEL RESOLUTION FAULT</code>. Emits <code>ir1_prefill.json</code> / <code>ir1_decode.json</code> &rarr; <code>layout_prefill.json</code> / <code>layout_decode.json</code> &rarr; <code>lowered_prefill.json</code> / <code>lowered_decode.json</code> &rarr; <code>lowered_prefill_call.json</code> / <code>lowered_decode_call.json</code> (plus <code>init.json</code> / <code>init_call.json</code>). See <a href="kernel-maps.html">Kernel Maps and Provider Selection</a>.</td>
+        <td><code>version/v8/scripts/build_ir_v8.py</code> calls <code>version/v8/dsl_compiler/</code>. The diagram and policy counts reflect the dated September snapshot. Run <code>make test-v8-dsl</code> for the current checks.</td>
+        <td>The fail-closed resolver binds each circuit-required operation to one provider from the kernel maps, with operation-class and phase validation on circuit-bound providers (merged in <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/453">#453</a> / <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/461">#461</a>). Any miss is a <code>HARD KERNEL RESOLUTION FAULT</code>. Emits <code>ir1_prefill.json</code> / <code>ir1_decode.json</code> &rarr; <code>layout_prefill.json</code> / <code>layout_decode.json</code> &rarr; <code>lowered_prefill.json</code> / <code>lowered_decode.json</code> &rarr; <code>lowered_prefill_call.json</code> / <code>lowered_decode_call.json</code> (plus <code>init.json</code> / <code>init_call.json</code>). See <a href="kernel-maps.html">Kernel Maps and Provider Selection</a>.</td>
     </tr>
     <tr>
         <td>4. Codegen</td>
@@ -1441,11 +1441,11 @@ rmsnorm_forward_llama_production(
   </div>
   <div class="cg-card">
     <h3>Kernel maps own the physical</h3>
-    <p>The 364 maps in <code>version/v8/kernel_maps/</code> own provider requirements: port dtypes, layouts, phases, ISA variants, priority inside one equivalence group — and the exact C call ABI. See <a href="kernel-maps.html">Kernel Maps and Provider Selection</a>.</p>
+    <p>The maps in <code>version/v8/kernel_maps/</code> own provider requirements: port dtypes, layouts, phases, ISA variants, priority inside one equivalence group — and the exact C call ABI. See <a href="kernel-maps.html">Kernel Maps and Provider Selection</a>.</p>
   </div>
   <div class="cg-card">
     <h3>The DSL resolves — and must not guess</h3>
-    <p><code>build_ir_v8.py</code> matches requirements to maps mechanically. Zero matches: unsupported. Ambiguous tie: fault. Wrong operation class or phase on a circuit-bound provider: fault (#453/#461). There is no heuristic fallback and no model-name dispatch — the <code>dsl_policy</code> ratchet bans it.</p>
+    <p><code>dsl_compiler/providers.py</code> matches requirements to maps mechanically. Zero matches: unsupported. Ambiguous tie: fault. Wrong operation class or phase on a circuit-bound provider: fault (#453/#461). There is no heuristic fallback and no model-name dispatch — the <code>dsl_policy</code> ratchet bans it.</p>
   </div>
   <div class="cg-card">
     <h3>Codegen emits</h3>
