@@ -367,37 +367,37 @@ CK-ENGINE KERNEL RULES:</h1>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="dequant__kernels_8c_source.html#l00163">163</a> of file <a class="el" href="dequant__kernels_8c_source.html">dequant_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  164</span>{</div>
-<div class="line"><span class="lineno">  165</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a15b32ff704be7dc7da90abdc72487a97">GGML_FP16_TO_FP32</a>(block-&gt;<a class="code hl_variable" href="structblock__q5__0.html#a4c5238d5b9b5e8406ca30b40302a15ce">d</a>);</div>
-<div class="line"><span class="lineno">  166</span> </div>
-<div class="line"><span class="lineno">  167</span>    <span class="comment">/* Get high bits as a 32-bit integer */</span></div>
-<div class="line"><span class="lineno">  168</span>    uint32_t qh;</div>
-<div class="line"><span class="lineno">  169</span>    memcpy(&amp;qh, block-&gt;<a class="code hl_variable" href="structblock__q5__0.html#a823c98aafc2ecd999f30689d289fb963">qh</a>, <span class="keyword">sizeof</span>(qh));</div>
-<div class="line"><span class="lineno">  170</span> </div>
-<div class="line"><span class="lineno">  171</span>    <span class="comment">/* llama.cpp Q5_0 layout:</span></div>
-<div class="line"><span class="lineno">  172</span><span class="comment">     * - Weight j uses: low nibble of qs[j], high bit from qh bit j</span></div>
-<div class="line"><span class="lineno">  173</span><span class="comment">     * - Weight j+16 uses: high nibble of qs[j], high bit from qh bit (j+12)</span></div>
-<div class="line"><span class="lineno">  174</span><span class="comment">     */</span></div>
-<div class="line"><span class="lineno">  175</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; <a class="code hl_define" href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a> / 2; j++) {</div>
-<div class="line"><span class="lineno">  176</span>        <span class="keyword">const</span> uint8_t packed = block-&gt;<a class="code hl_variable" href="structblock__q5__0.html#aeb5285bb56ae2ed55bfb99a2bcb53282">qs</a>[j];</div>
-<div class="line"><span class="lineno">  177</span> </div>
-<div class="line"><span class="lineno">  178</span>        <span class="comment">/* Extract low 4 bits for two weights */</span></div>
-<div class="line"><span class="lineno">  179</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> lo = (packed &amp; 0x0F);</div>
-<div class="line"><span class="lineno">  180</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> hi = (packed &gt;&gt; 4);</div>
-<div class="line"><span class="lineno">  181</span> </div>
-<div class="line"><span class="lineno">  182</span>        <span class="comment">/* Extract high bits from qh - matches llama.cpp exactly */</span></div>
-<div class="line"><span class="lineno">  183</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> xh_0 = ((qh &gt;&gt; (j + 0)) &lt;&lt; 4) &amp; 0x10;</div>
-<div class="line"><span class="lineno">  184</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> xh_1 = ((qh &gt;&gt; (j + 12))) &amp; 0x10;</div>
-<div class="line"><span class="lineno">  185</span> </div>
-<div class="line"><span class="lineno">  186</span>        <span class="comment">/* Combine: 5-bit value, range 0-31, then subtract 16 */</span></div>
-<div class="line"><span class="lineno">  187</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> q0 = (lo | xh_0) - 16;</div>
-<div class="line"><span class="lineno">  188</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> q1 = (hi | xh_1) - 16;</div>
-<div class="line"><span class="lineno">  189</span> </div>
-<div class="line"><span class="lineno">  190</span>        output[j] = d * (float)q0;</div>
-<div class="line"><span class="lineno">  191</span>        output[j + 16] = d * (float)q1;</div>
-<div class="line"><span class="lineno">  192</span>    }</div>
-<div class="line"><span class="lineno">  193</span>}</div>
+<p class="definition">Definition at line <a class="el" href="dequant__kernels_8c_source.html#l00160">160</a> of file <a class="el" href="dequant__kernels_8c_source.html">dequant_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  161</span>{</div>
+<div class="line"><span class="lineno">  162</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a15b32ff704be7dc7da90abdc72487a97">GGML_FP16_TO_FP32</a>(block-&gt;<a class="code hl_variable" href="structblock__q5__0.html#a4c5238d5b9b5e8406ca30b40302a15ce">d</a>);</div>
+<div class="line"><span class="lineno">  163</span> </div>
+<div class="line"><span class="lineno">  164</span>    <span class="comment">/* Get high bits as a 32-bit integer */</span></div>
+<div class="line"><span class="lineno">  165</span>    uint32_t qh;</div>
+<div class="line"><span class="lineno">  166</span>    memcpy(&amp;qh, block-&gt;<a class="code hl_variable" href="structblock__q5__0.html#a823c98aafc2ecd999f30689d289fb963">qh</a>, <span class="keyword">sizeof</span>(qh));</div>
+<div class="line"><span class="lineno">  167</span> </div>
+<div class="line"><span class="lineno">  168</span>    <span class="comment">/* llama.cpp Q5_0 layout:</span></div>
+<div class="line"><span class="lineno">  169</span><span class="comment">     * - Weight j uses: low nibble of qs[j], high bit from qh bit j</span></div>
+<div class="line"><span class="lineno">  170</span><span class="comment">     * - Weight j+16 uses: high nibble of qs[j], high bit from qh bit (j+12)</span></div>
+<div class="line"><span class="lineno">  171</span><span class="comment">     */</span></div>
+<div class="line"><span class="lineno">  172</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; <a class="code hl_define" href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a> / 2; j++) {</div>
+<div class="line"><span class="lineno">  173</span>        <span class="keyword">const</span> uint8_t packed = block-&gt;<a class="code hl_variable" href="structblock__q5__0.html#aeb5285bb56ae2ed55bfb99a2bcb53282">qs</a>[j];</div>
+<div class="line"><span class="lineno">  174</span> </div>
+<div class="line"><span class="lineno">  175</span>        <span class="comment">/* Extract low 4 bits for two weights */</span></div>
+<div class="line"><span class="lineno">  176</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> lo = (packed &amp; 0x0F);</div>
+<div class="line"><span class="lineno">  177</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> hi = (packed &gt;&gt; 4);</div>
+<div class="line"><span class="lineno">  178</span> </div>
+<div class="line"><span class="lineno">  179</span>        <span class="comment">/* Extract high bits from qh - matches llama.cpp exactly */</span></div>
+<div class="line"><span class="lineno">  180</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> xh_0 = ((qh &gt;&gt; (j + 0)) &lt;&lt; 4) &amp; 0x10;</div>
+<div class="line"><span class="lineno">  181</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> xh_1 = ((qh &gt;&gt; (j + 12))) &amp; 0x10;</div>
+<div class="line"><span class="lineno">  182</span> </div>
+<div class="line"><span class="lineno">  183</span>        <span class="comment">/* Combine: 5-bit value, range 0-31, then subtract 16 */</span></div>
+<div class="line"><span class="lineno">  184</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> q0 = (lo | xh_0) - 16;</div>
+<div class="line"><span class="lineno">  185</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> q1 = (hi | xh_1) - 16;</div>
+<div class="line"><span class="lineno">  186</span> </div>
+<div class="line"><span class="lineno">  187</span>        output[j] = d * (float)q0;</div>
+<div class="line"><span class="lineno">  188</span>        output[j + 16] = d * (float)q1;</div>
+<div class="line"><span class="lineno">  189</span>    }</div>
+<div class="line"><span class="lineno">  190</span>}</div>
 <div class="ttc" id="ackernel__quant_8h_html_a01fd96c19126075d365d10748fb254ac"><div class="ttname"><a href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a></div><div class="ttdeci">#define QK5_0</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00068">ckernel_quant.h:68</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_a15b32ff704be7dc7da90abdc72487a97"><div class="ttname"><a href="ckernel__quant_8h.html#a15b32ff704be7dc7da90abdc72487a97">GGML_FP16_TO_FP32</a></div><div class="ttdeci">#define GGML_FP16_TO_FP32</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00485">ckernel_quant.h:485</a></div></div>
 <div class="ttc" id="astructblock__q5__0_html_a4c5238d5b9b5e8406ca30b40302a15ce"><div class="ttname"><a href="structblock__q5__0.html#a4c5238d5b9b5e8406ca30b40302a15ce">block_q5_0::d</a></div><div class="ttdeci">ck_half d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00071">ckernel_quant.h:71</a></div></div>
@@ -406,7 +406,7 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00071">block_q5_0::d</a>, <a class="el" href="ckernel__quant_8h_source.html#l00485">GGML_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00072">block_q5_0::qh</a>, <a class="el" href="ckernel__quant_8h_source.html#l00068">QK5_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00073">block_q5_0::qs</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="dequant__kernels_8c_source.html#l00198">dequant_q5_0_row()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="dequant__kernels_8c_source.html#l00195">dequant_q5_0_row()</a>.</p>
 
 </div>
 </div>
@@ -436,19 +436,19 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p>Dequantize Q5_0 row (multiple blocks). </p>
 
-<p class="definition">Definition at line <a class="el" href="dequant__kernels_8c_source.html#l00198">198</a> of file <a class="el" href="dequant__kernels_8c_source.html">dequant_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  199</span>{</div>
-<div class="line"><span class="lineno">  200</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *blocks = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *)src;</div>
-<div class="line"><span class="lineno">  201</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n_blocks = n_elements / <a class="code hl_define" href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a>;</div>
-<div class="line"><span class="lineno">  202</span> </div>
-<div class="line"><span class="lineno">  203</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> b = 0; b &lt; n_blocks; b++) {</div>
-<div class="line"><span class="lineno">  204</span>        <a class="code hl_function" href="dequant__kernels_8c.html#a22c4a007b8fe9fe8a1a9e4c3f4c3e04a">dequant_q5_0_block</a>(&amp;blocks[b], &amp;dst[b * <a class="code hl_define" href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a>]);</div>
-<div class="line"><span class="lineno">  205</span>    }</div>
-<div class="line"><span class="lineno">  206</span>}</div>
-<div class="ttc" id="adequant__kernels_8c_html_a22c4a007b8fe9fe8a1a9e4c3f4c3e04a"><div class="ttname"><a href="dequant__kernels_8c.html#a22c4a007b8fe9fe8a1a9e4c3f4c3e04a">dequant_q5_0_block</a></div><div class="ttdeci">void dequant_q5_0_block(const block_q5_0 *block, float *output)</div><div class="ttdoc">Dequantize a single Q5_0 block to FP32.</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00163">dequant_kernels.c:163</a></div></div>
+<p class="definition">Definition at line <a class="el" href="dequant__kernels_8c_source.html#l00195">195</a> of file <a class="el" href="dequant__kernels_8c_source.html">dequant_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  196</span>{</div>
+<div class="line"><span class="lineno">  197</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *blocks = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *)src;</div>
+<div class="line"><span class="lineno">  198</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n_blocks = n_elements / <a class="code hl_define" href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a>;</div>
+<div class="line"><span class="lineno">  199</span> </div>
+<div class="line"><span class="lineno">  200</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> b = 0; b &lt; n_blocks; b++) {</div>
+<div class="line"><span class="lineno">  201</span>        <a class="code hl_function" href="dequant__kernels_8c.html#a22c4a007b8fe9fe8a1a9e4c3f4c3e04a">dequant_q5_0_block</a>(&amp;blocks[b], &amp;dst[b * <a class="code hl_define" href="ckernel__quant_8h.html#a01fd96c19126075d365d10748fb254ac">QK5_0</a>]);</div>
+<div class="line"><span class="lineno">  202</span>    }</div>
+<div class="line"><span class="lineno">  203</span>}</div>
+<div class="ttc" id="adequant__kernels_8c_html_a22c4a007b8fe9fe8a1a9e4c3f4c3e04a"><div class="ttname"><a href="dequant__kernels_8c.html#a22c4a007b8fe9fe8a1a9e4c3f4c3e04a">dequant_q5_0_block</a></div><div class="ttdeci">void dequant_q5_0_block(const block_q5_0 *block, float *output)</div><div class="ttdoc">Dequantize a single Q5_0 block to FP32.</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00160">dequant_kernels.c:160</a></div></div>
 <div class="ttc" id="astructblock__q5__0_html"><div class="ttname"><a href="structblock__q5__0.html">block_q5_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00070">ckernel_quant.h:70</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="dequant__kernels_8c_source.html#l00536">dequant_row()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="dequant__kernels_8c_source.html#l00533">dequant_row()</a>.</p>
 
 </div>
 </div>
