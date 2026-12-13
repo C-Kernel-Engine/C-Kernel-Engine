@@ -67,8 +67,8 @@ void gemv_q4_0_ref(float *y,
                 const int8_t q0 = (packed & 0x0F) - 8;
                 const int8_t q1 = (packed >> 4) - 8;
 
-                sum += d * (float)q0 * xp[2*i + 0];
-                sum += d * (float)q1 * xp[2*i + 1];
+                sum += d * (float)q0 * xp[i];
+                sum += d * (float)q1 * xp[i + QK4_0 / 2];
             }
         }
 
@@ -109,16 +109,9 @@ void gemv_q4_0_avx512(float *y,
             __m512 w_lo = _mm512_mul_ps(_mm512_cvtepi32_ps(lo), vscale);
             __m512 w_hi = _mm512_mul_ps(_mm512_cvtepi32_ps(hi), vscale);
 
-            /* Load interleaved input */
-            __m512 x_even = _mm512_set_ps(
-                xp[30], xp[28], xp[26], xp[24], xp[22], xp[20], xp[18], xp[16],
-                xp[14], xp[12], xp[10], xp[8], xp[6], xp[4], xp[2], xp[0]);
-            __m512 x_odd = _mm512_set_ps(
-                xp[31], xp[29], xp[27], xp[25], xp[23], xp[21], xp[19], xp[17],
-                xp[15], xp[13], xp[11], xp[9], xp[7], xp[5], xp[3], xp[1]);
-
-            acc = _mm512_fmadd_ps(w_lo, x_even, acc);
-            acc = _mm512_fmadd_ps(w_hi, x_odd, acc);
+            /* GGML packs lane i and lane i + 16 into one byte. */
+            acc = _mm512_fmadd_ps(w_lo, _mm512_loadu_ps(xp), acc);
+            acc = _mm512_fmadd_ps(w_hi, _mm512_loadu_ps(xp + QK4_0 / 2), acc);
         }
 
         y[row] = _mm512_reduce_add_ps(acc);
@@ -198,8 +191,8 @@ void gemm_nt_q4_0(const float *A,
                     const int q0 = (packed & 0x0F) - 8;
                     const int q1 = (packed >> 4) - 8;
 
-                    sum += d * (float)q0 * ap[2 * i + 0];
-                    sum += d * (float)q1 * ap[2 * i + 1];
+                    sum += d * (float)q0 * ap[i];
+                    sum += d * (float)q1 * ap[i + QK4_0 / 2];
                 }
             }
 
@@ -252,8 +245,8 @@ void gemv_q4_0_backward_ref(float *dX,
                 const int8_t q0 = (packed & 0x0F) - 8;
                 const int8_t q1 = (packed >> 4) - 8;
 
-                dxp[2*i + 0] += d * (float)q0 * dy;
-                dxp[2*i + 1] += d * (float)q1 * dy;
+                dxp[i] += d * (float)q0 * dy;
+                dxp[i + QK4_0 / 2] += d * (float)q1 * dy;
             }
         }
     }
@@ -298,15 +291,9 @@ void gemv_q4_0_backward_avx512(float *dX,
             __m512 grad_lo = _mm512_mul_ps(w_lo, vdy);
             __m512 grad_hi = _mm512_mul_ps(w_hi, vdy);
 
-            /* Scatter to interleaved positions (simplified - actual impl needs gather/scatter) */
-            float grad_lo_arr[16], grad_hi_arr[16];
-            _mm512_storeu_ps(grad_lo_arr, grad_lo);
-            _mm512_storeu_ps(grad_hi_arr, grad_hi);
-
-            for (int i = 0; i < 16; i++) {
-                dxp[2*i + 0] += grad_lo_arr[i];
-                dxp[2*i + 1] += grad_hi_arr[i];
-            }
+            float *upper = dxp + QK4_0 / 2;
+            _mm512_storeu_ps(dxp, _mm512_add_ps(_mm512_loadu_ps(dxp), grad_lo));
+            _mm512_storeu_ps(upper, _mm512_add_ps(_mm512_loadu_ps(upper), grad_hi));
         }
     }
 }

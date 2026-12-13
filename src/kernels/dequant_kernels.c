@@ -86,12 +86,12 @@ void dequant_q4_0_block_avx512(const block_q4_0 *block,
     /* Load 16 bytes = 32 x 4-bit weights */
     __m128i packed = _mm_loadu_si128((const __m128i *)block->qs);
 
-    /* Unpack lower nibbles (weights 0, 2, 4, ...) */
+    /* Unpack lower nibbles (weights 0..15) */
     __m512i lo_nibbles = _mm512_cvtepu8_epi32(packed);
     lo_nibbles = _mm512_and_epi32(lo_nibbles, _mm512_set1_epi32(0x0F));
     lo_nibbles = _mm512_sub_epi32(lo_nibbles, offset);
 
-    /* Unpack upper nibbles (weights 1, 3, 5, ...) */
+    /* Unpack upper nibbles (weights 16..31) */
     __m512i hi_nibbles = _mm512_cvtepu8_epi32(packed);
     hi_nibbles = _mm512_srli_epi32(hi_nibbles, 4);
     hi_nibbles = _mm512_sub_epi32(hi_nibbles, offset);
@@ -99,9 +99,6 @@ void dequant_q4_0_block_avx512(const block_q4_0 *block,
     /* Convert to float and scale */
     *out_lo = _mm512_mul_ps(_mm512_cvtepi32_ps(lo_nibbles), scale);
     *out_hi = _mm512_mul_ps(_mm512_cvtepi32_ps(hi_nibbles), scale);
-
-    /* Note: This gives interleaved output (0,2,4... and 1,3,5...)
-     * For proper sequential order, would need shuffle/blend */
 }
 #endif /* __AVX512F__ */
 
