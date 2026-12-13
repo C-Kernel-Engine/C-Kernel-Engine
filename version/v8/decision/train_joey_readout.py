@@ -4,7 +4,6 @@ import ctypes as C
 import json
 from pathlib import Path
 import subprocess
-import sys
 import time
 
 import numpy as np
@@ -15,10 +14,9 @@ from version.v8.scripts.lower_circuit_training_v8 import training_registry
 from version.v8.scripts import run_training_workflow_v8 as workflow
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "version/v7/scripts"))
-import codegen_train_runtime_v7 as codegen
-import generate_train_layout_v7 as planner
-import lower_ir2_backward_v7 as backward
+from version.v8.scripts import codegen_train_runtime_v8 as codegen
+from version.v8.scripts import generate_train_layout_v8 as planner
+from version.v8.scripts import lower_ir2_backward_v8 as backward
 
 
 def capture(library, weights, tickets):

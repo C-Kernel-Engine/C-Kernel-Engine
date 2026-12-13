@@ -21,9 +21,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 import run_training_workflow_v8 as workflow
-import lower_ir2_backward_v7 as backward
-import generate_train_layout_v7 as planner
-import codegen_train_runtime_v7 as codegen
+from version.v8.scripts import lower_ir2_backward_v8 as backward
+from version.v8.scripts import generate_train_layout_v8 as planner
+from version.v8.scripts import codegen_train_runtime_v8 as codegen
 from version.v8.decision.build_clef_training_ir import (
     build_training_ir,
     training_registry,
