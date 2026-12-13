@@ -93,9 +93,8 @@ def _cache_root() -> Path:
     try:
         models_dir = preferred / "models"
         models_dir.mkdir(parents=True, exist_ok=True)
-        probe = models_dir / ".ck_write_probe"
-        probe.write_text("", encoding="utf-8")
-        probe.unlink()
+        with tempfile.NamedTemporaryFile(dir=models_dir, prefix=".ck_write_probe.") as probe:
+            probe.write(b"ok")
         return preferred
     except OSError:
         return Path(tempfile.gettempdir()) / "ck-engine-v8"
