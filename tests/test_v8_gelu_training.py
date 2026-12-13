@@ -3,6 +3,7 @@
 Model-neutral prerequisite, not complete Clef training or a registered job recipe.
 """
 from copy import deepcopy
+from tests.v8_training_test_helpers import order_fixture_providers
 import json
 from pathlib import Path
 import unittest
@@ -12,8 +13,7 @@ from tests.v8_training_test_helpers import certify_training
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = deepcopy(base.REGISTRY)
-REGISTRY['kernels'].extend(json.loads((ROOT/'version/v8/kernel_maps'/f'{name}.json').read_text())
-                          for name in ('gelu_rows_erf_checked_f32', 'gelu_erf_backward_checked_f32'))
+order_fixture_providers(REGISTRY, ('gelu_rows_erf_checked_f32', 'gelu_erf_backward_checked_f32'))
 RULES = json.loads((ROOT/'version/v8/scripts/grad_rules_v8.json').read_text())
 
 

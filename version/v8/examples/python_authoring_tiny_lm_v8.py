@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PACKAGE_ROOT = ROOT / "version" / "v7"
+PACKAGE_ROOT = ROOT / "version" / "v8"
 if str(PACKAGE_ROOT) not in sys.path:
     sys.path.insert(0, str(PACKAGE_ROOT))
 

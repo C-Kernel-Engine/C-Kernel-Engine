@@ -196,15 +196,14 @@
     }
   ],
   "tests": {
-    "unit": ["unittest/test_q6k_q8k_parity.py"],
-    "bench": ["scripts/bench_gemm_q6_k.py"],
+    "unit": [
+      "unittest/test_q6k_q8k_llama_production.cpp",
+      "unittest/test_q6k_q8k_parity.py"
+    ],
+    "bench": [
+      "scripts/bench_gemm_q6_k.py"
+    ],
     "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_gemm_q6_k.py --compare-numpy",
-        "tolerance": "1e-4",
-        "notes": "Compare against numpy matmul (moderate tolerance)"
-      },
       {
         "kind": "llamacpp",
         "command": "make llamacpp-parity-gemm-q6k",

@@ -65,16 +65,14 @@
     }
   },
   "tests": {
-    "unit": ["unittest/test_quantize_batch_parity.py"],
-    "bench": ["scripts/bench_quantize.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_quantize.py --compare-numpy",
-        "tolerance": "1e-5",
-        "notes": "Compare quantized output against reference"
-      }
-    ]
+    "unit": [
+      "unittest/test_q8_k_quantize_parity.py",
+      "unittest/test_quantize_batch_parity.py"
+    ],
+    "bench": [
+      "scripts/bench_quantize.py"
+    ],
+    "parity": []
   },
   "notes": "Quantize FP32 vector to Q8_K format. Used in fused kernels for MLP activations."
 }

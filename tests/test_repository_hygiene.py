@@ -63,6 +63,25 @@ class RepositoryHygieneTests(unittest.TestCase):
                    for key, suite in TEST_SUITES.items() if not suite.test_file.is_file()]
         self.assertFalse(missing, "missing registered nightly suites: " + ", ".join(missing))
 
+    def test_test_link_audit_rejects_new_gaps_without_erasing_legacy_debt(self):
+        from scripts.test_coverage import coverage_losses, kernel_test_inventory
+
+        files = {"tests/kernel.py", "tests/consumer.py", "bench.py"}
+        maps = {"a.json": {"tests": {"unit": ["tests/kernel.py::test_shape"],
+                                     "parity": [{"command": "python bench.py --test"}]}},
+                "b.json": {"tests": {"unit": ["old.py"]}}}
+        def inventory(paths):
+            return kernel_test_inventory(paths, maps, {"tests/consumer.py::test": ["a.json"]}, set())
+        before = inventory(files)
+        self.assertEqual(coverage_losses(before, inventory(files)), [])
+        for path in files:
+            self.assertTrue(coverage_losses(before, inventory(files - {path})), path)
+        maps["a.json"]["tests"]["parity"].append({"command":"make parity-test"})
+        resolved = kernel_test_inventory(files, maps, {}, set(), "parity-test: lib")
+        self.assertIn("a.json: unresolved_make_targets parity-test", coverage_losses(resolved,inventory(files)))
+        maps["new.json"] = {"tests": {"oracle": "planned"}}
+        self.assertTrue(any("new.json" in e for e in coverage_losses(before, inventory(files))))
+
     def test_shadow_detection_respects_class_scopes(self):
         source = ("class A:\n def test_call(self): pass\n async def test_call(self): pass\n"
                   "class B:\n def test_call(self): pass\n")

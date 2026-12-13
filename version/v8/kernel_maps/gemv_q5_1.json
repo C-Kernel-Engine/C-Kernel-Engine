@@ -46,16 +46,14 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_q5_1_q8_1_neon_parity.py", "tests/test_v8_two_row_batch_decode.py"],
-    "bench": ["scripts/bench_gemv_q5_1.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_gemv_q5_1.py --compare-numpy",
-        "tolerance": "1e-3",
-        "notes": "Compare dequantized output against numpy fp32 matmul"
-      }
-    ]
+    "unit": [
+      "unittest/test_q5_1_q8_1_neon_parity.py",
+      "tests/test_v8_two_row_batch_decode.py"
+    ],
+    "bench": [
+      "scripts/bench_gemv_q5_1.py"
+    ],
+    "parity": []
   },
   "notes": "Generalized matrix-vector multiplication for Q5_1 weights with FP32 activation input. Computes y = W @ x where W is stored transposed. Uses Q5_1 format with minimum value (m) for better precision than Q5_0."
 }

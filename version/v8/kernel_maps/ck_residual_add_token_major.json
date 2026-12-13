@@ -54,16 +54,13 @@
     {"name": "aligned_embed_dim", "source": "dim:embed_dim"}
   ]},
   "tests": {
-    "unit": ["tests/test_v8_prefill_independent_row_parallel.py"],
-    "bench": ["scripts/bench_residual_add.py"],
-    "parity": [
-      {
-        "kind": "numpy",
-        "command": "python unittest/test_residual_add.py --compare-numpy",
-        "tolerance": "1e-6",
-        "notes": "Compare against numpy add"
-      }
-    ]
+    "unit": [
+      "tests/test_v8_prefill_independent_row_parallel.py"
+    ],
+    "bench": [
+      "scripts/bench_residual_add.py"
+    ],
+    "parity": []
   },
   "notes": "Simple fp32 residual add for token-major activations."
 }

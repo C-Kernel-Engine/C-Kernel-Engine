@@ -43,16 +43,13 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_quantize_batch_parity.py"],
-    "bench": ["scripts/bench_quantize.py"],
-    "parity": [
-      {
-        "kind": "llama_cpp",
-        "command": "python unittest/test_quantize_batch_llama_parity.py",
-        "tolerance": "1e-5",
-        "notes": "Compare batch quantized output against row-by-row quantization"
-      }
-    ]
+    "unit": [
+      "unittest/test_quantize_batch_parity.py"
+    ],
+    "bench": [
+      "scripts/bench_quantize.py"
+    ],
+    "parity": []
   },
   "notes": "Batch quantize FP32 matrix to Q8_0 format. Outputs row-major layout for GEMM compatibility. Used in prefill mode for multi-token activation quantization."
 }

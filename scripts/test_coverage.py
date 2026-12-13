@@ -17,6 +17,7 @@ Usage:
 import argparse
 import ast
 import re
+import shlex
 import sys
 from pathlib import Path
 from collections import defaultdict
@@ -238,13 +239,136 @@ def print_missing_tests(markdown=False):
             print("    All FP32 kernels have BF16 tests!")
 
 
+def kernel_test_inventory(files, maps, consumers, registered, makefile=""):
+    """Inventory declared links. File presence alone never certifies execution."""
+    targets = set(re.findall(r"^([a-zA-Z0-9_.-]+)\s*:", makefile, re.M))
+    linked = defaultdict(list)
+    for node, providers in consumers.items():
+        if node.split("::", 1)[0] in files:
+            for provider in providers:
+                linked[provider].append(node)
+    rows = {}
+    for filename, data in maps.items():
+        tests = data.get("tests") or {}
+        units = tests.get("unit", [])
+        if not isinstance(units, list) or not all(isinstance(u, str) and u for u in units):
+            raise ValueError(f"{filename}: tests.unit must be a list of test paths")
+        paths = {unit.split("::", 1)[0] for unit in units}
+        present = paths & files
+        # Only count concrete repository paths, never run commands from a map.
+        bench = tests.get("bench") or []
+        if isinstance(bench, str):
+            bench = [bench]
+        benchmarks = {p for p in bench if isinstance(p, str) and p.endswith((".py", ".sh", ".cpp", ".c"))}
+        parity_scripts = set()
+        unresolved = set()
+        for spec in tests.get("parity", []):
+            if isinstance(spec, dict) and spec.get("command"):
+                parts = shlex.split(spec["command"])
+                if len(parts)==2 and parts[0]=="make" and parts[1] not in targets:
+                    unresolved.add(parts[1])
+                if len(parts) >= 2 and parts[0] in {"python", "python3", "bash"} and parts[1].endswith((".py", ".sh")):
+                    parity_scripts.add(parts[1])
+        rows[filename] = {
+            "unit_files": sorted(present), "missing": sorted(paths - files),
+            "missing_benchmarks": sorted(benchmarks - files),
+            "unresolved_make_targets": sorted(unresolved),
+            "missing_parity_scripts": sorted(parity_scripts - files),
+            "nightly_files": sorted(present & registered),
+            "generated_consumers": sorted(linked[filename]),
+            "other_declarations": sorted(key for key in tests if key != "unit" and tests[key]),
+        }
+    return rows
+
+
+def coverage_losses(previous, current):
+    errors = []
+    for name, row in current.items():
+        old = previous.get(name, {})
+        for key in ("missing", "missing_benchmarks", "missing_parity_scripts", "unresolved_make_targets"):
+            for path in sorted(set(row[key]) - set(old.get(key, []))):
+                errors.append(f"{name}: {key} {path}")
+        for key in ("unit_files", "generated_consumers"):
+            if old.get(key) and not row[key]:
+                errors.append(f"{name}: lost last {key} link")
+        if not old and not row["unit_files"] and not row["generated_consumers"]:
+            errors.append(f"{name}: add a unit test file or generated consumer")
+    return errors
+
+
+def audit_tests(output, base):
+    import io
+    import json
+    import subprocess
+    import tarfile
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    from nightly_runner import TEST_SUITES
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT)
+
+    folder = "version/v8/kernel_maps"
+    index = "version/v8/regression/provider_consumers.json"
+    def is_map(path):
+        p = Path(path)
+        return str(p.parent) == folder and p.suffix == ".json" and p.name not in {
+            "KERNEL_REGISTRY.json", "KERNEL_SOURCES.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
+
+    registered = {s.test_file.relative_to(ROOT).as_posix() for s in TEST_SUITES.values()
+                  if not s.explicit_only}
+    files = {p for p in git("ls-files", "-z").decode().split("\0") if p and (ROOT / p).is_file()}
+    maps = {Path(p).name: json.loads((ROOT / p).read_bytes()) for p in sorted(files) if is_map(p)}
+    rows = kernel_test_inventory(files, maps, json.loads((ROOT / index).read_bytes()), registered, (ROOT / "Makefile").read_text())
+    errors = []
+    if not rows:
+        raise ValueError("no tracked v8 maps")
+    if base:
+        sha = git("rev-parse", "--verify", base + "^{commit}").decode().strip()
+        old_files = set(git("ls-tree", "-r", "--name-only", "-z", sha).decode().split("\0"))
+        old_maps = {}
+        with tarfile.open(fileobj=io.BytesIO(git("archive", sha, folder))) as archive:
+            for member in archive:
+                if member.isfile() and is_map(member.name):
+                    old_maps[Path(member.name).name] = json.load(archive.extractfile(member))
+        old_index = json.loads(git("show", f"{sha}:{index}")) if index in old_files else {}
+        previous = kernel_test_inventory(old_files, old_maps, old_index, set(), git("show", f"{sha}:Makefile").decode())
+        errors = coverage_losses(previous, rows)
+
+    inventory = sorted(p for p in files if Path(p).name.startswith("test_")
+                       and Path(p).suffix in {".py", ".c", ".cpp", ".sh"})
+    summary = {"tracked_test_files": len(inventory), "nightly_registrations": len(TEST_SUITES),
+               "maps": len(rows), "maps_without_unit_files": sum(not r["unit_files"] for r in rows.values()),
+               "maps_with_missing_links": sum(bool(r["missing"]) for r in rows.values()),
+               "maps_with_missing_benchmarks": sum(bool(r["missing_benchmarks"]) for r in rows.values()),
+               "maps_with_missing_parity_scripts": sum(bool(r["missing_parity_scripts"]) for r in rows.values()),
+               "maps_with_unresolved_make_targets": sum(bool(r["unresolved_make_targets"]) for r in rows.values()),
+               "maps_with_direct_nightly_files": sum(bool(r["nightly_files"]) for r in rows.values()),
+               "maps_with_generated_consumers": sum(bool(r["generated_consumers"]) for r in rows.values())}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps({"summary": summary, "maps": rows, "errors": errors,
+                                  "test_files": inventory,
+                                  "without_direct_nightly_registration": sorted(set(inventory) - registered)},
+                                 indent=2) + "\n")
+    print(json.dumps(summary, sort_keys=True))
+    for message in errors:
+        print(message, file=sys.stderr)
+    return int(bool(errors))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Test coverage report generator")
     parser.add_argument("--summary", action="store_true", help="Show summary only")
     parser.add_argument("--files", action="store_true", help="Show test file list")
     parser.add_argument("--missing", action="store_true", help="Show missing tests")
     parser.add_argument("--markdown", "--md", action="store_true", help="Output as Markdown")
+    parser.add_argument("--audit", type=Path, help="Write tracked test and v8 kernel map inventory")
+    parser.add_argument("--base", help="Fail on new broken links or lost unit or consumer coverage")
     args = parser.parse_args()
+    if args.audit:
+        raise SystemExit(audit_tests(args.audit, args.base))
+    if args.base:
+        parser.error("--base requires --audit")
 
     show_all = not any([args.summary, args.files, args.missing])
 

@@ -18,6 +18,55 @@ import tests.test_v8_audio_adaptive_layer_norm_oracle as adaln
 
 
 class KernelOracleReportingTest(unittest.TestCase):
+    def test_zero_exit_cannot_hide_a_failed_case(self):
+        suite = nightly.TEST_SUITES["tts_adaptive_layer_norm_live"]
+        for text in ("projection  max_diff=nan  tol=0.01  [PASS]",
+                     "projection  max_diff=0.4  tol=0.01  [PASS]",
+                     "projection  max_diff=0.4  tol=0.01  [FAIL]"):
+            completed = types.SimpleNamespace(returncode=0, stdout=text + "\n",
+                                              stderr="Ran 1 test in 0.1s\nOK\n")
+            with mock.patch.object(nightly.subprocess, "run", return_value=completed):
+                self.assertEqual(nightly.run_python_test(suite).status, "fail")
+                target = dict(name="probe", target="probe", timeout_sec=5, category="kernels")
+                self.assertEqual(nightly.run_make_target(target).status, "fail")
+
+    def test_performance_requires_one_native_metric(self):
+        target = nightly.BENCH_TARGETS["bench_gemm"]
+        for text, expected in [("PyTorch: 200 GFLOPS\nCK Native: 14.25 GFLOPS", 14.25),
+                               ("PyTorch: 200 GFLOPS", None), ("CK Native: 0 GFLOPS", None),
+                               ("CK Native: 1 GFLOPS\nCK Native: 2 GFLOPS", None)]:
+            completed = types.SimpleNamespace(returncode=0, stdout=text, stderr="")
+            with mock.patch.object(nightly.subprocess, "run", return_value=completed):
+                result = nightly.run_make_target(target)
+            self.assertEqual(result.status, "fail" if expected is None else "pass")
+            self.assertEqual(result.perf_metric, expected)
+
+    def test_baseline_keeps_unrelated_results_and_rejects_invalid_runs(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+                nightly, "BASELINE_FILE", Path(tmp) / "baseline.json") as path:
+            path.write_text('{"other": {"perf": 10}}')
+            case = nightly.TestResult("selected", "bench", "pass", 1., perf_metric=3.5)
+            nightly.save_baseline([case])
+            self.assertEqual(nightly.load_baseline()["other"], {"perf": 10})
+            previous = path.read_bytes()
+            for status, value in [("fail", 5.), ("pass", float("inf")), ("pass", None)]:
+                case.status, case.perf_metric = status, value
+                with self.assertRaises(ValueError):
+                    nightly.save_baseline([case])
+                self.assertEqual(path.read_bytes(), previous)
+
+    def test_merge_rejects_empty_or_truncated_requested_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            primary, extra = root / "main.json", root / "nightly-report.json"
+            identity = {"repository_commit": "same"}
+            for rows in ([], [dict(name="first", status="pass", duration_sec=1.,
+                                  execution_kind="python", execution_id="first")]):
+                primary.write_text(json.dumps(dict(run_identity=identity, summary={}, results=[])))
+                extra.write_text(json.dumps(dict(run_identity=identity, results=rows,
+                    selection=dict(expected_executions=[dict(kind="python", id="second")]))))
+                self.assertEqual(nightly.merge_environment_reports(primary, root, 1), 1)
+
     def test_single_unittest_with_interleaved_native_output(self):
         trace = ("test_rows (suite.Model.test_rows) ... [transformers] loading model\n"
                  "ok\n\n-----\nRan 1 test in 1.2s\n\nOK\n")

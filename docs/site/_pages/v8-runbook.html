@@ -549,14 +549,42 @@ python3 -m http.server 7021 --bind 127.0.0.1 --directory "$RUN"</pre>
     </div>
     <div>
         <strong>Implementation and coverage boundary</strong><br>
-        v8 owns the command, evidence contract, export, and visualizer integration. It currently
-        imports the proven v7 training IR builder, generated-runtime code generator, and PyTorch
-        oracle through explicit interfaces. Certified coverage is the reduced dense/GQA FP32 circuit,
+        v8 owns the command, evidence contract, export, and visualizer integration.
+        The v8 training IR builder, generated-runtime code generator, and PyTorch
+        oracle run without the v7 tree. Certified coverage is the reduced dense/GQA FP32 circuit,
         including the bounded unequal-head matrix case. BF16 training, the v7 interactive plan
         builder, frozen SVG training and gallery, additional model circuits, standalone native executables,
         LoRA/QLoRA, Muon, and training-state offload require separate executable evidence.
     </div>
 </div>
+
+<h2 id="packed-lora">Frozen packed projections in generated training</h2>
+<p>Use <code>attach_packed_lora</code> on a unique, biasless projection of a fixed training
+graph. Pass the original GGML weight bytes in output-major order, without a
+file header. The projection shape comes from the IR. The compiler replaces
+its FP32 placeholder before generating the training layout.</p>
+<pre><code>from version.v8.training.packed_projection import attach_packed_lora
+from version.v8.training.lora_weights import prepare_lora_weights
+
+ir, spec = attach_packed_lora(ir, target="bridge", name="demo", rank=2,
+                              alpha=3, quant="q4_k", packed=bridge_bytes)
+values, report = prepare_lora_weights(ir, remaining_fp32_weights, seeds={"demo": 27})</code></pre>
+<p>The activation, residual, adapter weights and gradients are FP32. The
+frozen base contributes dX = dY W and has no parameter gradient or AdamW
+state. Other trainability flags remain in force. The base is embedded in
+the generated library using immutable words. Its contents participate in
+runtime identity and the adapter preparation digest. Changing the base
+requires recompilation. Treat the generated library and IR as weight data.</p>
+<p>This path supports little-endian GGML Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K,
+Q5_K and Q6_K, whole blocks only, up to 1 MiB per projection. It does not
+support arbitrary GGUF import, NF4, quantized activations, quantizer
+derivatives or the public two-layer LoRA session API. The reference C
+provider decodes one block at a time. On a nonzero return, discard the
+output. The generated runtime rejects a failed step before optimization.</p>
+<p>Run <code>make test-v8-packed-lora</code>. The suite tests all eight native formats and
+compares generated Q4_K and Q8_0 training with PyTorch on small synthetic
+graphs, including an upstream trainable matrix and a separate Q4_K
+adapter-only case. Each run checks 40 updates, resume and export.</p>
 
 <h2 id="full-model-certification">What Full-Model Certification Means</h2>
 

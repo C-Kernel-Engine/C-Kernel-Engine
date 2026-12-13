@@ -146,7 +146,7 @@ llama_cpp_root="${CK_LLAMA_CPP_ROOT:-${LLAMA_CPP_ROOT:-$ROOT_DIR/llama.cpp}}"
 # Only accept llama.cpp builds that match the pinned gitlink revision; a build
 # at another revision breaks oracle helper compiles with stale headers. An
 # explicit CK_LLAMA_CPP_ROOT/LLAMA_CPP_ROOT override is trusted as-is.
-expected_llama_rev="$(git -C "$ROOT_DIR" ls-tree HEAD -- llama.cpp 2>/dev/null | awk '{print $3}')"
+expected_llama_rev="$(git -C "$ROOT_DIR" ls-tree HEAD -- third_party/oracles/llama.cpp 2>/dev/null | awk '{print $3}')"
 if [ -z "${CK_LLAMA_CPP_ROOT:-${LLAMA_CPP_ROOT:-}}" ] && [ -n "$expected_llama_rev" ] && [ -f "$llama_cpp_root/build/bin/libllama.so" ]; then
     root_llama_rev="$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$llama_cpp_root" rev-parse HEAD 2>/dev/null)"
     if [ -n "$root_llama_rev" ] && [ "$root_llama_rev" != "$expected_llama_rev" ]; then
@@ -244,47 +244,33 @@ for idx in "${!PUSH_TARGETS[@]}"; do
     fi
 done
 
-ck_should_run_v7_regression_fast=0
 ck_should_run_v8_regression_fast=0
 case "${CK_PREPUSH_REGRESSION_FAST:-auto}" in
     1|true|TRUE|yes|YES|always)
-        ck_should_run_v7_regression_fast=1
         ck_should_run_v8_regression_fast=1
         ;;
     0|false|FALSE|no|NO|never)
-        ck_should_run_v7_regression_fast=0
         ck_should_run_v8_regression_fast=0
         ;;
     *)
         for path in "${PUSH_CHANGED_FILES[@]}"; do
             case "$path" in
                 Makefile|.githooks/pre-commit|.githooks/pre-push|.github/workflows/nightly.yml)
-                    ck_should_run_v7_regression_fast=1
                     ck_should_run_v8_regression_fast=1
                     ;;
-                scripts/*|src/*|tests/*)
-                    ck_should_run_v7_regression_fast=1
+                scripts/*|src/*|include/*|tests/*|unittest/*)
                     ck_should_run_v8_regression_fast=1
                     ;;
-                version/v7/scripts/*|version/v7/templates/*|version/v7/regression/*|version/v7/test_assets/*|version/v7/src/*|version/v7/kernel_maps/*|version/v7/README.md)
-                    ck_should_run_v7_regression_fast=1
-                    ;;
-                version/v8/dsl_compiler/*|version/v8/dsl_policy.json|version/v8/tts/*|version/v8/scripts/*|version/v8/circuits/*|version/v8/contracts/*|version/v8/schemas/*|version/v8/regression/*|version/v8/test_assets/*|version/v8/src/*|version/v8/kernel_maps/*|version/v8/README.md)
+                version/v7/scripts/*|version/v7/templates/*|version/v7/kernel_maps/*|version/v7/src/*|version/v8/*)
                     ck_should_run_v8_regression_fast=1
                     ;;
             esac
-            if [ "$ck_should_run_v7_regression_fast" = "1" ] && [ "$ck_should_run_v8_regression_fast" = "1" ]; then
+            if [ "$ck_should_run_v8_regression_fast" = "1" ]; then
                 break
             fi
         done
         ;;
 esac
-
-if [ "$ck_should_run_v7_regression_fast" = "1" ]; then
-    echo -e "${YELLOW}  ↳ v7-regression-fast enabled for pushed shared/v7 runtime changes${NC}"
-else
-    echo -e "${YELLOW}  ↳ v7-regression-fast skipped${NC}"
-fi
 
 if [ "$ck_should_run_v8_regression_fast" = "1" ]; then
     echo -e "${YELLOW}  ↳ v8-regression-fast enabled for pushed shared/v8 runtime changes${NC}"
@@ -318,8 +304,7 @@ fi
 # Test 0.5: Visualizer health (fast static analysis, no build needed)
 # =============================================================================
 echo -e "${YELLOW}[0.5/6]${NC} Visualizer HTML/JS health check..."
-if python3 version/v7/scripts/test_visualizer_health_v7.py --source --quiet > /tmp/ck_visualizer_health.log 2>&1 \
-   && python3 version/v7/scripts/test_visualizer_js_units_v7.py --quiet >> /tmp/ck_visualizer_health.log 2>&1; then
+if run_prepush_make /tmp/ck_visualizer_health.log --no-print-directory v8-visualizer-health; then
     echo -e "${GREEN}  ✓ Visualizer health passed${NC}"
 else
     echo -e "${RED}  ✗ Visualizer health failed (tabs/functions/contracts)${NC}"
@@ -381,14 +366,12 @@ if [ "${CK_PREPUSH_USE_INTEL}" = "1" ]; then
     export CC="${CK_PREPUSH_CC:-icx}"
     export CXX="${CK_PREPUSH_CXX:-icpx}"
     export CK_V6_COMPILER="${CK_V6_COMPILER:-icx}"
-    export CK_V7_COMPILER="${CK_V7_COMPILER:-icx}"
     export CK_V8_COMPILER="${CK_V8_COMPILER:-icx}"
     echo -e "${YELLOW}  ↳ Toolchain: CC=${CC} CXX=${CXX} (Intel mode)${NC}"
 else
     export CC="${CK_PREPUSH_CC:-gcc}"
     export CXX="${CK_PREPUSH_CXX:-g++}"
     export CK_V6_COMPILER="${CK_V6_COMPILER:-gcc}"
-    export CK_V7_COMPILER="${CK_V7_COMPILER:-gcc}"
     export CK_V8_COMPILER="${CK_V8_COMPILER:-gcc}"
     export USE_NATIVE=1
     unset USE_MKL
@@ -642,62 +625,52 @@ else
 fi
 
 # =============================================================================
-# Test 5: v7 training contract smoke
+# Test 5: v8 generated training and gradient parity
 # =============================================================================
-echo -e "${YELLOW}[5/6]${NC} Running v7 training contract smoke..."
-if make --no-print-directory v7-train-ir-smoke > /tmp/ck_v7_train_contract.log 2>&1; then
-    echo -e "${GREEN}  ✓ v7 training contract smoke passed${NC}"
+echo -e "${YELLOW}[5/6]${NC} Running v8 training certification..."
+check_resource_headroom
+if run_prepush_make /tmp/ck_v8_train_contract.log --no-print-directory v8-training-certify-fp32 \
+    V8_TRAIN_CERT_RUN_DIR="${PREPUSH_TRAIN_REPORT_ROOT}/certification" \
+    V8_TRAIN_CERT_REPORT="${PREPUSH_TRAIN_REPORT_ROOT}/certification.json"; then
+    echo -e "${GREEN}  ✓ v8 training certification passed${NC}"
 else
-    echo -e "${RED}  ✗ v7 training contract smoke failed${NC}"
-    echo "    See /tmp/ck_v7_train_contract.log for details"
+    echo -e "${RED}  ✗ v8 training certification failed. See /tmp/ck_v8_train_contract.log${NC}"
     failed=1
 fi
 
 # =============================================================================
 # Test 5.5: fast regression (conditional on pushed runtime/regression files)
 # =============================================================================
-if [ "$ck_should_run_v7_regression_fast" = "1" ] || [ "$ck_should_run_v8_regression_fast" = "1" ]; then
+if [ "$ck_should_run_v8_regression_fast" = "1" ]; then
     check_resource_headroom
     echo -e "${YELLOW}[5.5/6]${NC} Running fast regression..."
     rm -rf "${PREPUSH_REGRESSION_ROOT}/runs" "${PREPUSH_REGRESSION_ROOT}/reports"
     mkdir -p "${PREPUSH_REGRESSION_ROOT}/runs" "${PREPUSH_REGRESSION_ROOT}/reports"
     echo -e "${YELLOW}  ↳ disk-backed run root: ${PREPUSH_REGRESSION_ROOT}${NC}"
-    if [ "$ck_should_run_v7_regression_fast" = "1" ]; then
-        if run_prepush_make /tmp/ck_regression_fast_v7.log --no-print-directory v7-regression-fast REGRESSION_ARGS="--run-root ${PREPUSH_REGRESSION_ROOT}/runs/v7 --report-root ${PREPUSH_REGRESSION_ROOT}/reports/v7"; then
-            echo -e "${GREEN}  ✓ v7 fast regression passed${NC}"
-        else
-            echo -e "${RED}  ✗ v7 fast regression failed${NC}"
-            echo "    See /tmp/ck_regression_fast_v7.log for details"
-            failed=1
-        fi
-    fi
-    if [ "$ck_should_run_v8_regression_fast" = "1" ]; then
-        check_resource_headroom
-        if run_prepush_make /tmp/ck_regression_fast_v8.log --no-print-directory v8-regression-fast REGRESSION_ARGS="--run-root ${PREPUSH_REGRESSION_ROOT}/runs/v8 --report-root ${PREPUSH_REGRESSION_ROOT}/reports/v8"; then
-            echo -e "${GREEN}  ✓ v8 fast regression passed${NC}"
-        else
-            echo -e "${RED}  ✗ v8 fast regression failed${NC}"
-            echo "    See /tmp/ck_regression_fast_v8.log for details"
-            failed=1
-        fi
+    if run_prepush_make /tmp/ck_regression_fast_v8.log --no-print-directory v8-regression-fast REGRESSION_ARGS="--run-root ${PREPUSH_REGRESSION_ROOT}/runs/v8 --report-root ${PREPUSH_REGRESSION_ROOT}/reports/v8"; then
+        echo -e "${GREEN}  ✓ v8 fast regression passed${NC}"
+    else
+        echo -e "${RED}  ✗ v8 fast regression failed${NC}"
+        echo "    See /tmp/ck_regression_fast_v8.log for details"
+        failed=1
     fi
 fi
 
 
 # =============================================================================
-# v7 training-kernel parity gate (default on)
+# v8 training-kernel parity gate (default on)
 # =============================================================================
-if [ "${CK_V7_KERNEL_PARITY_TRAIN:-1}" = "1" ]; then
+if [ "${CK_V8_KERNEL_PARITY_TRAIN:-1}" = "1" ]; then
     echo -e "${YELLOW}[6/6]${NC} Running training-kernel parity gate..."
-    if make --no-print-directory v7-kernel-parity-train V7_REPORT_DIR="${PREPUSH_TRAIN_REPORT_ROOT}" > /tmp/ck_v7_kernel_parity_train.log 2>&1; then
-        echo -e "${GREEN}  ✓ v7 training-kernel parity passed${NC}"
+    if run_prepush_make /tmp/ck_v8_kernel_parity_train.log --no-print-directory v8-kernel-parity-train V8_REPORT_DIR="${PREPUSH_TRAIN_REPORT_ROOT}"; then
+        echo -e "${GREEN}  ✓ v8 training-kernel parity passed${NC}"
     else
-        echo -e "${RED}  ✗ v7 training-kernel parity failed${NC}"
-        echo "    See /tmp/ck_v7_kernel_parity_train.log for details"
+        echo -e "${RED}  ✗ v8 training-kernel parity failed${NC}"
+        echo "    See /tmp/ck_v8_kernel_parity_train.log for details"
         failed=1
     fi
 else
-    echo -e "${YELLOW}  ↳ v7 training-kernel parity skipped (set CK_V7_KERNEL_PARITY_TRAIN=1 to force, =0 to skip)${NC}"
+    echo -e "${YELLOW}  ↳ v8 training-kernel parity skipped (set CK_V8_KERNEL_PARITY_TRAIN=1 to force, =0 to skip)${NC}"
 fi
 
 # =============================================================================
