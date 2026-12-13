@@ -411,7 +411,7 @@ def validate_oracle_contract(manifest: dict, call: dict, segments: list[int]) ->
 
 def pinned_tree_identity(tree: Path) -> dict[str, object]:
     expected = subprocess.check_output(
-        ["git", "ls-tree", "HEAD", "llama.cpp"], cwd=REPO, text=True,
+        ["git", "ls-tree", "HEAD", "third_party/oracles/llama.cpp"], cwd=REPO, text=True,
     ).split()[2]
     actual = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=tree, text=True,

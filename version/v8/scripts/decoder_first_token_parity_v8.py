@@ -670,7 +670,7 @@ def _verify_mtmd_prefix_report(
     ):
         raise ValueError("MTMD prefix report has inconsistent oracle identities")
     tree = subprocess.check_output(
-        ["git", "-C", str(REPO_ROOT), "ls-tree", "HEAD", "llama.cpp"], text=True,
+        ["git", "-C", str(REPO_ROOT), "ls-tree", "HEAD", "third_party/oracles/llama.cpp"], text=True,
     ).split()
     if len(tree) != 4 or provenance.get("oracle_revision") != tree[2]:
         raise ValueError("MTMD prefix report uses a different llama.cpp revision")

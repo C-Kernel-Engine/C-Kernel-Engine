@@ -906,6 +906,20 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 	@printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > $@.tmp
 	@if [ ! -f $@ ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
 
+# A separate numerical contract for newer GGML. Never overwrite the default library.
+WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
+$(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_F16_FP32_INPUT -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
+.PHONY: test-fp32-input-attention test-fp32-input-gemm
+test-fp32-input-attention test-fp32-input-gemm: $(WIDE_F16_LIB)
+	@set -e; for threads in $(if $(filter test-fp32-input-attention,$@),$${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24},1); do \
+		CK_NUM_THREADS=$$threads CK_F16_CONTRACT=fp32-input CK_BUILD_DIR="$(abspath $(dir $<))" \
+		CK_LLAMA_CPP_ROOT="$(LLAMA_CPP_ABS)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$$LD_LIBRARY_PATH" \
+		$(PYTHON) unittest/$(if $(filter test-fp32-input-attention,$@),test_attention_f16_split_kv,test_f16_gemm_llama_contract).py; \
+	done
+
 $(LIB): $(BUILD_STAMP) $(SRCS) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
@@ -2521,7 +2535,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -2717,7 +2731,10 @@ test-flash-attention: $(LIB)
 
 test_flash_attention: test-flash-attention
 
-test-attention-f16-split-kv: $(LIB)
+test-attention-f16-split-kv: test-fp32-input-attention
+
+.PHONY: test-legacy-f16-attention
+test-legacy-f16-attention: $(LIB)
 	@echo "Running FP16 prefill/decode attention contract tests..."
 	@set -e; \
 	for threads in $${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24}; do \
@@ -2964,7 +2981,7 @@ smollm-train-parity: $(LIB)
 	  --lr 1e-4
 
 # llama.cpp parity test (compares CK kernels against llama.cpp/ggml)
-# The parity helper builds directly from patches/test-kernel-parity.cpp.
+# The parity helper builds directly from third_party/diagnostics/llama.cpp/test-kernel-parity.cpp.
 # AVX-512 is auto-detected and enabled if available
 #
 # RECOMMENDED: Run 'make llamacpp-parity-rebuild' first time or when patches change
@@ -3279,11 +3296,42 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+# Bounded family checks. Keep skipped publisher captures visible in the report.
+.PHONY: test-runtime-family-contracts
+test-runtime-family-contracts: test-runtime-prefill-contracts
+	@mkdir -p $(BUILD_DIR)
+	@OMP_NUM_THREADS=1 CK_NUM_THREADS=$${CK_NUM_THREADS:-6} $(PYTHON) -m pytest -q -rs \
+		--junitxml=$(BUILD_DIR)/runtime-family-contracts.xml \
+		tests/test_v8_gemma4*.py tests/test_v8_nemotron*.py \
+		tests/test_v8_cohere*.py tests/test_v8_instella*.py
+
+test: test-runtime-prefill-contracts
+.PHONY: test-runtime-prefill-contracts
+test-runtime-prefill-contracts:
+	@$(PYTHON) -m unittest tests.test_runtime_prefill_gate
+
 .PHONY: test-llamacpp-contracts
 test-llamacpp-contracts:
-	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
+	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat tests.test_oracle_diagnostics
 
-llamacpp-parity-full: test-llamacpp-contracts
+ORACLE ?= llama.cpp
+.PHONY: patch patch-llama check-oracle stage-oracle check-llama-patch llamacpp-parity-trace
+check-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)"
+
+stage-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)" --stage
+
+check-llama-patch:
+	@$(PYTHON) scripts/oracle_diagnostics.py llama.cpp --require-patch
+
+patch patch-llama:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh
+
+llamacpp-parity-trace:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh --test
+
+llamacpp-parity-full: test-llamacpp-contracts check-llama-patch
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -3311,8 +3359,7 @@ llamacpp-parity-full: test-llamacpp-contracts
 	@echo "Running composed Q8 activation/projection parity at vision dimensions..."
 	@$(MAKE) --no-print-directory test-q8-composed-llama-parity
 	@echo ""
-	@echo "Running native Q4_K/Q6_K x Q8_K production parity matrix..."
-	@$(MAKE) --no-print-directory test-q4q6-llama-production-native
+	@$(MAKE) --no-print-directory test-precision-isolation
 	@echo ""
 	@echo "Running hash-locked private production replay fixtures when configured..."
 	@$(MAKE) --no-print-directory test-private-numerical-replays
@@ -3350,7 +3397,10 @@ test-private-numerical-replays:
 	fi
 
 .PHONY: test-f16-gemm-llama-contract
-test-f16-gemm-llama-contract: $(LIB)
+test-f16-gemm-llama-contract: test-fp32-input-gemm
+
+.PHONY: test-legacy-f16-gemm
+test-legacy-f16-gemm: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_f16_gemm_llama_contract.py
 
@@ -3856,6 +3906,17 @@ $(Q51_Q81_LLAMA_PRODUCTION_BIN): $(LIB) unittest/test_q51_q81_llama_production.c
 		-Wl,-rpath,$(BUILD_DIR) -Wl,-rpath,$(Q4Q6_LLAMA_CPP_BIN_DIR) \
 		-o $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 
+# Run independent math contracts even when the first one fails. No later
+# success may hide an earlier failure. Keep one build and CPU configuration.
+.PHONY: test-precision-isolation
+test-precision-isolation:
+	@failed=""; for lane in test-q4q6-llama-production-native \
+		test-f32-gemm-llama-production test-q51-q81-llama-production-quick; do \
+		echo "Checking $$lane"; \
+		$(MAKE) --no-print-directory "$$lane" || failed="$$failed $$lane"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed precision gates:$$failed" >&2; exit 1; fi
+
 .PHONY: test-q51-q81-llama-production test-q51-q81-llama-production-quick
 test-q51-q81-llama-production: $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 	@set -e; for threads in $${CK_Q51_ORACLE_THREADS:-1 16 20 24}; do \
@@ -4060,6 +4121,11 @@ test-q4k-q8k-llama-packed-quick: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 	CK_NUM_THREADS=4 \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
 		$(Q4K_Q8K_LLAMA_PACKED_BIN) --quick
+
+.PHONY: profile-q4k-prefill
+profile-q4k-prefill: $(Q4K_Q8K_LLAMA_PACKED_BIN)
+	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		scripts/profile_q4k_prefill.sh "$<" "$(BUILD_DIR)/q4k-profile"
 
 .PHONY: test-q4k-prefill-sweep
 test-q4k-prefill-sweep: $(Q4K_Q8K_LLAMA_PACKED_BIN)
@@ -4513,7 +4579,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) tests/test_v8_qwen35moe_contract.py
 	@PYTHONPATH=unittest $(PYTHON) -m pytest -q unittest/test_attention_f16kv_parallel.py
 	@$(PYTHON) -m pytest -q unittest/test_q5_0_q8_0_prefill_tiles.py
-	@if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
+	@set -e; if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
 		$(MAKE) --no-print-directory test-geglu-ggml-native \
 			Q4Q6_LLAMA_CPP_DIR="$${CK_LLAMA_CPP_ROOT}" \
 			Q4Q6_LLAMA_CPP_BIN_DIR="$${CK_LLAMA_CPP_ROOT}/build/bin" || exit $$?; \
@@ -5289,12 +5355,14 @@ help:
 	@echo "  make v6.6-help       Show v6.6 HF URLs + commands"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
-	@echo "  │  V7 TRAINING FOUNDATION                                             │"
+	@echo "  │  V8 TRAINING AND LEGACY V7                                          │"
 	@echo "  └─────────────────────────────────────────────────────────────────────┘"
+	@echo "  make regression-training-fast  v8 gradient and kernel checks"
+	@echo "  make regression-training-full  Add the v8 decoder and composition matrix"
 	@echo "  make v7-help         Show v7 commands and scope"
 	@echo "  make v7-validate-contracts  Static v7 contract checks"
 	@echo "  make v7-parity-1tok  Deterministic fp32 1-token parity (C vs PyTorch)"
-	@echo "  make v7-gate         Required v7.0 correctness gate"
+	@echo "  make v7-gate         Manual legacy correctness gate"
 	@echo "  make v7              Alias for v7-gate"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
@@ -5453,9 +5521,9 @@ libck_parity_llama.so: $(LIB_PARITY_LLAMA)
 # Requires llama.cpp to be cloned in llama.cpp/ subdirectory
 # Prevent the generic test-kernel-% convenience rule from treating this source
 # filename as a requested kernel test target.
-patches/test-kernel-parity.cpp: ;
+third_party/diagnostics/llama.cpp/test-kernel-parity.cpp: ;
 
-$(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
+$(LLAMA_KERNEL_TEST): third_party/diagnostics/llama.cpp/test-kernel-parity.cpp
 	@echo "Building llama.cpp kernel test library..."
 	@if [ ! -d "$(LLAMA_CPP_DIR)" ]; then \
 		echo "ERROR: llama.cpp not found. Clone it first:"; \
@@ -5470,7 +5538,7 @@ $(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
 	cd $(LLAMA_CPP_DIR) && \
 	GGML_LIB_DIR=$$(if [ -f build/bin/libggml.so ]; then echo build/bin; else echo build/lib; fi) && \
 	$(CXX) -shared -fPIC -o libggml_kernel_test.so \
-		"$(CURDIR)/patches/test-kernel-parity.cpp" \
+		"$(CURDIR)/third_party/diagnostics/llama.cpp/test-kernel-parity.cpp" \
 		-I ggml/include -I ggml/src \
 		-L $$GGML_LIB_DIR -lggml -lggml-cpu -lggml-base -lm -lpthread \
 		-Wl,-rpath,$(LLAMA_CPP_ABS)/$$GGML_LIB_DIR
@@ -6013,6 +6081,12 @@ kernel-coverage:
 kernel-coverage-md:
 	@$(PYTHON) scripts/kernel_coverage.py --markdown
 
+.PHONY: test-gate-contracts
+test-gate-contracts:
+	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
+	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
+		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
+
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py
 
@@ -6551,7 +6625,7 @@ V7_BACKPROP_MATRIX_EXTENDED ?= 0
 V7_BACKPROP_MATRIX_CACHE_DIR ?= version/v7/.cache
 V7_BACKPROP_MATRIX_FORCE ?= 0
 V7_BACKPROP_MATRIX_FAMILIES ?=
-BACKPROP_LATEST_VERSION ?= v7
+BACKPROP_LATEST_VERSION ?= v8
 BACKPROP_FAST_TARGET ?= $(BACKPROP_LATEST_VERSION)-regression-backprop-fast
 BACKPROP_FULL_TARGET ?= $(BACKPROP_LATEST_VERSION)-regression-backprop-full
 V7_VISUALIZER_E2E_MODEL ?= $(if $(wildcard $(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen3-0.6B-GGUF),$(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen3-0.6B-GGUF,$(if $(wildcard $(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen2-0.5B-Instruct-GGUF),$(HOME)/.cache/ck-engine-v7/models/Qwen--Qwen2-0.5B-Instruct-GGUF,$(V7_SMOKE_MODEL_QWEN2)))
@@ -6718,10 +6792,10 @@ v7-help:
 	@echo "  - production train safety defaults: max-grad-norm=$(V7_TRAIN_PROD_MAX_GRAD_NORM), enforce=$(V7_TRAIN_ENFORCE_PROD_SAFETY)"
 	@echo "  - v7-backprop-long-epoch defaults to smoke mode (set V7_BACKPROP_LONG_EPOCH_MODE=full for full horizon)"
 	@echo "  - runtime parity bitwise diagnostics: set V7_TRAIN_RUNTIME_PARITY_BITWISE=1 (forces --bitwise-parity)"
-	@echo "  - training family regression: regression-training-fast is the stable entrypoint and currently routes to $(BACKPROP_FAST_TARGET)"
-	@echo "  - compatibility aliases regression-backprop-fast and training-fast route to the same fast training family matrix"
+	@echo "  - training regression: regression-training-fast is the stable entrypoint and currently routes to $(BACKPROP_FAST_TARGET)"
+	@echo "  - compatibility aliases regression-backprop-fast and training-fast route to the same fast training checks"
 	@echo "  - versioned v7-regression-training-* and older backprop-named targets remain compatibility shims"
-	@echo "  - current v7 fast matrix covers qwen2/qwen3/gemma/nanbeige; full adds qwen35"
+	@echo "  - manual v7 fast matrix covers qwen2/qwen3/gemma/nanbeige; full adds qwen35"
 	@echo "  - family override for smoke/triage: V7_BACKPROP_MATRIX_FAMILIES=qwen3 or qwen2,qwen3"
 	@echo "  - canonical CK-vs-Torch train benchmark: make v7-benchmark-training-fp32"
 	@echo "  - locked workload profiler captures: make v7-profile-training-fp32-perf|vtune|advisor"
@@ -6901,7 +6975,7 @@ v8-compile-train-runtime:
 		echo "Set RUN=/path/to/run"; \
 		exit 2; \
 	fi
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) version/v8/scripts/init_tiny_train_model_v8.py --output-dir "$(RUN)" --generate-runtime
+	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) tests/init_tiny_train_model_v8.py --output-dir "$(RUN)" --generate-runtime
 
 V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.json
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer
@@ -7148,6 +7222,10 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
+.PHONY: test-packed-input-gradients
+test-packed-input-gradients: $(LIB)
+	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) unittest/test_packed_input_gradients.py
+
 .PHONY: test-v8-quant-oracles
 test-v8-quant-oracles: $(LIB_QUANT)
 	$(PYTHON) -m pytest -q unittest/test_quant_kernels.py unittest/test_q8_k_quantize_parity.py
@@ -7208,11 +7286,25 @@ validate-change-metadata:
 v8-parity-1tok:
 	@$(MAKE) --no-print-directory v7-parity-1tok
 
+V8_KERNEL_PARITY_OPT_JSON ?= $(V8_REPORT_DIR)/optimizer_parity_latest.json
+V8_KERNEL_PARITY_GEMM_JSON ?= $(V8_REPORT_DIR)/gemm_backward_shape_sweep_latest.json
+V8_KERNEL_PARITY_RMS_SWIGLU_JSON ?= $(V8_REPORT_DIR)/rms_swiglu_backward_parity_latest.json
+V8_KERNEL_PARITY_QK_STRICT_ISA ?= 0
+V8_KERNEL_PARITY_QK_JSON ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_latest.json
+V8_KERNEL_PARITY_QK_JSON_STRICT ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_strict_latest.json
+
 v8-qk-norm-backward-parity:
-	@$(MAKE) --no-print-directory v7-qk-norm-backward-parity
+	@$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --json-out $(V8_REPORT_DIR)/qk_norm_backward_parity_latest.json
 
 v8-kernel-parity-train:
-	@$(MAKE) --no-print-directory v7-kernel-parity-train
+	@$(PYTHON) tests/check_optimizer_parity_v8.py --json-out $(V8_KERNEL_PARITY_OPT_JSON)
+	@if [ "$(V8_KERNEL_PARITY_QK_STRICT_ISA)" = "1" ]; then \
+		$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --isa-matrix --strict-isa --json-out $(V8_KERNEL_PARITY_QK_JSON_STRICT); \
+	else \
+		$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --isa-matrix --json-out $(V8_KERNEL_PARITY_QK_JSON); \
+	fi
+	@$(PYTHON) tests/check_rms_swiglu_backward_parity_v8.py --require-fast --json-out $(V8_KERNEL_PARITY_RMS_SWIGLU_JSON)
+	@$(PYTHON) tests/check_gemm_backward_parity_v8.py --json-out $(V8_KERNEL_PARITY_GEMM_JSON)
 
 v8-train-parity-3:
 	@$(MAKE) --no-print-directory v7-train-parity-3
@@ -7227,15 +7319,14 @@ v8-train-parity-long-horizon:
 	@$(MAKE) --no-print-directory v7-train-parity-long-horizon
 
 test-v8-bpe-train-parity: tokenizer ck-bpe-train
-	@$(PYTHON) version/v8/scripts/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
+	@$(PYTHON) tests/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
 
 v8-gate-train:
-	@$(MAKE) --no-print-directory v7-gate-train
+	@$(MAKE) --no-print-directory v8-regression-backprop-fast
 	@$(MAKE) --no-print-directory v8-validate-contracts
 	@$(MAKE) --no-print-directory v8-kernel-map-gate
 
 v8-gate:
-	@$(MAKE) --no-print-directory v7-gate
 	@$(MAKE) --no-print-directory v8-validate-contracts
 	@$(MAKE) --no-print-directory v8-kernel-map-gate
 	@$(MAKE) --no-print-directory v8-regression-fast
@@ -7587,6 +7678,15 @@ v7-regression-backprop-full:
 		--json-out "$(V7_BACKPROP_MATRIX_REPORT_ROOT)/full/v7_backprop_family_matrix_latest.json" \
 		--md-out "$(V7_BACKPROP_MATRIX_REPORT_ROOT)/full/v7_backprop_family_matrix_latest.md" \
 		$$extra_flags
+
+.PHONY: v8-regression-backprop-fast v8-regression-backprop-full v8-regression-training-fast v8-regression-training-full
+v8-regression-backprop-fast: v8-training-certify-fp32 v8-kernel-parity-train
+
+v8-regression-backprop-full: v8-regression-backprop-fast v8-training-matrix-fp32 v8-training-composition-fp32
+
+v8-regression-training-fast: v8-regression-backprop-fast
+
+v8-regression-training-full: v8-regression-backprop-full
 
 regression-backprop-fast: $(BACKPROP_FAST_TARGET)
 

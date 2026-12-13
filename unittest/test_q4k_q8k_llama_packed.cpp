@@ -94,6 +94,22 @@ static bool env_enabled(const char * name) {
     return value && value[0] != '\0' && std::strcmp(value, "0") != 0;
 }
 
+// perf stat starts disabled. Acknowledged commands exclude setup and warmup
+// and measure every worker belonging to the profiled process.
+static void profile_region(const char *phase, bool start) {
+    const char *selected = std::getenv("CK_Q4K_PERF_REGION");
+    if (!selected || std::strcmp(selected, phase)) return;
+    static FILE *ctl = std::fopen(env_or("CK_PERF_CTL", ""), "w");
+    static FILE *ack = std::fopen(env_or("CK_PERF_ACK", ""), "r");
+    char reply[32];
+    if (!ctl || !ack || std::fprintf(ctl, "%s\n", start ? "enable" : "disable") < 0 ||
+            std::fflush(ctl) || !std::fgets(reply, sizeof(reply), ack) ||
+            std::strncmp(reply + (reply[0] == 0), "ack", 3)) {
+        std::fprintf(stderr, "perf control handshake failed\n");
+        std::exit(2);
+    }
+}
+
 struct case_spec {
     const char * name;
     int m;
@@ -275,6 +291,7 @@ static bool llama_mul_mat_repacked(
             const int threads = std::max(1, std::atoi(thread_text ? thread_text : "4"));
             ok = ggml_graph_compute_with_ctx(graph_ctx, graph, threads) == GGML_STATUS_SUCCESS;
             if (ok && elapsed_ms) {
+                profile_region("ggml", true);
                 const auto start = std::chrono::steady_clock::now();
                 for (int repeat = 0; repeat < repeats; ++repeat) {
                     if (ggml_graph_compute_with_ctx(graph_ctx, graph, threads) != GGML_STATUS_SUCCESS) {
@@ -283,6 +300,7 @@ static bool llama_mul_mat_repacked(
                     }
                 }
                 const auto stop = std::chrono::steady_clock::now();
+                profile_region("ggml", false);
                 *elapsed_ms = std::chrono::duration<double, std::milli>(stop - start).count() /
                               static_cast<double>(repeats);
             }
@@ -354,19 +372,39 @@ static bool run_q4k_performance_gate() {
         return false;
     }
 
+    const bool profile = env_enabled("CK_Q4K_PROFILE");
+    double quant_ms = 0.0;
+    if (profile && ck_q4k_packed_vnni_x8_available()) {
+        const size_t blocks = (size_t)(n / 8) * (k / QK_K);
+        std::vector<uint8_t> packed(blocks * q4_k_packed_vnni_x8_block_size());
+        const auto begin = std::chrono::steady_clock::now();
+        pack_q4_k_to_packed_vnni_x8(weights.data(), packed.data(), n, k);
+        const double ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - begin).count();
+        std::printf("Q4_K standalone x8 pack_ms=%.6f bytes=%zu\n", ms, packed.size());
+    }
+    profile_region("ck", true);
     const auto ck_start = std::chrono::steady_clock::now();
     for (int repeat = 0; repeat < repeats; ++repeat) {
+        const auto quant_start = profile ? std::chrono::steady_clock::now() : ck_start;
         quantize_batch_q8_k_4row_nearest_even(
                 activations.data(), activations_q8.data(), m, k);
+        if (profile) quant_ms += std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - quant_start).count();
         gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                 activations_q8.data(), weights.data(), nullptr, ck_output.data(), m, n, k);
     }
     const auto ck_stop = std::chrono::steady_clock::now();
+    profile_region("ck", false);
     const double ck_ms =
             std::chrono::duration<double, std::milli>(ck_stop - ck_start).count() /
             static_cast<double>(repeats);
     const bool exact = compare_f32(
             "performance-gate output", ck_output.data(), llama_output.data(), m, n);
+    if (profile && exact) {
+        std::printf("Q4_K warm quant_ms=%.6f dispatch_ms=%.6f\n",
+                    quant_ms / repeats, ck_ms - quant_ms / repeats);
+    }
     const double ratio = llama_ms > 0.0 ? ck_ms / llama_ms : INFINITY;
     const char * max_ratio_text = std::getenv("CK_Q4K_LLAMA_MAX_RATIO");
     char * end = nullptr;
