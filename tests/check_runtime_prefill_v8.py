@@ -39,7 +39,12 @@ def verify_server(runtime, pin, info):
 
 def runtime_evidence(args):
     if args.runtime == "pytorch":
-        return {pkg: importlib.metadata.version(pkg) for pkg in ("torch", "transformers", "numpy")}
+        import torch
+        pin = runtime_pin(ROOT, "pytorch")
+        if torch.version.git_version != pin["source_sha"]:
+            raise ValueError(f"PyTorch build {torch.version.git_version} differs from {pin['source_sha']}")
+        return {**pin, "match": "reported_commit", "torch": torch.__version__,
+                "transformers": importlib.metadata.version("transformers"), "numpy": np.__version__}
     if args.runtime == "local":
         return {"match": "unpinned"}
     pin = runtime_pin(ROOT, args.runtime)
