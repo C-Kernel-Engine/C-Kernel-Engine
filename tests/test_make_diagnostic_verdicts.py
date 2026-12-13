@@ -144,8 +144,8 @@ class MakeDiagnosticVerdicts(unittest.TestCase):
                     self._command(root / "probe", 'printf "loader skip=%s\\n" "$CK_SKIP_IF_MISSING"\n'
                                                   'exit "$((1 - CK_SKIP_IF_MISSING))"')
                     if failing_step == "oracle refresh":
-                        (root / "patches").mkdir()
-                        (root / "patches/test-kernel-parity.cpp").touch()
+                        (root / "third_party/diagnostics/llama.cpp").mkdir(parents=True)
+                        (root / "third_party/diagnostics/llama.cpp/test-kernel-parity.cpp").touch()
                         (root / "llama.cpp/build/bin").mkdir(parents=True)
                         (root / "llama.cpp/build/bin/libggml.so").touch()
                         self._command(root / "compiler", "exit 1")

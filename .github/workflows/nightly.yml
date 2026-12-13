@@ -268,13 +268,7 @@ jobs:
           git checkout --detach "$LLAMA_CPP_COMMIT"
           echo "llama.cpp at: $(git rev-parse --short HEAD)"
 
-          # Required parity uses public ggml/MTMD interfaces and the callback
-          # replay helper. Legacy node-dump/perf patches are tracked by the
-          # rolling compatibility report, not silently applied here.
-          if [ -f "$GITHUB_WORKSPACE/patches/test-kernel-parity.cpp" ]; then
-            mkdir -p tests
-            cp $GITHUB_WORKSPACE/patches/test-kernel-parity.cpp tests/
-          fi
+          python "$GITHUB_WORKSPACE/scripts/oracle_diagnostics.py" llama.cpp --require-patch
 
           # Build a controlled oracle. A native Sapphire Rapids build enables
           # AVX512-FP16 and silently changes ggml_vec_dot_f16 from the FP32
@@ -297,14 +291,13 @@ jobs:
           cmake --build build -j$(nproc)
 
           # Build kernel test library
-          if [ -f "tests/test-kernel-parity.cpp" ]; then
-            export LD_LIBRARY_PATH="$PWD/build/bin:$LD_LIBRARY_PATH"
-            g++ -shared -fPIC -o libggml_kernel_test.so \
-              tests/test-kernel-parity.cpp \
-              -I ggml/include -I ggml/src \
-              -L build/bin -lggml -lggml-cpu -lggml-base -lm -lpthread \
-              -Wl,-rpath,'$ORIGIN/build/bin'
-          fi
+          git restore -- ggml/src/CMakeLists.txt
+          export LD_LIBRARY_PATH="$PWD/build/bin:$LD_LIBRARY_PATH"
+          g++ -shared -fPIC -o libggml_kernel_test.so \
+            "$GITHUB_WORKSPACE/third_party/diagnostics/llama.cpp/test-kernel-parity.cpp" \
+            -I ggml/include -I ggml/src \
+            -L build/bin -lggml -lggml-cpu -lggml-base -lm -lpthread \
+            -Wl,-rpath,'$ORIGIN/build/bin'
           cd "$GITHUB_WORKSPACE"
           echo "V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT=${GITHUB_WORKSPACE}/llama.cpp" >> "${GITHUB_ENV}"
           echo "CK_LLAMA_CPP_ROOT=${GITHUB_WORKSPACE}/llama.cpp" >> "${GITHUB_ENV}"
