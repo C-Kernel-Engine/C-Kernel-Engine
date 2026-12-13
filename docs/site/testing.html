@@ -1540,6 +1540,32 @@ pos 4 top1: C=29 Torch=29 [OK]
 
   <hr>
 
+  <h2>Comparing first-token outputs across runtimes</h2>
+  <p>Use the same weights, tokenizer and explicit token IDs. Supply a JSON array
+    of integers in <code>ids.json</code>. Set your numerical budgets before running.
+    This example checks a local Transformers checkpoint or a supported GGUF
+    loaded into PyTorch FP32 against a generated C model.</p>
+  <pre><code>probe=tests/check_runtime_prefill_v8.py
+python "$probe" --runtime pytorch --model "$checkpoint" --ck-dir "$ck_dir" \
+  --tokens ids.json --lengths 4 8 16 --max-abs "$logit_budget" \
+  --max-logprob-delta "$score_budget" --output build/torch-prefill.json</code></pre>
+  <p>The report records logit hashes, top-ten overlap, the largest logit difference
+    and its token ID. Matching the winner alone cannot establish parity.
+    To locate the first divergent operation on supported models, replay the
+    failing prefix with <code>version/v8/scripts/xray_decoder_pytorch_v8.py</code>.</p>
+  <pre><code>python "$probe" --runtime vllm --port 8000 --model "$served_model" --ck-dir "$ck_dir" \
+  --tokens ids.json --lengths 4 8 16 --max-logprob-delta "$score_budget" \
+  --output build/server-prefill.json</code></pre>
+  <p>The optional loopback client accepts <code>vllm</code>, <code>sglang</code>,
+    <code>ktransformers</code> or <code>local</code>. These labels select a
+    completion protocol probe. The server must accept an integer prompt at
+    <code>/v1/completions</code> and return the exact model ID, prompt length,
+    one generated token ID and its log probability. Text alone fails the gate.
+    Server evidence covers the winning token and score only. Verify model and
+    deployment provenance separately. CKE replay includes model initialization,
+    PyTorch times a loaded forward pass, and server times include HTTP and may
+    include prefix caching. Do not divide those timings into a speedup.</p>
+
   <h2>Level 5: Training Parity</h2>
   <p>The most comprehensive test: forward + backward + weight update.</p>
 

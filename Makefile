@@ -3291,6 +3291,11 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+test: test-runtime-prefill-contracts
+.PHONY: test-runtime-prefill-contracts
+test-runtime-prefill-contracts:
+	@$(PYTHON) -m unittest tests.test_runtime_prefill_gate
+
 .PHONY: test-llamacpp-contracts
 test-llamacpp-contracts:
 	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
