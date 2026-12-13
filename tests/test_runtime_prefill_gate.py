@@ -18,6 +18,36 @@ def response():
 
 
 class RuntimePrefillTests(unittest.TestCase):
+    def test_release_and_backend_identity(self):
+        pin = {"source_sha": "a" * 40, "release": "v1.2.3"}
+        for name in ("vllm", "sglang"):
+            with self.assertRaises(ValueError):
+                gate.verify_server(name, pin, {"version": "1.2.4"})
+            with self.assertRaises(ValueError):
+                gate.verify_server(name, pin, {"version": "1.2.3", "git_commit": "b" * 40})
+            self.assertEqual(gate.verify_server(name, pin, {"version": "1.2.3"})["match"], "release_only")
+        with self.assertRaises(ValueError):
+            gate.verify_server("ktransformers", pin, {"version": "1.2.3"})
+        result = gate.verify_server("ktransformers", pin, {"kt_kernel_commit": pin["source_sha"]})
+        self.assertEqual(result["match"], "reported_backend_commit")
+
+    def test_empty_directory_cannot_impersonate_checkout(self):
+        from tempfile import TemporaryDirectory
+        import validate_submodule_pins as pins
+        with TemporaryDirectory() as tmp, patch.object(pins, "pinned_gitlink_sha", return_value="a"*40):
+            (Path(tmp) / "empty").mkdir()
+            self.assertFalse(pins.validate_submodule(Path(tmp), "HEAD", {"path": "empty"}, False)[0])
+
+    def test_release_pin_checks_peeled_commit(self):
+        import validate_submodule_pins as pins
+        with patch.object(pins, "run") as remote:
+            remote.return_value.stdout = "tag refs/tags/v1.2.3\nactual refs/tags/v1.2.3^{}\n"
+            self.assertEqual(pins.release_sha("url", "v1.2.3"), "actual")
+            with patch.object(pins, "pinned_gitlink_sha", return_value="different"):
+                ok, _ = pins.validate_submodule(Path("."), "HEAD",
+                    {"release": "v1.2.3", "path": "runtime", "url": "url"}, True)
+                self.assertFalse(ok)
+
     def test_local_protocol(self):
         for name in ("vllm", "sglang", "ktransformers", "local"):
             with self.subTest(name=name), patch.object(gate.http.client, "HTTPConnection") as http:

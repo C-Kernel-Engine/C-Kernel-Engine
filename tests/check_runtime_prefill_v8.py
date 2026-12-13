@@ -1,6 +1,7 @@
 """Compare generated C prefill with a local checkpoint or a local completion server."""
 import argparse
 import hashlib
+import importlib.metadata
 import http.client
 import json
 import math
@@ -12,8 +13,45 @@ import time
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "version/v8/scripts"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+sys.path.insert(0, str(ROOT / "scripts"))
+from validate_submodule_pins import runtime_pin
 from compare_first_token_logits_v8 import load_ck_logits, compare_logits, logits_sha256
+
+
+def verify_server(runtime, pin, info):
+    if runtime == "ktransformers":
+        # The host can be SGLang. Its version is not the KT kernel revision.
+        revision = info.get("kt_kernel_commit")
+        if revision != pin["source_sha"]:
+            raise ValueError("missing or mismatched kt_kernel_commit in /server_info")
+        return {"match": "reported_backend_commit", "backend_commit": revision}
+    version = info.get("version")
+    if version not in (pin["release"], pin["release"].removeprefix("v")):
+        raise ValueError(f"server version {version!r} differs from {pin['release']}")
+    revision = info.get("git_commit")
+    if revision is not None and revision != pin["source_sha"]:
+        raise ValueError("reported server commit differs from pin")
+    return {"match": "reported_commit" if revision else "release_only",
+            "server_version": version, "server_commit": revision}
+
+
+def runtime_evidence(args):
+    if args.runtime == "pytorch":
+        return {pkg: importlib.metadata.version(pkg) for pkg in ("torch", "transformers", "numpy")}
+    if args.runtime == "local":
+        return {"match": "unpinned"}
+    pin = runtime_pin(ROOT, args.runtime)
+    client = http.client.HTTPConnection("127.0.0.1", args.port, timeout=args.timeout)
+    try:
+        client.request("GET", "/version" if args.runtime == "vllm" else "/server_info")
+        response = client.getresponse()
+        if response.status != 200:
+            raise ValueError(f"runtime identity HTTP {response.status}")
+        return {**pin, **verify_server(args.runtime, pin, json.load(response))}
+    finally:
+        client.close()
 
 
 def winner(logits):
@@ -46,6 +84,8 @@ def completion_result(response, model, length):
 def local_completion(args, tokens):
     payload = dict(model=args.model, prompt=tokens, max_tokens=1, temperature=0,
                    logprobs=1, stream=False)
+    if args.runtime in ("vllm", "sglang", "ktransformers"):
+        payload["return_token_ids"] = True
     if args.runtime == "vllm":
         payload.update(return_tokens_as_token_ids=True, add_special_tokens=False)
     client = http.client.HTTPConnection("127.0.0.1", args.port, timeout=args.timeout)
@@ -55,7 +95,11 @@ def local_completion(args, tokens):
         response = client.getresponse()
         if response.status != 200:
             raise ValueError(f"completion HTTP {response.status}")
-        return completion_result(json.load(response), args.model, len(tokens))
+        data = json.load(response)
+        prompt = data["choices"][0].get("prompt_token_ids")
+        if prompt is not None and prompt != tokens:
+            raise ValueError("server changed prompt IDs")
+        return completion_result(data, args.model, len(tokens))
     finally:
         client.close()
 
@@ -149,6 +193,7 @@ def main():
                   scope="full_logits" if full else "winner_and_logprob",
                   max_abs=args.max_abs, max_logprob_delta=args.max_logprob_delta, cases=[])
     try:
+        report["runtime_evidence"] = runtime_evidence(args)
         for file in ("weights_manifest.json", "libmodel.so"):
             report[file + "_sha256"] = hashlib.sha256((args.ck_dir / file).read_bytes()).hexdigest()
         reference = torch_reference(args) if full else lambda ids: local_completion(args, ids)
@@ -166,6 +211,8 @@ def main():
             case.update(compare(ck, other, args))
             print(f"length={length} winner={case['ck_token']}/{case['reference_token']} "
                   f"logprob_delta={case['logprob_delta']:.6g} passed={case['passed']}")
+        if runtime_evidence(args) != report["runtime_evidence"]:
+            raise ValueError("runtime identity changed during replay")
         if all(c["passed"] for c in report["cases"]):
             report["status"] = "pass"
     except Exception as exc:
