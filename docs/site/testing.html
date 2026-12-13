@@ -1070,8 +1070,13 @@ permalink: /testing/
   </div>
 
   <h2>Testing two FP16 storage contracts</h2>
-  <p>The default <code>make llamacpp-parity-full</code> uses the pinned GGML
-    reference. For newer CPU graphs set <code>LLAMA_CPP_DIR</code> to a separate
+  <p>Initialize the pinned GGML reference with
+    <code>git submodule update --init -- third_party/oracles/llama.cpp</code>.
+    The root <code>llama.cpp</code> path remains a compatibility symlink.
+    On an existing checkout, preserve local submodule changes before switching
+    to this layout. A fresh worktree avoids collisions with old checkout directories.
+    The default <code>make llamacpp-parity-full</code> uses the FP32-input
+    checks for the new CPU graph. For another checkout set <code>LLAMA_CPP_DIR</code> to a separate
     built checkout and run <code>make test-fp32-input-attention test-fp32-input-gemm</code>.
     These targets build a separate library under <code>build/fp32-input</code>.
     They preserve FP32 queries and projection inputs, keep cached keys, values and

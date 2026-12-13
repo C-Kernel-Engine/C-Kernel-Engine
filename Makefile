@@ -2729,7 +2729,10 @@ test-flash-attention: $(LIB)
 
 test_flash_attention: test-flash-attention
 
-test-attention-f16-split-kv: $(LIB)
+test-attention-f16-split-kv: test-fp32-input-attention
+
+.PHONY: test-legacy-f16-attention
+test-legacy-f16-attention: $(LIB)
 	@echo "Running FP16 prefill/decode attention contract tests..."
 	@set -e; \
 	for threads in $${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24}; do \
@@ -3367,7 +3370,10 @@ test-private-numerical-replays:
 	fi
 
 .PHONY: test-f16-gemm-llama-contract
-test-f16-gemm-llama-contract: $(LIB)
+test-f16-gemm-llama-contract: test-fp32-input-gemm
+
+.PHONY: test-legacy-f16-gemm
+test-legacy-f16-gemm: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_f16_gemm_llama_contract.py
 
