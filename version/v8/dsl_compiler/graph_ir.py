@@ -940,7 +940,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
               OpenMP fork/join overhead makes per-kernel parallelism slower than
               serial for inference workloads (tested: 3.1 tok/s parallel vs 5.9
               tok/s serial on Qwen 0.5B). Needs a persistent thread pool instead
-              of OpenMP #pragma omp parallel for. See gemv_omp.c for the kernel
+              of OpenMP parallel loops. See gemv_omp.c for the kernel
               implementations — they are numerically correct but need a different
               threading model.
         """
