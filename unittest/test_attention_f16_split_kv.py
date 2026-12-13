@@ -23,7 +23,9 @@ import numpy as np
 from lib_loader import load_lib
 
 
-lib = load_lib("libckernel_engine.so")
+WIDE = os.getenv("CK_F16_CONTRACT") == "fp32-input"
+lib = (ctypes.CDLL(str(Path(os.environ["CK_BUILD_DIR"]).resolve() / "libckernel_engine.so"))
+       if WIDE else load_lib("libckernel_engine.so"))
 
 _FLOAT_P = ctypes.POINTER(ctypes.c_float)
 _U16_P = ctypes.POINTER(ctypes.c_uint16)
@@ -1094,7 +1096,16 @@ def main():
     split_out = _run_explicit(q, k, v_sensitive, 128, 20)
     fp32_out = _fp32_single_reference(q, k, v_sensitive, 128)
     contract_gap = float(np.max(np.abs(split_out - fp32_out)))
-    sensitivity_ok = contract_gap >= 5.0e-4
+    if WIDE:
+        # FP32 query bits must affect this fixture. Also reject substituting a
+        # single softmax reduction for the ordered merge, even at one ULP.
+        rounded = _run_explicit(q.astype(np.float16).astype(np.float32), k, v_sensitive, 128, 20)
+        query_gap = float(np.max(np.abs(split_out - rounded)))
+        results.append(Result("reject_fp16_query_rounding", query_gap, 0.0,
+                              math.isfinite(query_gap) and query_gap > 0))
+        sensitivity_ok = math.isfinite(contract_gap) and contract_gap > 0
+    else:
+        sensitivity_ok = contract_gap >= 5.0e-4
     results.append(Result(
         "reject_single_fp32_reduction(KV=1058)",
         0.0 if sensitivity_ok else 1.0,

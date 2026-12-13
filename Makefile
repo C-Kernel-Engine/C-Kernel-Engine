@@ -904,6 +904,20 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 	@printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > $@.tmp
 	@if [ ! -f $@ ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
 
+# A separate numerical contract for newer GGML. Never overwrite the default library.
+WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
+$(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_F16_FP32_INPUT -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
+.PHONY: test-fp32-input-attention test-fp32-input-gemm
+test-fp32-input-attention test-fp32-input-gemm: $(WIDE_F16_LIB)
+	@set -e; for threads in $(if $(filter test-fp32-input-attention,$@),$${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24},1); do \
+		CK_NUM_THREADS=$$threads CK_F16_CONTRACT=fp32-input CK_BUILD_DIR="$(abspath $(dir $<))" \
+		CK_LLAMA_CPP_ROOT="$(LLAMA_CPP_ABS)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$$LD_LIBRARY_PATH" \
+		$(PYTHON) unittest/$(if $(filter test-fp32-input-attention,$@),test_attention_f16_split_kv,test_f16_gemm_llama_contract).py; \
+	done
+
 $(LIB): $(BUILD_STAMP) $(SRCS) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
@@ -2519,7 +2533,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -7122,6 +7136,10 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
+
+.PHONY: test-packed-input-gradients
+test-packed-input-gradients: $(LIB)
+	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) unittest/test_packed_input_gradients.py
 
 .PHONY: test-v8-quant-oracles
 test-v8-quant-oracles: $(LIB_QUANT)
