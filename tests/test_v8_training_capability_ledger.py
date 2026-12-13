@@ -24,7 +24,7 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(document["execution_evidence"], "NOT_MEASURED_BY_MAP_INVENTORY")
         self.assertEqual(REPORT.read_text(encoding="utf-8"), self.ledger.render_html(document))
         self.assertTrue(any(row["declared_backward"] for row in document["providers"] if row["family"] == "fp32-tagged"))
-        self.assertFalse(any(row["declared_backward"] for row in document["providers"] if row["family"] == "quantized"))
+        self.assertIn("packed_projection_backward", {row["id"] for row in document["providers"] if row["family"] == "quantized" and row["declared_backward"]})
 
     def test_dtype_tags_and_missing_backward_mode_are_distinct(self) -> None:
         family = self.ledger._family
