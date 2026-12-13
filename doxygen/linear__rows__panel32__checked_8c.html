@@ -141,6 +141,9 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:ade84b10884a9d8b8e265cdec514e2201" id="r_ade84b10884a9d8b8e265cdec514e2201"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade84b10884a9d8b8e265cdec514e2201">ck_linear_rows_panel32_checked</a> (const float *x, size_t xn, const float *w, size_t wn, const float *bias, size_t bn, float *out, size_t on, float *stage, size_t sn, size_t m, size_t k, size_t n)</td></tr>
 <tr class="memitem:ade3a2c3910254d42c22eb11f4a8cde46" id="r_ade3a2c3910254d42c22eb11f4a8cde46"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade3a2c3910254d42c22eb11f4a8cde46">project_panels</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
+<tr class="memitem:a8a24cf3878b80c054cbddd15bd75f4ca" id="r_a8a24cf3878b80c054cbddd15bd75f4ca"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8a24cf3878b80c054cbddd15bd75f4ca">project_windows</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
+<tr class="memitem:a3fa74def9faa5da6608bf31a522232d5" id="r_a3fa74def9faa5da6608bf31a522232d5"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3fa74def9faa5da6608bf31a522232d5">publish_range</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
+<tr class="memitem:a11722e2a008054a3f0494e28db8db078" id="r_a11722e2a008054a3f0494e28db8db078"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a11722e2a008054a3f0494e28db8db078">validate_range</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
 </table>
 <a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
 <a id="ae518b524b960ed19b8caa92a8626e1df" name="ae518b524b960ed19b8caa92a8626e1df"></a>
@@ -239,29 +242,42 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00084">84</a> of file <a class="el" href="linear__rows__panel32__checked_8c_source.html">linear_rows_panel32_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   87</span>{</div>
-<div class="line"><span class="lineno">   88</span>    <span class="keywordflow">if</span> (!m || !k || !n || n%<a class="code hl_enumvalue" href="#ae518b524b960ed19b8caa92a8626e1dfa3e6a0aaac873649b044308789d880b79">PANEL</a> || m &gt; xn/k || n &gt; wn/k ||</div>
-<div class="line"><span class="lineno">   89</span>        n &gt; bn || m &gt; on/n || m &gt; sn/n) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   90</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(x,xn) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(w,wn) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(bias,bn) ||</div>
-<div class="line"><span class="lineno">   91</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(out,on) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(stage,sn) ||</div>
-<div class="line"><span class="lineno">   92</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,stage,sn) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(stage,sn,x,xn) ||</div>
-<div class="line"><span class="lineno">   93</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(stage,sn,w,wn) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(stage,sn,bias,bn) ||</div>
-<div class="line"><span class="lineno">   94</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,x,xn) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,w,wn) ||</div>
-<div class="line"><span class="lineno">   95</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,bias,bn)) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   96</span>    <span class="keyword">struct </span>projection p = {x,w,bias,stage,m,k,n};</div>
-<div class="line"><span class="lineno">   97</span>    <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(n/<a class="code hl_enumvalue" href="#ae518b524b960ed19b8caa92a8626e1dfa3e6a0aaac873649b044308789d880b79">PANEL</a>,1,<a class="code hl_function" href="#ade3a2c3910254d42c22eb11f4a8cde46">project_panels</a>,&amp;p);</div>
-<div class="line"><span class="lineno">   98</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(stage,m*n)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   99</span>    memcpy(out,stage,m*n*<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  101</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00121">121</a> of file <a class="el" href="linear__rows__panel32__checked_8c_source.html">linear_rows_panel32_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  124</span>{</div>
+<div class="line"><span class="lineno">  125</span>    <span class="keywordflow">if</span> (!m || !k || !n || n%<a class="code hl_enumvalue" href="#ae518b524b960ed19b8caa92a8626e1dfa3e6a0aaac873649b044308789d880b79">PANEL</a> || m &gt; xn/k || n &gt; wn/k ||</div>
+<div class="line"><span class="lineno">  126</span>        n &gt; bn || m &gt; on/n || m &gt; sn/n) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  127</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(x,xn) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(w,wn) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(bias,bn) ||</div>
+<div class="line"><span class="lineno">  128</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(out,on) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(stage,sn) ||</div>
+<div class="line"><span class="lineno">  129</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,stage,sn) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(stage,sn,x,xn) ||</div>
+<div class="line"><span class="lineno">  130</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(stage,sn,w,wn) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(stage,sn,bias,bn) ||</div>
+<div class="line"><span class="lineno">  131</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,x,xn) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,w,wn) ||</div>
+<div class="line"><span class="lineno">  132</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(out,on,bias,bn)) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  133</span>    <span class="keyword">struct </span>projection p = {x,w,bias,stage,m,k,n};</div>
+<div class="line"><span class="lineno">  134</span>    <span class="keywordflow">if</span> (m &gt;= 192)</div>
+<div class="line"><span class="lineno">  135</span>        <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(((m+95)/96)*(n/<a class="code hl_enumvalue" href="#ae518b524b960ed19b8caa92a8626e1dfa3e6a0aaac873649b044308789d880b79">PANEL</a>),1,<a class="code hl_function" href="#a8a24cf3878b80c054cbddd15bd75f4ca">project_windows</a>,&amp;p);</div>
+<div class="line"><span class="lineno">  136</span>    <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">  137</span>        <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(n/<a class="code hl_enumvalue" href="#ae518b524b960ed19b8caa92a8626e1dfa3e6a0aaac873649b044308789d880b79">PANEL</a>,1,<a class="code hl_function" href="#ade3a2c3910254d42c22eb11f4a8cde46">project_panels</a>,&amp;p);</div>
+<div class="line"><span class="lineno">  138</span>    <span class="keywordflow">if</span> (m*n &gt;= 262144) {</div>
+<div class="line"><span class="lineno">  139</span>        <span class="keyword">struct </span>publication job = {out, stage, 0};</div>
+<div class="line"><span class="lineno">  140</span>        <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(m*n, 32768, <a class="code hl_function" href="#a11722e2a008054a3f0494e28db8db078">validate_range</a>, &amp;job);</div>
+<div class="line"><span class="lineno">  141</span>        <span class="keywordflow">if</span> (__atomic_load_n(&amp;job.invalid, __ATOMIC_RELAXED)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  142</span>        <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(m*n, 32768, <a class="code hl_function" href="#a3fa74def9faa5da6608bf31a522232d5">publish_range</a>, &amp;job);</div>
+<div class="line"><span class="lineno">  143</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  144</span>    }</div>
+<div class="line"><span class="lineno">  145</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(stage,m*n)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  146</span>    memcpy(out,stage,m*n*<span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  147</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  148</span>}</div>
 <div class="ttc" id="achecked__float__buffer_8h_html_a9df750ac6d8d61d19b2cddf78504172b"><div class="ttname"><a href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a></div><div class="ttdeci">static int ck_checked_finite_bulk(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00023">checked_float_buffer.h:23</a></div></div>
 <div class="ttc" id="achecked__float__buffer_8h_html_ada07e31487d86edb37408386003ac841"><div class="ttname"><a href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a></div><div class="ttdeci">static int ck_checked_region(const float *ptr, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00011">checked_float_buffer.h:11</a></div></div>
 <div class="ttc" id="achecked__float__buffer_8h_html_af87b7012571dc9a40b8e31c52e773abe"><div class="ttname"><a href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a></div><div class="ttdeci">static int ck_checked_overlap(const float *a, size_t na, const float *b, size_t nb)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00015">checked_float_buffer.h:15</a></div></div>
 <div class="ttc" id="achecked__parallel_8h_html_a7081faaa75564b9eb08d0e433cd84f9b"><div class="ttname"><a href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a></div><div class="ttdeci">static void ck_checked_parallel_for(size_t count, int grain, ck_checked_range_fn fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="checked__parallel_8h_source.html#l00024">checked_parallel.h:24</a></div></div>
+<div class="ttc" id="alinear__rows__panel32__checked_8c_html_a11722e2a008054a3f0494e28db8db078"><div class="ttname"><a href="#a11722e2a008054a3f0494e28db8db078">validate_range</a></div><div class="ttdeci">static void validate_range(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__panel32__checked_8c_source.html#l00108">linear_rows_panel32_checked.c:108</a></div></div>
+<div class="ttc" id="alinear__rows__panel32__checked_8c_html_a3fa74def9faa5da6608bf31a522232d5"><div class="ttname"><a href="#a3fa74def9faa5da6608bf31a522232d5">publish_range</a></div><div class="ttdeci">static void publish_range(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__panel32__checked_8c_source.html#l00115">linear_rows_panel32_checked.c:115</a></div></div>
+<div class="ttc" id="alinear__rows__panel32__checked_8c_html_a8a24cf3878b80c054cbddd15bd75f4ca"><div class="ttname"><a href="#a8a24cf3878b80c054cbddd15bd75f4ca">project_windows</a></div><div class="ttdeci">static void project_windows(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__panel32__checked_8c_source.html#l00085">linear_rows_panel32_checked.c:85</a></div></div>
 <div class="ttc" id="alinear__rows__panel32__checked_8c_html_ade3a2c3910254d42c22eb11f4a8cde46"><div class="ttname"><a href="#ade3a2c3910254d42c22eb11f4a8cde46">project_panels</a></div><div class="ttdeci">static void project_panels(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__panel32__checked_8c_source.html#l00037">linear_rows_panel32_checked.c:37</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00023">ck_checked_finite_bulk()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00010">PANEL</a>, and <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00037">project_panels()</a>.</p>
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00023">ck_checked_finite_bulk()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00010">PANEL</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00037">project_panels()</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00085">project_windows()</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00115">publish_range()</a>, and <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00108">validate_range()</a>.</p>
 
 </div>
 </div>
@@ -348,7 +364,152 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00010">PANEL</a>, and <a class="el" href="frame__token__grid__bf16__checked_8c_source.html#l00005">valid()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00084">ck_linear_rows_panel32_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00121">ck_linear_rows_panel32_checked()</a>, and <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00085">project_windows()</a>.</p>
+
+</div>
+</div>
+<a id="a8a24cf3878b80c054cbddd15bd75f4ca" name="a8a24cf3878b80c054cbddd15bd75f4ca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8a24cf3878b80c054cbddd15bd75f4ca">&#9670;&#160;</a></span>project_windows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void project_windows </td>
+          <td>(</td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>begin</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>end</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>opaque</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00085">85</a> of file <a class="el" href="linear__rows__panel32__checked_8c_source.html">linear_rows_panel32_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   86</span>{</div>
+<div class="line"><span class="lineno">   87</span>    <span class="keyword">const</span> <span class="keyword">struct </span>projection *p = opaque;</div>
+<div class="line"><span class="lineno">   88</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> panels = p-&gt;outputs / <a class="code hl_enumvalue" href="#ae518b524b960ed19b8caa92a8626e1dfa3e6a0aaac873649b044308789d880b79">PANEL</a>;</div>
+<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">while</span> (begin &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) {</div>
+<div class="line"><span class="lineno">   90</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> row = begin / panels * 96;</div>
+<div class="line"><span class="lineno">   91</span>        <span class="keyword">struct </span>projection slice = *p;</div>
+<div class="line"><span class="lineno">   92</span>        slice.x += row * p-&gt;inputs;</div>
+<div class="line"><span class="lineno">   93</span>        slice.stage += row * p-&gt;outputs;</div>
+<div class="line"><span class="lineno">   94</span>        slice.rows = p-&gt;rows - row &lt; 96 ? p-&gt;rows - row : 96;</div>
+<div class="line"><span class="lineno">   95</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> first = begin % panels;</div>
+<div class="line"><span class="lineno">   96</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin &lt; panels - first ? <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin : panels - first;</div>
+<div class="line"><span class="lineno">   97</span>        <a class="code hl_function" href="#ade3a2c3910254d42c22eb11f4a8cde46">project_panels</a>(first, first + <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, &amp;slice);</div>
+<div class="line"><span class="lineno">   98</span>        begin += <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">   99</span>    }</div>
+<div class="line"><span class="lineno">  100</span>}</div>
+<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00010">PANEL</a>, and <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00037">project_panels()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00121">ck_linear_rows_panel32_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a3fa74def9faa5da6608bf31a522232d5" name="a3fa74def9faa5da6608bf31a522232d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3fa74def9faa5da6608bf31a522232d5">&#9670;&#160;</a></span>publish_range()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void publish_range </td>
+          <td>(</td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>begin</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>end</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>opaque</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00115">115</a> of file <a class="el" href="linear__rows__panel32__checked_8c_source.html">linear_rows_panel32_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  116</span>{</div>
+<div class="line"><span class="lineno">  117</span>    <span class="keyword">const</span> <span class="keyword">struct </span>publication *p = opaque;</div>
+<div class="line"><span class="lineno">  118</span>    memcpy(p-&gt;out + begin, p-&gt;stage + begin, (<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin) * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  119</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00121">ck_linear_rows_panel32_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a11722e2a008054a3f0494e28db8db078" name="a11722e2a008054a3f0494e28db8db078"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a11722e2a008054a3f0494e28db8db078">&#9670;&#160;</a></span>validate_range()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void validate_range </td>
+          <td>(</td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>begin</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>end</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>opaque</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00108">108</a> of file <a class="el" href="linear__rows__panel32__checked_8c_source.html">linear_rows_panel32_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  109</span>{</div>
+<div class="line"><span class="lineno">  110</span>    <span class="keyword">struct </span>publication *p = opaque;</div>
+<div class="line"><span class="lineno">  111</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">ck_checked_finite_bulk</a>(p-&gt;stage + begin, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin))</div>
+<div class="line"><span class="lineno">  112</span>        __atomic_store_n(&amp;p-&gt;invalid, 1, __ATOMIC_RELAXED);</div>
+<div class="line"><span class="lineno">  113</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00023">ck_checked_finite_bulk()</a>, and <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="linear__rows__panel32__checked_8c_source.html#l00121">ck_linear_rows_panel32_checked()</a>.</p>
 
 </div>
 </div>
