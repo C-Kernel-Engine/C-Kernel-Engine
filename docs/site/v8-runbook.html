@@ -2190,6 +2190,34 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
 
 <h2>Canonical Text Bring-Up</h2>
 
+<div class="card" id="qwen35-mtp">
+    <h3>Check Qwen3.5 multi-token prediction weights</h3>
+    <p>The <a href="https://huggingface.co/unsloth/Qwen3.5-4B-MTP-GGUF/tree/86835bf9949e4d14d6860f7910b1340ad4f271a9">MTP release</a>
+    and the <a href="https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/e87f176479d0855a907a41277aca2f8ee7a09523">ordinary release</a>
+    use the same Q4_K_M filename. Inspect the complete, single-file GGUF before planning a dense target.</p>
+    <pre>MODEL=/path/to/Qwen3.5-4B-Q6_K.gguf
+python version/v8/scripts/convert_gguf_to_bump_v8.py --gguf "$MODEL" --mtp-manifest-out nextn.json
+python version/v8/scripts/convert_gguf_to_bump_v8.py --gguf "$MODEL" --plan-only</pre>
+    <p>The first command creates a new JSON file. Keep the original GGUF. The index binds absolute byte
+    offsets, GGUF dimensions, types and shared weight names to its SHA-256. Check the hash before using
+    those offsets. An <code>absent</code> report means the artifact has no declared auxiliary block.
+    A <code>mapped</code> report records one validated block. Both have <code>executable=false</code>.
+    Inconsistent declarations, incomplete mappings and truncated payloads fail the command.</p>
+    <p>The second command checks the separate target conversion plan. The 4B MTP Q6_K file yields 32
+    decoder layers and 426 target tensors. The 15 NextN tensors remain outside that plan. The Q4_K_M
+    and Q5_K_M MTP files mix recurrent QKV precisions and currently fail the target contract.
+    <code>target_conversion_blockers</code> flags this known issue. An empty list alone cannot certify conversion.</p>
+    <h4>2027 execution plan</h4>
+    <ol>
+        <li>Check published Qwen weights against an independent proposal oracle, then repeat for supported quantizations.</li>
+        <li>Verify greedy tokens and resumed logits after every rejection boundary, including DeltaNet state.
+        Reuse verification and token commitment across Qwen, separate Gemma assistants and ZAYA diffusion proposals.</li>
+        <li>Measure committed tokens per second with the same target and prompts, including corrections, stops
+        and tool events. Require zero steady-state compilations and retain ordinary decoding for slower profiles.</li>
+        <li>Evaluate trained drafters on held-out requests against these published baselines.</li>
+    </ol>
+</div>
+
 <div class="card">
     <h3 style="margin-top: 0;" id="evidence-table">Current Large-Model Evidence</h3>
     <p>Support levels are intentionally separate: coherent execution does not imply bit-exact numerical parity, multimodal support, long-trajectory certification, or competitive performance.</p>

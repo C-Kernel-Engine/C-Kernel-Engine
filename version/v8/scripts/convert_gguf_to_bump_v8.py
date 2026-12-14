@@ -2069,6 +2069,114 @@ def qwen35_decoder_layer_count(block_count: int, nextn_layers: int) -> int:
     return block_count - nextn_layers
 
 
+def qwen35_mtp_manifest(meta, tensors, data_start):
+    """Map a single dense NextN block without adding it to the target decoder."""
+    if meta.get("general.architecture") != "qwen35" or meta.get("split.count", 1) != 1:
+        raise GGUFError("MTP mapping requires a single dense qwen35 GGUF")
+
+    def dimension(key, default=None):
+        value = meta.get("qwen35." + key, default)
+        if type(value) is not int or value < 0 or (not value and default is None):
+            raise GGUFError(f"invalid qwen35.{key}: {value!r}")
+        return value
+
+    count = dimension("nextn_predict_layers", 0)
+    layers = qwen35_decoder_layer_count(dimension("block_count"), count)
+    if count > 1:
+        raise GGUFError("only one dense qwen35 NextN block is supported")
+    prefix = f"blk.{layers}."
+    auxiliary = set()
+    recurrent = {}
+    for name in tensors:
+        parts = name.split(".")
+        if parts[0] == "blk":
+            if len(parts) < 3 or not parts[1].isascii() or not parts[1].isdecimal():
+                raise GGUFError(f"invalid block name: {name}")
+            if parts[1] != str(int(parts[1])):
+                raise GGUFError(f"noncanonical block index: {name}")
+            if int(parts[1]) >= layers:
+                auxiliary.add(name)
+                continue
+            if parts[2:] == ["attn_qkv", "weight"]:
+                dtype = ggml_type_name(tensors[name].ggml_type)
+                recurrent.setdefault(dtype, []).append(int(parts[1]))
+        if "nextn" in parts or "mtp" in parts:
+            raise GGUFError(f"unexpected MTP tensor outside the auxiliary block: {name}")
+
+    result = {
+        "schema": "cke.qwen35.mtp.gguf.v1",
+        "decoder_layers": layers,
+        "target_recurrent_qkv_layers": {k: sorted(v) for k, v in recurrent.items()},
+        "target_conversion_blockers": ["mixed_recurrent_qkv_dtypes"] if len(recurrent) > 1 else [],
+        "status": "mapped" if count else "absent",
+        "executable": False,
+        "tensors": {},
+    }
+    if not count:
+        if auxiliary:
+            raise GGUFError("extra blocks without qwen35.nextn_predict_layers")
+        return result
+
+    width = dimension("embedding_length")
+    ff = dimension("feed_forward_length")
+    heads = dimension("attention.head_count")
+    kv = dimension("attention.head_count_kv")
+    dim = dimension("attention.key_length")
+    if heads % kv or dimension("attention.value_length") != dim:
+        raise GGUFError("unsupported qwen35 MTP head geometry")
+    # Dimensions are in GGUF storage order. Q includes the per-head output gate.
+    shapes = {
+        "nextn.eh_proj": (2 * width, width),
+        "nextn.enorm": (width,),
+        "nextn.hnorm": (width,),
+        "nextn.shared_head_norm": (width,),
+        "attn_norm": (width,),
+        "post_attention_norm": (width,),
+        "attn_q_norm": (dim,),
+        "attn_k_norm": (dim,),
+        "attn_q": (width, 2 * heads * dim),
+        "attn_k": (width, kv * dim),
+        "attn_v": (width, kv * dim),
+        "attn_output": (heads * dim, width),
+        "ffn_gate": (width, ff),
+        "ffn_up": (width, ff),
+        "ffn_down": (ff, width),
+    }
+    expected = {prefix + role + ".weight" for role in shapes}
+    if auxiliary != expected:
+        raise GGUFError(
+            f"invalid NextN block: missing={sorted(expected - auxiliary)}, "
+            f"unexpected={sorted(auxiliary - expected)}"
+        )
+    embedding = tensors.get("token_embd.weight")
+    output = tensors.get("output.weight", embedding)
+    if (
+        embedding is None
+        or len(embedding.dims) != 2
+        or embedding.dims[0] != width
+        or output.dims != embedding.dims
+    ):
+        raise GGUFError("incompatible shared MTP embedding or output")
+    result["shared"] = {"embedding": embedding.name, "output": output.name}
+    floats = {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16}
+    matrices = floats | {GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0}
+    for role, dims in shapes.items():
+        tensor = tensors[prefix + role + ".weight"]
+        if tensor.dims != dims or tensor.ggml_type not in (floats if len(dims) == 1 else matrices):
+            raise GGUFError(
+                f"{tensor.name}: incompatible MTP shape or dtype "
+                f"{tensor.dims} {ggml_type_name(tensor.ggml_type)}"
+            )
+        result["tensors"][role] = {
+            "name": tensor.name,
+            "gguf_dims": list(dims),
+            "dtype": ggml_type_name(tensor.ggml_type),
+            "offset": data_start + tensor.offset,
+            "bytes": ggml_tensor_bytes(tensor),
+        }
+    return result
+
+
 def validate_gemma4_attention_plan(plan: Dict[str, object], num_layers: int) -> None:
     """Reject split-brain Gemma4 layer and shared-KV metadata."""
     field_to_record_key = {
@@ -3683,9 +3791,14 @@ def main() -> None:
                    help="Fail conversion if RoPE metadata is incomplete/unsupported (recommended for HF publishing)")
     ap.add_argument("--bump-version", type=int, default=BUMP_VERSION_V5, choices=[BUMP_VERSION_V4, BUMP_VERSION_V5],
                    help=f"BUMP format version (default: {BUMP_VERSION_V5}). V5 adds embedded metadata.")
+    ap.add_argument("--mtp-manifest-out", help="Index a dense qwen35 GGUF for MTP without conversion")
     args = ap.parse_args()
-
-    if not args.output and not (args.inspect or args.list or args.plan_only or args.extract_vocab):
+    if args.mtp_manifest_out is not None:
+        if (not args.mtp_manifest_out or args.output or args.inspect or args.list or args.plan_only
+                or args.extract_vocab or args.manifest_out or args.config_out or args.verify):
+            ap.error("--mtp-manifest-out is a standalone operation")
+        args.check_payload = True
+    elif not args.output and not (args.inspect or args.list or args.plan_only or args.extract_vocab):
         ap.error("--output is required unless --inspect/--list/--plan-only/--extract-vocab is set")
 
     # Support multiple architectures (llama, qwen2, mistral3, deepseek2, etc.)
@@ -4009,6 +4122,17 @@ def main() -> None:
             validate_gguf_payload(tensors, data_start, alignment, file_size, require_known_sizes=args.check_payload)
         if not (args.inspect or args.list) and meta.get("split.count", 1) != 1:
             raise GGUFError("split GGUF requires a complete merged source before conversion")
+        if args.mtp_manifest_out:
+            report = qwen35_mtp_manifest(meta, tensors, data_start)
+            f.seek(0)
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: f.read(4 << 20), b""):
+                digest.update(chunk)
+            report["source"] = {"sha256": digest.hexdigest(), "bytes": file_size}
+            with open(args.mtp_manifest_out, "x", encoding="utf-8") as out:
+                json.dump(report, out, indent=2, sort_keys=True)
+                out.write("\n")
+            return
         # Some writers already align; seeking forward is safe either way.
         r.seek(data_start)
 
@@ -6475,6 +6599,11 @@ def main() -> None:
             chat_contract = _extract_chat_contract(template_data, meta)
 
             special_tokens = _resolve_chat_stop_ids(special_tokens, chat_contract, vocab_offsets, vocab_strings)
+            if args.plan_only:
+                print(f"[{arch}-plan] layers={num_layers} entries={len(qwen35_plan)} "
+                      f"source={len(consumed_sources)}/{len(tensors)} ignored={len(ignored_sources)} "
+                      f"nextn={nextn_layers}")
+                return
             if args.config_out:
                 os.makedirs(os.path.dirname(args.config_out) or ".", exist_ok=True)
                 cfg = build_llama_config(
