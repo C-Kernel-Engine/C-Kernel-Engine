@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import struct
 import sys
@@ -1110,6 +1111,41 @@ def _qwen4_exp_text_refs(
     lm_head = _require_existing(headers, ("lm_head.weight", f"{root}.lm_head.weight"), "language model head")
     refs.append(TensorRef("output.weight", (lm_head,)))
     return refs
+
+
+def _validate_moe_text_profile(hf, text, headers, profile):
+    """Check the released topology and every physical source before packing."""
+    if hf.get("model_type") not in {"qwen4_moe", "qwen4_moe_text"}:
+        raise SystemExit("Inconsistent MoE root model type")
+    for key, expected in profile["text_config"].items():
+        if json.dumps(text.get(key), sort_keys=True) != json.dumps(expected, sort_keys=True):
+            raise SystemExit(f"Unsupported MoE text configuration: {key}")
+    if text.get("norm_topk_prob", True) is not True or hf.get("tie_word_embeddings", False) is not False:
+        raise SystemExit("Unsupported MoE routing or tied embeddings")
+    interval = text["full_attention_interval"]
+    expected = [
+        "full_attention" if (layer + 1) % interval == 0 else "linear_attention"
+        for layer in range(text["num_hidden_layers"])
+    ]
+    if text.get("layer_types") != expected:
+        raise SystemExit("Unsupported MoE attention schedule")
+    for layer in range(len(expected)):
+        prefix = f"model.language_model.layers.{layer}.ple."
+        if (prefix + "key_proj.weight" in headers) != (layer + 1 in text["ple_layer_ids"]):
+            raise SystemExit(f"PLE placement mismatch at layer {layer}")
+        if layer + 1 in text["ple_layer_ids"]:
+            shards = prefix + "ple_embedding.ngram_embedding."
+            if {n for n in headers if n.startswith(shards)} != {
+                f"{shards}shard_{i}.weight" for i in range(text["split_ngram_parts"])
+            }:
+                raise SystemExit(f"Non-contiguous PLE shards at layer {layer}")
+    for ref in _qwen4_exp_text_refs(hf, headers):
+        key = re.sub(r"^layer\.\d+\.", "layer.", ref.ck_name)
+        layout = profile["source_layout_by_target"].get(key)
+        for source in ref.source_names:
+            header = headers[source]
+            if [header.dtype, *header.shape] != layout:
+                raise SystemExit(f"Invalid source layout for {source}, expected {layout}")
 
 
 def _qwen4_exp_architecture_metadata(config: dict[str, Any]) -> dict[str, Any]:
@@ -3192,8 +3228,14 @@ def _build_config(
             cfg["image_resize_algorithm"] = algorithms[resample]
 
     if arch == "qwen4_exp":
+        if headers is None:
+            headers = _load_safetensors_headers(model_dir)
+        if any(str(value).lower() in {"qwen4_moe", "qwen4_moe_text", "qwen4moeforconditionalgeneration"}
+               for value in (hf.get("model_type"), text.get("model_type"),
+                             *(hf.get("architectures") or []), *(text.get("architectures") or []))):
+            _validate_moe_text_profile(hf, text, headers, arch_contract["moe_text_profile"])
+            cfg["source_model_type"] = text["model_type"]
         architecture = _qwen4_exp_architecture_metadata(hf)
-        headers = _load_safetensors_headers(model_dir)
         recurrent_qkv_weight_dtypes = {
             _header_dtype_to_ck(header.dtype)[0]
             for name, header in headers.items()

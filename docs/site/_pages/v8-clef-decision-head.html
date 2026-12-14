@@ -57,6 +57,21 @@ snapshots and the independent PyTorch comparison need additional memory.</p>
 <p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/clef2-head-20261213.json">training report</a>
 covers four head updates, checkpoint recovery and inference export using synthetic features
 and frozen compact embedding rows. It does not measure backbone execution or task quality.</p>
+<h3>Inspect the Qwen4 text checkpoint</h3>
+<p>Set <code>CKE_CLEF2_CHECKPOINT</code> to a local copy of the pinned checkpoint.
+The v8 importer checks the Qwen4 MoE text layouts, excludes vision and auxiliary
+prediction tensors, and concatenates PLE parts in numeric order. Inspect the
+layout without writing the 111 GB weight payload.</p>
+<pre><code class="language-sh">python version/v8/scripts/convert_safetensors_to_bump_v8.py \
+  --checkpoint &quot;$CKE_CLEF2_CHECKPOINT&quot; --dtype preserve --dry-run \
+  --output /tmp/clef2.bump --config-out /tmp/clef2-config.json \
+  --manifest-out /tmp/clef2-manifest.json
+python -m pytest -q tests/test_v8_clef2_backbone.py
+</code></pre>
+<p>The tests check five released tensor conversion samples and compare native
+FP32 top-eight routing and input and weight gradients against PyTorch on
+synthetic hidden states. Full decoder execution and tokenizer integration
+remain open.</p>
 </section>
 
 <section id="lora-registered-jobs">
