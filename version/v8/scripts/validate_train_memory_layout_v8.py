@@ -58,7 +58,7 @@ def _collect_intervals(tensors: List[Dict[str, Any]]) -> List[Tuple[int, int, st
     rows: List[Tuple[int, int, str]] = []
     for t in tensors:
         tid = str(t.get("id", ""))
-        off = int(t.get("offset", -1) or -1)
+        off = int(t.get("offset", -1))
         end = int(t.get("end", -1) or -1)
         rows.append((off, end, tid))
     rows.sort(key=lambda x: (x[0], x[1], x[2]))
@@ -85,6 +85,9 @@ def _validate_layout(layout: Dict[str, Any], ir2: Optional[Dict[str, Any]], stri
     add_check("non_empty_tensors", len(tensors) > 0, f"tensor_count={len(tensors)}")
     add_check("positive_total_bytes", total_bytes > 0, f"total_bytes={total_bytes}")
 
+    ids = [t.get("id") for t in tensors]
+    add_check("unique_tensor_ids", len(set(ids)) == len(ids), "duplicate tensor id")
+    add_check("positive_alignment", align_bytes > 0, f"align_bytes={align_bytes}")
     # Tensor-level checks
     bad_align = 0
     bad_bounds = 0
@@ -139,6 +142,25 @@ def _validate_layout(layout: Dict[str, Any], ir2: Optional[Dict[str, Any]], stri
             bad_region_counts += 1
     add_check("region_bounds", bad_region_bounds == 0, f"bad_regions={bad_region_bounds}")
     add_check("region_counts", bad_region_counts == 0, f"bad_counts={bad_region_counts}")
+
+    spans = sorted((r["offset"], r["offset"] + r["bytes"], r["name"]) for r in regions)
+    disjoint = all(left[1] <= right[0] for left, right in zip(spans, spans[1:]))
+    by_region = {name: (start, end) for start, end, name in spans}
+    add_check("region_non_overlap", disjoint and len(by_region) == len(spans), "overlapping or duplicate regions")
+    counts = dict.fromkeys(by_region, 0)
+    misplaced = []
+    for t in tensors:
+        region = t.get("region")
+        if region not in by_region:
+            misplaced.append(t["id"])
+            continue
+        counts[region] += 1
+        start, end = by_region[region]
+        if not start <= t["offset"] < t["end"] <= end:
+            misplaced.append(t["id"])
+    add_check("region_membership", not misplaced, str(misplaced[:8]))
+    add_check("region_cardinality", all(counts[r["name"]] == r["count"] for r in regions),
+              "tensor count differs from region declaration")
 
     # IR2 coverage check
     if isinstance(ir2, dict):

@@ -320,6 +320,46 @@ def _checkpoint_recomputes_attention(policy: str) -> bool:
     return _normalize_checkpoint_policy(policy) == "recompute_attn"
 
 
+def _audit_gradient_paths(forward, backward, trainability):
+    """Check each differentiable use, including separate uses of shared weights."""
+    paths = {}
+    accumulated = set()
+    issues = []
+    for op in backward:
+        fid = op.get("forward_ref")
+        flow = op["dataflow"]
+        if op["op"] == "grad_accumulate":
+            accumulated.add((fid, flow["inputs"]["src"]["tensor"], flow["outputs"]["dst"]["tensor"]))
+        elif op.get("grad_rule"):
+            paths.setdefault(fid, []).append(op)
+
+    for op in forward:
+        if op.get("phase") != "forward" or not op.get("requires_grad"):
+            continue
+        fid = op["op_id"]
+        label = f"op_id={fid} {op['op']} kernel={op.get('kernel_id')}"
+        if not paths.get(fid):
+            issues.append(f"disconnected backward path for {label}")
+            continue
+        writes = [ref for b in paths[fid] for ref in b["dataflow"]["outputs"].values()]
+        for port, ref in (op.get("weights") or {}).items():
+            tid = ref.get("tensor")
+            if not tid or not trainability.get(tid, True):
+                continue
+            dst = "grad.weight." + _sanitize_tensor_id(ref.get("name", port))
+            if not any(w.get("target_weight") == port and
+                       (fid, w["tensor"], dst) in accumulated for w in writes):
+                issues.append(f"missing weight gradient for {label} port={port} tensor={tid}")
+        for port, ref in op["dataflow"]["inputs"].items():
+            if ref.get("requires_grad") is not True:
+                continue
+            tid = ref["tensor"]
+            if not any(w.get("target_input") == port and
+                       (fid, w["tensor"], "grad.act." + _sanitize_tensor_id(tid)) in accumulated for w in writes):
+                issues.append(f"missing input gradient for {label} port={port} tensor={tid}")
+    return issues
+
+
 def synthesize_ir2_backward(
     ir1: Dict[str, Any],
     registry: Dict[str, Any],
@@ -925,6 +965,20 @@ def synthesize_ir2_backward(
             })
             continue
 
+        kid = fwd.get("kernel_id")
+        provider = kernels.get(kid, {})
+        direct = provider.get("training_contract", {}).get("differentiation", {})
+        expected = direct.get("gradient_rule") or grad_rules.get("training_provider_rules", {}).get(kid)
+        allowed = expected if isinstance(expected, list) else [expected]
+        modes = provider.get("modes", {})
+        unpaired = modes.get("training") and not modes.get("backward") and not expected
+        if (unpaired or kid in grad_rules.get("unsupported_training_providers", [])
+                or kid in grad_rules.get("non_differentiable_providers", {})
+                or (expected is not None and rule_name not in allowed)):
+            unresolved.append(dict(forward_op_id=fwd.get("op_id"), kernel_id=kid,
+                                   reason="invalid_provider_gradient_contract",
+                                   grad_rule=rule_name, expected=expected))
+            continue
         rule = rules.get(rule_name)
         if not isinstance(rule, dict):
             unresolved.append({
@@ -1281,14 +1335,10 @@ def synthesize_ir2_backward(
                         target_param=param_name,
                     )
 
-    if strict:
-        # Strict mode only escalates unresolved rule coverage when partial mode is off.
-        unresolved_ready = [
-            x for x in unresolved
-            if x.get("reason") in ("grad_rule_not_ready", "grad_rule_not_found", "missing_grad_rule", "missing_backward_input")
-        ]
-        if unresolved_ready and not allow_partial:
-            issues.append("Unresolved backward coverage for %d ops" % len(unresolved_ready))
+    if strict and not allow_partial:
+        for gap in unresolved:
+            issues.append("Unresolved backward coverage: " + json.dumps(gap, sort_keys=True))
+        issues.extend(_audit_gradient_paths(forward_ops, backward_ops, weight_trainability))
 
     grad_weight_tensors = sorted([k for k, v in tensors.items() if isinstance(v, dict) and v.get("kind") == "grad_weight"])
     grad_act_tensors = sorted([k for k, v in tensors.items() if isinstance(v, dict) and v.get("kind") == "grad_activation"])

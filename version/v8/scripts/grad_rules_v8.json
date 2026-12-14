@@ -1,6 +1,50 @@
 {
   "version": 1,
-  "description": "v7 gradient rules for IR2 backward synthesis. 'ready' rules can lower today; 'todo' rules fail-fast unless partial mode is enabled.",
+  "description": "v8 gradient rules for IR2 backward synthesis. 'ready' rules can lower today; 'todo' rules fail-fast unless partial mode is enabled.",
+  "non_differentiable_providers": {
+    "adamw_update_f32": "optimizer update",
+    "expand_group_row_indices_checked_i32": "integer indices",
+    "muon_prepare_f32": "optimizer update"
+  },
+  "training_provider_rules": {
+    "attention_cross_token_major_checked_f32": "attention_cross_backward",
+    "gelu_rows_erf_checked_f32": "gelu_erf_checked_backward",
+    "grouped_softmax_weighted_rows_checked_f32": "grouped_weighted_checked_backward",
+    "hyper_connection_mix_f32": "hyper_connection_mix_backward",
+    "hyper_stream_expand_train_f32": "hyper_stream_expand_backward",
+    "hyper_stream_inject_train_f32": "hyper_stream_inject_backward",
+    "indexed_cosine_rows_checked_f32": [
+      "indexed_cosine_rows_checked_backward",
+      "indexed_normalized_dot_checked_backward"
+    ],
+    "indexed_pair_features_checked_f32": "indexed_pair_features_checked_backward",
+    "last_valid_row_checked_f32": "token_span_mean_checked_backward",
+    "layernorm_train_forward_f32": "layernorm_cached_backward",
+    "packed_projection_forward": "packed_projection_backward",
+    "projection_bf16_train_bias_forward": "projection_bf16_train_bias_backward",
+    "projection_bf16_train_forward": "projection_bf16_train_backward",
+    "recurrent_conv_state_update_forward": "recurrent_conv_state_update_backward",
+    "recurrent_norm_gate_forward": "recurrent_norm_gate_backward",
+    "recurrent_qk_l2_norm_forward": "recurrent_qk_l2_norm_backward",
+    "recurrent_silu_forward": "recurrent_silu_backward",
+    "recurrent_split_conv_qkv_forward": "recurrent_split_conv_qkv_backward",
+    "scalar_exp_clamped_checked_f32": "scalar_exp_clamped_checked_backward",
+    "scalar_sigmoid_checked_f32": "scalar_sigmoid_checked_backward",
+    "scale_vector_checked_f32": "scale_vector_checked_backward",
+    "token_span_mean_checked_f32": "token_span_mean_checked_backward"
+  },
+  "unsupported_training_providers": [
+    "decoder_features_sequence_checked_f32",
+    "deepseek_mla_kv_decompress_f32",
+    "deepseek_mla_partial_rope_concat_f32",
+    "deepseek_mla_partial_rope_concat_packed_f32",
+    "im2patch",
+    "moe_relu2_expert_forward_f32",
+    "moe_swiglu_expert_forward_f32",
+    "moe_swiglu_shared_forward_f32",
+    "nemotron_group_limited_topk_router_f32",
+    "relu2_forward"
+  ],
   "rules": {
     "hyper_connection_mix_backward": {
       "status": "ready",

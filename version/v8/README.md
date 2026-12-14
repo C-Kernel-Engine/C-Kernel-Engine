@@ -601,6 +601,34 @@ probe, duplicate result, skip or tolerance violation fails certification.
 The checker recomputes the absolute error and tolerance from the two
 reported derivatives. Additional tests can run before joining the inventory.
 
+### Forward and backward contracts
+
+For a new training forward provider, declare a direct differentiation rule in
+its kernel map or register a compiler-managed rule in
+`scripts/grad_rules_v8.json`. Check the saved operands and test the generated
+forward and backward calls together. The ledger checks provider declarations
+and the strict lowerer checks each trainable use, including shared weights.
+Some inference providers use a separate training implementation. Their
+inference registration alone gives no training guarantee.
+
+The inventory separates optimizer operations and integer indexing from
+unsupported training providers. The latter include MLA, MoE, routing,
+decoder feature extraction, im2patch and ReLU². Strict lowering rejects
+differentiation through providers on that list. Remove an entry when its
+derivative rule and numerical regressions land.
+
+Open `layout_train.json` in the runbook's Activation lifetime X-ray to see the
+forward producer, reverse consumers, last read, byte offset and size of each
+retained activation. This is a logical inventory of the reverse pass. It
+excludes recomputed caches, scratch, parameters, optimizer state and allocator
+padding. Code generation validates the contiguous layout before emitting C.
+
+The four-layer workflow records per-update, per-tensor gradient norms and
+zero counts under `steps[].gradients.tensors[].gradient_health` in
+`training_parity_latest.json`. Ratios below 0.01 or above 100 relative to
+the PyTorch norm are diagnostic flags. Zero gradients are reported separately.
+Numerical acceptance still uses the elementwise parity tolerances.
+
 For each recurrent layer, v8 saves FP32 states of shape
 `[tokens, heads, head_dim, head_dim]` and replays the one-token derivative in
 reverse order. The terminal state gradient starts at zero only when there is

@@ -905,9 +905,28 @@ def _tensor_discrepancies(
     return rows
 
 
+def _gradient_health(actual, reference):
+    """Report scale relative to the oracle. Matching zero gradients can be valid."""
+    norm = float(np.linalg.norm(actual.astype(np.float64)))
+    expected = float(np.linalg.norm(reference.astype(np.float64)))
+    ratio = norm / expected if expected else None
+    if expected == 0:
+        signal = "BOTH_ZERO" if norm == 0 else "REFERENCE_ZERO"
+    elif norm == 0:
+        signal = "ZERO_VS_NONZERO"
+    elif ratio < 0.01:
+        signal = "SMALL_VS_REFERENCE"
+    elif ratio > 100:
+        signal = "LARGE_VS_REFERENCE"
+    else:
+        signal = "COMPARABLE"
+    return dict(l2=norm, reference_l2=expected, norm_ratio=ratio, signal=signal,
+                zero_elements=int(np.count_nonzero(actual == 0)))
+
+
 def _compare_named_snapshot(
     actual: np.ndarray, expected: np.ndarray, names: Sequence[str], numels: Sequence[int],
-    *, atol: float, rtol: float = 0.0,
+    *, atol: float, rtol: float = 0.0, gradient: bool = False,
 ) -> dict[str, Any]:
     """Check every element and retain its owning tensor and worst index."""
     if not names or len(names) != len(numels) or len(set(names)) != len(names):
@@ -940,6 +959,8 @@ def _compare_named_snapshot(
                          "max_rel_diff": float(np.max(delta / np.maximum(np.abs(right), 1e-12))),
                          "worst_actual": float(left[worst]), "worst_reference": float(right[worst]),
                          "worst_allowed_abs_diff": float(threshold[worst])})
+            if gradient:
+                rows[-1]["gradient_health"] = _gradient_health(left, right)
         cursor += count
     failures = [row for row in rows if not row["passed"]]
     finite_rows = [row for row in rows if row["status"] == "FINITE"]
@@ -1703,7 +1724,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 for n in names: weights[n].grad.div_(token_count)
                 torch_grad = np.concatenate([weights[n].grad.detach().float().reshape(-1).numpy() for n in names])
                 grad_comparison = _compare_named_snapshot(
-                    _grad_export(lib), torch_grad, gradient_names, gradient_numels, atol=args.grad_tol)
+                    _grad_export(lib), torch_grad, gradient_names, gradient_numels, atol=args.grad_tol, gradient=True)
                 grad_diff = float(grad_comparison["max_abs_diff"] or 0.0)
                 max_grad_diff = max(max_grad_diff, grad_diff)
                 optimizer.step(); optimizer.zero_grad(set_to_none=True); token_count = 0; update_count += 1
@@ -1751,7 +1772,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             torch_grad = np.concatenate([weights[n].grad.detach().float().reshape(-1).numpy() for n in names])
             ck_grad = _grad_export(lib)
             grad_comparison = _compare_named_snapshot(
-                ck_grad, torch_grad, gradient_names, gradient_numels, atol=args.grad_tol)
+                ck_grad, torch_grad, gradient_names, gradient_numels, atol=args.grad_tol, gradient=True)
             grad_diff = float(grad_comparison["max_abs_diff"] or 0.0)
             max_grad_diff = max(max_grad_diff, grad_diff)
             pre_state = {
