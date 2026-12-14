@@ -1455,6 +1455,15 @@ test-audio-v8-contracts:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_whisper_f16_gemm_benchmark.py
 	$(MAKE) --no-print-directory test-whisper-pytorch-e2e-auto
 
+.PHONY: test-workflow-graders v8-workflow-observe
+test-workflow-graders:
+	@$(PYTHON) -m unittest server.tests.test_workflow_acceptance
+
+v8-regression-fast: test-workflow-graders
+
+v8-workflow-observe: test-workflow-graders
+	@$(PYTHON) -m server.workflow_acceptance $(WORKFLOW_ARGS)
+
 .PHONY: test-server-schema
 test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests
@@ -2535,7 +2544,7 @@ hf-to-bump-v4:
 	  $(if $(HF_V4_CONTEXT),--context "$(HF_V4_CONTEXT)") \
 	  $(if $(HF_V4_MAP_OUT),--map-out "$(HF_V4_MAP_OUT)")
 
-test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients
+test: $(LIB) test-libs test-v8-quant-oracles test-llamacpp-contracts test-packed-input-gradients test-provider-matrix
 	@set -e; \
 	for t in $(PY_TESTS); do \
 	  echo "Running $$t"; \
@@ -2731,7 +2740,10 @@ test-flash-attention: $(LIB)
 
 test_flash_attention: test-flash-attention
 
-test-attention-f16-split-kv: $(LIB)
+test-attention-f16-split-kv: test-fp32-input-attention
+
+.PHONY: test-legacy-f16-attention
+test-legacy-f16-attention: $(LIB)
 	@echo "Running FP16 prefill/decode attention contract tests..."
 	@set -e; \
 	for threads in $${CK_ATTN_F16_ORACLE_THREADS:-1 16 20 24}; do \
@@ -2978,7 +2990,7 @@ smollm-train-parity: $(LIB)
 	  --lr 1e-4
 
 # llama.cpp parity test (compares CK kernels against llama.cpp/ggml)
-# The parity helper builds directly from patches/test-kernel-parity.cpp.
+# The parity helper builds directly from third_party/diagnostics/llama.cpp/test-kernel-parity.cpp.
 # AVX-512 is auto-detected and enabled if available
 #
 # RECOMMENDED: Run 'make llamacpp-parity-rebuild' first time or when patches change
@@ -3293,11 +3305,42 @@ test-llamacpp-parity: llamacpp-parity
 # IMPORTANT: keep this target restricted to kernel-level parity/ISA coverage.
 # Do not add model-family, template, or end-to-end compatibility checks here.
 # Those belong in llamacpp-e2e / regression lanes so kernel testing stays clean.
+# Bounded family checks. Keep skipped publisher captures visible in the report.
+.PHONY: test-runtime-family-contracts
+test-runtime-family-contracts: test-runtime-prefill-contracts
+	@mkdir -p $(BUILD_DIR)
+	@OMP_NUM_THREADS=1 CK_NUM_THREADS=$${CK_NUM_THREADS:-6} $(PYTHON) -m pytest -q -rs \
+		--junitxml=$(BUILD_DIR)/runtime-family-contracts.xml \
+		tests/test_v8_gemma4*.py tests/test_v8_nemotron*.py \
+		tests/test_v8_cohere*.py tests/test_v8_instella*.py
+
+test: test-runtime-prefill-contracts
+.PHONY: test-runtime-prefill-contracts
+test-runtime-prefill-contracts:
+	@$(PYTHON) -m unittest tests.test_runtime_prefill_gate
+
 .PHONY: test-llamacpp-contracts
 test-llamacpp-contracts:
-	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat
+	@$(PYTHON) -m unittest tests.test_llamacpp_parity_smoketest_contract tests.test_make_diagnostic_verdicts tests.test_llamacpp_rolling_compat tests.test_oracle_diagnostics
 
-llamacpp-parity-full: test-llamacpp-contracts
+ORACLE ?= llama.cpp
+.PHONY: patch patch-llama check-oracle stage-oracle check-llama-patch llamacpp-parity-trace
+check-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)"
+
+stage-oracle:
+	@$(PYTHON) scripts/oracle_diagnostics.py "$(ORACLE)" --stage
+
+check-llama-patch:
+	@$(PYTHON) scripts/oracle_diagnostics.py llama.cpp --require-patch
+
+patch patch-llama:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh
+
+llamacpp-parity-trace:
+	@PYTHON="$(PYTHON)" bash third_party/diagnostics/llama.cpp/build-ggml-trace.sh --test
+
+llamacpp-parity-full: test-llamacpp-contracts check-llama-patch test-provider-matrix-ggml
 	@echo "Running full llama.cpp kernel parity test..."
 	@./scripts/run_parity_smoketest.sh --skip-build --kernels --require-kernel-parity
 	@echo ""
@@ -3325,8 +3368,7 @@ llamacpp-parity-full: test-llamacpp-contracts
 	@echo "Running composed Q8 activation/projection parity at vision dimensions..."
 	@$(MAKE) --no-print-directory test-q8-composed-llama-parity
 	@echo ""
-	@echo "Running native Q4_K/Q6_K x Q8_K production parity matrix..."
-	@$(MAKE) --no-print-directory test-q4q6-llama-production-native
+	@$(MAKE) --no-print-directory test-precision-isolation
 	@echo ""
 	@echo "Running hash-locked private production replay fixtures when configured..."
 	@$(MAKE) --no-print-directory test-private-numerical-replays
@@ -3364,7 +3406,10 @@ test-private-numerical-replays:
 	fi
 
 .PHONY: test-f16-gemm-llama-contract
-test-f16-gemm-llama-contract: $(LIB)
+test-f16-gemm-llama-contract: test-fp32-input-gemm
+
+.PHONY: test-legacy-f16-gemm
+test-legacy-f16-gemm: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$${LD_LIBRARY_PATH}" \
 		$(PYTHON) unittest/test_f16_gemm_llama_contract.py
 
@@ -3870,6 +3915,17 @@ $(Q51_Q81_LLAMA_PRODUCTION_BIN): $(LIB) unittest/test_q51_q81_llama_production.c
 		-Wl,-rpath,$(BUILD_DIR) -Wl,-rpath,$(Q4Q6_LLAMA_CPP_BIN_DIR) \
 		-o $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 
+# Run independent math contracts even when the first one fails. No later
+# success may hide an earlier failure. Keep one build and CPU configuration.
+.PHONY: test-precision-isolation
+test-precision-isolation:
+	@failed=""; for lane in test-q4q6-llama-production-native \
+		test-f32-gemm-llama-production test-q51-q81-llama-production-quick; do \
+		echo "Checking $$lane"; \
+		$(MAKE) --no-print-directory "$$lane" || failed="$$failed $$lane"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed precision gates:$$failed" >&2; exit 1; fi
+
 .PHONY: test-q51-q81-llama-production test-q51-q81-llama-production-quick
 test-q51-q81-llama-production: $(Q51_Q81_LLAMA_PRODUCTION_BIN)
 	@set -e; for threads in $${CK_Q51_ORACLE_THREADS:-1 16 20 24}; do \
@@ -4074,6 +4130,11 @@ test-q4k-q8k-llama-packed-quick: $(Q4K_Q8K_LLAMA_PACKED_BIN)
 	CK_NUM_THREADS=4 \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
 		$(Q4K_Q8K_LLAMA_PACKED_BIN) --quick
+
+.PHONY: profile-q4k-prefill
+profile-q4k-prefill: $(Q4K_Q8K_LLAMA_PACKED_BIN)
+	@LD_LIBRARY_PATH=$(BUILD_DIR):$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		scripts/profile_q4k_prefill.sh "$<" "$(BUILD_DIR)/q4k-profile"
 
 .PHONY: test-q4k-prefill-sweep
 test-q4k-prefill-sweep: $(Q4K_Q8K_LLAMA_PACKED_BIN)
@@ -4527,7 +4588,7 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) tests/test_v8_qwen35moe_contract.py
 	@PYTHONPATH=unittest $(PYTHON) -m pytest -q unittest/test_attention_f16kv_parallel.py
 	@$(PYTHON) -m pytest -q unittest/test_q5_0_q8_0_prefill_tiles.py
-	@if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
+	@set -e; if [ -n "$${CK_LLAMA_CPP_ROOT:-}" ] && [ -d "$${CK_LLAMA_CPP_ROOT}/build/bin" ]; then \
 		$(MAKE) --no-print-directory test-geglu-ggml-native \
 			Q4Q6_LLAMA_CPP_DIR="$${CK_LLAMA_CPP_ROOT}" \
 			Q4Q6_LLAMA_CPP_BIN_DIR="$${CK_LLAMA_CPP_ROOT}/build/bin" || exit $$?; \
@@ -5469,9 +5530,9 @@ libck_parity_llama.so: $(LIB_PARITY_LLAMA)
 # Requires llama.cpp to be cloned in llama.cpp/ subdirectory
 # Prevent the generic test-kernel-% convenience rule from treating this source
 # filename as a requested kernel test target.
-patches/test-kernel-parity.cpp: ;
+third_party/diagnostics/llama.cpp/test-kernel-parity.cpp: ;
 
-$(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
+$(LLAMA_KERNEL_TEST): third_party/diagnostics/llama.cpp/test-kernel-parity.cpp
 	@echo "Building llama.cpp kernel test library..."
 	@if [ ! -d "$(LLAMA_CPP_DIR)" ]; then \
 		echo "ERROR: llama.cpp not found. Clone it first:"; \
@@ -5486,7 +5547,7 @@ $(LLAMA_KERNEL_TEST): patches/test-kernel-parity.cpp
 	cd $(LLAMA_CPP_DIR) && \
 	GGML_LIB_DIR=$$(if [ -f build/bin/libggml.so ]; then echo build/bin; else echo build/lib; fi) && \
 	$(CXX) -shared -fPIC -o libggml_kernel_test.so \
-		"$(CURDIR)/patches/test-kernel-parity.cpp" \
+		"$(CURDIR)/third_party/diagnostics/llama.cpp/test-kernel-parity.cpp" \
 		-I ggml/include -I ggml/src \
 		-L $$GGML_LIB_DIR -lggml -lggml-cpu -lggml-base -lm -lpthread \
 		-Wl,-rpath,$(LLAMA_CPP_ABS)/$$GGML_LIB_DIR
@@ -6028,6 +6089,12 @@ kernel-coverage:
 
 kernel-coverage-md:
 	@$(PYTHON) scripts/kernel_coverage.py --markdown
+
+.PHONY: test-gate-contracts
+test-gate-contracts:
+	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
+	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
+		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
 
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py
@@ -6917,7 +6984,7 @@ v8-compile-train-runtime:
 		echo "Set RUN=/path/to/run"; \
 		exit 2; \
 	fi
-	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) version/v8/scripts/init_tiny_train_model_v8.py --output-dir "$(RUN)" --generate-runtime
+	@CK_CACHE_DIR="$${CK_CACHE_DIR:-$$HOME/.cache/ck-engine-v8/models}" $(PYTHON) tests/init_tiny_train_model_v8.py --output-dir "$(RUN)" --generate-runtime
 
 V8_TRAIN_CERT_REPORT ?= version/v8/.cache/reports/training_certification_latest.json
 V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2layer
@@ -7041,6 +7108,7 @@ test-v8-serving-coverage-inventory:
 	@$(PYTHON) version/v8/scripts/build_serving_coverage_inventory_v8.py --check
 
 v8-regression-fast: test-v8-dsl-policy test-v8-artifact-compile-matrix v8-training-python-authoring-smoke test-v8-serving-coverage-inventory
+	@$(PYTHON) -m unittest tests.test_run_regression_v8
 	@echo "Running v8 regression fast suite..."
 	@$(PYTHON) version/v8/scripts/run_regression_v8.py --mode fast --force-rebuild $(REGRESSION_ARGS)
 
@@ -7169,6 +7237,28 @@ v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledge
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check
 
+.PHONY: test-provider-matrix test-provider-matrix-ggml bench-provider-matrix
+$(BUILD_DIR)/probes.so: unittest/provider_matrix_legacy.c src/ckernel_orchestration.c src/kernels/fused/mega_fused_attention_decode_q5_0.c $(LIB)
+	$(CC) -Iinclude -O2 -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -c $< -o $(BUILD_DIR)/probes.o
+	$(CC) -Iinclude -O2 -fPIC -shared -Wl,--gc-sections,-z,defs $(BUILD_DIR)/probes.o \
+		src/kernels/fused/mega_fused_attention_decode_q5_0.c -L$(BUILD_DIR) -lckernel_engine -lm -o $@
+
+PROVIDER_MATRIX_RUN = CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_matrix.py
+test-provider-matrix: $(BUILD_DIR)/probes.so
+	$(PYTHON) -m unittest tests.test_provider_matrix_contract
+	$(PROVIDER_MATRIX_RUN) --json $(BUILD_DIR)/provider-matrix.json
+
+bench-provider-matrix: $(BUILD_DIR)/probes.so
+	$(PROVIDER_MATRIX_RUN) --bench --json $(BUILD_DIR)/provider-times.json $(if $(PROVIDER_BASELINE),--baseline "$(PROVIDER_BASELINE)")
+
+# Rebuild against the selected oracle even if its path changed without a newer timestamp.
+test-provider-matrix-ggml: $(LIB)
+	$(CC) -shared -fPIC -O2 -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/include -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/src \
+		unittest/provider_matrix_ggml.c -L$(Q4Q6_LLAMA_CPP_BIN_DIR) -lggml-cpu -lggml-base -lm \
+		-Wl,-rpath,$(abspath $(Q4Q6_LLAMA_CPP_BIN_DIR)),-z,defs -o $(BUILD_DIR)/matrix_ggml.so
+	$(PROVIDER_MATRIX_RUN) --ggml --json $(BUILD_DIR)/provider-ggml.json
+	CK_BUILD_DIR="$(BUILD_DIR)" CK_NUM_THREADS=$${CK_NUM_THREADS:-2} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} $(PYTHON) unittest/test_provider_ggml_graphs.py --json $(BUILD_DIR)/provider-graphs.json
+
 .PHONY: test-packed-input-gradients
 test-packed-input-gradients: $(LIB)
 	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) unittest/test_packed_input_gradients.py
@@ -7230,8 +7320,8 @@ validate-change-metadata:
 	@git fetch -q origin main 2>/dev/null || true
 	@$(PYTHON) scripts/validate_change_metadata.py commits --base "$$(git merge-base refs/remotes/origin/main HEAD 2>/dev/null || git merge-base HEAD~1 HEAD)" --head HEAD
 
-v8-parity-1tok:
-	@$(PYTHON) version/v8/scripts/run_parity_1token_v8.py --json-out $(V8_REPORT_DIR)/parity_1token_latest.json
+v8-parity-1tok: $(LIB)
+	@$(PYTHON) tests/run_parity_1token_v8.py --json-out $(V8_REPORT_DIR)/parity_1token_latest.json
 
 V8_KERNEL_PARITY_OPT_JSON ?= $(V8_REPORT_DIR)/optimizer_parity_latest.json
 V8_KERNEL_PARITY_GEMM_JSON ?= $(V8_REPORT_DIR)/gemm_backward_shape_sweep_latest.json
@@ -7241,17 +7331,17 @@ V8_KERNEL_PARITY_QK_JSON ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_latest.
 V8_KERNEL_PARITY_QK_JSON_STRICT ?= $(V8_REPORT_DIR)/qk_norm_backward_parity_isa_strict_latest.json
 
 v8-qk-norm-backward-parity:
-	@$(PYTHON) version/v8/scripts/check_qk_norm_backward_parity_v8.py --json-out $(V8_REPORT_DIR)/qk_norm_backward_parity_latest.json
+	@$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --json-out $(V8_REPORT_DIR)/qk_norm_backward_parity_latest.json
 
 v8-kernel-parity-train:
-	@$(PYTHON) version/v8/scripts/check_optimizer_parity_v8.py --json-out $(V8_KERNEL_PARITY_OPT_JSON)
+	@$(PYTHON) tests/check_optimizer_parity_v8.py --json-out $(V8_KERNEL_PARITY_OPT_JSON)
 	@if [ "$(V8_KERNEL_PARITY_QK_STRICT_ISA)" = "1" ]; then \
-		$(PYTHON) version/v8/scripts/check_qk_norm_backward_parity_v8.py --isa-matrix --strict-isa --json-out $(V8_KERNEL_PARITY_QK_JSON_STRICT); \
+		$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --isa-matrix --strict-isa --json-out $(V8_KERNEL_PARITY_QK_JSON_STRICT); \
 	else \
-		$(PYTHON) version/v8/scripts/check_qk_norm_backward_parity_v8.py --isa-matrix --json-out $(V8_KERNEL_PARITY_QK_JSON); \
+		$(PYTHON) tests/check_qk_norm_backward_parity_v8.py --isa-matrix --json-out $(V8_KERNEL_PARITY_QK_JSON); \
 	fi
-	@$(PYTHON) version/v8/scripts/check_rms_swiglu_backward_parity_v8.py --require-fast --json-out $(V8_KERNEL_PARITY_RMS_SWIGLU_JSON)
-	@$(PYTHON) version/v8/scripts/check_gemm_backward_parity_v8.py --json-out $(V8_KERNEL_PARITY_GEMM_JSON)
+	@$(PYTHON) tests/check_rms_swiglu_backward_parity_v8.py --require-fast --json-out $(V8_KERNEL_PARITY_RMS_SWIGLU_JSON)
+	@$(PYTHON) tests/check_gemm_backward_parity_v8.py --json-out $(V8_KERNEL_PARITY_GEMM_JSON)
 
 V8_TRAIN_LONG_HORIZON_EPOCHS ?= 3
 V8_TRAIN_LONG_HORIZON_SEQ_LEN ?= 8
@@ -7274,15 +7364,15 @@ V8_TRAIN_ENFORCE_PROD_SAFETY ?= 1
 V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR ?= 0
 V8_TRAIN_PROD_SAFETY_FLAGS := $(if $(filter 1,$(V8_TRAIN_ENFORCE_PROD_SAFETY)),--enforce-production-safety,) $(if $(filter 1,$(V8_TRAIN_ALLOW_UNSAFE_ADAMW_LR)),--allow-unsafe-adamw-lr,)
 
-v8-train-parity-3:
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py --epochs 3 --json-out $(V8_REPORT_DIR)/train_parity_epochs_3_latest.json
+v8-train-parity-3: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 3 --json-out $(V8_REPORT_DIR)/train_parity_epochs_3_latest.json
 
-v8-train-parity-5:
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py --epochs 5 --json-out $(V8_REPORT_DIR)/train_parity_epochs_5_latest.json
+v8-train-parity-5: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py --epochs 5 --json-out $(V8_REPORT_DIR)/train_parity_epochs_5_latest.json
 
 
-v8-train-parity-drift-smoke:
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py \
+v8-train-parity-drift-smoke: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
 		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
 		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
 		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
@@ -7303,8 +7393,8 @@ v8-train-parity-drift-smoke:
 		--train-text "$(V8_TRAIN_LONG_HORIZON_TEXT)" \
 		--json-out "$(V8_TRAIN_DRIFT_SMOKE_JSON)"
 
-v8-train-parity-long-horizon:
-	@$(PYTHON) version/v8/scripts/train_parity_epochs_v8.py \
+v8-train-parity-long-horizon: $(LIB)
+	@$(PYTHON) tests/train_parity_epochs_v8.py \
 		--epochs $(V8_TRAIN_LONG_HORIZON_EPOCHS) \
 		--seq-len $(V8_TRAIN_LONG_HORIZON_SEQ_LEN) \
 		--total-tokens $(V8_TRAIN_LONG_HORIZON_TOTAL_TOKENS) \
@@ -7325,7 +7415,7 @@ v8-train-parity-long-horizon:
 		--json-out "$(V8_TRAIN_LONG_HORIZON_JSON)"
 
 test-v8-bpe-train-parity: tokenizer ck-bpe-train
-	@$(PYTHON) version/v8/scripts/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
+	@$(PYTHON) tests/test_bpe_train_parity_v8.py --json-out "$(V8_REPORT_DIR)/bpe_train_parity_latest.json"
 
 v8-gate-train:
 	@$(MAKE) --no-print-directory v8-regression-backprop-fast

@@ -225,7 +225,7 @@ Steps to debug:
 1. Build the llama.cpp tensor dump tool:
    cd llama.cpp
    g++ -I. -I./include -I./ggml/include \\
-       ../patches/single_layer_dump.cpp \\
+       ../../diagnostics/llama.cpp/single_layer_dump.cpp \\
        -L./build/src -L./build/ggml/src \\
        -lllama -lggml -lm -lpthread \\
        -o build/bin/single-layer-dump
@@ -347,7 +347,7 @@ print(tok.encode('Hello'))
             subprocess.run(["cmake", "--build", "build", "-j4"], cwd=llama_dir)
 
         # Build our tool
-        patch_file = PROJECT_ROOT / "patches" / "single_layer_dump.cpp"
+        patch_file = PROJECT_ROOT / "third_party/diagnostics/llama.cpp" / "single_layer_dump.cpp"
         if not patch_file.exists():
             print(f"{RED}single_layer_dump.cpp not found{RESET}")
             return

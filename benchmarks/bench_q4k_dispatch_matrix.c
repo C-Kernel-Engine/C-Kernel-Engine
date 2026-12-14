@@ -17,6 +17,7 @@
  */
 
 #include "ck_threadpool.h"
+#include <stdbool.h>
 #include "ckernel_quant.h"
 
 #include <dlfcn.h>
@@ -156,13 +157,22 @@ static double bench_ms(void (*fn)(void *), void *ctx, int warmup, int iters) {
     for (int i = 0; i < iters; ++i) {
         fn(ctx);
     }
-    return (now_ms() - t0) / (double)iters;
+    const double ms = (now_ms() - t0) / (double)iters;
+    if (!isfinite(ms) || ms <= 0) {
+        fprintf(stderr, "invalid benchmark duration\n");
+        exit(2);
+    }
+    return ms;
 }
 
 static float max_abs_diff(const float *a, const float *b, size_t n) {
     float maxv = 0.0f;
     for (size_t i = 0; i < n; ++i) {
         const float d = fabsf(a[i] - b[i]);
+        if (!isfinite(d)) {
+            fprintf(stderr, "nonfinite Q4_K difference at element %zu\n", i);
+            exit(1);
+        }
         if (d > maxv) maxv = d;
     }
     return maxv;
@@ -254,9 +264,13 @@ static llama_gemm_q4_k_fn load_llama_gemm(void) {
         void *handle = dlopen(paths[i], RTLD_LAZY | RTLD_LOCAL);
         if (!handle) continue;
         void *sym = dlsym(handle, "test_gemm_q4_k");
-        if (sym) {
+        void (*init)(void) = (void (*)(void))dlsym(handle, "test_init");
+        if (sym && init) {
+            init();  // Populate GGML conversion tables outside the timed region.
             return (llama_gemm_q4_k_fn)sym;
         }
+        fprintf(stderr, "incompatible llama.cpp shim: %s\n", paths[i]);
+        exit(2);
     }
     return NULL;
 }
@@ -306,9 +320,17 @@ int main(int argc, char **argv) {
             custom_shape.N = atoi(argv[++i]);
             custom_shape.K = atoi(argv[++i]);
             custom_shape.comment = "custom";
+        } else {
+            fprintf(stderr, "unknown or incomplete benchmark option: %s\n", argv[i]);
+            return 2;
         }
     }
 
+    if (iters < 1 || (custom_shape.name && (custom_shape.M < 1 || custom_shape.N < 1 ||
+            custom_shape.K < QK_K || custom_shape.K % QK_K))) {
+        fprintf(stderr, "need positive iterations and dimensions with K divisible by QK_K\n");
+        return 2;
+    }
     if (ck_set_gemm_schedule(schedule) != 0) return 2;
 
     ck_threadpool_t *pool = ck_threadpool_global();
@@ -464,6 +486,15 @@ int main(int argc, char **argv) {
         if (llama_fn) {
             ctx.C = C_llama;
             t_llama = bench_ms(call_llama, &ctx, warmup, iters);
+            // Reject a broken/uninitialized oracle even when it returns finite zeros.
+            bool nonzero = false;
+            for (size_t i = 0; i < out_elems; ++i) nonzero |= C_llama[i] != 0.0f;
+            if (!nonzero) {
+                fprintf(stderr, "llama.cpp shim returned all zeros for %s\n", shapes[s].name);
+                return 1;
+            }
+            // The shim emits the raw dot, while every CK result includes bias.
+            for (size_t i = 0; i < out_elems; ++i) C_llama[i] += bias[i % N];
             d_llama = max_abs_diff(C_ref, C_llama, out_elems);
         }
 
@@ -490,6 +521,9 @@ int main(int argc, char **argv) {
                d_packed_x16reuse,
                d_packed_x16mt,
                d_llama);
+
+        printf("CKE_Q4K shape=%s M=%d N=%d K=%d packed_n_speedup=%.9g\n",
+               shapes[s].name, M, N, K, t_serial / t_packed_n);
 
 cleanup:
         free(A);

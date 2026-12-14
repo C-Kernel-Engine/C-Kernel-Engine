@@ -198,7 +198,7 @@ class V8PythonAuthoringTests(unittest.TestCase):
             )
             semantic, template_path = workflow._apply_semantic_model(args)
             subprocess.run([
-                sys.executable, str(ROOT / "version/v8/scripts/init_tiny_train_model_v8.py"),
+                sys.executable, str(ROOT / "tests/init_tiny_train_model_v8.py"),
                 "--output-dir", str(run_dir), "--seed", "42",
                 "--init", "normal_0p02", "--layers", "5", "--vocab-size", "384",
                 "--embed-dim", "32", "--hidden-dim", "64", "--num-heads", "4",
@@ -315,7 +315,7 @@ class V8PythonAuthoringTests(unittest.TestCase):
             )
             _document, template_path = workflow._apply_semantic_model(args)
             subprocess.run([
-                sys.executable, str(ROOT / "version/v8/scripts/init_tiny_train_model_v8.py"),
+                sys.executable, str(ROOT / "tests/init_tiny_train_model_v8.py"),
                 "--output-dir", str(run_dir), "--seed", "42",
                 "--init", "normal_0p02", "--layers", "5", "--vocab-size", "384",
                 "--embed-dim", "32", "--hidden-dim", "64", "--num-heads", "4",
@@ -330,7 +330,7 @@ class V8PythonAuthoringTests(unittest.TestCase):
                 [10_000.0] * 5,
             )
 
-            oracle_path = ROOT / "version/v8/scripts/oracle_snapshot_torch_v8.py"
+            oracle_path = ROOT / "tests/oracle_snapshot_torch_v8.py"
             spec = importlib.util.spec_from_file_location("v8_rope_oracle_test", oracle_path)
             assert spec is not None and spec.loader is not None
             oracle = importlib.util.module_from_spec(spec); spec.loader.exec_module(oracle)

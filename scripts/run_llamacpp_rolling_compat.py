@@ -16,7 +16,7 @@ from typing import Any
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-LLAMA_REPO = "https://github.com/ggerganov/llama.cpp.git"
+LLAMA_REPO = "https://github.com/ggml-org/llama.cpp.git"
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -45,7 +45,7 @@ def git_output(args: list[str], *, cwd: pathlib.Path = ROOT) -> str:
 
 
 def pinned_commit() -> str:
-    row = git_output(["ls-tree", "HEAD", "llama.cpp"])
+    row = git_output(["ls-tree", "HEAD", "third_party/oracles/llama.cpp"])
     fields = row.split()
     if len(fields) < 3:
         raise RuntimeError("HEAD does not contain a llama.cpp gitlink")
@@ -176,7 +176,7 @@ def main() -> int:
         report["llama_cpp"]["commits_ahead_of_pin"] = count
         report["llama_cpp"]["recent_delta"] = commits
         patches = [
-            patch_status(probe, "patches/ggml-cpu-trace.patch"),
+            patch_status(probe, "third_party/diagnostics/llama.cpp/ggml-cpu-trace.patch"),
         ]
         patch_drift = any(item["status"] != "applies" for item in patches)
         report["phases"]["patch_compatibility"] = {

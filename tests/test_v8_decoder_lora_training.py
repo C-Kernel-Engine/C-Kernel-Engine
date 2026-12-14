@@ -16,7 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 import build_ir_train_v8 as author
-import init_tiny_train_model_v8 as initializer
+from tests import init_tiny_train_model_v8 as initializer
 import lower_ir2_backward_v8 as backward
 from version.v8.decision.build_clef_training_ir import training_registry
 from version.v8.training.lora import attach_lora_adapters
@@ -89,7 +89,7 @@ class DecoderLoRATests(unittest.TestCase):
             import torch
         except ImportError as exc:
             self.skipTest("independent PyTorch/NumPy oracle unavailable: " + str(exc))
-        import oracle_snapshot_torch_v8 as oracle
+        from tests import oracle_snapshot_torch_v8 as oracle
         from tests.v8_training_test_helpers import certify_training
 
         cases = [(4, {}), (7, {}), (5, dict(layers=3, kv_heads=2, epsilon=1e-6))]

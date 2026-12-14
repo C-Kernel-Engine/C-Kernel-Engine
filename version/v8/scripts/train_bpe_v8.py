@@ -7,6 +7,8 @@ import struct
 from pathlib import Path
 from typing import Any, Callable
 
+from pack_training_tokens_v8 import _load_true_bpe_runtime
+
 
 def _iter_true_bpe_special_tokens(tokenizer_json: Path | None) -> list[tuple[str, int]]:
     if tokenizer_json is None or not tokenizer_json.exists():
@@ -39,40 +41,6 @@ def _iter_true_bpe_special_tokens(tokenizer_json: Path | None) -> list[tuple[str
 
 def _load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _load_true_bpe_runtime(lib_path: Path):
-    lib = ctypes.CDLL(str(lib_path))
-    lib.ck_true_bpe_create.restype = ctypes.c_void_p
-    lib.ck_true_bpe_free.argtypes = [ctypes.c_void_p]
-    lib.ck_true_bpe_load_binary.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_int,
-        ctypes.POINTER(ctypes.c_int32),
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.POINTER(ctypes.c_int32),
-    ]
-    lib.ck_true_bpe_load_binary.restype = ctypes.c_int
-    lib.ck_true_bpe_encode.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.POINTER(ctypes.c_int32),
-        ctypes.c_int,
-    ]
-    lib.ck_true_bpe_encode.restype = ctypes.c_int
-    lib.ck_true_bpe_decode.argtypes = [
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_int32),
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_int,
-    ]
-    lib.ck_true_bpe_decode.restype = ctypes.c_int
-    lib.ck_true_bpe_add_special_token.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32]
-    lib.ck_true_bpe_add_special_token.restype = ctypes.c_int
-    return lib
 
 
 def _load_true_bpe_binary_artifacts(bin_dir: Path):
@@ -125,6 +93,10 @@ def _load_true_bpe_binary_artifacts(bin_dir: Path):
 class _TrueBPEHandle:
     def __init__(self, tokenizer_lib: Path, bin_dir: Path, tokenizer_json: Path | None = None):
         self.lib = _load_true_bpe_runtime(tokenizer_lib)
+        self.lib.ck_true_bpe_decode.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32), ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+        ]
+        self.lib.ck_true_bpe_decode.restype = ctypes.c_int
         self.bpe = self.lib.ck_true_bpe_create()
         if not self.bpe:
             raise RuntimeError("ck_true_bpe_create failed")

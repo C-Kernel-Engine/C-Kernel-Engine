@@ -40,7 +40,7 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+              "pattern": "^([a-z0-9][a-z0-9._-]{0,127}|(version/v8/(scripts|tts|decision)|tests)/[a-zA-Z0-9_]+[.]py)$"
             }
           },
           "evidence_level": {
@@ -65,12 +65,12 @@
                 "prefill",
                 "decode",
                 "quality",
-                "training"
+                "training", "vision", "denoising", "scoring", "audio_frontend", "alignment", "duration"
               ]
             }
           },
           "oracle": {
-            "enum": ["none", "scalar", "llama.cpp", "pytorch"]
+            "enum": ["none", "scalar", "llama.cpp", "pytorch", "pytorch_fixture", "numpy"]
           },
           "artifact": {
             "type": "object",
@@ -98,8 +98,12 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["kind", "target"],
+            "if": {"properties": {"kind": {"const": "python"}}},
+            "then": {"required": ["case_id"]},
+            "else": {"not": {"required": ["case_id"]}},
             "properties": {
-              "kind": {"const": "make"},
+              "kind": {"enum": ["make", "python"]},
+              "case_id": {"type": "string", "minLength": 1},
               "target": {
                 "type": "string",
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"

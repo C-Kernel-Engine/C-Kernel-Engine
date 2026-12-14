@@ -86,7 +86,7 @@ def main() -> int:
     actual_commit = subprocess.check_output(["git", "-C", str(llama_root), "rev-parse", "HEAD"], text=True).strip()
     expected_commit = args.expected_commit
     if not expected_commit:
-        row = subprocess.check_output(["git", "ls-tree", "HEAD", "llama.cpp"], cwd=ROOT, text=True).split()
+        row = subprocess.check_output(["git", "ls-tree", "HEAD", "third_party/oracles/llama.cpp"], cwd=ROOT, text=True).split()
         if len(row) < 3:
             raise RuntimeError("this checkout has no pinned llama.cpp gitlink")
         expected_commit = row[2]

@@ -14,7 +14,7 @@ from version.v8.decision.build_clef_training_ir import (
 )
 from tests import test_v8_selective_training as b
 import build_ir_train_v8 as build
-import init_tiny_train_model_v8 as init
+from tests import init_tiny_train_model_v8 as init
 import run_training_workflow_v8 as wf
 
 
