@@ -10,7 +10,9 @@ inventing a cross-runtime layer mapping.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import math
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -21,6 +23,8 @@ def _rows(path: Path, mode: str) -> list[dict[str, Any]]:
     rows = data.get("entries")
     if not isinstance(rows, list):
         raise ValueError(f"{path} does not contain an entries list")
+    if data.get("dropped_entries", 0) != 0 or data.get("total_entries", len(rows)) != len(rows):
+        raise ValueError("incomplete CK_PROFILE capture")
     return [row for row in rows if str(row.get("mode", "")) == mode]
 
 
@@ -48,7 +52,17 @@ def build_report(
     ck_wall_ms: float | None,
     llama_wall_ms: float | None,
 ) -> dict[str, Any]:
-    profiled_ms = sum(float(row.get("time_us", 0.0) or 0.0) for row in rows) / 1000.0
+    if not rows:
+        raise ValueError(f"no profile entries for {mode}")
+    for row in rows:
+        elapsed = row.get("time_us")
+        if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0:
+            raise ValueError("invalid CK_PROFILE duration")
+        if not row.get("op") or not row.get("kernel") or row.get("mode", mode) != mode:
+            raise ValueError("invalid CK_PROFILE identity")
+    if any(t is not None and (not math.isfinite(t) or t <= 0) for t in (ck_wall_ms, llama_wall_ms)):
+        raise ValueError("invalid wall time")
+    profiled_ms = sum(row["time_us"] for row in rows) / 1000.0
     report: dict[str, Any] = {
         "mode": mode,
         "profiled_ck_ms": profiled_ms,
@@ -67,6 +81,8 @@ def build_report(
             if ck_wall_ms is not None and llama_wall_ms is not None
             else None
         ),
+        "by_section": _group(rows, ("section",)),
+        "by_call": _group(rows, ("section", "call_idx", "layer", "op", "kernel")),
         "by_layer": _group(rows, ("layer",)),
         "by_op": _group(rows, ("op",)),
         "by_kernel_op": _group(rows, ("kernel", "op")),
@@ -80,6 +96,93 @@ def build_report(
     return report
 
 
+def check_call_coverage(rows, call_ir, mode):
+    """Strict coverage for one unfused replay. Never infer sections from names."""
+    if call_ir.get("mode") != mode or not call_ir.get("operations"):
+        raise ValueError("missing or wrong-mode call IR")
+    expected = {}
+    for call in call_ir["operations"]:
+        index = call.get("idx")
+        if type(index) is not int or index < 0 or index in expected or not call.get("section"):
+            raise ValueError(f"invalid or duplicate call index {index}")
+        expected[index] = call
+    if [row.get("call_idx") for row in rows] != list(expected):
+        raise ValueError("missing, repeated or reordered profile calls")
+    for row in rows:
+        index = row.get("call_idx")
+        call = expected.pop(index, None) if type(index) is int else None
+        if row.get("mode") != mode or not call or any(row.get(key) != call.get(key) for key in ("op", "layer", "section")):
+            raise ValueError(f"unmatched or repeated profile call {index}")
+        if call.get("function") and call["function"] != row.get("kernel"):
+            raise ValueError(f"wrong physical kernel at profile call {index}")
+
+
+def failing_call_time(report, numerical, call_ir=None):
+    call = numerical.get("first_failing_call")
+    if not call:
+        return None
+    if call.get("phase") != report["mode"] or type(call.get("call_idx")) is not int or call["call_idx"] < 0:
+        raise ValueError("first failing call lacks matching phase or call index")
+    matches = [row for row in report["by_call"]
+               if row["call_idx"] == call["call_idx"] and row["op"] == call.get("call_op")
+               and row["layer"] == call.get("layer") and row["section"] == call.get("call_section")]
+    if len(matches) != 1 or matches[0]["calls"] != 1 or matches[0]["kernel"] != call.get("function"):
+        raise ValueError("ambiguous or missing first failing call in profile")
+    if call_ir is not None:
+        failure = numerical.get("first_divergence") or {}
+        if failure.get("resolved_execution") != call:
+            raise ValueError("first divergence and measured call disagree")
+        _check_edge(call_ir, failure)
+    return matches[0]
+
+
+def _check_edge(ir, comparison):
+    call = comparison.get("resolved_execution") or {}
+    checkpoints = [(op, edge) for op in ir["operations"]
+                   for edge in op.get("semantic_checkpoints", [])
+                   if edge.get("id") == comparison.get("checkpoint_id")]
+    if len(checkpoints) != 1:
+        raise ValueError("missing or ambiguous checkpoint in call IR")
+    op, edge = checkpoints[0]
+    coordinates = {"idx": "call_idx", "op": "call_op", "section": "call_section",
+                   "function": "function", "layer": "layer"}
+    keys = ("kernel_id", "resolved_contract_id", "storage_dtype", "function", "producer")
+    if (call.get("phase") != ir["mode"] or type(call.get("call_idx")) is not int
+            or any(op.get(key) != call.get(value) for key, value in coordinates.items())
+            or any(not call.get(key) or edge.get(key) != call[key] for key in keys)):
+        raise ValueError("checkpoint provider, dtype or numerical contract changed")
+
+
+def require_verdict(numerical, ir):
+    # The tool also runs from a source checkout without an installed v8 package.
+    script = Path(__file__).with_name("xray_numerical_parity_v8.py")
+    spec = importlib.util.spec_from_file_location("xray_numerical_parity_v8", script)
+    parity = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(parity)
+    rows = numerical.get("comparisons")
+    if numerical.get("schema") != "cke.xray_numerical_report" or not isinstance(rows, list) or not rows:
+        raise ValueError("missing X-Ray comparison evidence")
+    if (numerical.get("status") != "pass" or numerical.get("first_divergence")
+            or numerical.get("first_failing_call") or numerical.get("ranking_divergence")
+            or numerical.get("unresolved_contract_checkpoints")):
+        return False
+    expected = [edge["id"] for op in ir["operations"] for edge in op.get("semantic_checkpoints", [])]
+    if [row.get("checkpoint_id") for row in rows] != expected:
+        raise ValueError("incomplete or reordered checkpoint replay")
+    for row in rows:
+        _check_edge(ir, row)
+        metrics = row.get("metrics") or {}
+        limits = row.get("threshold") or {}
+        if (row.get("status") != "pass" or row.get("failed_metrics")
+                or metrics.get("finite") is not True or not limits
+                or metrics.get("total_elements", 0) <= 0
+                or any(type(v) in (float, int) and not math.isfinite(v)
+                       for obj in (metrics, limits) for v in obj.values())
+                or parity._metric_status(metrics, limits)[0] != "pass"):
+            return False
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="CK per-layer/op performance X-ray with llama wall-time accounting"
@@ -88,16 +191,32 @@ def main() -> int:
     parser.add_argument("--mode", choices=("prefill", "decode"), default="prefill")
     parser.add_argument("--ck-wall-ms", type=float)
     parser.add_argument("--llama-wall-ms", type=float)
+    parser.add_argument("--call-ir", type=Path, help="Require one matching timer for each declared call")
+    parser.add_argument("--numerical-report", type=Path, help="Locate the first failing checkpoint in this capture")
+    parser.add_argument("--require-parity", action="store_true", help="Fail on missing or failing numerical evidence")
     parser.add_argument("--top", type=int, default=20)
     parser.add_argument("--json-out", type=Path)
     args = parser.parse_args()
 
+    if args.require_parity and not (args.numerical_report and args.call_ir):
+        parser.error("--require-parity needs --numerical-report and --call-ir")
+    rows = _rows(args.ck_profile, args.mode)
+    ir = None
+    if args.call_ir:
+        ir = json.loads(args.call_ir.read_text())
+        check_call_coverage(rows, ir, args.mode)
     report = build_report(
-        _rows(args.ck_profile, args.mode),
+        rows,
         mode=args.mode,
         ck_wall_ms=args.ck_wall_ms,
         llama_wall_ms=args.llama_wall_ms,
     )
+    if args.numerical_report:
+        numerical = json.loads(args.numerical_report.read_text())
+        report["first_failing_call_time"] = failing_call_time(report, numerical, ir)
+        report["numerical_status"] = numerical.get("status")
+        if args.require_parity:
+            report["parity_passed"] = require_verdict(numerical, ir)
     if args.json_out:
         args.json_out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
@@ -120,7 +239,7 @@ def main() -> int:
             f"{rank:4d}  {row['time_ms']:7.3f}  {row['calls']:5d}  "
             f"{str(row['layer']):>5}  {row['op']}"
         )
-    return 0
+    return int(args.require_parity and not report["parity_passed"])
 
 
 if __name__ == "__main__":

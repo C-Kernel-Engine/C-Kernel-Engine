@@ -199,7 +199,7 @@ def _validated_oracle_result(result: dict, tokens: list[int], mode: str,
 
 def _verify_oracle_checkout(root: Path, llama_cpp: Path) -> str:
     expected_pin = subprocess.check_output(
-        ["git", "-C", str(root), "ls-tree", "HEAD", "llama.cpp"], text=True).split()[2]
+        ["git", "-C", str(root), "ls-tree", "HEAD", "third_party/oracles/llama.cpp"], text=True).split()[2]
     actual_pin = subprocess.check_output(
         ["git", "-C", str(llama_cpp), "rev-parse", "HEAD"], text=True).strip()
     if actual_pin != expected_pin:

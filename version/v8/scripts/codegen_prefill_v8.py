@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from codegen_capabilities_v8 import (
+    profile_coordinates,
     activation_quantized_row_bytes_expr,
     is_q4_q6_q8_linear,
     resolved_activation_quantization_emission,
@@ -259,6 +260,12 @@ def emit_prefill_op(
     op_type = op.get("op", "unknown")
     layer = op.get("layer", -1)
     section = op.get("section", "")
+    def timed_special(code: str, kernel: str = func) -> str:
+        if not profile:
+            return code
+        return (f"    CK_PROFILE_BEGIN();\n{code}\n"
+                f'    CK_PROFILE_END("prefill", "{kernel}", "{op_type}", {layer}, {profile_coordinates(op)});')
+
     op_instance_idx = int(op.get("op_instance_idx", op.get("instance", 0)) or 0)
     from codegen_core_v8 import _normalize_arg_expr
 
@@ -289,28 +296,28 @@ def emit_prefill_op(
     if op_type == "final_logit_softcap" and str(config.get("logits_layout", "auto")).lower() == "last":
         vocab_size = int(config.get("vocab_size", 151936))
         cap = float(config.get("final_logit_softcapping", 0.0) or 0.0)
-        return f"""    /* Op {seq_idx}: {func} ({op_type}) layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: {func} ({op_type}) layer={layer} */
     {func}(
         (float*)(model->bump + A_LOGITS),
         1,
         {vocab_size},
     {cap}
-    );"""
+    );""")
 
     if op_type == "final_logit_scale" and str(config.get("logits_layout", "auto")).lower() == "last":
         vocab_size = int(config.get("vocab_size", 151936))
         scale = float(config.get("logit_scale", 1.0) or 1.0)
-        return f"""    /* Op {seq_idx}: {func} ({op_type}) layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: {func} ({op_type}) layer={layer} */
     {func}(
         (float*)(model->bump + A_LOGITS),
         1,
         {vocab_size},
         {scale}
-    );"""
+    );""")
 
     if op_type == "copy_last_logits":
         vocab_size = config.get("vocab_size", 151936)
-        return f"""    /* Op {seq_idx}: copy_last_logits (prefill fixup) */
+        return timed_special(f"""    /* Op {seq_idx}: copy_last_logits (prefill fixup) */
     /* Copy last token's logits to start of buffer for ck_model_forward() */
     if (num_tokens > 1) {{
         memmove(
@@ -318,7 +325,7 @@ def emit_prefill_op(
             (const void*)(model->bump + A_LOGITS + (size_t)(num_tokens - 1) * {vocab_size} * sizeof(float)),
             {vocab_size} * sizeof(float)
         );
-    }}"""
+    }}""")
 
     # If logits layout is last-only, emit a GEMV on the last token only.
     if op_type == "logits" and str(config.get("logits_layout", "auto")).lower() == "last":
@@ -359,7 +366,7 @@ def emit_prefill_op(
                     dump_code = f'''\n    #ifdef CK_PARITY_DUMP
     ck_dump_tensor((float*){raw_output}, -1, "logits", {vocab_size});
     #endif'''
-                return f"""    /* Op {seq_idx}: logits (last-only exact GEMM contract) */
+                return timed_special(f"""    /* Op {seq_idx}: logits (last-only exact GEMM contract) */
     {func}(
         (const float*)({gemm_a_expr}) + (size_t)(num_tokens - 1) * {embed_dim},
         {gemm_b_expr},
@@ -369,7 +376,7 @@ def emit_prefill_op(
         {vocab_size},
         {embed_dim}{provider_tail_text}
     );
-    ck_debug_export_hidden(model, -1, "logits", (const float*){gemm_c_expr}, VOCAB_SIZE);{dump_code}"""
+    ck_debug_export_hidden(model, -1, "logits", (const float*){gemm_c_expr}, VOCAB_SIZE);{dump_code}""")
             if linear_emission is None:
                 call_abi = op.get("call_abi") or {}
                 if call_abi.get("owner") != "legacy_compatibility":
@@ -422,7 +429,7 @@ def emit_prefill_op(
                 dump_code = f'''\n    #ifdef CK_PARITY_DUMP
     ck_dump_tensor((float*){raw_output}, -1, "logits", {vocab_size});
     #endif'''
-            return f"""    /* Op {seq_idx}: logits (last-only) */
+            return timed_special(f"""    /* Op {seq_idx}: logits (last-only) */
     {gemv_func}(
         {output_expr},
         {weight_expr},
@@ -430,13 +437,13 @@ def emit_prefill_op(
         {vocab_size},
         {embed_dim}
     );
-    ck_debug_export_hidden(model, -1, "logits", (const float*){output_expr}, VOCAB_SIZE);{dump_code}"""
+    ck_debug_export_hidden(model, -1, "logits", (const float*){output_expr}, VOCAB_SIZE);{dump_code}""", gemv_func)
 
     # Handle transpose_kv_to_head_major: convert from [T, Hkv*D] to [Hkv, T, D]
     if op_type == "transpose_cross_q_to_head_major":
         num_heads = config.get("num_heads", 1)
         head_dim = config.get("head_dim", 1)
-        return f"""    /* Op {seq_idx}: transpose_cross_q_to_head_major layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: transpose_cross_q_to_head_major layer={layer} */
     {{
         const int H = {num_heads};
         const int D = {head_dim};
@@ -450,7 +457,7 @@ def emit_prefill_op(
             }}
         }}
         memcpy(buf, tmp, (size_t)H*num_tokens*D*sizeof(float));
-    }}"""
+    }}""")
 
     if op_type == "transpose_cross_kv_to_head_major":
         num_heads = config.get("num_heads", 1)
@@ -463,7 +470,7 @@ def emit_prefill_op(
         )
         kind = str(op.get("_cross_kv_kind", "key"))
         cache_name = "A_CROSS_K_CACHE" if kind == "key" else "A_CROSS_V_CACHE"
-        return f"""    /* Op {seq_idx}: transpose_cross_{kind}_to_head_major layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: transpose_cross_{kind}_to_head_major layer={layer} */
     {{
         const int H = {num_heads};
         const int T = {encoder_tokens};
@@ -479,12 +486,12 @@ def emit_prefill_op(
             }}
         }}
         memcpy(buf, tmp, (size_t)H*T*D*sizeof(float));
-    }}"""
+    }}""")
 
     if op_type == "transpose_cross_attn_out_to_token_major":
         num_heads = config.get("num_heads", 1)
         head_dim = config.get("head_dim", 1)
-        return f"""    /* Op {seq_idx}: transpose_cross_attn_out_to_token_major layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: transpose_cross_attn_out_to_token_major layer={layer} */
     {{
         const int H = {num_heads};
         const int D = {head_dim};
@@ -498,7 +505,7 @@ def emit_prefill_op(
             }}
         }}
         memcpy(buf, tmp, (size_t)H*num_tokens*D*sizeof(float));
-    }}"""
+    }}""")
 
     # Handle transpose_kv_to_head_major: convert from [T, Hkv*D] to [Hkv, T, D]
     if op_type == "transpose_kv_to_head_major":
@@ -508,7 +515,7 @@ def emit_prefill_op(
         is_k = op.get("_is_k", True)
         scratch_name = "A_K_SCRATCH" if is_k else "A_V_SCRATCH"
         max_tokens = config.get("context_len", config.get("context_length", 1024))
-        return f"""    /* Op {seq_idx}: transpose_{("k" if is_k else "v")}_to_head_major layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: transpose_{("k" if is_k else "v")}_to_head_major layer={layer} */
     /* Transpose from [T, Hkv*D] (token-major GEMM output) to [Hkv, T, D] (head-major for attention) */
     {{
         const int Hkv = {num_kv_heads};
@@ -526,7 +533,7 @@ def emit_prefill_op(
             (const float*)buf,
             Hkv * num_tokens * D
         );
-    }}"""
+    }}""")
 
     # Handle transpose_qkv_to_head_major for Q: convert from [T, H*D] to [H, T, D]
     if op_type == "transpose_qkv_to_head_major":
@@ -536,7 +543,7 @@ def emit_prefill_op(
             head_dim = op.get("_head_dim", config.get("head_dim", 64))
             scratch_name = "A_Q_SCRATCH"
             max_tokens = config.get("context_len", config.get("context_length", 1024))
-            return f"""    /* Op {seq_idx}: transpose_q_to_head_major layer={layer} */
+            return timed_special(f"""    /* Op {seq_idx}: transpose_q_to_head_major layer={layer} */
     /* Transpose from [T, H*D] (token-major GEMM output) to [H, T, D] (head-major for attention) */
     {{
         const int H = {num_heads};
@@ -547,7 +554,7 @@ def emit_prefill_op(
         ck_layout_token_to_head_f32(buf, _temp_buf, num_tokens, H, D);
         /* Copy back */
         memcpy(buf, _temp_buf, (size_t)H * num_tokens * D * sizeof(float));
-    }}"""
+    }}""")
 
     # Handle transpose_attn_out_to_token_major: convert from [H, T, D] to [T, H*D]
     # This is the reverse of the Q transpose - needed after attention before out_proj
@@ -561,7 +568,7 @@ def emit_prefill_op(
     #ifdef CK_PARITY_DUMP
     ck_dump_tensor((float*)(model->bump + A_ATTN_SCRATCH), {layer}, "kqv_out", (num_tokens) * ({num_heads}) * ({head_dim}));
     #endif"""
-        return f"""    /* Op {seq_idx}: transpose_attn_out_to_token_major layer={layer} */
+        return timed_special(f"""    /* Op {seq_idx}: transpose_attn_out_to_token_major layer={layer} */
     /* Transpose from [H, T, D] (head-major attention output) to [T, H*D] (token-major for out_proj) */
     {{
         const int H = {num_heads};
@@ -572,7 +579,7 @@ def emit_prefill_op(
         ck_layout_head_to_token_f32(buf, _temp_buf, H, num_tokens, D);
         /* Copy back */
         memcpy(buf, _temp_buf, (size_t)num_tokens * H * D * sizeof(float));
-    }}{dump_block}"""
+    }}{dump_block}""")
 
     embed_dim = config.get("embed_dim", 896)
 
@@ -756,7 +763,7 @@ def emit_prefill_op(
                     "        }",
                 ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer});')
+                lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             return "\n".join(lines)
 
@@ -814,7 +821,7 @@ def emit_prefill_op(
                 lines.append("        }")
             lines.append("    }")
             if profile:
-                lines.append(f'    CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer});')
+                lines.append(f'    CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer}, {profile_coordinates(op)});')
 
             raw_expr = c_expr.replace("(float*)", "").replace("(void*)", "").strip()
             lines.append(
@@ -878,7 +885,7 @@ def emit_prefill_op(
                 "        }",
             ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("prefill", "{row_gemv_func}", "{op_type}_row_gemv", {layer});')
+                lines.append(f'        CK_PROFILE_END("prefill", "{row_gemv_func}", "{op_type}_row_gemv", {layer}, {profile_coordinates(op)});')
             fp32_func = linear_emission["fp32_activation_function"]
             lines.append(f"    }} else if ((debug_mlp_gate_up_fp32 || debug_mlp_gate_up_fp32_layer == {layer}) && ck_debug_mlp_gate_up_fp32_input != NULL) {{")
             if profile:
@@ -895,7 +902,7 @@ def emit_prefill_op(
                 "        );",
             ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("prefill", "{fp32_func}", "{op_type}", {layer});')
+                lines.append(f'        CK_PROFILE_END("prefill", "{fp32_func}", "{op_type}", {layer}, {profile_coordinates(op)});')
             lines.append("    } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -911,7 +918,7 @@ def emit_prefill_op(
                 "        );",
             ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer});')
+                lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             raw_expr = c_expr.replace("(float*)", "").replace("(void*)", "").strip()
             lines.append(
@@ -961,7 +968,7 @@ def emit_prefill_op(
                 "        }",
             ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("prefill", "gemv_q5_0_q8_0", "{op_type}_row_gemv", {layer});')
+                lines.append(f'        CK_PROFILE_END("prefill", "gemv_q5_0_q8_0", "{op_type}_row_gemv", {layer}, {profile_coordinates(op)});')
             lines.append("    } else {")
             if profile:
                 lines.append("        CK_PROFILE_BEGIN();")
@@ -977,7 +984,7 @@ def emit_prefill_op(
                 "        );",
             ])
             if profile:
-                lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer});')
+                lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op_type}", {layer}, {profile_coordinates(op)});')
             lines.append("    }")
             raw_expr = c_expr.replace("(float*)", "").replace("(void*)", "").strip()
             lines.append(
@@ -1127,7 +1134,7 @@ def emit_prefill_op(
                 lines.append(f"        {arg}{comma}")
             lines.append("    );")
     if profile:
-        lines.append(f'    CK_PROFILE_END("prefill", "{emitted_func}", "{op_type}", {layer});')
+        lines.append(f'    CK_PROFILE_END("prefill", "{emitted_func}", "{op_type}", {layer}, {profile_coordinates(op)});')
 
     def _hidden_arg(*names: str) -> Optional[str]:
         for nm in names:
@@ -1878,7 +1885,7 @@ def emit_decision_entry(decision: Dict, config: Dict, prefill_chunk_length: int,
     call = f"int status = {function}({arguments});"
     if profile:
         call = ("CK_PROFILE_VARS();\n        CK_PROFILE_BEGIN();\n        "
-                f'{call}\n        CK_PROFILE_END("decision", "{function}", "{decision["op"]}", -1);')
+                f'{call}\n        CK_PROFILE_END("decision", "{function}", "{decision["op"]}", -1, {profile_coordinates(decision)});')
     return f"""
 CK_EXPORT int ck_model_decision_feature_count(void) {{ return EMBED_DIM; }}
 CK_EXPORT int ck_model_decision_slot_capacity(void) {{ return {capacity}; }}
@@ -2146,7 +2153,7 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
                         fused_lines.append("        CK_PROFILE_BEGIN();")
                     fused_lines.append(f"        swiglu_forward_q8_k((const float*)({swiglu_input}), (void*)({quant_output}), num_tokens, (int)({dim_expr}));")
                     if profile:
-                        fused_lines.append(f'        CK_PROFILE_END("prefill", "swiglu_forward_q8_k", "silu_mul_quantize_mlp_down_input", {layer});')
+                        fused_lines.append(f'        CK_PROFILE_END("prefill", "swiglu_forward_q8_k", "silu_mul_quantize_mlp_down_input", {layer}, {profile_coordinates(op)});')
                     swiglu_q8k_fusion_call = "\n".join(fused_lines)
                     op_code = (
                         f"    const int {guard} = ck_enable_swiglu_q8k_fusion && !(debug_mlp_down_fp32 || debug_mlp_down_fp32_layer == {layer});\n"
@@ -2236,9 +2243,15 @@ static void ck_prefill_range(CKModel *model, const int32_t *tokens, int num_toke
     else:
         lines.append("        if (chunk == 1 && consumed > 0) {")
         lines.append("            ck_decode(model, tokens[consumed]);")
+    lines.append("#ifdef CK_HAS_PREFILL")
+    lines.append('            ck_trace_pos("chunk_decode", -1, chunk, start_pos + consumed, model->pos);')
+    lines.append("#endif")
     lines.append("        } else {")
     publish_readout = ", consumed + chunk == num_tokens" if readout_start is not None else ""
     lines.append(f"            ck_prefill_range(model, tokens + consumed, chunk, start_pos + consumed{publish_readout});")
+    lines.append("#ifdef CK_HAS_PREFILL")
+    lines.append('            ck_trace_pos("chunk_prefill", -1, chunk, start_pos + consumed, model->pos);')
+    lines.append("#endif")
     lines.append("        }")
     lines.append("        if (ck_model_cancel_requested()) return;")
     lines.append("        consumed += chunk;")
@@ -2735,7 +2748,7 @@ def _emit_prefill_quant_rows(op: Dict, seq_idx: int, *, debug_inputs: list[str] 
             "        }",
         ])
     if profile:
-        lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op.get("op", "unknown")}", {int(op.get("layer", -1) or -1)});')
+        lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op.get("op", "unknown")}", {int(op.get("layer", -1))}, {profile_coordinates(op)});')
     lines.append("    }")
     return "\n".join(lines)
 
@@ -2784,7 +2797,7 @@ def _emit_prefill_quant_debug_override(op: Dict, seq_idx: int, config: Dict, *, 
             ]
         )
     if profile:
-        lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op.get("op", "unknown")}", {int(op.get("layer", -1) or -1)});')
+        lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op.get("op", "unknown")}", {int(op.get("layer", -1))}, {profile_coordinates(op)});')
     lines.append("    }")
     return "\n".join(lines)
 
@@ -2863,7 +2876,7 @@ def _emit_prefill_gemm_fp32_override(op: Dict, seq_idx: int, config: Dict, *, de
         ]
     )
     if profile:
-        lines.append(f'        CK_PROFILE_END("prefill", "{row_gemv_func}", "{op.get("op", "unknown")}_row_gemv", {layer});')
+        lines.append(f'        CK_PROFILE_END("prefill", "{row_gemv_func}", "{op.get("op", "unknown")}_row_gemv", {layer}, {profile_coordinates(op)});')
     lines.append(f"    }} else if ({debug_flag_name} && {debug_input_name} != NULL) {{")
     if profile:
         lines.append("        CK_PROFILE_BEGIN();")
@@ -2881,7 +2894,7 @@ def _emit_prefill_gemm_fp32_override(op: Dict, seq_idx: int, config: Dict, *, de
         ]
     )
     if profile:
-        lines.append(f'        CK_PROFILE_END("prefill", "{fp32_func}", "{op.get("op", "unknown")}", {layer});')
+        lines.append(f'        CK_PROFILE_END("prefill", "{fp32_func}", "{op.get("op", "unknown")}", {layer}, {profile_coordinates(op)});')
     lines.append("    } else {")
     if profile:
         lines.append("        CK_PROFILE_BEGIN();")
@@ -2928,7 +2941,7 @@ def _emit_prefill_gemm_fp32_override(op: Dict, seq_idx: int, config: Dict, *, de
             ]
         )
     if profile:
-        lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op.get("op", "unknown")}", {layer});')
+        lines.append(f'        CK_PROFILE_END("prefill", "{func}", "{op.get("op", "unknown")}", {layer}, {profile_coordinates(op)});')
     lines.append("    }")
     if str(op.get("op", "")) == "mlp_gate_up":
         raw_expr = c_expr.replace("(float*)", "").replace("(void*)", "").strip()
@@ -3010,7 +3023,7 @@ def _emit_prefill_q4_gateup_swiglu_x16(
         f"        {fused_var} = 1;",
     ])
     if profile:
-        lines.append(f'        CK_PROFILE_END("prefill", "gemm_nt_q4_k_q8_k_gateup_swiglu_x16", "mlp_gate_up_swiglu", {layer});')
+        lines.append(f'        CK_PROFILE_END("prefill", "gemm_nt_q4_k_q8_k_gateup_swiglu_x16", "mlp_gate_up_swiglu", {layer}, {profile_coordinates(gate_op)});')
     lines.append("    } else {")
     old_code = _emit_prefill_gemm_fp32_override(
         gate_op,
@@ -3412,7 +3425,7 @@ static void ck_prefill_from_embedded_range(CKModel *model, int num_tokens, int p
                         fused_lines.append("        CK_PROFILE_BEGIN();")
                     fused_lines.append(f"        swiglu_forward_q8_k((const float*)({swiglu_input}), (void*)({quant_output}), num_tokens, (int)({dim_expr}));")
                     if profile:
-                        fused_lines.append(f'        CK_PROFILE_END("prefill", "swiglu_forward_q8_k", "silu_mul_quantize_mlp_down_input", {layer});')
+                        fused_lines.append(f'        CK_PROFILE_END("prefill", "swiglu_forward_q8_k", "silu_mul_quantize_mlp_down_input", {layer}, {profile_coordinates(op)});')
                     swiglu_q8k_fusion_call = "\n".join(fused_lines)
                     block_guard_expr = f" && !{swiglu_block_guard}" if swiglu_block_guard else ""
                     op_code = (

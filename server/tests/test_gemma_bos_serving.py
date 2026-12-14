@@ -119,3 +119,29 @@ def test_runtime_auto_bos_token_none_when_no_auto_add(tmp_path: Path) -> None:
     assert runtime_auto_bos_token(tmp_path, decode_ids=lambda ids: "<bos>") is None
     (tmp_path / "weights_manifest.json").unlink()
     assert runtime_auto_bos_token(tmp_path, decode_ids=lambda ids: "<bos>") is None
+
+
+def test_suppressed_pieces_require_exact_native_lookup(tmp_path, monkeypatch):
+    special = {"bos_token_id": 2, "eos_token_id": 106, "pad_token_id": 0, "add_bos_token": True}
+    (tmp_path / "weights_manifest.json").write_text(json.dumps({"special_tokens": special}))
+    pieces = {"<start>": 2, "<stop>": 106, "<padding>": 0}
+    added = [{"id": i, "content": word} for word, i in pieces.items()]
+    vocab = tmp_path / "tokenizer.json"
+    vocab.write_text(json.dumps({"added_tokens": added}))
+    monkeypatch.setattr("server.serving_bundle._loaded_model_token_lookup", lambda _: pieces.get)
+
+    def hidden(ids):
+        return ""
+
+    assert runtime_auto_bos_token(tmp_path, decode_ids=hidden) == "<start>"
+    assert runtime_renderer_tokens(tmp_path, decode_ids=hidden) == {
+        "bos_token": "<start>", "eos_token": "<stop>", "pad_token": "<padding>"}
+    pieces["<start>"] = 9
+    assert runtime_auto_bos_token(tmp_path, decode_ids=hidden) is None
+    assert runtime_renderer_tokens(tmp_path, decode_ids=hidden) is None
+    pieces["<start>"] = 2
+    vocab.write_text(json.dumps({"added_tokens": added + [{"id": 2, "content": "<other>"}]}))
+    assert runtime_auto_bos_token(tmp_path, decode_ids=hidden) is None
+    vocab.write_text(json.dumps({"added_tokens": added}))
+    monkeypatch.setattr("server.serving_bundle._loaded_model_token_lookup", lambda _: None)
+    assert runtime_renderer_tokens(tmp_path, decode_ids=hidden) is None

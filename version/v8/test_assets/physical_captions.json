@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "grasp": {
+      "cue": "blue_block_pickup",
+      "positive": "Close the gripper before lifting the blue block.",
+      "negative": "The block moves before the gripper touches it."
+    },
+    "bounce": {
+      "cue": "fall",
+      "positive": "The falling ball rebounds after contact.",
+      "negative": "The ball rises before contact."
+    },
+    "sliding": {
+      "cue": "stationary",
+      "positive": "The block slides across the table.",
+      "negative": "The block stays still."
+    }
+  },
+  "train": [
+    {"recording":"t1","cues":["blue_block_pickup"],"baseline":[],"claims":["grasp"]},
+    {"recording":"t2","cues":["stationary"],"baseline":["sliding"],"claims":[]},
+    {"recording":"t3","cues":["fall"],"baseline":[],"claims":["bounce"]}
+  ],
+  "validation": [
+    {"recording":"v1","cues":["blue_block_pickup"],"baseline":[],"claims":["grasp"]},
+    {"recording":"v2","cues":["stationary"],"baseline":["sliding"],"claims":[]},
+    {"recording":"v3","cues":["fall"],"baseline":[],"claims":[]}
+  ],
+  "test": [
+    {"recording":"h1","cues":["blue_block_pickup"],"baseline":[],"claims":["grasp"]},
+    {"recording":"h2","cues":["stationary"],"baseline":["sliding"],"claims":[]},
+    {"recording":"h3","cues":["fall"],"baseline":[],"claims":["bounce"]}
+  ]
+}

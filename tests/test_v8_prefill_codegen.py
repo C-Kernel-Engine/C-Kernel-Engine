@@ -133,6 +133,8 @@ int main(void) {
         ]
         emitted = codegen_prefill_v8.emit_prefill_function(ops, config)
         self.assertNotIn("Continue through decode", emitted)
+        self.assertIn('ck_trace_pos("chunk_prefill"', emitted)
+        self.assertIn('ck_trace_pos("chunk_decode"', emitted)
         self.assertIn("ck_prefill_range(model, tokens + consumed, chunk, start_pos + consumed)", emitted)
         unknown = codegen_prefill_v8.emit_prefill_function(
             ops + [{"op": "attention_future", "function": "future_attention",

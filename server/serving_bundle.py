@@ -492,6 +492,36 @@ def _loaded_model_token_lookup(run_dir: Path):
     return None
 
 
+def _special_piece_decoder(run_dir, decode_ids):
+    """Recover suppressed special pieces only when raw native lookup proves their ID."""
+    if decode_ids is None:
+        decode_ids = _loaded_model_token_decoder(run_dir)
+    if decode_ids is None:
+        return None
+    added = None
+
+    def piece(token_id):
+        nonlocal added
+        text = decode_ids([token_id])
+        if text:
+            return text
+        lookup = _loaded_model_token_lookup(run_dir)
+        if lookup is None:
+            return None
+        if added is None:
+            added = json.loads((Path(run_dir) / "tokenizer.json").read_bytes())["added_tokens"]
+        candidates = {row["content"] for row in added
+                      if isinstance(row, dict) and type(row.get("id")) is int and row["id"] == token_id
+                      and isinstance(row.get("content"), str)}
+        if len(candidates) == 1:
+            value = candidates.pop()
+            if value and "\x00" not in value and lookup(value) == token_id:
+                return value
+        return None
+
+    return piece
+
+
 def runtime_renderer_tokens(run_dir: Path, *, decode_ids=None) -> dict[str, str] | None:
     """Resolve special-token Jinja variables from runtime artifacts when no
     verified serving bundle exists.
@@ -505,14 +535,13 @@ def runtime_renderer_tokens(run_dir: Path, *, decode_ids=None) -> dict[str, str]
     ids = _manifest_special_token_ids(run_dir)
     if not ids:
         return None
-    if decode_ids is None:
-        decode_ids = _loaded_model_token_decoder(run_dir)
-    if decode_ids is None:
+    piece = _special_piece_decoder(run_dir, decode_ids)
+    if piece is None:
         return None
     variables: dict[str, str] = {}
     for name, token_id in sorted(ids.items()):
         try:
-            text = decode_ids([token_id])
+            text = piece(token_id)
         except Exception:
             return None
         if not text:
@@ -536,12 +565,11 @@ def runtime_auto_bos_token(run_dir: Path, *, decode_ids=None) -> str | None:
     bos_id = special.get("bos_token_id")
     if not isinstance(bos_id, int) or isinstance(bos_id, bool):
         return None
-    if decode_ids is None:
-        decode_ids = _loaded_model_token_decoder(run_dir)
-    if decode_ids is None:
+    piece = _special_piece_decoder(run_dir, decode_ids)
+    if piece is None:
         return None
     try:
-        text = decode_ids([bos_id])
+        text = piece(bos_id)
     except Exception:
         return None
     return text or None

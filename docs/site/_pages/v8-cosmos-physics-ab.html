@@ -1,0 +1,75 @@
+<!-- TITLE: Cosmos DROID prompt sensitivity -->
+<!-- NAV: architecture-links -->
+
+<h1>Does contact ordering change Cosmos actions?</h1>
+<p>This is an offline sensitivity experiment inspired by <a href="https://arxiv.org/abs/2609.40358">Physis-Lang</a>.
+We hold the generated graph, weights, prefix lengths (13 tokens per branch),
+positions, synthetic initial noise, action domain (0), guidance (3) and schedule
+fixed. Only the text IDs change. The control asks for a blue block pickup with
+a generic video-quality negative. The treatments specify closing the gripper
+before lifting, discourage motion before contact, or do both.</p>
+<p>The pinned DROID model supplies all 28 understanding and 28 generator layers.
+One native call embeds both prefixes and runs two guided UniPC steps with shift
+5 on eight synthetic action rows of width 64. Torch is used for weight access
+and initialization outside the timer. No VAE, camera, simulator or actuator is involved.</p>
+<h2>Reproduce</h2>
+<p>Run these commands in Bash from the repository root. Use Python with NumPy, pytest, safetensors, tokenizers, torch and the v8 build dependencies.
+Place the two transformer shards, index and text tokenizer in a flat directory.</p>
+<pre><code class="language-sh">d=build/cosmos-physics
+mkdir -p &quot;$d&quot;
+url=https://huggingface.co/nvidia/Cosmos3-Edge-Policy-DROID/resolve/a74e848cdfd222ec1ff80bd82d4b07eeb3c78d14
+for file in text_tokenizer/tokenizer.json transformer/diffusion_pytorch_model.safetensors.index.json transformer/diffusion_pytorch_model-0000{1,2}-of-00002.safetensors
+do
+  curl -fL &quot;$url/$file&quot; -o &quot;$d/${file##*/}&quot;
+done
+CK_NUM_THREADS=8 taskset -c 16-23 python -m tests.benchmark_cosmos_physics &quot;$d&quot; &quot;$d/run&quot; --isa avx2_fma
+CK_COSMOS_PHYSICS_DIR=&quot;$d&quot; python -m pytest -q tests/test_v8_cosmos_physics.py
+</code></pre>
+<p>Choose local CPUs and omit the ISA option for portable builds. Use <code>--depth 1</code>
+for a smoke test. The optional <code>--pair</code> JSON file supplies positive and negative
+treatment strings. Each must differ from its control and preserve token count.</p>
+<h2>Measured sensitivity</h2>
+<p><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/cosmos-physics-ab.json">Raw results</a> include prompts, token IDs, output hashes
+and individual times. Trials alternate forward and reverse order. Three calls
+per condition produced identical outputs within that condition.</p>
+<table class="table">
+<thead>
+<tr>
+<th>Wording change</th>
+<th style="text-align:right">RMS latent difference from control</th>
+<th style="text-align:right">Maximum absolute difference</th>
+<th style="text-align:right">Median seconds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>None</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">5.43</td>
+</tr>
+<tr>
+<td>Positive</td>
+<td style="text-align:right">0.03273</td>
+<td style="text-align:right">0.08984</td>
+<td style="text-align:right">5.22</td>
+</tr>
+<tr>
+<td>Negative</td>
+<td style="text-align:right">0.02196</td>
+<td style="text-align:right">0.07367</td>
+<td style="text-align:right">7.70</td>
+</tr>
+<tr>
+<td>Both</td>
+<td style="text-align:right">0.04325</td>
+<td style="text-align:right">0.13060</td>
+<td style="text-align:right">8.86</td>
+</tr>
+</tbody>
+</table>
+<p>The i7-14700T efficiency cores shared power and memory with other workloads.
+The graphs have identical shapes and work counts. Timing variation cannot be
+attributed to prompt quality. A latent change establishes sensitivity only.
+There is no measured physical correctness gain or reproduction of the paper's
+video benchmarks.</p>
