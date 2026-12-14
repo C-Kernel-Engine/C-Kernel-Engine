@@ -16,7 +16,7 @@
  *   v_t = beta2 * v_{t-1} + (1 - beta2) * g_t^2
  *   m_hat = m_t / (1 - beta1^t)
  *   v_hat = v_t / (1 - beta2^t)
- *   w_t = w_{t-1} - lr * (m_hat / (sqrt(v_hat) + eps) + weight_decay * w_{t-1})
+ *   w_t = (1 - lr * weight_decay) * w_{t-1} - lr * m_hat / (sqrt(v_hat) + eps)
  *
  * Note: AdamW applies weight decay directly to weights, not to gradients.
  * This is different from L2 regularization (Adam with L2 adds decay to gradient).
@@ -414,6 +414,10 @@ static void adamw_update_f32_impl(
         return;
     }
 
+    // AdamW decays the parameter before applying the adaptive update.
+    // Folding decay into the update accumulates FP32 drift even at zero gradient.
+    const float decay_scale = (float)(1.0 - (double)lr * weight_decay);
+
 #if defined(__AVX512F__)
     // AVX-512 path: process 16 floats at a time
     __m512 v_beta1 = _mm512_set1_ps(beta1);
@@ -422,7 +426,7 @@ static void adamw_update_f32_impl(
     __m512 v_one_minus_beta2 = _mm512_set1_ps(one_minus_beta2);
     __m512 v_lr = _mm512_set1_ps(lr);
     __m512 v_eps = _mm512_set1_ps(eps);
-    __m512 v_weight_decay = _mm512_set1_ps(weight_decay);
+    __m512 v_decay_scale = _mm512_set1_ps(decay_scale);
     __m512 v_bc1_inv = _mm512_set1_ps(1.0f / bias_correction1);
     __m512 v_bc2_inv = _mm512_set1_ps(1.0f / bias_correction2);
 
@@ -444,10 +448,9 @@ static void adamw_update_f32_impl(
         __m512 m_hat = _mm512_mul_ps(m_val, v_bc1_inv);
         __m512 v_hat = _mm512_mul_ps(v_val, v_bc2_inv);
 
-        // w = w - lr * (m_hat / (sqrt(v_hat) + eps) + weight_decay * w)
         __m512 denom = _mm512_add_ps(_mm512_sqrt_ps(v_hat), v_eps);
         __m512 update = _mm512_div_ps(m_hat, denom);
-        update = _mm512_fmadd_ps(v_weight_decay, w, update);
+        w = _mm512_mul_ps(w, v_decay_scale);
         w = _mm512_fnmadd_ps(v_lr, update, w);
 
         _mm512_storeu_ps(&weight[i], w);
@@ -463,7 +466,7 @@ static void adamw_update_f32_impl(
         v[i] = beta2 * v[i] + one_minus_beta2 * g * g;
         float m_hat = m[i] / bias_correction1;
         float v_hat = v[i] / bias_correction2;
-        weight[i] = w - lr * (m_hat / (sqrtf(v_hat) + eps) + weight_decay * w);
+        weight[i] = w * decay_scale - lr * (m_hat / (sqrtf(v_hat) + eps));
     }
 
 #elif defined(__AVX__)
@@ -474,7 +477,7 @@ static void adamw_update_f32_impl(
     __m256 v_one_minus_beta2 = _mm256_set1_ps(one_minus_beta2);
     __m256 v_lr = _mm256_set1_ps(lr);
     __m256 v_eps = _mm256_set1_ps(eps);
-    __m256 v_weight_decay = _mm256_set1_ps(weight_decay);
+    __m256 v_decay_scale = _mm256_set1_ps(decay_scale);
     __m256 v_bc1_inv = _mm256_set1_ps(1.0f / bias_correction1);
     __m256 v_bc2_inv = _mm256_set1_ps(1.0f / bias_correction2);
 
@@ -498,10 +501,9 @@ static void adamw_update_f32_impl(
         __m256 m_hat = _mm256_mul_ps(m_val, v_bc1_inv);
         __m256 v_hat = _mm256_mul_ps(v_val, v_bc2_inv);
 
-        // w = w - lr * (m_hat / (sqrt(v_hat) + eps) + weight_decay * w)
         __m256 denom = _mm256_add_ps(_mm256_sqrt_ps(v_hat), v_eps);
         __m256 update = _mm256_div_ps(m_hat, denom);
-        update = _mm256_add_ps(update, _mm256_mul_ps(v_weight_decay, w));
+        w = _mm256_mul_ps(w, v_decay_scale);
         w = _mm256_sub_ps(w, _mm256_mul_ps(v_lr, update));
 
         _mm256_storeu_ps(&weight[i], w);
@@ -517,7 +519,7 @@ static void adamw_update_f32_impl(
         v[i] = beta2 * v[i] + one_minus_beta2 * g * g;
         float m_hat = m[i] / bias_correction1;
         float v_hat = v[i] / bias_correction2;
-        weight[i] = w - lr * (m_hat / (sqrtf(v_hat) + eps) + weight_decay * w);
+        weight[i] = w * decay_scale - lr * (m_hat / (sqrtf(v_hat) + eps));
     }
 
 #elif defined(__SSE2__)
@@ -528,7 +530,7 @@ static void adamw_update_f32_impl(
     __m128 v_one_minus_beta2 = _mm_set1_ps(one_minus_beta2);
     __m128 v_lr = _mm_set1_ps(lr);
     __m128 v_eps = _mm_set1_ps(eps);
-    __m128 v_weight_decay = _mm_set1_ps(weight_decay);
+    __m128 v_decay_scale = _mm_set1_ps(decay_scale);
     __m128 v_bc1_inv = _mm_set1_ps(1.0f / bias_correction1);
     __m128 v_bc2_inv = _mm_set1_ps(1.0f / bias_correction2);
 
@@ -552,10 +554,9 @@ static void adamw_update_f32_impl(
         __m128 m_hat = _mm_mul_ps(m_val, v_bc1_inv);
         __m128 v_hat = _mm_mul_ps(v_val, v_bc2_inv);
 
-        // w = w - lr * (m_hat / (sqrt(v_hat) + eps) + weight_decay * w)
         __m128 denom = _mm_add_ps(_mm_sqrt_ps(v_hat), v_eps);
         __m128 update = _mm_div_ps(m_hat, denom);
-        update = _mm_add_ps(update, _mm_mul_ps(v_weight_decay, w));
+        w = _mm_mul_ps(w, v_decay_scale);
         w = _mm_sub_ps(w, _mm_mul_ps(v_lr, update));
 
         _mm_storeu_ps(&weight[i], w);
@@ -571,7 +572,7 @@ static void adamw_update_f32_impl(
         v[i] = beta2 * v[i] + one_minus_beta2 * g * g;
         float m_hat = m[i] / bias_correction1;
         float v_hat = v[i] / bias_correction2;
-        weight[i] = w - lr * (m_hat / (sqrtf(v_hat) + eps) + weight_decay * w);
+        weight[i] = w * decay_scale - lr * (m_hat / (sqrtf(v_hat) + eps));
     }
 
 #else
@@ -583,7 +584,7 @@ static void adamw_update_f32_impl(
         v[i] = beta2 * v[i] + one_minus_beta2 * g * g;
         float m_hat = m[i] / bias_correction1;
         float v_hat = v[i] / bias_correction2;
-        weight[i] = w - lr * (m_hat / (sqrtf(v_hat) + eps) + weight_decay * w);
+        weight[i] = w * decay_scale - lr * (m_hat / (sqrtf(v_hat) + eps));
     }
 #endif
 }
