@@ -32,6 +32,47 @@ This is a structural regression test. Inspect visual quality separately.
 The tool canary uses the publisher template and CKE server's tagged JSON parser,
 validates the allowed name and schema, inserts a deterministic Heidelberg weather
 fixture and checks the second turn. It executes no arbitrary tools.</p>
+<h2>Seven-model certification</h2>
+<p>Run <code>make certify-v8-models</code> to check every checkpoint.
+The strict run exits unsuccessfully if any gate fails or remains unverified.
+The eight gates cover ingestion, generated C execution, inference agreement,
+backward parity, memory planning, native serving, tool calls and training.
+A checked cache boundary does not certify a memory plan. The training gate
+remains unverified until an optimizer and checkpoint round trip runs.</p>
+<p>Provide a local JSON inventory with absolute paths. Use Hugging Face snapshot
+directories for the four reference decoders. The Inkling Q8_0 file requires the
+publisher's config.json beside it. The GGUF tests use a local llama.cpp CPU build.
+The full run needs an AVX2/FMA Linux host, the normal server and PyTorch test
+dependencies, and at least 32 GiB of free scratch storage for the Inkling arena.
+Models execute sequentially. Temporary compiled artifacts are removed after each model.</p>
+<pre><code>{
+  "bienenelfe-mini": "/models/Bienenelfe-Mini",
+  "minicpm5-2b": "/models/MiniCPM5-2B",
+  "marco-mini-base": "/models/Marco-Mini-Base",
+  "granite-4.0-h-tiny": "/models/granite-4.0-h-tiny",
+  "qwen3.5-4b": "/models/Qwen3.5-4B-Q4_K_M.gguf",
+  "gemma4-e2b": "/models/gemma-4-E2B-it-Q4_K_M.gguf",
+  "inkling2-mini": "/models/inkling/Inkling-2-Mini-Q8_0.gguf"
+}</code></pre>
+<pre><code>export CK_MODEL_INVENTORY=/models/checkpoints.json
+export CK_MODEL_SCRATCH=/path/to/existing/scratch
+export CK_LLAMA_CPP=/path/to/llama.cpp
+make certify-v8-models
+python scripts/nightly_runner.py --profile model-certification --require-executed</code></pre>
+<p>Nightly shuffles the roster deterministically each Monday UTC and rotates
+five distinct models per day. Every checkpoint appears five times per full
+week. Set <code>CK_NIGHTLY_MODEL_COUNT</code> to 6 or 7 for broader coverage.
+The schedule is reproducible across retries. A nightly pass means all required
+probes for the selected models ran successfully. Inspect each model's partial
+or certified status separately. A missing selected checkpoint, a crashed worker
+or loss of an expected check fails the run. Unconfigured hosts explicitly skip
+the checkpoint suite. The offline rotation tests still run.</p>
+<p>Read <code>build/v8_model_certification/summary.json</code> for the latest
+selection and gate results. The adjacent history directory contains UTC runs,
+per-model logs and oracle reports. The 14-day count uses distinct run dates
+on persistent hosts and retains failed days even after a successful retry.
+On hosted runners set the CK_MODEL_INVENTORY repository variable to a file
+available on the runner. Workflow artifacts retain each summary for 30 days.</p>
 <h2>Numerical boundary</h2>
 <ul>
 <li>Bienenelfe uses rotary embeddings only on local layers, split-half rotation,

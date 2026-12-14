@@ -1,0 +1,507 @@
+{
+  "day": "2026-12-14",
+  "run": "20261214T023118.626495Z",
+  "selected": [
+    "bienenelfe-mini",
+    "minicpm5-2b",
+    "marco-mini-base",
+    "granite-4.0-h-tiny",
+    "qwen3.5-4b",
+    "gemma4-e2b",
+    "inkling2-mini"
+  ],
+  "commit": "a247d11c279d1eeb70fd24070b4a697a51467bc9",
+  "models": {
+    "bienenelfe-mini": {
+      "status": "partial",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "safetensors index, tensor shapes and storage",
+          "config_sha256": "d2784687c00d92b18210ba7627ccdd5349c68d49a9ff8aa6d8ee9aa0eaaf4906",
+          "weights": 58353
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "reference C cached decode",
+          "tokens": [
+            325,
+            9255,
+            279,
+            6619,
+            735
+          ],
+          "cache_bytes": 1199248
+        },
+        "inference_parity": {
+          "status": "pass",
+          "scope": "all cached logits vs uncached FP64 PyTorch",
+          "elements": 640000,
+          "max_abs": 6.039613253960852e-14
+        },
+        "backward_parity": {
+          "status": "pass",
+          "scope": "FP64 loss, active weights and activation adjoints",
+          "tensors": 3642,
+          "elements": 1046828544,
+          "max_abs": 1.8118839761882555e-13,
+          "worst": "lm_head.weight",
+          "routes": 1500
+        },
+        "memory_planning": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "serving": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "tool_calling": {
+          "status": "pass",
+          "scope": "two in-process HTTP turns with reference session and mock result",
+          "request": {
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Heidelberg\"}"
+          },
+          "answer": "The current temperature in Heidelberg is 17.25 \u00b0C."
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "cache_bounds": {
+          "status": "pass",
+          "scope": "reject the first position beyond capacity"
+        }
+      }
+    },
+    "minicpm5-2b": {
+      "status": "partial",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "safetensors index, tensor shapes and storage",
+          "config_sha256": "59613157e5357d62bcb121e04cb90f2170b43d789b142380c12c3d4277d95180",
+          "weights": 381
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "reference C cached decode",
+          "tokens": [
+            0,
+            608,
+            4894,
+            304,
+            6918,
+            357
+          ],
+          "cache_bytes": 1218640
+        },
+        "inference_parity": {
+          "status": "pass",
+          "scope": "all cached logits vs uncached FP64 PyTorch",
+          "elements": 783360,
+          "max_abs": 1.4210854715202004e-13
+        },
+        "backward_parity": {
+          "status": "pass",
+          "scope": "FP64 loss, active weights and activation adjoints",
+          "tensors": 380,
+          "elements": 2249369600,
+          "max_abs": 1.3038459201197838e-12,
+          "worst": "model.layers.7.mlp.down_proj.weight",
+          "routes": 0
+        },
+        "memory_planning": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "serving": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "tool_calling": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "cache_bounds": {
+          "status": "pass",
+          "scope": "reject the first position beyond capacity"
+        }
+      }
+    },
+    "marco-mini-base": {
+      "status": "partial",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "safetensors index, tensor shapes and storage",
+          "config_sha256": "d928d0320b59fabe48444b1c6fd3384fa291fcb74dd2b85fbd59aee95bf15343",
+          "weights": 21759
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "reference C cached decode",
+          "tokens": [
+            785,
+            6722,
+            315,
+            9625,
+            374
+          ],
+          "cache_bytes": 2459824
+        },
+        "inference_parity": {
+          "status": "pass",
+          "scope": "all cached logits vs uncached FP64 PyTorch",
+          "elements": 759680,
+          "max_abs": 1.3677947663381929e-13
+        },
+        "backward_parity": {
+          "status": "pass",
+          "scope": "FP64 loss, active weights and activation adjoints",
+          "tensors": 3038,
+          "elements": 2528575488,
+          "max_abs": 1.9397816686250735e-12,
+          "worst": "model.layers.2.mlp.experts.8.down_proj.weight",
+          "routes": 1120
+        },
+        "memory_planning": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "serving": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "tool_calling": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "cache_bounds": {
+          "status": "pass",
+          "scope": "reject the first position beyond capacity"
+        }
+      }
+    },
+    "granite-4.0-h-tiny": {
+      "status": "partial",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "safetensors index, tensor shapes and storage",
+          "config_sha256": "bda8fd574ace7d968d82397f59ea6b9a702a077bbeab279a65b9dad7386a82c6",
+          "weights": 586
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "reference C cached decode",
+          "tokens": [
+            791,
+            6864,
+            315,
+            9822,
+            374
+          ],
+          "cache_bytes": 117243952
+        },
+        "inference_parity": {
+          "status": "pass",
+          "scope": "all cached logits vs uncached FP64 PyTorch",
+          "elements": 501760,
+          "max_abs": 9.237055564881302e-14
+        },
+        "backward_parity": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "memory_planning": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "serving": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "tool_calling": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "cache_bounds": {
+          "status": "pass",
+          "scope": "reject the first position beyond capacity"
+        }
+      }
+    },
+    "qwen3.5-4b": {
+      "status": "partial",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "GGUF conversion and model identity",
+          "config_sha256": "92743ed8c517e62abf82d41165e71fa10d46fe6fbcb6fa515342d381e7a9b800"
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "fresh v8 compilation and CPU execution",
+          "model_v8.c": 2180163,
+          "libmodel.so": 687792
+        },
+        "inference_parity": {
+          "status": "pass",
+          "scope": "GGUF top-1 and cosine >= 0.999 in both llama.cpp modes",
+          "auto": true,
+          "disabled": true
+        },
+        "backward_parity": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "memory_planning": {
+          "status": "pass",
+          "scope": "v8 prefill and decode activation write extents",
+          "prefill": {
+            "phase": "prefill",
+            "status": "PASS",
+            "arena_bytes": 1071237120,
+            "activation_buffer_count": 30,
+            "writable_operation_count": 844,
+            "extent_validated_write_count": 169,
+            "extent_coverage_percent": 20.02,
+            "max_required_bytes": 21528576,
+            "min_write_headroom_bytes": 0
+          },
+          "decode": {
+            "phase": "decode",
+            "status": "PASS",
+            "arena_bytes": 139682496,
+            "activation_buffer_count": 30,
+            "writable_operation_count": 812,
+            "extent_validated_write_count": 169,
+            "extent_coverage_percent": 20.81,
+            "max_required_bytes": 10512,
+            "min_write_headroom_bytes": 0
+          }
+        },
+        "serving": {
+          "status": "pass",
+          "scope": "SessionV8 through in-process Chat Completions",
+          "characters": 32
+        },
+        "tool_calling": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        }
+      }
+    },
+    "gemma4-e2b": {
+      "status": "fail",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "GGUF conversion and model identity",
+          "config_sha256": "50f00a89d9f9df642307dbb1253843fefe2c7d7dc56d9a29e4946f0295262e94"
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "fresh v8 compilation and CPU execution",
+          "model_v8.c": 2721098,
+          "libmodel.so": 782568
+        },
+        "inference_parity": {
+          "status": "fail",
+          "scope": "GGUF top-1 and cosine >= 0.999 in both llama.cpp modes",
+          "auto": false,
+          "disabled": true,
+          "reason": "decode mismatch, inspect both oracle reports"
+        },
+        "backward_parity": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "memory_planning": {
+          "status": "pass",
+          "scope": "v8 prefill and decode activation write extents",
+          "prefill": {
+            "phase": "prefill",
+            "status": "PASS",
+            "arena_bytes": 795254784,
+            "activation_buffer_count": 19,
+            "writable_operation_count": 901,
+            "extent_validated_write_count": 211,
+            "extent_coverage_percent": 23.42,
+            "max_required_bytes": 28704768,
+            "min_write_headroom_bytes": 0
+          },
+          "decode": {
+            "phase": "decode",
+            "status": "PASS",
+            "arena_bytes": 93877056,
+            "activation_buffer_count": 19,
+            "writable_operation_count": 801,
+            "extent_validated_write_count": 211,
+            "extent_coverage_percent": 26.34,
+            "max_required_bytes": 14016,
+            "min_write_headroom_bytes": 0
+          }
+        },
+        "serving": {
+          "status": "pass",
+          "scope": "SessionV8 through in-process Chat Completions",
+          "characters": 32
+        },
+        "tool_calling": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        }
+      }
+    },
+    "inkling2-mini": {
+      "status": "partial",
+      "gates": {
+        "ingestion": {
+          "status": "pass",
+          "scope": "Inkling Q8_0 import and weight coverage",
+          "weights": 748
+        },
+        "generated_c": {
+          "status": "pass",
+          "scope": "Inkling Q8_0 prefill and resident decode",
+          "ids": [
+            73094,
+            150130,
+            150834
+          ],
+          "arena_bytes": 28067775360
+        },
+        "inference_parity": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "backward_parity": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "memory_planning": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "serving": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "tool_calling": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        },
+        "training": {
+          "status": "unverified",
+          "reason": "no end-to-end probe"
+        }
+      }
+    }
+  },
+  "status": "fail",
+  "certified": 0,
+  "coverage_14d": {
+    "bienenelfe-mini": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "minicpm5-2b": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "marco-mini-base": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "granite-4.0-h-tiny": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "qwen3.5-4b": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "gemma4-e2b": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 1
+    },
+    "inkling2-mini": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    }
+  },
+  "scope": "Local strict run on the #1588 base plus the certification working tree and the Gemma conversion and special token fixes from #1583 and #1589. GGUF parity is short decode agreement. Reference decoders use expanded weights and FP64.",
+  "strict": true,
+  "gate_counts": {
+    "ingestion": {
+      "pass": 7,
+      "fail": 0,
+      "unverified": 0
+    },
+    "generated_c": {
+      "pass": 7,
+      "fail": 0,
+      "unverified": 0
+    },
+    "inference_parity": {
+      "pass": 5,
+      "fail": 1,
+      "unverified": 1
+    },
+    "backward_parity": {
+      "pass": 3,
+      "fail": 0,
+      "unverified": 4
+    },
+    "memory_planning": {
+      "pass": 2,
+      "fail": 0,
+      "unverified": 5
+    },
+    "serving": {
+      "pass": 2,
+      "fail": 0,
+      "unverified": 5
+    },
+    "tool_calling": {
+      "pass": 1,
+      "fail": 0,
+      "unverified": 6
+    },
+    "training": {
+      "pass": 0,
+      "fail": 0,
+      "unverified": 7
+    }
+  }
+}
