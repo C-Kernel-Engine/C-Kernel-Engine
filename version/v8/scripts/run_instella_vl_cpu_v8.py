@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Bounded Instella-VL-1B image-to-answer with CKE and a Python host.
 
-Use the publisher's FP16 SafeTensors and tokenizer.json. The standalone host
-uses NumPy, Pillow, SafeTensors and tokenizers, but neither PyTorch nor AMD
-model code. The checked encoder is opt-in; the decoder uses the CKE
-kernel ABI directly. This is not a serving runtime.
+Use the publisher's FP16 SafeTensors and tokenizer.json. With --standalone
+and --generated-vision-dir DIR, Python builds a replay for one image and prompt.
+Run ./instella inside DIR to regenerate prefix.f32 and tokens.txt without Python.
+The generated vision stages and native C decoder use CKE. Preprocessing and
+text detokenization remain in Python. The prepared bundle contains model
+weights and user inputs and takes about 8 GiB for the two-tile fixture.
 """
 
 from __future__ import annotations
@@ -150,7 +152,7 @@ class Kernels:
                                      .reshape(batch, tokens, 16, width // 16).transpose(0, 2, 1, 3))
                 for name in ("q", "k", "v")]
 
-    def encode_generated(self, tiles, directory):
+    def encode_generated(self, tiles, directory, request=None):
         from instella_vl_checked_v8 import CompiledClipStage, clip_block, input_norm, patch_projection, projector
         from replay_f16_patch_projection_v8 import patch_rows
 
@@ -176,6 +178,23 @@ class Kernels:
         project_run = CompiledClipStage(directory / "projector", proj, load(proj, "model.mm_projector."),
                                        openmp=True)
         positions = self.weight(VISION + "embeddings.position_embedding.weight", (577, 1024))
+        if request:
+            from instella_vl_checked_v8 import build_request
+
+            return build_request(
+                directory,
+                {
+                    "patch": patch_run,
+                    "input_norm": norm_run,
+                    "block": block_run,
+                    "projector": project_run,
+                },
+                self,
+                tiles,
+                positions,
+                lambda i: load(block, base + f"{i}."),
+                *request,
+            )
         states = np.empty((len(tiles), 577, 1024), np.float32)
         states[:, 0] = self.weight(VISION + "embeddings.class_embedding", (1024,))
         for i, tile in enumerate(tiles):
@@ -261,8 +280,18 @@ def main():
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--prefix-out", type=Path, help="Optional local NPY with CKE's visual prefix")
     p.add_argument("--generated-vision-dir", type=Path, help="Build and run the checked generated encoder stages")
-    p.add_argument("--expect-answer", help="Require an exact case-insensitive answer and a normal stop")
+    p.add_argument(
+        "--expect-answer",
+        help="Require an exact case-insensitive answer and a normal stop",
+    )
+    p.add_argument(
+        "--standalone",
+        action="store_true",
+        help="Emit and execute a native replay in --generated-vision-dir",
+    )
     args = p.parse_args()
+    if args.standalone and not args.generated_vision_dir:
+        p.error("--standalone requires --generated-vision-dir")
     if not 1 <= args.max_tokens <= 64 or not 1 <= args.threads <= 32:
         p.error("expected 1..64 generated tokens and 1..32 threads")
     cfg = json.loads((args.checkpoint / "config.json").read_text())
@@ -289,34 +318,66 @@ def main():
     started = perf_counter()
     with safe_open(args.checkpoint / "model.safetensors", framework="np") as weights:
         kernels = Kernels(args.engine, weights, args.threads)
-        projected = (kernels.encode_generated(tiles, args.generated_vision_dir)
-                     if args.generated_vision_dir else kernels.encode(tiles))
-        prefix = bridge(projected, kernels.weight("model.image_newline", (WIDTH,)),
-                        image.size, geometry)
-        if prefix.shape != (visual_tokens, WIDTH) or not np.isfinite(prefix).all():
-            raise ValueError("invalid native prefix extent or values")
-        if args.prefix_out:
-            np.save(args.prefix_out, prefix)
-        encoder_seconds = perf_counter() - started
-        print(f"encoder: {len(prefix)} visual tokens in {encoder_seconds:.2f}s", flush=True)
-        embed = kernels.weight("model.embed_tokens.weight", (cfg["vocab_size"], WIDTH))
-        x = np.concatenate((embed[before], prefix, embed[after]))[None]
-        caches = [(np.empty((16, capacity, 128), np.float32),
-                   np.empty((16, capacity, 128), np.float32)) for _ in range(16)]
-        pos = 0
-        generated = []
-        stopped = False
-        decoder_started = perf_counter()
-        terminators = {cfg["eos_token_id"], tokenizer.token_to_id("|||IP_ADDRESS|||")}
-        for _ in range(args.max_tokens):
-            token = int(kernels.decoder(x, embed, caches, pos).argmax())
-            generated.append(token)
-            if token in terminators:
-                stopped = True
-                break
-            pos += x.shape[1]
-            x = embed[token:token + 1][None]
-        decoder_seconds = perf_counter() - decoder_started
+        if args.standalone:
+            import subprocess
+
+            directory = args.generated_vision_dir
+            stop = tokenizer.token_to_id("|||IP_ADDRESS|||")
+            constants = dict(
+                THREADS=args.threads,
+                CAP=capacity,
+                BUDGET=args.max_tokens,
+                VISUAL=visual_tokens,
+                GX=geometry[0],
+                TILES=len(tiles),
+                X0=xs.start,
+                X1=xs.stop,
+                Y0=ys.start,
+                Y1=ys.stop,
+                EOS=cfg["eos_token_id"],
+                STOP=-1 if stop is None else stop,
+            )
+            kernels.encode_generated(tiles, directory, (before, after, constants))
+            built = perf_counter()
+            subprocess.run(["./instella"], cwd=directory, check=True)
+            finished = perf_counter()
+            generated = list(map(int, (directory / "tokens.txt").read_text().split()))
+            stopped = generated[-1] in {cfg["eos_token_id"], stop}
+            prefix = np.fromfile(directory / "prefix.f32", np.float32).reshape(
+                visual_tokens, WIDTH
+            )
+            if args.prefix_out:
+                np.save(args.prefix_out, prefix)
+            encoder_seconds = decoder_seconds = None
+        else:
+            projected = (kernels.encode_generated(tiles, args.generated_vision_dir)
+                         if args.generated_vision_dir else kernels.encode(tiles))
+            prefix = bridge(projected, kernels.weight("model.image_newline", (WIDTH,)),
+                            image.size, geometry)
+            if prefix.shape != (visual_tokens, WIDTH) or not np.isfinite(prefix).all():
+                raise ValueError("invalid native prefix extent or values")
+            if args.prefix_out:
+                np.save(args.prefix_out, prefix)
+            encoder_seconds = perf_counter() - started
+            print(f"encoder: {len(prefix)} visual tokens in {encoder_seconds:.2f}s", flush=True)
+            embed = kernels.weight("model.embed_tokens.weight", (cfg["vocab_size"], WIDTH))
+            x = np.concatenate((embed[before], prefix, embed[after]))[None]
+            caches = [(np.empty((16, capacity, 128), np.float32),
+                       np.empty((16, capacity, 128), np.float32)) for _ in range(16)]
+            pos = 0
+            generated = []
+            stopped = False
+            decoder_started = perf_counter()
+            terminators = {cfg["eos_token_id"], tokenizer.token_to_id("|||IP_ADDRESS|||")}
+            for _ in range(args.max_tokens):
+                token = int(kernels.decoder(x, embed, caches, pos).argmax())
+                generated.append(token)
+                if token in terminators:
+                    stopped = True
+                    break
+                pos += x.shape[1]
+                x = embed[token:token + 1][None]
+            decoder_seconds = perf_counter() - decoder_started
     report = {"scope": "bounded CKE image-to-answer with Python host; decoder not generated",
               "vision_execution": "checked_generated_c" if args.generated_vision_dir else "native_kernel_host",
               "decoder_execution": "native_kernel_host",
@@ -326,6 +387,14 @@ def main():
               "tiles_grid_xy": list(geometry), "text_ids_before": before, "text_ids_after": after,
               "tokens": generated, "answer": tokenizer.decode(generated).strip(),
               "encoder_seconds": encoder_seconds, "decoder_seconds": decoder_seconds}
+    if args.standalone:
+        report.update(
+            scope="prepared request to tokens in standalone C",
+            decoder_execution="native_c",
+            build_seconds=built - started,
+            execution_seconds=finished - built,
+            executable_sha256=sha256(directory / "instella"),
+        )
     if args.generated_vision_dir:
         report["vision_build_identities"] = {}
         for name in ("patch", "input_norm", "block", "projector"):

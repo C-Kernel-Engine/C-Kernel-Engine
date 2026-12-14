@@ -118,3 +118,109 @@ class CompiledClipStage:
         if status != 0:
             raise RuntimeError(f"generated CLIP stage failed with status {status}")
         return self.view("result").copy()
+
+
+def build_request(
+    directory, stages, kernels, tiles, positions, load_block, before, after, constants
+):
+    """Emit a self-contained CPU replay for a single preprocessed image and prompt."""
+    import shutil
+    import subprocess
+    from replay_f16_patch_projection_v8 import patch_rows
+
+    if not before or not after or any(not 0 <= i < 50282 for i in before + after):
+        raise ValueError("invalid decoder input IDs")
+    header = ["#include <stdint.h>", "static uint8_t *data;"]
+    for key, value in constants.items():
+        header.append(f"#define {key} {int(value)}")
+    for name, ids in (("before", before), ("after", after)):
+        header.append(
+            "static const int " + name + "[]={" + ",".join(map(str, ids)) + "};"
+        )
+    libs = []
+    with (directory / "request.bin").open("wb") as binary:
+
+        def put(key, array):
+            binary.write(bytes(-binary.tell() % 64))
+            header.append(f"#define {key} ((float *)(data+{binary.tell()}ULL))")
+            binary.write(memoryview(array).cast("B"))
+
+        stages["input_norm"].view("position")[:] = positions
+        for name, stage in stages.items():
+            key = name.upper()
+            put(key + "_DATA", stage.arena)
+            size = len(stage.arena)
+            header.extend(
+                [
+                    f"#define {key}_SIZE {size}ULL",
+                    f"#define {key}_ARENA ((uint8_t *){key}_DATA)",
+                    f"int {stage.run.__name__}(uint8_t *,size_t);",
+                ]
+            )
+            for port in ("input", "result"):
+                offset = (
+                    stage.view(port).ctypes.data
+                    - np.frombuffer(stage.arena, np.uint8).ctypes.data
+                )
+                base = "arena" if name == "block" else key + "_ARENA"
+                header.append(
+                    f"#define {key}_{port.upper()} ((float *)({base}+{offset}ULL))"
+                )
+            if name == "block":
+                for layer in range(1, 23):
+                    stage.load(load_block(layer))
+                    binary.write(memoryview(stage.arena).cast("B"))
+            shutil.copyfile(
+                directory / name / "generated.so", directory / (name + ".so")
+            )
+            libs.append("-l:" + name + ".so")
+        put("PATCHES", np.stack([patch_rows(tile[None], 14, 14) for tile in tiles]))
+        put(
+            "CLS",
+            kernels.weight(
+                "model.vision_tower.vision_tower.vision_model.embeddings.class_embedding",
+                (1024,),
+            ),
+        )
+        put("NEWLINE", kernels.weight("model.image_newline", (2048,)))
+        put("EMBED", kernels.weight("model.embed_tokens.weight", (50282, 2048)))
+        put("DECODER", b"")
+        for layer in range(16):
+            for op, shape in decoder_matrices():
+                weight = kernels.weight(f"model.layers.{layer}.{op}.weight", shape)
+                binary.write(memoryview(weight).cast("B"))
+        header.append(f"#define REQUEST_SIZE {binary.tell()}ULL")
+    (directory / "request.h").write_text("\n".join(header) + "\n")
+    shutil.copyfile(
+        Path(__file__).with_name("instella_vl_standalone.c.in"), directory / "main.c"
+    )
+    shutil.copyfile(kernels.engine, directory / "libckernel_engine.so")
+    subprocess.run(
+        [
+            "cc",
+            "-std=gnu11",
+            "-Wall",
+            "-Werror",
+            "-O2",
+            "-I",
+            str(ROOT / "include"),
+            "main.c",
+            "-L.",
+            *libs,
+            "-lckernel_engine",
+            "-Wl,-rpath,$ORIGIN",
+            "-lm",
+            "-o",
+            "instella",
+        ],
+        check=True,
+        cwd=directory,
+    )
+
+
+def decoder_matrices():
+    for port in ("q", "k", "v", "o"):
+        yield f"self_attn.{port}_proj", (2048, 2048)
+    for port in ("gate", "up"):
+        yield f"mlp.{port}_proj", (8192, 2048)
+    yield "mlp.down_proj", (2048, 8192)

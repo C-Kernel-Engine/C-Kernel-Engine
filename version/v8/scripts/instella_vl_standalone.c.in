@@ -1,0 +1,160 @@
+// Specialized by instella_vl_checked_v8.py for one prepared request.
+// The four checked graph entry points own their arena layouts.
+#include "ckernel_engine.h"
+#include "request.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+
+enum { D = 2048, H = 16, HD = 128, F = 8192, V = 50282, N = 16, P = 576 };
+static float x[CAP][D], n[CAP][D], tmp[CAP][D], qkv[3][CAP * D], y[CAP * D];
+static float gate[CAP * F], up[CAP * F], hidden[CAP * F], logits[V];
+static float cache[N][2][H][CAP][HD];
+static float states[TILES][P + 1][1024], projected[TILES][P][D];
+
+static void heads(float *dst, const float *src, int rows, int to_heads) {
+  for (int t = 0; t < rows; t++)
+    for (int h = 0; h < H; h++) {
+      int a = (t * H + h) * HD, b = (h * rows + t) * HD;
+      memcpy(dst + (to_heads ? b : a), src + (to_heads ? a : b),
+             HD * sizeof(float));
+    }
+}
+
+static int decode(int pos, int rows) {
+  const float *w = DECODER;
+  for (int layer = 0; layer < N; layer++) {
+    layernorm_fp32_exact_parallel_dispatch(*x, NULL, NULL, *n, NULL, NULL, rows,
+                                           D, 1e-5f);
+    for (int j = 0; j < 3; j++) {
+      gemm_blocked_serial(*n, w, NULL, *tmp, rows, D, D);
+      w += D * D;
+      heads(qkv[j], *tmp, rows, 1);
+    }
+    rope_forward_qk_split_direct_f32(qkv[0], qkv[1], NULL, 0, H, H, rows, HD,
+                                     HD, pos, HD, 10000);
+    for (int j = 0; j < 2; j++)
+      for (int h = 0; h < H; h++)
+        memcpy(cache[layer][j][h][pos], qkv[j + 1] + h * rows * HD,
+               rows * HD * sizeof(float));
+    if (pos == 0)
+      attention_forward_causal_head_major_gqa_flash(qkv[0], qkv[1], qkv[2], y,
+                                                    H, H, rows, HD, HD);
+    else
+      attention_forward_decode_head_major_gqa_flash(
+          qkv[0], cache[layer][0][0][0], cache[layer][1][0][0], y, H, H,
+          pos + 1, CAP, HD, HD);
+    heads(*n, y, rows, 0);
+    gemm_blocked_serial(*n, w, NULL, *tmp, rows, D, D);
+    w += D * D;
+    ck_residual_add_token_major(*x, *tmp, *n, rows, D);
+    layernorm_fp32_exact_parallel_dispatch(*n, NULL, NULL, *x, NULL, NULL, rows,
+                                           D, 1e-5f);
+    gemm_blocked_serial(*x, w, NULL, gate, rows, F, D);
+    w += F * D;
+    gemm_blocked_serial(*x, w, NULL, up, rows, F, D);
+    w += F * D;
+    swiglu_forward_ggml_split(gate, up, hidden, rows, F);
+    gemm_blocked_serial(hidden, w, NULL, *tmp, rows, D, F);
+    w += F * D;
+    ck_residual_add_token_major(*n, *tmp, *x, rows, D);
+  }
+  layernorm_fp32_exact_parallel_dispatch(x[rows - 1], NULL, NULL, *n, NULL,
+                                         NULL, 1, D, 1e-5f);
+  gemm_blocked_serial(*n, EMBED, NULL, logits, 1, V, D);
+  int best = 0;
+  for (int i = 0; i < V; i++) {
+    if (!isfinite(logits[i]))
+      return -1;
+    if (logits[i] > logits[best])
+      best = i;
+  }
+  return best;
+}
+
+static int vision(void) {
+  for (int t = 0; t < TILES; t++) {
+    memcpy(PATCH_INPUT, PATCHES + t * P * 588, P * 588 * sizeof(float));
+    if (ck_instella_clip_patch(PATCH_ARENA, PATCH_SIZE))
+      return 1;
+    memcpy(INPUT_NORM_INPUT, CLS, 1024 * sizeof(float));
+    memcpy(INPUT_NORM_INPUT + 1024, PATCH_RESULT, P * 1024 * sizeof(float));
+    if (ck_instella_clip_input_norm(INPUT_NORM_ARENA, INPUT_NORM_SIZE))
+      return 1;
+    memcpy(states[t], INPUT_NORM_RESULT, sizeof states[t]);
+  }
+  for (int l = 0; l < 23; l++) {
+    uint8_t *arena = BLOCK_ARENA + l * BLOCK_SIZE;
+    for (int t = 0; t < TILES; t++) {
+      memcpy(BLOCK_INPUT, states[t], sizeof states[t]);
+      if (ck_instella_clip_block(arena, BLOCK_SIZE))
+        return 1;
+      memcpy(states[t], BLOCK_RESULT, sizeof states[t]);
+    }
+  }
+  for (int t = 0; t < TILES; t++) {
+    memcpy(PROJECTOR_INPUT, states[t][1], P * 1024 * sizeof(float));
+    if (ck_instella_clip_projector(PROJECTOR_ARENA, PROJECTOR_SIZE))
+      return 1;
+    memcpy(projected[t], PROJECTOR_RESULT, sizeof projected[t]);
+  }
+  return 0;
+}
+
+int main(void) {
+  FILE *f = fopen("request.bin", "rb");
+  struct stat st;
+  if (!f || fstat(fileno(f), &st) || st.st_size != REQUEST_SIZE)
+    return 2;
+  data = mmap(NULL, REQUEST_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE,
+              fileno(f), 0);
+  fclose(f);
+  if (data == MAP_FAILED)
+    return 3;
+  ck_set_num_threads(THREADS);
+  ck_set_strict_parity(0);
+  if (vision())
+    return 4;
+  int rows = 0;
+  for (size_t i = 0; i < sizeof before / sizeof *before; i++)
+    memcpy(x[rows++], EMBED + before[i] * D, sizeof x[0]);
+  int start = rows;
+  memcpy(x[rows], projected[0], sizeof projected[0]);
+  rows += P;
+  for (int r = Y0; r < Y1; r++) {
+    for (int c = X0; c < X1; c++)
+      memcpy(x[rows++],
+             projected[1 + r / 24 * GX + c / 24][r % 24 * 24 + c % 24],
+             sizeof x[0]);
+    memcpy(x[rows++], NEWLINE, sizeof x[0]);
+  }
+  for (int i = start; i < rows; i++)
+    for (int j = 0; j < D; j++)
+      if (!isfinite(x[i][j]))
+        return 5;
+  f = fopen("prefix.f32", "wb");
+  if (!f || fwrite(x[start], sizeof x[0], VISUAL, f) != VISUAL || fclose(f))
+    return 6;
+  for (size_t i = 0; i < sizeof after / sizeof *after; i++)
+    memcpy(x[rows++], EMBED + after[i] * D, sizeof x[0]);
+  if (rows != CAP - BUDGET)
+    return 7;
+  f = fopen("tokens.txt", "w");
+  if (!f)
+    return 8;
+  int pos = 0;
+  for (int step = 0; step < BUDGET; step++) {
+    int token = decode(pos, rows);
+    if (token < 0 || fprintf(f, "%d\n", token) < 0)
+      return 9;
+    if (token == EOS || token == STOP)
+      break;
+    pos += rows;
+    rows = 1;
+    memcpy(*x, EMBED + token * D, sizeof x[0]);
+  }
+  return fclose(f) != 0;
+}

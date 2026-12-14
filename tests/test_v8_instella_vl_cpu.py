@@ -1,5 +1,9 @@
 """Geometry and prefix ordering for the bounded Instella CPU host."""
+import json
+import os
 from pathlib import Path
+import subprocess
+import tempfile
 import sys
 import unittest
 
@@ -48,6 +52,63 @@ class InstellaHostTests(unittest.TestCase):
         self.assertEqual(out[-2, 0], 17)
         with self.assertRaisesRegex(ValueError, "tile/newline shape"):
             bridge(projected[:1], newline, (224, 112), (1, 1))
+
+    @unittest.skipUnless(
+        os.getenv("CK_INSTELLA_VL_CHECKPOINT"), "requires Instella-VL-1B weights"
+    )
+    def test_standalone_color_replay(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            image = folder / "red.png"
+            Image.new("RGB", (224, 224), "red").save(image)
+            for name in ("host", "native"):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(root / "version/v8/scripts/run_instella_vl_cpu_v8.py"),
+                        "--checkpoint",
+                        os.environ["CK_INSTELLA_VL_CHECKPOINT"],
+                        "--engine",
+                        str(root / "build/libckernel_engine.so"),
+                        "--image",
+                        str(image),
+                        "--prompt",
+                        "What color is the image? Answer in one word.",
+                        "--threads",
+                        "4",
+                        "--max-tokens",
+                        "5",
+                        "--expect-answer",
+                        "red",
+                        "--report",
+                        str(folder / (name + ".json")),
+                        "--generated-vision-dir",
+                        str(folder / name),
+                        *(
+                            ["--standalone"]
+                            if name == "native"
+                            else ["--prefix-out", str(folder / "prefix.npy")]
+                        ),
+                    ],
+                    check=True,
+                )
+            host, native = [
+                json.loads((folder / (name + ".json")).read_text())
+                for name in ("host", "native")
+            ]
+            self.assertEqual(host["tokens"], [10252, 50279])
+            self.assertEqual(native["tokens"], host["tokens"])
+            self.assertTrue(native["stopped"])
+            prefix = np.load(folder / "prefix.npy")
+            self.assertEqual(prefix.shape, (1176, WIDTH))
+            self.assertEqual(
+                (folder / "native/prefix.f32").read_bytes(), prefix.tobytes()
+            )
+            # Reject a truncated bundle before running the first stage.
+            (folder / "native/request.bin").write_bytes(b"")
+            result = subprocess.run(["./instella"], cwd=folder / "native")
+            self.assertEqual(result.returncode, 2)
 
 
 if __name__ == "__main__":
