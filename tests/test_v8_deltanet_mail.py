@@ -267,3 +267,27 @@ def test_answer_objective_learns_heldout_days(tmp_path, record_property):
     first, last = result["curve"][0], result["curve"][-1]
     assert result["objective"] == "answer" and last[0] == 5000
     assert last[5] >= 0.9 and last[6] < first[6], result
+
+
+def test_adamw_decay_only_replay():
+    """Isolate cumulative FP32 decay drift in vector lanes and a scalar tail."""
+    if not (ROOT / "build/libckernel_engine.so").is_file():
+        pytest.skip("build/libckernel_engine.so is required")
+    torch = pytest.importorskip("torch")
+    from tests.check_optimizer_parity_v8 import _load_lib, _ptr
+
+    lib = _load_lib()
+    # This value distinguishes rounded decay from a combined gradient update.
+    native = np.full(33, 1.0038254, dtype=np.float32)
+    grad, m, v = (np.zeros_like(native) for _ in range(3))
+    reference = torch.tensor(native, requires_grad=True)
+    reference.grad = torch.zeros_like(reference)
+    opt = torch.optim.AdamW([reference], lr=0.003, weight_decay=0.01, foreach=False)
+    for step in range(1, 17):
+        opt.step()
+        lib.adamw_update_f32(
+            _ptr(grad), _ptr(native), _ptr(m), _ptr(v), native.size,
+            0.003, 0.9, 0.999, 1e-8, 0.01, step,
+        )
+    np.testing.assert_array_equal(native, reference.detach().numpy())
+    assert not np.any(m) and not np.any(v)
