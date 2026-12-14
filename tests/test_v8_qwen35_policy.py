@@ -1,8 +1,11 @@
+import hashlib
 import json
+import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
-
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
@@ -10,6 +13,13 @@ sys.path.insert(0, str((REPO_ROOT / "version" / "v8" / "scripts").resolve()))
 
 from convert_gguf_to_bump_v8 import (  # type: ignore
     GGUFError,
+    GGML_TYPE_Q4_K,
+    GGML_TYPE_Q6_K,
+    GGML_TYPE_Q8_0,
+    TensorInfo,
+    ggml_tensor_bytes,
+    main,
+    qwen35_mtp_manifest,
     _resolve_chat_stop_ids,
     build_qwen35_execution_plan,
     qwen35_decoder_layer_count,
@@ -17,6 +27,170 @@ from convert_gguf_to_bump_v8 import (  # type: ignore
     resolve_qwen35_recurrent_qkv_weight_dtype,
 )
 from build_ir_v8 import _hydrate_manifest_template  # type: ignore
+
+
+class Qwen35MtpTests(unittest.TestCase):
+    def setUp(self):
+        self.meta = {
+            "general.architecture": "qwen35",
+            "qwen35.block_count": 3,
+            "qwen35.nextn_predict_layers": 1,
+            "qwen35.embedding_length": 256,
+            "qwen35.feed_forward_length": 512,
+            "qwen35.attention.head_count": 4,
+            "qwen35.attention.head_count_kv": 2,
+            "qwen35.attention.key_length": 64,
+            "qwen35.attention.value_length": 64,
+        }
+        self.tensors = {}
+        self.size = 0
+
+        def add(name, dims, dtype=0):
+            info = TensorInfo(name, dims, dtype, self.size)
+            self.tensors[name] = info
+            self.size += (ggml_tensor_bytes(info) + 31) // 32 * 32
+
+        add("token_embd.weight", (256, 32))
+        for role in (
+            "attn_norm",
+            "post_attention_norm",
+            "nextn.enorm",
+            "nextn.hnorm",
+            "nextn.shared_head_norm",
+        ):
+            add(f"blk.2.{role}.weight", (256,))
+        for role in ("attn_q_norm", "attn_k_norm"):
+            add(f"blk.2.{role}.weight", (64,))
+        for role in ("attn_q", "ffn_up", "ffn_gate"):
+            add(f"blk.2.{role}.weight", (256, 512), GGML_TYPE_Q4_K)
+        for role in ("attn_k", "attn_v"):
+            add(f"blk.2.{role}.weight", (256, 128), GGML_TYPE_Q6_K)
+        add("blk.2.attn_output.weight", (256, 256), GGML_TYPE_Q4_K)
+        add("blk.2.ffn_down.weight", (512, 256), GGML_TYPE_Q6_K)
+        add("blk.2.nextn.eh_proj.weight", (512, 256), GGML_TYPE_Q8_0)
+
+    def gguf_fixture(self):
+        def string(value):
+            return struct.pack("<Q", len(value)) + value.encode()
+
+        header = struct.pack("<4sIQQ", b"GGUF", 3, len(self.tensors), len(self.meta))
+        for key, value in self.meta.items():
+            header += string(key)
+            header += (
+                struct.pack("<II", 4, value) if isinstance(value, int) else struct.pack("<I", 8) + string(value)
+            )
+        for info in self.tensors.values():
+            header += string(info.name) + struct.pack("<I", len(info.dims))
+            header += b"".join(struct.pack("<Q", d) for d in info.dims)
+            header += struct.pack("<IQ", info.ggml_type, info.offset)
+        start = (len(header) + 31) // 32 * 32
+        return header.ljust(start + self.size, b"\0")
+
+    def test_plan_only_skips_auxiliary_weights_and_writes_nothing(self):
+        self.meta["qwen35.context_length"] = 128
+        for layer in range(2):
+            for key, info in list(self.tensors.items()):
+                if key.startswith("blk.2.") and "nextn" not in key:
+                    name = key.replace("blk.2.", f"blk.{layer}.")
+                    self.tensors[name] = TensorInfo(name, info.dims, info.ggml_type, self.size)
+                    self.size += (ggml_tensor_bytes(info) + 31) // 32 * 32
+        self.tensors["output_norm.weight"] = TensorInfo("output_norm.weight", (256,), 0, self.size)
+        self.size += 1024
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.gguf"
+            source.write_bytes(self.gguf_fixture())
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "convert",
+                    "--gguf",
+                    str(source),
+                    "--plan-only",
+                    "--config-out",
+                    str(Path(directory) / "config.json"),
+                ],
+            ):
+                main()
+            self.assertEqual(list(Path(directory).iterdir()), [source])
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "convert",
+                    "--gguf",
+                    str(source),
+                    "--plan-only",
+                    "--output",
+                    str(Path(directory) / "target.bump"),
+                ],
+            ):
+                main()
+            self.assertEqual(list(Path(directory).iterdir()), [source])
+
+    def test_manifest_cli_binds_payload_and_rejects_truncation(self):
+        payload = self.gguf_fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = Path(directory) / "source.gguf", Path(directory) / "mtp.json"
+            with patch.object(
+                sys, "argv", ["convert", "--gguf", str(source), "--mtp-manifest-out", str(output)]
+            ):
+                source.write_bytes(payload[:-32])
+                with self.assertRaisesRegex(GGUFError, "truncated"):
+                    main()
+                self.assertFalse(output.exists())
+                source.write_bytes(payload)
+                main()
+                result = json.loads(output.read_text())
+                self.assertEqual(result["source"]["sha256"], hashlib.sha256(payload).hexdigest())
+                self.assertEqual(result["decoder_layers"], 2)
+                self.assertFalse(result["executable"])
+                self.assertEqual(result["shared"]["output"], "token_embd.weight")
+                self.assertEqual(len(result["tensors"]), 15)
+                row = result["tensors"]["nextn.eh_proj"]
+                self.assertEqual(row["dtype"], "Q8_0")
+                self.assertEqual(row["offset"] + row["bytes"], len(payload))
+                with self.assertRaises(FileExistsError):
+                    main()
+
+    def test_mixed_target_precision_is_independent_of_nextn_mapping(self):
+        for layer, dtype in enumerate((GGML_TYPE_Q4_K, GGML_TYPE_Q6_K)):
+            name = f"blk.{layer}.attn_qkv.weight"
+            self.tensors[name] = TensorInfo(name, (256, 512), dtype, 0)
+        report = qwen35_mtp_manifest(self.meta, self.tensors, 0)
+        self.assertEqual(report["status"], "mapped")
+        self.assertEqual(report["target_recurrent_qkv_layers"], {"Q4_K": [0], "Q6_K": [1]})
+        self.assertEqual(report["target_conversion_blockers"], ["mixed_recurrent_qkv_dtypes"])
+
+    def test_ordinary_gguf_and_conflicting_declaration(self):
+        del self.meta["qwen35.nextn_predict_layers"]
+        self.meta["qwen35.block_count"] = 2
+        base = {"token_embd.weight": self.tensors["token_embd.weight"]}
+        self.assertEqual(qwen35_mtp_manifest(self.meta, base, 0)["status"], "absent")
+        with self.assertRaises(GGUFError):
+            qwen35_mtp_manifest(self.meta, self.tensors, 0)
+
+    def test_reject_incomplete_or_incompatible_auxiliary_block(self):
+        name = "blk.2.nextn.eh_proj.weight"
+        rest = self.tensors.copy()
+        original = rest.pop(name)
+        for tensors in (
+            rest,
+            {**rest, name: TensorInfo(name, (256, 512), GGML_TYPE_Q8_0, 0)},
+            {**rest, name: TensorInfo(name, original.dims, 999, 0)},
+            {**self.tensors, "blk.1.nextn.eh_proj.weight": original},
+            {**self.tensors, "blk.2.extra.weight": original},
+        ):
+            with self.assertRaises(GGUFError):
+                qwen35_mtp_manifest(self.meta, tensors, 0)
+        for overrides in (
+            {"general.architecture": "gemma4-assistant"},
+            {"split.count": 2},
+            {"qwen35.nextn_predict_layers": 2},
+            {"qwen35.attention.head_count": True},
+        ):
+            with self.assertRaises(GGUFError):
+                qwen35_mtp_manifest({**self.meta, **overrides}, self.tensors, 0)
 
 
 class V8Qwen35PolicyTests(unittest.TestCase):
