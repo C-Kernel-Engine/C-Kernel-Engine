@@ -194,7 +194,8 @@ class Reference:
 
 def verify(model, ids, labels, output):
     ref = Reference(model, ids, labels)
-    logits, loss = run(model, ids, output, labels, ref.event)
+    memory = {}
+    logits, loss = run(model, ids, output, labels, ref.event, memory=memory)
     if ref.expected or ref.live or ref.pending:
         raise ValueError("incomplete forward or reverse schedule")
     ref.compare("logits", "all vocabulary rows", logits, ref.logits)
@@ -214,6 +215,7 @@ def verify(model, ids, labels, output):
         layers=len(model.config.layers),
         routes=sum(v.numel() for v in ref.routes.values()),
         checks=ref.report,
+        memory=memory,
     )
 
 

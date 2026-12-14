@@ -12,6 +12,8 @@ import sys
 import tempfile
 import traceback
 
+from .memory import audit_regions
+
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = {
     "bienenelfe-mini": ("bienenelfe1", 50, 1024, 128000),
@@ -174,6 +176,25 @@ def reference(probe, key, path, work):
             report = verify(model, tokens, ids[1:], work)
             write(probe.folder / "parity.json", report)
             g.update(report["checks"]["parameters"], routes=report["routes"])
+    if probe.passed("generated_c"):
+        with probe.gate(
+            "memory_layout", "static C cache and output guards, capacity rejection"
+        ) as g:
+            check(probe.passed("cache_bounds"), "cache overflow accepted")
+            g.update(
+                cache_bytes=decoder.cache.size,
+                short_cache_rejected=True,
+                guards_intact=True,
+            )
+    if not model.granite and probe.passed("backward_parity"):
+        with probe.gate(
+            "activation_retention",
+            "SHA-256 of each saved layer at forward exit and reverse entry",
+        ) as g:
+            g.update(report["memory"])
+            check(
+                g["verified_layers"] == len(model.config.layers), "missing saved layers"
+            )
     if key == "bienenelfe-mini":
         with probe.gate(
             "tool_calling",
@@ -212,6 +233,9 @@ def native(probe, key, path, work):
         g["config_sha256"] = identity(work / "config.json", NATIVE[key])
     if not probe.passed("ingestion"):
         return
+    with probe.gate("memory_layout", "disjoint weight and activation regions") as g:
+        for phase in ("prefill", "decode"):
+            g[phase] = audit_regions(read(work / f"layout_{phase}.json"))
     with probe.gate(
         "memory_planning", "v8 prefill and decode activation write extents"
     ) as g:
@@ -343,6 +367,11 @@ def inkling(probe, path, work):
                 "invalid weights",
             )
             g["weights"] = v["used_weights"]
+        if probe.passed("generated_c"):
+            with probe.gate("memory_layout", "resident arena and disjoint ranges") as g:
+                g.update(
+                    audit_regions(read(out / "layout.json"), report["arena_bytes"])
+                )
 
 
 def worker(key, path, folder):
@@ -395,7 +424,7 @@ def coverage(history, today):
 
 
 def required(key):
-    gates = {"ingestion", "generated_c"}
+    gates = {"ingestion", "generated_c", "memory_layout"}
     if key != INK:
         gates.add("inference_parity")
     if key in NATIVE:
@@ -403,7 +432,7 @@ def required(key):
     if key in REFERENCE:
         gates.add("cache_bounds")
         if key != "granite-4.0-h-tiny":
-            gates.add("backward_parity")
+            gates.update(("backward_parity", "activation_retention"))
         if key == "bienenelfe-mini":
             gates.add("tool_calling")
     return gates

@@ -81,6 +81,10 @@ def test_reverse_and_cached_decode(tmp_path, dense):
     model = tiny(tmp_path, dense)
     result = verify(model, [3, 7, 7, 5], [7, 7, 5, 4], tmp_path)
     assert result["routes"] == (0 if dense else 16)
+    memory = result["memory"]
+    assert memory["verified_layers"] == 2
+    assert memory["saved_bytes"] == 2 * memory["bytes_per_layer"] < memory["tape_bytes"]
+    assert memory["guards_intact"] and memory["short_tape_rejected"]
     assert result["checks"]["cached_logits"]["elements"] == 400
     assert result["checks"]["hidden_gradients"]["tensors"] == 2
     assert result["checks"]["parameters"]["tensors"] > 10

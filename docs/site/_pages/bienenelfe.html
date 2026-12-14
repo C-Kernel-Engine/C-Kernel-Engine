@@ -73,6 +73,37 @@ per-model logs and oracle reports. The 14-day count uses distinct run dates
 on persistent hosts and retains failed days even after a successful retry.
 On hosted runners set the CK_MODEL_INVENTORY repository variable to a file
 available on the runner. Workflow artifacts retain each summary for 30 days.</p>
+<h2>What successful execution tells us about memory</h2>
+<p>Correct output gives indirect evidence that the tested path could use its buffers.
+A bad offset may still land inside padding or overwrite a value that this prompt never reads.
+The report distinguishes a failed check from an unverified capability. Only the native
+v8 prefill and decode paths here run the planner write checks.</p>
+<table>
+<thead><tr><th>Checkpoint</th><th>Allocation and checks</th><th>Saved layers verified</th><th>Saved layer bytes</th><th>Training tape bytes</th></tr></thead>
+<tbody>
+<tr><td>Bienenelfe-Mini</td><td>Fixed C structures and cache guards</td><td>50 / 50</td><td>41,752,000</td><td>1,096,364,960</td></tr>
+<tr><td>MiniCPM5-2B</td><td>Fixed C structures and cache guards</td><td>42 / 42</td><td>42,842,016</td><td>2,189,420,592</td></tr>
+<tr><td>Marco-Mini-Base</td><td>Fixed C structures and cache guards</td><td>28 / 28</td><td>22,095,360</td><td>1,273,703,552</td></tr>
+<tr><td>Granite 4.0-H-Tiny</td><td>Fixed C structures and cache guards</td><td colspan="3">Forward replay only</td></tr>
+<tr><td>Qwen3.5 4B</td><td>v8 arena ranges and write extents</td><td colspan="3">Prefill and decode only</td></tr>
+<tr><td>Gemma 4 E2B</td><td>v8 arena ranges and write extents</td><td colspan="3">Prefill and decode only</td></tr>
+<tr><td>Inkling 2 Mini</td><td>Resident arena size and ranges</td><td colspan="3">No reverse replay</td></tr>
+</tbody></table>
+<p>For fixed C decoders, the harness guards both ends of caller buffers, removes one
+byte of advertised capacity and tries to decode past the context limit. In reverse
+replays, it hashes the complete zero-initialized layer record after the forward block
+and again immediately before the matching reverse block. Each digest must match in
+reverse order. The tape includes scratch and gradients. Its size excludes the separate
+logits, weights and host allocations. These measurements apply to the recorded shapes.</p>
+<p>For regional arenas, the harness checks disjoint ranges, absolute offsets and
+region sizes. For v8, it recomputes the capacity of each recorded write from
+the named allocation and relative offset. Qwen recorded 169 writes against
+844 operations with outputs during prefill and 812 during decode. Gemma
+recorded 211 against 901 and 801 respectively. Write records and operations
+may differ in granularity. These counts cannot establish complete coverage.
+Inkling also compares the reported allocation size with the plan.
+The checkpoint report records these checks under <code>memory_layout</code> and
+<code>activation_retention</code>. Neither qualifies a model for training by itself.</p>
 <h2>Numerical boundary</h2>
 <ul>
 <li>Bienenelfe uses rotary embeddings only on local layers, split-half rotation,
