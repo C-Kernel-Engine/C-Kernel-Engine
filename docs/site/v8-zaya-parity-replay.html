@@ -1068,6 +1068,28 @@ CK_NUM_THREADS=8 taskset -c 0-7 python -m tests.replay_zaya_single_forward \
   --output "$run" --packed --passes 2
 python scripts/nightly_runner.py --tests zaya_single_forward --require-executed
 </code></pre>
+<p>For a local copy, pass <code>--checkpoint-revision</code> with the
+source commit. An unlabelled copy outside a snapshot directory reports
+an unknown revision. The default four-row capture can run out before
+two passes finish on a different prompt. A missing target row fails
+the replay even when all available rows agree. Unused reference rows
+are allowed. The first EOS ends the consumed prefix.</p>
+<p>Check <code>summary.json</code> for the stop reason, profile, revision,
+coverage and timing, and each numbered directory's <code>result.json</code>
+for proposals and errors. Require a passing exit code and parity status,
+zero unchecked tokens and matching generated and compared counts.
+Bootstrap contributes one target token and no draft attempts.
+Each later block attempts seven drafts. Accepted counts include only
+consumed candidates. The first mismatch contributes a correction and a
+fully accepted block can emit a bonus. Neither is counted as an accepted
+draft.</p>
+<p>Build time includes initial setup and per-pass compilation and weight
+loading. Forward, proposal and verification, retention and oracle times
+are separate. The original per-pass <code>seconds</code> covers execution
+through retention. Total wall time includes setup, execution, reference
+checks and orchestration. See the
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/1606">portable AVX2 arithmetic investigation</a>
+for layer-zero evidence and the layer-nine expert switch.</p>
 <p>Use fresh output directories and an AVX512-BF16 CPU for the packed
 profile. On Ryzen the two passes committed <code>[107]</code> and
 <code>[818, 2430, 19565]</code>. The second pass accepted two drafts.
