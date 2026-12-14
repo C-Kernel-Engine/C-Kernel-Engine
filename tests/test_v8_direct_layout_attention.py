@@ -23,7 +23,10 @@ class DirectLayoutAttentionTests(unittest.TestCase):
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory(prefix="cke-direct-attention-")
         cls._lib_path = Path(cls._tmp.name) / "libattention.so"
-        subprocess.run([
+        # Drop unrelated BF16 composites from the isolated attention fixture.
+        exports = Path(cls._tmp.name) / "attention.map"
+        exports.write_text("{ global: attention_forward_*; ck_set_*; ck_threadpool_*; local: *; };")
+        cmd = [
             "gcc", "-std=gnu11", "-O2", "-shared", "-fPIC", "-mavx2", "-mfma", "-mf16c",
             "-I", str(ROOT / "include"),
             str(ROOT / "src" / "kernels" / "attention_kernels.c"),
@@ -31,10 +34,18 @@ class DirectLayoutAttentionTests(unittest.TestCase):
             str(ROOT / "src" / "kernels" / "attention_flash_true.c"),
             str(ROOT / "src" / "kernels" / "softmax_kernels.c"),
             str(ROOT / "src" / "kernels" / "gemm_kernels_bf16.c"),
+            # Do not let an engine loaded RTLD_GLOBAL by another test intercept
+            # the wide fixture's internal calls to the regular attention provider.
+            "-Wl,-Bsymbolic-functions",
+            "-ffunction-sections", "-Wl,-z,defs,--gc-sections", f"-Wl,--version-script={exports}",
             str(ROOT / "src" / "ckernel_strict.c"),
             str(ROOT / "src" / "ck_threadpool.c"),
             "-lm", "-lpthread", "-o", str(cls._lib_path),
-        ], check=True)
+        ]
+        subprocess.run(cmd, check=True)
+        wide_path = Path(cls._tmp.name) / "wide.so"
+        subprocess.run([*cmd[:-2], "-DCK_F16_FP32_INPUT", "-o", str(wide_path)], check=True)
+        cls._wide = ctypes.CDLL(str(wide_path))
         cls._lib = ctypes.CDLL(str(cls._lib_path))
         signature = [
             ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float),
@@ -703,6 +714,35 @@ class DirectLayoutAttentionTests(unittest.TestCase):
                 expected_final.extend(actual[src:src + aligned_dim])
             self.assertEqual(decode.tobytes(), expected_final.tobytes())
 
+    def test_gemma4_fp32_queries_preserve_sub_half_ulp_and_reject_wrong_engine(self):
+        # The distinguishing bits disappear if Q is rounded before QK.
+        rng = np.random.default_rng(31)
+        q = rng.uniform(-0.3, 0.3, (4, 128)).astype("f")
+        k, v = rng.normal(size=(2, 2, 67, 128)).astype("e")
+        out = np.empty_like(q)
+        for window in (0, 13):
+            name = "attention_forward_decode_head_major_gqa_f16cache_"
+            name += "sliding_gemma4_contract" if window else "gemma4_contract"
+            legacy, wide = getattr(self._lib, name), getattr(self._wide, name)
+            wide.argtypes, wide.restype = legacy.argtypes, ctypes.c_int
+            args = [a.ctypes.data_as(t) for a, t in zip((q, k, v, out), wide.argtypes)]
+            args.extend([4, 2, 65, 67, 128, 128])
+            if window:
+                args.append(window)
+            first = 65 - window if window else 0
+            keys, values = [a[:, first:65].astype("d").repeat(2, axis=0) for a in (k, v)]
+            scores = np.einsum("hd,htd->ht", q, keys)
+            probs = np.exp(scores - scores.max(1, keepdims=True))
+            probs /= probs.sum(1, keepdims=True)
+            ref = np.einsum("ht,htd->hd", probs, values)
+            for selector in (9, 10):
+                out.fill(np.nan)
+                self.assertNotEqual(legacy(*args, selector), 0)
+                self.assertTrue(np.isnan(out).all())
+                self.assertEqual(wide(*args, selector), 0)
+                np.testing.assert_allclose(out, ref, atol=2e-6, rtol=2e-6)
+            self.assertNotEqual(wide(*args, 5), 0)
+
     def test_gemma4_prefill_rejects_overflowing_extent_before_workspace_use(self):
         q = array("f", [1.0])
         cache = array("H", [0])
@@ -1281,3 +1321,50 @@ class DirectLayoutAttentionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_generated_gemma4_fp32_decode_providers(tmp_path):
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    rng = np.random.default_rng(31)
+    heads, kv_heads, tokens, capacity, width = 4, 2, 65, 67, 128
+    q = rng.uniform(-0.3, 0.3, (heads, width)).astype("f4")
+    k, v = rng.normal(size=(2, kv_heads, capacity, width)).astype("f2")
+    out = np.empty_like(q)
+    for window in (0, 13):
+        first = tokens - window if window else 0
+        keys, values = [x[:, first:tokens].astype("f8").repeat(2, axis=0) for x in (k, v)]
+        scores = np.einsum("hd,htd->ht", q, keys)
+        probs = np.exp(scores - scores.max(axis=1, keepdims=True))
+        probs /= probs.sum(axis=1, keepdims=True)
+        expected = np.einsum("ht,htd->hd", probs, values)
+        for reduction in ("regular", "online"):
+            variant = "sliding_" if window else ""
+            kernel = ("attention_forward_decode_head_major_gqa_f16cache_"
+                      f"{variant}gemma4_contract_{reduction}_fp32_input")
+            params = []
+            inputs = dict(
+                q_token=("const float *", q), k_cache=("const uint16_t *", k),
+                v_cache=("const uint16_t *", v), out_token=("float *", out),
+                num_heads=("int", heads), num_kv_heads=("int", kv_heads),
+                kv_tokens=("int", tokens), cache_capacity=("int", capacity),
+                head_dim=("int", width), aligned_head_dim=("int", width),
+                sliding_window=("int", window),
+                reduction=("int", f"CK_ATTN_REDUCTION_F16_{reduction.upper()}_FP32_INPUT_NOSCALE"),
+            )
+            call, args = _provider_call("decode", kernel, inputs, params)
+            call["returns_status"] = True
+            folder = tmp_path / f"{window}-{reduction}"
+            folder.mkdir()
+            _, _, _, _, run = compile_checked_provider_replay(
+                folder, {"function": "ck_replay_gemma4_decode", "params": params}, [call],
+                mode="decode", provider_warnings="report",
+            )
+            out.fill(np.nan)
+            assert run(*args) == 0
+            np.testing.assert_allclose(out, expected, atol=2e-6, rtol=2e-6)
+            out.fill(np.nan)
+            args[next(i for i, param in enumerate(params) if param["name"] == "decode_kv_tokens")] = capacity + 1
+            assert run(*args) != 0
+            assert np.isnan(out).all()

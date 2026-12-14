@@ -225,6 +225,42 @@
         "reference": "independent materialized-softmax calculation and pinned llama.cpp non-flash exact-input captures"
       }
     },
+    "f16_online_fp32_input_noscale": {
+      "status": "validated",
+      "q_compute": "fp32",
+      "k_compute": "fp16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "fp16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {"kind": "single_range"},
+      "description": "Unit-scale FP32 queries and accumulation with FP16 keys and values in the fp32-input engine. Single online range.",
+      "validation": {
+        "test": "tests/bienenelfe_replay/gguf_parity.py",
+        "cases": ["Gemma4 E2B Q4_K_M six-token decode"],
+        "reference": "llama.cpp c0c90515 CPU"
+      }
+    },
+    "f16_regular_fp32_input_noscale": {
+      "status": "validated",
+      "q_compute": "fp32",
+      "k_compute": "fp16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "fp16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {"kind": "single_range"},
+      "description": "Unit-scale FP32 queries and accumulation with FP16 keys and values in the fp32-input engine. Padded vector softmax and transposed value reduction up to 16384 visible tokens.",
+      "validation": {
+        "test": "tests/bienenelfe_replay/gguf_parity.py",
+        "cases": ["Gemma4 E2B Q4_K_M six-token decode"],
+        "reference": "llama.cpp c0c90515 CPU"
+      }
+    },
     "f16_flash_auto_qtile64_regular_tail_noscale": {
       "status": "validated",
       "q_compute": "shape_dependent_fp16_or_fp32",

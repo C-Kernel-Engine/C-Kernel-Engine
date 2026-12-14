@@ -7157,12 +7157,19 @@ static ck_attention_status_t ck_attention_forward_decode_f16cache_gemma4(
         head_dim <= 0 || aligned_head_dim < head_dim || sliding_window < 0) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
-    if (reduction == CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE) {
+#ifdef CK_F16_FP32_INPUT
+    const ck_attention_reduction_t regular = CK_ATTN_REDUCTION_F16_REGULAR_FP32_INPUT_NOSCALE;
+    const ck_attention_reduction_t online = CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE;
+#else
+    const ck_attention_reduction_t regular = CK_ATTN_REDUCTION_F16_REGULAR_NOSCALE;
+    const ck_attention_reduction_t online = CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE;
+#endif
+    if (reduction == regular) {
         return attention_forward_decode_head_major_gqa_f16cache_regular_noscale(
             q_token, k_cache, v_cache, out_token, num_heads, num_kv_heads,
             kv_tokens, cache_capacity, head_dim, aligned_head_dim, sliding_window);
     }
-    if (reduction != CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE) {
+    if (reduction != online) {
         return CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT;
     }
     const int kv_start = sliding_window > 0 && kv_tokens > sliding_window
@@ -7209,6 +7216,35 @@ static ck_attention_status_t ck_attention_regular_decode_head(
     const float *q_head = args->q + (size_t)head * args->q_head_stride;
     const uint16_t *k_head = args->k + kv_offset;
     const uint16_t *v_head = args->v + kv_offset;
+#ifdef CK_F16_FP32_INPUT
+    // Pinned GGML materializes masked scores and multiplies the transposed
+    // FP16 values by FP32 probabilities with the same SIMD tree as QK.
+    const int visible = kv_tokens - first_token;
+    if (visible > CK_REGULAR_DECODE_MAX_CACHED_SCORES)
+        return CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT;
+    const int padded = (visible + 63) & ~63;
+    float *scores = (float *)alloca((size_t)padded * sizeof(float));
+    uint16_t *values = (uint16_t *)alloca((size_t)padded * sizeof(uint16_t));
+    memset(values + visible, 0, (size_t)(padded - visible) * sizeof(uint16_t));
+    float maximum = -INFINITY;
+    for (int i = 0; i < visible; ++i) {
+        scores[i] = ck_attention_dot_f16_f32(
+            k_head + (size_t)(first_token + i) * aligned_head_dim, q_head, head_dim);
+        if (scores[i] > maximum) maximum = scores[i];
+    }
+    for (int i = visible; i < padded; ++i) scores[i] = -INFINITY;
+    double total = ck_ggml_vec_soft_max_row(padded, scores, scores, maximum);
+    if (!(total > 0.0) || !isfinite(total) || !isfinite(maximum)) {
+        return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
+    }
+    const float scale = (float)(1.0 / total);
+    for (int i = 0; i < visible; ++i) scores[i] *= scale;
+    for (int d = 0; d < head_dim; ++d) {
+        for (int i = 0; i < visible; ++i)
+            values[i] = v_head[(size_t)(first_token + i) * aligned_head_dim + d];
+        out_head[d] = ck_attention_dot_f16_f32(values, scores, padded);
+    }
+#else
     uint16_t *q_half = (uint16_t *)alloca((size_t)head_dim * sizeof(uint16_t));
     for (int d = 0; d < head_dim; ++d) q_half[d] = CK_FP32_TO_FP16(q_head[d]);
 
@@ -7261,6 +7297,7 @@ static ck_attention_status_t ck_attention_regular_decode_head(
             out_head[d] = fmaf(rounded_probability, CK_FP16_TO_FP32(v_row[d]), out_head[d]);
         }
     }
+#endif
     for (int d = head_dim; d < aligned_head_dim; ++d) out_head[d] = 0.0f;
     return CK_ATTENTION_STATUS_OK;
 }

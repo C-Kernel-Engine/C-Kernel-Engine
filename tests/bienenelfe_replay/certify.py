@@ -213,8 +213,8 @@ def reference(probe, key, path, work):
             g.update(result)
 
 
-def command(*args):
-    subprocess.run([sys.executable, *args], cwd=ROOT, check=True)
+def command(*args, env=None):
+    subprocess.run([sys.executable, *args], cwd=ROOT, check=True, env=env)
 
 
 def native(probe, key, path, work):
@@ -268,18 +268,34 @@ def native(probe, key, path, work):
     with probe.gate(
         "inference_parity", "GGUF top-1 and cosine >= 0.999 in both llama.cpp modes"
     ) as g:
+        from .gemma4_decode import PIN, compile_mode, uses_fp32_input
+
+        llama = Path(os.getenv("CK_LLAMA_CPP", str(ROOT / "llama.cpp"))).resolve()
+        paired = key == "gemma4-e2b" and uses_fp32_input(llama)
+        if paired:
+            g["oracle_revision"] = PIN
+            g["decode_profiles"] = {"auto": "online_fp32_input", "disabled": "regular_fp32_input"}
         for mode in ("auto", "disabled"):
+            replay = compile_mode(work, mode) if paired else work
+            # Keep a shell's default engine or stale GGML from shadowing the
+            # two libraries whose numerical contracts we are comparing.
+            env = os.environ.copy()
+            paths = [str(replay.resolve()), str(llama / "build/bin")]
+            if env.get("LD_LIBRARY_PATH"):
+                paths.append(env["LD_LIBRARY_PATH"])
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(paths)
             report = probe.folder / f"{mode}.json"
             try:
                 command(
                     "-m",
                     "tests.bienenelfe_replay.gguf_parity",
-                    os.getenv("CK_LLAMA_CPP", str(ROOT / "llama.cpp")),
+                    llama,
                     path,
-                    work,
+                    replay,
                     report,
                     "--flash",
                     mode,
+                    env=env,
                 )
             except subprocess.CalledProcessError as exc:
                 if (
