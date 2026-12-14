@@ -1900,6 +1900,27 @@ alone do not establish QLoRA. Keep model topology/trainability in graph declarat
 arithmetic in the existing generated native workflow.</p>
 </section>
 <section id="backward-audit">
+<h2>Can a single decision train an entire transformer?</h2>
+<p>In two tiny FP32 tests, one three-option decision sent a gradient through
+all ten decoder layers. Each test used six synthetic tokens, width eight, a
+synthetic Clef head and a single native update at learning rate 0.001. To
+separate the effects, we restored one part of the original weight snapshot
+at a time and evaluated the same decision again. Lower loss is better.</p>
+<table>
+<thead><tr><th>Template</th><th>Initial loss</th><th>Keep head update</th><th>Keep decoder update</th><th>Keep both</th></tr></thead>
+<tbody>
+<tr><td>Qwen3</td><td>1.58272</td><td>1.57472</td><td>1.50674</td><td>1.49926</td></tr>
+<tr><td>Gemma3</td><td>1.58091</td><td>1.57316</td><td>1.50618</td><td>1.49951</td></tr>
+</tbody></table>
+<p>All 162 decoder tensors changed in each run. A directional finite difference
+checked each tensor and the final scoring matrix. The lexical output embedding
+stayed frozen. Both generated programs used 483,328 bytes of planned FP32
+storage across 2,765 slots, including 326 activation slots. The test checks
+slot bounds and overlap and enables 1,553 canary ranges to detect overwrites.</p>
+<p>Run <code>make v8-training-gradient-gate</code> and inspect
+<code>test_ten_layer_decision</code> in the gradient JUnit report for the loss,
+memory plan and per-tensor probes. This experiment measures fitting one example.
+Generalization requires held-out decisions and real data.</p>
 <h2>Backward audit and next training gate</h2>
 <p>Shared-consumer check on 2026-11-07: <code>run_training_composition_v8.py</code> completed both <code>2l_dense</code> and <code>2l_gqa_tail</code> with PASS. These existing generated decoder training certifications do not certify Clef backward execution.</p>
 <p><strong>Forward passes; head training remains NOT_TESTED.</strong> The full forward head is not yet linked to automatic backward execution. Extend <code>cke.v8.compile</code> and the existing generated-C optimizer,
