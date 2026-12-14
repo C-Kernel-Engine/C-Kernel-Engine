@@ -1,5 +1,13 @@
 var NAVTREEINDEX22 =
 {
+"rmsnorm__kernels__bf16_8c.html":[2,0,1,1,190],
+"rmsnorm__kernels__bf16_8c.html#a14d80153de303766038a231e4932e357":[2,0,1,1,190,0],
+"rmsnorm__kernels__bf16_8c.html#a4f024774420774821f805d0742694d02":[2,0,1,1,190,1],
+"rmsnorm__kernels__bf16_8c_source.html":[2,0,1,1,190],
+"rmsnorm__kernels__int4_8c.html":[2,0,1,1,191],
+"rmsnorm__kernels__int4_8c.html#a59a34ee64765705aafa4472344e32e5e":[2,0,1,1,191,1],
+"rmsnorm__kernels__int4_8c.html#a6a38fc674c4b95afb267cc4d4b5cde57":[2,0,1,1,191,4],
+"rmsnorm__kernels__int4_8c.html#a8636e5ec5a86b1093378e6b9e47232f6":[2,0,1,1,191,2],
 "rmsnorm__kernels__int4_8c.html#a9c0e4a1798e2ff7fd3450cdb541783ea":[2,0,1,1,191,0],
 "rmsnorm__kernels__int4_8c.html#abd6eee8fe2cdb4c9b9934e93474f4f22":[2,0,1,1,191,3],
 "rmsnorm__kernels__int4_8c.html#ac4e3dd8120af16f51a0fc7178ba4d8cd":[2,0,1,1,191,5],
@@ -241,13 +249,5 @@ var NAVTREEINDEX22 =
 "routed__softcapped__experts__checked_8c.html#ae1a7d0d117cbd3eda082c349d54ed8c7":[2,0,1,1,198,62],
 "routed__softcapped__experts__checked_8c.html#ae439f018f46bc46b84923a0ab4b5fd9a":[2,0,1,1,198,46],
 "routed__softcapped__experts__checked_8c.html#aebd45de7bc5d639ce6524c56aa71b1e3":[2,0,1,1,198,11],
-"routed__softcapped__experts__checked_8c.html#aecd4919cf46b001ab8fba79e3c4fbbe5":[2,0,1,1,198,10],
-"routed__softcapped__experts__checked_8c.html#aee86c5e4886e1d6445d92a1398909930":[2,0,1,1,198,0],
-"routed__softcapped__experts__checked_8c.html#aefac42ce46b600f8ef2c21f1e5059b16":[2,0,1,1,198,34],
-"routed__softcapped__experts__checked_8c.html#af118c3bf8cb0c4d3d54d1cc608bb152d":[2,0,1,1,198,55],
-"routed__softcapped__experts__checked_8c.html#af32781abf5ea4f39b8cb403a9e4f1c03":[2,0,1,1,198,4],
-"routed__softcapped__experts__checked_8c.html#afd7f2a2a53f9f485a1c4d64d0ae26be1":[2,0,1,1,198,67],
-"routed__softcapped__experts__checked_8c_source.html":[2,0,1,1,198],
-"row__prefix__f32__checked_8c.html":[2,0,1,1,199],
-"row__prefix__f32__checked_8c.html#a1359316fbde5a3edb84120ab56c54099":[2,0,1,1,199,0]
+"routed__softcapped__experts__checked_8c.html#aecd4919cf46b001ab8fba79e3c4fbbe5":[2,0,1,1,198,10]
 };

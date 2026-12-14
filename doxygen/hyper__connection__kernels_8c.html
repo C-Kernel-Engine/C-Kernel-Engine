@@ -147,13 +147,17 @@ Functions</h2></td></tr>
 <tr class="memitem:afac10cd3b8fd76b0abe4d3dc71fe7982" id="r_afac10cd3b8fd76b0abe4d3dc71fe7982"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afac10cd3b8fd76b0abe4d3dc71fe7982">gemm_nt_q5_0_q8_0_parallel_dispatch</a> (const void *A, const void *B, const float *bias, float *<a class="el" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, int M, int N, int K)</td></tr>
 <tr class="memitem:a6972ea09e82d3da8da8f45154a790ceb" id="r_a6972ea09e82d3da8da8f45154a790ceb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6972ea09e82d3da8da8f45154a790ceb">gemm_nt_q6_k_q8_k_parallel_dispatch</a> (const void *A, const void *B, const float *bias, float *<a class="el" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, int M, int N, int K)</td></tr>
 <tr class="memitem:a030c98b26ad610ccea6dabf993b60cdf" id="r_a030c98b26ad610ccea6dabf993b60cdf"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a030c98b26ad610ccea6dabf993b60cdf">gemv_q4_k_q8_k_avx2</a> (float *y, const void *W, const void *x_q8, int M, int K)</td></tr>
+<tr class="memitem:a5336687b7dd583a616184b6219bb0b68" id="r_a5336687b7dd583a616184b6219bb0b68"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5336687b7dd583a616184b6219bb0b68">hyper_connection_mix_backward_f32</a> (const float *d_mixed, const float *d_routing, const float *x, const float *gamma, const float *down, const float *up, const float *inject, const float *normalized, const float *pre, const float *gates, const float *routing, float *d_x, float *d_gamma, float *d_down, float *d_up, float *d_inject, float *d_pre, int rows, int streams, int hidden_dim, int rank, float eps)</td></tr>
 <tr class="memitem:a03ebf0213367790001c5592f91e0b7ec" id="r_a03ebf0213367790001c5592f91e0b7ec"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03ebf0213367790001c5592f91e0b7ec">hyper_connection_mix_bf16</a> (const float *hyper_input, const float *norm_weight, const uint16_t *mix_down_weight, const uint16_t *mix_up_weight, const uint16_t *inject_weight, float *mixed_output, float *injection_output, float *normalized_scratch, float *dynamic_scratch, float *mix_scratch, int rows, int streams, int hidden_dim, int dynamic_dim, float eps, int emit_injection)</td></tr>
+<tr class="memitem:a55ed5463589c9e1cfac7808211622346" id="r_a55ed5463589c9e1cfac7808211622346"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a55ed5463589c9e1cfac7808211622346">hyper_connection_mix_f32</a> (const float *x, const float *gamma, const float *down, const float *up, const float *inject, float *mixed, float *routing, float *normalized, float *pre, float *gates, int rows, int streams, int hidden_dim, int rank, float eps)</td></tr>
 <tr class="memitem:a001a6d60734a214538c2f8ba85d8bde5" id="r_a001a6d60734a214538c2f8ba85d8bde5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a001a6d60734a214538c2f8ba85d8bde5">hyper_connection_mix_q4k_q5_0_q4k</a> (const float *hyper_input, const float *norm_weight, const void *mix_down_weight, const void *mix_up_weight, const void *inject_weight, float *mixed_output, float *injection_output, float *normalized_scratch, float *dynamic_scratch, float *mix_scratch, int rows, int streams, int hidden_dim, int dynamic_dim, float eps, int emit_injection)</td></tr>
 <tr class="memitem:a4da2cd449f38b3ec7918f903dc8d8f33" id="r_a4da2cd449f38b3ec7918f903dc8d8f33"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4da2cd449f38b3ec7918f903dc8d8f33">hyper_connection_mix_q6k_q5_0_q4k</a> (const float *hyper_input, const float *norm_weight, const void *mix_down_weight, const void *mix_up_weight, const void *inject_weight, float *mixed_output, float *injection_output, float *normalized_scratch, float *dynamic_scratch, float *mix_scratch, int rows, int streams, int hidden_dim, int dynamic_dim, float eps, int emit_injection)</td></tr>
 <tr class="memitem:ade43e6853729e97fad6bc921fa103c00" id="r_ade43e6853729e97fad6bc921fa103c00"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade43e6853729e97fad6bc921fa103c00">hyper_connection_mix_quantized</a> (const float *hyper_input, const float *norm_weight, const void *mix_down_weight, const void *mix_up_weight, const void *inject_weight, float *mixed_output, float *injection_output, float *normalized_scratch, float *dynamic_scratch, float *mix_scratch, int rows, int streams, int hidden_dim, int dynamic_dim, float eps, int emit_injection, <a class="el" href="#acc5fd681846b895da63e9d1868680260">ck_hyper_q8k_gemm_fn</a> injection_gemm, <a class="el" href="#acc5fd681846b895da63e9d1868680260">ck_hyper_q8k_gemm_fn</a> down_gemm)</td></tr>
 <tr class="memitem:af6ff1e0af1098365392123549dbd762c" id="r_af6ff1e0af1098365392123549dbd762c"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af6ff1e0af1098365392123549dbd762c">hyper_injection_q4k_q8k_llama_dispatch</a> (const void *input, const void *weight, const float *bias, float *output, int rows, int output_dim, int input_dim)</td></tr>
+<tr class="memitem:ade182f38442b7224d594fe559b14f788" id="r_ade182f38442b7224d594fe559b14f788"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade182f38442b7224d594fe559b14f788">hyper_stream_expand_backward_f32</a> (const float *d_output, float *d_input, int rows, int streams, int hidden_dim)</td></tr>
 <tr class="memitem:af0fa93e4b80d562bffc6761cd1f0c2ff" id="r_af0fa93e4b80d562bffc6761cd1f0c2ff"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af0fa93e4b80d562bffc6761cd1f0c2ff">hyper_stream_expand_bf16</a> (const float *input, float *output, int rows, int streams, int hidden_dim)</td></tr>
 <tr class="memitem:a2d95bed31e64f88f1012b0c9de74cb55" id="r_a2d95bed31e64f88f1012b0c9de74cb55"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2d95bed31e64f88f1012b0c9de74cb55">hyper_stream_expand_f32</a> (const float *input, float *output, int rows, int streams, int hidden_dim)</td></tr>
+<tr class="memitem:af5aacbe0cef01d006e3c90afa4148697" id="r_af5aacbe0cef01d006e3c90afa4148697"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af5aacbe0cef01d006e3c90afa4148697">hyper_stream_inject_backward_f32</a> (const float *d_output, const float *block_output, const float *injection_weight, float *d_hyper_input, float *d_block_output, float *d_injection_weight, int rows, int streams, int hidden_dim)</td></tr>
 <tr class="memitem:a33720e96daf3e65a3b0265565accb526" id="r_a33720e96daf3e65a3b0265565accb526"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a33720e96daf3e65a3b0265565accb526">hyper_stream_inject_bf16</a> (const float *hyper_input, const float *block_output, const float *injection_weight, float *output, int rows, int streams, int hidden_dim)</td></tr>
 <tr class="memitem:aae9afe19c025640c82a0de38817f779e" id="r_aae9afe19c025640c82a0de38817f779e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae9afe19c025640c82a0de38817f779e">hyper_stream_inject_f32</a> (const float *hyper_input, const float *block_output, const float *injection_weight, float *output, int rows, int streams, int hidden_dim)</td></tr>
 </table>
@@ -462,6 +466,198 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a5336687b7dd583a616184b6219bb0b68" name="a5336687b7dd583a616184b6219bb0b68"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5336687b7dd583a616184b6219bb0b68">&#9670;&#160;</a></span>hyper_connection_mix_backward_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int hyper_connection_mix_backward_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>d_mixed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>d_routing</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>gamma</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>down</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>up</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>inject</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>normalized</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>pre</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>gates</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>routing</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_gamma</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_down</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_up</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_inject</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_pre</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>streams</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>hidden_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rank</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>eps</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="hyper__connection__kernels_8c_source.html#l00516">516</a> of file <a class="el" href="hyper__connection__kernels_8c_source.html">hyper_connection_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  521</span>                                                                    {</div>
+<div class="line"><span class="lineno">  522</span>    <span class="keywordflow">if</span> (rows &lt;= 0 || streams &lt;= 0 || hidden_dim &lt;= 0 || rank &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  523</span>        !isfinite(eps) || eps &lt;= 0.0f) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  524</span>    <span class="keywordflow">if</span> (!d_mixed || !d_routing || !x || !gamma || !down || !up || !inject ||</div>
+<div class="line"><span class="lineno">  525</span>        !normalized || !pre || !gates || !routing || !d_x || !d_gamma ||</div>
+<div class="line"><span class="lineno">  526</span>        !d_down || !d_up || !d_inject || !d_pre) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  527</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> width = (size_t)streams * hidden_dim;</div>
+<div class="line"><span class="lineno">  528</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = 1.0f / streams;</div>
+<div class="line"><span class="lineno">  529</span>    memset(d_gamma, 0, width * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  530</span>    memset(d_down, 0, width * rank * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  531</span>    memset(d_up, 0, width * rank * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  532</span>    memset(d_inject, 0, width * streams * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  533</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  534</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *src = x + r * width;</div>
+<div class="line"><span class="lineno">  535</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *n = normalized + r * width;</div>
+<div class="line"><span class="lineno">  536</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *z = pre + (size_t)r * rank;</div>
+<div class="line"><span class="lineno">  537</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *gate = gates + r * width;</div>
+<div class="line"><span class="lineno">  538</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *dy = d_mixed + (size_t)r * hidden_dim;</div>
+<div class="line"><span class="lineno">  539</span>        <span class="keywordtype">float</span> *dz = d_pre + (size_t)r * rank;</div>
+<div class="line"><span class="lineno">  540</span>        <span class="comment">/* Reuse the input-gradient destination for d(normalized). */</span></div>
+<div class="line"><span class="lineno">  541</span>        <span class="keywordtype">float</span> *dx = d_x + r * width;</div>
+<div class="line"><span class="lineno">  542</span>        memset(dz, 0, rank * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  543</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; ++i) {</div>
+<div class="line"><span class="lineno">  544</span>            <span class="keywordtype">float</span> g = dy[i % hidden_dim] * scale * gate[i];</div>
+<div class="line"><span class="lineno">  545</span>            dx[i] = g;</div>
+<div class="line"><span class="lineno">  546</span>            <span class="keywordtype">float</span> ds = g * n[i] * (1.0f - gate[i]);</div>
+<div class="line"><span class="lineno">  547</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; rank; ++j) {</div>
+<div class="line"><span class="lineno">  548</span>                d_up[i*rank+j] += ds * (z[j] / (1.0f + expf(-z[j])));</div>
+<div class="line"><span class="lineno">  549</span>                dz[j] += ds * up[i*rank+j];</div>
+<div class="line"><span class="lineno">  550</span>            }</div>
+<div class="line"><span class="lineno">  551</span>        }</div>
+<div class="line"><span class="lineno">  552</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; rank; ++j) {</div>
+<div class="line"><span class="lineno">  553</span>            <span class="keywordtype">float</span> sig = 1.0f / (1.0f + expf(-z[j]));</div>
+<div class="line"><span class="lineno">  554</span>            dz[j] *= scale * sig * (1.0f + z[j] * (1.0f - sig));</div>
+<div class="line"><span class="lineno">  555</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; ++i) {</div>
+<div class="line"><span class="lineno">  556</span>                d_down[j*width+i] += dz[j] * n[i];</div>
+<div class="line"><span class="lineno">  557</span>                dx[i] += dz[j] * down[j*width+i];</div>
+<div class="line"><span class="lineno">  558</span>            }</div>
+<div class="line"><span class="lineno">  559</span>        }</div>
+<div class="line"><span class="lineno">  560</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; streams; ++s) {</div>
+<div class="line"><span class="lineno">  561</span>            <span class="keywordtype">size_t</span> pos = (size_t)r * streams + s;</div>
+<div class="line"><span class="lineno">  562</span>            <span class="keywordtype">float</span> a = routing[pos];</div>
+<div class="line"><span class="lineno">  563</span>            <span class="keywordtype">float</span> ds = d_routing[pos] * a * (1.0f - 0.5f*a) * scale;</div>
+<div class="line"><span class="lineno">  564</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; ++i) {</div>
+<div class="line"><span class="lineno">  565</span>                d_inject[s*width+i] += ds * n[i];</div>
+<div class="line"><span class="lineno">  566</span>                dx[i] += ds * inject[s*width+i];</div>
+<div class="line"><span class="lineno">  567</span>            }</div>
+<div class="line"><span class="lineno">  568</span>        }</div>
+<div class="line"><span class="lineno">  569</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; streams; ++s) {</div>
+<div class="line"><span class="lineno">  570</span>            <span class="keywordtype">size_t</span> base = (size_t)s * hidden_dim;</div>
+<div class="line"><span class="lineno">  571</span>            <span class="keywordtype">float</span> ss = 0, <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> = 0;</div>
+<div class="line"><span class="lineno">  572</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = base; i &lt; base + hidden_dim; ++i) {</div>
+<div class="line"><span class="lineno">  573</span>                ss += src[i] * src[i];</div>
+<div class="line"><span class="lineno">  574</span>                <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> += dx[i] * gamma[i] * src[i];</div>
+<div class="line"><span class="lineno">  575</span>            }</div>
+<div class="line"><span class="lineno">  576</span>            <span class="keywordtype">float</span> inv = 1.0f / sqrtf(ss / hidden_dim + eps);</div>
+<div class="line"><span class="lineno">  577</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = base; i &lt; base + hidden_dim; ++i) {</div>
+<div class="line"><span class="lineno">  578</span>                d_gamma[i] += dx[i] * src[i] * inv;</div>
+<div class="line"><span class="lineno">  579</span>                dx[i] = inv * (dx[i] * gamma[i] - src[i] * <a class="code hl_function" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a> * inv * inv / hidden_dim);</div>
+<div class="line"><span class="lineno">  580</span>            }</div>
+<div class="line"><span class="lineno">  581</span>        }</div>
+<div class="line"><span class="lineno">  582</span>    }</div>
+<div class="line"><span class="lineno">  583</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; (size_t)rows * width; ++i)</div>
+<div class="line"><span class="lineno">  584</span>        <span class="keywordflow">if</span> (!isfinite(d_x[i])) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  585</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  586</span>}</div>
+<div class="ttc" id="aattention__cross__token__major__checked_8c_html_a8645ebc14bd224f816fa123347a1e15e"><div class="ttname"><a href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a></div><div class="ttdeci">static double dot(const float *a, const float *b, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="attention__cross__token__major__checked_8c_source.html#l00021">attention_cross_token_major_checked.c:21</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>.</p>
+
+</div>
+</div>
 <a id="a03ebf0213367790001c5592f91e0b7ec" name="a03ebf0213367790001c5592f91e0b7ec"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a03ebf0213367790001c5592f91e0b7ec">&#9670;&#160;</a></span>hyper_connection_mix_bf16()</h2>
 
@@ -642,6 +838,143 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="hyper__connection__kernels_8c_source.html#l00026">ck_bf16_round()</a>, <a class="el" href="hyper__connection__kernels_8c_source.html#l00030">ck_sigmoid_bf16()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00503">rmsnorm_forward_qwen3next_pytorch_bf16_storage()</a>.</p>
 
+</div>
+</div>
+<a id="a55ed5463589c9e1cfac7808211622346" name="a55ed5463589c9e1cfac7808211622346"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a55ed5463589c9e1cfac7808211622346">&#9670;&#160;</a></span>hyper_connection_mix_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int hyper_connection_mix_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>gamma</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>down</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>up</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>inject</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>mixed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>routing</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>normalized</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>pre</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>gates</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>streams</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>hidden_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rank</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>eps</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="hyper__connection__kernels_8c_source.html#l00462">462</a> of file <a class="el" href="hyper__connection__kernels_8c_source.html">hyper_connection_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  466</span>                                                                   {</div>
+<div class="line"><span class="lineno">  467</span>    <span class="keywordflow">if</span> (rows &lt;= 0 || streams &lt;= 0 || hidden_dim &lt;= 0 || rank &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  468</span>        !isfinite(eps) || eps &lt;= 0.0f) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  469</span>    <span class="keywordflow">if</span> (!x || !gamma || !down || !up || !inject || !mixed || !routing ||</div>
+<div class="line"><span class="lineno">  470</span>        !normalized || !pre || !gates) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  471</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> width = (size_t)streams * hidden_dim;</div>
+<div class="line"><span class="lineno">  472</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = 1.0f / streams;</div>
+<div class="line"><span class="lineno">  473</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  474</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *src = x + r * width;</div>
+<div class="line"><span class="lineno">  475</span>        <span class="keywordtype">float</span> *n = normalized + r * width;</div>
+<div class="line"><span class="lineno">  476</span>        <span class="keywordtype">float</span> *z = pre + (size_t)r * rank;</div>
+<div class="line"><span class="lineno">  477</span>        <span class="keywordtype">float</span> *gate = gates + r * width;</div>
+<div class="line"><span class="lineno">  478</span>        <span class="keywordtype">float</span> *y = mixed + (size_t)r * hidden_dim;</div>
+<div class="line"><span class="lineno">  479</span>        memset(y, 0, hidden_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  480</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; streams; ++s) {</div>
+<div class="line"><span class="lineno">  481</span>            <span class="keywordtype">size_t</span> base = (size_t)s * hidden_dim;</div>
+<div class="line"><span class="lineno">  482</span>            <span class="keywordtype">float</span> ss = 0;</div>
+<div class="line"><span class="lineno">  483</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; hidden_dim; ++i)</div>
+<div class="line"><span class="lineno">  484</span>                ss += src[base+i] * src[base+i];</div>
+<div class="line"><span class="lineno">  485</span>            <span class="keywordtype">float</span> inv = 1.0f / sqrtf(ss / hidden_dim + eps);</div>
+<div class="line"><span class="lineno">  486</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; hidden_dim; ++i)</div>
+<div class="line"><span class="lineno">  487</span>                n[base+i] = src[base+i] * inv * gamma[base+i];</div>
+<div class="line"><span class="lineno">  488</span>        }</div>
+<div class="line"><span class="lineno">  489</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; rank; ++j) {</div>
+<div class="line"><span class="lineno">  490</span>            <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno">  491</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; ++i)</div>
+<div class="line"><span class="lineno">  492</span>                sum += down[j*width+i] * n[i];</div>
+<div class="line"><span class="lineno">  493</span>            z[j] = sum * scale;</div>
+<div class="line"><span class="lineno">  494</span>        }</div>
+<div class="line"><span class="lineno">  495</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; ++i) {</div>
+<div class="line"><span class="lineno">  496</span>            <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno">  497</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; rank; ++j)</div>
+<div class="line"><span class="lineno">  498</span>                sum += up[i*rank+j] * (z[j] / (1.0f + expf(-z[j])));</div>
+<div class="line"><span class="lineno">  499</span>            gate[i] = 1.0f / (1.0f + expf(-sum));</div>
+<div class="line"><span class="lineno">  500</span>            y[i % hidden_dim] += scale * n[i] * gate[i];</div>
+<div class="line"><span class="lineno">  501</span>        }</div>
+<div class="line"><span class="lineno">  502</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; streams; ++s) {</div>
+<div class="line"><span class="lineno">  503</span>            <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno">  504</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; width; ++i)</div>
+<div class="line"><span class="lineno">  505</span>                sum += inject[s*width+i] * n[i];</div>
+<div class="line"><span class="lineno">  506</span>            routing[(size_t)r*streams+s] = 2.0f / (1.0f + expf(-sum * scale));</div>
+<div class="line"><span class="lineno">  507</span>        }</div>
+<div class="line"><span class="lineno">  508</span>    }</div>
+<div class="line"><span class="lineno">  509</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; (size_t)rows * hidden_dim; ++i)</div>
+<div class="line"><span class="lineno">  510</span>        <span class="keywordflow">if</span> (!isfinite(mixed[i])) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  511</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; (size_t)rows * streams; ++i)</div>
+<div class="line"><span class="lineno">  512</span>        <span class="keywordflow">if</span> (!isfinite(routing[i])) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  513</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  514</span>}</div>
+</div><!-- fragment -->
 </div>
 </div>
 <a id="a001a6d60734a214538c2f8ba85d8bde5" name="a001a6d60734a214538c2f8ba85d8bde5"></a>
@@ -1185,6 +1518,54 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="ade182f38442b7224d594fe559b14f788" name="ade182f38442b7224d594fe559b14f788"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ade182f38442b7224d594fe559b14f788">&#9670;&#160;</a></span>hyper_stream_expand_backward_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void hyper_stream_expand_backward_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>d_output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>streams</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>hidden_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="hyper__connection__kernels_8c_source.html#l00588">588</a> of file <a class="el" href="hyper__connection__kernels_8c_source.html">hyper_connection_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  589</span>                                                                             {</div>
+<div class="line"><span class="lineno">  590</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  591</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; hidden_dim; ++i) {</div>
+<div class="line"><span class="lineno">  592</span>            <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno">  593</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; streams; ++s)</div>
+<div class="line"><span class="lineno">  594</span>                sum += d_output[((<span class="keywordtype">size_t</span>)r*streams+s)*hidden_dim+i];</div>
+<div class="line"><span class="lineno">  595</span>            d_input[(size_t)r*hidden_dim+i] = sum;</div>
+<div class="line"><span class="lineno">  596</span>        }</div>
+<div class="line"><span class="lineno">  597</span>    }</div>
+<div class="line"><span class="lineno">  598</span>}</div>
+</div><!-- fragment -->
+</div>
+</div>
 <a id="af0fa93e4b80d562bffc6761cd1f0c2ff" name="af0fa93e4b80d562bffc6761cd1f0c2ff"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af0fa93e4b80d562bffc6761cd1f0c2ff">&#9670;&#160;</a></span>hyper_stream_expand_bf16()</h2>
 
@@ -1289,6 +1670,81 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   49</span>        }</div>
 <div class="line"><span class="lineno">   50</span>    }</div>
 <div class="line"><span class="lineno">   51</span>}</div>
+</div><!-- fragment -->
+</div>
+</div>
+<a id="af5aacbe0cef01d006e3c90afa4148697" name="af5aacbe0cef01d006e3c90afa4148697"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af5aacbe0cef01d006e3c90afa4148697">&#9670;&#160;</a></span>hyper_stream_inject_backward_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void hyper_stream_inject_backward_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>d_output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>block_output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>injection_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_hyper_input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_block_output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>d_injection_weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>streams</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>hidden_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="hyper__connection__kernels_8c_source.html#l00600">600</a> of file <a class="el" href="hyper__connection__kernels_8c_source.html">hyper_connection_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  602</span>                                                                          {</div>
+<div class="line"><span class="lineno">  603</span>    memset(d_block_output, 0, (<span class="keywordtype">size_t</span>)rows * hidden_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  604</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  605</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; streams; ++s) {</div>
+<div class="line"><span class="lineno">  606</span>            <span class="keywordtype">size_t</span> pos = (size_t)r*streams+s;</div>
+<div class="line"><span class="lineno">  607</span>            <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno">  608</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; hidden_dim; ++i) {</div>
+<div class="line"><span class="lineno">  609</span>                <span class="keywordtype">size_t</span> k = (size_t)r*hidden_dim+i;</div>
+<div class="line"><span class="lineno">  610</span>                <span class="keywordtype">float</span> dy = d_output[pos*hidden_dim+i];</div>
+<div class="line"><span class="lineno">  611</span>                d_hyper_input[pos*hidden_dim+i] = dy;</div>
+<div class="line"><span class="lineno">  612</span>                d_block_output[k] += dy * injection_weight[pos];</div>
+<div class="line"><span class="lineno">  613</span>                sum += dy * block_output[k];</div>
+<div class="line"><span class="lineno">  614</span>            }</div>
+<div class="line"><span class="lineno">  615</span>            d_injection_weight[pos] = sum;</div>
+<div class="line"><span class="lineno">  616</span>        }</div>
+<div class="line"><span class="lineno">  617</span>    }</div>
+<div class="line"><span class="lineno">  618</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>

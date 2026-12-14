@@ -1,5 +1,9 @@
 var NAVTREEINDEX14 =
 {
+"deltanet__chunked__bf16_8c.html#a36928ecee53cae541ea63e64ce5d1fa1":[2,0,1,1,59,15],
+"deltanet__chunked__bf16_8c.html#a3b146ec1996c610ace569ee74559ffdb":[2,0,1,1,59,5],
+"deltanet__chunked__bf16_8c.html#a4f847d3e0cda8948c0071ca6ea7a814a":[2,0,1,1,59,14],
+"deltanet__chunked__bf16_8c.html#a53354dd57531d8f38815fb8d67e2a7a1":[2,0,1,1,59,2],
 "deltanet__chunked__bf16_8c.html#a5633679eb79f2e0ee8a4dfec73bd67de":[2,0,1,1,59,12],
 "deltanet__chunked__bf16_8c.html#a59b67675e048b6e93272bb4328efbf66":[2,0,1,1,59,17],
 "deltanet__chunked__bf16_8c.html#a61ee6f715d30d28aee8775aca34ba9a3":[2,0,1,1,59,8],
@@ -245,9 +249,5 @@ var NAVTREEINDEX14 =
 "fused__rmsnorm__linear_8c.html#ab09f896f56f8f5c7e554986fd5ac6320":[2,0,1,1,0,1,0],
 "fused__rmsnorm__linear_8c.html#abd2ce09c06d448b502b30fac01bc1d30":[2,0,1,1,0,1,2],
 "fused__rmsnorm__linear_8c_source.html":[2,0,1,1,0,1],
-"gather__rows__bf16__checked_8c.html":[2,0,1,1,75],
-"gather__rows__bf16__checked_8c.html#a51bddf5d6f0f2d444666a50e34c068b7":[2,0,1,1,75,0],
-"gather__rows__bf16__checked_8c.html#a690108a0cfdde800dba1c9448d2e2909":[2,0,1,1,75,1],
-"gather__rows__bf16__checked_8c.html#aabc8590c5832dcc5c0c341354be8578a":[2,0,1,1,75,2],
-"gather__rows__bf16__checked_8c_source.html":[2,0,1,1,75]
+"gather__rows__bf16__checked_8c.html":[2,0,1,1,75]
 };
