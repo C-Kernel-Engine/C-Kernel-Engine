@@ -588,6 +588,19 @@ certification. The four-layer hybrid fixture has three recurrent layers and
 one gated attention layer. Its 51 retained decoder parameter tensors each
 receive an AdamW update and a directional finite-difference check.
 
+The gate also exercises the FP32 hyperconnection graph, decoder LoRA and
+packed Q4_K and Q8_0 adapter fixtures. Open the JUnit file at
+`$(V8_TRAIN_CERT_REPORT).gradients.xml` in the [runbook designer](../../docs/site/v8-runbook.html#training-designer)
+to rank directional errors. A probe compares the gradient norm with the
+loss derivative along the normalized gradient. This checks one direction
+per tensor. It does not verify every element independently.
+
+`scripts/gradient_gate_v8.json` lists required test IDs and tensor probes.
+Review changes to these names alongside changes to the graph. A missing
+probe, duplicate result, skip or tolerance violation fails certification.
+The checker recomputes the absolute error and tolerance from the two
+reported derivatives. Additional tests can run before joining the inventory.
+
 For each recurrent layer, v8 saves FP32 states of shape
 `[tokens, heads, head_dim, head_dim]` and replays the one-token derivative in
 reverse order. The terminal state gradient starts at zero only when there is
