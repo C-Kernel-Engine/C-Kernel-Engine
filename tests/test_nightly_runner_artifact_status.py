@@ -151,6 +151,9 @@ class NightlyArtifactStatusTests(unittest.TestCase):
         # the 0.15 limit down and rounding a near-boundary error can flip a gate.
         report = subprocess.check_output(
             [sys.executable, "-c", """
+# Reporting alone needs neither tensor operations nor a Torch installation.
+import sys, types
+sys.modules["torch"] = types.SimpleNamespace(Tensor=object)
 from test_utils import TestReport, TestResult
 report = TestReport("GELU Backward", shape="N=4096")
 report.add_result(TestResult("Fast (sigmoid)", True, 0.115, 0.15))
