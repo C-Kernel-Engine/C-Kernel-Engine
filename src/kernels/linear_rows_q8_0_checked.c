@@ -9,6 +9,8 @@
 struct q8_projection {
     const unsigned char *weights, *packed;
     unsigned char *staged;
+    const float *input;
+    int preflight;
     size_t width, channels, row_bytes;
     atomic_int failed;
 };
@@ -21,16 +23,18 @@ static void q8_projection_dot(size_t begin, size_t end, void *opaque)
         const size_t channel = begin % task->channels;
         const size_t remaining = task->channels - channel;
         const size_t count = end - begin < remaining ? end - begin : remaining;
-        const unsigned char *activation = task->packed + row * task->row_bytes;
+        const unsigned char *activation = task->packed ? task->packed + row * task->row_bytes : NULL;
         const unsigned char *weight = task->weights + channel * task->row_bytes;
         unsigned char *output = task->staged + begin * sizeof(float);
         for (size_t c = 0; c < count; ++c) {
-            const float dot = ck_q8_activation_dot(weight + c * task->row_bytes, activation, task->width);
+            const unsigned char *w = weight + c * task->row_bytes;
+            const float dot = activation ? ck_q8_activation_dot(w, activation, task->width)
+                                         : ck_packed_q8_dot_ordered(task->input + row * task->width, w, task->width);
             if (!isfinite(dot)) {
                 atomic_store_explicit(&task->failed, 1, memory_order_relaxed);
                 return;
             }
-            memcpy(output + c * sizeof(dot), &dot, sizeof(dot));
+            if (!task->preflight) memcpy(output + c * sizeof(dot), &dot, sizeof(dot));
         }
         begin += count;
     }
@@ -162,6 +166,20 @@ static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
         if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
         memcpy(output, staged, out * sizeof(float));
         return 0;
+    }
+    /* Partition outputs, never the reduction. Without scratch the complete
+     * validation pass must succeed before any worker publishes a result. */
+    if (!activation && out >= 8192) {
+        struct q8_projection task = {
+            .weights = packed, .input = input, .staged = (unsigned char *)output,
+            .width = width, .channels = channels, .row_bytes = row_bytes, .preflight = 1,
+        };
+        atomic_init(&task.failed, 0);
+        ck_checked_parallel_for(out, 128, q8_projection_dot, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
+        task.preflight = 0;
+        ck_checked_parallel_for(out, 128, q8_projection_dot, &task);
+        return atomic_load_explicit(&task.failed, memory_order_relaxed) ? -3 : 0;
     }
     /* Preflight all rows before publishing output. Scratch may change on error. */
     for (int publish = 0; publish < 2; ++publish) {

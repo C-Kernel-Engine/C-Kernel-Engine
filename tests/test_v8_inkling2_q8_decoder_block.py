@@ -379,6 +379,37 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
             bank_rows = weights.ctypes.data_as(byte_p)
             packed_row_bytes = width // 32 * 34
 
+            # The FP32 activation entry must preserve its ordered dot product.
+            # One row at a time stays serial. A full call crosses worker ranges.
+            linear = loaded.linear_rows_q8_0_checked_f32
+            linear.argtypes = probe.argtypes[:9]
+            linear.restype = ctypes.c_int
+            inputs = rng.normal(size=(65, width)).astype("f4")
+            reference = np.empty((65, channels), dtype="f4")
+            observed = np.full_like(reference, 42)
+
+            def project_f32(x, out):
+                return linear(x.ctypes.data_as(float_p), x.size, bank_rows, weights.nbytes,
+                              out.ctypes.data_as(float_p), out.size, len(x), width, channels)
+
+            loaded.reset_dispatches()
+            for row in range(len(inputs)):
+                self.assertEqual(project_f32(inputs[row:row+1], reference[row:row+1]), 0)
+            self.assertEqual(loaded.dispatches(), 0)
+            self.assertEqual(project_f32(inputs, observed), 0)
+            self.assertEqual(loaded.dispatches(), 2)
+            self.assertEqual(reference.tobytes(), observed.tobytes())
+            observed.fill(42)
+            last_scale = weights[-1, -1, :2].copy()
+            weights[-1, -1, :2] = [0, 0x7c]
+            loaded.reset_dispatches()
+            self.assertEqual(project_f32(inputs, observed), -3)
+            self.assertEqual(loaded.dispatches(), 1)
+            self.assertTrue(np.all(observed == 42))
+            weights[-1, -1, :2] = last_scale
+            self.assertEqual(project_f32(inputs, observed), 0)
+            self.assertEqual(reference.tobytes(), observed.tobytes())
+
             for rows in (64, 65):
                 with self.subTest(rows=rows):
                     input_rows = rng.normal(0, .3, (rows, width)).astype("f4")
