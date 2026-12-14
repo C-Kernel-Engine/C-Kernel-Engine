@@ -1411,9 +1411,10 @@ For hybrid recurrent checkpoints, use <code>--no-runtime-checks</code> to limit 
         <p>Run FP32 certification and open the generated layout. Each row shows the forward producer, the last backward read and the tensor’s share of retained activation bytes. Recomputed tensors and optimizer storage are excluded from the retained total.</p>
         <div class="cmd-block">
             <button class="copy-btn" type="button">Copy</button>
-            <pre>make v8-training-certify-fp32 V8_TRAIN_CERT_RUN_DIR=/tmp/cke-v8-fp32</pre>
+            <pre>make v8-training-certify-fp32 V8_TRAIN_CERT_RUN_DIR=/tmp/cke-v8-fp32 V8_TRAIN_CERT_REPORT=/tmp/cke-v8-cert.json</pre>
         </div>
-        <label>Open /tmp/cke-v8-fp32/layout_train.json<input type="file" id="train-layout" accept=".json"></label>
+        <label>Open /tmp/cke-v8-cert.json or /tmp/cke-v8-fp32/layout_train.json<input type="file" id="train-layout" accept=".json"></label>
+        <p>The certification report compares generated FP32 tensors with PyTorch. Expand a row to inspect the producer, allocation, backward reads and gradient norm. A changed read means bytes differed between production and consumption. Gradient comparisons use the final accumulated value, so the last writer identifies where to start investigating. The first mismatch follows graph order.</p>
         <output id="train-memory" aria-live="polite"></output>
     </details>
 </section>
@@ -1463,6 +1464,54 @@ For hybrid recurrent checkpoints, use <code>--no-runtime-checks</code> to limit 
         try {
             const plan = JSON.parse(await file.text());
             if (this.files[0] !== file) return;
+            const trace = plan.checks?.activation_xray;
+            if (trace) {
+                if (!Array.isArray(trace.tensors) || !trace.tensors.length) throw Error();
+                const first = trace.first_divergence;
+                const counts = trace.counts;
+                const heading = document.createElement('strong');
+                heading.textContent = first
+                    ? 'First mismatch · ' + first.phase + ' · op ' + first.op_id + ' · ' + first.tensor
+                    : trace.passed ? 'Activation checks passed' : 'Incomplete activation trace';
+                out.append(heading, '\n' + counts.forward + ' forward comparisons · ' +
+                    counts.gradients + ' gradient comparisons · ' + counts.reads + ' saved reads\n');
+                const filter = document.createElement('input');
+                filter.type = 'search';
+                filter.placeholder = 'Filter by tensor, kernel or operation';
+                filter.setAttribute('aria-label', filter.placeholder);
+                out.append(filter);
+                const entries = [];
+                const metric = m => !m ? 'unverified' :
+                    (m.passed ? 'pass' : 'FAIL') + (Number.isFinite(m.max_abs_diff)
+                        ? ' · max error ' + m.max_abs_diff.toExponential(3) : ' · ' + m.reason);
+                for (const t of trace.tensors) {
+                    const details = document.createElement('details');
+                    const label = document.createElement('summary');
+                    const failed = trace.failures.some(f => f.tensor === t.tensor);
+                    label.textContent = (failed ? 'FAIL · ' : '') + 'op ' + t.producer + ' · ' + t.tensor;
+                    details.open = t.tensor === first?.tensor;
+                    details.append(label, t.kernel + ' · ' + t.bytes + ' bytes at offset ' + t.offset +
+                        '\nForward ' + metric(t.forward) + '\n');
+                    for (const c of t.consumers) {
+                        details.append('Read at op ' + c.op_id + ' · ' + c.kernel + '.' + c.port +
+                            ' · ' + (c.intact === true ? 'intact' : c.intact === false ? 'changed' : 'missing') + '\n');
+                    }
+                    if (t.gradient) {
+                        const g = t.gradient;
+                        details.append('Gradient · last writer op ' + g.op_id + ' · ' + g.kernel +
+                            '\nL2 norm ' + (Number.isFinite(g.norm) ? g.norm.toExponential(3) : 'nonfinite') +
+                            ' · ' + metric(g) + '\n');
+                    }
+                    entries.push(details);
+                    out.append(details);
+                }
+                if (first) out.insertBefore(entries.find(e => e.open), entries[0]);
+                filter.oninput = () => {
+                    for (const entry of entries)
+                        entry.hidden = !entry.textContent.toLowerCase().includes(filter.value.toLowerCase());
+                };
+                return;
+            }
             const tape = plan.activation_lifetimes;
             const rows = tape.tensors.sort((a,b) => b.bytes - a.bytes);
             if (!rows.every(t => Number.isSafeInteger(t.bytes) && t.bytes > 0 && t.consumers.length) ||
@@ -1479,7 +1528,7 @@ For hybrid recurrent checkpoints, use <code>--no-runtime-checks</code> to limit 
                     t.consumers.map(c => c.op_id + ' ' + c.kernel + '.' + c.port).join(', ') + '\n');
             }
         } catch (_) {
-            out.textContent = 'Select a training layout with activation lifetime data.';
+            out.textContent = 'Select a training layout or certification report with activation data.';
         }
     });
     document.getElementById('train-report').addEventListener('change', async function () {

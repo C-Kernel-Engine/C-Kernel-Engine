@@ -509,6 +509,7 @@ class SnapshotQwenLikeOracle:
         input_ids: "torch.Tensor",
         *,
         capture_slots: bool,
+        slot_gradients: Optional[Dict[str, np.ndarray]] = None,
         saved_attn_slot_names: Optional[List[str]] = None,
     ) -> tuple["torch.Tensor", Dict[str, np.ndarray]]:
         _require_torch()
@@ -535,8 +536,20 @@ class SnapshotQwenLikeOracle:
         x = F.embedding(input_ids, tok)
 
         slot_map: Dict[str, np.ndarray] = {}
+
+        def capture(name, value, head_major=None):
+            slot_map[name] = self._npflat(value)
+            # Flattened Q/K views are off the loss path. Hook their live source.
+            source = value if head_major is None else head_major
+            if slot_gradients is not None and source.requires_grad:
+                def save(grad):
+                    if head_major is not None:
+                        grad = grad.permute(0, 2, 1, 3)
+                    slot_gradients[name] = self._npflat(grad).copy()
+                source.register_hook(save)
+
         if capture_slots:
-            slot_map["act.Sheader.dense_embedding_lookup.0.out"] = self._npflat(x)
+            capture("act.Sheader.dense_embedding_lookup.0.out", x)
 
         if d_model <= 0:
             d_model = int(x.shape[-1])
@@ -561,8 +574,8 @@ class SnapshotQwenLikeOracle:
             assert ln1 is not None
             x_norm, rstd1 = self._rms_norm_with_cache(x, ln1, eps)
             if capture_slots:
-                slot_map[sp + "rmsnorm.0.output"] = self._npflat(x_norm)
-                slot_map[sp + "rmsnorm.0.rstd_cache"] = self._npflat(rstd1)
+                capture(sp + "rmsnorm.0.output", x_norm)
+                capture(sp + "rmsnorm.0.rstd_cache", rstd1)
 
             if layer_kind == "recurrent":
                 recurrent_q = int(self.cfg.get("q_dim", 0) or 0)
@@ -576,24 +589,24 @@ class SnapshotQwenLikeOracle:
                 alpha = _apply_affine(x_norm, self._get(pref + "ssm_alpha"), None)
                 beta = _apply_affine(x_norm, self._get(pref + "ssm_beta"), None)
                 if capture_slots:
-                    slot_map[sp + "recurrent_qkv_proj.0.y"] = self._npflat(packed_qkv)
-                    slot_map[sp + "recurrent_gate_proj.0.y"] = self._npflat(z)
-                    slot_map[sp + "recurrent_alpha_proj.0.y"] = self._npflat(alpha)
-                    slot_map[sp + "recurrent_beta_proj.0.y"] = self._npflat(beta)
+                    capture(sp + "recurrent_qkv_proj.0.y", packed_qkv)
+                    capture(sp + "recurrent_gate_proj.0.y", z)
+                    capture(sp + "recurrent_alpha_proj.0.y", alpha)
+                    capture(sp + "recurrent_beta_proj.0.y", beta)
 
                 q_pre = packed_qkv[..., :recurrent_q]
                 k_pre = packed_qkv[..., recurrent_q : recurrent_q + recurrent_k]
                 v_pre = packed_qkv[..., recurrent_q + recurrent_k : recurrent_q + recurrent_k + recurrent_v]
                 if capture_slots:
-                    slot_map[sp + "recurrent_split_qkv.0.q"] = self._npflat(q_pre)
-                    slot_map[sp + "recurrent_split_qkv.0.k"] = self._npflat(k_pre)
-                    slot_map[sp + "recurrent_split_qkv.0.v"] = self._npflat(v_pre)
+                    capture(sp + "recurrent_split_qkv.0.q", q_pre)
+                    capture(sp + "recurrent_split_qkv.0.k", k_pre)
+                    capture(sp + "recurrent_split_qkv.0.v", v_pre)
 
                 dt_bias = self._get(pref + "ssm_dt_bias")
                 ssm_a = self._get(pref + "ssm_a")
                 gate = F.softplus(alpha + dt_bias.view(1, 1, -1)) * ssm_a.view(1, 1, -1)
                 if capture_slots:
-                    slot_map[sp + "recurrent_dt_gate.0.gate"] = self._npflat(gate)
+                    capture(sp + "recurrent_dt_gate.0.gate", gate)
 
                 history_len = int(self.cfg.get("ssm_conv_history", max(0, int(self.cfg.get("ssm_conv_kernel", 0) or 0) - 1)) or 0)
                 conv_x, conv_state_out = _recurrent_conv_state_update(
@@ -603,28 +616,28 @@ class SnapshotQwenLikeOracle:
                     history_len=history_len,
                 )
                 if capture_slots:
-                    slot_map[sp + "recurrent_conv_state_update.0.conv_x"] = self._npflat(conv_x)
-                    slot_map[sp + "recurrent_conv_state_update.0.state_out"] = self._npflat(conv_state_out)
+                    capture(sp + "recurrent_conv_state_update.0.conv_x", conv_x)
+                    capture(sp + "recurrent_conv_state_update.0.state_out", conv_state_out)
 
                 conv_raw = _depthwise_causal_conv(conv_x, self._get(pref + "ssm_conv1d"))
                 if capture_slots:
-                    slot_map[sp + "recurrent_ssm_conv.0.out"] = self._npflat(conv_raw)
+                    capture(sp + "recurrent_ssm_conv.0.out", conv_raw)
                 conv_act = F.silu(conv_raw)
                 if capture_slots:
-                    slot_map[sp + "recurrent_silu.0.out"] = self._npflat(conv_act)
+                    capture(sp + "recurrent_silu.0.out", conv_act)
 
                 q = conv_act[..., :recurrent_q]
                 k = conv_act[..., recurrent_q : recurrent_q + recurrent_k]
                 v = conv_act[..., recurrent_q + recurrent_k : recurrent_q + recurrent_k + recurrent_v]
                 if capture_slots:
-                    slot_map[sp + "recurrent_split_conv_qkv.0.q"] = self._npflat(q)
-                    slot_map[sp + "recurrent_split_conv_qkv.0.k"] = self._npflat(k)
-                    slot_map[sp + "recurrent_split_conv_qkv.0.v"] = self._npflat(v)
+                    capture(sp + "recurrent_split_conv_qkv.0.q", q)
+                    capture(sp + "recurrent_split_conv_qkv.0.k", k)
+                    capture(sp + "recurrent_split_conv_qkv.0.v", v)
 
                 q, k = _recurrent_qk_l2_norm(q, k, num_heads=gate_dim, head_dim=recurrent_head_dim, eps=eps)
                 if capture_slots:
-                    slot_map[sp + "recurrent_qk_l2_norm.0.q"] = self._npflat(q)
-                    slot_map[sp + "recurrent_qk_l2_norm.0.k"] = self._npflat(k)
+                    capture(sp + "recurrent_qk_l2_norm.0.q", q)
+                    capture(sp + "recurrent_qk_l2_norm.0.k", k)
 
                 rec_out, _ = _torch_deltanet_sequence(
                     q,
@@ -636,7 +649,7 @@ class SnapshotQwenLikeOracle:
                     state_dim=recurrent_head_dim,
                 )
                 if capture_slots:
-                    slot_map[sp + "recurrent_core.0.out"] = self._npflat(rec_out)
+                    capture(sp + "recurrent_core.0.out", rec_out)
 
                 normed = _recurrent_norm_gate(
                     rec_out,
@@ -647,14 +660,14 @@ class SnapshotQwenLikeOracle:
                     eps=eps,
                 )
                 if capture_slots:
-                    slot_map[sp + "recurrent_norm_gate.0.out"] = self._npflat(normed)
+                    capture(sp + "recurrent_norm_gate.0.out", normed)
 
                 attn_out = _apply_affine(normed, self._get(pref + "ssm_out"), None)
                 if capture_slots:
-                    slot_map[sp + "recurrent_out_proj.0.y"] = self._npflat(attn_out)
+                    capture(sp + "recurrent_out_proj.0.y", attn_out)
                 x = residual + attn_out
                 if capture_slots:
-                    slot_map[sp + "residual_add.0.out"] = self._npflat(x)
+                    capture(sp + "residual_add.0.out", x)
             else:
                 wq = _first_present(
                     self._get(pref + "attn_q_gate", required=False),
@@ -686,14 +699,14 @@ class SnapshotQwenLikeOracle:
                     q = packed_qg[..., :attn_out_dim]
                     gate = packed_qg[..., attn_out_dim : attn_out_dim + attn_gate_dim]
                     if capture_slots:
-                        slot_map[sp + "q_gate_proj.0.y"] = self._npflat(packed_qg)
-                        slot_map[sp + "split_q_gate.0.q"] = self._npflat(q)
-                        slot_map[sp + "split_q_gate.0.gate"] = self._npflat(gate)
+                        capture(sp + "q_gate_proj.0.y", packed_qg)
+                        capture(sp + "split_q_gate.0.q", q)
+                        capture(sp + "split_q_gate.0.gate", gate)
                 else:
                     q = _apply_affine(x_norm, wq, bq)
                     gate = None
                     if capture_slots:
-                        slot_map[sp + "q_proj.0.y"] = self._npflat(q)
+                        capture(sp + "q_proj.0.y", q)
 
                 k = _apply_affine(x_norm, wk, bk)
                 v = _apply_affine(x_norm, wv, bv)
@@ -708,8 +721,8 @@ class SnapshotQwenLikeOracle:
                     v = v[..., :kv_expected]
 
                 if capture_slots:
-                    slot_map[sp + "k_proj.0.y"] = self._npflat(k)
-                    slot_map[sp + "v_proj.0.y"] = self._npflat(v)
+                    capture(sp + "k_proj.0.y", k)
+                    capture(sp + "v_proj.0.y", v)
 
                 q_out = int(q.shape[-1])
                 k_out = int(k.shape[-1])
@@ -733,15 +746,15 @@ class SnapshotQwenLikeOracle:
                 if capture_slots:
                     qn_flat = qh.permute(0, 2, 1, 3).contiguous().view(bsz, tsz, -1)
                     kn_flat = kh.permute(0, 2, 1, 3).contiguous().view(bsz, tsz, -1)
-                    slot_map[sp + "qk_norm.0.q"] = self._npflat(qn_flat)
-                    slot_map[sp + "qk_norm.0.k"] = self._npflat(kn_flat)
+                    capture(sp + "qk_norm.0.q", qn_flat, qh)
+                    capture(sp + "qk_norm.0.k", kn_flat, kh)
 
                 qh, kh = _apply_rope(qh, kh, theta, rope_layout)
                 if capture_slots:
                     qr_flat = qh.permute(0, 2, 1, 3).contiguous().view(bsz, tsz, -1)
                     kr_flat = kh.permute(0, 2, 1, 3).contiguous().view(bsz, tsz, -1)
-                    slot_map[sp + "rope_qk.0.q"] = self._npflat(qr_flat)
-                    slot_map[sp + "rope_qk.0.k"] = self._npflat(kr_flat)
+                    capture(sp + "rope_qk.0.q", qr_flat, qh)
+                    capture(sp + "rope_qk.0.k", kr_flat, kh)
 
                 scale = 1.0 / math.sqrt(float(max(1, head_dim)))
                 ctx = _causal_attention(
@@ -764,18 +777,18 @@ class SnapshotQwenLikeOracle:
 
                 ctx = ctx.permute(0, 2, 1, 3).contiguous().view(bsz, tsz, -1)
                 if capture_slots:
-                    slot_map[sp + f"{attn_slot}.0.out"] = self._npflat(ctx)
+                    capture(sp + f"{attn_slot}.0.out", ctx)
                 if gate is not None:
                     ctx = ctx * torch.sigmoid(gate)
                     if capture_slots:
-                        slot_map[sp + "attn_gate_sigmoid_mul.0.out"] = self._npflat(ctx)
+                        capture(sp + "attn_gate_sigmoid_mul.0.out", ctx)
 
                 attn_out = _apply_affine(ctx, wo, bo)
                 if capture_slots:
-                    slot_map[sp + "out_proj.0.y"] = self._npflat(attn_out)
+                    capture(sp + "out_proj.0.y", attn_out)
                 x = residual + attn_out
                 if capture_slots:
-                    slot_map[sp + "residual_add.0.out"] = self._npflat(x)
+                    capture(sp + "residual_add.0.out", x)
 
             residual2 = x
             ln2 = _first_present(
@@ -785,8 +798,8 @@ class SnapshotQwenLikeOracle:
             assert ln2 is not None
             x_norm2, rstd2 = self._rms_norm_with_cache(x, ln2, eps)
             if capture_slots:
-                slot_map[sp + "rmsnorm.1.output"] = self._npflat(x_norm2)
-                slot_map[sp + "rmsnorm.1.rstd_cache"] = self._npflat(rstd2)
+                capture(sp + "rmsnorm.1.output", x_norm2)
+                capture(sp + "rmsnorm.1.rstd_cache", rstd2)
 
             w1 = _first_present(
                 self._get(pref + "ffn_gate", required=False),
@@ -802,30 +815,30 @@ class SnapshotQwenLikeOracle:
 
             gate_up = _apply_affine(x_norm2, w1, b1)
             if capture_slots:
-                slot_map[sp + "mlp_gate_up.0.y"] = self._npflat(gate_up)
+                capture(sp + "mlp_gate_up.0.y", gate_up)
             mlp_hidden = _apply_glu_activation(gate_up, mlp_activation)
             if capture_slots:
-                slot_map[sp + f"{mlp_activation_slot}.0.out"] = self._npflat(mlp_hidden)
+                capture(sp + f"{mlp_activation_slot}.0.out", mlp_hidden)
             mlp_out = _apply_affine(mlp_hidden, w2, b2)
             if capture_slots:
-                slot_map[sp + "mlp_down.0.y"] = self._npflat(mlp_out)
+                capture(sp + "mlp_down.0.y", mlp_out)
             x = residual2 + mlp_out
             if capture_slots:
-                slot_map[sp + "residual_add.1.out"] = self._npflat(x)
+                capture(sp + "residual_add.1.out", x)
 
         final_ln = self._get("final_ln_weight")
         assert final_ln is not None
         x, rstd_final = self._rms_norm_with_cache(x, final_ln, eps)
         if capture_slots:
-            slot_map["act.Sfooter.rmsnorm.0.output"] = self._npflat(x)
-            slot_map["act.Sfooter.rmsnorm.0.rstd_cache"] = self._npflat(rstd_final)
+            capture("act.Sfooter.rmsnorm.0.output", x)
+            capture("act.Sfooter.rmsnorm.0.rstd_cache", rstd_final)
 
         lm_head = self._get("output.weight", required=False)
         if lm_head is None:
             lm_head = tok
         logits = torch.matmul(x, lm_head.transpose(0, 1))
         if capture_slots:
-            slot_map["act.Sfooter.logits.0.y"] = self._npflat(logits)
+            capture("act.Sfooter.logits.0.y", logits)
 
             if saved_attn_slot_names:
                 for idx, name in enumerate(saved_attn_slot_names):
@@ -924,6 +937,7 @@ def compute_loss_logits_and_gradients_from_snapshot_array(
     input_ids: Sequence[int],
     targets: Sequence[int],
     *,
+    activation_trace: Optional[Dict] = None,
     parameter_names: Sequence[str],
     valid_tokens: Optional[int] = None,
 ) -> tuple[float, np.ndarray, Dict[str, np.ndarray]]:
@@ -953,7 +967,14 @@ def compute_loss_logits_and_gradients_from_snapshot_array(
     model = SnapshotQwenLikeOracle(weights, cfg)
     x = torch.tensor(list(input_ids), dtype=torch.long).view(1, -1)
     y = torch.tensor(list(targets), dtype=torch.long).view(1, -1)
-    logits = model.forward(x)
+    if activation_trace is None:
+        logits = model.forward(x)
+    else:
+        activation_trace["gradients"] = {}
+        logits, activation_trace["forward"] = model._forward_core(
+            x, capture_slots=True, slot_gradients=activation_trace["gradients"],
+            saved_attn_slot_names=_saved_attn_slot_names(runtime_summary),
+        )
     active = int(valid_tokens) if valid_tokens is not None else int(y.shape[1])
     active = max(1, min(active, int(logits.shape[1]), int(y.shape[1])))
     loss = F.cross_entropy(
