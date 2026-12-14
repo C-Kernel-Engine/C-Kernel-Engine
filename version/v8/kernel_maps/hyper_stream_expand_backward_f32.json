@@ -1,0 +1,109 @@
+{
+  "id": "hyper_stream_expand_backward_f32",
+  "op": "hyper_stream_expand",
+  "variant": "fp32_training_backward",
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "streams*hidden_dim"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "hidden_dim"
+      ]
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "streams",
+    "hidden_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "hyper_stream_expand_backward_f32",
+    "c_declaration": "void hyper_stream_expand_backward_f32(const float *d_output, float *d_input, int rows, int streams, int hidden_dim);",
+    "sources": [
+      "src/kernels/hyper_connection_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float *"
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float *"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows"
+      },
+      {
+        "name": "streams",
+        "source": "runtime:streams"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "runtime:hidden_dim"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "buffer_spans": [
+      {
+        "pointer": "d_output",
+        "rows": "rows",
+        "width": [
+          "streams",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "d_input",
+        "rows": "rows",
+        "width": "hidden_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_hyper_training.py"
+    ]
+  }
+}
