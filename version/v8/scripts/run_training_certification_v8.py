@@ -388,6 +388,49 @@ def _activation_snapshot(lib: ctypes.CDLL, summary: Mapping[str, Any]) -> dict[s
     return out
 
 
+def check_mean_ce(logits, gradient, expected_targets, vocab, ignore_index=-100):
+    """Check the observed mean CE seed against independently intended labels.
+
+    A saturated supervised row may legitimately have zero gradient. Ignored
+    rows, however, must be exactly zero. Never infer intent from the seed.
+    """
+    targets = np.asarray(expected_targets).reshape(-1)
+    valid = targets != ignore_index
+    count = int(valid.sum())
+    if (
+        not count
+        or vocab < 1
+        or not np.issubdtype(targets.dtype, np.integer)
+        or np.any((targets[valid] < 0) | (targets[valid] >= vocab))
+    ):
+        return dict(passed=False, reason="invalid or empty CE supervision")
+    scores = np.asarray(logits, dtype=np.float64)
+    seed = np.asarray(gradient)
+    if scores.size != targets.size * vocab or seed.size != scores.size:
+        return dict(passed=False, reason="missing or malformed CE tensors")
+    scores = scores.reshape(-1, vocab)
+    seed = seed.reshape(scores.shape)
+    if not np.isfinite(scores).all() or not np.isfinite(seed).all():
+        return dict(passed=False, reason="nonfinite CE tensors")
+    probs = np.exp(scores - scores.max(axis=1, keepdims=True))
+    probs /= probs.sum(axis=1, keepdims=True)
+    probs[valid, targets[valid]] -= 1
+    leaked = ~valid & (seed != 0).any(axis=1)
+    # Compare before reduction so long prompts cannot hide missing seeds.
+    wrong = valid & ~np.isclose(
+        seed.astype(np.float64) * count, probs, atol=1e-6, rtol=1e-5
+    ).all(axis=1)
+    bad = np.flatnonzero(leaked | wrong)
+    return dict(
+        passed=not bad.size,
+        supervised=count,
+        ignored=int((~valid).sum()),
+        leaked_rows=np.flatnonzero(leaked).tolist(),
+        wrong_rows=np.flatnonzero(wrong).tolist(),
+        first_bad_row=int(bad[0]) if bad.size else None,
+    )
+
+
 def _compare_tensor(actual: np.ndarray, expected: np.ndarray, abs_tol: float, rel_tol: float) -> dict[str, Any]:
     actual = np.asarray(actual, dtype=np.float32).reshape(-1)
     expected = np.asarray(expected, dtype=np.float32).reshape(-1)
@@ -851,6 +894,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         )
         if xray:
             report["checks"]["activation_xray"] = trace.report(reference, _compare_tensor, args)
+            report["checks"]["loss_seed"] = check_mean_ce(
+                ck_logits, trace.gradients.get(logits_name, []), token_values[1:], int(args.vocab)
+            )
         report["checks"]["parameter_inventory"] = {
             "passed": True,
             "count": len(inventory),
