@@ -1028,6 +1028,7 @@ TEST_SUITES = {
     "zaya_single_forward": TestSuite(
         "Generated ZAYA BF16 Single-Forward Verification and Markov Drafts", "inference",
         ROOT / "tests" / "test_v8_zaya_single_forward.py", pytest=True,
+        timeout_sec=300,  # Compile a cached and an ordinary graph at each rejection boundary.
     ),
     "zaya_decoder": TestSuite(
         "Generated ZAYA BF16 Token Readout and Continuation", "inference",

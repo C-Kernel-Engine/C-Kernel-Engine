@@ -114,7 +114,6 @@ def test_generated_single_forward(tmp_path):
     prompt, drafts = [3, 8, 11], [7, 0, 1, 2, 3, 5, 6]
     forward, retain = compile_step(tmp_path / "joint", torch, len(prompt), g, weights)
     target, canvas, hidden, raw = forward(prompt, drafts)
-    cache = retain([*drafts[:3], 12])
     changed, alternate, _, _ = forward(prompt, [12] * 7)
     assert torch.equal(canvas, alternate)
     assert torch.equal(target[0], changed[0]) and not torch.equal(target[1:], changed[1:])
@@ -133,10 +132,32 @@ def test_generated_single_forward(tmp_path):
     for i in (0, 3, 7):
         expected, _ = run_decoder(tmp_path / str(i), torch, prompt + drafts[:i], g, regular)
         assert torch.equal(target[i].float(), expected[0])
-    continuation, _ = compile_step(tmp_path / "cached", torch, 1, g, weights, history=cache)
-    cached, _, _, _ = continuation([12], [5] * 7)
-    expected, _ = run_decoder(tmp_path / "full", torch, prompt + drafts[:3] + [12], g, regular)
-    assert torch.equal(cached[0].float(), expected[0])
+    # Build a real greedy prefix one token at a time. At each length, force
+    # two different rejected suffixes through the decoder and verifier.
+    greedy = []
+    for count in range(7):
+        probe, _, _, _ = forward(prompt, greedy + [0] * (7 - count))
+        correction = probe[count].argmax().item()
+        committed = greedy + [correction]
+        cache = None
+        for shift in (1, 2):
+            candidates = greedy + [(correction + shift) % g["vocab"]] * (7 - count)
+            verified, masked, _, _ = forward(prompt, candidates)
+            actual, _, _ = mtp(verified, masked, candidates)
+            assert actual == committed
+            assert torch.equal(verified[: count + 1], probe[: count + 1])
+            retained = retain(actual)
+            if cache is not None:
+                # Identical next anchor and every byte of continuation state.
+                for left, right in zip(cache, retained, strict=True):
+                    for name in left:
+                        np.testing.assert_array_equal(left[name], right[name])
+            cache = retained
+        continuation, _ = compile_step(tmp_path / f"cached-{count}", torch, 1, g, weights, history=cache)
+        cached, _, _, _ = continuation([correction], [5] * 7)
+        expected, _ = run_decoder(tmp_path / f"full-{count}", torch, prompt + committed, g, regular)
+        assert torch.equal(cached[0].float(), expected[0])
+        greedy = committed
     projection = torch.from_numpy(weights["diffusion_output_layer.weight"]).view(torch.bfloat16)
     assert torch.equal(canvas, (hidden.double() @ projection.double().T).bfloat16())
     for count in range(8):
@@ -191,3 +212,100 @@ def test_short_markov_chain(tmp_path):
         run(target, canvas[:1], [])
     with pytest.raises(ValueError):
         run(target, canvas, [0, 4])
+
+
+@pytest.mark.parametrize(
+    "reference_ids,eos,stop,compared,unchecked",
+    [
+        ([1, 2], 7, "reference_exhausted", 2, 2),
+        ([1], 7, "reference_exhausted", 1, 3),
+        ([1, 2, 5, 4], 7, "token_mismatch", 4, 0),
+        ([1, 2, 3], 3, "eos", 3, 0),
+        ([1, 2, 3, 4, 5], 7, "pass_limit", 4, 0),
+        ([1, 2, 3, 4], 7, "logit_mismatch", 4, 0),
+    ],
+)
+def test_replay_coverage(tmp_path, monkeypatch, capsys, reference_ids, eos, stop, compared, unchecked):
+    """Exercise CLI status and JSON with deterministic blocks and a short oracle."""
+    import json
+    import sys
+
+    torch = pytest.importorskip("torch")
+    from tests import replay_zaya_single_forward as replay
+
+    config = dict(
+        eos_token_id=eos,
+        single_forward=dict(block_size=16, draft_head_type="dspark_markov", markov_rank=256, mask_token_id=4),
+    )
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    logits = np.eye(8, dtype=np.float32)[reference_ids]
+    if stop == "logit_mismatch":
+        logits[2, 0] = 0.25  # Argmax still matches.
+    fixture = tmp_path / "reference.npz"
+    np.savez(fixture, prompt_ids=np.array([[6]]), expected_ids=reference_ids, logits=logits)
+    output = tmp_path / "run"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "replay",
+            "--checkpoint",
+            str(tmp_path),
+            "--reference",
+            str(fixture),
+            "--output",
+            str(output),
+            "--checkpoint-revision",
+            "fixture",
+        ],
+    )
+    monkeypatch.setattr(torch, "set_num_threads", lambda n: None)
+    monkeypatch.setattr(replay, "decoder_geometry", lambda config: {"vocab": 8})
+    monkeypatch.setattr(replay, "build_decoder", lambda *a, **kw: (None, None, {}))
+    monkeypatch.setattr(replay, "load_weights", lambda *a: {})
+
+    def zeros(*shape):
+        return torch.zeros(*shape, dtype=torch.bfloat16)
+
+    monkeypatch.setattr(
+        replay,
+        "load_file",
+        lambda path: {
+            "diffusion_output_layer.weight": zeros(8, 2),
+            "diffusion_markov_head.w1": zeros(8, 256),
+            "diffusion_markov_head.w2": zeros(256, 8),
+        },
+    )
+    retained = []
+
+    def compile_block(directory, *a, **kw):
+        directory.mkdir(parents=True)
+        target = torch.eye(8, dtype=torch.bfloat16)[[1] if not retained else [2, 3, 4]]
+        return (lambda *args, **kwargs: (target, zeros(16, 8), zeros(16, 2), None)), retained.append
+
+    monkeypatch.setattr(replay, "compile_step", compile_block)
+
+    def verify(target, canvas, drafts):
+        return target.argmax(1).tolist(), [2, 3, 5, 0, 0, 0, 0], zeros(7, 8)
+
+    monkeypatch.setattr(replay, "compile_mtp", lambda *a: verify)
+    failed = stop not in ("eos", "pass_limit")
+    assert replay.main() == int(failed)
+    summary = json.loads((output / "summary.json").read_text())
+    assert summary["stop_reason"] == stop
+    assert summary["parity_status"] == ("fail" if failed else "pass")
+    assert summary["compared_tokens"] == compared
+    assert summary["unchecked_tokens"] == unchecked
+    assert summary["generated_tokens"] == compared + unchecked
+    assert summary["attempted_drafts"] == 7 and summary["accepted_drafts"] == 2
+    assert summary["bootstrap_tokens"] == 1 and summary["bonus_tokens"] == 0
+    assert summary["correction_tokens"] == int(stop != "eos")
+    assert retained == [[1], [2, 3] if stop == "eos" else [2, 3, 4]]
+    assert summary["checkpoint_revision"] == "fixture"
+    assert summary["cpu_profile"] == "portable_experimental"
+    assert summary["total_seconds"] >= sum(
+        summary[name + "_seconds"]
+        for name in ("build", "forward", "proposal_verification", "state_retention", "oracle")
+    )
+    if failed:
+        assert stop in capsys.readouterr().err
