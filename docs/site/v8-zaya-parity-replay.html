@@ -1031,7 +1031,7 @@
 <div class="container">
 <h1>ZAYA1.5 CPU diffusion decoding and multi-token prediction</h1>
 <p>C-Kernel-Engine (CKE) runs <strong>ZAYA1.5-8B-Diffusion</strong> on CPU
-in an experimental offline BF16 replay. Generated C runs the 40-layer
+in the experimental <a href="#resident">CKE REPL and HTTP server</a> and in offline BF16 replay. Generated C runs the 40-layer
 decoder and verifies multiple draft tokens per pass. On a Ryzen 9 9950X3D
 the checksum chat accepted two drafts before a correction. The France
 prompt rejected the first draft. All six compared target rows passed
@@ -1040,7 +1040,49 @@ the PyTorch tolerance across these two short examples.</p>
 masked diffusion head. The <a href="#single-forward">replay instructions</a>
 exercise the draft head and the target decoder together. The
 <a href="#autoregressive">autoregressive baseline</a> tests the decoder alone.
-A throughput comparison requires a resident runtime and longer runs.</p>
+A throughput comparison requires matched, longer runs.</p>
+<h2 id="resident">Run ZAYA1.5 in the CKE REPL or HTTP server</h2>
+<p>Use the complete local <a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153">pinned release</a>
+including the SafeTensors shards, index, draft heads, tokenizer, generation config and chat template.
+The experimental packed BF16 session requires Linux with AVX512 BF16, a C compiler,
+the v8 Python environment and the text serving dependencies for template rendering.
+Allow about 19 GB just for the decoder arena plus mapped weights, compiler and workspace.
+Use a fresh run directory for each launch. Place <code>--runtime zaya</code> immediately after the model directory.</p>
+<pre><code class="language-sh">python -m pip install -r server/requirements-text-serving.txt
+export CK_NUM_THREADS=4 OMP_NUM_THREADS=4
+runner=version/v8/scripts/cks-v8-run
+"$runner" run "$model" --runtime zaya --context-len 256 --max-tokens 24 \
+    --run build/zaya-chat --generate-visualizer
+# Enter a question, then /exit. Add --prompt 'What is 2+2?' for one turn.
+"$runner" serve "$model" --runtime zaya --context-len 512 --port 8080
+# From another shell
+curl -N http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' \
+    -d '{"model":"zaya","messages":[{"role":"user","content":"What is 2+2?"}],"temperature":0,"max_tokens":24,"stream":true}'
+curl http://127.0.0.1:8080/v1/responses -H 'Content-Type: application/json' \
+    -d '{"model":"zaya","input":"What is the capital of France?","max_output_tokens":24}'
+</code></pre>
+<p>The v8 launcher uses the existing Python REPL and loopback server. Python loads the
+checkpoint, prepares rotary tables, renders prompts and manages verified state. Generated
+C executes prompt, decode and Markov circuits. Inspect <code>ir_report.html</code> in
+the run directory, <code>markov/</code> and each retained <code>prefill-*/</code>.
+The first request at a new prompt length compiles a specialized prefill circuit to
+preserve expert grouping. The two most recent lengths share the resident weights.
+New requests reset history. Greedy decoding only, up to 2,048 tokens including output.
+This adapter does not implement the standalone <code>ck-cli-v8</code> ABI or quantized serving.</p>
+<p>On Ryzen 9 9950X3D, both four-token reference sequences below passed full-row
+comparisons with the existing absolute and relative tolerances of 0.02. The repeated
+first request passed too. The raw text committed blocks of 1, 1 and 2 tokens.
+The checksum prompt committed 1 and 3. The reference harness uses recorded token IDs.
+REPL and HTTP smoke tests separately exercised the release template with thinking disabled.
+These checks establish short greedy continuation. Throughput gains remain unverified.</p>
+<pre><code class="language-sh">python tests/capture_zaya_text_reference.py --model "$model" --output "$plain" \
+    --threads 8 --prompt 'The capital of France is'
+python tests/capture_zaya_text_reference.py --model "$model" --output "$chat" \
+    --threads 8 --chat --prompt 'Explain why a checksum changes when a file changes.'
+python -m tests.replay_zaya_resident --checkpoint "$model" \
+    --reference "$plain/reference.npz" --reference "$chat/reference.npz" \
+    --reference "$plain/reference.npz"
+</code></pre>
 <h2 id="single-forward">ZAYA1.5 single-forward diffusion on CPU</h2>
 <p>The experimental greedy BF16 replay uses the
 <a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153">released checkpoint and draft heads</a>.

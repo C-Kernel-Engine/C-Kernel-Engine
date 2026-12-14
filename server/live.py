@@ -2210,6 +2210,14 @@ def create_app(
             body.temperature if body.temperature is not None else temperature
         )
         top_p_eff = body.top_p if body.top_p is not None else top_p
+        validate_sampling = getattr(session, "validate_sampling", None)
+        if callable(validate_sampling):
+            try:
+                validate_sampling(temperature_eff, top_p_eff)
+            except ValueError as exc:
+                raise _harness_error(
+                    400, str(exc), err_type="invalid_request_error", code="unsupported_sampling",
+                ) from exc
         effective_flags = flags
         # Fail-closed backstop: admission below rejects over-capacity requests,
         # and the native side must never silently truncate a prompt that slips

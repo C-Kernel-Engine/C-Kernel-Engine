@@ -2687,7 +2687,8 @@ def chat_loop(model: CKModel, temperature: float = 0.7, max_tokens: int = 100,
               multiline_input: bool = False,
               stop_on_text: Optional[List[str]] = None,
               speculative: Optional[SpeculativeConfig] = None,
-              input_fn: Callable[[str], str] = input):
+              input_fn: Callable[[str], str] = input,
+              generate_fn: Optional[Callable] = None):
     """Interactive chat loop."""
     print("\n" + "=" * 60)
     print("  C-Kernel-Engine Chat")
@@ -2750,7 +2751,7 @@ def chat_loop(model: CKModel, temperature: float = 0.7, max_tokens: int = 100,
 
         # Generate response
         print("\033[94mAssistant: \033[0m", end='', flush=True)
-        response = generate(model, prompt, max_tokens=max_tokens,
+        response = (generate_fn or generate)(model, prompt, max_tokens=max_tokens,
                           temperature=temperature, verbose=False,
                           show_stats=show_stats, validator=validator,
                           no_prefill=no_prefill,

@@ -1029,6 +1029,10 @@ TEST_SUITES = {
         "Generated ZAYA Draft Projection Precision", "inference",
         ROOT / "tests" / "test_v8_zaya_packed_drafts.py", pytest=True,
     ),
+    "v8_resident_session": TestSuite(
+        "Checked resident session REPL, stops and HTTP lifecycle", "inference",
+        ROOT / "tests" / "test_v8_resident_session.py", pytest=True,
+    ),
     "zaya_single_forward": TestSuite(
         "Generated ZAYA BF16 Single-Forward Verification and Markov Drafts", "inference",
         ROOT / "tests" / "test_v8_zaya_single_forward.py", pytest=True,
