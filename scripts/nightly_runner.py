@@ -2781,6 +2781,10 @@ TEST_SUITES = {
         "parity",
         ROOT / "tests" / "test_v8_numeric_parity_qwen3vl_mmproj.py",
     ),
+    "v8_practical_speculation": TestSuite(
+        "Practical speculation prompt and comparison contracts", "inference",
+        ROOT / "tests" / "test_v8_practical_speculation.py", pytest=True,
+    ),
     "v8_qwen35_import_policy": TestSuite(
         "Qwen Hybrid GGUF Import and Stop Policy",
         "inference",

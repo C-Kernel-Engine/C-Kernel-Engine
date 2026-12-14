@@ -1224,6 +1224,37 @@ make test-v8-arm-model-smoke CK_ARM_MODEL_DIR=/path/to/generated-v8-model</pre><
     <p>For low-RAM deployment, set <code>CK_BUMP_FORCE_MIXED=1</code>: Linux overcommit can let an anonymous reservation succeed before the process is OOM-killed. Mapping weights from disk does not prove that the full model will fit or run at useful speed. Page faults, activations and tokenizer memory are separate costs. On TDA4VM, the 2.33&nbsp;GiB Nanbeige BUMP mapped successfully, but end-to-end Nanbeige inference has not been certified. A full 262k-token Gemma SPM tokenizer was OOM-killed; tokenizer-disabled token-ID inference passed. Test raw-text chat separately.</p>
 </div>
 
+<div class="card" id="practical-speculation">
+    <h3>Test speculation on real requests</h3>
+    <p>Run the same compiled target twice, first as a greedy reference and then with proposals drawn
+    from earlier occurrences of the last three tokens. This option works without separate draft weights.
+    The current chat verifier still calls the target for each token. Use this comparison to test
+    continuation and estimate proposal acceptance. Native multi-token prediction (MTP) requires
+    its own proposal circuit and batched verification measurements.</p>
+    <pre>python version/v8/scripts/ck_run_v8.py run "$GGUF" --run "$RUNTIME" \
+    --context-len 8192 --prefill-chunk-len 4096 --generate-only
+CK_NUM_THREADS=8 python version/v8/scripts/bench_practical_speculation_v8.py \
+    --model "$RUNTIME" --output build/practical-run-1 --repeats 3</pre>
+    <p>Use a fresh output directory each time. The benchmark reads seven sections of the project README
+    and inserts fictional release review notes near the beginning, middle and end. The
+    <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/test_assets/practical_speculation.json">task file</a>
+    asks for a short executive summary and a complete labeled SVG. For a larger model context, add
+    <code>--extra-context path/to/report.txt --min-prompt-tokens 8192</code>. Reserve space for up to
+    1,024 additional generated tokens. Prompt files and JSON traces contain the supplied document.</p>
+    <p>The benchmark records actual prefill counts, token IDs, termination, decoded text and draft
+    acceptance. Summary checks look for counts and the deployment decision. SVG checks include XML
+    parsing, visible labels and referenced arrows. Review factual meaning and visual layout separately.
+    A failed warmup ends that case early. A passing comparison requires at least 2,048 consumed input tokens,
+    three measured pairs in alternating order, nonempty proposals, exact greedy token and stop parity,
+    normal termination and passing task checks. Otherwise the program exits unsuccessfully.</p>
+    <p>In <code>report.json</code>, <code>wall_ratio</code> divides median ordinary generation time by
+    median lookup time, including tokenization, prefill, drafting, verification and text handling.
+    Loading and compilation are excluded. Failed cases report a null ratio. The nightly
+    <code>v8_practical_speculation</code> suite checks the comparison rules with fixtures. Run the
+    command above for checkpoint evidence. A native MTP speed claim also requires an independent
+    target oracle, correct state after rejection and faster end-to-end execution on the same CPU.</p>
+</div>
+
 <h2>Canonical Text Bring-Up</h2>
 
 <div class="card" id="qwen35-mtp">

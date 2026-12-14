@@ -28,11 +28,28 @@ import numpy as np
 
 
 class SpeculativeConfig:
-    """Runtime controls for greedy speculative decoding."""
+    """Greedy speculation. A null draft model selects prefix lookup."""
 
-    def __init__(self, draft_model: "CKModel", draft_tokens: int = 4):
+    def __init__(self, draft_model: "CKModel | None", draft_tokens: int = 4):
         self.draft_model = draft_model
         self.draft_tokens = max(1, int(draft_tokens))
+
+
+class PromptLookup:
+    """Draft from earlier occurrences of the last three committed tokens."""
+
+    def __init__(self):
+        self.index = {}
+        self.cursor = 3
+
+    def propose(self, tokens, limit):
+        while self.cursor < len(tokens):
+            end = self.cursor
+            self.index[tuple(tokens[end-3:end])] = end
+            self.cursor += 1
+        start = self.index.get(tuple(tokens[-3:]))
+        return [] if start is None else tokens[start:start + limit]
+
 
 # Auto-validation support
 AUTO_VALIDATE_AVAILABLE = False
@@ -1876,8 +1893,10 @@ class CKModel:
         n = len(token_ids)
         tokens = (ctypes.c_int32 * n)(*token_ids)
 
-        self.lib.ck_model_embed_tokens(tokens, n)
-        self.lib.ck_model_forward(None)
+        if self.lib.ck_model_embed_tokens(tokens, n) != 0:
+            raise RuntimeError(f"ck_model_embed_tokens failed for {n} tokens")
+        if self.lib.ck_model_forward(None) != 0:
+            raise RuntimeError("ck_model_forward failed")
 
         # Get logits pointer
         logits_ptr = self.lib.ck_model_get_logits()
@@ -2186,7 +2205,8 @@ def generate(model: CKModel, prompt: str, max_tokens: int = 50,
              no_repeat_ngram_size: int = 0,
              min_new_tokens: int = 0,
              stop_on_text: Optional[List[str]] = None,
-             speculative: Optional[SpeculativeConfig] = None) -> str:
+             speculative: Optional[SpeculativeConfig] = None,
+             trace: Optional[dict] = None) -> str:
     """Generate text from prompt.
 
     Args:
@@ -2223,10 +2243,11 @@ def generate(model: CKModel, prompt: str, max_tokens: int = 50,
     prefill_time = 0.0
     start_time = time.time()
 
+    lookup = PromptLookup() if speculative is not None and speculative.draft_model is None else None
     if speculative is not None:
         if temperature != 0:
             raise ValueError("speculative decoding currently requires greedy mode: set --temperature 0")
-        if not model.has_kv_decode or not speculative.draft_model.has_kv_decode:
+        if not model.has_kv_decode or (lookup is None and not speculative.draft_model.has_kv_decode):
             raise ValueError("speculative decoding requires KV decode support on both target and draft models")
 
     def _first_text_stop() -> Optional[tuple[int, str]]:
@@ -2443,12 +2464,19 @@ def generate(model: CKModel, prompt: str, max_tokens: int = 50,
             logits = model.prefill(token_ids)
         prefill_time = time.time() - t0
 
+        if trace is not None:
+            trace["prefill_tokens"] = model.lib.ck_model_get_active_tokens() if hasattr(model, "lib") else None
         i = 0
         while i < max_tokens:
             if speculative is not None:
                 draft_count = min(speculative.draft_tokens, int(max_tokens) - i)
                 speculative_stats["batches"] += 1
-                draft_tokens = _draft_tokens_from_current_prefix(speculative.draft_model, list(token_ids), draft_count)
+                if lookup is not None:
+                    t_draft = time.perf_counter()
+                    draft_tokens = lookup.propose(token_ids, draft_count)
+                    draft_times.append(time.perf_counter() - t_draft)
+                else:
+                    draft_tokens = _draft_tokens_from_current_prefix(speculative.draft_model, list(token_ids), draft_count)
                 speculative_stats["drafted"] += len(draft_tokens)
                 rejected = False
 
@@ -2483,8 +2511,7 @@ def generate(model: CKModel, prompt: str, max_tokens: int = 50,
                 if stop_reason is not None or gibberish_detected or len(token_ids) >= model.context_window - 1:
                     break
 
-                if not draft_tokens:
-                    rejected = True
+                # Empty proposals (including draft EOS) require a target step.
 
                 if not rejected and i < max_tokens:
                     t_sample = time.time()
@@ -2611,6 +2638,10 @@ def generate(model: CKModel, prompt: str, max_tokens: int = 50,
     if (verbose or show_stats) and stop_reason:
         print(f"\033[90mstop: {stop_reason}\033[0m")
 
+    if trace is not None:
+        trace.update(token_ids=list(generated_tokens), prompt_ids=list(token_ids[:prompt_tokens]),
+                     stop_reason=stop_reason, prefill_seconds=prefill_time, draft_seconds=sum(draft_times),
+                     target_decode_calls=len(decode_times), **speculative_stats)
     return _response_text()
 
 
@@ -2798,7 +2829,10 @@ def main():
                        help="Keep previous prompts/responses in interactive chat (default: off)")
     parser.add_argument("-mli", "--multiline-input", action="store_true",
                        help="Accept pasted multiline turns; submit with /send or / on its own line")
-    parser.add_argument("--speculative-draft-model-dir",
+    proposer = parser.add_mutually_exclusive_group()
+    proposer.add_argument("--speculative-prompt-lookup", action="store_true",
+                          help="Draft from matching token prefixes with sequential greedy verification")
+    proposer.add_argument("--speculative-draft-model-dir",
                        help="Path to a compiled draft model directory for greedy speculative decoding")
     parser.add_argument("--speculative-draft-tokens", type=int, default=4,
                        help="Number of draft tokens to propose per speculative batch (default: 4)")
@@ -2846,6 +2880,10 @@ def main():
 
     draft_model = None
     speculative = None
+    if args.speculative_prompt_lookup:
+        if args.temperature != 0:
+            parser.error("--speculative-prompt-lookup requires --temperature 0")
+        speculative = SpeculativeConfig(None, draft_tokens=args.speculative_draft_tokens)
     if args.speculative_draft_model_dir:
         if args.temperature != 0:
             print("Error: speculative decoding currently requires --temperature 0")
