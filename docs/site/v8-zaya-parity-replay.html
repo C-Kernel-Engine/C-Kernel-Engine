@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZAYA BF16 parity replay  | C-Kernel-Engine</title>
-    <meta name="description" content="C-Kernel-Engine documentation for a CPU-native AI runtime, kernels, code generation, training, and inference on Linux systems.">
+    <title>ZAYA1.5 CPU diffusion decoding and multi-token prediction | C-Kernel-Engine</title>
+    <meta name="description" content="Run ZAYA1.5-8B-Diffusion on CPU with CKE generated C. Reproduce greedy BF16 draft verification, Ryzen results and the open AVX2 parity issue.">
     <meta name="robots" content="index,follow">
     <link rel="canonical" href="https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html">
-    <meta property="og:title" content="ZAYA BF16 parity replay  | C-Kernel-Engine">
-    <meta property="og:description" content="C-Kernel-Engine documentation for a CPU-native AI runtime, kernels, code generation, training, and inference on Linux systems.">
+    <meta property="og:title" content="ZAYA1.5 CPU diffusion decoding and multi-token prediction | C-Kernel-Engine">
+    <meta property="og:description" content="Run ZAYA1.5-8B-Diffusion on CPU with CKE generated C. Reproduce greedy BF16 draft verification, Ryzen results and the open AVX2 parity issue.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html">
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
@@ -1029,11 +1029,18 @@
     </header>
     <main>
 <div class="container">
-<h1>ZAYA BF16 parity replay</h1>
-<p>The released graph has an offline generated C token-to-logit path. The
-acceptance case uses the published checkpoint, identical prompt tokens
-and teacher-forced cached continuation. Keep full-model parity open
-until the entire trajectory passes on more than one prompt.</p>
+<h1>ZAYA1.5 CPU diffusion decoding and multi-token prediction</h1>
+<p>C-Kernel-Engine (CKE) runs <strong>ZAYA1.5-8B-Diffusion</strong> on CPU
+in an experimental offline BF16 replay. Generated C runs the 40-layer
+decoder and verifies multiple draft tokens per pass. On a Ryzen 9 9950X3D
+the checksum chat accepted two drafts before a correction. The France
+prompt rejected the first draft. All six compared target rows passed
+the PyTorch tolerance across these two short examples.</p>
+<p>This form of multi-token prediction (MTP) uses the model's own
+masked diffusion head. The <a href="#single-forward">replay instructions</a>
+exercise the draft head and the target decoder together. The
+<a href="#autoregressive">autoregressive baseline</a> tests the decoder alone.
+A throughput comparison requires a resident runtime and longer runs.</p>
 <h2 id="single-forward">ZAYA1.5 single-forward diffusion on CPU</h2>
 <p>The experimental greedy BF16 replay uses the
 <a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153">released checkpoint and draft heads</a>.
@@ -1072,6 +1079,12 @@ precision after rounding. This comparison does not independently certify
 the masked backbone against vLLM. The small nightly fixture additionally
 checks all acceptance lengths and compares the canvas to a separate
 contiguous masked pass.</p>
+<p>For the second fixture, omit <code>--chat</code> and set
+<code>--prompt 'The capital of France is'</code> with new output directories.
+The two packed passes produced 142253 and 1390. Their maximum absolute
+errors were 0.5 and 0.25, within the same per-logit bounds.</p>
+<p>Inspect the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/b5a3e36face7f3b1c4187ef2615aacd0e86191a3/version/v8/scripts/build_markov_mtp_v8.py">generated circuit builder</a>
+and the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1604">implementation and validation report</a>.</p>
 <p>The portable AVX2 profile remains experimental. On the literal
 France prompt both the ordinary decoder and the initial joint replay
 selected 207071 instead of 142253. Each exceeded tolerance at 18,708
@@ -1079,7 +1092,7 @@ logits. Keep this case open. The replay rebuilds the decoder for each
 cache length, stages the two circuits separately and times execution
 without construction or the oracle. It does not establish serving
 throughput, stochastic sampling, quantization or training support.</p>
-<h2>Capture and compare</h2>
+<h2 id="autoregressive">Capture and compare autoregressive decoding</h2>
 <p>Use the same machine and CPU affinity for both sides. Record checkpoint
 revision, shard hashes, Transformers and PyTorch versions, CPU, thread
 count, and the CKE revision. The commands below use a preinstalled local
