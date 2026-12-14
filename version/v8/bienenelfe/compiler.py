@@ -20,11 +20,26 @@ class Config:
     eps: float
     window: int
     block: int
+    qwen_moe: bool = False
 
     @classmethod
     def read(cls, doc):
         dense = doc["architectures"] == ["LlamaForCausalLM"]
-        if dense:
+        qwen = doc["architectures"] == ["Qwen3MoeForCausalLM"]
+        if qwen:
+            if (
+                doc["model_type"] != "qwen3_moe"
+                or not doc["norm_topk_prob"]
+                or doc.get("use_sliding_window")
+                or doc.get("rope_scaling")
+                or doc.get("mlp_only_layers")
+                or doc.get("decoder_sparse_step") != 1
+                or not doc.get("use_qk_norm")
+                or doc.get("qkv_bias")
+                or doc.get("quantization_config")
+            ):
+                raise ValueError("unsupported Qwen3 MoE layout")
+        elif dense:
             if (
                 doc["model_type"] != "llama"
                 or doc.get("rope_scaling")
@@ -48,7 +63,7 @@ class Config:
                 raise ValueError("unsupported sparse decoder configuration")
         if (
             doc["hidden_act"] != "silu"
-            or doc["tie_word_embeddings"]
+            or doc["tie_word_embeddings"] != qwen
             or doc.get("attention_bias")
             or doc.get("mlp_bias")
             or doc.get("attention_dropout", 0)
@@ -57,7 +72,7 @@ class Config:
         depth = doc["num_hidden_layers"]
         if type(depth) is not int or not 1 <= depth <= 128:
             raise ValueError("invalid layer count")
-        types = ["full_attention"] * depth if dense else doc["layer_types"]
+        types = ["full_attention"] * depth if dense or qwen else doc["layer_types"]
         if len(types) != depth or set(types) - {"full_attention", "sliding_attention"}:
             raise ValueError("invalid attention schedule")
         return cls(
@@ -72,8 +87,9 @@ class Config:
             doc["vocab_size"],
             doc["rope_theta"],
             doc["rms_norm_eps"],
-            1 if dense else doc["sliding_window"],
-            1 if dense else 64,
+            1 if dense or qwen else doc["sliding_window"],
+            1 if dense or qwen else 64,
+            qwen,
         )
 
     def __post_init__(self):
@@ -95,6 +111,7 @@ class Config:
         if (
             not 1 <= len(self.layers) <= 128
             or any(type(x) is not bool for x in self.layers)
+            or (self.qwen_moe and (not self.experts or any(self.layers)))
             or self.h % self.kv
             or self.d % 2
             or type(self.experts) is not int
@@ -115,7 +132,7 @@ class Config:
 def parameters(c):
     """Names, shape and storage in native ABI order. Scale tensors follow their matrix."""
     n, m = c.n, c.m
-    dense, fp = "BF16", "F8_E4M3" if c.experts else "BF16"
+    dense, fp = "BF16", "F8_E4M3" if c.experts and not c.qwen_moe else "BF16"
     yield "model.embed_tokens.weight", (c.vocab, n), dense
     yield "model.norm.weight", (n,), dense
     yield "lm_head.weight", (c.vocab, n), dense
@@ -130,11 +147,13 @@ def parameters(c):
         if c.experts:
             yield p + "self_attn.q_norm.weight", (c.d,), dense
             yield p + "self_attn.k_norm.weight", (c.d,), dense
-            yield p + "post_attn_norm.weight", (n,), dense
-            yield p + "post_ffn_norm.weight", (n,), dense
+            if not c.qwen_moe:
+                yield p + "post_attn_norm.weight", (n,), dense
+                yield p + "post_ffn_norm.weight", (n,), dense
             yield p + "mlp.gate.weight", (c.experts, n), dense
-            yield p + "moe.router.expert_bias", (c.experts,), dense
-        for j in range(c.experts + 1):
+            if not c.qwen_moe:
+                yield p + "moe.router.expert_bias", (c.experts,), dense
+        for j in range(c.experts + int(not c.qwen_moe)):
             stem = (
                 ""
                 if not c.experts
@@ -154,7 +173,10 @@ def generate(c, tokens, context=0):
     if type(tokens) is not int or not 1 <= tokens <= 1024:
         raise ValueError("reference sequence must contain 1..1024 tokens")
     sparse = bool(c.experts)
+    sandwich = sparse and not c.qwen_moe
+    base = 9 if c.qwen_moe else (12 if sparse else 6)
     dims = dict(
+        QWEN=int(c.qwen_moe),
         T=tokens,
         N=c.n,
         H=c.h,
@@ -167,8 +189,8 @@ def generate(c, tokens, context=0):
         K=c.k,
         BLOCK=c.block,
         WINDOW=c.window,
-        BASE=12 if sparse else 6,
-        STRIDE=(12 if sparse else 6) + 3 * (c.experts + 1),
+        BASE=base,
+        STRIDE=base + 3 * (c.experts + int(not c.qwen_moe)),
     )
     fields, calls = {}, []
 
@@ -216,7 +238,7 @@ def generate(c, tokens, context=0):
             src = name + "n"
             norm(name, src, 6 + j, heads)
         field(name + "r", heads * c.d)
-        rot = "local" if sparse else "1"
+        rot = "local" if sandwich else "1"
         op(
             f"rotate(a->{src},a->{name}r,{heads},{rot},0,r->pos);",
             f"rotate(g->{name}r,g->{src},{heads},{rot},1,r->pos);",
@@ -227,28 +249,28 @@ def generate(c, tokens, context=0):
         "attention(local,a->qr,a->kr,a->v,a->att,g->qr,g->kr,g->v,g->att);",
     )
     matrix("att", "o", 5, c.n)
-    if sparse:
+    if sandwich:
         norm("o", "on", 8)
-    add("x", "on" if sparse else "o", "res")
+    add("x", "on" if sandwich else "o", "res")
     norm("res", "ff", 1)
     if sparse:
-        matrix("ff", "z", 10, c.experts)
+        matrix("ff", "z", 8 if c.qwen_moe else 10, c.experts)
         field("ids", c.k)
         field("gates", c.k)
     else:
         for name in ("z", "ids", "gates"):
             field(name, 1)
     field("mix", c.n)
-    # Top-k is discrete. The expert adjoint includes d(sigmoid(logits)) at fixed selected IDs.
+    # Top-k is discrete. The expert adjoint includes the gate Jacobian at fixed selected IDs.
     f = "CHECK(route(r,b+11,a->z,a->ids,a->gates));" if sparse else ""
     prefix = "experts(r,b+BASE,a->ff,a->ids,a->gates,a->mix,"
     op(
         f + "CHECK(" + prefix + "NULL,NULL,NULL));",
         "CHECK(" + prefix + "g->ff,g->z,g->mix));",
     )
-    if sparse:
+    if sandwich:
         norm("mix", "mixn", 9)
-    add("res", "mixn" if sparse else "mix", "out")
+    add("res", "mixn" if sandwich else "mix", "out")
     root = Path(__file__).parent
     dims["MAX_COLS"] = max(c.vocab, c.m, c.h * c.d, c.experts)
     lines = [f"#define {k} {v}" for k, v in dims.items()]
@@ -285,7 +307,9 @@ if __name__ == "__main__":
     import argparse
     import json
 
-    parser = argparse.ArgumentParser(description="Emit decoder C and its ordered weight ABI")
+    parser = argparse.ArgumentParser(
+        description="Emit decoder C and its ordered weight ABI"
+    )
     parser.add_argument("config", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--tokens", type=int, required=True)

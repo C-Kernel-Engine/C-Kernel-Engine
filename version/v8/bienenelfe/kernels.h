@@ -260,7 +260,7 @@ static inline int route(Run *r, int bias, const double *z, double *ids,
     for (int j = 0; j < K; ++j)
       best[j] = -INFINITY;
     for (int e = 0; e < E; ++e) {
-      double score = z[t * E + e] + bf(r->w + bias, e);
+      double score = z[t * E + e] + (QWEN ? 0 : bf(r->w + bias, e));
       if (!isfinite(score))
         return -4;
       for (int j = 0; j < K; ++j)
@@ -274,8 +274,15 @@ static inline int route(Run *r, int bias, const double *z, double *ids,
           break;
         }
     }
-    for (int j = 0; j < K; ++j)
-      gates[t * K + j] = sigmoid(z[t * E + (int)ids[t * K + j]]);
+    if (QWEN) {
+      double sum = 0;
+      for (int j = 0; j < K; j++)
+        sum += (gates[t * K + j] = exp(best[j] - best[0]));
+      for (int j = 0; j < K; j++)
+        gates[t * K + j] /= sum;
+    } else
+      for (int j = 0; j < K; ++j)
+        gates[t * K + j] = sigmoid(z[t * E + (int)ids[t * K + j]]);
   }
   return 0;
 }
@@ -289,10 +296,11 @@ static inline int route(Run *r, int bias, const double *z, double *ids,
 static int experts(Run *r, int base, const double *x, const double *ids,
                    const double *gates, double *y, double *dx, double *dz,
                    const double *dy) {
-  for (int t = 0; t < T; ++t)
-    for (int j = 0; j <= K; ++j) {
+  for (int t = 0; t < T; ++t) {
+    double mean = 0;
+    for (int j = 0; j < K + !QWEN; ++j) {
       int expert = j == K ? E : (int)ids[t * K + j];
-      if (expert < 0 || expert > E)
+      if (expert < 0 || expert >= E + !QWEN)
         return -5;
       int id = base + 3 * expert;
       double p = j == K ? 1 : gates[t * K + j];
@@ -312,7 +320,10 @@ static int experts(Run *r, int base, const double *x, const double *ids,
         dout[i] = p * dy[t * N + i];
         dp += dy[t * N + i] * result[i];
       }
-      if (j < K)
+      if (QWEN) {
+        mean += p * dp;
+        dz[t * E + expert] += p * dp;
+      } else if (j < K)
         dz[t * E + expert] += dp * p * (1 - p);
       CHECK(linear(r, id + 2, 1, M, N, mid, NULL, dmid, dout));
       for (int i = 0; i < M; ++i) {
@@ -323,5 +334,9 @@ static int experts(Run *r, int base, const double *x, const double *ids,
       CHECK(linear(r, id, 1, N, M, x + t * N, NULL, dx + t * N, da));
       CHECK(linear(r, id + 1, 1, N, M, x + t * N, NULL, dx + t * N, db));
     }
+    if (QWEN && dy)
+      for (int j = 0; j < K; j++)
+        dz[t * E + (int)ids[t * K + j]] -= gates[t * K + j] * mean;
+  }
   return finite_rows(dy ? dx : y, T * N);
 }
