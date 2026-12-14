@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable PyTorch parity gate for Qwen3.6 BF16 Gated DeltaNet decode."""
+"""Executable PyTorch parity gate for Qwen3.6 BF16 Gated DeltaNet decode and prefill."""
 
 from __future__ import annotations
 
@@ -27,17 +27,18 @@ def _library_path() -> Path:
     pytest.skip("libckernel_engine.so is not built")
 
 
-def _load_provider():
+def _load_provider(*, prefill=False):
     torch_library = Path(torch.__file__).resolve().parent / "lib" / "libtorch_cpu.so"
     if torch_library.is_file():
         os.environ.setdefault("CK_MKL_LIBRARY", str(torch_library))
         os.environ.setdefault("CK_SLEEF_LIBRARY", str(torch_library))
     lib = ctypes.CDLL(str(_library_path()))
-    provider = lib.gated_deltanet_pytorch_grouped_bf16_forward
+    provider = (lib.gated_deltanet_pytorch_grouped_bf16_prefill_forward if prefill
+                else lib.gated_deltanet_pytorch_grouped_bf16_forward)
     pointer = ctypes.POINTER(ctypes.c_float)
     provider.argtypes = [
         pointer, pointer, pointer, pointer, pointer, pointer, pointer, pointer,
-        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float,
+        *([ctypes.c_int] * (4 if prefill else 3)), ctypes.c_float,
     ]
     provider.restype = None
     return provider
@@ -122,3 +123,31 @@ def test_qwen36_bf16_decode_matches_pytorch_grouped_heads(
         np.testing.assert_allclose(ck_state, reference_state, atol=1e-7, rtol=0.0)
         np.testing.assert_allclose(ck_output, reference_output, atol=5e-7, rtol=0.0)
         assert np.count_nonzero(ck_output == reference_output) / ck_output.size >= 0.999
+
+
+def test_grouped_bf16_prefill_carries_nonzero_state():
+    torch.set_num_threads(1)
+    rows, heads, groups, width = 5, 48, 16, 128
+    rng = np.random.default_rng(1576)
+
+    def values(*shape):
+        return _bf16_values((0.05 * rng.standard_normal((rows, *shape))).astype(np.float32))
+
+    q, k = values(groups, width), values(groups, width)
+    v, g, beta = values(heads, width), values(heads), values(heads)
+    initial = (0.02 * rng.standard_normal((heads, width, width))).astype(np.float32)
+    expected_state = initial.copy()
+    expected = np.empty_like(v)
+    for i in range(rows):
+        expected_state, expected[i] = _pytorch_reference(
+            q[i], k[i], v[i], g[i], beta[i], expected_state)
+    final = np.full_like(initial, np.nan)
+    out = np.full_like(v, np.nan)
+    saved = initial.copy()
+    _load_provider(prefill=True)(
+        *map(_pointer, (q, k, v, g, beta, initial, final, out)),
+        rows, heads, groups, width, ctypes.c_float(1e-6),
+    )
+    np.testing.assert_array_equal(initial, saved)
+    np.testing.assert_array_equal(final.view(np.uint32), expected_state.view(np.uint32))
+    np.testing.assert_array_equal(out.view(np.uint32), expected.view(np.uint32))

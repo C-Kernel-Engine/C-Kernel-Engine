@@ -1082,6 +1082,12 @@ jobs:
           cp docs/site/site/nightly-results/latest.json build/nightly_report.json
           exit "$merge_status"
 
+      - name: Check reviewed kernel oracle cases
+        id: kernel_oracles
+        if: always()
+        continue-on-error: true
+        run: python scripts/audit_kernel_oracles.py --report build/nightly_report.json --require-reviewed
+
       - name: Clean regression run artifacts
         if: always()
         run: |
@@ -1227,6 +1233,8 @@ jobs:
             --runner-outcome "${NIGHTLY_OUTCOME:-failure}" \
             --fast-regression-required "${REGRESSION_SHOULD_RUN:-false}" \
             --fast-regression-outcome "${REGRESSION_OUTCOME:-skipped}"
+
+          test "${{ steps.kernel_oracles.outcome }}" = success
 
   whisper-long-audio:
     name: Whisper ${{ matrix.model }} five-minute E2E

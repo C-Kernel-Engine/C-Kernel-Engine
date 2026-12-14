@@ -80,7 +80,7 @@ def encoder_bridge(features):
 
 class EncoderBridgeTraining(unittest.TestCase):
     def test_decoder_loss_reaches_encoder(self):
-        self.certify(np.eye(4, dtype="f"))
+        self.certify(np.eye(4, dtype="f"), replay_adamw=True)
 
     def test_six_patches_four_queries(self):
         # Fixed patch extraction precedes the first trainable projection.
@@ -89,7 +89,7 @@ class EncoderBridgeTraining(unittest.TestCase):
         # Normalize pixel values from [0, 1] to [-1, 1] before projection.
         self.certify(2 * patches - 1)
 
-    def certify(self, features):
+    def certify(self, features, replay_adamw=False):
         try:
             import torch
         except ImportError as exc:
@@ -123,5 +123,5 @@ class EncoderBridgeTraining(unittest.TestCase):
                          integer_inputs=[2, 2, *range(len(features)), 0, 1, 0, 1, 2, 3],
                          loss_function=lambda x: torch.nn.functional.cross_entropy(
                              x.reshape(2, 2), torch.arange(2)),
-                         gradient_check=assert_gradients, check_evaluation=True, learning_rate=.01,
+                         replay_adamw=replay_adamw, gradient_check=assert_gradients, check_evaluation=True, learning_rate=.01,
                          fresh_process=True, extra_sources=("src/kernels/linear_rows_checked.c",))

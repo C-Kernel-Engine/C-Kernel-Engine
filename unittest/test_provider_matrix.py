@@ -710,7 +710,7 @@ def probe(lib, name, repeats, ggml=None):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--provider", choices=PROVIDERS)
-    p.add_argument("--bench", action="store_true")
+    p.add_argument("--bench", action="store_true", default=os.getenv("CK_PROVIDER_BENCH") == "1")
     p.add_argument("--json", type=Path)
     p.add_argument("--ggml", action="store_true")
     p.add_argument("--baseline", type=Path)

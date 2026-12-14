@@ -20,86 +20,7 @@
 #include <immintrin.h>
 #endif
 
-/* Fast vectorized exp approximation (good for softmax, ~1e-4 relative error) */
-// Based on Schraudolph's algorithm with improved coefficients
-#if defined(__AVX512F__)
-static inline __m512 exp512_approx(__m512 x) {
-    // Clamp to avoid overflow/underflow
-    x = _mm512_max_ps(x, _mm512_set1_ps(-88.0f));
-    x = _mm512_min_ps(x, _mm512_set1_ps(88.0f));
-
-    // exp(x) = 2^(x * log2(e)) = 2^(x * 1.4426950408889634)
-    const __m512 log2e = _mm512_set1_ps(1.4426950408889634f);
-    const __m512 c1 = _mm512_set1_ps(0.693359375f);
-    const __m512 c2 = _mm512_set1_ps(-2.12194440e-4f);
-
-    __m512 t = _mm512_mul_ps(x, log2e);
-    __m512 ti = _mm512_roundscale_ps(t, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
-
-    // Reconstruct remainder: rx = x - ti * ln(2)
-    __m512 rx = _mm512_sub_ps(x, _mm512_mul_ps(ti, c1));
-    rx = _mm512_sub_ps(rx, _mm512_mul_ps(ti, c2));
-
-    // Polynomial approximation for 2^tf on [-0.5, 0.5]
-    const __m512 p0 = _mm512_set1_ps(1.0f);
-    const __m512 p1 = _mm512_set1_ps(0.6931471805599453f);
-    const __m512 p2 = _mm512_set1_ps(0.24022650695910071f);
-    const __m512 p3 = _mm512_set1_ps(0.05550410866482157f);
-    const __m512 p4 = _mm512_set1_ps(0.009618129107628477f);
-
-    __m512 poly = _mm512_fmadd_ps(p4, rx, p3);
-    poly = _mm512_fmadd_ps(poly, rx, p2);
-    poly = _mm512_fmadd_ps(poly, rx, p1);
-    poly = _mm512_fmadd_ps(poly, rx, p0);
-
-    // Scale by 2^ti using integer manipulation
-    __m512i ti_int = _mm512_cvtps_epi32(ti);
-    ti_int = _mm512_add_epi32(ti_int, _mm512_set1_epi32(127));
-    ti_int = _mm512_slli_epi32(ti_int, 23);
-    __m512 scale = _mm512_castsi512_ps(ti_int);
-
-    return _mm512_mul_ps(poly, scale);
-}
-#endif
-
-#if defined(__AVX2__)
-// AVX2 version with integer operations
-static inline __m256 exp256_approx(__m256 x) {
-    // Clamp to avoid overflow/underflow
-    x = _mm256_max_ps(x, _mm256_set1_ps(-88.0f));
-    x = _mm256_min_ps(x, _mm256_set1_ps(88.0f));
-
-    const __m256 log2e = _mm256_set1_ps(1.4426950408889634f);
-    const __m256 c1 = _mm256_set1_ps(0.693359375f);
-    const __m256 c2 = _mm256_set1_ps(-2.12194440e-4f);
-
-    __m256 t = _mm256_mul_ps(x, log2e);
-    __m256 ti = _mm256_round_ps(t, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
-
-    __m256 rx = _mm256_sub_ps(x, _mm256_mul_ps(ti, c1));
-    rx = _mm256_sub_ps(rx, _mm256_mul_ps(ti, c2));
-
-    // Polynomial (use FMA if available)
-    const __m256 p0 = _mm256_set1_ps(1.0f);
-    const __m256 p1 = _mm256_set1_ps(0.6931471805599453f);
-    const __m256 p2 = _mm256_set1_ps(0.24022650695910071f);
-    const __m256 p3 = _mm256_set1_ps(0.05550410866482157f);
-    const __m256 p4 = _mm256_set1_ps(0.009618129107628477f);
-
-    __m256 poly = _mm256_fmadd_ps(p4, rx, p3);
-    poly = _mm256_fmadd_ps(poly, rx, p2);
-    poly = _mm256_fmadd_ps(poly, rx, p1);
-    poly = _mm256_fmadd_ps(poly, rx, p0);
-
-    // Scale by 2^ti using AVX2 integer ops
-    __m256i ti_int = _mm256_cvtps_epi32(ti);
-    ti_int = _mm256_add_epi32(ti_int, _mm256_set1_epi32(127));
-    ti_int = _mm256_slli_epi32(ti_int, 23);
-    __m256 scale = _mm256_castsi256_ps(ti_int);
-
-    return _mm256_mul_ps(poly, scale);
-}
-#endif
+#include "ck_exp_reduced.h"
 
 // AVX/AVX2 horizontal max helper (works for both, uses 256-bit ops only)
 #if defined(__AVX__) || defined(__AVX2__)
@@ -172,7 +93,7 @@ void causal_softmax_head_major(float *scores,
             j = 0;
             for (; j + 16 <= len; j += 16) {
                 __m512 v = _mm512_loadu_ps(&row[j]);
-                __m512 e = exp512_approx(_mm512_sub_ps(v, max_broadcast));
+                __m512 e = ck_exp512_reduced(_mm512_sub_ps(v, max_broadcast));
                 _mm512_storeu_ps(&row[j], e);
                 sum_vec = _mm512_add_ps(sum_vec, e);
             }
@@ -204,7 +125,7 @@ void causal_softmax_head_major(float *scores,
                 row[j] = 0.0f;
             }
 
-#elif defined(__AVX2__)
+#elif defined(__AVX2__) && defined(__FMA__)
             // AVX2: Find max (vectorized)
             __m256 max_vec = _mm256_set1_ps(-INFINITY);
             int j = 0;
@@ -223,7 +144,7 @@ void causal_softmax_head_major(float *scores,
             j = 0;
             for (; j + 8 <= len; j += 8) {
                 __m256 v = _mm256_loadu_ps(&row[j]);
-                __m256 e = exp256_approx(_mm256_sub_ps(v, max_broadcast));
+                __m256 e = ck_exp256_reduced(_mm256_sub_ps(v, max_broadcast));
                 _mm256_storeu_ps(&row[j], e);
                 sum_vec = _mm256_add_ps(sum_vec, e);
             }

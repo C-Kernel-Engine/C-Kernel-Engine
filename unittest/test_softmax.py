@@ -136,9 +136,9 @@ def run_forward_tests(H=8, T=64, warmup=10, iterations=1000):
     # Fast version: trades accuracy for speedup on AVX-512
     report.add_result(TestResult(
         name="Fast (SIMD approx)",
-        passed=diff_fast <= 3e-2,
+        passed=diff_fast <= 1e-5,
         max_diff=diff_fast,
-        tolerance=3e-2,  # Relaxed for SIMD exp approximation
+        tolerance=1e-5,
         pytorch_time=pytorch_time,
         kernel_time=kernel_time_fast
     ))
@@ -255,12 +255,12 @@ def run_backward_tests(H=8, T=64, warmup=10, iterations=1000):
 
     pt_bwd_est = pt_fwd_bwd_time.mean_us - pt_fwd_time.mean_us
 
-    # Fast version: uses exp512_approx in forward, relaxed tolerance
+    # Fast version: propagate the SIMD forward result through backward
     report.add_result(TestResult(
         name="Fast (SIMD fwd+bwd)",
-        passed=diff_fast <= 5e-2,
+        passed=diff_fast <= 1e-5,
         max_diff=diff_fast,
-        tolerance=5e-2,
+        tolerance=1e-5,
         pytorch_time=pt_fwd_bwd_time,
         kernel_time=c_fwd_bwd_fast_time
     ))

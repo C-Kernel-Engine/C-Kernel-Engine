@@ -154,12 +154,11 @@ def run_forward_tests(N=4096, warmup=10, iterations=1000):
     diff_fast = max_diff(out_fast, ref)
     kernel_time_fast = time_function(c_gelu_fast, warmup=warmup, iterations=iterations, name="C GELU Fast")
 
-    # Fast version: trades accuracy for ~2.8x speedup on AVX-512
     report.add_result(TestResult(
         name="Fast (SIMD approx)",
-        passed=diff_fast <= 2e-2,
+        passed=diff_fast <= 1e-5,
         max_diff=diff_fast,
-        tolerance=2e-2,
+        tolerance=1e-5,
         pytorch_time=pytorch_time,
         kernel_time=kernel_time_fast
     ))
@@ -314,9 +313,9 @@ def run_backward_tests(N=4096, warmup=10, iterations=1000):
     # SIMD version: uses tanh512_fast for performance on AVX-512
     report.add_result(TestResult(
         name="SIMD (tanh approx)",
-        passed=diff_simd <= 1e-1,
+        passed=diff_simd <= 1e-5,
         max_diff=diff_simd,
-        tolerance=1e-1,
+        tolerance=1e-5,
         pytorch_time=pt_fwd_bwd_time,
         kernel_time=c_simd_time
     ))
@@ -331,7 +330,19 @@ def run_backward_tests(N=4096, warmup=10, iterations=1000):
         kernel_time=c_scalar_time
     ))
 
-    # Fast version: sigmoid approximation, fastest but least accurate
+    # Check the declared formula independently of the approximation budget
+    # against tanh GELU. A broken sigmoid can fit inside that wider budget.
+    sx = x.detach().clone().requires_grad_(True)
+    (sx * torch.sigmoid(1.702 * sx)).backward(upstream)
+    formula_error = max_diff(dx_fast, sx.grad)
+    report.add_result(TestResult(
+        name="Fast vs sigmoid autograd",
+        passed=formula_error <= 1e-5,
+        max_diff=formula_error,
+        tolerance=1e-5,
+    ))
+
+    # Retain the original bound against the tanh GELU derivative.
     report.add_result(TestResult(
         name="Fast (sigmoid)",
         passed=diff_fast <= 0.15,

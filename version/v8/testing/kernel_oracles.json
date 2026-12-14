@@ -1,0 +1,578 @@
+{
+  "attention_forward_causal_head_major_gqa_flash_strided": {
+    "cases": [
+      "attention_forward_causal_head_major_gqa_flash_strided"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_gemma4": {
+    "cases": [
+      "attention_forward_causal_head_major_gqa_flash_strided_gemma4"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_sliding": {
+    "cases": [
+      "attention_forward_causal_head_major_gqa_flash_strided_sliding"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_sliding_gemma4": {
+    "cases": [
+      "attention_forward_causal_head_major_gqa_flash_strided_sliding_gemma4"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "attention_forward_decode_head_major_gqa_flash_sliding": {
+    "cases": [
+      "attention_forward_decode_head_major_gqa_flash_sliding"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "attention_forward_decode_head_major_gqa_flash_sliding_gemma4": {
+    "cases": [
+      "attention_forward_decode_head_major_gqa_flash_sliding_gemma4"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "attn_gate_sigmoid_mul_backward_f32": {
+    "cases": [
+      "unittest/test_attn_gate_sigmoid_mul.py::test_forward_backward"
+    ],
+    "oracle": "pytorch",
+    "python": "attn_gate_sigmoid_mul"
+  },
+  "attn_gate_sigmoid_mul_forward": {
+    "cases": [
+      "unittest/test_attn_gate_sigmoid_mul.py::test_forward_backward"
+    ],
+    "oracle": "pytorch",
+    "python": "attn_gate_sigmoid_mul"
+  },
+  "ck_attention_project_head_major_quant": {
+    "cases": [
+      "ck_attention_project_head_major_quant"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "ck_qkv_project_head_major_quant": {
+    "cases": [
+      "ck_qkv_project_head_major_quant"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "ck_residual_add_token_major": {
+    "cases": [
+      "ck_residual_add_token_major"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "embedding_forward_bf16_fp32": {
+    "cases": [
+      "embedding_forward_bf16_fp32"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "embedding_forward_fp32": {
+    "cases": [
+      "embedding_forward_fp32"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "embedding_forward_q4_k": {
+    "cases": [
+      "embedding_forward_q4_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "embedding_forward_q5_0": {
+    "cases": [
+      "embedding_forward_q5_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "embedding_forward_q6_k": {
+    "cases": [
+      "embedding_forward_q6_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "embedding_forward_q8_0": {
+    "cases": [
+      "embedding_forward_q8_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "fused_rmsnorm_qkv_prefill_head_major_quant": {
+    "cases": [
+      "fused_rmsnorm_qkv_prefill_head_major_quant"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gated_deltanet_autoregressive_backward_f32": {
+    "cases": [
+      "tests.test_deltanet.TestDeltaNetParity.test_medium_case",
+      "tests.test_deltanet.TestDeltaNetParity.test_production_width",
+      "tests.test_deltanet.TestDeltaNetParity.test_small_case",
+      "tests.test_deltanet.TestDeltaNetParity.test_strict_parity_dispatches_ref",
+      "tests.test_deltanet.TestDeltaNetParity.test_wider_case"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_backward"
+  },
+  "gated_deltanet_autoregressive_forward": {
+    "cases": [
+      "tests.test_deltanet.TestDeltaNetParity.test_medium_case",
+      "tests.test_deltanet.TestDeltaNetParity.test_production_width",
+      "tests.test_deltanet.TestDeltaNetParity.test_small_case",
+      "tests.test_deltanet.TestDeltaNetParity.test_strict_parity_dispatches_ref",
+      "tests.test_deltanet.TestDeltaNetParity.test_wider_case"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_backward"
+  },
+  "gated_deltanet_chunked_bf16_prefill_forward": {
+    "cases": [
+      "tests/test_v8_deltanet_chunked_bf16.py::test_chunked_prefill_matches_pytorch_state_and_output[1-2-6]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_chunked_prefill_matches_pytorch_state_and_output[17-16-48]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_chunked_prefill_matches_pytorch_state_and_output[63-2-6]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_chunked_prefill_matches_pytorch_state_and_output[64-2-6]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_chunked_prefill_matches_pytorch_state_and_output[65-2-6]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_chunked_prefill_matches_pytorch_state_and_output[129-2-6]"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_chunked_bf16"
+  },
+  "gated_deltanet_chunked_fp32_qk_beta_prefill_forward": {
+    "cases": [
+      "tests/test_v8_deltanet_chunked_bf16.py::test_fp32_normalized_qk_and_beta[fp32_beta-26]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_fp32_normalized_qk_and_beta[fp32_beta-65]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_fp32_normalized_qk_and_beta[fp32_beta-129]"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_chunked_bf16"
+  },
+  "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward": {
+    "cases": [
+      "tests/test_v8_deltanet_chunked_bf16.py::test_fp32_normalized_qk_and_beta[bf16_beta_triangular-26]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_fp32_normalized_qk_and_beta[bf16_beta_triangular-65]",
+      "tests/test_v8_deltanet_chunked_bf16.py::test_fp32_normalized_qk_and_beta[bf16_beta_triangular-129]"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_chunked_bf16"
+  },
+  "gated_deltanet_llama_avx2_forward": {
+    "make": "test-deltanet-llamacpp-production",
+    "oracle": "llama.cpp"
+  },
+  "gated_deltanet_llama_avx2_prefill_forward": {
+    "make": "test-deltanet-llamacpp-production",
+    "oracle": "llama.cpp"
+  },
+  "gated_deltanet_prefill_forward": {
+    "cases": [
+      "tests.test_deltanet.TestDeltaNetParity.test_sequence_rollout_matches_repeated_autoregressive_updates"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_backward"
+  },
+  "gated_deltanet_pytorch_grouped_bf16_forward": {
+    "cases": [
+      "tests/test_deltanet_pytorch_bf16.py::test_qwen36_bf16_decode_matches_pytorch_grouped_heads[6-2-16-7]",
+      "tests/test_deltanet_pytorch_bf16.py::test_qwen36_bf16_decode_matches_pytorch_grouped_heads[48-16-128-11]"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_grouped_bf16"
+  },
+  "gated_deltanet_pytorch_grouped_bf16_prefill_forward": {
+    "cases": [
+      "tests/test_deltanet_pytorch_bf16.py::test_grouped_bf16_prefill_carries_nonzero_state"
+    ],
+    "oracle": "pytorch",
+    "python": "deltanet_grouped_bf16"
+  },
+  "geglu_backward_exact": {
+    "cases": [
+      "unittest/test_geglu.py::TestGeGLUBackward::test_c_kernel_backward"
+    ],
+    "oracle": "pytorch",
+    "python": "geglu_native"
+  },
+  "geglu_forward_bf16": {
+    "cases": [
+      "unittest/test_geglu.py::TestGeGLUForward::test_c_kernel_bf16"
+    ],
+    "oracle": "pytorch",
+    "python": "geglu_native"
+  },
+  "geglu_forward_fp32": {
+    "cases": [
+      "unittest/test_geglu.py::TestGeGLUForward::test_c_kernel_fp32"
+    ],
+    "oracle": "pytorch",
+    "python": "geglu_native"
+  },
+  "gelu_exact_inplace": {
+    "cases": [
+      "GELU Forward :: N=4096 :: Exact (scalar)"
+    ],
+    "oracle": "pytorch",
+    "python": "gelu"
+  },
+  "gelu_fast_inplace": {
+    "cases": [
+      "GELU Forward :: N=4096 :: Fast (SIMD approx)"
+    ],
+    "oracle": "pytorch",
+    "python": "gelu"
+  },
+  "gemm_backward_input_accum64_f32": {
+    "cases": [
+      "tests/test_v8_wide_frozen_adjoint.py::WideFrozenAdjointTests::test_native_reduction_handles_token_and_feature_tails"
+    ],
+    "oracle": "numpy",
+    "python": "wide_frozen_adjoint"
+  },
+  "gemm_blocked_serial": {
+    "cases": [
+      "gemm_blocked_serial"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemm_nt_q4_k_q8_k": {
+    "cases": [
+      "gemm_nt_q4_k_q8_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemm_nt_q5_0_q8_0": {
+    "cases": [
+      "gemm_nt_q5_0_q8_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemm_nt_q6_k_q8_k": {
+    "cases": [
+      "gemm_nt_q6_k_q8_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemv_q4_k_q8_k": {
+    "cases": [
+      "gemv_q4_k_q8_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemv_q5_0": {
+    "cases": [
+      "gemv_q5_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemv_q5_0_q8_0": {
+    "cases": [
+      "gemv_q5_0_q8_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemv_q5_1": {
+    "cases": [
+      "gemv_q5_1"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemv_q6_k_q8_k": {
+    "cases": [
+      "gemv_q6_k_q8_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gemv_q8_0_q8_0": {
+    "cases": [
+      "gemv_q8_0_q8_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gradient_accumulate_f32": {
+    "cases": [
+      "gradient_accumulate_f32"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gradient_clip_norm_f32": {
+    "cases": [
+      "gradient_clip_norm_f32"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "gradient_scale_f32": {
+    "cases": [
+      "gradient_scale_f32"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "mega_fused_attention_decode": {
+    "cases": [
+      "mega_fused_attention_decode"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "mega_fused_attention_decode_q5_0": {
+    "cases": [
+      "mega_fused_attention_decode_q5_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "mega_fused_outproj_mlp_prefill": {
+    "cases": [
+      "mega_fused_outproj_mlp_prefill"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "mrope_qk_imrope_positions": {
+    "cases": [
+      "mrope_qk_imrope_positions"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "quantize_batch_q8_0": {
+    "cases": [
+      "quantize_batch_q8_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "quantize_batch_q8_k": {
+    "cases": [
+      "quantize_batch_q8_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "quantize_row_q8_0": {
+    "cases": [
+      "quantize_row_q8_0"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "quantize_row_q8_k": {
+    "cases": [
+      "quantize_row_q8_k"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "recurrent_conv_state_update_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentConvStateUpdate.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_conv_state_update"
+  },
+  "recurrent_conv_state_update_forward": {
+    "cases": [
+      "__main__.TestRecurrentConvStateUpdate.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_conv_state_update"
+  },
+  "recurrent_dt_gate_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentDTGateParity.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_dt_gate"
+  },
+  "recurrent_dt_gate_forward": {
+    "cases": [
+      "__main__.TestRecurrentDTGateParity.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_dt_gate"
+  },
+  "recurrent_norm_gate_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentNormGate.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_norm_gate"
+  },
+  "recurrent_norm_gate_forward": {
+    "cases": [
+      "__main__.TestRecurrentNormGate.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_norm_gate"
+  },
+  "recurrent_qk_l2_norm_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentQKL2Norm.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_qk_l2_norm"
+  },
+  "recurrent_qk_l2_norm_forward": {
+    "cases": [
+      "__main__.TestRecurrentQKL2Norm.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_qk_l2_norm"
+  },
+  "recurrent_silu_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentSilu.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_silu"
+  },
+  "recurrent_silu_forward": {
+    "cases": [
+      "__main__.TestRecurrentSilu.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_silu"
+  },
+  "recurrent_split_conv_qkv_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentSplitConvQKV.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_split_conv_qkv"
+  },
+  "recurrent_split_conv_qkv_forward": {
+    "cases": [
+      "__main__.TestRecurrentSplitConvQKV.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_split_conv_qkv"
+  },
+  "recurrent_split_qkv_backward_f32": {
+    "cases": [
+      "__main__.TestRecurrentSplitQKVParity.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_split_qkv"
+  },
+  "recurrent_split_qkv_forward": {
+    "cases": [
+      "__main__.TestRecurrentSplitQKVParity.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "recurrent_split_qkv"
+  },
+  "rmsnorm_backward": {
+    "cases": [
+      "RMSNorm Backward :: T=64, D=256 :: d_input",
+      "RMSNorm Backward :: T=64, D=256 :: d_gamma"
+    ],
+    "oracle": "pytorch",
+    "python": "rmsnorm"
+  },
+  "rmsnorm_forward": {
+    "cases": [
+      "rmsnorm_forward"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "rope_forward_qk": {
+    "cases": [
+      "rope_forward_qk"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "rope_forward_qk_gemma4": {
+    "cases": [
+      "rope_forward_qk_gemma4"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "rope_forward_qk_split": {
+    "cases": [
+      "rope_forward_qk_split"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  },
+  "softmax_cross_entropy_loss": {
+    "cases": [
+      "Cross-Entropy Loss :: T=64, V=500 :: d_logits",
+      "Cross-Entropy Loss :: T=128, V=1000 :: d_logits",
+      "Cross-Entropy ignore_index semantics :: T=96, V=503 :: d_logits (ignore_index=-100)",
+      "Cross-Entropy ignore_index semantics :: T=96, V=503 :: d_logits (all ignored => zeros)"
+    ],
+    "oracle": "pytorch",
+    "python": "cross_entropy"
+  },
+  "split_q_gate_backward_f32": {
+    "cases": [
+      "unittest/test_split_q_gate.py::test_forward_backward"
+    ],
+    "oracle": "pytorch",
+    "python": "split_q_gate"
+  },
+  "split_q_gate_forward": {
+    "cases": [
+      "unittest/test_split_q_gate.py::test_forward_backward"
+    ],
+    "oracle": "pytorch",
+    "python": "split_q_gate"
+  },
+  "ssm_conv1d_backward": {
+    "cases": [
+      "__main__.TestSSMConvParity.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "ssm_conv"
+  },
+  "ssm_conv1d_forward": {
+    "cases": [
+      "__main__.TestSSMConvParity.test_small_case"
+    ],
+    "oracle": "pytorch",
+    "python": "ssm_conv"
+  },
+  "swiglu_forward": {
+    "cases": [
+      "swiglu_forward"
+    ],
+    "make": "test-provider-matrix",
+    "oracle": "numpy"
+  }
+}

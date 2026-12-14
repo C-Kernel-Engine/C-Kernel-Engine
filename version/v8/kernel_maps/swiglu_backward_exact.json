@@ -85,10 +85,11 @@
     ]
   },
   "tests": {
+    "unit": ["unittest/test_swiglu.py"],
     "parity": [
       {
         "kind": "pytorch",
-        "command": "make v7-parity-1tok",
+        "command": "python unittest/test_swiglu.py",
         "tolerance": "5e-5",
         "notes": "Reference backward parity check."
       }
