@@ -85,10 +85,11 @@
     ]
   },
   "tests": {
+    "unit": ["unittest/test_geglu.py"],
     "parity": [
       {
         "kind": "pytorch",
-        "command": "make v7-parity-1tok",
+        "command": "python -m pytest unittest/test_geglu.py",
         "tolerance": "5e-5",
         "notes": "Reference backward parity check."
       }
