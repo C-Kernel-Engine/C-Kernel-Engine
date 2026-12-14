@@ -21,8 +21,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-TRAIN_PARITY = SCRIPT_DIR / "train_parity_epochs_v8.py"
+ROOT = Path(__file__).resolve().parents[3]
+TRAIN_PARITY = ROOT / "tests" / "train_parity_epochs_v8.py"
 
 
 def _default_train_root() -> Path:

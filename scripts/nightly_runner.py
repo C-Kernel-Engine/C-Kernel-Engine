@@ -47,6 +47,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from capability_evidence import build_report as build_capability_evidence_report
+from verify_nightly_results import execution_errors, invalid_measurement
 
 UNITTEST_DIR = ROOT / "unittest"
 BF16_DIR = UNITTEST_DIR / "bf16"
@@ -358,8 +359,8 @@ def parse_sub_tests(stdout: str) -> list:
     # Handles ANSI color codes like [92mPASS[0m
     accuracy_pattern = re.compile(
         r'^\s*(\S+(?:\s+\([^)]+\))?)\s+'  # test name (may include parentheses)
-        r'max_diff=(\d+\.?\d*e?[+-]?\d*)\s+'  # max_diff value
-        r'tol=(\d+\.?\d*e?[+-]?\d*)\s+'  # tolerance value
+        r'max_diff=(\S+)\s+'  # max_diff value
+        r'tol=(\S+)\s+'  # tolerance value
         r'\[(?:\x1b\[\d+m)?(PASS|FAIL)(?:\x1b\[\d+m)?\]',  # status with optional ANSI
         re.MULTILINE
     )
@@ -577,9 +578,7 @@ def parse_sub_tests(stdout: str) -> list:
         maximum, tolerance = payload.get("max_diff"), payload.get("tolerance")
         if status not in {"pass", "fail", "not_tested"}:
             raise ValueError("invalid numerical case status")
-        if status == "pass" and (maximum is None or tolerance is None or
-                                 not math.isfinite(maximum) or not math.isfinite(tolerance) or
-                                 maximum < 0 or tolerance < 0 or maximum > tolerance):
+        if status == "pass" and (tolerance is None or invalid_measurement(maximum, tolerance)):
             raise ValueError("PASS numerical case has invalid metrics")
         structured.append(SubTestResult(
             name=payload["name"], case_id=payload["case_id"], status=status,
@@ -900,6 +899,7 @@ TEST_SUITES = {
     "tts_ming3_generated_flow_step": TestSuite(
         "Ming3 FP32 Supplied-Prediction Generated Flow Step", "inference",
         ROOT / "tests" / "test_v8_ming3_flow_step.py",
+        unittest_targets=("tests.test_v8_ming3_flow_step",),
         timeout_sec=120,
     ),
     "tts_qwen3_customvoice_oracle_contract": TestSuite(
@@ -955,6 +955,14 @@ TEST_SUITES = {
     "reki_register_attention": TestSuite(
         "REKI BF16 Generated Register Attention", "inference",
         ROOT / "tests" / "test_v8_reki_register_attention.py", pytest=True,
+    ),
+    "diffusion_vp_step": TestSuite(
+        "Diffusion VP step and generated DDPM replay", "inference",
+        ROOT / "tests" / "test_v8_diffusion_vp_step.py", pytest=True,
+    ),
+    "cohere_asr_v2_frontend": TestSuite(
+        "Cohere ASR v2 frontend and rounding", "inference",
+        ROOT / "tests" / "test_v8_cohere_asr_v2_frontend.py", pytest=True,
     ),
     "cosmos_camera_policy_replay": TestSuite(
         "Generated Cosmos Camera and Text Policy Replay", "inference",
@@ -2172,6 +2180,7 @@ TEST_SUITES = {
     "whisper_generated_attention_alignment": TestSuite(
         "Generated Selected-Attention Token Alignment", "inference",
         ROOT / "tests" / "test_v8_alignment_attention_dtw_generated.py",
+        unittest_targets=("tests.test_v8_alignment_attention_dtw_generated",),
     ),
     "whisper_native_attention_trace": TestSuite(
         "Native Selected-Attention Trace", "inference",
@@ -2606,6 +2615,7 @@ TEST_SUITES = {
         "Instella VL Generated CLIP Composition",
         "parity",
         ROOT / "tests" / "test_v8_instella_vl_checked.py",
+        unittest_targets=("tests.test_v8_instella_vl_checked",),
         timeout_sec=120,
     ),
     "v8_nemotron_vl_projector_input": TestSuite(
@@ -2807,6 +2817,12 @@ TEST_SUITES = {
 
 # Make targets to run (non-Python tests)
 MAKE_TARGETS = {
+    "provider_matrix": {
+        "name": "Native provider arithmetic, packing and gradient matrix",
+        "category": "kernels",
+        "target": "test-provider-matrix",
+        "timeout_sec": 600,
+    },
     "rwkv_world_tokenizer": {
         "name": "RWKV World Native Trie and Capacity",
         "category": "inference",
@@ -3356,11 +3372,11 @@ MAKE_TARGETS = {
 # Benchmark targets with perf extraction
 BENCH_TARGETS = {
     "bench_gemm": {
-        "name": "GEMM Benchmark",
+        "name": "GEMM Benchmark (CK Native)",
         "category": "bench",
         "target": "bench_gemm",
         "timeout_sec": 300,
-        "perf_pattern": r"(\d+\.?\d*)\s*GFLOPS",
+        "perf_pattern": r"(?m)^CK Native: +([0-9.]+) +GFLOPS",
         "perf_unit": "GFLOPS",
     },
     "q4k_dispatch_matrix": {
@@ -3368,7 +3384,7 @@ BENCH_TARGETS = {
         "category": "bench",
         "target": "bench-q4k-dispatch-matrix-quick",
         "timeout_sec": 300,
-        "perf_pattern": r"qwen35_down\s+\d+\s+\d+\s+\d+\s+\d+\.?\d*\s+\d+\.?\d*\s+\d+\.?\d*\s+\d+\.?\d*\s+\S+\s+\d+\.?\d*x\s+(\d+\.?\d*)x",
+        "perf_pattern": r"(?m)^CKE_Q4K shape=qwen35_down M=32 N=896 K=4864 packed_n_speedup=([0-9.eE+-]+)$",
         "perf_unit": "packed-N speedup",
     },
     "q8_0_fp32_gemm": {
@@ -3856,6 +3872,17 @@ def _summarize_make_failure_artifact(target: str, *, start_ts: float) -> str:
     return prefix
 
 
+def blocking_case(cases):
+    for case in cases:
+        if case.status == "pass" and invalid_measurement(case.max_diff, case.tolerance):
+            return f"invalid passing measurement: {case.case_id or case.name}"
+        if case.status == "fail" and not (
+            case.metadata.get("gate") == "diagnostic" and case.metadata.get("blocking") is False
+        ):
+            return f"failed subtest: {case.case_id or case.name}"
+    return ""
+
+
 def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
     """Run a Python test file and capture results."""
     if not suite.test_file.exists():
@@ -3930,6 +3957,10 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
             return TestResult(name=suite.name, category=suite.category, status="fail",
                 duration_sec=duration, error_msg="registered unittest suite executed zero cases",
                 stdout=result.stdout, stderr=result.stderr, sub_tests=sub_tests)
+        failure = blocking_case(sub_tests)
+        if result.returncode == 0 and failure:
+            return TestResult(name=suite.name, category=suite.category, status="fail",
+                              duration_sec=duration, error_msg=failure, sub_tests=sub_tests)
         if result.returncode == 0 and explicit_skip:
             return TestResult(
                 name=suite.name,
@@ -4024,9 +4055,9 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
         perf_metric = None
         perf_unit = ""
         if "perf_pattern" in target_info:
-            match = re.search(target_info["perf_pattern"], result.stdout)
-            if match:
-                perf_metric = float(match.group(1))
+            matches = re.findall(target_info["perf_pattern"], result.stdout)
+            if len(matches) == 1:
+                perf_metric = float(matches[0])
                 perf_unit = target_info.get("perf_unit", "")
 
         status = "pass" if result.returncode == 0 else "fail"
@@ -4093,7 +4124,15 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
             if artifact_summary:
                 error_msg = f"{error_msg}\n{artifact_summary}" if error_msg else artifact_summary
 
+        if status == "pass" and "perf_pattern" in target_info and (
+                perf_metric is None or not math.isfinite(perf_metric) or perf_metric <= 0):
+            status = "fail"
+            error_msg = f"{target_info['target']}: expected one positive finite performance measurement"
+            perf_metric = None
         sub_tests = parse_sub_tests(result.stdout)
+        failure = blocking_case(sub_tests)
+        if status != "fail" and failure:
+            status, error_msg = "fail", failure
         result_stdout = result.stdout
         result_stderr = result.stderr
         if target_info.get("redact_output"):
@@ -4158,15 +4197,23 @@ def load_baseline() -> dict:
 
 def save_baseline(results: list[TestResult]):
     """Save current perf metrics as baseline."""
-    baseline = {}
-    for r in results:
-        if r.perf_metric is not None:
-            baseline[r.name] = {
-                "perf": r.perf_metric,
-                "unit": r.perf_unit,
-                "timestamp": datetime.now().isoformat(),
-            }
-    BASELINE_FILE.write_text(json.dumps(baseline, indent=2))
+    measured = [r for r in results if r.perf_metric is not None]
+    if not measured or any(r.status in ("fail", "timeout") for r in results):
+        raise ValueError("no usable performance baseline or failed execution")
+    baseline = json.loads(BASELINE_FILE.read_text()) if BASELINE_FILE.exists() else {}
+    if not isinstance(baseline, dict):
+        raise ValueError("invalid baseline file")
+    for r in measured:
+        if r.status != "pass" or not math.isfinite(r.perf_metric) or r.perf_metric <= 0:
+            raise ValueError(f"invalid baseline measurement: {r.name}")
+        baseline[r.name] = {
+            "perf": r.perf_metric,
+            "unit": r.perf_unit,
+            "timestamp": datetime.now().isoformat(),
+        }
+    temporary = BASELINE_FILE.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(baseline, indent=2, allow_nan=False))
+    temporary.replace(BASELINE_FILE)
     print(f"\nSaved baseline to {BASELINE_FILE}")
 
 
@@ -4438,6 +4485,7 @@ def save_json_report(
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_text(json.dumps(report, indent=2))
     print(f"\nJSON report saved to: {filepath}")
+    return report["capability_evidence"]
 
 
 def _markdown_cell(value: object) -> str:
@@ -4562,13 +4610,7 @@ def merge_environment_reports(primary_path: Path, directory: Path, expected_coun
                       "oracle_environment": extra.get("oracle_environment")}
             environment = extra.get("oracle_environment", {})
             label = f"torch={environment.get('torch_version_requested')} {environment.get('lane')}"
-            if extra.get("selection", {}).get("require_executed") and any(
-                row["status"] == "skip" or any(
-                    case["status"] == "not_tested" and case.get("evidence_kind") == "test_execution"
-                    for case in row.get("sub_tests", []))
-                for row in extra["results"]
-            ):
-                errors.append(f"{path}: required oracle execution is missing")
+            errors.extend(f"{path}: {problem}" for problem in execution_errors(extra))
             for row in extra["results"]:
                 row["name"] += f" [{label}]"
                 row["oracle_report_source"] = source
@@ -4636,11 +4678,25 @@ def main():
     parser.add_argument("--save-baseline", action="store_true", help="Save current perf as baseline")
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
     parser.add_argument("--list", action="store_true", help="List all tests")
+    parser.add_argument("--capability-components", action="store_true",
+                        help="Run and require every named Python component in the v8 capability manifest")
     parser.add_argument("--require-executed", action="store_true", help="Fail selected required suites on SKIP, after saving reports")
     parser.add_argument("--no-fail", action="store_true", help="Always return exit code 0 (for CI warning mode)")
     parser.add_argument("--update-index", action="store_true", help="Update nightly results index (for CI)")
     parser.add_argument("--results-dir", type=str, help="Directory for nightly results (used with --update-index)")
     args = parser.parse_args()
+
+    if args.capability_components:
+        if not args.json or any((args.tests, args.quick, args.category, args.profile,
+                                 args.kernel_map_tests, args.ci, args.no_fail, args.merge_reports,
+                                 args.list, args.update_index, args.github_gaps)):
+            parser.error("--capability-components needs --json and a standalone selection")
+        manifest = json.loads((ROOT / "version/v8/testing/capability_cases.json").read_bytes())
+        required = {case["id"]: case["entrypoint"]["target"] for case in manifest["cases"]
+                    if case["entrypoint"]["kind"] == "python"}
+        if not required or set(required.values()) - TEST_SUITES.keys():
+            parser.error("empty or unknown capability selection, run make test-v8-capability-cases")
+        args.tests = list(dict.fromkeys(required.values()))
 
     gap = None
     if args.replay_gap and not args.github_gaps:
@@ -4731,6 +4787,8 @@ def main():
         if skipped_count > 0:
             print(f"  [CI MODE] Skipping {skipped_count} tests requiring full shared library")
 
+    if not (tests_to_run or make_targets_to_run or bench_targets_to_run or args.prepare):
+        parser.error("selection contains no executable tests")
     xeon_sweep_cache = None
     if args.profile == "xeon-e2e":
         configured_cache = (
@@ -4881,23 +4939,37 @@ def main():
     # Compare with baseline
     compare_with_baseline(results, baseline)
 
-    # Save baseline if requested
-    if args.save_baseline:
-        save_baseline(results)
-
     # Print summary
     exit_code = print_summary(results, start_time)
 
     # Save JSON if requested
     if args.json:
-        save_json_report(results, Path(args.json), start_time, selection=selection)
+        evidence = save_json_report(results, Path(args.json), start_time, selection=selection)
+        if args.capability_components:
+            passed = {case["id"] for case in evidence["cases"] if case["status"] == "pass"}
+            missing = required.keys() - passed
+            if missing or evidence["errors"]:
+                print("Unproven capabilities:", sorted(missing), evidence["errors"])
+                exit_code = 1
     if args.markdown:
         save_markdown_report(results, Path(args.markdown), start_time)
+
+    missing_execution = args.require_executed and any(
+        r.status == "skip" or any(c.status == "not_tested" and c.evidence_kind == "test_execution"
+                                  for c in r.sub_tests) for r in results)
+    if args.save_baseline:
+        try:
+            if missing_execution:
+                raise ValueError("missing required execution")
+            save_baseline(results)
+        except (OSError, ValueError) as exc:
+            print(f"Baseline unchanged: {exc}", file=sys.stderr)
+            return 1
 
     # --no-fail: always return 0 for CI warning mode
     if args.no_fail:
         return 0
-    return 1 if args.require_executed and any(result.status == "skip" or any(case.status == "not_tested" and case.evidence_kind == "test_execution" for case in result.sub_tests) for result in results) else exit_code
+    return 1 if missing_execution else exit_code
 
 
 if __name__ == "__main__":

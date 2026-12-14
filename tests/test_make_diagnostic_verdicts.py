@@ -16,6 +16,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MakeDiagnosticVerdicts(unittest.TestCase):
+    def test_each_precision_failure_survives_other_passes(self):
+        lanes = ["test-q4q6-llama-production-native", "test-f32-gemm-llama-production",
+                 "test-q51-q81-llama-production-quick"]
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = Path(tmp) / "probe"
+            self._command(probe, 'echo "ran=$2"\n[ "$2" != "$FAIL_LANE" ]')
+            for failed in ["", *lanes]:
+                result = subprocess.run(
+                    ["make", "--no-print-directory", "test-precision-isolation", f"MAKE={probe}"],
+                    cwd=ROOT, capture_output=True, text=True, timeout=20,
+                    env={**os.environ, "FAIL_LANE": failed, "MAKEFLAGS": ""})
+                self.assertEqual(result.returncode == 0, not failed, result.stdout + result.stderr)
+                self.assertEqual([line[4:] for line in result.stdout.splitlines()
+                                  if line.startswith("ran=")], lanes)
+                if failed:
+                    self.assertIn("Failed precision gates: " + failed, result.stderr)
+
     def test_full_wrapper_counts_cases_and_propagates_failure(self):
         for build_status, kernel_status, passed in ((0, 0, 11), (0, 1, 10), (1, 0, None)):
             with self.subTest(build_status=build_status, kernel_status=kernel_status):
@@ -144,8 +161,8 @@ class MakeDiagnosticVerdicts(unittest.TestCase):
                     self._command(root / "probe", 'printf "loader skip=%s\\n" "$CK_SKIP_IF_MISSING"\n'
                                                   'exit "$((1 - CK_SKIP_IF_MISSING))"')
                     if failing_step == "oracle refresh":
-                        (root / "patches").mkdir()
-                        (root / "patches/test-kernel-parity.cpp").touch()
+                        (root / "third_party/diagnostics/llama.cpp").mkdir(parents=True)
+                        (root / "third_party/diagnostics/llama.cpp/test-kernel-parity.cpp").touch()
                         (root / "llama.cpp/build/bin").mkdir(parents=True)
                         (root / "llama.cpp/build/bin/libggml.so").touch()
                         self._command(root / "compiler", "exit 1")

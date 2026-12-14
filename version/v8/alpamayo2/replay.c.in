@@ -1,0 +1,404 @@
+// Batch-one CPU replay. The generator inserts the checked projections, weight
+// offsets and layer schedules. All runtime tensors are private to one call.
+#include "checked_parallel.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "resize.h"
+#include "trajectory.h"
+
+@DECL@
+
+enum {
+    MAX_PROMPT = 4096,
+    GENERATION = 256,
+    CAP = MAX_PROMPT + GENERATION + 64,
+    GELU,
+    GELU_TANH,
+    RELU2,
+    SILU
+};
+typedef struct {
+    float x[MAX_PROMPT * 2048], a[MAX_PROMPT * 2048], b[MAX_PROMPT * 2048];
+    float q[MAX_PROMPT * 2048], k[MAX_PROMPT * 1152], v[MAX_PROMPT * 1152];
+    float ff[MAX_PROMPT * 9216], stage[MAX_PROMPT * 9216];
+    float keys[28][CAP * 1024], values[28][CAP * 1024];
+    float intermediate[900*576*3];
+    uint8_t resized[320*576*3];
+    float prompt[MAX_PROMPT * 2048], logits[135168];
+    float cosine[MAX_PROMPT][64], sine[MAX_PROMPT][64];
+} State;
+static const float zeros[135168];
+
+static double now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + 1e-9 * t.tv_nsec;
+}
+
+typedef struct {
+    const float *x, *gamma, *beta;
+    float *out;
+    int width;
+    float eps;
+} Normalization;
+
+static void normalize_range(size_t begin, size_t end, void *opaque) {
+    const Normalization *job = opaque;
+    const float *x = job->x, *gamma = job->gamma, *beta = job->beta;
+    float *out = job->out;
+    int width = job->width;
+    float eps = job->eps;
+    for (size_t i = begin; i < end; i++) {
+        const float *row = x + i * width;
+        double mean = 0, square = 0;
+        if (beta) {
+            for (int j = 0; j < width; j++)
+                mean += row[j];
+            mean /= width;
+        }
+        for (int j = 0; j < width; j++)
+            square += (row[j] - mean) * (row[j] - mean);
+        float inv = 1.0f / sqrtf(square / width + eps);
+        for (int j = 0; j < width; j++)
+            out[i * width + j] = (row[j] - (float)mean) * inv * gamma[j] + (beta ? beta[j] : 0);
+    }
+}
+
+static void normalize(const float *x, const float *gamma, const float *beta, float *out, int rows,
+                      int width, float eps) {
+    Normalization job = {x, gamma, beta, out, width, eps};
+    ck_checked_parallel_for(rows, 16, normalize_range, &job);
+}
+
+typedef struct { float *x; int kind; } Activation;
+
+static void activate_range(size_t begin, size_t end, void *opaque) {
+    const Activation *job = opaque;
+    float *x = job->x;
+    int kind = job->kind;
+    for (size_t i = begin; i < end; i++) {
+        float z = x[i];
+        switch (kind) {
+        case RELU2:
+            x[i] = z > 0 ? z * z : 0;
+            break;
+        case GELU:
+            x[i] = 0.5f * z * (1 + erff(z * 0.7071067811865475f));
+            break;
+        case GELU_TANH:
+            x[i] = 0.5f * z * (1 + tanhf(0.7978845608f * (z + 0.044715f * z * z * z)));
+            break;
+        case SILU:
+            x[i] = z / (1 + expf(-z));
+            break;
+        }
+    }
+}
+
+static void activate(float *x, int n, int kind) {
+    Activation job = {x, kind};
+    ck_checked_parallel_for(n, 8192, activate_range, &job);
+}
+
+typedef struct { float *x; const float *delta; } Residual;
+
+static void add_range(size_t begin, size_t end, void *opaque) {
+    const Residual *job = opaque;
+    for (size_t i = begin; i < end; i++)
+        job->x[i] += job->delta[i];
+}
+
+static void add(float *x, const float *delta, int n) {
+    Residual job = {x, delta};
+    ck_checked_parallel_for(n, 32768, add_range, &job);
+}
+
+// Separable bilinear interpolation with a widened triangular filter for downsampling.
+static void position(float *x, const float *grid, int h, int w) {
+    for (int i = 0; i < h * w; i++) {
+        int y = i / w, col = i % w;
+        int patch = ((y / 2) * (w / 2) + col / 2) * 4 + 2 * (y % 2) + col % 2;
+        float *out = x + patch * 1152;
+        float cy = (y + 0.5f) * 16 / h, cx = (col + 0.5f) * 16 / w;
+        float sy = fmaxf(1, 16.f / h), sx = fmaxf(1, 16.f / w);
+        float sum = 0, tmp[1152] = {0};
+        for (int r = 0; r < 16; r++)
+            for (int c = 0; c < 16; c++) {
+                float weight =
+                    fmaxf(0, 1 - fabsf(r + .5f - cy) / sy) * fmaxf(0, 1 - fabsf(c + .5f - cx) / sx);
+                if (weight == 0)
+                    continue;
+                sum += weight;
+                for (int j = 0; j < 1152; j++)
+                    tmp[j] += weight * grid[(r * 16 + c) * 1152 + j];
+            }
+        for (int j = 0; j < 1152; j++)
+            out[j] += tmp[j] / sum;
+    }
+}
+
+static void phase(State *s, int row, int t, int y, int x) {
+    for (int j = 0; j < 64; j++) {
+        int p = (j >= 60 || j % 3 == 0) ? t : (j % 3 == 1 ? y : x);
+        float angle = p * (1.f / powf(1e8f, j / 64.f));
+        s->cosine[row][j] = cosf(angle);
+        s->sine[row][j] = sinf(angle);
+    }
+}
+
+static void rotate(State *s, float *data, int rows, int heads) {
+    for (int r = 0; r < rows; r++)
+        for (int h = 0; h < heads; h++) {
+            float *p = data + (r * heads + h) * 128;
+            for (int j = 0; j < 64; j++) {
+                float x = p[j], y = p[j + 64], c = s->cosine[r][j], sn = s->sine[r][j];
+                p[j] = x * c - y * sn;
+                p[j + 64] = y * c + x * sn;
+            }
+        }
+}
+
+#include "attention.h"
+
+static void cache_step(State *s, int layer, int rows, int prefix, int causal) {
+    float *keys = s->keys[layer], *values = s->values[layer];
+    rotate(s, s->q, rows, 16);
+    rotate(s, s->k, rows, 8);
+    // Expert rows replace only the suffix on every Euler step.
+    memcpy(keys + prefix * 1024, s->k, rows * 1024 * sizeof(float));
+    memcpy(values + prefix * 1024, s->v, rows * 1024 * sizeof(float));
+    attention(s->q, keys, values, s->b, s->stage, rows, prefix, 128, 8, causal);
+}
+
+#define LINEAR(X, W, B, Y, M, K, N)                                                                     \
+    do {                                                                                                \
+        int rc = ck_linear_rows_panel32_checked(X, (M) * (K), W, (K) * (N), B, N, Y, (M) * (N), s->stage, \
+                                              (M) * (N), M, K, N);                                      \
+        if (rc)                                                                                         \
+            return rc;                                                                                  \
+    } while (0)
+#define BUFFERS float *x = s->x, *a = s->a, *b = s->b, *q = s->q, *k = s->k, *v = s->v, *ff = s->ff
+#define READOUT(X,W,B,Y,M,K,N) do { \
+    int rc=linear_rows_checked_f32(X,(M)*(K),K,W,(K)*(N),K,B,N,Y,(M)*(N),N,M,K,N); \
+    if(rc) return rc; \
+} while(0)
+
+static int vision(State *s, const float *w0, const uint8_t *rgb, int height, int width,
+                  float *destination) {
+    BUFFERS;
+    int m = height * width;
+    float *scores = s->stage;
+    for (int i = 0; i < m; i++) {
+        int col = (i / 4 % (width / 2)) * 2 + i % 2;
+        int y = (i / (width * 2)) * 2 + (i % 4) / 2;
+        for (int j = 0; j < 16; j++)
+            for (int p = 0; p < 48; p++)
+                a[i * 768 + j * 48 + p] = (rgb[((y * 16 + j) * width + col) * 48 + p] - 127.5f) / 127.5f;
+    }
+    @VISION@
+    return 0;
+}
+
+static int text(State *s, const float *w0, const float *w1, int m, int prefix,
+                float *logits) {
+    BUFFERS;
+    int causal = 1;
+    @TEXT@
+    return 0;
+}
+
+static int expert(State *s, const float *w1, int prefix, const float *latent, float time,
+                  float *velocity) {
+    BUFFERS;
+    int causal = 0, m = 64;
+    for (int i = 0; i < 64; i++)
+        for (int channel = 0; channel < 3; channel++) {
+            float z = channel == 2 ? time : latent[2 * i + channel];
+            float *features = x + i * 60 + channel * 20;
+            for (int j = 0; j < 10; j++) {
+                float angle = z * (float)pow(100., j / 9.) * 2.f * (float)M_PI;
+                features[j] = sinf(angle) * M_SQRT2;
+                features[j + 10] = cosf(angle) * M_SQRT2;
+            }
+        }
+    @EXPERT@
+    return 0;
+}
+
+// Estimate the last signed speed by regularized trapezoidal least squares.
+// The third difference penalty has coefficient lambda / dt^6 = 1.
+static double initial_speed(const float *xyz, const double *yaw) {
+    double a[20][21] = {{0}};
+    for (int i = 0; i < 20; i++)
+        a[i][i] = 1.e-4;
+    for (int i = 0; i < 19; i++) {
+        double d[2] = {20. * (xyz[i * 3 + 3] - xyz[i * 3]), 20. * (xyz[i * 3 + 4] - xyz[i * 3 + 1])};
+        for (int j = i; j <= i + 1; j++) {
+            a[j][20] += cos(yaw[j]) * d[0] + sin(yaw[j]) * d[1];
+            for (int k = i; k <= i + 1; k++)
+                a[j][k] += cos(yaw[j] - yaw[k]);
+        }
+    }
+    const double diff[] = {-1, 3, -3, 1};
+    for (int i = 0; i < 17; i++)
+        for (int j = 0; j < 4; j++)
+            for (int k = 0; k < 4; k++)
+                a[i + j][i + k] += diff[j] * diff[k];
+    for (int i = 0; i < 19; i++)
+        for (int j = i + 1; j < 20; j++) {
+            double ratio = a[j][i] / a[i][i];
+            for (int k = i + 1; k <= 20; k++)
+                a[j][k] -= ratio * a[i][k];
+        }
+    return a[19][20] / a[19][19];
+}
+
+static void trajectory(const float *xyz, const float *rotation, const float *latent, float *poses,
+                       float *matrices) {
+    double yaw[20], speed[65], theta[65], x = 0, y = 0;
+    for (int i = 0; i < 20; i++)
+        yaw[i] = atan2(rotation[9 * i + 3], rotation[9 * i]);
+    speed[0] = initial_speed(xyz, yaw);
+    double dx = xyz[57] - xyz[54], dy = xyz[58] - xyz[55];
+    double mid = yaw[18] + remainder(yaw[19] - yaw[18], 2 * M_PI) * .5;
+    double along = cos(mid) * dx + sin(mid) * dy, across = cos(mid) * dy - sin(mid) * dx;
+    double offset = atan2(across * ((along > 0) - (along < 0)), fabs(along));
+    theta[0] = fabs(offset) > .05 ? 0 : offset * fmin(1, fmax(0, 20 * hypot(dx, dy) - 1));
+    for (int i = 0; i < 64; i++) {
+        double accel = latent[2 * i] * .6810426736454882 + .02902694707164455;
+        double curvature = latent[2 * i + 1] * .026148280660833106 + .0002692167976330542;
+        speed[i + 1] = speed[i] + .1 * accel;
+        theta[i + 1] = theta[i] + curvature * (.1 * speed[i] + .005 * accel);
+        x += .05 * (speed[i] * cos(theta[i]) + speed[i + 1] * cos(theta[i + 1]));
+        y += .05 * (speed[i] * sin(theta[i]) + speed[i + 1] * sin(theta[i + 1]));
+        poses[3 * i] = x;
+        poses[3 * i + 1] = y;
+        poses[3 * i + 2] = xyz[59];
+    }
+    double reference = speed[0] * 10 * (theta[1] - theta[0]);
+    for (int i = 1; i <= 64; i++) {
+        double rate = i == 64 ? 10 * (theta[64] - theta[63]) : 5 * (theta[i + 1] - theta[i - 1]);
+        double angle = theta[i] - theta[0] + .0025 * (speed[i] * rate - reference);
+        float c = cos(angle), sn = sin(angle), matrix[9] = {c, -sn, 0, sn, c, 0, 0, 0, 1};
+        memcpy(matrices + 9 * (i - 1), matrix, sizeof(matrix));
+    }
+}
+
+static int infer(State *s, const float *w0, const float *w1, const uint8_t *rgb, int bytes,
+                 const int *grid, const int *ids, int count, const float *history, const float *rot,
+                 const float *noise, int *generated, float *velocity, float *poses, float *matrices,
+                 double *times) {
+    const float *table = @TABLE@;
+    int cursor = 0, frame = 0, hist = 0, pos = 0;
+    double start = now();
+    for (int i = 0; i < count;) {
+        int token = ids[i];
+        float *dst = s->prompt + i * 2048;
+        if (token == 19) {
+            if (frame >= 22)
+                return -10;
+            int h = grid[frame * 3 + 1], w = grid[frame * 3 + 2];
+            if (grid[frame * 3] != 1 || h < 2 || w < 2 || h > 64 || w > 64 || h % 2 || w % 2 ||
+                h * w > 768 || i + h * w / 4 > count || cursor + 1600*900*3 > bytes)
+                return -11;
+            for (int j = 0; j < h * w / 4; j++) {
+                if (ids[i + j] != 19)
+                    return -12;
+                phase(s, i + j, pos, pos + j / (w / 2), pos + j % (w / 2));
+            }
+            int rc = resize_rgb(rgb + cursor, s->intermediate, s->resized, h*16, w*16);
+            if (rc)
+                return rc;
+            rc = vision(s, w0, s->resized, h, w, dst);
+            if (rc)
+                return rc;
+            pos += (h > w ? h : w) / 2;
+            cursor += 1600*900*3;
+            frame++;
+            i += h * w / 4;
+        } else {
+            if (token == 135087) {
+                if (hist >= 57)
+                    return -13;
+                float delta = history[hist + 3] - history[hist], limit = hist % 3 == 2 ? 10 : 4;
+                float code = nearbyintf((delta + limit) / (2 * limit) * 999);
+                token = 131072 + (int)fminf(999, fmaxf(0, code));
+                hist++;
+            }
+            if (token < 0 || token >= 135168)
+                return -14;
+            memcpy(dst, table + token * 2048, 2048 * sizeof(float));
+            phase(s, i, pos, pos, pos);
+            i++;
+            pos++;
+        }
+    }
+    if (cursor != bytes || frame != 22 || hist != 57)
+        return -15;
+    times[0] = now() - start;
+    start = now();
+    memcpy(s->x, s->prompt, count * 2048 * sizeof(float));
+    int rc = text(s, w0, w1, count, 0, s->logits);
+    if (rc)
+        return rc;
+    times[1] = now() - start;
+    start = now();
+    int prefix = count, n = 0;
+    while (n < GENERATION) {
+        int best = 0;
+        for (int i = 1; i < 135168; i++) {
+            if (i == 11 || (i >= 131072 && i < 135072))
+                continue;
+            if (s->logits[i] > s->logits[best])
+                best = i;
+        }
+        generated[n++] = best;
+        phase(s, 0, pos, pos, pos);
+        memcpy(s->x, table + best * 2048, 2048 * sizeof(float));
+        rc = text(s, w0, w1, 1, prefix, best == 135084 ? NULL : s->logits);
+        if (rc)
+            return rc;
+        prefix++;
+        pos++;
+        if (best == 135084)
+            break;
+    }
+    if (generated[n - 1] != 135084)
+        return -16;
+    times[2] = now() - start;
+    start = now();
+    float latent[128];
+    memcpy(latent, noise, sizeof(latent));
+    for (int i = 0; i < 64; i++)
+        phase(s, i, pos + i, pos + i, pos + i);
+    for (int step = 0; step < 10; step++) {
+        float *v = velocity + 128 * step;
+        float t = step / 10.f, dt = (step + 1) / 10.f - t;
+        rc = expert(s, w1, prefix, latent, t, v);
+        if (rc)
+            return rc;
+        for (int i = 0; i < 128; i++)
+            latent[i] += dt * v[i];
+    }
+    trajectory(history, rot, latent, poses, matrices);
+    times[3] = now() - start;
+    return n;
+}
+
+// Internal replay ABI. The host verifies all array shapes before entering C.
+int ck_edge(const float *w0, const float *w1, const uint8_t *rgb, int bytes, const int *grid,
+            const int *ids, int count, const float *history, const float *rot, const float *noise,
+            int *generated, float *velocity, float *poses, float *matrices, double *times) {
+    if (count < 1 || count > MAX_PROMPT)
+        return -17;
+    State *s = calloc(1, sizeof(State));
+    if (!s) return -5;
+    int result = infer(s, w0, w1, rgb, bytes, grid, ids, count, history, rot,
+                       noise, generated, velocity, poses, matrices, times);
+    free(s);
+    return result;
+}

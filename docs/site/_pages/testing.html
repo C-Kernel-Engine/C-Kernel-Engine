@@ -41,6 +41,86 @@ permalink: /testing/
     considered production-ready.
   </div>
 
+  <h2>Testing two FP16 storage contracts</h2>
+  <p>Initialize the pinned GGML reference with
+    <code>git submodule update --init -- third_party/oracles/llama.cpp</code>.
+    The root <code>llama.cpp</code> path remains a compatibility symlink.
+    On an existing checkout, preserve local submodule changes before switching
+    to this layout. A fresh worktree avoids collisions with old checkout directories.
+    The default <code>make llamacpp-parity-full</code> uses the FP32-input
+    checks for the new CPU graph. For another checkout set <code>LLAMA_CPP_DIR</code> to a separate
+    built checkout and run <code>make test-fp32-input-attention test-fp32-input-gemm</code>.
+    These targets build a separate library under <code>build/fp32-input</code>.
+    They preserve FP32 queries and projection inputs, keep cached keys, values and
+    projection weights in FP16, and accumulate split attention values in FP32.
+    The nine Whisper projection shapes compare directly with the GGML graph.</p>
+  <p><code>make test-packed-input-gradients</code> uses PyTorch autograd with
+    frozen FP16 and decoded Q4_K weights. It checks the input gradient and repeated
+    execution. Weight gradients and differentiation through rounding are separate problems.</p>
+
+  <h2>Runtime oracle diagnostics</h2>
+  <p>Upstream gitlinks live under <code>third_party/oracles/</code>. CKE-owned
+    helpers and patches live under <code>third_party/diagnostics/</code>.
+    After initializing a runtime's submodule, use <code>make check-oracle ORACLE=pytorch</code>
+    or select <code>llama.cpp</code>, <code>vllm</code>, <code>sglang</code>,
+    or <code>ktransformers</code>. The check verifies the pinned revision and
+    tracked files, then applies any top-level patches in lexical order in a
+    disposable clone. With no patches, it verifies the checkout only.
+    <code>make stage-oracle ORACLE=llama.cpp</code> requires an active patch
+    and retains the patched copy under <code>build/</code> with the revision
+    and patch hashes in <code>cke-diagnostics.json</code>.</p>
+
+  <h3>Build and test the pinned llama.cpp oracle</h3>
+  <p>Run from the CKE root on Linux. Use the gitlink for merge-gate
+    comparisons. To test upstream separately, build a separate checkout
+    and set <code>LLAMA_CPP_DIR</code> and <code>LLAMA_CPP_COMMIT</code> to
+    that checkout and its full commit for the comparison.</p>
+  <pre><code>git submodule update --init -- third_party/oracles/llama.cpp
+export LLAMA_CPP_DIR="$PWD/third_party/oracles/llama.cpp"
+export LLAMA_CPP_COMMIT=$(git rev-parse HEAD:third_party/oracles/llama.cpp)
+cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=ON -DGGML_OPENMP=OFF
+cmake --build "$LLAMA_CPP_DIR/build" -j4 --target ggml ggml-cpu
+make -j4
+make test
+make llamacpp-parity-full</code></pre>
+  <p>The smoke test compiles <code>test-kernel-parity.cpp</code> directly.
+    For rolling upstream checks, run <code>python scripts/run_llamacpp_rolling_compat.py</code>.
+    Its report includes Q4/Q6 graphs and FP16 attention and GEMM.
+    Set <code>CK_LLAMA_ROLLING_CAPTURE_MODEL</code> to a supported local GGUF
+    to include callback evidence. Missing capture evidence leaves rolling
+    compatibility incomplete.</p>
+
+  <h3>Trace the upstream graph</h3>
+  <pre><code>make check-llama-patch
+make patch
+make llamacpp-parity-trace</code></pre>
+  <p>The full parity gate checks patch applicability. <code>make patch</code>
+    builds an instrumented GGML in a fresh checkout. The trace target also
+    runs Q4/Q6 replay, verifies trace records, and prints the log and checkout
+    paths. <code>CK_GGML_TRACE=1</code> records the operation, output type
+    and dimensions, first input type and width, worker count, fused span, and elapsed microseconds
+    including synchronization. For 2D <code>MUL_MAT</code>, output dimensions
+    start with outputs and tokens. Repeat timings on an uninstrumented build.
+    For activation captures, use <code>scripts/test_llamacpp_xray_callback_v8.py</code>.
+    Archived diffs under <code>third_party/diagnostics/</code> are historical.</p>
+
+  <h2>Diagnosing Q4_K prefill regressions</h2>
+  <p>Run <code>make test-q4k-prefill-sweep</code> on an idle CPU with a built
+    llama.cpp checkout. Each prompt length from 16 through 1,028 tokens must
+    match the repacked GGML matrix product exactly. A time ratio above one
+    means CKE took longer. Inspect each length in <code>build/q4k-prefill.json</code>.</p>
+  <pre><code>cp build/q4k-prefill.json build/reference.json
+# Rebuild CKE after the change, then compare on the same CPU and GGML build.
+CK_Q4K_BASELINE=build/reference.json CK_Q4K_MAX_REGRESSION_PCT=10 make test-q4k-prefill-sweep</code></pre>
+  <p>Choose the regression budget from repeated measurements on your host.
+    The comparison uses median CKE time across three process runs. For upstream
+    operation shapes and fusion spans run <code>make llamacpp-parity-trace</code>
+    and use its separate checkout with <code>CK_GGML_TRACE=1</code>.
+    Repeat timings on an uninstrumented build. The helper timings in
+    <code>make llamacpp-parity-perf</code> use row dots, so use the production
+    sweep for dispatch decisions and a full model replay for throughput.</p>
+
   <h2>No-root Quantized Performance Workflow</h2>
   <p>
     On shared Xeon systems where <code>perf</code>, VTune, or Advisor are unavailable,
@@ -513,6 +593,24 @@ layer.0.wv   max_diff=4.891e-06
 
   <hr>
 
+  <h2 id="test-gate-contracts">Check test coverage before bringing up a model</h2>
+  <pre><code>git fetch origin main
+make test-gate-contracts COVERAGE_BASE=origin/main</code></pre>
+  <p>Stage new files first. Open <code>build/test-coverage.json</code> and look up each
+    provider by its v8 map filename. The audit checks unit paths, simple parity script
+    references, simple single-target Make commands and benchmark paths. Generated Make targets may require manual review. It reports existing gaps and rejects new broken
+    references, loss of the last unit or generated consumer link on a retained map,
+    and new maps without either link. Omit <code>COVERAGE_BASE</code> for inventory only
+    plus the verdict tests.</p>
+  <p>A file, a direct nightly registration and a generated consumer each tell you
+    where to look. Run the relevant tests for each dtype and shape to establish parity.
+    Required nightly reports reconcile planned and observed executions and check
+    numeric tolerances even when the producer reports success.</p>
+  <p>For performance, <code>make bench-q4k-dispatch-matrix-quick</code> measures a
+    dispatch comparison. The runner reads the named Q4 speed ratio and CK Native
+    GEMM rate. Keep the CPU, threads, shape and reference revision fixed. Measure
+    the generated model separately before making throughput claims.</p>
+
   <h2>Test Configurations</h2>
   <p>We test across multiple model configurations to catch edge cases.</p>
 
@@ -527,6 +625,37 @@ layer.0.wv   max_diff=4.891e-06
       <tr><td>medium</td><td>256</td><td>4</td><td>4</td><td>4</td><td>Larger scale</td></tr>
     </tbody>
   </table>
+
+  <h2 id="native-provider-matrix">Reproduce a provider failure</h2>
+  <pre><code>make test-provider-matrix
+python unittest/test_provider_matrix.py --provider gemv_q4_k_q8_k
+make test-provider-matrix-ggml</code></pre>
+  <p>The first command compares native C outputs with deterministic NumPy references.
+    Inspect <code>build/provider-matrix.json</code> for the failing symbol, arguments,
+    quantization contract and maximum absolute difference. The three frozen input
+    gradient cases use integer lanes recorded before serialization. The last command
+    needs a built llama.cpp checkout and checks attention with GGML graphs and Q8
+    packing against GGML reference bytes. The GGML results are in
+    <code>build/provider-ggml.json</code>. The companion
+    <code>build/provider-graphs.json</code> checks stream injection, pairwise
+    RoPE at positions 1, 127 and 1028, and a quantized fused prefill against
+    GGML flash attention. The prefill fixture enables Q8_0 output projection.
+    These are bounded fixtures, separate from model trajectory certification.</p>
+  <p>Private legacy projections use FP32 weights through a test-only adapter.
+    Fused Q5 decode covers one worker and the first token. These cases leave
+    multi-worker scheduling and longer context to separate tests.
+    On a matching oneDNN 3.12 build, run
+    <code>python unittest/bf16/test_pytorch_onednn_3_12_oracle_contract_bf16.py</code>.
+    On a build without oneDNN, <code>--expect-unavailable</code> checks rejection only.</p>
+  <pre><code>export CK_NUM_THREADS=2 OMP_NUM_THREADS=1
+make bench-provider-matrix
+cp build/provider-times.json build/before.json
+# After rebuilding the candidate on the same CPU and affinity
+make bench-provider-matrix PROVIDER_BASELINE=build/before.json</code></pre>
+  <p>The optional comparison rejects a median above 120% of the baseline.
+    Each sample includes Python-to-C call overhead. Use these small shapes for
+    triage. Confirm any regression with the production shape, fixed thread settings
+    and a generated runtime before attributing model throughput.</p>
 
   <hr>
 
@@ -583,6 +712,64 @@ make v6.6-gate
     v6.6 reports still write under <code>version/legacy/v6.6/tools/</code> when run manually.
   </p>
 
+  <h2 id="workflow-gate">Practical work samples for instruction models</h2>
+  <p>
+    Use <code>make v8-regression-fast</code> for runtime smoke checks. A correct short
+    answer does not establish numerical parity or certify useful work. Compare
+    tensors with the numerical oracles separately. For a stronger instruction
+    model, start its tool-enabled serving bundle on loopback, then run the direct
+    HTTP observations with the model ID and both expected hashes from the trusted build.
+    Allow 1,450 output tokens per request and enough context for the template,
+    prompts and completions. Use a fresh report path for every attempt.
+  </p>
+  <p>
+    For example, resolve a fresh Gemma 4 run with its circuit's
+    <code>tools</code> variant. This supplies both the parser and the tool response
+    stop markers. A manual parser flag alone can leave extra generated text
+    after a valid call. Run the server in one terminal and the gate in another.
+  </p>
+  <pre class="code-block">python version/v8/scripts/resolve_serving_bundle_v8.py --run "$RUN" --circuit version/v8/circuits/gemma4.json --variant tools
+python version/v8/scripts/ck_serve_v8.py "$GGUF" --run "$RUN" --no-build --host 127.0.0.1 --port 8000 --model-name "$MODEL" --request-output-cap 1536</pre>
+  <pre class="code-block">SERVING_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["identity"])' "$RUN/serving.json")
+SESSION_SHA=$(sha256sum build/libck_session_v8.so | cut -d' ' -f1)
+make test-workflow-graders
+make v8-workflow-observe WORKFLOW_ARGS="--port 8000 --model $MODEL --serving-sha $SERVING_SHA --session-sha $SESSION_SHA --output build/workflows.json"</pre>
+  <p>
+    The offline target checks the graders in CI. The live client collects direct
+    HTTP observations, with a synthetic tool round trip and no external agent.
+    <code>RECORDED</code> means the exchanges completed with a stable bundle identity.
+    It says nothing about numerical parity or model readiness. <code>REVIEW</code>
+    flags an artifact for inspection. A token limit yields <code>BUDGET_LIMITED</code>.
+    Inspect incomplete exchanges for serving, configuration or transport issues.
+    Use <code>--diagnostic</code> instead of hashes for unbound runs, which exit nonzero.
+    Check the publisher processor and SDK separately. Compare model behavior
+    only after matching the numerical oracle, dtype, template and decoding settings.
+  </p>
+  <ul>
+    <li>Summarize a prefill handoff in 45 words while retaining the measurement,
+      decision, owner and next step. The grader checks facts and common contradictions.</li>
+    <li>Call the read-only benchmark tool with the requested dtype and length,
+      then use its fresh synthetic run ID and timings to compute the ratio.</li>
+    <li>Write a Q4_0 unpack function. Check all 256 packed bytes at four scales
+      against the layout in <code>src/kernels/dequant_kernels.c</code>.</li>
+    <li>Write executable-style Python assertions that detect swapped lanes,
+      the wrong zero point and an ignored scale. The runner interprets a limited
+      arithmetic syntax and literal tests without executing model code.</li>
+    <li>Document the Inkling 2 Mini controller from
+      <code>version/v8/scripts/build_inkling2_cross_pass_v8.py</code> and derive
+      the four direct gradients of the mix in <code>src/kernels/message_control_rows_checked.c</code>.
+      This checks an explanation of the math. It does not certify training support.</li>
+    <li>Produce a standalone SVG of a controller path. Check the structure,
+      readable contrast, card alignment, labels and directed connections.</li>
+  </ul>
+  <p>
+    Review each task's <code>note</code>, <code>error</code> and <code>trace</code> for requests,
+    responses, finish reasons and available CKE timings.
+    Review prose quality and visual design separately. Treat model output as
+    untrusted data. Compare the same prompts, budgets, template and decoding
+    settings on a reference runtime before attributing a failure to CKE.
+  </p>
+
   <table class="table table-striped">
     <thead><tr><th>Lane</th><th>Primary command</th><th>Purpose</th><th>Status</th></tr></thead>
     <tbody>
@@ -608,6 +795,17 @@ make v6.6-gate
   </table>
 
   <hr>
+
+  <h2>Text regression output integrity</h2>
+  <p>
+    <code>make v8-regression-fast</code> checks the runner before rebuilding models.
+    Ordinary replies must contain visible text from a response label or bridge report,
+    pass raw character checks and stay within the prompt's repetition limits.
+    These checks also apply when greeting keywords are advisory and when repeated
+    replies hash identically. Inspect <code>coherence.output_integrity.reasons</code>
+    in the family report. Reasoning runs marked <code>BUDGET_LIMITED</code> need a
+    longer run to verify the final reply. Smoke checks leave numerical parity untested.
+  </p>
 
   <h2>Sliding-Window Regression Coverage</h2>
   <p>

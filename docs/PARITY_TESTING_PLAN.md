@@ -394,7 +394,7 @@ test_gemv_q4_k()
 In `test-kernel-parity.cpp`, the `test_init()` function MUST call `ggml_cpu_init()`:
 
 ```cpp
-// patches/test-kernel-parity.cpp
+// third_party/diagnostics/llama.cpp/test-kernel-parity.cpp
 #include "ggml-cpu.h"  // Required for ggml_cpu_init()
 
 void test_init(void) {

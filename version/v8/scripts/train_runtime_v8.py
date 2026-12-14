@@ -342,7 +342,7 @@ def _ensure_train_runtime_artifacts(
     run_dir.mkdir(parents=True, exist_ok=True)
     manifest = run_dir / "weights_manifest.json"
     if not manifest.exists():
-        raise RuntimeError(f"Missing run_dir manifest: {manifest} (run `init_tiny_train_model_v8.py` first)")
+        raise RuntimeError(f"Missing run_dir manifest: {manifest} (run `tests/init_tiny_train_model_v8.py` first)")
 
     ir1 = run_dir / "ir1_train_forward.json"
     ir1_report = run_dir / "ir1_train_report.json"

@@ -336,7 +336,7 @@ class V8DecoderFirstTokenParityTests(unittest.TestCase):
             }
             bridge_path.write_text(json.dumps(bridge), encoding="utf-8")
             revision = decoder_parity_v8.subprocess.check_output(
-                ["git", "-C", str(ROOT), "ls-tree", "HEAD", "llama.cpp"], text=True,
+                ["git", "-C", str(ROOT), "ls-tree", "HEAD", "third_party/oracles/llama.cpp"], text=True,
             ).split()[2]
             artifacts = {name: identity(path) for name, path in files.items()}
             artifacts.update({"image": identity(image), "cke_bridge_report": identity(bridge_path)})
