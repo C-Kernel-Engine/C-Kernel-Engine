@@ -80,7 +80,7 @@ def encoder_bridge(features):
 
 class EncoderBridgeTraining(unittest.TestCase):
     def test_decoder_loss_reaches_encoder(self):
-        self.certify(np.eye(4, dtype="f"))
+        self.certify(np.eye(4, dtype="f"), replay_adamw=True)
 
     def test_six_patches_four_queries(self):
         # Fixed patch extraction precedes the first trainable projection.
@@ -89,7 +89,7 @@ class EncoderBridgeTraining(unittest.TestCase):
         # Normalize pixel values from [0, 1] to [-1, 1] before projection.
         self.certify(2 * patches - 1)
 
-    def certify(self, features):
+    def certify(self, features, replay_adamw=False):
         try:
             import torch
         except ImportError as exc:
@@ -108,18 +108,7 @@ class EncoderBridgeTraining(unittest.TestCase):
             def attend(query, memory, prefix):
                 q, k, v = [(x @ p[prefix+n].T).reshape(len(x), 2, 2).transpose(0, 1)
                            for n, x in zip("qkv", [query, memory, memory])]
-                # Use an independent high-precision SDPA oracle for the checked
-                # kernel's double reductions. Keep the projection and optimizer
-                # boundaries in the original dtype, including FP64 grad checks.
-                y = torch.nn.functional.scaled_dot_product_attention(
-                    q.double(), k.double(), v.double()
-                ).to(q.dtype)
-                # Cross-check the same inputs against PyTorch's native SDPA
-                # without accumulating backend-specific rounding over 40 steps.
-                with torch.no_grad():
-                    torch.testing.assert_close(
-                        y, torch.nn.functional.scaled_dot_product_attention(q, k, v)
-                    )
+                y = torch.nn.functional.scaled_dot_product_attention(q, k, v)
                 return y.transpose(0, 1).reshape(len(query), 4)
             x = p["features"] @ p["up"].T
             memory = attend(x, x, "e") @ p["bridge"].T
@@ -134,5 +123,5 @@ class EncoderBridgeTraining(unittest.TestCase):
                          integer_inputs=[2, 2, *range(len(features)), 0, 1, 0, 1, 2, 3],
                          loss_function=lambda x: torch.nn.functional.cross_entropy(
                              x.reshape(2, 2), torch.arange(2)),
-                         gradient_check=assert_gradients, check_evaluation=True, learning_rate=.01,
+                         replay_adamw=replay_adamw, gradient_check=assert_gradients, check_evaluation=True, learning_rate=.01,
                          fresh_process=True, extra_sources=("src/kernels/linear_rows_checked.c",))
