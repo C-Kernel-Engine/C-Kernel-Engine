@@ -108,7 +108,18 @@ class EncoderBridgeTraining(unittest.TestCase):
             def attend(query, memory, prefix):
                 q, k, v = [(x @ p[prefix+n].T).reshape(len(x), 2, 2).transpose(0, 1)
                            for n, x in zip("qkv", [query, memory, memory])]
-                y = torch.nn.functional.scaled_dot_product_attention(q, k, v)
+                # Use an independent high-precision SDPA oracle for the checked
+                # kernel's double reductions. Keep the projection and optimizer
+                # boundaries in the original dtype, including FP64 grad checks.
+                y = torch.nn.functional.scaled_dot_product_attention(
+                    q.double(), k.double(), v.double()
+                ).to(q.dtype)
+                # Cross-check the same inputs against PyTorch's native SDPA
+                # without accumulating backend-specific rounding over 40 steps.
+                with torch.no_grad():
+                    torch.testing.assert_close(
+                        y, torch.nn.functional.scaled_dot_product_attention(q, k, v)
+                    )
                 return y.transpose(0, 1).reshape(len(query), 4)
             x = p["features"] @ p["up"].T
             memory = attend(x, x, "e") @ p["bridge"].T
