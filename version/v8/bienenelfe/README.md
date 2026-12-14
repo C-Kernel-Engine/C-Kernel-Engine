@@ -61,3 +61,20 @@ loading, tokenizer and oracle dependencies live in the offline test harness.
 The [Ryzen SVG sample](evidence/cke-v8.svg) is raw generated text from
 the infographic prompt. Two arrows sit below the lower cards. XML validation
 does not establish visual quality or verify the content of generated claims.
+
+## Granite 4.0 H Tiny
+
+The cached inference target binds the [IBM BF16 checkpoint](https://huggingface.co/ibm-granite/granite-4.0-h-tiny/tree/791e0d3d28c86e106c9b6e0b4cecdee0375b6124).
+The generator emits the 40-layer schedule and ordered tensor extents. Each stream
+requires a zero-initialized cache. Discard the cache after any decode error.
+The independent FP64 oracle computes the Mamba recurrence as a batched causal
+sum and compares every logit. This path has no backward entry.
+
+```bash
+python -m tests.bienenelfe_replay.granite_parity "$GRANITE" build/granite/parity
+python -m tests.bienenelfe_replay.generate "$GRANITE" build/granite/svg --chat --tokens 850 --svg \
+  --prompt "$(cat version/v8/bienenelfe/compact.txt)"
+```
+
+Compact SVG checks permit a leading Markdown code fence. Retain response.txt for
+inspection. The Granite sample placed one label outside the viewport.
