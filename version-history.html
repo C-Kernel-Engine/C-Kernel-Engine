@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Version History and Roadmap | C-Kernel-Engine</title>
-    <meta name="description" content="Version-by-version roadmap for C-Kernel-Engine, including inference, training, parity, distributed systems, and future capability milestones.">
+    <meta name="description" content="Start with v8 for inference and training. Explore the frozen v7 archive, capabilities that moved into v8 and research on CPU arithmetic, speculative decoding and interpretability.">
     <meta name="robots" content="index,follow">
     <link rel="canonical" href="https://c-kernel-engine.github.io/C-Kernel-Engine/version-history.html">
     <meta property="og:title" content="Version History and Roadmap | C-Kernel-Engine">
-    <meta property="og:description" content="Version-by-version roadmap for C-Kernel-Engine, including inference, training, parity, distributed systems, and future capability milestones.">
+    <meta property="og:description" content="Start with v8 for inference and training. Explore the frozen v7 archive, capabilities that moved into v8 and research on CPU arithmetic, speculative decoding and interpretability.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://c-kernel-engine.github.io/C-Kernel-Engine/version-history.html">
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
@@ -953,7 +953,7 @@
             <a href="support-hardware.html" class="" style="color:var(--green)">Support Lab</a>
             <a href="cke-throughput-unit.html" class="" style="color:var(--orange)">CKU</a>
             <div class="nav-dropdown">
-                <span class="nav-trigger active">Architecture</span>
+                <span class="nav-trigger ">Architecture</span>
                 <div class="nav-dropdown-menu mega-menu">
                     <!-- Architecture Home Link -->
                     <div class="menu-section" style="grid-column: 1 / -1; border-bottom: 1px solid var(--grey); padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -1024,18 +1024,13 @@
                 </div>
             </div>
             <a href="test-report.html" class="">Test Report</a>
-            <a href="version-history.html" class="">Versions</a>
+            <a href="version-history.html" class="active">Versions</a>
         </nav>
     </header>
     <main>
 
 <div class="container">
-  <h1>Version History & Roadmap</h1>
-  <p class="lead">
-    C-Kernel-Engine development roadmap. Every version builds on the IR graph
-    and kernel foundation, enabling new capabilities without breaking existing code.
-  </p>
-
+  <h1>Version History &amp; Roadmap</h1>
   <style>
     /* Version Timeline Styles */
     .version-timeline {
@@ -1058,17 +1053,6 @@
       min-width: 80px;
       text-align: center;
     }
-    .version-badge.v18 { background: #2c3e50; color: white; }
-    .version-badge.v17 { background: #7f8c8d; color: white; }
-    .version-badge.v16 { background: #16a085; color: white; }
-    .version-badge.v15 { background: #34495e; color: white; }
-    .version-badge.v14 { background: #9b59b6; color: white; }
-    .version-badge.v13 { background: #e74c3c; color: white; }
-    .version-badge.v12 { background: #3498db; color: white; }
-    .version-badge.v11 { background: #1abc9c; color: white; }
-    .version-badge.v10 { background: #e91e63; color: white; }
-    .version-badge.v9 { background: #ff9800; color: white; }
-    .version-badge.v8 { background: #00bcd4; color: white; }
     .version-badge.v7 { background: #47b475; color: white; }
     .version-badge.v6 { background: #07adf8; color: white; }
 
@@ -1093,9 +1077,6 @@
       border-radius: 4px;
     }
     .status-released { background: #47b475; color: white; }
-    .status-current { background: #ffb400; color: var(--dark); }
-    .status-building { background: #07adf8; color: white; }
-    .status-planned { background: var(--grey); color: var(--text-secondary); }
 
     .version-date {
       font-size: 0.85rem;
@@ -1137,19 +1118,12 @@
       flex-shrink: 0;
     }
     .milestone-icon.done { background: #47b475; color: white; }
-    .milestone-icon.current { background: #ffb400; color: var(--dark); }
-    .milestone-icon.building { background: #07adf8; color: white; }
-    .milestone-icon.planned { background: var(--grey); color: var(--text-muted); }
 
     .milestone-text {
       flex: 1;
       color: var(--text-secondary);
     }
     .milestone-text.done { color: var(--text-primary); }
-    .milestone.current .milestone-text {
-      color: var(--orange);
-      font-weight: 500;
-    }
 
     /* Roadmap Table */
     .roadmap-table {
@@ -1170,10 +1144,6 @@
     .roadmap-table tr:hover {
       background: var(--dark-card);
     }
-    .roadmap-table .dep-cell {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
 
     .roadmap-bridge {
       display: grid;
@@ -1186,7 +1156,7 @@
       background: linear-gradient(135deg, rgba(255,180,0,0.12), rgba(7,173,248,0.08));
     }
 
-    .roadmap-bridge h3 {
+    .roadmap-bridge h2 {
       margin: 0 0 0.35rem 0;
       font-size: 1.05rem;
     }
@@ -1223,186 +1193,177 @@
     .roadmap-bridge-links span {
       display: block;
       font-size: 0.82rem;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       margin-top: 0.15rem;
     }
 
+    .roadmap-bridge p + p { margin-top: 0.75rem; }
+    .history-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+    .history-table { overflow-x: auto; }
+    #capabilities, #research, #history { scroll-margin-top: 10rem; }
+    .history-table table { margin: 1rem 0; min-width: 620px; }
+    .history-table th[scope="row"] { width: 21%; }
+    .history-table td { width: 39.5%; }
+    .history-table th, .history-table td { vertical-align: top; }
+    .history-research { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .history-research section {
+      padding: 1.2rem;
+      border: 1px solid var(--grey);
+      border-radius: 8px;
+      background: var(--dark-card);
+    }
+    .history-research h3 { margin: 0 0 0.5rem; }
+    .history-research p { margin: 0; }
+    .history-records { margin-top: 1rem; }
+    .history-records summary { cursor: pointer; color: var(--orange); }
+    .history-records, .ir-accordion { overflow-wrap: anywhere; }
     @media (max-width: 860px) {
-      .roadmap-bridge {
-        grid-template-columns: 1fr;
-      }
+      .roadmap-bridge, .history-research { grid-template-columns: minmax(0, 1fr); }
+      .version-row { flex-direction: column; }
+      .version-header { flex-wrap: wrap; gap: 0.75rem; }
+      .history-table table { min-width: 0; }
+      .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .history-table tr, .history-table td, .history-table th[scope="row"] { display: block; width: 100%; }
+      .history-table th br { display: none; }
+      .history-table td::before { display: block; font-weight: bold; color: var(--text-primary); }
+      .history-table td:first-of-type::before { content: "Available in v8"; }
+      .history-table td:last-of-type::before { content: "What remains"; }
+      .version-content { min-width: 0; padding: 1rem; }
     }
   </style>
+
+  <p class="lead"><strong>Start with v8.</strong> It is the default for inference, training, profiling and
+    regression checks. v7 is frozen for reproducing older results.</p>
 
   <div class="roadmap-bridge">
     <div>
-      <h3>New: CK-Native Training Curriculum</h3>
-      <p>
-        Use the curriculum page to see how <strong>v7 training foundations</strong> feed the rest of the roadmap:
-        <code>v8-v11</code> multimodal training, <code>v12-v13</code> sparse scale, <code>v14</code> adapters,
-        <code>v15</code> embedded runtime, and <code>v16-v17</code> interpretability plus control integration.
-      </p>
+      <h2>v8 &middot; The current numerical compiler</h2>
+      <p>Earlier plans gave vision, speech, expert routing and adapters separate release numbers.
+        They now share a compiler. A circuit describes the computation, <a href="kernel-maps.html">kernel maps</a> identify
+        compatible implementations, and the compiler plans memory and emits native C.</p>
+      <p>For example, a vision encoder can reduce its outputs in its footer and pass them
+        through a bridge to a decoder. The same connection has to carry gradients in reverse
+        for training. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1546">A six-patch training test</a>
+        checks that path through four decoder queries.</p>
     </div>
     <div class="roadmap-bridge-links">
-      <a href="training-curriculum.html">
-        Open training-curriculum.html
-        <span>version-integrated learning plan and cluster readiness gates</span>
-      </a>
-      <a href="v7-training-progression-playbook.html">
-        Open v7-training-progression-playbook.html
-        <span>current staged experiments across SVG, routing, and code tracks</span>
-      </a>
+      <a href="v8-runbook.html">Run v8 inference and training
+        <span>Start with the CLI and compare results with a reference.</span></a>
+      <a href="v8-training-capability-ledger.html">Check training support
+        <span>See which operations have backward implementations.</span></a>
+      <a href="v8-runbook.html#v7-archive">Reproduce a v7 run
+        <span>Use the archived tools for historical comparisons.</span></a>
     </div>
   </div>
 
-  <!-- Compact Architecture Path -->
-  <h2>Architecture Evolution</h2>
-  <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-    Every version builds on the <strong>IR graph + kernel foundation</strong>.
-    Click to explore the journey from C orchestrator to pure IR-driven code generation.
-  </p>
+  <p class="history-nav"><a href="#capabilities">What moved into v8</a>
+    <a href="#research">Research priorities</a>
+    <a href="#history">Earlier versions</a></p>
 
-  <div class="arch-timeline">
-    <div class="arch-node done">
-      <div class="arch-node-badge arch-v66">v6.6</div>
-      <div class="arch-node-label">IR + Tooling</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node current">
-      <div class="arch-node-badge arch-v7">v7</div>
-      <div class="arch-node-label">Training Build</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node current">
-      <div class="arch-node-badge arch-v8">v8-9</div>
-      <div class="arch-node-label">Vision</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node">
-      <div class="arch-node-badge arch-v10">v10-11</div>
-      <div class="arch-node-label">Audio</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node">
-      <div class="arch-node-badge arch-v11">v12-13</div>
-      <div class="arch-node-label">MoE</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node">
-      <div class="arch-node-badge arch-v14">v14</div>
-      <div class="arch-node-label">LoRA</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node">
-      <div class="arch-node-badge arch-v15">v15</div>
-      <div class="arch-node-label">Embedded Compat</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node">
-      <div class="arch-node-badge arch-v16">v16</div>
-      <div class="arch-node-label">Mech Interp</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node">
-      <div class="arch-node-badge arch-v17">v17</div>
-      <div class="arch-node-label">LLM+Vision Ctrl</div>
-      <div class="arch-node-dot"></div>
-    </div>
-    <div class="arch-arrow-right">→</div>
-    <div class="arch-node planned">
-      <div class="arch-node-badge arch-v18">v18</div>
-      <div class="arch-node-label">Dist HPC Train</div>
-      <div class="arch-node-dot"></div>
-    </div>
+  <h2 id="capabilities">What moved into v8</h2>
+  <p>December 2026 snapshot of <code>main</code>. The version numbers below identify goals from
+    the earlier roadmap. They do not set release dates. Support depends on the
+    model, data type, hardware and execution path tested.</p>
+  <div class="history-table" tabindex="0" role="region" aria-label="Earlier roadmap and current support">
+    <table class="roadmap-table">
+      <thead><tr><th scope="col">Earlier goal</th><th scope="col">Available in v8</th><th scope="col">What remains</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">v7 <br>Training</th>
+          <td>v8 owns <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1543">backward lowering and C generation</a>,
+            <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1558">training diagnostics</a>
+            and <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1549">default regression checks</a>.
+            CI checks v8 in isolation from the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1559">frozen archive</a>.</td>
+          <td>Extend independent gradient and optimizer checks to more trainable operations and numerical formats.</td>
+        </tr>
+        <tr>
+          <th scope="row">v8–v9 <br>Vision</th>
+          <td><a href="v8-vision-status.html">Vision encoders</a>, multimodal composition and
+            small encoder-to-decoder training fixtures use generated C.</td>
+          <td>Verify complete training paths for larger checkpoints and more image shapes.</td>
+        </tr>
+        <tr>
+          <th scope="row">v10–v11 <br>Audio</th>
+          <td><a href="v8-whisper-tiny.html">Whisper</a> has generated transcription and timestamp checks.
+            <a href="v8-tts-kokoro-bringup.html">Kokoro</a> and <a href="v8-tts-ming3-bringup.html">Ming3</a>
+            document speech synthesis work at different stages.</td>
+          <td>Expand long-audio, streaming and waveform comparisons. Check audio gradients separately.</td>
+        </tr>
+        <tr>
+          <th scope="row">v12–v13 <br>Sparse models</th>
+          <td><a href="v8-moe-expert-kernels.html">Mixture-of-experts inference</a> includes router selection,
+            expert execution and quantized projections.</td>
+          <td>Check routing gradients, expert updates and training stability across sparse architectures.</td>
+        </tr>
+        <tr>
+          <th scope="row">v14 <br>Adapters</th>
+          <td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1542">FP32 adapters</a>
+            can train through selected frozen quantized projections.</td>
+          <td>Validate more base formats, complete fine-tuning runs and exported model behavior.</td>
+        </tr>
+        <tr>
+          <th scope="row">v15–v17 <br>Deployment, interpretation and control</th>
+          <td><a href="xray.html">X-Ray</a> compares numerical checkpoints.
+            <a href="v8-alpamayo2-edge.html">Alpamayo</a> supports offline trajectory replay.
+            <a href="v8-clef-decision-head.html">Clef 2</a> trains a decision head on supplied features.</td>
+          <td>Embedded memory and timing guarantees, causal interpretation and closed-loop control
+            each require their own validation.</td>
+        </tr>
+        <tr>
+          <th scope="row">v18 <br>Distributed execution</th>
+          <td><a href="distributed-cpu.html">Distributed CPU experiments</a> explore splitting inference work across machines.</td>
+          <td>Demonstrate reproducible multi-node training, synchronization and recovery.</td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 
-  <style>
-    .arch-timeline {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 0.25rem;
-      padding: 1.5rem 1rem;
-      margin: 1rem 0;
-      overflow-x: auto;
-      background: var(--dark-card);
-      border: 1px solid var(--grey);
-      border-radius: 8px;
-    }
-    .arch-node {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.5rem;
-      min-width: 70px;
-    }
-    .arch-node.done .arch-node-badge {
-      box-shadow: 0 0 0 2px rgba(71, 180, 117, 0.35);
-    }
-    .arch-node.done .arch-node-dot {
-      background: #47b475;
-      box-shadow: 0 0 6px rgba(71, 180, 117, 0.5);
-    }
-    .arch-node.current .arch-node-badge {
-      box-shadow: 0 0 0 3px rgba(255, 180, 0, 0.4);
-    }
-    .arch-node.current .arch-node-dot {
-      background: #ffb400;
-      box-shadow: 0 0 8px #ffb400;
-    }
-    .arch-node-badge {
-      padding: 0.4rem 0.75rem;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      font-weight: 600;
-    }
-    .arch-node-badge.arch-v66 { background: #ffb400; color: var(--dark); }
-    .arch-node-badge.arch-v7 { background: #47b475; color: white; }
-    .arch-node-badge.arch-v8 { background: #00bcd4; color: white; }
-    .arch-node-badge.arch-v10 { background: #e91e63; color: white; }
-    .arch-node-badge.arch-v11 { background: #1abc9c; color: white; }
-    .arch-node-badge.arch-v13 { background: #e74c3c; color: white; }
-    .arch-node-badge.arch-v14 { background: #9b59b6; color: white; }
-    .arch-node-badge.arch-v15 { background: #34495e; color: white; }
-    .arch-node-badge.arch-v16 { background: #16a085; color: white; }
-    .arch-node-badge.arch-v17 { background: #7f8c8d; color: white; }
-    .arch-node-badge.arch-v18 { background: #2c3e50; color: white; }
-    .arch-node-label {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      text-align: center;
-    }
-    .arch-node-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--grey);
-      margin-top: 0.25rem;
-    }
-    .arch-arrow-right {
-      color: var(--text-muted);
-      font-size: 1.25rem;
-      margin: 0 0.5rem;
-      padding: 0 0.25rem;
-    }
-  </style>
+  <h3>How to read a passing test</h3>
+  <p>A <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1565">named component check</a>
+    proves only the operation it exercised. A repeatable decode can still disagree with a reference.
+    For example, the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1564">Qwen3.5 replay investigation</a>
+    found that both engines agreed when paired by execution schedule, yet sequential and batched
+    prompts produced different first tokens. Compare like schedules and inspect logits as well as token IDs.</p>
+  <p>Consult the <a href="v8-numerical-contracts.html">numerical contracts</a>,
+    <a href="v8-serving-coverage.html">serving inventory</a> and <a href="test-report.html">nightly results</a>
+    for separate evidence about arithmetic, interfaces and actual execution.</p>
 
-  <!-- IR Evolution Accordion -->
-  <h2>IR Evolution: v6.x Orchestrator -> v6.6 Inference IR -> v7 Training IR</h2>
-  <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-    The progression is explicit: v6.x hardcoded orchestration, v6.5 generated-hybrid paths,
-    v6.6 pure IR-driven inference, and v7 IR-driven training lowering with backward synthesis,
-    contiguous training layout, and runtime safety diagnostics.
-  </p>
+  <h2 id="research">Research priorities for v8</h2>
+  <p>These are proposed experiments. A new operation can stay in v8 when its inputs, outputs,
+    state and numerical requirements fit the existing <a href="kernel-maps.html">kernel contracts</a>
+    and circuit connections. A change that breaks those contracts deserves a separate versioning decision.</p>
+  <div class="history-research">
+    <section>
+      <h3>Speculative decoding</h3>
+      <p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/scripts/ck_chat.py">greedy CLI</a>
+        verifies draft tokens sequentially. First measure the best possible gain using known continuations.
+        Then test generated batched verification, forced rejection and state restoration against ordinary decode.
+        Compare committed tokens per second and check that no provisional tool call escapes.</p>
+    </section>
+    <section>
+      <h3>New CPU arithmetic</h3>
+      <p>Explore <a href="quantization.html">quantization</a> layouts, mixed precision and learned
+        corrections for individual CPU instruction sets. Measure memory traffic, packing cost,
+        prefill and decode on held-out inputs. A faster kernel must still meet its numerical contract.</p>
+    </section>
+    <section>
+      <h3>Mechanistic interpretability</h3>
+      <p><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1548">Operation traces</a>
+        help locate a numerical difference. To test what a feature does, map it to a captured activation,
+        intervene on that activation and reproduce the predicted effect against a control.</p>
+    </section>
+    <section>
+      <h3>General numerical circuits</h3>
+      <p>Extend the same compiler to signal processing, state estimation and feedback control.
+        A Kalman filter could read state in the header, predict and update in the body, then
+        publish the estimate and next state in the footer. Check against a reference over long
+        sequences, including resets, missing observations and numerical stability.</p>
+    </section>
+  </div>
 
+  <h2 id="history">Earlier versions</h2>
+  <p>v6 moved inference from handwritten dispatch to generated C. v7 extended the intermediate
+    representation (IR) to training. Expand a version to inspect the original design.</p>
   <style>
     .ir-accordion {
       margin: 1.5rem 0;
@@ -1423,10 +1384,7 @@
     .ir-accordion-header:hover {
       background: var(--dark-card);
     }
-    .ir-accordion-header.current {
-      background: linear-gradient(90deg, rgba(255,180,0,0.15) 0%, transparent 100%);
-      border-left: 4px solid var(--orange);
-    }
+
     .ir-version-badge {
       min-width: 70px;
       font-weight: bold;
@@ -1452,7 +1410,7 @@
     .ir-badge-hybrid { background: #f39c12; color: white; }
     .ir-badge-ir { background: #47b475; color: white; }
     .ir-badge-released { background: #2e8b57; color: white; }
-    .ir-badge-building { background: #ffb400; color: var(--dark); }
+    .ir-badge-archive { background: #ffb400; color: var(--dark); }
     .ir-toggle {
       color: var(--text-muted);
       font-size: 1.25rem;
@@ -1460,18 +1418,14 @@
       margin-left: 0.75rem;
       padding: 0.25rem;
     }
-    .ir-accordion-item.open .ir-toggle {
+    .ir-accordion-item[open] .ir-toggle {
       transform: rotate(180deg);
     }
     .ir-accordion-content {
-      max-height: 0;
-      overflow: hidden;
-      transition: max-height 0.3s ease-out;
       background: var(--darker);
     }
-    .ir-accordion-item.open .ir-accordion-content {
-      max-height: 1000px;
-    }
+    .ir-accordion-header { list-style: none; }
+    .ir-accordion-header::-webkit-details-marker { display: none; }
     .ir-details {
       padding: 1.5rem;
     }
@@ -1544,30 +1498,23 @@
       color: var(--text-muted);
       margin-top: 0.25rem;
     }
-    .current-indicator {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      background: #47b475;
-      border-radius: 50%;
-      margin-right: 0.5rem;
-      animation: pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
+
+    .ir-stats { flex-wrap: wrap; }
+    @media (max-width: 860px) {
+      .ir-accordion .ir-comparison { grid-template-columns: minmax(0, 1fr); }
+      .ir-accordion .ir-badge { display: none; }
     }
   </style>
 
   <div class="ir-accordion">
     <!-- v6.x - C Orchestrator -->
-    <div class="ir-accordion-item">
-      <div class="ir-accordion-header" onclick="toggleIrAccordion(this)">
+    <details class="ir-accordion-item">
+      <summary class="ir-accordion-header">
         <span class="ir-version-badge v6-0">v6.x</span>
         <span class="ir-title">C Orchestrator: Kernel Dispatch</span>
         <span class="ir-badge ir-badge-hardcoded">Orchestrator</span>
-        <span class="ir-toggle">▼</span>
-      </div>
+        <span class="ir-toggle" aria-hidden="true">▼</span>
+      </summary>
       <div class="ir-accordion-content">
         <div class="ir-details">
           <p style="color: var(--text-secondary);">
@@ -1609,16 +1556,16 @@
           </div>
         </div>
       </div>
-    </div>
+    </details>
 
     <!-- v6.5 - Generated C with Hardcoded Logic -->
-    <div class="ir-accordion-item">
-      <div class="ir-accordion-header" onclick="toggleIrAccordion(this)">
+    <details class="ir-accordion-item">
+      <summary class="ir-accordion-header">
         <span class="ir-version-badge v6-5">v6.5</span>
         <span class="ir-title">Generated C: IR with Hardcoded Paths</span>
         <span class="ir-badge ir-badge-hybrid">Generated C</span>
-        <span class="ir-toggle">▼</span>
-      </div>
+        <span class="ir-toggle" aria-hidden="true">▼</span>
+      </summary>
       <div class="ir-accordion-content">
         <div class="ir-details">
           <p style="color: var(--text-secondary);">
@@ -1661,16 +1608,16 @@
           </div>
         </div>
       </div>
-    </div>
+    </details>
 
     <!-- v6.6 - Pure IR-Driven -->
-    <div class="ir-accordion-item">
-      <div class="ir-accordion-header" onclick="toggleIrAccordion(this)">
+    <details class="ir-accordion-item">
+      <summary class="ir-accordion-header">
         <span class="ir-version-badge v6-6">v6.6</span>
         <span class="ir-title">Pure IR-Driven Inference (Released)</span>
         <span class="ir-badge ir-badge-released">Released</span>
-        <span class="ir-toggle">▼</span>
-      </div>
+        <span class="ir-toggle" aria-hidden="true">▼</span>
+      </summary>
       <div class="ir-accordion-content">
         <div class="ir-details">
           <p style="color: var(--text-secondary);">
@@ -1739,19 +1686,18 @@
           </div>
         </div>
       </div>
-    </div>
+    </details>
 
     <!-- v7 - IR-Driven Training Runtime -->
-    <div class="ir-accordion-item open">
-      <div class="ir-accordion-header current" onclick="toggleIrAccordion(this)">
+    <details class="ir-accordion-item">
+      <summary class="ir-accordion-header">
         <span class="ir-version-badge v7">v7</span>
         <span class="ir-title">
-          <span class="current-indicator"></span>
-          IR-Driven Training Runtime (Building)
+          IR-Driven Training Runtime
         </span>
-        <span class="ir-badge ir-badge-building">Current Build</span>
-        <span class="ir-toggle">▼</span>
-      </div>
+        <span class="ir-badge ir-badge-archive">Archived</span>
+        <span class="ir-toggle" aria-hidden="true">▼</span>
+      </summary>
       <div class="ir-accordion-content">
         <div class="ir-details">
           <p style="color: var(--text-secondary);">
@@ -1782,7 +1728,7 @@
               </ul>
             </div>
             <div class="ir-column">
-              <h4>Next Lowering Steps</h4>
+              <h4>Original Lowering Goals</h4>
               <ul class="ir-feature-list">
                 <li>Execution-plan JSON (<code>train_exec_plan.json</code>)</li>
                 <li>Threaded GEMM split policy (M/N/K)</li>
@@ -1819,246 +1765,18 @@
           </div>
         </div>
       </div>
-    </div>
+    </details>
   </div>
-
-  <script>
-    function toggleIrAccordion(header) {
-      const item = header.parentElement;
-      const wasOpen = item.classList.contains('open');
-
-      // Close all
-      document.querySelectorAll('.ir-accordion-item').forEach(i => {
-        i.classList.remove('open');
-      });
-
-      // Open clicked if it wasn't open
-      if (!wasOpen) {
-        item.classList.add('open');
-      }
-    }
-  </script>
-
-  <h2>Current Execution Order</h2>
-  <p style="color: var(--text-secondary);">
-    New model families are added only after their mathematical requirements can be expressed by circuits and
-    resolved exactly through kernel capabilities. The compiler emits the resolved decision; it does not infer a
-    model-specific fallback. This keeps correctness work reusable across text, vision, and audio.
-  </p>
-  <table class="roadmap-table">
-    <thead>
-      <tr>
-        <th>Order</th>
-        <th>Workstream</th>
-        <th>Exit Gate</th>
-        <th>State</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>1</td>
-        <td><strong>v8 compiler and numerical hardening</strong><br>Circuits, <a href="kernel-maps.html">kernel maps</a>, exact resolution, bounded X-ray attribution, and zero model-family dispatch in protected compiler paths.</td>
-        <td>Supported text and vision circuits compile deterministically; incompatible or ambiguous capabilities hard-fail; stitched and end-to-end regressions remain clean.</td>
-        <td><span class="version-status status-building">Active</span></td>
-      </tr>
-      <tr>
-        <td>2</td>
-        <td><strong>Qwen3-VL parity closure</strong><br>Encoder checkpoints, mixed prefill, teacher-forced decode, and persistent decode against llama.cpp and PyTorch references.</td>
-        <td>First-divergence reports advance through every remaining boundary and each fix is retained by a numerical contract plus nightly coverage.</td>
-        <td><span class="version-status status-building">Active</span></td>
-      </tr>
-      <tr>
-        <td>3</td>
-        <td><strong>Whisper Tiny/Base inference</strong><br>Slated for v10, but the v8 compiler lane is incorporating and hardening it ahead of the original plan: Whisper Tiny and Base transcribe end to end &mdash; WAV parsing, an optimized FFT/log-Mel frontend, and generated FP32 encoder and decoder circuits compose through the same kernel-contract path. On the public JFK sample both sizes emit the same greedy tokens as Hugging Face through EOS. See the <a href="v8-whisper-tiny.html">Whisper audio end-to-end page</a>.</td>
-        <td>Done: WAV container parsing, band-limited windowed-sinc resampling, optimized FFT, generated encoder/decoder composition, and English no-timestamp transcript parity for Tiny and Base on the JFK fixture. Remaining: timestamp decoding, corpus certification beyond JFK, whisper.cpp fixtures, and attribution of Base encoder tensor drift that does not alter the certified transcript.</td>
-        <td><span class="version-status status-building">Active</span></td>
-      </tr>
-      <tr>
-        <td>4</td>
-        <td><strong>Audio performance and FP32 training</strong><br>Encoder tiling/threading, cached cross-attention K/V, then Conv1D and cross-attention backward in v7.</td>
-        <td>Inference parity is stable; performance evidence separates frontend, encoder, and autoregressive decode; FP32 backward matches PyTorch.</td>
-        <td><span class="version-status status-planned">Gated</span></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- Detailed Roadmap Table -->
-  <h2>Detailed Roadmap</h2>
-  <div class="alert alert-success" style="margin: 0.5rem 0 1.25rem;">
-    <span class="alert-icon">&#9889;</span>
-    <div>
-      <strong>Pulled forward into v8.</strong> Several capabilities originally scheduled for later versions
-      hardened inside the v8 compiler instead of waiting:
-      <strong>audio inference</strong> (v10 &rarr; v8: Whisper Tiny/Base end-to-end),
-      <strong>MoE inference</strong> (v12 &rarr; v8: router + expert providers in production),
-      <strong>distributed evidence</strong> (v18 &rarr; first measured two-node ZIP prefill, research lane),
-      and the <strong>kernel-map hardening</strong> program (297 maps, fail-closed selection, X-Ray resolver traces).
-      What did <em>not</em> move: hardened training backprop stays with v7, and distributed <em>training</em>
-      stays with v18. Rows below carry the PR references.
-    </div>
-  </div>
-  <table class="roadmap-table">
-    <thead>
-      <tr>
-        <th>Version</th>
-        <th>Focus</th>
-        <th>Key Features</th>
-        <th>Depends On</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>v6.6</strong></td>
-        <td>IR Fusion + Parallel</td>
-        <td>IR-driven fusion kernels, OpenMP parallelization, MEGA kernels</td>
-        <td>Base</td>
-        <td><span class="version-status status-released">Released</span></td>
-      </tr>
-      <tr>
-        <td><strong>v7.0</strong></td>
-        <td>Training IR + Data Pipeline Foundation</td>
-        <td>IR1 train-forward + IR2 backward synthesis, Stage A/Stage B dataset preparation (ASCII cleanup + tokenizer roundtrip gates), v7 init/train/parity CLI flow</td>
-        <td>v6.6</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>v7.1</strong></td>
-        <td>Runtime Safety + Diagnostics</td>
-        <td>Contiguous train memory layout, canary diagnostics, CK-vs-PyTorch parity regimen (epoch + grad-accum sweeps), deterministic replay + drift triage artifacts, IR visualizer training-dashboard hardening (artifact ingestion + bug-fix cadence), and GGUF inference contract stabilization across Gemma / Qwen3.5 / Nanbeige bring-up</td>
-        <td>v7.0</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>v7.2</strong></td>
-        <td>Threaded Training Runtime</td>
-        <td>IR3 execution plan for dispatch, threaded GEMM policy (split M/N/K), deterministic reductions</td>
-        <td>v7.1</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v8.0</strong></td>
-        <td>Inference Compiler + Vision Encoder</td>
-        <td>Circuit-owned topology and weight policy, fail-closed kernel capability resolution, explicit numerical and threading contracts, GraphIR-to-call-IR decision preservation, bounded X-ray attribution, patch embedding, resized position encoding, M-RoPE, deepstack, and multimodal stitching &mdash; plus the first audio lane: Whisper Tiny/Base encoder and decoder circuits, originally slated for v10, now incorporating and hardening inside the v8 compiler. The kernel-map layer hardened into <a href="kernel-maps.html">297 machine-checked provider maps with fail-closed selection</a>, and the family surface widened far past the original plan: Qwen3.5/3.6/3.8 (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/387" target="_blank" rel="noopener">#387</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/388" target="_blank" rel="noopener">#388</a>), Gemma3/4 (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/375" target="_blank" rel="noopener">#375</a>), GLM4 (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/386" target="_blank" rel="noopener">#386</a>), Instella (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/389" target="_blank" rel="noopener">#389</a>), Cohere2 (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/401" target="_blank" rel="noopener">#401</a>), Kimi (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/403" target="_blank" rel="noopener">#403</a>), Laguna (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/404" target="_blank" rel="noopener">#404</a>), and Nemotron-H (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/402" target="_blank" rel="noopener">#402</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/412" target="_blank" rel="noopener">#412</a>), with long-context certification sweeps (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/407" target="_blank" rel="noopener">#407</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/408" target="_blank" rel="noopener">#408</a>) &mdash; see <a href="model-kernel-matrix.html">Model + Kernel Matrix</a> and <a href="architecture-variants.html">Architecture Variants</a></td>
-        <td>v7.x training</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>v9.0</strong></td>
-        <td>Vision Parity + Training</td>
-        <td>Qwen3-VL encoder, mixed-prefill, teacher-forced and persistent-decode parity; then FP32 backward through vision encoder and image fine-tuning</td>
-        <td>v8.0</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v10.0</strong></td>
-        <td>Audio Inference</td>
-        <td>Whisper Tiny/Base/Small. The first audio lane landed early: v8 transcribes all three sizes end to end from PCM16 WAV through generated FP32 frontend, encoder, and decoder circuits &mdash; band-limited windowed-sinc resampling included, English text-only and paired monotonic timestamp decoding, JFK fixture exact against Hugging Face (<a href="v8-whisper-tiny.html">details and limitations</a>). v10 remains the full audio release: long-audio window stitching, broader corpus certification, whisper.cpp fixtures, and larger model sizes.</td>
-        <td>v8 exact resolution + X-ray gates</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>v11.0</strong></td>
-        <td>Audio Training</td>
-        <td>FP32 Conv1D, encoder-attention and cross-attention backward; speech recognition training after inference parity. Log-Mel remains fixed preprocessing initially.</td>
-        <td>v10.0 inference parity</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v12.0</strong></td>
-        <td>MoE - Mixture of Experts</td>
-        <td>Expert selection kernels, router computation, load balancing loss. The inference half landed early in v8: group-limited top-k routing with correction bias, Q4_K/Q5_K/Q8_0 expert GEMM providers, shared experts, and parallel decode expert routes (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/376" target="_blank" rel="noopener">#376</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/378" target="_blank" rel="noopener">#378</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/380" target="_blank" rel="noopener">#380</a>) power the production Qwen3.5/3.6 MoE and Laguna runtimes &mdash; see <a href="kernel-architecture.html">v8 Kernel Architecture</a>. Load-balancing loss and MoE backward stay with the training lane.</td>
-        <td>v7.x training</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>v13.0</strong></td>
-        <td>MoE Backward</td>
-        <td>Backward pass through MoE gates and experts</td>
-        <td>v12.0</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v14.0</strong></td>
-        <td>LoRA / QLoRA</td>
-        <td>Adapter injection, low-rank decomposition, 4-bit LoRA support</td>
-        <td>v7.x training</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v15.0</strong></td>
-        <td>Embedded AI Inference</td>
-        <td>Bring LLM/AI inference to constrained flight-control and robotics hardware with deterministic runtime contracts and portable HAL integration</td>
-        <td>v7.x training sign-off + v1-v14 kernel families</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v16.0</strong></td>
-        <td>Mechanistic Interpretability</td>
-        <td>Train sparse autoencoders on traced activations, stitch features back to IR ops/kernels, and add causal intervention tooling for explainable model behavior</td>
-        <td>v15.0</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v17.0</strong></td>
-        <td>LLM + Vision Policy Integration</td>
-        <td>Integrate embedded LLM + vision policy outputs into real-time control loops and validate end-to-end autonomy behavior on robotics-class systems</td>
-        <td>v16.0</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>v18.0</strong></td>
-        <td>Distributed HPC Training</td>
-        <td>Multi-node CPU training with RDMA (InfiniBand/RoCE), gradient compression, and HPC cluster orchestration for large-scale model training (10-100B parameters) on commodity hardware. Distributed <em>inference</em> has its first measured evidence already: the research ZIP lane sharded Qwen3.5-35B-A3B MoE prefill across a Ryzen plus P3 over 1 GbE with a bit-exact same-ISA control (<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/377" target="_blank" rel="noopener">#377</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/378" target="_blank" rel="noopener">#378</a>, <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/382" target="_blank" rel="noopener">#382</a>), and the architectural case lives in <a href="distributed-cpu.html">Distributed CPU: Zip Fusion</a>. The training-scale version stays planned.</td>
-        <td>v17.0</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- Version Timeline -->
-  <h2>Version Timeline</h2>
-
-  <!-- v7.0 (Next) -->
+  <details class="history-records">
+    <summary>Historical milestones and selected v7 commits</summary>
   <div class="version-timeline">
     <div class="version-row">
       <div class="version-badge v7">v7.0</div>
       <div class="version-content">
         <div class="version-header">
-          <span class="version-status status-building">Building</span>
-          <span class="version-date">Current sprint track</span>
+          <span class="version-status status-released">Archived</span>
+          <a href="v7-training-progression-playbook.html">Historical training playbook</a>
         </div>
-        <p class="version-tagline">"Training IR Runtime + Operator Cockpit" - From data preparation and parity-first training to fully lowered train execution</p>
-        <ul class="milestone-list">
-          <li class="milestone">
-            <span class="milestone-icon done">✓</span>
-            <span class="milestone-text done"><strong>PR1:</strong> v7 CLI contracts + strict validation + inference smoke gate</span>
-          </li>
-          <li class="milestone">
-            <span class="milestone-icon done">✓</span>
-            <span class="milestone-text done"><strong>PR2:</strong> Generated train runtime path wired (ck backend callable)</span>
-          </li>
-          <li class="milestone">
-            <span class="milestone-icon done">✓</span>
-            <span class="milestone-text done"><strong>PR3:</strong> Contiguous train layout + canary diagnostics + strict first-divergence tracing</span>
-          </li>
-          <li class="milestone current">
-            <span class="milestone-icon building">▶</span>
-            <span class="milestone-text"><strong>PR4 (current):</strong> Oracle cadence + drift triage artifacts + deterministic replay hardening + training telemetry ingestion for IR visualizer</span>
-          </li>
-          <li class="milestone">
-            <span class="milestone-icon planned">○</span>
-            <span class="milestone-text"><strong>PR5:</strong> Threaded GEMM dispatch lowered from IR3 execution plan</span>
-          </li>
-          <li class="milestone">
-            <span class="milestone-icon planned">○</span>
-            <span class="milestone-text"><strong>PR6:</strong> Run-dir artifact unification + one-command v7 train gate</span>
-          </li>
-          <li class="milestone current">
-            <span class="milestone-icon building">▶</span>
-            <span class="milestone-text"><strong>IR Visualizer (ongoing):</strong> training tabs, parity cockpit, data/tokenizer transparency, and robustness bug fixes (path loading, mode wiring, runtime JS errors).</span>
-          </li>
-        </ul>
         <p style="margin:0.85rem 0 0.4rem 0; color:var(--text-muted); font-size:0.85rem;">Operator history highlights (training stack):</p>
         <ul class="milestone-list">
           <li class="milestone">
@@ -2111,265 +1829,7 @@
       </div>
     </div>
   </div>
-
-  <h2>Execution Order (Current Priority: Training First)</h2>
-  <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-    Methodical completion path: finish <strong>v7.x training sign-off</strong> end-to-end before opening active v15 embedded implementation.
-    v15-v17 stay visible as downstream roadmap, but are gated by training completion criteria.
-  </p>
-  <table class="roadmap-table">
-    <thead>
-      <tr>
-        <th>Phase</th>
-        <th>Objective</th>
-        <th>Exit Criteria (must pass)</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>T0</strong></td>
-        <td>Runbook Lock</td>
-        <td>Single canonical Stage A/B command path + deterministic env contract documented and reproducible on clean checkout</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>T1</strong></td>
-        <td>Data + Tokenizer Integrity</td>
-        <td>ASCII/SVG cleanup gates, tokenizer roundtrip gates, manifest invariants all passing</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>T2</strong></td>
-        <td>Train Correctness</td>
-        <td>CK-vs-PyTorch parity cadence, first-divergence triage closure, deterministic replay stability</td>
-        <td><span class="version-status status-building">Building</span></td>
-      </tr>
-      <tr>
-        <td><strong>T3</strong></td>
-        <td>Runtime + Throughput Stability</td>
-        <td>IR3 threaded dispatch, deterministic reductions, no regressions in train contracts/smokes</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-      <tr>
-        <td><strong>T4</strong></td>
-        <td>Release Gate + Handoff</td>
-        <td>One-command v7 train gate green, run-dir artifacts unified, operator docs frozen for release handoff</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <h3>v15 Entry Criteria (Hard Gate)</h3>
-  <ul class="milestone-list">
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Stage A and Stage B runs reproducible from the runbook on a clean machine.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Parity/drift gates pass at declared cadence with stable replay artifacts.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">IR visualizer training cockpit stable for run-dir artifacts (data, tokenizer, parity, profile).</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">v7 train release checklist and docs sign-off completed.</span>
-    </li>
-  </ul>
-
-  <h2>Embedded + Interpretability Arc (v15 -> v17)</h2>
-  <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-    v1-v14 expands model/training architecture options first; v15 lands embedded deployment targets with hard realtime constraints; v16 adds mechanistic interpretability to de-risk policy behavior before v17 autonomy integration.
-  </p>
-
-  <table class="roadmap-table">
-    <thead>
-      <tr>
-        <th>v15 Component</th>
-        <th>Target</th>
-        <th>Description</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Memory footprint</strong></td>
-        <td><code>&lt;= 512KB</code> runtime core</td>
-        <td>Sub-512KB inference/runtime core for MCU-class deployment (model weights budget tracked separately).</td>
-      </tr>
-      <tr>
-        <td><strong>Latency targets</strong></td>
-        <td><code>&lt; 10ms</code> control-inference step</td>
-        <td>Cortex-M baseline loop target for control inference; higher-throughput token targets tracked for Cortex-A/NPU tiers.</td>
-      </tr>
-      <tr>
-        <td><strong>Determinism</strong></td>
-        <td>WCET + jitter budgets</td>
-        <td>Worst-case execution-time guarantees and bounded jitter suitable for real-time control loops.</td>
-      </tr>
-      <tr>
-        <td><strong>HAL abstraction</strong></td>
-        <td>Portable I/O interfaces</td>
-        <td>Unified hooks for IMUs, motor control (PWM), and sensor buses (I2C/SPI/UART/CAN).</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <h3>v15.0 Timeline (Q2-Q4 2026)</h3>
-  <ul class="milestone-list">
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>Phase 1:</strong> Core runtime with deterministic memory and loop contracts.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>Phase 2:</strong> ARM Cortex-M4/M7 baseline (STM32 and NXP target track).</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>Phase 3:</strong> Sensor/actuator HAL hooks (IMU, motor PWM, serial buses).</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>Phase 4:</strong> Benchmarks for memory, latency, and control quality vs cloud/offboard baselines.</span>
-    </li>
-  </ul>
-
-  <h3>v16.0 Timeline (2027): Mechanistic Interpretability</h3>
-  <ul class="milestone-list">
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>PR16.1:</strong> Activation tap points in lowered IR (decode/prefill) with stable op/layer IDs and deterministic dump contracts.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>PR16.2:</strong> Sparse autoencoder (SAE) training pipeline on traced activations with feature dictionary/version artifacts.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>PR16.3:</strong> IR-to-feature stitching layer to map SAE features to kernel paths, sections, and memory ranges.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>PR16.4:</strong> Causal intervention harness (feature ablate/patch) with impact reports on logits and control-relevant metrics.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text"><strong>PR16.5:</strong> Interpretability artifacts integrated into ir_visualizer and operator reports.</span>
-    </li>
-  </ul>
-
-  <h3>v17 Timeline (2027+)</h3>
-  <ul class="milestone-list">
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Embedded LLM + vision multimodal policy execution.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Policy adapters tied into real-time control loops.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Field validation for drones and broader robotics deployments.</span>
-    </li>
-  </ul>
-
-  <h3>v18 Timeline (2028+)</h3>
-  <ul class="milestone-list">
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">RDMA transport layer (InfiniBand/RoCE) for gradient synchronization.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Distributed optimizer state sharding (ZeRO-2/3 style for CPU memory).</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Gradient compression (top-k, quantization) to reduce bandwidth requirements.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Activation checkpointing (recompute forward activations to trade compute for memory).</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Pipeline parallelism for model-layer distribution across nodes.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">HPC cluster job scheduler integration (SLURM, PBS, Flux).</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Fault tolerance with checkpoint restart and node failure recovery.</span>
-    </li>
-    <li class="milestone">
-      <span class="milestone-icon planned">○</span>
-      <span class="milestone-text">Validation on 64+ node cluster with 10-100B parameter models.</span>
-    </li>
-  </ul>
-
-  <h2>v7 PR Progress (As of 2026-02-15)</h2>
-  <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-    Snapshot of current v7 workstream in this repository. Status is based on implemented PR slices and current gate behavior.
-  </p>
-  <table class="roadmap-table">
-    <thead>
-      <tr>
-        <th>PR</th>
-        <th>Scope</th>
-        <th>Status</th>
-        <th>Notes</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>PR1</strong></td>
-        <td>v7 CLI contracts + strict preflight + inference smoke</td>
-        <td><span class="version-status status-released">Done</span></td>
-        <td class="dep-cell">Foundation for safe training iteration</td>
-      </tr>
-      <tr>
-        <td><strong>PR2</strong></td>
-        <td>Generated runtime callable via <code>--backend ck</code></td>
-        <td><span class="version-status status-released">Done</span></td>
-        <td class="dep-cell">CK runtime path executes train step loop</td>
-      </tr>
-      <tr>
-        <td><strong>PR3</strong></td>
-        <td>Contiguous train layout, canary diagnostics, layout audit, drift localization</td>
-        <td><span class="version-status status-released">Done</span></td>
-        <td class="dep-cell">Major safety/stability milestone for v7 runtime</td>
-      </tr>
-      <tr>
-        <td><strong>PR4</strong></td>
-        <td>Oracle cadence + drift triage + replay determinism</td>
-        <td><span class="version-status status-building">Building</span></td>
-        <td class="dep-cell">Tighten parity and first-divergence operator diagnostics</td>
-      </tr>
-      <tr>
-        <td><strong>PR5</strong></td>
-        <td>IR3-lowered threaded GEMM dispatch</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-        <td class="dep-cell">Primary performance milestone (split M/N/K policy)</td>
-      </tr>
-      <tr>
-        <td><strong>PR6</strong></td>
-        <td>Run-dir unification + single v7 train gate command</td>
-        <td><span class="version-status status-planned">Planned</span></td>
-        <td class="dep-cell">Operator-grade end-to-end workflow</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <h3>v7 Commit Progression (Recent)</h3>
-  <p style="color: var(--text-secondary); margin-bottom: 0.75rem;">
-    Recent v7 commits on this branch that map to the PR progression above:
-  </p>
+  <h3>Selected v7 commits</h3>
   <table class="roadmap-table">
     <thead>
       <tr>
@@ -2392,7 +1852,6 @@
     Full log command: <code>git log --oneline -- version/v7</code>
   </p>
 
-  <!-- v6.6 (Current) -->
   <div class="version-timeline">
     <div class="version-row">
       <div class="version-badge v6">v6.6</div>
@@ -2468,132 +1927,8 @@
     </div>
   </div>
 
-  <!-- Design Philosophy -->
-  <h2>Design Philosophy</h2>
-  <div class="roadmap-chart">
-    <h3>Why This Roadmap?</h3>
-    <p style="color: var(--text-secondary); margin-bottom: 1rem;">
-      Every version builds on the <strong>IR graph + kernel foundation</strong>. This means:
-    </p>
-    <ul class="milestone-list">
-      <li class="milestone">
-        <span class="milestone-icon done">✓</span>
-        <span class="milestone-text">IR continuity: v7 training reuses the same IR-first architecture, with train-specific layout and execution artifacts</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon done">✓</span>
-        <span class="milestone-text">Fusion works for both forward and backward (doubles speed)</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon done">✓</span>
-        <span class="milestone-text">Multi-modal is just adding new kernel types to IR</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon done">✓</span>
-        <span class="milestone-text">Capability-first sequencing: v1-v14 expands architecture/training options before v15 embedded hardening</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon done">✓</span>
-        <span class="milestone-text">Execution discipline: close v7.x training gates before active v15 implementation</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon done">✓</span>
-        <span class="milestone-text">Graph-based = easy optimization passes, validation, debugging</span>
-      </li>
-    </ul>
-
-    <h3>Key Principles</h3>
-    <ul class="milestone-list">
-      <li class="milestone">
-        <span class="milestone-icon planned">○</span>
-        <span class="milestone-text"><strong>IR First:</strong> All capabilities expressed in IR, generated to C</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon planned">○</span>
-        <span class="milestone-text"><strong>Kernel Fusion:</strong> Every version expands fusion patterns</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon planned">○</span>
-        <span class="milestone-text"><strong>No Premature Optimization:</strong> Explore fast-moving architectures first, then harden for embedded constraints</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon planned">○</span>
-        <span class="milestone-text"><strong>No GPU Dependency:</strong> Pure CPU execution, any x86_64 machine</span>
-      </li>
-      <li class="milestone">
-        <span class="milestone-icon planned">○</span>
-        <span class="milestone-text"><strong>Transparency:</strong> See every operation via ir_visualizer.html</span>
-      </li>
-    </ul>
-  </div>
-
-  <!-- Version Naming -->
-  <h2>Version Numbering</h2>
-  <p style="color: var(--text-secondary);">
-    Version numbers follow this convention:
-  </p>
-  <ul style="color: var(--text-secondary);">
-    <li><strong>Current priority (2026):</strong> Keep v7 FP32 training parity stable, finish v8 fail-closed compiler and Qwen3-VL numerical hardening, then bring up Whisper tiny/base inference through the same circuit and kernel-contract path</li>
-    <li><strong>v6.x:</strong> Inference-only (forward pass)</li>
-    <li><strong>v7.x:</strong> Training foundation (forward + backward)</li>
-    <li><strong>v8.x:</strong> Deterministic inference compiler, numerical contracts, X-ray attribution, and vision encoding, now in active hardening</li>
-    <li><strong>v10.x:</strong> The full audio release &mdash; Whisper-style audio inference was planned here, but v8 already hardens Tiny, Base, and Small text/timestamp transcription on the JFK fixture; v10 completes long-audio window stitching, broader corpus certification, larger-model support, and whisper.cpp comparison, while FP32 audio training follows in v11</li>
-    <li><strong>v12.x:</strong> MoE architecture (efficient large models)</li>
-    <li><strong>v14.x:</strong> Parameter-efficient fine-tuning (LoRA)</li>
-    <li><strong>v15.x:</strong> Embedded AI inference on constrained hardware (enabled by v1-v14 groundwork)</li>
-    <li><strong>v16.x:</strong> Mechanistic interpretability (SAE feature learning, IR feature mapping, causal intervention tooling)</li>
-    <li><strong>v17.x:</strong> LLM + vision policy integration for realtime autonomy loops</li>
-    <li><strong>v18.x:</strong> Distributed HPC training on CPUs with RDMA (InfiniBand/RoCE), gradient compression, and multi-node orchestration for 10-100B parameter models</li>
-  </ul>
-
-  <div class="alert alert-info" style="margin-top: 1rem;">
-    <span class="alert-icon">💡</span>
-    <div>
-      <strong>Track Progress:</strong> See <a href="test-report.html">Test Report</a> for nightly results
-      or <a href="https://github.com/antshiv/C-Kernel-Engine/issues">GitHub Issues</a> for tasks.
-    </div>
-  </div>
+  </details>
 </div>
-
-<script>
-// Version tracking data
-const versionData = {
-  current: {
-    major: 7,
-    minor: 0,
-    date: "2026-02-26",
-    phase: "training_ir_runtime",
-    milestones_completed: 4,
-    milestones_total: 6
-  },
-  next: {
-    major: 7,
-    minor: 0,
-    phase: "training_ir_runtime",
-    target: "2026-04-15",
-    milestones_planned: 6
-  },
-  roadmap: [
-    { major: 6, minor: 6, phase: "IR Fusion + Parallel", done: true },
-    { major: 7, minor: 0, phase: "Training IR Foundation", building: true },
-    { major: 7, minor: 1, phase: "Runtime Safety + Diagnostics", building: true },
-    { major: 7, minor: 2, phase: "Threaded Train Runtime", planned: true },
-    { major: 8, minor: 0, phase: "Vision Encoder", planned: true },
-    { major: 9, minor: 0, phase: "Vision Training", planned: true },
-    { major: 10, minor: 0, phase: "Audio Encoder", planned: true },
-    { major: 11, minor: 0, phase: "Audio Training", planned: true },
-    { major: 12, minor: 0, phase: "MoE Architecture", planned: true },
-    { major: 13, minor: 0, phase: "MoE Backward", planned: true },
-    { major: 14, minor: 0, phase: "LoRA / QLoRA", planned: true },
-    { major: 15, minor: 0, phase: "Embedded AI Inference", planned: true },
-    { major: 16, minor: 0, phase: "Mechanistic Interpretability", planned: true },
-    { major: 17, minor: 0, phase: "LLM + Vision Policy Integration", planned: true }
-  ]
-};
-
-console.log('Version History loaded. Current: v' + versionData.current.major + '.' + versionData.current.minor);
-console.log('Roadmap: ' + versionData.roadmap.map(v => 'v' + v.major).join(' → '));
-</script>
     </main>
 
     <!-- SVG Viewer Overlay (shared across all pages) -->
