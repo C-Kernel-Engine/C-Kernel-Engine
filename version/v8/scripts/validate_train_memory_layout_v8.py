@@ -12,6 +12,7 @@ Static validation for layout_train.json:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,8 +59,8 @@ def _collect_intervals(tensors: List[Dict[str, Any]]) -> List[Tuple[int, int, st
     rows: List[Tuple[int, int, str]] = []
     for t in tensors:
         tid = str(t.get("id", ""))
-        off = int(t.get("offset", -1))
-        end = int(t.get("end", -1) or -1)
+        off = t["offset"] if type(t.get("offset")) is int else -1
+        end = t["end"] if type(t.get("end")) is int else -1
         rows.append((off, end, tid))
     rows.sort(key=lambda x: (x[0], x[1], x[2]))
     return rows
@@ -86,8 +87,10 @@ def _validate_layout(layout: Dict[str, Any], ir2: Optional[Dict[str, Any]], stri
     add_check("positive_total_bytes", total_bytes > 0, f"total_bytes={total_bytes}")
 
     ids = [t.get("id") for t in tensors]
-    add_check("unique_tensor_ids", len(set(ids)) == len(ids), "duplicate tensor id")
+    duplicates = [name for name, count in Counter(ids).items() if count > 1 or not name]
+    add_check("unique_tensor_ids", not duplicates, f"invalid or duplicate ids={duplicates[:5]}")
     add_check("positive_alignment", align_bytes > 0, f"align_bytes={align_bytes}")
+
     # Tensor-level checks
     bad_align = 0
     bad_bounds = 0
@@ -96,9 +99,9 @@ def _validate_layout(layout: Dict[str, Any], ir2: Optional[Dict[str, Any]], stri
         off_raw = t.get("offset", None)
         end_raw = t.get("end", None)
         bytes_raw = t.get("bytes", None)
-        off = int(off_raw) if isinstance(off_raw, (int, float)) else -1
-        end = int(end_raw) if isinstance(end_raw, (int, float)) else -1
-        b = int(bytes_raw) if isinstance(bytes_raw, (int, float)) else 0
+        off = off_raw if type(off_raw) is int else -1
+        end = end_raw if type(end_raw) is int else -1
+        b = bytes_raw if type(bytes_raw) is int else 0
         if off < 0 or end < 0 or b <= 0:
             bad_span += 1
             continue
@@ -126,41 +129,32 @@ def _validate_layout(layout: Dict[str, Any], ir2: Optional[Dict[str, Any]], stri
             prev_off, prev_end, prev_id = off, end, tid
     add_check("tensor_non_overlap", overlap_count == 0, f"overlaps={overlap_count}")
 
-    # Region checks
-    bad_region_bounds = 0
-    bad_region_counts = 0
+    # Region-wide clears must neither miss a tensor nor touch another region.
+    counts = Counter(t.get("region") for t in tensors)
+    owners = {}
+    bad_bounds, bad_counts = [], []
     for r in regions:
-        roff_raw = r.get("offset", None)
-        rbytes_raw = r.get("bytes", None)
-        rcnt_raw = r.get("count", None)
-        roff = int(roff_raw) if isinstance(roff_raw, (int, float)) else -1
-        rbytes = int(rbytes_raw) if isinstance(rbytes_raw, (int, float)) else -1
-        rcnt = int(rcnt_raw) if isinstance(rcnt_raw, (int, float)) else -1
-        if roff < 0 or rbytes < 0 or (roff + rbytes) > total_bytes:
-            bad_region_bounds += 1
-        if rcnt < 0:
-            bad_region_counts += 1
-    add_check("region_bounds", bad_region_bounds == 0, f"bad_regions={bad_region_bounds}")
-    add_check("region_counts", bad_region_counts == 0, f"bad_counts={bad_region_counts}")
+        name, off, size = r.get("name"), r.get("offset"), r.get("bytes")
+        if (not name or name in owners or type(off) is not int or type(size) is not int
+                or off < 0 or size < 0 or off + size > total_bytes):
+            bad_bounds.append(name)
+            continue
+        owners[name] = (off, off + size)
+        if type(r.get("count")) is not int or r["count"] != counts[name]:
+            bad_counts.append(name)
+    add_check("region_bounds", not bad_bounds, f"invalid or duplicate regions={bad_bounds[:5]}")
+    add_check("region_counts", not bad_counts, f"miscounted regions={bad_counts[:5]}")
+    spans = sorted((start, end) for start, end in owners.values() if start < end)
+    overlap = any(end > following for (_, end), (following, _) in zip(spans, spans[1:]))
+    add_check("region_non_overlap", not overlap, f"overlap={overlap}")
 
-    spans = sorted((r["offset"], r["offset"] + r["bytes"], r["name"]) for r in regions)
-    disjoint = all(left[1] <= right[0] for left, right in zip(spans, spans[1:]))
-    by_region = {name: (start, end) for start, end, name in spans}
-    add_check("region_non_overlap", disjoint and len(by_region) == len(spans), "overlapping or duplicate regions")
-    counts = dict.fromkeys(by_region, 0)
     misplaced = []
     for t in tensors:
-        region = t.get("region")
-        if region not in by_region:
-            misplaced.append(t["id"])
-            continue
-        counts[region] += 1
-        start, end = by_region[region]
-        if not start <= t["offset"] < t["end"] <= end:
-            misplaced.append(t["id"])
-    add_check("region_membership", not misplaced, str(misplaced[:8]))
-    add_check("region_cardinality", all(counts[r["name"]] == r["count"] for r in regions),
-              "tensor count differs from region declaration")
+        start, end = owners.get(t.get("region"), (0, 0))
+        off, limit = t.get("offset"), t.get("end")
+        if type(off) is not int or type(limit) is not int or not start <= off < limit <= end:
+            misplaced.append(t.get("id"))
+    add_check("tensor_region_ownership", not misplaced, f"misplaced={misplaced[:5]}")
 
     # IR2 coverage check
     if isinstance(ir2, dict):
@@ -172,6 +166,23 @@ def _validate_layout(layout: Dict[str, Any], ir2: Optional[Dict[str, Any]], stri
             if _tensor_numel(meta if isinstance(meta, dict) else {}) is None:
                 continue
             expected.add(tid)
+
+        # The optimizer writes one FP32 moment per gradient element, including
+        # when the parameter's storage precision differs from its gradient.
+        slots = {t.get("id"): t for t in tensors}
+        invalid_moments = []
+        for tid in sorted(expected):
+            if not tid.startswith("grad.weight."):
+                continue
+            numel = _tensor_numel(ir2_tensors[tid])
+            for moment in ("m", "v"):
+                name = f"optimizer.{moment}.{tid[len('grad.weight.'):]}"
+                row = slots.get(name, {})
+                if (row.get("region") != f"optimizer_{moment}" or row.get("dtype") != "fp32"
+                        or row.get("numel") != numel or row.get("bytes") != numel * 4):
+                    invalid_moments.append(name)
+        add_check("optimizer_state_extents", not invalid_moments,
+                  f"missing or invalid={invalid_moments[:5]}")
 
         actual = {str(t.get("id", "")) for t in tensors if str(t.get("id", ""))}
         missing = sorted(expected - actual)
