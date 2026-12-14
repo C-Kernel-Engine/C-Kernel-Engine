@@ -34,6 +34,9 @@ class DirectLayoutAttentionTests(unittest.TestCase):
             str(ROOT / "src" / "kernels" / "attention_flash_true.c"),
             str(ROOT / "src" / "kernels" / "softmax_kernels.c"),
             str(ROOT / "src" / "kernels" / "gemm_kernels_bf16.c"),
+            # Do not let an engine loaded RTLD_GLOBAL by another test intercept
+            # the wide fixture's internal calls to the regular attention provider.
+            "-Wl,-Bsymbolic-functions",
             "-ffunction-sections", "-Wl,-z,defs,--gc-sections", f"-Wl,--version-script={exports}",
             str(ROOT / "src" / "ckernel_strict.c"),
             str(ROOT / "src" / "ck_threadpool.c"),
