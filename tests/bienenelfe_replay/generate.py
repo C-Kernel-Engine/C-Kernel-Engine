@@ -72,11 +72,11 @@ def main():
         json.dumps(dict(prompt=ids, generated=generated, eos=token in stop))
     )
     if args.svg:
-        from .svg import validate_svg
+        from .svg import extract_svg, validate_svg
 
-        svg, end, _ = tok.decode(generated).partition("</svg>")
-        checked = validate_svg(svg + end)
-        (args.output / "infographic.svg").write_text(svg + end)
+        svg = extract_svg(tok.decode(generated))
+        checked = validate_svg(svg)
+        (args.output / "infographic.svg").write_text(svg)
         (args.output / "svg-report.json").write_text(json.dumps(checked, indent=2))
     print("output tokens", len(generated), "seconds", time.monotonic() - start)
 

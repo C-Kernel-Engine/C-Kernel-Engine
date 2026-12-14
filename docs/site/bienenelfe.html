@@ -1103,6 +1103,18 @@ Heidelberg weather request and returns a local fixture.</li>
 </ol>
 <p>The standalone C source runs serially by default. Define <code>CK_REPLAY_THREADPOOL</code>
 and link the CKE thread pool to split matrix work across CPU workers.</p>
+<h2>Granite 4.0 H Tiny</h2>
+<p>The cached inference target binds the <a href="https://huggingface.co/ibm-granite/granite-4.0-h-tiny/tree/791e0d3d28c86e106c9b6e0b4cecdee0375b6124">IBM BF16 checkpoint</a>.
+The generator emits the 40-layer schedule and ordered tensor extents. Each stream
+requires a zero-initialized cache. Discard the cache after any decode error.
+The independent FP64 oracle computes the Mamba recurrence as a batched causal
+sum and compares every logit. This path has no backward entry.</p>
+<pre><code class="language-bash">python -m tests.bienenelfe_replay.granite_parity &quot;$GRANITE&quot; build/granite/parity
+python -m tests.bienenelfe_replay.generate &quot;$GRANITE&quot; build/granite/svg --chat --tokens 850 --svg \
+  --prompt &quot;$(cat version/v8/bienenelfe/compact.txt)&quot;
+</code></pre>
+<p>Compact SVG checks permit a leading Markdown code fence. Retain response.txt for
+inspection. The Granite sample placed one label outside the viewport.</p>
 </div>
     </main>
 
