@@ -83,3 +83,19 @@ def test_activation_xray(fault):
                 "truncated": 7,
             }[fault]
         )
+
+
+def test_ce_supervision():
+    from version.v8.scripts.run_training_certification_v8 import check_mean_ce
+
+    logits = np.zeros((2, 2))
+    answer = [[0, 0], [0.5, -0.5]]
+    both = [[-0.25, 0.25], [0.25, -0.25]]
+    assert check_mean_ce(logits, answer, [-100, 1], 2)["passed"]
+    assert check_mean_ce(logits, both, [0, 1], 2)["passed"]
+    mismatch = check_mean_ce(logits, both, [-100, 1], 2)
+    assert not mismatch["passed"] and mismatch["leaked_rows"] == [0]
+    assert mismatch["wrong_rows"] == [1]
+    assert check_mean_ce(logits, answer, [-100, 0], 2)["first_bad_row"] == 1
+    assert not check_mean_ce(logits, answer, [-100, -100], 2)["passed"]
+    assert check_mean_ce([[1000, -1000]], [[0, 0]], [0], 2)["passed"]
