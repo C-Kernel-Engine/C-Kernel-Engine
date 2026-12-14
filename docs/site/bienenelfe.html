@@ -1110,11 +1110,11 @@ requires a zero-initialized cache. Discard the cache after any decode error.
 The independent FP64 oracle computes the Mamba recurrence as a batched causal
 sum and compares every logit. This path has no backward entry.</p>
 <pre><code class="language-bash">python -m tests.bienenelfe_replay.granite_parity &quot;$GRANITE&quot; build/granite/parity
-python -m tests.bienenelfe_replay.generate &quot;$GRANITE&quot; build/granite/svg --chat --tokens 850 --svg \
-  --prompt &quot;$(cat version/v8/bienenelfe/compact.txt)&quot;
+python -m tests.bienenelfe_replay.generate &quot;$GRANITE&quot; build/granite/svg --chat --tokens 850 --svg --allow-svg-preface \
+  --prompt &quot;$(cat version/v8/bienenelfe/labels.txt)&quot;
 </code></pre>
 <p>Compact SVG checks permit a leading Markdown code fence. Retain response.txt for
-inspection. The Granite sample placed one label outside the viewport.</p>
+inspection. The first Granite sample placed a label outside the viewport. The labels prompt produced a valid diagram preceded by prose. Use <code>--allow-svg-preface</code> to extract it. Inspect <code>standalone_response</code> in the report for strict compliance.</p>
 <h2>Marco-Mini-Base</h2>
 <p>Use the parity command above with the
 <a href="https://huggingface.co/ATH-MaaS/Marco-Mini-Base/tree/283c9c76e2c9d512ddd3aa6f871531015b6a8999">pinned base checkpoint</a>.
@@ -1127,6 +1127,50 @@ updating a single tied parameter.</p>
 <p>The five-token probe matched every selected expert and all 759,680 logits
 against the FP64 oracle. This is a base language model. The compact chat
 prompt repeated the assistant role marker and failed the SVG task.</p>
+<h2>Quantized CPU decode agreement</h2>
+<p>Give both runtimes the same token IDs, one at a time. The test checks
+the whole vocabulary at each position. It requires identical top tokens
+and at least 0.999 cosine similarity per row. The report also contains
+maximum absolute error and relative L2 error. This gate measures agreement
+for a short prompt. It does not certify numerical equality or gradients.</p>
+<pre><code>export CK_NUM_THREADS=4
+python -m tests.bienenelfe_replay.gguf_parity "$LLAMA_CPP" "$GGUF" "$RUN" auto.json
+python -m tests.bienenelfe_replay.gguf_parity "$LLAMA_CPP" "$GGUF" "$RUN" disabled.json --flash disabled
+</code></pre>
+<p>Use a CKE run directory built from the same GGUF. The Gemma 4 E2B run
+requires the variable-width FFN converter. The reference is a local CPU build of
+<a href="https://github.com/ggml-org/llama.cpp/commit/f3e182816421c648188b5eab269853bf1531d950">llama.cpp</a>.
+Reports are written before a mismatch exits the test.</p>
+<table><thead><tr><th>Model</th><th>Reference Flash Attention</th><th>Top token matches</th><th>Minimum cosine</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5 4B Q4_K_M</td><td>Automatic</td><td>5 of 5</td><td>0.999396</td></tr>
+<tr><td>Qwen3.5 4B Q4_K_M</td><td>Disabled</td><td>5 of 5</td><td>0.999411</td></tr>
+<tr><td>Gemma 4 E2B IT Q4_K_M</td><td>Automatic</td><td>5 of 6</td><td>0.997477</td></tr>
+<tr><td>Gemma 4 E2B IT Q4_K_M</td><td>Disabled</td><td>6 of 6</td><td>0.999524</td></tr>
+</tbody></table>
+<p>Keep the failing automatic result. The second Gemma token diverged and
+the third fell below the cosine threshold. Changing reference attention
+changes the result. This observation alone does not identify the cause.</p>
+
+<h2>Long output checks</h2>
+<p>For the reference decoder, set <code>CK_REPLAY_THREADPOOL=1</code> with
+a local build of <code>build/libckernel_engine.so</code> to use CKE worker
+dispatch. The default build is serial. The Bienenelfe six-card example used
+<code>architecture.txt</code>. For Marco-Mini-Base, use a plain completion
+with the worked example and keep the final newline.</p>
+<pre><code>python -m tests.bienenelfe_replay.generate "$MARCO" build/marco/svg --tokens 450 --svg \
+  --prompt "$(cat version/v8/bienenelfe/example.txt)"$'\n'
+</code></pre>
+<p>For Inkling 2 Mini, pass <code>--stop-id 200006</code> to
+<code>version.v8.scripts.replay_inkling2_text_loop_v8</code>. Token 200010
+can terminate a reasoning message before the visible answer. The checker
+reads only the final text channel. The Q8_0 compact run took 1,258 generated
+tokens including protocol and reasoning tokens.</p>
+<pre><code>python -m tests.bienenelfe_replay.inkling_svg "$TOKENIZER" "$RUN/report.json" inkling.svg
+</code></pre>
+<p>SVG checks reject unsupported markup, missing labels, direct text outside
+a simple pixel viewport and text placed inside shapes. Inspect the rendered
+image for clipping, overlap and prompt compliance.</p>
 </div>
     </main>
 
