@@ -169,3 +169,29 @@ def test_projection_uses_abi_dimensions_and_physical_logits_rows(
     dst["activation_offset"] += 1
     with pytest.raises(RuntimeError, match="bytes are available"):
         validate(lowered, layout, registry)
+
+
+def test_projection_follows_lower3_binding_ownership(layout):
+    op = dict(
+        op="q_proj",
+        kernel="provider",
+        function="project",
+        params={"_output_dim": 145},
+        outputs={"y": dict(buffer="y", activation_offset=512)},
+    )
+    kernel = dict(
+        id="provider", op="gemv", outputs=[dict(name="y", shape=["M"], dtype="fp32")]
+    )
+    args = (
+        {"operations": [op]},
+        layout,
+        {"kernels": [kernel]},
+        {"project": {"params": [dict(name="M", source="dim:_output_dim")]}},
+    )
+    with pytest.raises(RuntimeError, match="writes 580 bytes"):
+        validate(*args)
+    op["resolved_contract"] = {}
+    assert validate(*args)["projection_write_count"] == 0
+    kernel["call_abi"] = {"params": [dict(name="M", source="dim:width")]}
+    op["params"]["width"] = 128
+    assert validate(*args)["writes"][0]["required_bytes"] == 512

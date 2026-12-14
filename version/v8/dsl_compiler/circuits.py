@@ -905,11 +905,16 @@ def _kernel_port_size_bytes(
     return elements * _dtype_size_bytes(str(port.get("dtype", "fp32")))
 
 
-def _projection_write_bytes(op: Dict, kernel: Dict, layout: Dict) -> Dict[str, int]:
+def _projection_write_bytes(op: Dict, kernel: Dict, layout: Dict, legacy_bindings: Dict) -> Dict[str, int]:
     """Resolve contiguous FP32 projection outputs using the provider's ABI dimensions."""
     if kernel.get("op") not in ("gemm", "gemv"):
         return {}
-    abi = kernel.get("call_abi") or {}
+    abi = kernel.get("call_abi")
+    # Match Lower 3. Governed providers must never use compatibility bindings.
+    if abi is None and "resolved_contract" not in op and "resolved_execution" not in op:
+        abi = legacy_bindings.get(op.get("function", op.get("kernel")))
+    if not abi:
+        return {}
     dimensions = {
         arg["name"]: arg["source"][4:]
         for arg in abi.get("params", [])
@@ -938,7 +943,8 @@ def _projection_write_bytes(op: Dict, kernel: Dict, layout: Dict) -> Dict[str, i
 
 
 def _validate_lowered_activation_memory(
-    lowered_ir: Dict[str, Any], layout: Dict[str, Any], registry: Optional[Dict] = None
+    lowered_ir: Dict[str, Any], layout: Dict[str, Any], registry: Optional[Dict] = None,
+    legacy_bindings: Optional[Dict] = None,
 ) -> Dict[str, Any]:
     """Fail closed when a lowered write can exceed its physical allocation."""
     memory = layout.get("memory", {})
@@ -1133,7 +1139,7 @@ def _validate_lowered_activation_memory(
             copy_write_contracts.append(check_write(op, layer, "dst", required))
 
         kernel = kernels.get(op.get("kernel"), {})
-        for port, size in _projection_write_bytes(op, kernel, layout).items():
+        for port, size in _projection_write_bytes(op, kernel, layout, legacy_bindings or {}).items():
             projection_writes.append(check_write(op, layer, port, size))
 
         capability = op.get("resolved_codegen_capability") or {}
