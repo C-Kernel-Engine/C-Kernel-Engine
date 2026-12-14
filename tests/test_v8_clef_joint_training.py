@@ -101,9 +101,29 @@ def probes(layer):
     )
 
 
-def execute(path, m, w, s, t, properties, decoder_count=34, recurrent=0):
+def execute(path, m, w, s, t, properties, decoder_count=34, recurrent=0, single=False):
     for layer in range(recurrent):
         s += probes(layer)
+    if single:
+        # Examine the actual compiled slot table for this disjoint FP32 plan.
+        s += """
+int replay_plan(size_t *stats) {
+    size_t end = 0;
+    for (int i = 0; i < CK_TENSOR_SLOT_COUNT; ++i) {
+        const CKTensorSlot *slot = &g_tensor_slots[i];
+        if (!slot->numel || slot->offset_floats < end ||
+            slot->offset_floats > CK_TRAIN_TOTAL_FLOATS ||
+            slot->numel > CK_TRAIN_TOTAL_FLOATS - slot->offset_floats)
+            return i + 1;
+        end = slot->offset_floats + slot->numel;
+    }
+    stats[0] = CK_TRAIN_TOTAL_FLOATS * sizeof(float);
+    stats[1] = CK_TENSOR_SLOT_COUNT;
+    stats[2] = CK_ACTIVATION_SLOT_COUNT;
+    stats[3] = CK_CANARY_RANGE_COUNT;
+    return 0;
+}
+"""
     engine = b.ROOT / "build/libckernel_engine.so"
     (path / "train.c").write_text(s)
     subprocess.run(
@@ -111,6 +131,7 @@ def execute(path, m, w, s, t, properties, decoder_count=34, recurrent=0):
             "cc",
             "-O0",
             "-DCK_NUM_TOKENS=6",
+            "-DCK_RUNTIME_CANARY_CHECKS=1",
             "-shared",
             "-fPIC",
             "-I" + str(b.ROOT / "include"),
@@ -155,6 +176,8 @@ def execute(path, m, w, s, t, properties, decoder_count=34, recurrent=0):
         question_type_ids=[0, 2],
         labels=[1, 0],
     )
+    if single:
+        md.update(question_spans=[0, 2], option_counts=[3], question_type_ids=[0], labels=[1])
     metadata = np.array(
         [v for item in t["integer_inputs"] for v in md[item["tensor"][6:]]], dtype="i4"
     )
@@ -200,6 +223,32 @@ def execute(path, m, w, s, t, properties, decoder_count=34, recurrent=0):
             if n.startswith("layer.") or n in {"token_emb", "final_ln_weight"}
         }
         assert len(decoder) == decoder_count
+        if single:
+            stats = (C.c_size_t * 4)()
+            assert lib.replay_plan(stats) == 0
+            assert all(stats)
+            keys = ("arena_bytes", "slots", "activations", "guard_ranges")
+            properties.append(("memory_plan", json.dumps(dict(zip(keys, stats)))))
+            first = C.c_int()
+            assert lib.ck_train_check_canaries(b"after_step", C.byref(first)) == 0, first.value
+            assert {n.split(".")[1] for n in decoder if n.startswith("layer.")} == {
+                str(i) for i in range(10)
+            }
+            # Isolate the contribution from the decoder by restoring the initial head.
+            isolated = initial.copy()
+            tensors = split(isolated, t["init_weight_order"], sizes)
+            head_only = updated.copy()
+            head_tensors = split(head_only, t["init_weight_order"], sizes)
+            for name in decoder:
+                head_tensors[name][:] = before[name]
+                tensors[name][:] = after[name]
+            losses = dict(initial=evaluate(initial), joint=evaluate(updated),
+                          decoder_only=evaluate(isolated), head_only=evaluate(head_only))
+            properties.append(("decision_loss", json.dumps(losses)))
+            assert all(np.isfinite(v) for v in losses.values())
+            assert losses["head_only"] < losses["initial"]
+            assert losses["joint"] < losses["initial"]
+            assert losses["decoder_only"] < losses["initial"]
         for name in sorted(decoder | {"residual_scorer.3.weight"}):
             assert not np.array_equal(before[name], after[name]), name
             direction = np.zeros_like(initial)
@@ -368,3 +417,19 @@ def test_cannot_drop_a_state_consumer(tmp_path):
     ]
     with pytest.raises(ValueError, match="state must be terminal"):
         b.lower(decoder)
+
+
+@pytest.mark.parametrize("family", ["qwen3", "gemma3"])
+def test_ten_layer_decision(tmp_path, family, request):
+    pytest.importorskip("torch")
+    if not (b.ROOT / "build/libckernel_engine.so").is_file():
+        pytest.skip("native engine unavailable")
+    decoder, manifest = tiny(family, tmp_path, layers=10)
+    graph, weights, _ = build_training_ir(
+        synthetic_weights(), np.ones((6, 8), "f"), questions=1, options=3,
+        heads=2, feedforward=16, differentiate_hidden=True,
+    )
+    src, summary = compile_clef_training(decoder, graph)
+    assert not summary["skipped_ops"]
+    execute(tmp_path, manifest, weights, src, summary, request.node.user_properties,
+            decoder_count=162, single=True)
