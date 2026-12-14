@@ -10,6 +10,30 @@ from tests.bienenelfe_replay import certify as c
 
 
 class RotationTests(unittest.TestCase):
+    def test_gemma4_paired_decode_maps(self):
+        from tests.bienenelfe_replay.gemma4_decode import specialize
+
+        v8 = c.ROOT / "version/v8"
+        for mode, kind in (("auto", "online"), ("disabled", "regular")):
+            template = c.read(v8 / "circuits/gemma4.json")
+            original = dict(template["kernels"])
+            specialize(template, mode)
+            changed = {k for k, v in original.items() if template["kernels"][k] != v}
+            self.assertEqual(changed, {
+                "attn_decode", "attn_sliding_decode",
+                "attn_shared_kv_decode", "attn_sliding_shared_kv_decode",
+            })
+            for op in changed:
+                name = template["kernels"][op]
+                kernel = c.read(v8 / "kernel_maps" / (name + ".json"))
+                self.assertEqual(kernel["impl"]["function"], original[op])
+                self.assertEqual(kernel["impl"]["variants"][0]["compile_flags"],
+                                 ["-DCK_F16_FP32_INPUT"])
+                self.assertEqual(kernel["call_abi"]["params"][-1]["source"],
+                                 f"const:CK_ATTN_REDUCTION_F16_{kind.upper()}_FP32_INPUT_NOSCALE")
+            with self.assertRaises(ValueError):
+                specialize(template, mode)
+
     def test_each_week_covers_every_model_equally(self):
         for week in range(12):
             monday = date(2026, 12, 14) + timedelta(weeks=week)

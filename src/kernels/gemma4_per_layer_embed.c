@@ -134,7 +134,11 @@ static void ck_gemma4_rmsnorm_tmp(const float *x, const float *gamma, float *out
 {
     double ss = 0.0;
     for (int i = 0; i < n; ++i) {
+#ifdef CK_F16_FP32_INPUT
+        ss += (double)(x[i] * x[i]);
+#else
         ss += (double)x[i] * (double)x[i];
+#endif
     }
     const float scale = 1.0f / sqrtf((float)(ss / (double)n) + eps);
     for (int i = 0; i < n; ++i) {
@@ -177,6 +181,29 @@ static void ck_gemma4_dequant_q8_slice(const void *src, float *dst)
     dequant_q8_0_row(blocks, dst, QK_K);
 }
 
+// GGML c0c90515 folds the final mix into the token scale and norm
+// weights, and folds the projection scale into epsilon before normalization.
+// Equivalent real arithmetic here is observably different after requantization.
+static void ck_gemma4_projection_scales(
+    const ck_gemma4_prepare_args_t *args, float *gamma, float *token_scale,
+    float *model_scale, float *mix_scale, float *eps)
+{
+    *model_scale = 1.0f / sqrtf((float)args->embed_dim);
+    *token_scale = sqrtf((float)args->per_layer_dim);
+    *eps = args->eps;
+#ifdef CK_F16_FP32_INPUT
+    *eps /= *model_scale * *model_scale;
+    *model_scale = 1.0f;
+    *token_scale /= sqrtf(2.0f);
+    *mix_scale = 1.0f;
+    for (int i = 0; i < args->per_layer_dim; ++i)
+        gamma[i] = args->per_layer_proj_norm[i] * (1.0f / sqrtf(2.0f));
+#else
+    *mix_scale = 0.7071067811865475f;
+    memcpy(gamma, args->per_layer_proj_norm, args->per_layer_dim * sizeof(float));
+#endif
+}
+
 static void ck_gemma4_prepare_packed_range(
     int begin, int end, void *opaque, size_t slice_bytes,
     void (*dequant_slice)(const void *, float *))
@@ -184,9 +211,8 @@ static void ck_gemma4_prepare_packed_range(
     const ck_gemma4_prepare_args_t *args =
         (const ck_gemma4_prepare_args_t *)opaque;
     const uint8_t *token_blocks = args->per_layer_token_emb;
-    const float token_scale = sqrtf((float)args->per_layer_dim);
-    const float model_scale = 1.0f / sqrtf((float)args->embed_dim);
-    const float mix_scale = 0.7071067811865475f;
+    float gamma[QK_K], token_scale, model_scale, mix_scale, eps;
+    ck_gemma4_projection_scales(args, gamma, &token_scale, &model_scale, &mix_scale, &eps);
     float token_vec[QK_K];
     float proj_vec[QK_K];
     float proj_normed[QK_K];
@@ -219,8 +245,8 @@ static void ck_gemma4_prepare_packed_range(
                 proj_vec[i] = acc * model_scale;
             }
             ck_gemma4_rmsnorm_tmp(
-                proj_vec, args->per_layer_proj_norm, proj_normed,
-                args->per_layer_dim, args->eps);
+                proj_vec, gamma, proj_normed,
+                args->per_layer_dim, eps);
             for (int i = 0; i < args->per_layer_dim; ++i) {
                 dst[i] = (token_vec[i] + proj_normed[i]) * mix_scale;
             }
@@ -252,9 +278,8 @@ static void ck_gemma4_prepare_bf16_range(int begin, int end, void *opaque)
         (const ck_gemma4_prepare_args_t *)opaque;
     const uint16_t *token_embeddings =
         (const uint16_t *)args->per_layer_token_emb;
-    const float token_scale = sqrtf((float)args->per_layer_dim);
-    const float model_scale = 1.0f / sqrtf((float)args->embed_dim);
-    const float mix_scale = 0.7071067811865475f;
+    float gamma[QK_K], token_scale, model_scale, mix_scale, eps;
+    ck_gemma4_projection_scales(args, gamma, &token_scale, &model_scale, &mix_scale, &eps);
     float token_vec[QK_K];
     float proj_vec[QK_K];
     float proj_normed[QK_K];
@@ -288,8 +313,8 @@ static void ck_gemma4_prepare_bf16_range(int begin, int end, void *opaque)
                 proj_vec[i] = acc * model_scale;
             }
             ck_gemma4_rmsnorm_tmp(
-                proj_vec, args->per_layer_proj_norm, proj_normed,
-                args->per_layer_dim, args->eps);
+                proj_vec, gamma, proj_normed,
+                args->per_layer_dim, eps);
             for (int i = 0; i < args->per_layer_dim; ++i) {
                 dst[i] = (token_vec[i] + proj_normed[i]) * mix_scale;
             }

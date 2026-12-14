@@ -438,7 +438,7 @@ void q_norm_forward(float *q,
                     int head_dim,
                     float eps)
 {
-    rmsnorm_forward(q, q_gamma, q, NULL,
+    rmsnorm_forward_llama_production(q, q_gamma, q, NULL,
                     num_heads * num_tokens, head_dim, head_dim, eps);
 }
 

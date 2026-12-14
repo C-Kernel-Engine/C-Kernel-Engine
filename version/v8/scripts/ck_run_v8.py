@@ -1637,7 +1637,7 @@ def _selected_kernel_build_args(output_dir: Path) -> list[str]:
                     if isinstance(flag, str)
                 )
 
-    supported = {"-DUSE_ONEDNN"}
+    supported = {"-DUSE_ONEDNN", "-DCK_F16_FP32_INPUT"}
     unsupported = sorted(
         flag for flag in compile_flags if flag.startswith("-D") and flag not in supported
     )
@@ -1646,7 +1646,10 @@ def _selected_kernel_build_args(output_dir: Path) -> list[str]:
             "Selected kernels require unsupported engine compile flags: "
             + ", ".join(unsupported)
         )
-    return _onednn_make_args() if "-DUSE_ONEDNN" in compile_flags else []
+    args = _onednn_make_args() if "-DUSE_ONEDNN" in compile_flags else []
+    if "-DCK_F16_FP32_INPUT" in compile_flags:
+        args.append("CK_F16_FP32_INPUT=1")
+    return args
 
 
 def _arm_engine_make_args(machine: str, compiler: str) -> list[str]:
@@ -1733,6 +1736,8 @@ def step_compile(
     extra_cflags = (os.environ.get("CK_V8_EXTRA_CFLAGS", "") or os.environ.get("CK_V7_EXTRA_CFLAGS", "")).strip()
     extra_ldflags = (os.environ.get("CK_V8_EXTRA_LDFLAGS", "") or os.environ.get("CK_V7_EXTRA_LDFLAGS", "")).strip()
     kernel_build_args = _selected_kernel_build_args(output_dir)
+    if "CK_F16_FP32_INPUT=1" in kernel_build_args:
+        kernel_lib = BUILD_DIR / "fp32-input" / kernel_lib.name
     arm_engine_args = _arm_engine_make_args(machine, compiler)
     compile_inputs = {
         "schema": RUNTIME_BUNDLE_SCHEMA,
@@ -1831,6 +1836,7 @@ def step_compile(
             str(v8_src / "ckernel_model_load_v8.c"),
             str(v8_src / "ck_parallel_decode_v8.c"),
             str(v8_src / "ck_parallel_prefill_v8.c"),
+            f"-L{kernel_lib.parent}",
             f"-L{BUILD_DIR}",
             "-lckernel_tokenizer",
             "-lckernel_engine",
