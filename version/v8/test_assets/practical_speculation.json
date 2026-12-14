@@ -1,0 +1,17 @@
+{
+  "sections": ["Why CKE Exists", "How It Works", "Current Scope", "Correctness Before Speed", "Reference Backends and Compatibility", "Performance Method", "Hardware Evidence Program"],
+  "notes": [
+    "Release review, intake. The Alder team imported 32 decoder layers from the source checkpoint. Keep the extra proposal block separate. Report the decoder count in the summary.",
+    "Release review, validation. The Cedar team verified 426 target tensors byte for byte. This measures conversion integrity. The summary must include the verified tensor count.",
+    "Release review, launch decision. The Birch team deferred automatic acceleration until the rollback test passes. The summary must state the deployment decision and the blocking test."
+  ],
+  "summary": {
+    "max_tokens": 256,
+    "instruction": "Write an executive summary for the release manager in 40 to 100 words. Include the decoder layer count, verified target tensor count and launch decision with its blocker from the three release review notes. Explain why the checks matter. Output only the summary."
+  },
+  "svg": {
+    "max_tokens": 1024,
+    "instruction": "Create one standalone SVG infographic explaining how CKE turns a checkpoint into CPU inference. Show four labeled stages in sequence, joined by arrows. Include the decoder layer count and verified target tensor count from the review notes. Use an SVG viewBox, title, desc, four colored rectangles and three lines with marker-end references to an arrow marker. Put all labels in text elements. No scripts, external resources, Markdown or surrounding prose. Return only the complete SVG.",
+    "required_labels": ["Checkpoint", "Compiler", "Generated C", "CPU", "32", "426"]
+  }
+}
