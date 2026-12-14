@@ -1,0 +1,74 @@
+{
+  "status": "PASS",
+  "precision": "dequantized FP64 reference",
+  "tokens": [
+    325,
+    9255,
+    279,
+    6619,
+    735
+  ],
+  "labels": [
+    9255,
+    279,
+    6619,
+    735,
+    9224
+  ],
+  "next_ids": [
+    32,
+    279,
+    262,
+    735,
+    9224
+  ],
+  "loss": 3.0505274381168532,
+  "layers": 50,
+  "routes": 1500,
+  "checks": {
+    "hidden": {
+      "tensors": 50,
+      "elements": 256000,
+      "max_abs": 2.3874235921539366e-12,
+      "worst": "49"
+    },
+    "parameters": {
+      "tensors": 3642,
+      "elements": 1046828544,
+      "max_abs": 1.8118839761882555e-13,
+      "worst": "lm_head.weight"
+    },
+    "hidden_gradients": {
+      "tensors": 50,
+      "elements": 256000,
+      "max_abs": 2.317380499734095e-16,
+      "worst": "26"
+    },
+    "embedding_rows": {
+      "tensors": 1,
+      "elements": 5120,
+      "max_abs": 1.8388068845354155e-16,
+      "worst": "model.embed_tokens.weight"
+    },
+    "logits": {
+      "tensors": 1,
+      "elements": 640000,
+      "max_abs": 4.973799150320701e-14,
+      "worst": "all vocabulary rows"
+    },
+    "loss": {
+      "tensors": 1,
+      "elements": 1,
+      "max_abs": 2.220446049250313e-15,
+      "worst": "cross_entropy"
+    },
+    "cached_logits": {
+      "tensors": 5,
+      "elements": 640000,
+      "max_abs": 2.842170943040401e-14,
+      "worst": "2"
+    }
+  },
+  "text": "The capital of France is Paris",
+  "next": " Paris"
+}
