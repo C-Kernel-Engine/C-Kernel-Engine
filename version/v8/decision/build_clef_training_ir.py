@@ -1,6 +1,6 @@
 """Bounded FP32 head-only training authoring from the canonical Clef circuit.
 
-This is an experimental fixed-feature training graph, not a public job recipe.
+The caller can request gradients for supplied hidden states.
 No forward/backward arithmetic or layer schedule is executed in Python.
 """
 
@@ -13,7 +13,7 @@ from version.v8.scripts.lower_circuit_training_v8 import (
 
 
 def build_training_ir(
-    raw, hidden, *, questions, options, heads, feedforward, frozen=()
+    raw, hidden, *, questions, options, heads, feedforward, frozen=(), differentiate_hidden=False
 ):
     if (
         not isinstance(hidden, np.ndarray)
@@ -88,7 +88,9 @@ def build_training_ir(
     inputs.update(
         labels=dict(shape=[questions], dtype="i32"),
     )
-    inputs["hidden"] = dict(shape=list(hidden.shape), dtype="fp32")
+    inputs["hidden"] = dict(
+        shape=list(hidden.shape), dtype="fp32", requires_grad=differentiate_hidden
+    )
     bindings = {n: "input." + n for n in inputs}
     ir = lower_circuit_training(
         graph,

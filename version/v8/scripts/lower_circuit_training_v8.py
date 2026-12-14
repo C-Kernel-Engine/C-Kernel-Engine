@@ -49,6 +49,7 @@ def lower_circuit_training(
     ops = []
     integer_inputs = []
     float_inputs = []
+    input_gradients = []
     integer_constants = {}
 
     def ref(tid, shape, kind="activation", dtype="fp32", grad=True):
@@ -72,7 +73,12 @@ def lower_circuit_training(
         return dict(ref("weight." + n, weights[n].shape), name=n)
 
     for name, spec in inputs.items():
-        ref("input." + name, spec["shape"], "input", spec["dtype"], False)
+        grad = spec.get("requires_grad", False)
+        if type(grad) is not bool or (grad and spec["dtype"] != "fp32"):
+            raise ValueError("only FP32 inputs support a boolean gradient request")
+        if grad:
+            input_gradients.append("input." + name)
+        ref("input." + name, spec["shape"], "input", spec["dtype"], grad)
         if spec["dtype"] == "i32":
             integer_inputs.append("input." + name)
         else:
@@ -543,6 +549,7 @@ def lower_circuit_training(
             training_integer_inputs=integer_inputs,
             training_integer_constants=integer_constants,
             training_float_inputs=sorted(float_inputs),
+            training_input_gradients=sorted(input_gradients),
             training_native_contexts=native_contexts,
         ),
         ops=ops,

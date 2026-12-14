@@ -446,6 +446,14 @@ output embedding rows. CKE converts all 122 BF16 tensors to FP32, trains all
 109,175,812 head parameters with AdamW and exports a generated inference
 package. Dropout is off for deterministic parity. The backbone stays external.
 
+To pass a loss gradient upstream, construct
+`version.v8.decision.train_clef_head.Runtime` with `differentiate_hidden=True`
+and `workspace_limit_bytes=4 * 1024**3` for this head. Call
+`rt.step(arrays, lr)`, then `rt.hidden_gradient()` before another batch or
+evaluation. It returns a copy of the FP32 derivative with shape `[T, 2048]`
+computed before the head update. The caller handles the backbone backward
+pass. The lexical rows stay frozen. The CLI keeps fixed features by default.
+
 For the released-weight checks, set `CKE_CLEF2_HEAD_PATH` to
 `joint_head.safetensors` and `CKE_CLEF2_REFERENCE_SOURCE` to
 `joint_schema_model.py` from that revision. Only the independent tests load
