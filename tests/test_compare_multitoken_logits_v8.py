@@ -187,6 +187,20 @@ class PersistentTrajectoryParityTests(unittest.TestCase):
         cmd = seen["cmd"]
         self.assertEqual(cmd[cmd.index("--flash-attn") + 1], "disabled")
 
+    def test_long_trajectory_prompt_reaches_helper_through_bounded_file(self) -> None:
+        def inspect_command(cmd, **kwargs):
+            self.assertNotIn("--tokens-before", cmd)
+            self.assertEqual(cmd[cmd.index("--decode-mode") + 1], "batched")
+            self.assertEqual(cmd[cmd.index("--batch-tokens") + 1], "1024")
+            path = Path(cmd[cmd.index("--tokens-file") + 1])
+            self.assertEqual(path.read_text().split(","), ["100"] * 32768)
+            raise RuntimeError("command verified")
+
+        with mock.patch.dict(runner.run_llama_greedy_trajectory.__globals__,
+                             {"ensure_llama_helper": lambda: Path("/tmp/helper"), "_run": inspect_command}):
+            with self.assertRaisesRegex(RuntimeError, "command verified"):
+                runner.run_llama_greedy_trajectory(Path("/tmp/model.gguf"), [100] * 32768, 2, 32800, 3, 1)
+
     def test_trajectory_size_estimate_reads_runtime_vocab(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             model_dir = Path(td)
@@ -819,3 +833,14 @@ class PersistentTrajectoryParityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_auto_replay_pairs_schedules_and_keeps_explicit_diagnostics():
+    resolve = runner.resolve_replay_modes
+    assert resolve("auto", "auto", "sequential_decode", "replay") == ("sequential", "sequential")
+    assert resolve("auto", "auto", "batched", "replay") == ("batched", "batched")
+    assert resolve("auto", "auto", "hybrid", "replay") == ("hybrid", "hybrid")
+    assert resolve("hybrid", "auto", "batched", "replay") == ("hybrid", "hybrid")
+    assert resolve("auto", "auto", "batched", "trajectory") == ("hybrid", "hybrid")
+    assert resolve("auto", "hybrid", "sequential_decode", "replay") == ("sequential", "hybrid")
+    assert resolve("sequential", "batched", "batched", "replay") == ("sequential", "batched")

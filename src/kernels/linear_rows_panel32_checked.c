@@ -24,7 +24,7 @@ typedef __m512 vec;
 #define VADD _mm512_add_ps
 #define VSTORE _mm512_storeu_ps
 #elif defined(__AVX2__) && defined(__FMA__)
-enum { TILE_ROWS = 5, LANES = 8, TILE_COLS = 16 };
+enum { TILE_ROWS = 6, LANES = 8, TILE_COLS = 16 };
 typedef __m256 vec;
 #define VZERO _mm256_setzero_ps
 #define VBROADCAST _mm256_set1_ps
@@ -81,6 +81,43 @@ static void project_panels(size_t begin, size_t end, void *opaque)
     }
 }
 
+/* Keep each activation window in cache while sweeping the panels. */
+static void project_windows(size_t begin, size_t end, void *opaque)
+{
+    const struct projection *p = opaque;
+    const size_t panels = p->outputs / PANEL;
+    while (begin < end) {
+        const size_t row = begin / panels * 96;
+        struct projection slice = *p;
+        slice.x += row * p->inputs;
+        slice.stage += row * p->outputs;
+        slice.rows = p->rows - row < 96 ? p->rows - row : 96;
+        const size_t first = begin % panels;
+        const size_t count = end - begin < panels - first ? end - begin : panels - first;
+        project_panels(first, first + count, &slice);
+        begin += count;
+    }
+}
+
+struct publication {
+    float *out;
+    const float *stage;
+    int invalid;
+};
+
+static void validate_range(size_t begin, size_t end, void *opaque)
+{
+    struct publication *p = opaque;
+    if (!ck_checked_finite_bulk(p->stage + begin, end - begin))
+        __atomic_store_n(&p->invalid, 1, __ATOMIC_RELAXED);
+}
+
+static void publish_range(size_t begin, size_t end, void *opaque)
+{
+    const struct publication *p = opaque;
+    memcpy(p->out + begin, p->stage + begin, (end - begin) * sizeof(float));
+}
+
 int ck_linear_rows_panel32_checked(const float *x, size_t xn, const float *w, size_t wn,
     const float *bias, size_t bn, float *out, size_t on, float *stage, size_t sn,
     size_t m, size_t k, size_t n)
@@ -94,7 +131,17 @@ int ck_linear_rows_panel32_checked(const float *x, size_t xn, const float *w, si
         ck_checked_overlap(out,on,x,xn) || ck_checked_overlap(out,on,w,wn) ||
         ck_checked_overlap(out,on,bias,bn)) return -2;
     struct projection p = {x,w,bias,stage,m,k,n};
-    ck_checked_parallel_for(n/PANEL,1,project_panels,&p);
+    if (m >= 192)
+        ck_checked_parallel_for(((m+95)/96)*(n/PANEL),1,project_windows,&p);
+    else
+        ck_checked_parallel_for(n/PANEL,1,project_panels,&p);
+    if (m*n >= 262144) {
+        struct publication job = {out, stage, 0};
+        ck_checked_parallel_for(m*n, 32768, validate_range, &job);
+        if (__atomic_load_n(&job.invalid, __ATOMIC_RELAXED)) return -1;
+        ck_checked_parallel_for(m*n, 32768, publish_range, &job);
+        return 0;
+    }
     if (!ck_checked_finite_bulk(stage,m*n)) return -1;
     memcpy(out,stage,m*n*sizeof(float));
     return 0;

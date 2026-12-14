@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'version/v8'))
 sys.path.insert(0, str(ROOT / 'version/v8/scripts'))
 import ckernel_engine as cke
-import init_tiny_train_model_v8 as initializer
+from tests import init_tiny_train_model_v8 as initializer
 
 
 def base_artifact(folder):

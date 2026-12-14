@@ -78,8 +78,8 @@ void gemv_q5_1_ref(float *y,
                 const int lo1 = (packed >> 4);
 
                 /* Extract high bits */
-                const int hi0 = ((qh >> (2 * i + 0)) & 1) << 4;
-                const int hi1 = ((qh >> (2 * i + 1)) & 1) << 4;
+                const int hi0 = ((qh >> i) & 1) << 4;
+                const int hi1 = ((qh >> (i + 16)) & 1) << 4;
 
                 /* Combine to 5-bit unsigned value */
                 const int q0 = lo0 | hi0;
@@ -89,8 +89,8 @@ void gemv_q5_1_ref(float *y,
                 const float w0 = d * (float)q0 + m;
                 const float w1 = d * (float)q1 + m;
 
-                sum += w0 * xp[2 * i + 0];
-                sum += w1 * xp[2 * i + 1];
+                sum += w0 * xp[i];
+                sum += w1 * xp[i + 16];
             }
         }
 
@@ -132,29 +132,10 @@ void gemv_q5_1_avx512(float *y,
             __m512i lo = _mm512_and_epi32(bytes, mask_lo);
             __m512i hi_shift = _mm512_srli_epi32(bytes, 4);
 
-            /* Build high bit contribution for first 16 weights (indices 0,2,4,...,30) */
-            __m512i qh_lo = _mm512_set_epi32(
-                ((qh >> 30) & 1) << 4, ((qh >> 28) & 1) << 4,
-                ((qh >> 26) & 1) << 4, ((qh >> 24) & 1) << 4,
-                ((qh >> 22) & 1) << 4, ((qh >> 20) & 1) << 4,
-                ((qh >> 18) & 1) << 4, ((qh >> 16) & 1) << 4,
-                ((qh >> 14) & 1) << 4, ((qh >> 12) & 1) << 4,
-                ((qh >> 10) & 1) << 4, ((qh >> 8) & 1) << 4,
-                ((qh >> 6) & 1) << 4, ((qh >> 4) & 1) << 4,
-                ((qh >> 2) & 1) << 4, ((qh >> 0) & 1) << 4
-            );
-
-            /* Build high bit contribution for second 16 weights (indices 1,3,5,...,31) */
-            __m512i qh_hi = _mm512_set_epi32(
-                ((qh >> 31) & 1) << 4, ((qh >> 29) & 1) << 4,
-                ((qh >> 27) & 1) << 4, ((qh >> 25) & 1) << 4,
-                ((qh >> 23) & 1) << 4, ((qh >> 21) & 1) << 4,
-                ((qh >> 19) & 1) << 4, ((qh >> 17) & 1) << 4,
-                ((qh >> 15) & 1) << 4, ((qh >> 13) & 1) << 4,
-                ((qh >> 11) & 1) << 4, ((qh >> 9) & 1) << 4,
-                ((qh >> 7) & 1) << 4, ((qh >> 5) & 1) << 4,
-                ((qh >> 3) & 1) << 4, ((qh >> 1) & 1) << 4
-            );
+            /* Each half of the bit plane indexes one contiguous vector. */
+            __m512i bit = _mm512_set1_epi32(16);
+            __m512i qh_lo = _mm512_maskz_mov_epi32((__mmask16)qh, bit);
+            __m512i qh_hi = _mm512_maskz_mov_epi32((__mmask16)(qh >> 16), bit);
 
             /* Combine low + high bits (no subtraction for Q5_1, it uses min instead) */
             __m512i q_lo = _mm512_or_epi32(lo, qh_lo);
@@ -164,16 +145,12 @@ void gemv_q5_1_avx512(float *y,
             __m512 w_lo = _mm512_fmadd_ps(_mm512_cvtepi32_ps(q_lo), vscale, vmin);
             __m512 w_hi = _mm512_fmadd_ps(_mm512_cvtepi32_ps(q_hi), vscale, vmin);
 
-            /* Load interleaved input */
-            __m512 x_even = _mm512_set_ps(
-                xp[30], xp[28], xp[26], xp[24], xp[22], xp[20], xp[18], xp[16],
-                xp[14], xp[12], xp[10], xp[8], xp[6], xp[4], xp[2], xp[0]);
-            __m512 x_odd = _mm512_set_ps(
-                xp[31], xp[29], xp[27], xp[25], xp[23], xp[21], xp[19], xp[17],
-                xp[15], xp[13], xp[11], xp[9], xp[7], xp[5], xp[3], xp[1]);
+            /* GGML packs lanes i and i + 16 into the same byte. */
+            __m512 x_lo = _mm512_loadu_ps(xp);
+            __m512 x_hi = _mm512_loadu_ps(xp + 16);
 
-            acc = _mm512_fmadd_ps(w_lo, x_even, acc);
-            acc = _mm512_fmadd_ps(w_hi, x_odd, acc);
+            acc = _mm512_fmadd_ps(w_lo, x_lo, acc);
+            acc = _mm512_fmadd_ps(w_hi, x_hi, acc);
         }
 
         y[row] = _mm512_reduce_add_ps(acc);
@@ -257,16 +234,16 @@ void gemv_q5_1_backward_ref(float *dX,
                 /* Extract and reconstruct 5-bit values */
                 const int lo0 = (packed & 0x0F);
                 const int lo1 = (packed >> 4);
-                const int hi0 = ((qh >> (2 * i + 0)) & 1) << 4;
-                const int hi1 = ((qh >> (2 * i + 1)) & 1) << 4;
+                const int hi0 = ((qh >> i) & 1) << 4;
+                const int hi1 = ((qh >> (i + 16)) & 1) << 4;
                 const int q0 = lo0 | hi0;
                 const int q1 = lo1 | hi1;
 
                 const float w0 = d * (float)q0 + m;
                 const float w1 = d * (float)q1 + m;
 
-                dxp[2 * i + 0] += w0 * dy;
-                dxp[2 * i + 1] += w1 * dy;
+                dxp[i] += w0 * dy;
+                dxp[i + 16] += w1 * dy;
             }
         }
     }
@@ -339,16 +316,16 @@ void gemm_nt_q5_1(const float *A,
                     const uint8_t packed = block->qs[i];
                     const int lo0 = (packed & 0x0F);
                     const int lo1 = (packed >> 4);
-                    const int hi0 = ((qh >> (2 * i + 0)) & 1) << 4;
-                    const int hi1 = ((qh >> (2 * i + 1)) & 1) << 4;
+                    const int hi0 = ((qh >> i) & 1) << 4;
+                    const int hi1 = ((qh >> (i + 16)) & 1) << 4;
                     const int q0 = lo0 | hi0;
                     const int q1 = lo1 | hi1;
 
                     const float w0 = d * (float)q0 + min;
                     const float w1 = d * (float)q1 + min;
 
-                    sum += w0 * ap[2 * i + 0];
-                    sum += w1 * ap[2 * i + 1];
+                    sum += w0 * ap[i];
+                    sum += w1 * ap[i + 16];
                 }
             }
 

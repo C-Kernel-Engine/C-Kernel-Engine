@@ -941,6 +941,10 @@ static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
         const block_q8_K *x[4], int rows)
 {
 #if defined(CK_HAS_AVX_VNNI_256)
+#if defined(__F16C__)
+    const __m256 weight_scale = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)w->d));
+    const __m256 weight_min_scale = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)w->dmin));
+#else
     float wd[8];
     float wdmin[8];
     for (int lane = 0; lane < 8; ++lane) {
@@ -949,6 +953,7 @@ static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
     }
     const __m256 weight_scale = _mm256_loadu_ps(wd);
     const __m256 weight_min_scale = _mm256_loadu_ps(wdmin);
+#endif
     const __m256i nibble_mask = _mm256_set1_epi8(0x0f);
 
     for (int pair = 0; pair < QK_K / 64; ++pair) {
@@ -2856,8 +2861,11 @@ static inline void gemm_q4_packed_vnni_x8_q8k_4m_job(
             x[row] = a->A + (size_t)(m0 + row) *
                               (size_t)a->blocks_per_row + (size_t)block;
         }
-        accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
-                acc, acc_min, weights, x, rows);
+        /* Give the compiler a fixed trip count for the common full tile. */
+        if (rows == 4)
+            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(acc, acc_min, weights, x, 4);
+        else
+            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(acc, acc_min, weights, x, rows);
     }
 
     for (int row = 0; row < rows; ++row) {

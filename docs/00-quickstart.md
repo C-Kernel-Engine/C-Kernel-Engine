@@ -1,6 +1,13 @@
 # Quickstart Guide
 
-This guide will get you up and running with the C-Kernel-Engine in less than 5 minutes.
+For current v8 inference follow [Start Here](../README.md#start-here) or the
+[official first build](https://cke.antshiv.com/guides/first-build). Both start
+from the project setup script and use the v8 runner. A generated response is a
+smoke test. Use the [layered checks](LAYERED_TEST_STRATEGY.md) for parity.
+
+## Historical compiler demo
+
+The older demo below illustrates IR generation using a legacy configuration.
 
 ## Prerequisites
 
@@ -57,7 +64,7 @@ CKIRGraph: layers=32, hidden_size=4096 ...
 
 ## 3. Run the Unit Tests
 
-We use Python to verify that our C kernels match PyTorch's output exactly.
+Python drives checks against reference implementations. Each case defines its own exactness or tolerance requirement.
 
 ```bash
 make test

@@ -306,7 +306,7 @@ build_staged_snapshot() {
     fi
     local llama_cpp_root="${CK_LLAMA_CPP_ROOT:-${LLAMA_CPP_ROOT:-$ROOT_DIR/llama.cpp}}"
     local expected_llama_rev=""
-    expected_llama_rev="$(git -C "$ROOT_DIR" ls-tree HEAD -- llama.cpp 2>/dev/null | awk '{print $3}')"
+    expected_llama_rev="$(git -C "$ROOT_DIR" ls-tree HEAD -- third_party/oracles/llama.cpp 2>/dev/null | awk '{print $3}')"
     # A llama.cpp build at a different revision than the pinned gitlink makes
     # oracle helpers fail to compile against stale headers. Only accept builds
     # matching the pin; an explicit CK_LLAMA_CPP_ROOT/LLAMA_CPP_ROOT is trusted.

@@ -64,7 +64,11 @@ def _flatten_call_checkpoints(call_ir: Dict[str, Any]) -> list[Dict[str, Any]]:
             if checkpoint_id in seen:
                 raise ValueError(f"duplicate checkpoint in call IR: {checkpoint_id}")
             seen.add(checkpoint_id)
-            entries.append(checkpoint)
+            entry = dict(checkpoint)
+            for field in ("idx", "section", "op"):
+                if operation.get(field) is not None:
+                    entry["call_" + field] = operation[field]
+            entries.append(entry)
     if not entries:
         raise ValueError("call IR contains no semantic_checkpoints")
     return entries
@@ -146,6 +150,9 @@ def build_manifest(
         for key in ("capacity_shape", "physical_strides"):
             if key in source_meta:
                 checkpoint_entry[key] = [int(value) for value in source_meta[key]]
+        for field in ("call_idx", "call_section", "call_op"):
+            if field in checkpoint:
+                checkpoint_entry[field] = checkpoint[field]
         checkpoints.append(checkpoint_entry)
     if not checkpoints:
         raise ValueError(f"no {backend} tensors matched call-IR checkpoints")

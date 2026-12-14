@@ -10,7 +10,7 @@
 
 #include "ckernel_quant.h"
 
-#if defined(__AVX2__)
+#if defined(__AVX__)
 #include <immintrin.h>
 #endif
 #if defined(__ARM_NEON) || defined(__aarch64__)
@@ -154,6 +154,37 @@ void quantize_row_q8_1_neon(const float *x, void *vy, int k) {
 /* Q8_1 quantize dispatcher. The NEON path is byte-exact against the scalar
  * one (Q8_1 bytes are part of the numerical contract on this path), so this
  * only changes speed. CK_DEBUG_Q5_1_Q8_1_REF=1 forces the scalar path. */
+#if defined(__AVX__)
+/* Match GGML x86 packing. Dividing 127 by the maximum directly matters
+ * near half steps, as does nearest-even rounding for both signs. */
+static void quantize_row_q8_1_avx(const float *x, block_q8_1 *y, int k) {
+    for (int b = 0; b < k / QK8_1; ++b) {
+        const float *row = x + (size_t)b * QK8_1;
+        float amax = 0.0f;
+        for (int j = 0; j < QK8_1; ++j) {
+            float av = fabsf(row[j]);
+            if (av > amax) amax = av;
+        }
+        const float d = amax / 127.0f;
+        const __m256 inv = _mm256_set1_ps(amax ? 127.0f / amax : 0.0f);
+        int sum = 0;
+        for (int j = 0; j < QK8_1; j += 8) {
+            const __m256 scaled = _mm256_mul_ps(_mm256_loadu_ps(row + j), inv);
+            const __m256 rounded = _mm256_round_ps(scaled, _MM_FROUND_TO_NEAREST_INT);
+            const __m256i q = _mm256_cvttps_epi32(rounded);
+            const __m128i pairs = _mm_packs_epi32(_mm256_castsi256_si128(q),
+                                                  _mm256_extractf128_si256(q, 1));
+            _mm_storel_epi64((__m128i *)(y[b].qs + j), _mm_packs_epi16(pairs, pairs));
+            const __m128i sums = _mm_madd_epi16(pairs, _mm_set1_epi16(1));
+            sum += _mm_cvtsi128_si32(_mm_hadd_epi32(_mm_hadd_epi32(sums, sums),
+                                                     _mm_hadd_epi32(sums, sums)));
+        }
+        y[b].d = CK_FP32_TO_FP16(d);
+        y[b].s = CK_FP32_TO_FP16((float)sum * d);
+    }
+}
+#endif
+
 void quantize_row_q8_1(const float *x, void *vy, int k) {
     if (ck_q5_1_q8_1_force_ref()) {
         quantize_row_q8_1_scalar(x, (block_q8_1 *)vy, k);
@@ -161,6 +192,8 @@ void quantize_row_q8_1(const float *x, void *vy, int k) {
     }
 #if defined(__aarch64__)
     quantize_row_q8_1_neon(x, vy, k);
+#elif defined(__AVX__)
+    quantize_row_q8_1_avx(x, vy, k);
 #else
     quantize_row_q8_1_scalar(x, (block_q8_1 *)vy, k);
 #endif
@@ -173,6 +206,8 @@ const char *ck_quantize_row_q8_1_provider_name(void)
     }
 #if defined(__aarch64__)
     return "q8_1_quantize_neon";
+#elif defined(__AVX__)
+    return "q8_1_quantize_avx";
 #else
     return "q8_1_quantize_ref";
 #endif
