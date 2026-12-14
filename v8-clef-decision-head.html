@@ -1035,6 +1035,50 @@
 <h1>Clef-Flash decision-head bring-up</h1>
 
 
+<section id="clef-2-head">
+<h2>Clef 2 decision head with supplied features</h2>
+<p>The pinned <a href="https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df">Cloudflare release</a>
+uses 2,048-channel inputs. The head reads supplied backbone states and compact
+output embedding rows. CKE converts all 122 BF16 tensors to FP32, trains all
+109,175,812 head parameters with AdamW and exports a generated inference
+package. Dropout is off for deterministic parity. The backbone stays external.</p>
+<p>For the released-weight checks, set <code>CKE_CLEF2_HEAD_PATH</code> to
+<code>joint_head.safetensors</code> and <code>CKE_CLEF2_REFERENCE_SOURCE</code> to
+<code>joint_schema_model.py</code> from that revision. Only the independent tests load
+publisher Python. Run from the repository root with PyTorch and safetensors installed.</p>
+<pre><code class="language-sh">make build/libckernel_engine.so
+python -m pytest -q tests/test_v8_clef2_package.py tests/test_v8_clef_flash_complete_head.py -k clef2
+python tests/run_clef_training_oracle.py --clef2 --report /tmp/clef2-parity.json
+</code></pre>
+<p>To prepare inference or training, use an FP32 <code>embedding.npy</code> with shape
+<code>[compact_vocabulary, 2048]</code>. Remap token IDs into this same table for every
+record. A feature NPZ contains FP32 <code>hidden[T,2048]</code> and int32 <code>input_ids[T]</code>,
+<code>question_spans[Q,2]</code>, <code>option_spans[O,2]</code>, <code>global_span[1,2]</code> selecting the last
+token, <code>option_counts[Q]</code> and <code>question_type_ids[Q]</code>. Spans are half-open.
+Training also requires int32 <code>labels[Q]</code> with zero-based indices within each group.</p>
+<pre><code class="language-bash">head_args=(--clef2 --revision 0fe0dd34811ce7402715d7f37ea48ae3147394df
+  --head &quot;$CKE_CLEF2_HEAD_PATH&quot; --head-sha256 c84e7552d1946746ccaa8ecffcaf481225f2708618fc4412b521d13319059b55
+  --embedding embedding.npy --embedding-sha256 &quot;$(sha256sum embedding.npy | cut -d' ' -f1)&quot;)
+python -m version.v8.decision.package_clef_head &quot;${head_args[@]}&quot; --registrations registrations.json --output serving
+python -m version.v8.decision.package_clef_head &quot;${head_args[@]}&quot; --training-data dataset.json --output dataset
+python -m version.v8.decision.train_clef_head --package dataset/package.json \
+  --package-sha256 &quot;$(sha256sum dataset/package.json | cut -d' ' -f1)&quot; \
+  --workspace-mib 4096 --run-dir trained --json-out result.json
+</code></pre>
+<p><code>registrations.json</code> is a list of objects with <code>id</code>, <code>npz</code>, <code>question_index</code>
+and <code>candidate_ids</code>. For training, <code>dataset.json</code> contains <code>backbone_id</code>,
+<code>backbone_revision</code>, <code>tokenizer_revision</code>, <code>geometry</code> (tokens, questions, options)
+and <code>records</code>. Pin both revisions to 40–64 lowercase hexadecimal digits.
+Each record needs a unique <code>id</code>, <code>split</code> (train or validation), <code>question_ids</code>,
+nested <code>candidate_ids</code> and an <code>asset</code> object with local NPZ basename <code>file</code>
+and <code>sha256</code>. Supply distinct records for both splits with identical geometry.
+The 4 GiB budget covers the native training arena. Packaging, checkpoint
+snapshots and the independent PyTorch comparison need additional memory.</p>
+<p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/clef2-head-20261213.json">training report</a>
+covers four head updates, checkpoint recovery and inference export using synthetic features
+and frozen compact embedding rows. It does not measure backbone execution or task quality.</p>
+</section>
+
 <section id="lora-registered-jobs">
 <h2>Registered local LoRA jobs</h2>
 <p>Register an approved package to enable <code>decoder_lora_fp32_v1</code> through
@@ -3117,7 +3161,7 @@ export CKE_CLEF_FLASH_REFERENCE_SOURCE=/path/to/joint_schema_model.py</code></pr
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-13</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-14</p>
             </div>
         </div>
     </footer>
