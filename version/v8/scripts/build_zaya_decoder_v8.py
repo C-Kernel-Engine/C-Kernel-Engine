@@ -6,9 +6,11 @@ from version.v8.scripts.checked_circuit_authoring_v8 import slice_bf16
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
-def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, diffusion=False, epsilon=1e-5, **geometry):
+def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, diffusion=False, draft_dtype="BF16", epsilon=1e-5, **geometry):
     if any(type(value) is not int or value < 1 for value in (rows, layers, vocab, width)):
         raise ValueError("invalid decoder geometry")
+    if not diffusion and draft_dtype != "BF16":
+        raise ValueError("packed drafts require diffusion")
     graph = projection_graph(rows, width, vocab)
     graph["name"] = "zaya_decoder"
     graph["native_entry"]["function"] = "ck_zaya_decoder"
@@ -94,6 +96,11 @@ def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, d
         ops.append(slice_bf16(hidden, "readout_input", elements, start * width, count * width))
         ops.append(bf16_row_norm(normalized, hidden, normalized, count, width, epsilon,
                                  "rmsnorm_rows_bf16_checked", norm))
+        precision = weights[table][1]
+        if precision != "BF16":
+            from version.v8.scripts.packed_draft_projection_v8 import packed_draft_ops
+            ops.extend(packed_draft_ops(count, width, vocab, precision, normalized, table, output, buffer))
+            return
         project = projection_graph(count, width, vocab)["block_types"]["block"]["body"]["ops"][0]
         project.update(id=output, weight_refs={"weight": table}, graph_slots={
             "inputs": {"input": normalized}, "outputs": {"output": buffer(output, [count, vocab])}})
@@ -103,7 +110,7 @@ def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, d
         graph["name"] = "zaya_single_forward"
         graph["native_entry"]["function"] = "ck_zaya_single_forward"
         draft = "diffusion_output_layer.weight"
-        weights[draft] = ([vocab, width], "BF16")
+        weights[draft] = ([vocab, width], draft_dtype)
         readout(rows - 24, 8, token_table, "final", "readout_logits")
         readout(rows - 16, 16, draft, "canvas", "draft_logits")
     else:
