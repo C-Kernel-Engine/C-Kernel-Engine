@@ -6991,6 +6991,7 @@ V8_TRAIN_CERT_RUN_DIR ?= version/v8/.cache/training_certification/fp32_dense_2la
 
 .PHONY: v8-training-gradient-gate
 v8-training-gradient-gate: $(LIB)
+	@$(PYTHON) -m pytest -q tests/test_v8_training_layout_bounds.py
 	@$(PYTHON) -c "import torch, pytest"
 	@$(PYTHON) -m pytest -q tests/test_v8_clef_joint_training.py tests/test_v8_training_float_inputs.py
 

@@ -1724,6 +1724,13 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
         init_weight_specs.append((wname, var, int(numel)))
 
     layout_info = _load_train_layout_offsets(layout, tensor_numel, {tid: m.get("dtype", "fp32") for tid, m in tensors.items()})
+    if __package__:
+        from .validate_train_memory_layout_v8 import _validate_layout
+    else:
+        from validate_train_memory_layout_v8 import _validate_layout
+    audit = _validate_layout(layout, ir2, strict=True)
+    if not audit["passed"]:
+        raise RuntimeError("Invalid training layout: " + "; ".join(audit["failures"]))
     typed_vars = {**tvars_f32, **tvars_bf16}
     tensor_offsets = layout_info["tensor_offsets_floats"]
     region_offsets = layout_info["region_offsets_floats"]
