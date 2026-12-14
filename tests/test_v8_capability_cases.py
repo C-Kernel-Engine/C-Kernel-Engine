@@ -23,7 +23,7 @@ def test_checked_in_capability_cases_are_reachable() -> None:
     report = audit.audit_manifest(load_manifest(), ROOT)
     assert report["status"] == "pass", report["errors"]
     assert report["scope"] == "registration_only"
-    assert report["summary"] == {"cases": 12, "families": 8, "errors": 0}
+    assert report["summary"] == {"cases": 24, "families": 19, "errors": 0}
     assert report["coverage"]["cohere2"] == {
         "contract": 1,
         "full_artifact": 1,
@@ -76,3 +76,12 @@ def test_manifest_rejects_ambiguous_evidence_levels() -> None:
     report = audit.audit_manifest(payload, ROOT)
     assert report["status"] == "fail"
     assert any(error.startswith("schema:") for error in report["errors"])
+
+
+def test_python_suite_and_exact_test_must_be_reachable() -> None:
+    for field, value in (("target", "missing"), ("target", "diffusion_vp_step"),
+                         ("case_id", "tests/test_v8_cosmos_action_loop.py::test_missing")):
+        payload = load_manifest()
+        case = next(row for row in payload["cases"] if row["id"] == "cosmos.action-loop")
+        case["entrypoint"][field] = value
+        assert audit.audit_manifest(payload, ROOT)["status"] == "fail"

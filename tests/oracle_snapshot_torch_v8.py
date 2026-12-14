@@ -10,11 +10,16 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
-import train_config_v8
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "version/v8/scripts"))
+try:
+    import train_config_v8
+finally:
+    sys.path.pop(0)
 
 try:
     import torch

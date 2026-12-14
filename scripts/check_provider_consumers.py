@@ -106,12 +106,28 @@ def main():
         added = changed_paths(base, args.staged, "--diff-filter=A", "--no-renames")
 
     index = json.loads((ROOT / INDEX).read_text())
+    if not isinstance(index, dict) or not index:
+        parser.error("empty generated consumer index")
+    for node, providers in index.items():
+        if ("::" not in node or not isinstance(providers, list) or not providers or
+                not all(isinstance(name, str) and Path(name).name == name and
+                        name.endswith(".json") and (ROOT / MAPS / name).is_file()
+                        for name in providers) or len(providers) != len(set(providers))):
+            parser.error(f"invalid generated provider registration for {node}")
+    if args.changed_since and str(INDEX) in paths:
+        before = json.loads(subprocess.check_output(["git", "show", f"{base}:{INDEX}"], cwd=ROOT))
+        retained = {name for names in before.values() for name in names if (ROOT / MAPS / name).is_file()}
+        lost = retained.difference(*index.values())
+        if lost:
+            parser.exit(1, f"Lost last generated replay for {sorted(lost)}. Record a replacement.\n")
     affected = affected_maps(paths)
     hits = {}
     recheck_index = bool(paths.intersection({
         str(INDEX), "scripts/check_provider_consumers.py", "tests/conftest.py",
         "version/v8/scripts/lowered_consumers_v8.py",
-    })) or any(p.startswith("version/v8/scripts/build_") or p in {
+    })) or any(p.startswith(("version/v8/scripts/build_", "version/v8/scripts/codegen_",
+                         "version/v8/dsl_compiler/", "version/v8/circuits/", "version/v8/contracts/")) or p in {
+        "version/v8/dsl_policy.json", "version/v8/scripts/memory_planner_v8.py",
         "version/v8/scripts/codegen_v8.py", "version/v8/scripts/compile_checked_bundle_v8.py"
     } for p in paths)
     for test, maps in index.items():

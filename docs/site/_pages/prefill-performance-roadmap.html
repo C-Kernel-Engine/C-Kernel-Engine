@@ -353,6 +353,45 @@ make profile-v8-prefill-perf-stat</code></pre>
     for the continuation.
   </p>
 
+  <h2 id="long-context-replay">Check long-context prefill and decode</h2>
+  <p>
+    Before comparing kernel timings, check how many prompt tokens ran in batches.
+    The v8 runner enables <code>CK_TRACE_POS</code> and records the split in
+    <code>prompt_path</code>. For example, <code>{"prefill": 128, "decode": 64}</code>
+    means the engine processed the last 64 tokens of a 192-token prompt one at a time.
+    Those 64 tokens still contribute to prompt latency.
+  </p>
+  <p>
+    Regenerate the C runtime with chunk tracing and use a fresh output directory.
+    From the repository root, set <code>LLAMA_ROOT</code> to the pinned llama.cpp checkout.
+    This example uses the <code>gemma4_e4b</code> entry in
+    <code>version/v8/regression/long_context_models.json</code> and requires local model assets.
+  </p>
+  <pre><code>python version/v8/scripts/run_long_context_certification_v8.py \
+  --models gemma4_e4b --llama-root "$LLAMA_ROOT" \
+  --contexts 8192,12288,16384,32768 --threads 8 --prefill-chunk-tokens 8192 \
+  --decode-tokens 32 --repetitions 2 --output-dir build/gemma4-prefill-check \
+  --no-resume --require-parity-all --parity-new-tokens 8 --no-quality</code></pre>
+  <ul>
+    <li><strong>Trace completeness.</strong> Missing, overlapping or discontinuous prompt spans
+      fail the check. Keep the model, CPU instruction set, thread count, chunk size and
+      reference revision fixed when comparing runs. Tracing adds overhead.</li>
+    <li><strong>Repeatability.</strong> Prefill predicts the first token, so 32 decode steps
+      produce 33 IDs in total. Compare the first-logit hash, all 33 IDs and the prompt split
+      across both runs.</li>
+    <li><strong>Greedy agreement.</strong> The example requires eight matching choices
+      at every requested length, including agreement with the timed native trace.
+      Missing results fail the sweep. Check bit-exact logit rows separately.
+      Repeated-token prompts do not measure retrieval quality.</li>
+  </ul>
+  <p>
+    For prompts longer than 2,048 tokens, the reference helper reads a file and processes
+    up to 1,024 tokens per batch. Record both engines’ chunk sizes when investigating a mismatch.
+    For a separate schedule comparison, <code>compare_multitoken_logits_v8.py</code> matches
+    the CKE schedule automatically. Use <code>--ck-prefill-mode sequential --llama-decode-mode hybrid</code>
+    to deliberately compare different schedules.
+  </p>
+
   <h2>Promotion Rule</h2>
   <ol>
     <li>Keep every new layout behind a shape gate and an escape hatch.</li>

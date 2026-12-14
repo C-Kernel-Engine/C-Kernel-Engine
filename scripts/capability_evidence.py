@@ -73,7 +73,10 @@ def build_report(
     for result in results:
         key = _execution_key(result)
         if key[0] and key[1]:
-            indexed[key] = result
+            if key in indexed and key[0] == "python":
+                indexed[key] = dict(result, status="duplicate")
+            else:
+                indexed[key] = result
 
     rows: list[dict[str, Any]] = []
     for case in manifest.get("cases", []):
@@ -81,6 +84,15 @@ def build_report(
         key = _execution_key(entrypoint)
         result = indexed.get(key)
         status, executed, reason = _case_status(result)
+        if result is not None and key[0] == "python" and status == "pass":
+            # A sibling test passing must never promote an absent or skipped case.
+            wanted = entrypoint["case_id"]
+            hits = [test for test in result.get("sub_tests", [])
+                    if test.get("evidence_kind") == "test_execution" and test.get("case_id") == wanted]
+            if not hits or (len(hits) == 1 and hits[0].get("status") == "not_tested"):
+                status, executed, reason = "not_tested", False, f"missing or skipped case: {wanted}"
+            elif len(hits) != 1 or hits[0].get("status") != "pass":
+                status, executed, reason = "error", False, f"conflicting case evidence: {wanted}"
         execution = None
         if result is not None:
             execution = {

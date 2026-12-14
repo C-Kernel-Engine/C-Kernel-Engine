@@ -11,16 +11,19 @@ class TrainingOwnership(unittest.TestCase):
     def test_active_training_sources_use_local_dependencies(self):
         scripts = VERSION / "v8/scripts"
         paths = [scripts / (name + "_v8.py") for name in (
-            "train_runtime", "init_tiny_train_model", "build_ir_train", "train_config",
+            "train_runtime", "build_ir_train", "train_config",
             "run_training_certification", "run_training_workflow", "run_training_composition",
-            "lower_circuit_training", "oracle_snapshot_torch", "train_bpe",
+            "lower_circuit_training", "train_bpe",
             "test_visualizer_health", "test_visualizer_js_units",
         )]
+        test_fixtures = [VERSION.parent / "tests" / f"{name}_v8.py"
+                         for name in ("init_tiny_train_model", "oracle_snapshot_torch")]
         paths.extend((VERSION / "v8/ckernel_engine").rglob("*.py"))
         paths.extend((VERSION / "v8/training").glob("*.py"))
-        for path in paths:
+        for path in paths + test_fixtures:
             with self.subTest(source=path.name):
-                self.assertTrue(path.resolve().is_relative_to(VERSION / "v8"))
+                expected_root = VERSION.parent / "tests" if path in test_fixtures else VERSION / "v8"
+                self.assertTrue(path.resolve().is_relative_to(expected_root))
                 self.assertNotRegex(path.read_text(), r"""version/v7/|["']version["'] / ["']v7["']|from version[.]v7|import [a-z_]+_v7\b""")
 
     def test_clean_bpe_build_uses_v8_sources(self):
