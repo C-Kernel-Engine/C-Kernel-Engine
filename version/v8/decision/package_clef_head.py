@@ -87,6 +87,50 @@ def build_package(folder,raw,artifacts,model,*,heads,provenance):
     return sha(encoded)
 
 
+def compact_output_rows(checkpoint, token_ids):
+    """Return FP32 rows and int32 local IDs for a shared collection of records.
+
+    Supply all records' original token IDs together to keep one stable vocabulary.
+    The input shape is preserved in the local IDs. Hidden states still come from
+    the backbone using original token IDs.
+    """
+    ids = np.asarray(token_ids)
+    if ids.dtype.kind not in "iu" or not ids.size:
+        raise ValueError("expected nonempty integer token IDs")
+    root = Path(checkpoint)
+    fixture = ROOT / "tests/fixtures/decision/clef2"
+    pin = json.loads((fixture / "identity.json").read_text())
+    index = (root / "model.safetensors.index.json").read_bytes()
+    if hashlib.sha256(index).hexdigest() != pin["backbone_index_sha256"]:
+        raise ValueError("Clef 2 checkpoint index mismatch")
+    shard = json.loads(index)["weight_map"]["lm_head.weight"]
+    with (root / shard).open("rb") as stream:
+        length = int.from_bytes(stream.read(8), "little")
+        if not 0 < length <= 1024 * 1024:
+            raise ValueError("invalid output shard header length")
+        header = stream.read(length)
+        if hashlib.sha256(header).hexdigest() != pin["output_shard_header_sha256"]:
+            raise ValueError("Clef 2 output shard header mismatch")
+        table = json.loads(header)["lm_head.weight"]
+        vocab, width = table["shape"]
+        if ids.min() < 0 or ids.max() >= vocab:
+            raise ValueError("token ID outside output vocabulary")
+        unique, local = np.unique(ids, return_inverse=True)
+        if len(unique) > 65536:
+            raise ValueError("compact vocabulary exceeds head limit")
+        start = 8 + length + table["data_offsets"][0]
+        rows = np.empty((len(unique), width), dtype=np.float32)
+        for i, token in enumerate(unique):
+            stream.seek(start + int(token) * width * 2)
+            raw = stream.read(width * 2)
+            if len(raw) != width * 2:
+                raise ValueError("truncated output embedding")
+            rows[i] = (np.frombuffer(raw, "<u2").astype(np.uint32) << 16).view(np.float32)
+            if not np.isfinite(rows[i]).all():
+                raise ValueError("nonfinite output embedding")
+    return rows, local.reshape(ids.shape).astype(np.int32)
+
+
 def load_clef2_head(payload, embedding, revision):
     """Decode only the pinned BF16 head. No publisher Python executes here."""
     from version.v8.decision.training_package import weight_shapes

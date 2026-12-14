@@ -515,3 +515,26 @@ compares FP32 top-eight selection, probabilities and gradients with PyTorch
 using synthetic hidden states. Without the checkpoint it uses seeded router
 weights and skips the five released conversion samples. These checks cover
 import and routing. Full decoder execution and tokenizer integration remain open.
+
+### Clef 2 compact lexical rows
+
+For offline preparation, stack the original token IDs for all fixed-length
+records, including validation, and build one shared compact vocabulary.
+
+```python
+from version.v8.decision.package_clef_head import compact_output_rows
+import numpy as np
+
+rows, local_ids = compact_output_rows(checkpoint_dir, original_ids)
+np.save("embedding.npy", rows)
+```
+
+Store each row of `local_ids` as the corresponding feature NPZ's `input_ids`.
+The backbone still uses the original IDs. The function checks the pinned
+index and shard header and reads only selected BF16 rows from `lm_head.weight`.
+It assumes a trusted local checkpoint and does not authenticate the entire
+shard. The package SHA-256 binds the resulting FP32 embedding file.
+
+With `CKE_CLEF2_CHECKPOINT` set, the released inference and training tests
+use the first 16 rows and check their content hash. Without it they retain
+the synthetic lexical fixture. Both modes use synthetic hidden states.
