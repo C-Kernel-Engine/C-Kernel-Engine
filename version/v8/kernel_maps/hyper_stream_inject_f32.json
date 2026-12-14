@@ -66,6 +66,6 @@
   },
   "tests": {
     "unit": ["unittest/test_hyper_connection_bf16.py"],
-    "parity": [{"kind": "llama.cpp_production_graph", "command": "make test-v8-qwen4-exp-contract", "tolerance": "5e-7"}]
+    "parity": [{"kind": "llama.cpp_production_graph", "command": "python unittest/test_provider_ggml_graphs.py --provider hyper_stream_inject_f32", "tolerance": "5e-7"}]
   }
 }

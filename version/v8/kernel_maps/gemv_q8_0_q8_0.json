@@ -48,13 +48,16 @@
     ]
   },
   "tests": {
-    "unit": [
-      "unittest/fusion/test_gemv_fused_quant_bias.py"
-    ],
-    "bench": [
-      "scripts/bench_gemm_q8_0_q8_0.py"
-    ],
-    "parity": []
+    "unit": ["unittest/fusion/test_gemv_fused_quant_bias.py"],
+    "bench": ["unittest/test_provider_matrix.py"],
+    "parity": [
+      {
+        "kind": "numpy",
+        "command": "python unittest/test_provider_matrix.py --provider gemv_q8_0_q8_0",
+        "tolerance": "1e-4",
+        "notes": "Compare dequantized output against numpy fp32 matmul"
+      }
+    ]
   },
   "notes": "Generalized matrix-vector multiplication for Q8_0 weights with Q8_0 activation input. Q8_0 has looser alignment requirements (32) than Q4_K/Q5_0 (256)."
 }

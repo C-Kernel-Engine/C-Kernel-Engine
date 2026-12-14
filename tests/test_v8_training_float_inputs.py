@@ -179,7 +179,7 @@ class FloatInputContractTests(unittest.TestCase):
 
     def test_qwen35_actual_training_ir_declares_fresh_state(self):
         import build_ir_train_v8
-        import init_tiny_train_model_v8
+        from tests import init_tiny_train_model_v8
 
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

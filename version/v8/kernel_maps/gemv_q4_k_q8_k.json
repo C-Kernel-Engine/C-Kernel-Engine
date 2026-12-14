@@ -96,13 +96,16 @@
     ]
   },
   "tests": {
-    "unit": [
-      "unittest/test_q4k_q8k_llama_packed.cpp"
-    ],
-    "bench": [
-      "scripts/bench_gemv_q4_k_q8_k.py"
-    ],
-    "parity": []
+    "unit": ["unittest/test_q4k_q8k_llama_packed.cpp"],
+    "bench": ["unittest/test_provider_matrix.py"],
+    "parity": [
+      {
+        "kind": "numpy",
+        "command": "python unittest/test_provider_matrix.py --provider gemv_q4_k_q8_k",
+        "tolerance": "1e-3",
+        "notes": "Compare dequantized output against numpy fp32 matmul"
+      }
+    ]
   },
   "notes": "Generalized matrix-vector multiplication for Q4_K weights with Q8_K activation input. Used for decode path with K-type quantization."
 ,

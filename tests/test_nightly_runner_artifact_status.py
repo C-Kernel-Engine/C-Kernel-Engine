@@ -576,3 +576,19 @@ class NightlyArtifactStatusTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_capability_selection_fails_if_suites_pass_without_named_children(tmp_path):
+    runner = _load_runner()
+    path = tmp_path / "components.json"
+    def empty_success(suite, **kwargs):
+        return runner.TestResult(name=suite.name, category=suite.category,
+                                 status="pass", duration_sec=0.1)
+
+    with mock.patch.object(sys, "argv", ["nightly_runner.py", "--capability-components",
+                                         "--json", str(path)]), \
+            mock.patch.object(runner, "run_python_test", side_effect=empty_success):
+        assert runner.main() == 1
+    report = json.loads(path.read_text())
+    assert report["summary"]["passed"] == 12
+    assert report["capability_evidence"]["summary"]["passed"] == 0
