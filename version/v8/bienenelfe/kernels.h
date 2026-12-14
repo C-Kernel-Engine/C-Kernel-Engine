@@ -50,7 +50,7 @@ static int publish(Run *r, int id, size_t n) {
   return r->sink(r->layer, id, r->dw, n);
 }
 
-// Fixed output ownership. Decode alone permits SIMD partial sums in FP64.
+// Fixed output ownership. Accumulate the quantized dot product per scale block.
 static double decode_dot(Run *r, const Weight *w, int o, int n,
                          const double *x) {
   double s = 0;
@@ -59,32 +59,47 @@ static double decode_dot(Run *r, const Weight *w, int o, int n,
     const float *scale = w->scale + (o / BLOCK) * (n / BLOCK);
     for (int j = 0; j < n; j += BLOCK) {
       double part = 0;
-#pragma omp simd reduction(+ : part)
       for (int i = 0; i < BLOCK; ++i)
         part += r->lut[row[j + i]] * x[j + i];
       s += part * scale[j / BLOCK];
     }
   } else {
-#pragma omp simd reduction(+ : s)
     for (int i = 0; i < n; ++i)
       s += bf(w, (size_t)o * n + i) * x[i];
   }
   return s;
 }
 
-// Each invocation emits an additive contribution, including repeated experts.
-static int linear(Run *r, int id, int rows, int in, int out, const double *x,
-                  double *y, double *dx, const double *dy) {
-  const Weight *w = r->w + id;
+#ifdef CK_REPLAY_THREADPOOL
+#include "ck_threadpool.h"
+#endif
+typedef struct {
+  Run *r;
+  const Weight *w;
+  int rows, in, out;
+  const double *x, *dy;
+  double *y, *dx;
+} MatrixJob;
+
+// Own output rows for forward evaluation and input columns for reverse.
+// No two workers accumulate into the same activation or parameter.
+static void matrix_worker(int ith, int nth, void *opaque) {
+  MatrixJob *job = opaque;
+  Run *r = job->r;
+  const Weight *w = job->w;
+  int rows = job->rows, in = job->in, out = job->out;
+  const double *x = job->x, *dy = job->dy;
+  double *y = job->y, *dx = job->dx;
+  int size = dy ? in : out;
+  int first = (int)((int64_t)size * ith / nth),
+      last = (int)((int64_t)size * (ith + 1) / nth);
   if (r->keys) {
-#pragma omp parallel for if (in * out >= 160000)
-    for (int o = 0; o < out; ++o)
+    for (int o = first; o < last; ++o)
       y[o] = decode_dot(r, w, o, in, x);
-    return finite_rows(y, out);
+    return;
   }
   if (!dy) {
-#pragma omp parallel for if (in * out >= 1000000)
-    for (int o = 0; o < out; ++o) {
+    for (int o = first; o < last; ++o) {
       double sums[T] = {0};
       for (int i = 0; i < in; ++i) {
         double v = value(r, w, o, i, in);
@@ -94,12 +109,11 @@ static int linear(Run *r, int id, int rows, int in, int out, const double *x,
       for (int t = 0; t < rows; ++t)
         y[t * out + o] = sums[t];
     }
-    return finite_rows(y, rows * out);
+    return;
   }
-#pragma omp parallel for if (in * out >= 1000000)
-  for (int base = 0; base < in; base += 32) {
+  for (int base = first; base < last; base += 32) {
     for (int o = 0; o < out; ++o) {
-      for (int i = base; i < base + 32 && i < in; ++i) {
+      for (int i = base; i < base + 32 && i < last; ++i) {
         double v = value(r, w, o, i, in), g = 0;
         for (int t = 0; t < rows; ++t) {
           double d = dy[t * out + o];
@@ -110,6 +124,22 @@ static int linear(Run *r, int id, int rows, int in, int out, const double *x,
       }
     }
   }
+}
+
+// Each invocation emits an additive contribution, including repeated experts.
+static int linear(Run *r, int id, int rows, int in, int out, const double *x,
+                  double *y, double *dx, const double *dy) {
+  const Weight *w = r->w + id;
+
+  MatrixJob job = {r, w, rows, in, out, x, dy, y, dx};
+#ifdef CK_REPLAY_THREADPOOL
+  if (in * out >= 160000)
+    ck_threadpool_dispatch(ck_threadpool_global(), matrix_worker, &job);
+  else
+#endif
+    matrix_worker(0, 1, &job);
+  if (!dy)
+    return finite_rows(y, rows * out);
   return publish(r, id, (size_t)in * out);
 }
 
