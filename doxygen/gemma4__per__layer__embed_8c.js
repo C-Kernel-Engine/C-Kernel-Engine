@@ -18,6 +18,7 @@ var gemma4__per__layer__embed_8c =
     [ "ck_gemma4_prepare_q5_range", "gemma4__per__layer__embed_8c.html#ac7a692b609a8048ad70863e7aec40ac2", null ],
     [ "ck_gemma4_prepare_q6_range", "gemma4__per__layer__embed_8c.html#ad4e4f022e87753acbe97d57c4e24fbe7", null ],
     [ "ck_gemma4_prepare_q8_range", "gemma4__per__layer__embed_8c.html#a24f3486d9b94d24936ace7c78bc02a80", null ],
+    [ "ck_gemma4_projection_scales", "gemma4__per__layer__embed_8c.html#a2ccfd9ef2d621e944c206120692d8299", null ],
     [ "ck_gemma4_q5_k_value", "gemma4__per__layer__embed_8c.html#ae099e36bff3b434c5da1eb299ef80646", null ],
     [ "ck_gemma4_rmsnorm_tmp", "gemma4__per__layer__embed_8c.html#ae09646e3100c56024ea482a3125a6fc6", null ],
     [ "ck_gemma4_softcap_values", "gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860", null ],

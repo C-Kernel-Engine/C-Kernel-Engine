@@ -425,39 +425,39 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l00592">592</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  604</span>{</div>
-<div class="line"><span class="lineno">  605</span>    <span class="keywordflow">if</span> (!grad || !weight || !m || !v || numel == 0) {</div>
-<div class="line"><span class="lineno">  606</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  607</span>    }</div>
-<div class="line"><span class="lineno">  608</span> </div>
-<div class="line"><span class="lineno">  609</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno">  610</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
-<div class="line"><span class="lineno">  611</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
-<div class="line"><span class="lineno">  612</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, step);</div>
-<div class="line"><span class="lineno">  613</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  614</span>    }</div>
-<div class="line"><span class="lineno">  615</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
-<div class="line"><span class="lineno">  616</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
-<div class="line"><span class="lineno">  617</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, step);</div>
-<div class="line"><span class="lineno">  618</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  619</span>    }</div>
-<div class="line"><span class="lineno">  620</span> </div>
-<div class="line"><span class="lineno">  621</span>    ck_adamw_parallel_args_t args = {</div>
-<div class="line"><span class="lineno">  622</span>        .grad = grad,</div>
-<div class="line"><span class="lineno">  623</span>        .weight = weight,</div>
-<div class="line"><span class="lineno">  624</span>        .m = m,</div>
-<div class="line"><span class="lineno">  625</span>        .v = v,</div>
-<div class="line"><span class="lineno">  626</span>        .numel = numel,</div>
-<div class="line"><span class="lineno">  627</span>        .lr = lr,</div>
-<div class="line"><span class="lineno">  628</span>        .beta1 = beta1,</div>
-<div class="line"><span class="lineno">  629</span>        .beta2 = beta2,</div>
-<div class="line"><span class="lineno">  630</span>        .eps = eps,</div>
-<div class="line"><span class="lineno">  631</span>        .weight_decay = weight_decay,</div>
-<div class="line"><span class="lineno">  632</span>        .step = step,</div>
-<div class="line"><span class="lineno">  633</span>    };</div>
-<div class="line"><span class="lineno">  634</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#abde072e262515d74d1e14d7a4c2562c2">ck_adamw_parallel_work</a>, &amp;args);</div>
-<div class="line"><span class="lineno">  635</span>}</div>
+<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l00593">593</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  605</span>{</div>
+<div class="line"><span class="lineno">  606</span>    <span class="keywordflow">if</span> (!grad || !weight || !m || !v || numel == 0) {</div>
+<div class="line"><span class="lineno">  607</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  608</span>    }</div>
+<div class="line"><span class="lineno">  609</span> </div>
+<div class="line"><span class="lineno">  610</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno">  611</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
+<div class="line"><span class="lineno">  612</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
+<div class="line"><span class="lineno">  613</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, step);</div>
+<div class="line"><span class="lineno">  614</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  615</span>    }</div>
+<div class="line"><span class="lineno">  616</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
+<div class="line"><span class="lineno">  617</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
+<div class="line"><span class="lineno">  618</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, step);</div>
+<div class="line"><span class="lineno">  619</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  620</span>    }</div>
+<div class="line"><span class="lineno">  621</span> </div>
+<div class="line"><span class="lineno">  622</span>    ck_adamw_parallel_args_t args = {</div>
+<div class="line"><span class="lineno">  623</span>        .grad = grad,</div>
+<div class="line"><span class="lineno">  624</span>        .weight = weight,</div>
+<div class="line"><span class="lineno">  625</span>        .m = m,</div>
+<div class="line"><span class="lineno">  626</span>        .v = v,</div>
+<div class="line"><span class="lineno">  627</span>        .numel = numel,</div>
+<div class="line"><span class="lineno">  628</span>        .lr = lr,</div>
+<div class="line"><span class="lineno">  629</span>        .beta1 = beta1,</div>
+<div class="line"><span class="lineno">  630</span>        .beta2 = beta2,</div>
+<div class="line"><span class="lineno">  631</span>        .eps = eps,</div>
+<div class="line"><span class="lineno">  632</span>        .weight_decay = weight_decay,</div>
+<div class="line"><span class="lineno">  633</span>        .step = step,</div>
+<div class="line"><span class="lineno">  634</span>    };</div>
+<div class="line"><span class="lineno">  635</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#abde072e262515d74d1e14d7a4c2562c2">ck_adamw_parallel_work</a>, &amp;args);</div>
+<div class="line"><span class="lineno">  636</span>}</div>
 <div class="ttc" id="ack__threadpool_8h_html_a4554995880b7a47e275f9b10511b5e43"><div class="ttname"><a href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a></div><div class="ttdeci">void ck_threadpool_dispatch_n(ck_threadpool_t *pool, int active_threads, ck_work_fn_t fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00451">ck_threadpool.c:451</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_a4597badcb0a5a6c31549f2b6bc6a88a7"><div class="ttname"><a href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a></div><div class="ttdeci">ck_threadpool_t * ck_threadpool_global(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00743">ck_threadpool.c:743</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_aef9103ab0a271feb7fdc74c915a78d10"><div class="ttname"><a href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a></div><div class="ttdeci">int ck_threadpool_n_threads(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00637">ck_threadpool.c:637</a></div></div>
@@ -558,32 +558,32 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l00925">925</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  926</span>{</div>
-<div class="line"><span class="lineno">  927</span>    <span class="keywordflow">if</span> (!dst || !src || numel == 0) {</div>
-<div class="line"><span class="lineno">  928</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  929</span>    }</div>
-<div class="line"><span class="lineno">  930</span> </div>
-<div class="line"><span class="lineno">  931</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno">  932</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
-<div class="line"><span class="lineno">  933</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
-<div class="line"><span class="lineno">  934</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a>(dst, src, numel);</div>
-<div class="line"><span class="lineno">  935</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  936</span>    }</div>
-<div class="line"><span class="lineno">  937</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
-<div class="line"><span class="lineno">  938</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
-<div class="line"><span class="lineno">  939</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a>(dst, src, numel);</div>
-<div class="line"><span class="lineno">  940</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  941</span>    }</div>
-<div class="line"><span class="lineno">  942</span> </div>
-<div class="line"><span class="lineno">  943</span>    ck_accum_parallel_args_t args = {</div>
-<div class="line"><span class="lineno">  944</span>        .dst = dst,</div>
-<div class="line"><span class="lineno">  945</span>        .src = src,</div>
-<div class="line"><span class="lineno">  946</span>        .numel = numel,</div>
-<div class="line"><span class="lineno">  947</span>    };</div>
-<div class="line"><span class="lineno">  948</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#afe3fc98bce4b7a987ef5625790670202">ck_accum_parallel_work</a>, &amp;args);</div>
-<div class="line"><span class="lineno">  949</span>}</div>
-<div class="ttc" id="aoptimizer__kernels_8c_html_aee22d3d7aa1487e535d06671dd921d8d"><div class="ttname"><a href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a></div><div class="ttdeci">static void gradient_accumulate_f32_impl(float *dst, const float *src, size_t numel)</div><div class="ttdoc">Accumulate gradients: dst += src (fp32).</div><div class="ttdef"><b>Definition</b> <a href="optimizer__kernels_8c_source.html#l00878">optimizer_kernels.c:878</a></div></div>
+<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l00926">926</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  927</span>{</div>
+<div class="line"><span class="lineno">  928</span>    <span class="keywordflow">if</span> (!dst || !src || numel == 0) {</div>
+<div class="line"><span class="lineno">  929</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  930</span>    }</div>
+<div class="line"><span class="lineno">  931</span> </div>
+<div class="line"><span class="lineno">  932</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno">  933</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
+<div class="line"><span class="lineno">  934</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
+<div class="line"><span class="lineno">  935</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a>(dst, src, numel);</div>
+<div class="line"><span class="lineno">  936</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  937</span>    }</div>
+<div class="line"><span class="lineno">  938</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
+<div class="line"><span class="lineno">  939</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
+<div class="line"><span class="lineno">  940</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a>(dst, src, numel);</div>
+<div class="line"><span class="lineno">  941</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  942</span>    }</div>
+<div class="line"><span class="lineno">  943</span> </div>
+<div class="line"><span class="lineno">  944</span>    ck_accum_parallel_args_t args = {</div>
+<div class="line"><span class="lineno">  945</span>        .dst = dst,</div>
+<div class="line"><span class="lineno">  946</span>        .src = src,</div>
+<div class="line"><span class="lineno">  947</span>        .numel = numel,</div>
+<div class="line"><span class="lineno">  948</span>    };</div>
+<div class="line"><span class="lineno">  949</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#afe3fc98bce4b7a987ef5625790670202">ck_accum_parallel_work</a>, &amp;args);</div>
+<div class="line"><span class="lineno">  950</span>}</div>
+<div class="ttc" id="aoptimizer__kernels_8c_html_aee22d3d7aa1487e535d06671dd921d8d"><div class="ttname"><a href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a></div><div class="ttdeci">static void gradient_accumulate_f32_impl(float *dst, const float *src, size_t numel)</div><div class="ttdoc">Accumulate gradients: dst += src (fp32).</div><div class="ttdef"><b>Definition</b> <a href="optimizer__kernels_8c_source.html#l00879">optimizer_kernels.c:879</a></div></div>
 <div class="ttc" id="aoptimizer__kernels_8c_html_afe3fc98bce4b7a987ef5625790670202"><div class="ttname"><a href="optimizer__kernels_8c.html#afe3fc98bce4b7a987ef5625790670202">ck_accum_parallel_work</a></div><div class="ttdeci">static void ck_accum_parallel_work(int ith, int nth, void *argp)</div><div class="ttdef"><b>Definition</b> <a href="optimizer__kernels_8c_source.html#l00174">optimizer_kernels.c:174</a></div></div>
 </div><!-- fragment -->
 </div>
@@ -746,35 +746,35 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l01073">1073</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1074</span>{</div>
-<div class="line"><span class="lineno"> 1075</span>    <span class="keywordflow">if</span> (!grad || numel == 0) {</div>
-<div class="line"><span class="lineno"> 1076</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 1077</span>    }</div>
-<div class="line"><span class="lineno"> 1078</span> </div>
-<div class="line"><span class="lineno"> 1079</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
-<div class="line"><span class="lineno"> 1080</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
-<div class="line"><span class="lineno"> 1081</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
-<div class="line"><span class="lineno"> 1082</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(grad, numel, scale);</div>
-<div class="line"><span class="lineno"> 1083</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 1084</span>    }</div>
-<div class="line"><span class="lineno"> 1085</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
-<div class="line"><span class="lineno"> 1086</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
-<div class="line"><span class="lineno"> 1087</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(grad, numel, scale);</div>
-<div class="line"><span class="lineno"> 1088</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno"> 1089</span>    }</div>
-<div class="line"><span class="lineno"> 1090</span> </div>
-<div class="line"><span class="lineno"> 1091</span>    ck_scale_parallel_args_t args = {</div>
-<div class="line"><span class="lineno"> 1092</span>        .grad = grad,</div>
-<div class="line"><span class="lineno"> 1093</span>        .numel = numel,</div>
-<div class="line"><span class="lineno"> 1094</span>        .scale = scale,</div>
-<div class="line"><span class="lineno"> 1095</span>    };</div>
-<div class="line"><span class="lineno"> 1096</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#a47011358c2861776076ba39710b34455">ck_scale_parallel_work</a>, &amp;args);</div>
-<div class="line"><span class="lineno"> 1097</span>}</div>
+<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l01074">1074</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1075</span>{</div>
+<div class="line"><span class="lineno"> 1076</span>    <span class="keywordflow">if</span> (!grad || numel == 0) {</div>
+<div class="line"><span class="lineno"> 1077</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 1078</span>    }</div>
+<div class="line"><span class="lineno"> 1079</span> </div>
+<div class="line"><span class="lineno"> 1080</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
+<div class="line"><span class="lineno"> 1081</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
+<div class="line"><span class="lineno"> 1082</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
+<div class="line"><span class="lineno"> 1083</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(grad, numel, scale);</div>
+<div class="line"><span class="lineno"> 1084</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 1085</span>    }</div>
+<div class="line"><span class="lineno"> 1086</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
+<div class="line"><span class="lineno"> 1087</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
+<div class="line"><span class="lineno"> 1088</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(grad, numel, scale);</div>
+<div class="line"><span class="lineno"> 1089</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno"> 1090</span>    }</div>
+<div class="line"><span class="lineno"> 1091</span> </div>
+<div class="line"><span class="lineno"> 1092</span>    ck_scale_parallel_args_t args = {</div>
+<div class="line"><span class="lineno"> 1093</span>        .grad = grad,</div>
+<div class="line"><span class="lineno"> 1094</span>        .numel = numel,</div>
+<div class="line"><span class="lineno"> 1095</span>        .scale = scale,</div>
+<div class="line"><span class="lineno"> 1096</span>    };</div>
+<div class="line"><span class="lineno"> 1097</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#a47011358c2861776076ba39710b34455">ck_scale_parallel_work</a>, &amp;args);</div>
+<div class="line"><span class="lineno"> 1098</span>}</div>
 <div class="ttc" id="aoptimizer__kernels_8c_html_a47011358c2861776076ba39710b34455"><div class="ttname"><a href="optimizer__kernels_8c.html#a47011358c2861776076ba39710b34455">ck_scale_parallel_work</a></div><div class="ttdeci">static void ck_scale_parallel_work(int ith, int nth, void *argp)</div><div class="ttdef"><b>Definition</b> <a href="optimizer__kernels_8c_source.html#l00232">optimizer_kernels.c:232</a></div></div>
-<div class="ttc" id="aoptimizer__kernels_8c_html_ab32c3fa8d265f54261c4ce219313aa9a"><div class="ttname"><a href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a></div><div class="ttdeci">static void gradient_scale_f32_impl(float *grad, size_t numel, float scale)</div><div class="ttdoc">Scale gradients by a constant: grad *= scale (fp32).</div><div class="ttdef"><b>Definition</b> <a href="optimizer__kernels_8c_source.html#l01026">optimizer_kernels.c:1026</a></div></div>
+<div class="ttc" id="aoptimizer__kernels_8c_html_ab32c3fa8d265f54261c4ce219313aa9a"><div class="ttname"><a href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a></div><div class="ttdeci">static void gradient_scale_f32_impl(float *grad, size_t numel, float scale)</div><div class="ttdoc">Scale gradients by a constant: grad *= scale (fp32).</div><div class="ttdef"><b>Definition</b> <a href="optimizer__kernels_8c_source.html#l01027">optimizer_kernels.c:1027</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="optimizer__kernels_8c_source.html#l01169">gradient_clip_norm_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="optimizer__kernels_8c_source.html#l01170">gradient_clip_norm_f32()</a>.</p>
 
 </div>
 </div>
@@ -938,98 +938,98 @@ CK-ENGINE KERNEL RULES:</h1>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l00753">753</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  761</span>{</div>
-<div class="line"><span class="lineno">  762</span>    <span class="keywordflow">if</span> (!grad || !weight || !velocity || numel == 0) {</div>
-<div class="line"><span class="lineno">  763</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  764</span>    }</div>
-<div class="line"><span class="lineno">  765</span> </div>
-<div class="line"><span class="lineno">  766</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  767</span>    <span class="comment">// AVX-512 path: process 16 floats at a time</span></div>
-<div class="line"><span class="lineno">  768</span>    __m512 v_lr = _mm512_set1_ps(lr);</div>
-<div class="line"><span class="lineno">  769</span>    __m512 v_momentum = _mm512_set1_ps(momentum);</div>
-<div class="line"><span class="lineno">  770</span>    __m512 v_weight_decay = _mm512_set1_ps(weight_decay);</div>
-<div class="line"><span class="lineno">  771</span> </div>
-<div class="line"><span class="lineno">  772</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  773</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= numel; i += 16) {</div>
-<div class="line"><span class="lineno">  774</span>        __m512 g = _mm512_loadu_ps(&amp;grad[i]);</div>
-<div class="line"><span class="lineno">  775</span>        __m512 w = _mm512_loadu_ps(&amp;weight[i]);</div>
-<div class="line"><span class="lineno">  776</span>        __m512 vel = _mm512_loadu_ps(&amp;velocity[i]);</div>
-<div class="line"><span class="lineno">  777</span> </div>
-<div class="line"><span class="lineno">  778</span>        vel = _mm512_fmadd_ps(v_momentum, vel, g);</div>
-<div class="line"><span class="lineno">  779</span>        __m512 update = _mm512_fmadd_ps(v_weight_decay, w, vel);</div>
-<div class="line"><span class="lineno">  780</span>        w = _mm512_fnmadd_ps(v_lr, update, w);</div>
-<div class="line"><span class="lineno">  781</span> </div>
-<div class="line"><span class="lineno">  782</span>        _mm512_storeu_ps(&amp;weight[i], w);</div>
-<div class="line"><span class="lineno">  783</span>        _mm512_storeu_ps(&amp;velocity[i], vel);</div>
-<div class="line"><span class="lineno">  784</span>    }</div>
-<div class="line"><span class="lineno">  785</span> </div>
-<div class="line"><span class="lineno">  786</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
-<div class="line"><span class="lineno">  787</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
-<div class="line"><span class="lineno">  788</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
-<div class="line"><span class="lineno">  789</span>    }</div>
-<div class="line"><span class="lineno">  790</span> </div>
-<div class="line"><span class="lineno">  791</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
-<div class="line"><span class="lineno">  792</span>    <span class="comment">// AVX path: process 8 floats at a time</span></div>
-<div class="line"><span class="lineno">  793</span>    __m256 v_lr = _mm256_set1_ps(lr);</div>
-<div class="line"><span class="lineno">  794</span>    __m256 v_momentum = _mm256_set1_ps(momentum);</div>
-<div class="line"><span class="lineno">  795</span>    __m256 v_weight_decay = _mm256_set1_ps(weight_decay);</div>
-<div class="line"><span class="lineno">  796</span> </div>
-<div class="line"><span class="lineno">  797</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  798</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= numel; i += 8) {</div>
-<div class="line"><span class="lineno">  799</span>        __m256 g = _mm256_loadu_ps(&amp;grad[i]);</div>
-<div class="line"><span class="lineno">  800</span>        __m256 w = _mm256_loadu_ps(&amp;weight[i]);</div>
-<div class="line"><span class="lineno">  801</span>        __m256 vel = _mm256_loadu_ps(&amp;velocity[i]);</div>
-<div class="line"><span class="lineno">  802</span> </div>
-<div class="line"><span class="lineno">  803</span>        <span class="comment">// v = momentum * v + g</span></div>
-<div class="line"><span class="lineno">  804</span>        vel = _mm256_add_ps(_mm256_mul_ps(v_momentum, vel), g);</div>
-<div class="line"><span class="lineno">  805</span> </div>
-<div class="line"><span class="lineno">  806</span>        <span class="comment">// w = w - lr * (v + weight_decay * w)</span></div>
-<div class="line"><span class="lineno">  807</span>        __m256 update = _mm256_add_ps(vel, _mm256_mul_ps(v_weight_decay, w));</div>
-<div class="line"><span class="lineno">  808</span>        w = _mm256_sub_ps(w, _mm256_mul_ps(v_lr, update));</div>
-<div class="line"><span class="lineno">  809</span> </div>
-<div class="line"><span class="lineno">  810</span>        _mm256_storeu_ps(&amp;weight[i], w);</div>
-<div class="line"><span class="lineno">  811</span>        _mm256_storeu_ps(&amp;velocity[i], vel);</div>
-<div class="line"><span class="lineno">  812</span>    }</div>
-<div class="line"><span class="lineno">  813</span> </div>
-<div class="line"><span class="lineno">  814</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
-<div class="line"><span class="lineno">  815</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
-<div class="line"><span class="lineno">  816</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
-<div class="line"><span class="lineno">  817</span>    }</div>
-<div class="line"><span class="lineno">  818</span> </div>
-<div class="line"><span class="lineno">  819</span><span class="preprocessor">#elif defined(__SSE2__)</span></div>
-<div class="line"><span class="lineno">  820</span>    <span class="comment">// SSE2 path: process 4 floats at a time</span></div>
-<div class="line"><span class="lineno">  821</span>    __m128 v_lr = _mm_set1_ps(lr);</div>
-<div class="line"><span class="lineno">  822</span>    __m128 v_momentum = _mm_set1_ps(momentum);</div>
-<div class="line"><span class="lineno">  823</span>    __m128 v_weight_decay = _mm_set1_ps(weight_decay);</div>
-<div class="line"><span class="lineno">  824</span> </div>
-<div class="line"><span class="lineno">  825</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  826</span>    <span class="keywordflow">for</span> (; i + 4 &lt;= numel; i += 4) {</div>
-<div class="line"><span class="lineno">  827</span>        __m128 g = _mm_loadu_ps(&amp;grad[i]);</div>
-<div class="line"><span class="lineno">  828</span>        __m128 w = _mm_loadu_ps(&amp;weight[i]);</div>
-<div class="line"><span class="lineno">  829</span>        __m128 vel = _mm_loadu_ps(&amp;velocity[i]);</div>
-<div class="line"><span class="lineno">  830</span> </div>
-<div class="line"><span class="lineno">  831</span>        vel = _mm_add_ps(_mm_mul_ps(v_momentum, vel), g);</div>
-<div class="line"><span class="lineno">  832</span>        __m128 update = _mm_add_ps(vel, _mm_mul_ps(v_weight_decay, w));</div>
-<div class="line"><span class="lineno">  833</span>        w = _mm_sub_ps(w, _mm_mul_ps(v_lr, update));</div>
-<div class="line"><span class="lineno">  834</span> </div>
-<div class="line"><span class="lineno">  835</span>        _mm_storeu_ps(&amp;weight[i], w);</div>
-<div class="line"><span class="lineno">  836</span>        _mm_storeu_ps(&amp;velocity[i], vel);</div>
-<div class="line"><span class="lineno">  837</span>    }</div>
-<div class="line"><span class="lineno">  838</span> </div>
-<div class="line"><span class="lineno">  839</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
-<div class="line"><span class="lineno">  840</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
-<div class="line"><span class="lineno">  841</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
-<div class="line"><span class="lineno">  842</span>    }</div>
-<div class="line"><span class="lineno">  843</span> </div>
-<div class="line"><span class="lineno">  844</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  845</span>    <span class="comment">// Scalar path</span></div>
-<div class="line"><span class="lineno">  846</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; numel; ++i) {</div>
-<div class="line"><span class="lineno">  847</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
-<div class="line"><span class="lineno">  848</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
-<div class="line"><span class="lineno">  849</span>    }</div>
-<div class="line"><span class="lineno">  850</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  851</span>}</div>
+<p class="definition">Definition at line <a class="el" href="optimizer__kernels_8c_source.html#l00754">754</a> of file <a class="el" href="optimizer__kernels_8c_source.html">optimizer_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  762</span>{</div>
+<div class="line"><span class="lineno">  763</span>    <span class="keywordflow">if</span> (!grad || !weight || !velocity || numel == 0) {</div>
+<div class="line"><span class="lineno">  764</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  765</span>    }</div>
+<div class="line"><span class="lineno">  766</span> </div>
+<div class="line"><span class="lineno">  767</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno">  768</span>    <span class="comment">// AVX-512 path: process 16 floats at a time</span></div>
+<div class="line"><span class="lineno">  769</span>    __m512 v_lr = _mm512_set1_ps(lr);</div>
+<div class="line"><span class="lineno">  770</span>    __m512 v_momentum = _mm512_set1_ps(momentum);</div>
+<div class="line"><span class="lineno">  771</span>    __m512 v_weight_decay = _mm512_set1_ps(weight_decay);</div>
+<div class="line"><span class="lineno">  772</span> </div>
+<div class="line"><span class="lineno">  773</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  774</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= numel; i += 16) {</div>
+<div class="line"><span class="lineno">  775</span>        __m512 g = _mm512_loadu_ps(&amp;grad[i]);</div>
+<div class="line"><span class="lineno">  776</span>        __m512 w = _mm512_loadu_ps(&amp;weight[i]);</div>
+<div class="line"><span class="lineno">  777</span>        __m512 vel = _mm512_loadu_ps(&amp;velocity[i]);</div>
+<div class="line"><span class="lineno">  778</span> </div>
+<div class="line"><span class="lineno">  779</span>        vel = _mm512_fmadd_ps(v_momentum, vel, g);</div>
+<div class="line"><span class="lineno">  780</span>        __m512 update = _mm512_fmadd_ps(v_weight_decay, w, vel);</div>
+<div class="line"><span class="lineno">  781</span>        w = _mm512_fnmadd_ps(v_lr, update, w);</div>
+<div class="line"><span class="lineno">  782</span> </div>
+<div class="line"><span class="lineno">  783</span>        _mm512_storeu_ps(&amp;weight[i], w);</div>
+<div class="line"><span class="lineno">  784</span>        _mm512_storeu_ps(&amp;velocity[i], vel);</div>
+<div class="line"><span class="lineno">  785</span>    }</div>
+<div class="line"><span class="lineno">  786</span> </div>
+<div class="line"><span class="lineno">  787</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
+<div class="line"><span class="lineno">  788</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
+<div class="line"><span class="lineno">  789</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
+<div class="line"><span class="lineno">  790</span>    }</div>
+<div class="line"><span class="lineno">  791</span> </div>
+<div class="line"><span class="lineno">  792</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
+<div class="line"><span class="lineno">  793</span>    <span class="comment">// AVX path: process 8 floats at a time</span></div>
+<div class="line"><span class="lineno">  794</span>    __m256 v_lr = _mm256_set1_ps(lr);</div>
+<div class="line"><span class="lineno">  795</span>    __m256 v_momentum = _mm256_set1_ps(momentum);</div>
+<div class="line"><span class="lineno">  796</span>    __m256 v_weight_decay = _mm256_set1_ps(weight_decay);</div>
+<div class="line"><span class="lineno">  797</span> </div>
+<div class="line"><span class="lineno">  798</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  799</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= numel; i += 8) {</div>
+<div class="line"><span class="lineno">  800</span>        __m256 g = _mm256_loadu_ps(&amp;grad[i]);</div>
+<div class="line"><span class="lineno">  801</span>        __m256 w = _mm256_loadu_ps(&amp;weight[i]);</div>
+<div class="line"><span class="lineno">  802</span>        __m256 vel = _mm256_loadu_ps(&amp;velocity[i]);</div>
+<div class="line"><span class="lineno">  803</span> </div>
+<div class="line"><span class="lineno">  804</span>        <span class="comment">// v = momentum * v + g</span></div>
+<div class="line"><span class="lineno">  805</span>        vel = _mm256_add_ps(_mm256_mul_ps(v_momentum, vel), g);</div>
+<div class="line"><span class="lineno">  806</span> </div>
+<div class="line"><span class="lineno">  807</span>        <span class="comment">// w = w - lr * (v + weight_decay * w)</span></div>
+<div class="line"><span class="lineno">  808</span>        __m256 update = _mm256_add_ps(vel, _mm256_mul_ps(v_weight_decay, w));</div>
+<div class="line"><span class="lineno">  809</span>        w = _mm256_sub_ps(w, _mm256_mul_ps(v_lr, update));</div>
+<div class="line"><span class="lineno">  810</span> </div>
+<div class="line"><span class="lineno">  811</span>        _mm256_storeu_ps(&amp;weight[i], w);</div>
+<div class="line"><span class="lineno">  812</span>        _mm256_storeu_ps(&amp;velocity[i], vel);</div>
+<div class="line"><span class="lineno">  813</span>    }</div>
+<div class="line"><span class="lineno">  814</span> </div>
+<div class="line"><span class="lineno">  815</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
+<div class="line"><span class="lineno">  816</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
+<div class="line"><span class="lineno">  817</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
+<div class="line"><span class="lineno">  818</span>    }</div>
+<div class="line"><span class="lineno">  819</span> </div>
+<div class="line"><span class="lineno">  820</span><span class="preprocessor">#elif defined(__SSE2__)</span></div>
+<div class="line"><span class="lineno">  821</span>    <span class="comment">// SSE2 path: process 4 floats at a time</span></div>
+<div class="line"><span class="lineno">  822</span>    __m128 v_lr = _mm_set1_ps(lr);</div>
+<div class="line"><span class="lineno">  823</span>    __m128 v_momentum = _mm_set1_ps(momentum);</div>
+<div class="line"><span class="lineno">  824</span>    __m128 v_weight_decay = _mm_set1_ps(weight_decay);</div>
+<div class="line"><span class="lineno">  825</span> </div>
+<div class="line"><span class="lineno">  826</span>    <span class="keywordtype">size_t</span> i = 0;</div>
+<div class="line"><span class="lineno">  827</span>    <span class="keywordflow">for</span> (; i + 4 &lt;= numel; i += 4) {</div>
+<div class="line"><span class="lineno">  828</span>        __m128 g = _mm_loadu_ps(&amp;grad[i]);</div>
+<div class="line"><span class="lineno">  829</span>        __m128 w = _mm_loadu_ps(&amp;weight[i]);</div>
+<div class="line"><span class="lineno">  830</span>        __m128 vel = _mm_loadu_ps(&amp;velocity[i]);</div>
+<div class="line"><span class="lineno">  831</span> </div>
+<div class="line"><span class="lineno">  832</span>        vel = _mm_add_ps(_mm_mul_ps(v_momentum, vel), g);</div>
+<div class="line"><span class="lineno">  833</span>        __m128 update = _mm_add_ps(vel, _mm_mul_ps(v_weight_decay, w));</div>
+<div class="line"><span class="lineno">  834</span>        w = _mm_sub_ps(w, _mm_mul_ps(v_lr, update));</div>
+<div class="line"><span class="lineno">  835</span> </div>
+<div class="line"><span class="lineno">  836</span>        _mm_storeu_ps(&amp;weight[i], w);</div>
+<div class="line"><span class="lineno">  837</span>        _mm_storeu_ps(&amp;velocity[i], vel);</div>
+<div class="line"><span class="lineno">  838</span>    }</div>
+<div class="line"><span class="lineno">  839</span> </div>
+<div class="line"><span class="lineno">  840</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
+<div class="line"><span class="lineno">  841</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
+<div class="line"><span class="lineno">  842</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
+<div class="line"><span class="lineno">  843</span>    }</div>
+<div class="line"><span class="lineno">  844</span> </div>
+<div class="line"><span class="lineno">  845</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">  846</span>    <span class="comment">// Scalar path</span></div>
+<div class="line"><span class="lineno">  847</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; numel; ++i) {</div>
+<div class="line"><span class="lineno">  848</span>        velocity[i] = momentum * velocity[i] + grad[i];</div>
+<div class="line"><span class="lineno">  849</span>        weight[i] = weight[i] - lr * (velocity[i] + weight_decay * weight[i]);</div>
+<div class="line"><span class="lineno">  850</span>    }</div>
+<div class="line"><span class="lineno">  851</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  852</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>

@@ -275,12 +275,12 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="qk__norm__kernels_8c_source.html#l00434">434</a> of file <a class="el" href="qk__norm__kernels_8c_source.html">qk_norm_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  440</span>{</div>
-<div class="line"><span class="lineno">  441</span>    <a class="code hl_function" href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a>(q, q_gamma, q, NULL,</div>
+<div class="line"><span class="lineno">  441</span>    <a class="code hl_function" href="#a21313e5d9f149097d8059085232aabe9">rmsnorm_forward_llama_production</a>(q, q_gamma, q, NULL,</div>
 <div class="line"><span class="lineno">  442</span>                    num_heads * num_tokens, head_dim, head_dim, eps);</div>
 <div class="line"><span class="lineno">  443</span>}</div>
-<div class="ttc" id="aqk__norm__kernels_8c_html_a9a068ed02d809a81a23f09e61b820baf"><div class="ttname"><a href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a></div><div class="ttdeci">void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_kernels.c:783</a></div></div>
+<div class="ttc" id="aqk__norm__kernels_8c_html_a21313e5d9f149097d8059085232aabe9"><div class="ttname"><a href="#a21313e5d9f149097d8059085232aabe9">rmsnorm_forward_llama_production</a></div><div class="ttdeci">void rmsnorm_forward_llama_production(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00267">rmsnorm_kernels.c:267</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_forward()</a>.</p>
+<p class="reference">References <a class="el" href="rmsnorm__kernels_8c_source.html#l00267">rmsnorm_forward_llama_production()</a>.</p>
 
 </div>
 </div>
@@ -645,6 +645,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  347</span>    <a class="code hl_function" href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a>(k, k_gamma, k, NULL,</div>
 <div class="line"><span class="lineno">  348</span>                    num_kv_heads * num_tokens, head_dim, head_dim, eps);</div>
 <div class="line"><span class="lineno">  349</span>}</div>
+<div class="ttc" id="aqk__norm__kernels_8c_html_a9a068ed02d809a81a23f09e61b820baf"><div class="ttname"><a href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a></div><div class="ttdeci">void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_kernels.c:783</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_forward()</a>.</p>
 
@@ -780,7 +781,6 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  371</span>        k, k_gamma, k, NULL,</div>
 <div class="line"><span class="lineno">  372</span>        num_kv_heads * num_tokens, head_dim, head_dim, eps);</div>
 <div class="line"><span class="lineno">  373</span>}</div>
-<div class="ttc" id="aqk__norm__kernels_8c_html_a21313e5d9f149097d8059085232aabe9"><div class="ttname"><a href="#a21313e5d9f149097d8059085232aabe9">rmsnorm_forward_llama_production</a></div><div class="ttdeci">void rmsnorm_forward_llama_production(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00267">rmsnorm_kernels.c:267</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rmsnorm__kernels_8c_source.html#l00267">rmsnorm_forward_llama_production()</a>.</p>
 
@@ -1457,7 +1457,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  803</span>}</div>
 <div class="ttc" id="armsnorm__kernels_8c_html_aae8ede0a82b914bbd6191d39c29b4e76"><div class="ttname"><a href="rmsnorm__kernels_8c.html#aae8ede0a82b914bbd6191d39c29b4e76">rmsnorm_forward_strided_f32</a></div><div class="ttdeci">void rmsnorm_forward_strided_f32(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int input_stride, int output_stride, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00615">rmsnorm_kernels.c:615</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="qk__norm__kernels_8c_source.html#l00434">q_norm_forward()</a>, <a class="el" href="qk__norm__kernels_8c_source.html#l00335">qk_norm_forward()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00805">rmsnorm_forward_kv_lora()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="qk__norm__kernels_8c_source.html#l00335">qk_norm_forward()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00805">rmsnorm_forward_kv_lora()</a>.</p>
 
 </div>
 </div>
@@ -1624,7 +1624,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  304</span>}</div>
 <div class="ttc" id="armsnorm__kernels_8c_html_adc6b003cb5d9f1c2977a6b9b209b84b7"><div class="ttname"><a href="rmsnorm__kernels_8c.html#adc6b003cb5d9f1c2977a6b9b209b84b7">rmsnorm_llama_production_rstd</a></div><div class="ttdeci">static float rmsnorm_llama_production_rstd(float mean_eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00243">rmsnorm_kernels.c:243</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="qk__norm__kernels_8c_source.html#l00362">qk_norm_forward_llama_production()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="qk__norm__kernels_8c_source.html#l00434">q_norm_forward()</a>, and <a class="el" href="qk__norm__kernels_8c_source.html#l00362">qk_norm_forward_llama_production()</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,10 @@
 var NAVTREEINDEX25 =
 {
+"structCKLayerForwardParamsQ4K.html#a755532817e588edf60f4f9cf86f52f07":[1,0,63,24],
+"structCKLayerForwardParamsQ4K.html#a7871fd5d96ccc288a12c6e08415c82dc":[1,0,63,13],
+"structCKLayerForwardParamsQ4K.html#a7ae4c7affb31c2e7a6ad09688e56ba42":[1,0,63,31],
+"structCKLayerForwardParamsQ4K.html#a7b17e1545dee689697df5da4751de3ea":[1,0,63,38],
+"structCKLayerForwardParamsQ4K.html#a7ea6e14a98a47d72837f92f2a5601566":[1,0,63,19],
 "structCKLayerForwardParamsQ4K.html#a882236cfb15923ee4962013a53f893a0":[1,0,63,7],
 "structCKLayerForwardParamsQ4K.html#a8f8ca9f6b17918a424041cc9003229e9":[1,0,63,14],
 "structCKLayerForwardParamsQ4K.html#a976fb97749625cdc0f8e16e690c5e5a0":[1,0,63,36],
@@ -244,10 +249,5 @@ var NAVTREEINDEX25 =
 "structCKModelBatchDecodeRowV8.html#ac7300e4f968b26b20eca6fea82159036":[1,0,76,3],
 "structCKModelBatchDecodeRowV8.html#ad48fa1dfe1eb267ddbdc26d3d6311c92":[1,0,76,5],
 "structCKModelBatchDecodeRowV8.html#ae565d58e033c507390c7b4df35cc5707":[1,0,76,1],
-"structCKModelConfig.html":[1,0,77],
-"structCKModelConfig.html#a01453afe2f69986d9ca04a10f7b9d0a4":[1,0,77,11],
-"structCKModelConfig.html#a18a327829d25405e92ba46a79009b89f":[1,0,77,1],
-"structCKModelConfig.html#a29e2840f627ec455aca6820f5f671999":[1,0,77,7],
-"structCKModelConfig.html#a2da9b0b988ccf3b7117a611da5984d34":[1,0,77,5],
-"structCKModelConfig.html#a3be18cb0e7b29fa1449ac753beeca7db":[1,0,77,0]
+"structCKModelConfig.html":[1,0,77]
 };
