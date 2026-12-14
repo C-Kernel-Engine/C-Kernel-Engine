@@ -447,6 +447,15 @@ class CohereSession:
             raise ValueError(f"tokenizer lacks required prompt token: {dict(zip(names, ids))}")
         return ids
 
+    def transcribe(self, wav_path: Path, language: str, max_new_tokens: int) -> str:
+        """Decode a single recording with a resident session, requiring EOS."""
+        features = self.frontend(wav_path)
+        encoded = self.encode(features)
+        if not np.isfinite(features).all() or not np.isfinite(encoded).all():
+            raise RuntimeError("nonfinite transcription activation")
+        _, text = self.decode(encoded, language, max_new_tokens)
+        return text.strip()
+
     def decode(self, encoder: np.ndarray, language: str, max_new_tokens: int) -> tuple[list[int], str]:
         cross: list[tuple[np.ndarray, np.ndarray]] = []
         for layer in range(self.decoder_layers):
