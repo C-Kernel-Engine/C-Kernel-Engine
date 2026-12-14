@@ -340,6 +340,13 @@
     "make": "test-provider-matrix",
     "oracle": "numpy"
   },
+  "linear_rows_dynamic_bias_bf16_checked": {
+    "cases": [
+      "tests/test_v8_zaya_single_forward.py::test_generated_single_forward"
+    ],
+    "oracle": "pytorch",
+    "python": "zaya_single_forward"
+  },
   "mega_fused_attention_decode": {
     "cases": [
       "mega_fused_attention_decode"
@@ -539,6 +546,13 @@
     ],
     "oracle": "pytorch",
     "python": "cross_entropy"
+  },
+  "speculative_prefix_bf16_checked": {
+    "cases": [
+      "tests/test_v8_zaya_single_forward.py::test_generated_single_forward"
+    ],
+    "oracle": "pytorch",
+    "python": "zaya_single_forward"
   },
   "split_q_gate_backward_f32": {
     "cases": [

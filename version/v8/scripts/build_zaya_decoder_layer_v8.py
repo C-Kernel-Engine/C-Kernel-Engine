@@ -2,24 +2,19 @@
 
 from version.v8.scripts.build_zaya_cca_ingress_v8 import build_attention
 from version.v8.scripts.build_zaya_router_v8 import build_router
+from version.v8.scripts.checked_circuit_authoring_v8 import concat_bf16, slice_bf16
 from version.v8.scripts.checked_bf16_qkv_authoring_v8 import bf16_row_norm
 
 
 def build_layer(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_dim=128, rotary_dim=64,
-                router_width=256, experts=16, expert_inner=2048, use_prior_state=False, epsilon=1e-5, packed=False, reference_arithmetic=False):
+                router_width=256, experts=16, expert_inner=2048, use_prior_state=False, canvas=0, epsilon=1e-5, packed=False, reference_arithmetic=False):
     if reference_arithmetic and not packed:
         raise ValueError("reference arithmetic requires checked packed projections")
     graph, config, weights = build_attention(
         rows, prefix_rows=prefix_rows, width=width, heads=heads, kv_heads=kv_heads,
         head_dim=head_dim, rotary_dim=rotary_dim, epsilon=epsilon, packed=packed,
-        reference_arithmetic=reference_arithmetic,
+        reference_arithmetic=reference_arithmetic, canvas=canvas,
     )
-    router, router_config, router_weights = build_router(
-        rows, width=width, router_width=router_width, experts=experts, expert_inner=expert_inner,
-        use_prior_state=use_prior_state, epsilon=epsilon, packed=packed,
-        reference_arithmetic=reference_arithmetic,
-    )
-    weights.update(router_weights)
     graph["name"] = "zaya_decoder_layer"
     graph["native_entry"]["function"] = "ck_zaya_decoder_layer"
     ops = graph["block_types"]["block"]["body"]["ops"]
@@ -65,28 +60,55 @@ def build_layer(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_di
     weights[norm] = ([width], "BF16")
     ops.append(bf16_row_norm("router_input", "post_attention_bf16", register("router_input"),
                              rows, width, epsilon, "rmsnorm_rows_bf16_checked", norm))
-    def router_buffer(name):
-        outputs = {"prior_state", "router_state", "expert", "expert_output"}
-        return name if name in outputs else "moe_" + name
 
-    names = {key: router_buffer(key) for key in router["activation_buffers"] if key != "input"}
-    for name, target in names.items():
-        register(target, router_config["activation_buffer_dtypes"][name],
-                 router["activation_buffers"][name]["shape"])
+    def route(scope, start, count):
+        router, router_config, router_weights = build_router(
+            count, width=width, router_width=router_width, experts=experts, expert_inner=expert_inner,
+            use_prior_state=use_prior_state, epsilon=epsilon, packed=packed,
+            reference_arithmetic=reference_arithmetic,
+        )
+        weights.update(router_weights)
+        names = {"external:input": "router_input", "external:prior_state": "external:prior_state"}
+        if scope:
+            for key, size in (("input", width), ("prior_state", router_width)):
+                if key == "prior_state" and not use_prior_state:
+                    continue
+                name = register(scope + key, "bf16", [count, size])
+                ops.append(slice_bf16(name, names["external:" + key], rows * size, start * size, count * size))
+                names["external:" + key] = name
+        for key, spec in router["activation_buffers"].items():
+            if key == "input" or (scope and key == "prior_state"):
+                continue
+            target = key if key in ("prior_state", "router_state", "expert", "expert_output") else "moe_" + key
+            names[key] = register(scope + target, router_config["activation_buffer_dtypes"][key], spec["shape"])
+        for node in router["block_types"]["block"]["body"]["ops"]:
+            node["id"] = scope + "moe_" + node["id"]
+            slots = node["graph_slots"]
+            for side in ("inputs", "outputs"):
+                slots[side] = {port: names[tensor] for port, tensor in slots[side].items()}
+            if scope == "candidate_" and node["kernel"] == "routed_swiglu_packed_bf16_checked":
+                # A later proposal choosing the same expert must never change
+                # an earlier token's choice of BF16 reduction partition.
+                constants = node["params"]["call_constants"]
+                constants["multi_row_pairs"] = constants["single_row_pairs"]
+            ops.append(node)
 
-    def router_source(tensor):
-        if tensor == "external:input":
-            return "router_input"
-        if tensor.startswith("external:"):
-            return "external:" + names[tensor.removeprefix("external:")]
-        return names[tensor]
-
-    for node in router["block_types"]["block"]["body"]["ops"]:
-        node["id"] = "moe_" + node["id"]
-        slots = node["graph_slots"]
-        slots["inputs"] = {port: router_source(tensor) for port, tensor in slots["inputs"].items()}
-        slots["outputs"] = {port: names[tensor] for port, tensor in slots["outputs"].items()}
-        ops.append(node)
-    ops.append(residual("output", names["expert_output"], "post_attention", "mlp"))
+    if canvas and packed:
+        # Packed expert arithmetic depends on the number of rows routed to
+        # each expert. Keep the prefix, candidates and canvas independent.
+        prompt = rows - canvas - 7
+        if use_prior_state:
+            register("prior_state", "bf16", [rows, router_width])
+        route("prefix_", 0, prompt)
+        route("candidate_", prompt, 7)
+        route("canvas_", prompt + 7, canvas)
+        for key, size in (("router_state", router_width), ("expert_output", width)):
+            joined = register("verify_" + key, "bf16", [prompt + 7, size])
+            ops.append(concat_bf16(joined, "prefix_" + key, "candidate_" + key, prompt * size, 7 * size))
+            register(key, "bf16", [rows, size])
+            ops.append(concat_bf16(key, joined, "canvas_" + key, (prompt + 7) * size, canvas * size))
+    else:
+        route("", 0, rows)
+    ops.append(residual("output", "expert_output", "post_attention", "mlp"))
     graph["activation_bindings"] = {name: name for name in buffers}
     return graph, config, weights

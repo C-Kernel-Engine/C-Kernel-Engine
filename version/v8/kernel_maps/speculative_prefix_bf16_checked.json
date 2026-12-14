@@ -1,0 +1,225 @@
+{
+  "id": "speculative_prefix_bf16_checked",
+  "op": "speculative_prefix_bf16_checked",
+  "operation_interface": "speculative.greedy.prefix.bf16.checked.v1",
+  "variant": "first_mismatch_bonus",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "i32"
+  },
+  "inputs": [
+    {
+      "name": "logits",
+      "dtype": "bf16",
+      "shape": [
+        "R",
+        "V"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "packet",
+      "dtype": "i32",
+      "shape": [
+        "R"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "accepted",
+      "dtype": "i32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bonus",
+      "dtype": "i32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "V",
+    "K"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "R=K+1. Packet stores count and K candidate slots. Return accepted length, bonus and K successive indices after bonus."
+  },
+  "impl": {
+    "function": "ck_speculative_prefix_bf16_checked",
+    "c_declaration": "int ck_speculative_prefix_bf16_checked(const uint16_t* logits, const int32_t* packet, int32_t* accepted, int32_t* bonus, int32_t* indices, size_t rows, size_t vocab, size_t logit_elements, size_t packet_elements, size_t index_elements, size_t scalar_elements);",
+    "sources": [
+      "src/kernels/bf16_checked_tensor_ops.c",
+      "src/kernels/gelu_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "source": "activation:logits",
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:logits"
+        ]
+      },
+      {
+        "name": "packet",
+        "source": "activation:packet",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:packet"
+        ]
+      },
+      {
+        "name": "accepted",
+        "source": "output:accepted",
+        "cast": "int32_t*",
+        "ports": [
+          "output:accepted"
+        ]
+      },
+      {
+        "name": "bonus",
+        "source": "output:bonus",
+        "cast": "int32_t*",
+        "ports": [
+          "output:bonus"
+        ]
+      },
+      {
+        "name": "indices",
+        "source": "output:indices",
+        "cast": "int32_t*",
+        "ports": [
+          "output:indices"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "vocab",
+        "source": "runtime:vocab",
+        "value_type": "size_t"
+      },
+      {
+        "name": "logit_elements",
+        "source": "runtime:logit_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "packet_elements",
+        "source": "runtime:packet_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "index_elements",
+        "source": "runtime:index_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scalar_elements",
+        "source": "runtime:scalar_elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_zaya_single_forward.py"
+    ],
+    "oracle": "PyTorch greedy prefix including first mismatch or bonus."
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows",
+      "V": "vocab",
+      "K": "index_elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "logits",
+        "elements": "logit_elements",
+        "rows": "rows",
+        "width": "vocab",
+        "element_bytes": 2,
+        "storage_dtype": "bf16"
+      },
+      {
+        "pointer": "packet",
+        "elements": "packet_elements",
+        "rows": 1,
+        "width": "packet_elements",
+        "element_bytes": 4,
+        "storage_dtype": "i32"
+      },
+      {
+        "pointer": "indices",
+        "elements": "index_elements",
+        "rows": 1,
+        "width": "index_elements",
+        "element_bytes": 4,
+        "storage_dtype": "i32"
+      },
+      {
+        "pointer": "accepted",
+        "elements": "scalar_elements",
+        "rows": 1,
+        "width": 1,
+        "element_bytes": 4,
+        "storage_dtype": "i32"
+      },
+      {
+        "pointer": "bonus",
+        "elements": "scalar_elements",
+        "rows": 1,
+        "width": 1,
+        "element_bytes": 4,
+        "storage_dtype": "i32"
+      }
+    ]
+  }
+}

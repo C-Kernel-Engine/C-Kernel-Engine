@@ -562,3 +562,50 @@ int ck_silu_bf16_checked(const uint16_t *input, uint16_t *out,
     memcpy(out, stage, bytes);
     return 0;
 }
+
+/* Greedy block verification. packet[0] counts the valid candidate IDs that
+ * follow. A zero count bootstraps a sequence from the first target row.
+ * Window indices start after the accepted candidates and target bonus. */
+int ck_speculative_prefix_bf16_checked(
+    const uint16_t *logits, const int32_t *packet, int32_t *accepted,
+    int32_t *bonus, int32_t *indices, size_t rows, size_t vocab,
+    size_t logit_elements, size_t packet_elements, size_t index_elements, size_t scalar_elements)
+{
+    if (scalar_elements != 1 || rows < 2 || rows > INT32_MAX / 2 || !vocab || vocab > INT32_MAX ||
+        rows > SIZE_MAX / vocab || logit_elements != rows * vocab ||
+        packet_elements != rows || index_elements != rows - 1 ||
+        !valid_span(logits, logit_elements, 2) || !valid_span(packet, rows, 4) ||
+        !valid_span(accepted, 1, 4) || !valid_span(bonus, 1, 4) ||
+        !valid_span(indices, index_elements, 4))
+        return -2;
+    const void *outputs[] = {accepted, bonus, indices};
+    const size_t sizes[] = {4, 4, index_elements * 4};
+    for (size_t i = 0; i < 3; ++i) {
+        if (overlaps(outputs[i], sizes[i], logits, logit_elements * 2) ||
+            overlaps(outputs[i], sizes[i], packet, rows * 4))
+            return -2;
+        for (size_t j = 0; j < i; ++j)
+            if (overlaps(outputs[i], sizes[i], outputs[j], sizes[j]))
+                return -2;
+    }
+    if (packet[0] < 0 || (size_t)packet[0] >= rows)
+        return -2;
+    int32_t matched = 0, token = -1;
+    for (int32_t i = 0; i <= packet[0]; ++i) {
+        if (i && (packet[i] < 0 || (size_t)packet[i] >= vocab))
+            return -2;
+        int32_t best;
+        int status = ck_argmax_values_bf16_checked(logits + (size_t)i * vocab, &best, vocab, 1);
+        if (status) return status;
+        if (i == matched) {
+            token = best;
+            if (i < packet[0] && best == packet[i + 1])
+                ++matched;
+        }
+    }
+    *accepted = matched;
+    *bonus = token;
+    for (size_t i = 0; i < index_elements; ++i)
+        indices[i] = matched + 1 + (int32_t)i;
+    return 0;
+}

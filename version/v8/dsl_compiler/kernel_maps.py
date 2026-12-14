@@ -140,6 +140,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "spatial_window_layout_bf16_checked": "spatial_window_layout_bf16_checked",
     "spatial_window_layout_f32_checked": "spatial_window_layout_f32_checked",
     "linear_rows_bias_bf16_checked": "linear_rows_bias_bf16_checked",
+    "linear_rows_dynamic_bias_bf16_checked": "linear_rows_dynamic_bias_bf16_checked",
+    "speculative_prefix_bf16_checked": "speculative_prefix_bf16_checked",
     "window_qkv_split_bf16_checked": "window_qkv_split_bf16_checked",
     "image_patchify_rgb8_bf16_checked": "image_patchify_rgb8_bf16_checked",
     "frame_token_grid_bf16_checked": "frame_token_grid_bf16_checked",
