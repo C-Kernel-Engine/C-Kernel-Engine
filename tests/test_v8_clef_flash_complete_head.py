@@ -159,22 +159,28 @@ class CompleteHeadTest(unittest.TestCase):
                 np.testing.assert_array_equal(view('option_logits'),baseline)
 
     def test_direct_pinned_complete_head(self):
-        source=os.environ.get('CKE_CLEF_FLASH_REFERENCE_SOURCE');asset=os.environ.get('CKE_CLEF_FLASH_HEAD_PATH')
+        self.check_released_head('CKE_CLEF_FLASH','clef_flash',4096)
+
+    def test_direct_pinned_clef2_head(self):
+        self.check_released_head('CKE_CLEF2','clef2',2048)
+
+    def check_released_head(self,prefix,fixture,channels):
+        source=os.environ.get(prefix+'_REFERENCE_SOURCE');asset=os.environ.get(prefix+'_HEAD_PATH')
         if not source or not asset:self.skipTest('pinned head/reference assets unavailable')
         try:
             import torch
             from safetensors.torch import load_file
         except ImportError:self.skipTest('PyTorch/safetensors unavailable')
-        identity=json.loads((ROOT/'tests/fixtures/decision/clef_flash/identity.json').read_text())
+        identity=json.loads((ROOT/'tests/fixtures/decision'/fixture/'identity.json').read_text())
         for file,key in ((source,'joint_schema_model_sha256'),(asset,'joint_head_weights_sha256')):
             self.assertEqual(hashlib.sha256(Path(file).read_bytes()).hexdigest(),identity[key])
         spec=importlib.util.spec_from_file_location('clef_complete_reference',source)
         module=importlib.util.module_from_spec(spec);sys.modules[spec.name]=module;spec.loader.exec_module(module)
         state=load_file(asset)
-        head=module.JointSchemaHead(hidden_size=4096,width=1024,routing_layers=2,layers=4,heads=16,feedforward=4096,dropout=0)
+        head=module.JointSchemaHead(hidden_size=channels,width=1024,routing_layers=2,layers=4,heads=16,feedforward=4096,dropout=0)
         head.load_state_dict(state,strict=True);head.eval()
         raw={k:v.float().numpy() for k,v in state.items()}
-        raw['output_embedding.weight']=np.random.default_rng(113).normal(0,.02,(16,4096)).astype('f4')
+        raw['output_embedding.weight']=np.random.default_rng(113).normal(0,.02,(16,channels)).astype('f4')
         captures={};handles=[]
         def hook(name):
             def f(_module,_args,output):captures[name]=output.detach().numpy().squeeze(0) if name.startswith('fields') else output.detach().numpy()
@@ -184,9 +190,9 @@ class CompleteHeadTest(unittest.TestCase):
         try:
             for tokens,counts in ((6,[2,1]),(8,[1,2])):
                 with self.subTest(tokens=tokens),tempfile.TemporaryDirectory() as temp:
-                    graph=build_circuit(tokens=tokens)
+                    graph=build_circuit(tokens=tokens,channels=channels)
                     arena,execute,view,calls,_=compile_case(Path(temp),graph,effective_weights(graph,raw))
-                    hidden=np.random.default_rng(42+tokens).normal(0,.2,(tokens,4096)).astype('f4')
+                    hidden=np.random.default_rng(42+tokens).normal(0,.2,(tokens,channels)).astype('f4')
                     prepare(view,hidden);view('option_counts')[:]=counts;view('question_type_ids')[:]=[0,2]
                     self.assertEqual(execute(arena,len(arena)),0)
                     spans=[tuple(map(int,x)) for x in view('option_spans')];questions=[];start=0
@@ -199,7 +205,14 @@ class CompleteHeadTest(unittest.TestCase):
                     for name,expected in captures.items():
                         actual=view(name);err=np.abs(actual.astype('f8')-expected)
                         print(f'complete head tokens={tokens} {name}: max_abs={err.max():.9g} rmse={np.sqrt(np.mean(err**2)):.9g}')
-                        np.testing.assert_allclose(actual,expected,atol=LOGIT_ATOL if name=='option_logits' else INTERMEDIATE_ATOL,rtol=0,err_msg=name)
+                        # Clef 2 residual streams reach magnitudes above 40. Allow
+                        # four FP32 epsilons of relative error only on those streams.
+                        residual = fixture == "clef2" and name.startswith("fields")
+                        np.testing.assert_allclose(
+                            actual, expected, err_msg=name,
+                            atol=LOGIT_ATOL if name == "option_logits" else INTERMEDIATE_ATOL,
+                            rtol=4 * np.finfo(np.float32).eps if residual else 0,
+                        )
         finally:
             for handle in handles:handle.remove()
 

@@ -14,10 +14,14 @@ class FullHeadTraining(unittest.TestCase):
     def test_released_head_training(self):
         self.certify(released=True)
 
+    def test_released_clef2_head_training(self):
+        self.certify(released=True, clef2=True)
+
     def certify(
         self,
         *,
         released,
+        clef2=False,
         mixed=False,
         diagnostic=False,
         artifacts=None,
@@ -76,24 +80,23 @@ class FullHeadTraining(unittest.TestCase):
         )
         from version.v8.decision.package_clef_head import effective_weights
 
-        source = os.environ.get("CKE_CLEF_FLASH_REFERENCE_SOURCE")
+        asset_prefix = "CKE_CLEF2" if clef2 else "CKE_CLEF_FLASH"
+        fixture = root / "tests/fixtures/decision" / ("clef2" if clef2 else "clef_flash")
+        source = os.environ.get(asset_prefix + "_REFERENCE_SOURCE")
         if not source:
             self.skipTest("pinned independent Clef reference source unavailable")
-        assert (
-            hashlib.sha256(Path(source).read_bytes()).hexdigest()
-            == json.loads(
-                (root / "tests/fixtures/decision/clef_flash/identity.json").read_text()
-            )["joint_schema_model_sha256"]
-        )
+        identity = json.loads((fixture / "identity.json").read_text())
+        self.assertEqual(hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+                         identity["joint_schema_model_sha256"])
         spec = importlib.util.spec_from_file_location("pinned_clef", source)
         m = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = m
         spec.loader.exec_module(m)
         channels, width, heads, feedforward = (
-            (4096, 1024, 16, 4096) if released else (8, 8, 2, 16)
+            (2048 if clef2 else 4096, 1024, 16, 4096) if released else (8, 8, 2, 16)
         )
         steps, split = (4, 2) if released else (40, 20)
-        head_path = os.environ.get("CKE_CLEF_FLASH_HEAD_PATH")
+        head_path = os.environ.get(asset_prefix + "_HEAD_PATH")
         if released and not head_path:
             self.skipTest("pinned released head weights unavailable")
         head = m.JointSchemaHead(
@@ -111,9 +114,6 @@ class FullHeadTraining(unittest.TestCase):
             except ImportError as exc:
                 self.skipTest("pinned weight reader unavailable: " + str(exc))
 
-            identity = json.loads(
-                (root / "tests/fixtures/decision/clef_flash/identity.json").read_text()
-            )
             self.assertEqual(
                 hashlib.sha256(Path(head_path).read_bytes()).hexdigest(),
                 identity["joint_head_weights_sha256"],
@@ -799,6 +799,8 @@ class FullHeadTraining(unittest.TestCase):
                 geometry=(
                     "released_complete_head" if released else "small_complete_head"
                 ),
+                model=identity["model"],
+                revision=identity["revision"],
                 numerical_parity="FAIL" if failures else "PASS",
                 trajectory_comparisons=step_reports,
                 numerical_failures=failures,

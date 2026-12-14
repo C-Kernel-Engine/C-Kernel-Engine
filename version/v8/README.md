@@ -437,3 +437,50 @@ copy of NVIDIA's [action_in_proj.py](https://github.com/NVlabs/alpamayo2-edge/bl
 The test executes that file and captures its Fourier features at the MLP input.
 The relative L2 error limit is 0.01 per output. Both entries must reject a NaN
 in the final input element without changing their previous output.
+
+### Clef 2 decision head
+
+The pinned [Cloudflare release](https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df)
+uses 2,048-channel inputs. The head reads supplied backbone states and compact
+output embedding rows. CKE converts all 122 BF16 tensors to FP32, trains all
+109,175,812 head parameters with AdamW and exports a generated inference
+package. Dropout is off for deterministic parity. The backbone stays external.
+
+For the released-weight checks, set `CKE_CLEF2_HEAD_PATH` to
+`joint_head.safetensors` and `CKE_CLEF2_REFERENCE_SOURCE` to
+`joint_schema_model.py` from that revision. Only the independent tests load
+publisher Python. Run from the repository root with PyTorch and safetensors installed.
+
+```sh
+make build/libckernel_engine.so
+python -m pytest -q tests/test_v8_clef2_package.py tests/test_v8_clef_flash_complete_head.py -k clef2
+python tests/run_clef_training_oracle.py --clef2 --report /tmp/clef2-parity.json
+```
+
+To prepare inference or training, use an FP32 `embedding.npy` with shape
+`[compact_vocabulary, 2048]`. Remap token IDs into this same table for every
+record. A feature NPZ contains FP32 `hidden[T,2048]` and int32 `input_ids[T]`,
+`question_spans[Q,2]`, `option_spans[O,2]`, `global_span[1,2]` selecting the last
+token, `option_counts[Q]` and `question_type_ids[Q]`. Spans are half-open.
+Training also requires int32 `labels[Q]` with zero-based indices within each group.
+
+```bash
+head_args=(--clef2 --revision 0fe0dd34811ce7402715d7f37ea48ae3147394df
+  --head "$CKE_CLEF2_HEAD_PATH" --head-sha256 c84e7552d1946746ccaa8ecffcaf481225f2708618fc4412b521d13319059b55
+  --embedding embedding.npy --embedding-sha256 "$(sha256sum embedding.npy | cut -d' ' -f1)")
+python -m version.v8.decision.package_clef_head "${head_args[@]}" --registrations registrations.json --output serving
+python -m version.v8.decision.package_clef_head "${head_args[@]}" --training-data dataset.json --output dataset
+python -m version.v8.decision.train_clef_head --package dataset/package.json \
+  --package-sha256 "$(sha256sum dataset/package.json | cut -d' ' -f1)" \
+  --workspace-mib 4096 --run-dir trained --json-out result.json
+```
+
+`registrations.json` is a list of objects with `id`, `npz`, `question_index`
+and `candidate_ids`. For training, `dataset.json` contains `backbone_id`,
+`backbone_revision`, `tokenizer_revision`, `geometry` (tokens, questions, options)
+and `records`. Pin both revisions to 40–64 lowercase hexadecimal digits.
+Each record needs a unique `id`, `split` (train or validation), `question_ids`,
+nested `candidate_ids` and an `asset` object with local NPZ basename `file`
+and `sha256`. Supply distinct records for both splits with identical geometry.
+The 4 GiB budget covers the native training arena. Packaging, checkpoint
+snapshots and the independent PyTorch comparison need additional memory.

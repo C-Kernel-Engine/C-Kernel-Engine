@@ -38,6 +38,7 @@ def main():
         help="Experimental mixed policy: retain the memory projection in FP32",
     )
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--clef2", action="store_true", help="Use the pinned Clef 2 head and reference")
     args = parser.parse_args()
     if args.fp32_memory_projection and not args.mixed:
         parser.error("--fp32-memory-projection requires --mixed")
@@ -46,7 +47,8 @@ def main():
     try:
         report = FullHeadTraining.certify(
             case,
-            released=args.released,
+            released=args.released or args.clef2,
+            clef2=args.clef2,
             mixed=args.mixed,
             same_state=args.same_state,
             fp32_memory_projection=args.fp32_memory_projection,
