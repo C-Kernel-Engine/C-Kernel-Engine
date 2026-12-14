@@ -20,13 +20,37 @@ static inline double bf(uint16_t a) {
   return f;
 }
 static inline double silu(double x) { return x / (1 + exp(-x)); }
-static void mv(BF w, const double *x, double *y, int rows, int n) {
-  for (int i = 0; i < rows; i++) {
+#ifdef CK_REPLAY_THREADPOOL
+#include "ck_threadpool.h"
+#endif
+typedef struct {
+  BF w;
+  const double *x;
+  double *y;
+  int rows, n;
+} Matvec;
+static void mv_worker(int ith, int nth, void *opaque) {
+  Matvec *job = opaque;
+  BF w = job->w;
+  const double *x = job->x;
+  double *y = job->y;
+  int rows = job->rows, n = job->n;
+  for (int i = (int)((int64_t)rows * ith / nth);
+       i < (int)((int64_t)rows * (ith + 1) / nth); i++) {
     double s = 0;
     for (int j = 0; j < n; j++)
       s += bf(w[i * n + j]) * x[j];
     y[i] = s;
   }
+}
+static void mv(BF w, const double *x, double *y, int rows, int n) {
+  Matvec job = {w, x, y, rows, n};
+#ifdef CK_REPLAY_THREADPOOL
+  if (rows >= 512)
+    ck_threadpool_dispatch(ck_threadpool_global(), mv_worker, &job);
+  else
+#endif
+    mv_worker(0, 1, &job);
 }
 static void norm(BF w, double *x, double *y, int n) {
   double s = 0;
