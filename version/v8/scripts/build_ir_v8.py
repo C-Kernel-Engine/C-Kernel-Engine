@@ -803,7 +803,9 @@ def main(args: List[str]) -> int:
     # IR Lower 2: Add concrete memory offsets to IR Lower 1
     # This produces the final lowered IR with explicit pointer expressions
     lowered_ir = generate_ir_lower_2(ir_lower_1, layout, manifest, registry, parsed_args.mode)
-    activation_memory_validation = _validate_lowered_activation_memory(lowered_ir, layout)
+    activation_memory_validation = _validate_lowered_activation_memory(
+        lowered_ir, layout, registry, load_kernel_bindings()
+    )
     layout.setdefault("validation", {})["activation_memory"] = activation_memory_validation
     lowered_ir.setdefault("validation", {})["activation_memory"] = copy.deepcopy(
         activation_memory_validation

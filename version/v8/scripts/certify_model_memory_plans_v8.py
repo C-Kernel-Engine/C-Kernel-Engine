@@ -83,10 +83,16 @@ def _phase_evidence(path: Path, lowered_path: Path, phase: str) -> dict[str, Any
         for operation in lowered.get("operations", [])
         if isinstance(operation, dict)
     )
+    bindings = {}
+    for field, key in (("activations", "input_address_count"), ("outputs", "output_address_count")):
+        count = sum(len(op.get(field) or {}) for op in lowered.get("operations", []))
+        if validation.get(key) != count:
+            raise RuntimeError(f"{phase} {key} disagrees with lowered bindings, expected {count}")
+        bindings[key] = count
     for write in writes:
         required = int(write.get("required_bytes", -1))
         available = int(write.get("available_bytes", -1))
-        if required < 0 or available < 0 or required > available:
+        if required <= 0 or available < 0 or required > available:
             raise RuntimeError(
                 f"{phase} planner evidence contains an invalid write extent: {write}"
             )
@@ -97,6 +103,8 @@ def _phase_evidence(path: Path, lowered_path: Path, phase: str) -> dict[str, Any
         "status": "PASS",
         "arena_bytes": int(validation.get("arena_bytes", 0) or 0),
         "activation_buffer_count": int(validation.get("activation_buffer_count", 0) or 0),
+        **bindings,
+        "projection_write_count": int(validation.get("projection_write_count", 0)),
         "writable_operation_count": writable_operations,
         "extent_validated_write_count": len(writes),
         "extent_coverage_percent": (
@@ -251,6 +259,9 @@ def main(argv: list[str] | None = None) -> int:
             for row in rows
             for phase in row.get("phases", [])
         ),
+        "output_addresses": sum(
+            phase["output_address_count"] for row in rows for phase in row.get("phases", [])
+        ),
         "writable_operations": sum(
             phase.get("writable_operation_count", 0)
             for row in rows
@@ -271,7 +282,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         "model memory plans: "
         f"status={summary['status']} pass={summary['passed']} fail={summary['failed']} "
-        f"skip={summary['skipped']} writes={summary['extent_validated_writes']}/"
+        f"skip={summary['skipped']} output_addresses={summary['output_addresses']} "
+        f"write_extents={summary['extent_validated_writes']} operations_with_outputs="
         f"{summary['writable_operations']}"
     )
     for row in rows:

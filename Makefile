@@ -7319,6 +7319,7 @@ v8-kernel-registry-freshness: v8-regenerate-kernel-registry
 	}
 
 v8-model-memory-plans-nightly:
+	@$(PYTHON) -m pytest -q tests/test_v8_activation_bounds.py tests/test_v8_model_memory_plan_nightly.py
 	@echo "Certifying v8 model memory plans without code generation or inference..."
 	@$(PYTHON) version/v8/scripts/certify_model_memory_plans_v8.py
 

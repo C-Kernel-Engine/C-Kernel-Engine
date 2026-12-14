@@ -652,6 +652,22 @@ def _layer_output_width_for_transpose(
     )
 
 
+def _attention_scratch_limits(config: Dict, heads: int, kv_heads: int, head_dim: int):
+    """Both layout modes must cover every layer, even without summary maxima."""
+    def maximum(key: str, default: int) -> int:
+        return max([default, *(int(n or 0) for n in (config.get(key) or []))])
+
+    def width(axis: str) -> int:
+        key = f"{axis}_head_dim"
+        return maximum(f"layer_{key}", max(head_dim, int(config.get(f"max_{key}") or 0)))
+
+    return (
+        maximum("layer_num_heads", heads),
+        maximum("layer_num_kv_heads", kv_heads),
+        width("q"), width("k"), width("v"),
+    )
+
+
 def build_activation_specs(
     config: Dict[str, Any],
     mode: str,
@@ -683,24 +699,14 @@ def build_activation_specs(
     uses_rope = bool(config.get("_template_uses_rope", True))
     has_logits = bool(config.get("_template_has_logits", True))
     _materialize_compact_kv_layout(config)
-    max_kv_heads = max([num_kv_heads, *config.get("layer_num_kv_heads", [])])
     kv_cache_dtype = _resolve_kv_cache_dtype(config)
     kv_elem_bytes = _dtype_size_bytes(kv_cache_dtype)
 
-    def _positive_int_config(name: str, default: int) -> int:
-        try:
-            value = int(config.get(name, default) or default)
-        except Exception:
-            value = default
-        return value if value > 0 else default
-
-    max_q_head_dim = max(head_dim, _positive_int_config("max_q_head_dim", head_dim))
-    max_k_head_dim = max(head_dim, _positive_int_config("max_k_head_dim", head_dim))
-    max_v_head_dim = max(head_dim, _positive_int_config("max_v_head_dim", head_dim))
+    max_heads, max_kv_heads, max_q_head_dim, max_k_head_dim, max_v_head_dim = (
+        _attention_scratch_limits(config, num_heads, num_kv_heads, head_dim)
+    )
     kv_cache_head_dim = max(
-        max_k_head_dim,
-        max_v_head_dim,
-        _positive_int_config("kv_cache_head_dim", head_dim),
+        max_k_head_dim, max_v_head_dim, int(config.get("kv_cache_head_dim") or head_dim)
     )
     max_attn_head_dim = max(max_q_head_dim, max_k_head_dim, max_v_head_dim, kv_cache_head_dim)
     kv_cache_token_stride_total = int(config.get("kv_cache_token_stride_total", 0) or 0)
@@ -809,24 +815,25 @@ def build_activation_specs(
         add("rope_cache", rope_size, f"[2, {context_len}, {rope_half}]", lifetime="model", mutable=False)
 
     # Scratch buffers
-    q_size = num_heads * seq_len * max_q_head_dim * 4
+    q_size = max_heads * seq_len * max_q_head_dim * 4
     k_size = max_kv_heads * seq_len * max_k_head_dim * 4
     v_size = max_kv_heads * seq_len * max_v_head_dim * 4
-    attn_out_size = num_heads * seq_len * max_q_head_dim * 4
+    output_head_dim = max(max_q_head_dim, max_v_head_dim)
+    attn_out_size = max_heads * seq_len * output_head_dim * 4
     q_gate_proj_dim = int(config.get("q_gate_proj_dim", config.get("attn_q_gate_proj_dim", 0)) or 0)
     if q_gate_proj_dim <= 0:
-        q_gate_proj_dim = 2 * num_heads * max_q_head_dim
-    attn_gate_dim = int(config.get("attn_gate_dim", max(q_gate_proj_dim - (num_heads * max_q_head_dim), 0)) or 0)
+        q_gate_proj_dim = 2 * max_heads * max_q_head_dim
+    attn_gate_dim = int(config.get("attn_gate_dim", max(q_gate_proj_dim - (max_heads * max_q_head_dim), 0)) or 0)
     if attn_gate_dim <= 0:
-        attn_gate_dim = num_heads * max_q_head_dim
+        attn_gate_dim = max_heads * max_q_head_dim
     attn_q_gate_packed_size = seq_len * q_gate_proj_dim * 4
     attn_gate_size = seq_len * attn_gate_dim * 4
-    add("q_scratch", q_size, f"[{num_heads}, {seq_len}, {max_q_head_dim}]")
+    add("q_scratch", q_size, f"[{max_heads}, {seq_len}, {max_q_head_dim}]")
     add("k_scratch", k_size, f"[{max_kv_heads}, {seq_len}, {max_k_head_dim}]")
     add("v_scratch", v_size, f"[{max_kv_heads}, {seq_len}, {max_v_head_dim}]")
     add("attn_q_gate_packed", attn_q_gate_packed_size, f"[{seq_len}, {q_gate_proj_dim}]")
     add("attn_gate", attn_gate_size, f"[{seq_len}, {attn_gate_dim}]")
-    add("attn_scratch", attn_out_size, f"[{num_heads}, {seq_len}, {max_q_head_dim}]")
+    add("attn_scratch", attn_out_size, f"[{max_heads}, {seq_len}, {output_head_dim}]")
 
     kv_lora_rank = int(config.get("kv_lora_rank", 0) or 0)
     qk_nope_dim = int(config.get("qk_nope_head_dim", 0) or 0)
@@ -844,7 +851,7 @@ def build_activation_specs(
             add("gemma4_per_layer_stream", per_layer_size, f"[{seq_len}, {num_layers}, {per_layer_dim}]")
 
     mlp_size = seq_len * intermediate_size * 2 * 4
-    fused_attn_scratch = max(350 * 1024, 3 * num_heads * seq_len * max_attn_head_dim * 4 + embed_dim * 4 * seq_len * 4)
+    fused_attn_scratch = max(350 * 1024, 3 * max_heads * seq_len * max_attn_head_dim * 4 + embed_dim * 4 * seq_len * 4)
     # BF16 GeGLU needs 3 * seq_len * dim * 4 (input [a,b] + output)
     geglu_bf16_scratch = seq_len * intermediate_size * 3 * 4
     scratch_size = max(mlp_size, fused_attn_scratch, geglu_bf16_scratch)
@@ -852,7 +859,7 @@ def build_activation_specs(
 
     # Generated prefill transposes reuse this allocation as their destination.
     layer_out_width = _layer_output_width_for_transpose(
-        embed_dim, num_heads, max_kv_heads,
+        embed_dim, max_heads, max_kv_heads,
         max_q_head_dim, max_k_head_dim, max_v_head_dim,
     )
     layer_out_size = seq_len * layer_out_width * 4

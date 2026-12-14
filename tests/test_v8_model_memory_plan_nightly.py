@@ -33,6 +33,8 @@ def test_phase_evidence_accepts_planner_owned_write_extents(tmp_path: Path) -> N
                 "validation": {
                     "activation_memory": {
                         "status": "PASS",
+                        "input_address_count": 0,
+                        "output_address_count": 1,
                         "arena_bytes": 4096,
                         "activation_buffer_count": 2,
                         "writes": [
@@ -64,6 +66,8 @@ def test_phase_evidence_rejects_undersized_write(tmp_path: Path) -> None:
                 "validation": {
                     "activation_memory": {
                         "status": "PASS",
+                        "input_address_count": 0,
+                        "output_address_count": 0,
                         "writes": [
                             {"required_bytes": 292000, "available_bytes": 272000}
                         ],
@@ -132,3 +136,14 @@ def test_qwen38_optional_model_uses_full_context_capacity(
         )
     )
     assert baseline["models"]["qwen38"] == {"prefill": 265, "decode": 217}
+
+
+def test_phase_rejects_missing_address_checks(tmp_path: Path) -> None:
+    module = _load_module()
+    layout = tmp_path / "layout.json"
+    lowered = tmp_path / "lowered.json"
+    lowered.write_text(json.dumps({"operations": [{"outputs": {"y": {}, "z": {}}}]}))
+    validation = {"status": "PASS", "input_address_count": 0, "output_address_count": 1}
+    layout.write_text(json.dumps({"validation": {"activation_memory": validation}}))
+    with pytest.raises(RuntimeError, match="output_address_count"):
+        module._phase_evidence(layout, lowered, "prefill")

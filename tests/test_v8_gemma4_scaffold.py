@@ -829,6 +829,12 @@ class V8Gemma4ScaffoldTests(unittest.TestCase):
 
             cfg = json.loads((runtime / "config.json").read_text(encoding="utf-8"))
             build_dir = runtime
+            layout = json.loads((build_dir / "layout_prefill.json").read_text())
+            writes = layout["validation"]["activation_memory"]["writes"]
+            queries = [w for w in writes if w["op"] == "q_proj"]
+            self.assertEqual([(w["layer"], w["required_bytes"]) for w in queries],
+                             [(0, 512), (1, 1024)])
+            self.assertGreaterEqual(queries[1]["available_bytes"], 1024)
             self.assertEqual(cfg["model"], "gemma4_assistant")
             self.assertFalse(cfg["standalone_text_inference_supported"])
             self.assertEqual(cfg["layer_kinds"], ["sliding_attention_q_only_k_eq_v", "full_attention_q_only_k_eq_v"])
