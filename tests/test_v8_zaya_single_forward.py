@@ -40,13 +40,15 @@ def compile_step(directory, torch, prompt_length, geometry, weights, *, file_bac
     def retain(committed):
         return committed_history(view, geometry["layers"], prefix, prompt_length, committed)
 
-    def forward(prompt, drafts):
+    def forward(prompt, drafts, *, trace=None):
         if len(prompt) != prompt_length or len(drafts) != 7:
             raise ValueError("invalid single-forward input")
         stage_block(view, prompt, drafts, bits(cosine), bits(sine), geometry["vocab"], prefix)
         status = run(arena, len(arena))
         if status:
             raise RuntimeError(f"generated decoder failed with status {status}")
+        if trace is not None and geometry.get("draft_dtype", "BF16") != "BF16":
+            trace["wide"] = torch.from_numpy(view("draft_logits_f32", np.float32).copy())
         return tuple(
             torch.from_numpy(view(key, np.uint16).copy()).view(torch.bfloat16)
             for key in ("readout_logits", "draft_logits", "canvas_norm", "readout_input")

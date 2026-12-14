@@ -1114,6 +1114,50 @@ logits. Keep this case open. The replay rebuilds the decoder for each
 cache length, stages the two circuits separately and times execution
 without construction or the oracle. It does not establish serving
 throughput, stochastic sampling, quantization or training support.</p>
+<h2 id="packed-drafts">Can the diffusion draft projection use Q4, Q5, Q6 or Q8?</h2>
+<p>Yes. CKE can pack the separate 262,272 by 2,048 diffusion output
+matrix from <code>draft-heads.safetensors</code>. The target backbone
+and Markov weights stay BF16. The
+<a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion-GGUF">official GGUF files</a>
+cover autoregressive inference. Their Q4_K_M and Q5_K_M labels describe
+mixtures of formats across a model. The rows below concern one matrix.</p>
+<table>
+<thead><tr><th>Matrix format</th><th>Weight storage</th><th>Draft IDs matching BF16</th></tr></thead>
+<tbody>
+<tr><td>BF16</td><td>1,024.5 MiB</td><td>Reference</td></tr>
+<tr><td>Q4_K</td><td>288.1 MiB</td><td>14 / 14</td></tr>
+<tr><td>Q5_K</td><td>352.2 MiB</td><td>7 / 14</td></tr>
+<tr><td>Q6_K</td><td>420.2 MiB</td><td>11 / 14</td></tr>
+<tr><td>Q8_0</td><td>544.3 MiB</td><td>14 / 14</td></tr>
+</tbody></table>
+<p>These two captured blocks come from a single checksum chat on Ryzen.
+For each precision, CKE replayed all 16 rows per block on an Intel
+Core i7-14700T. The maximum absolute FP32 difference from PyTorch using
+the corresponding GGML-decoded weights was zero for each format.
+Comparing with the original BF16 proposals measures a different effect.
+One changed token can alter the remaining Markov chain. This small
+sample cannot rank the formats or estimate their acceptance rates.</p>
+<p>Supply the path to a trusted llama.cpp <code>libggml-base.so</code>
+with its reference quantizers. The offline harness uses it to pack
+weights and build a dense oracle. The generated projection reads packed
+weights directly. The harness retains reference copies, so the table
+does not measure process memory.</p>
+<pre><code class="language-sh">CK_NUM_THREADS=8 python -m tests.replay_zaya_single_forward \
+  --checkpoint "$model" --reference "$reference/reference.npz" \
+  --output "$capture" --packed --capture-drafts --passes 2
+CK_NUM_THREADS=8 python -m tests.replay_zaya_draft_precision \
+  --checkpoint "$model" --ggml "$ggml" --output "$sweep" \
+  --inputs "$capture/0/draft_inputs.npz" "$capture/1/draft_inputs.npz"
+CK_NUM_THREADS=8 python -m tests.replay_zaya_single_forward \
+  --checkpoint "$model" --reference "$reference/reference.npz" \
+  --output "$q4run" --packed --passes 2 --ggml "$ggml" --draft-dtype Q4_K
+</code></pre>
+<p>The connected Ryzen Q4_K run accepted “The user” and replaced “is”
+with “asks”. All four target rows passed. The matrix used 71.875% less
+weight storage. The second block took 1.46 seconds with Q4_K and 0.63
+seconds with BF16 in single observations, excluding compilation, packing
+and the oracle. Keep BF16 as the default until repeated end-to-end
+measurements show a benefit.</p>
 <h2 id="autoregressive">Capture and compare autoregressive decoding</h2>
 <p>Use the same machine and CPU affinity for both sides. Record checkpoint
 revision, shard hashes, Transformers and PyTorch versions, CPU, thread
