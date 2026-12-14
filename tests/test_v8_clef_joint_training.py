@@ -48,9 +48,7 @@ def tiny(name, path, layers=2):
     return ir, m
 
 
-
-
-def execute(path, m, w, s, t):
+def execute(path, m, w, s, t, decoder_count=34):
     engine = b.ROOT / "build/libckernel_engine.so"
     (path / "train.c").write_text(s)
     subprocess.run(
@@ -124,7 +122,7 @@ def execute(path, m, w, s, t):
         assert np.all(np.isfinite(grads))
         frozen = "output_embedding.weight"
         assert set(g) == set(t["init_weight_order"]) - {frozen}
-        assert len(g) == 196
+        assert len(g) == 162 + decoder_count
         before = split(initial, t["init_weight_order"], sizes)
         after = split(updated, t["init_weight_order"], sizes)
         np.testing.assert_array_equal(before[frozen], after[frozen])
@@ -144,7 +142,7 @@ def execute(path, m, w, s, t):
             for n in g
             if n.startswith("layer.") or n in {"token_emb", "final_ln_weight"}
         }
-        assert len(decoder) == 34
+        assert len(decoder) == decoder_count
         for name in sorted(decoder | {"residual_scorer.3.weight"}):
             assert not np.array_equal(before[name], after[name]), name
             direction = np.zeros_like(initial)
@@ -198,6 +196,66 @@ def test_partial_hybrid_decoder_rejected(tmp_path, head):
 def test_incompatible_head_rejected(tmp_path, head):
     decoder, _ = tiny("qwen3", tmp_path)
     graph = head[0]
+    with pytest.raises(ValueError, match="skipped unsupported"):
+        attach_clef_head(
+            dict(decoder, warnings=["Unsupported body op ignored for train IR"]), graph
+        )
     graph["tensors"]["input.hidden"]["shape"] = [6, 16]
     with pytest.raises(ValueError, match="matching differentiable"):
         attach_clef_head(decoder, graph)
+
+
+def test_gated_attention_joint_gradients(tmp_path, head):
+    hybrid, manifest = tiny("qwen35", tmp_path, layers=4)
+    assert not hybrid["warnings"]
+    assert hybrid["config"]["q_dim"] != hybrid["config"]["attn_out_dim"]
+    for op in hybrid["ops"]:
+        if op["layer"] == 3 and op["op"] in {"qk_norm", "rope_qk"}:
+            assert op["dataflow"]["outputs"]["q"]["shape"] == [6, 8]
+    bad = dict(manifest, config=dict(manifest["config"], attn_gate_dim=1))
+    with pytest.raises(ValueError, match="equal query and gate"):
+        build.build_ir1_train(
+            bad, b.REGISTRY, b.BINDINGS, b.RULES, max_layers=4, strict=True
+        )
+    projections = {
+        op["op"]: op["dataflow"]["inputs"]["input"]["tensor"]
+        for op in hybrid["ops"]
+        if op["layer"] == 3 and op["op"] in {"q_gate_proj", "k_proj", "v_proj"}
+    }
+    assert len(projections) == 3 and len(set(projections.values())) == 1
+    partial = b.backward.synthesize_ir2_backward(
+        hybrid,
+        b.REGISTRY,
+        b.BINDINGS,
+        b.RULES,
+        strict=False,
+        allow_partial=True,
+        checkpoint_policy="none",
+    )
+    unresolved = partial["unresolved"]
+    assert [(item["op"], item["reason"]) for item in unresolved] == [
+        ("recurrent_core", "missing_backward_input")
+    ] * 3
+    assert all("state_out" in message for message in partial["warnings"])
+    with pytest.raises(RuntimeError, match="Unresolved backward coverage"):
+        compile_clef_training(hybrid, head[0])
+
+    # Exercise the fourth layer alone. Preserve the actual offsets in weights.bump.
+    manifest["config"].update(
+        num_layers=1,
+        layer_kinds=["full_attention"],
+        hybrid_block_pattern=["full_attention"],
+    )
+    manifest["entries"] = [
+        dict(entry, name=entry["name"].replace("layer.3.", "layer.0."))
+        for entry in manifest["entries"]
+        if not entry["name"].startswith("layer.")
+        or entry["name"].startswith("layer.3.")
+    ]
+    decoder = build.build_ir1_train(
+        manifest, b.REGISTRY, b.BINDINGS, b.RULES, max_layers=1, strict=True
+    )
+    src, summary = compile_clef_training(decoder, head[0])
+    if not (b.ROOT / "build/libckernel_engine.so").is_file():
+        pytest.skip("native engine unavailable")
+    execute(tmp_path, manifest, head[1], src, summary, decoder_count=12)

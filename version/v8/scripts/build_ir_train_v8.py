@@ -380,11 +380,11 @@ def _infer_output_shape_numel(logical_op: str, out_name: str, config: Dict[str, 
     if logical_op in ("rmsnorm", "out_proj", "residual_add", "mlp_down"):
         return [t, d_model], t * d_model
     if logical_op == "q_proj":
-        return [t, q_dim], t * q_dim
+        return [t, attn_out_dim], t * attn_out_dim
     if logical_op in ("k_proj", "v_proj"):
         return [t, kv_dim], t * kv_dim
     if logical_op in ("qk_norm", "rope_qk"):
-        dim = kv_dim if out_name == "k" else q_dim
+        dim = kv_dim if out_name == "k" else attn_out_dim
         return [t, dim], t * dim
     if logical_op == "q_gate_proj":
         return [t, q_gate_proj_dim], t * q_gate_proj_dim
@@ -1439,6 +1439,7 @@ def build_ir1_train(
         q_ref = None
         k_ref = None
         v_ref = None
+        attention_proj_input = None
         recurrent_proj_input = None
         layer_body_ops = (
             train_config_v8._resolve_body_ops_for_layer(body_def, config, layer)
@@ -1511,7 +1512,31 @@ def build_ir1_train(
                 q_ref = q_out["y"]
                 k_ref = k_out["y"]
                 v_ref = v_out["y"]
+            elif raw_op in ("k_proj", "v_proj"):
+                # Keys and values share the normalized residual input with Q+gate.
+                # current_main already holds the packed projection at this point.
+                if attention_proj_input is None:
+                    issues.append("%s missing gated projection source at layer=%d" % (raw_op, layer))
+                    continue
+                projected = add_op(
+                    logical_op=raw_op,
+                    kernel_id=forward_kernels[raw_op],
+                    section="body",
+                    layer=layer,
+                    inputs={"input": attention_proj_input},
+                    output_specs={"y": "fp32"},
+                )
+                if raw_op == "k_proj":
+                    k_ref = projected["y"]
+                else:
+                    v_ref = projected["y"]
             elif raw_op == "q_gate_proj":
+                dims = _train_dims(config)
+                width = dims["num_heads"] * dims["head_dim"]
+                if (dims["attn_out_dim"] != width or dims["attn_gate_dim"] != width
+                        or dims["q_gate_proj_dim"] != 2 * width):
+                    raise ValueError("gated attention requires equal query and gate widths")
+                attention_proj_input = current_main
                 qg_out = add_op(
                     logical_op="q_gate_proj",
                     kernel_id=forward_kernels["q_gate_proj"],

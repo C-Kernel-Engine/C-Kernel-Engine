@@ -511,6 +511,8 @@ def _scalar_expr_from_binding_source(arg_type: str, source: Optional[str], cfg: 
         return None
 
     dim_map: Dict[str, int] = {
+        "attn_out_dim": _cfg_int(cfg, "attn_out_dim", "embed_dim", default=1),
+        "attn_gate_dim": _cfg_int(cfg, "attn_gate_dim", "attn_out_dim", "embed_dim", default=1),
         "num_heads": _cfg_int(cfg, "num_heads", default=1),
         "num_kv_heads": _cfg_int(cfg, "num_kv_heads", "num_heads", default=1),
         "head_dim": _cfg_int(cfg, "head_dim", default=64),

@@ -569,3 +569,23 @@ finite differences for 34 decoder tensors and one scorer tensor, plus AdamW
 updates and frozen lexical rows. These use six tokens and a synthetic head.
 The proof covers these template graphs only. It excludes long sliding windows,
 multimodal inputs, quantized weights and released backbone checkpoints.
+
+#### Decoder coverage for joint training
+
+| Family | Local evidence | Open work |
+| --- | --- | --- |
+| Qwen3 | Two-layer FP32 joint step with 34 decoder tensors | Released checkpoint parity |
+| Gemma 3 | Two-layer FP32 joint step with 34 decoder tensors and corrected GeGLU backward binding | Released checkpoint and sliding-window parity |
+| Qwen3.5 | Isolated gated attention block with 12 decoder tensors | Hybrid recurrence and sequence backward |
+| Qwen3.6 and Qwen3.8 | No dedicated training template verified | Validate variant-specific topology and gradients |
+| Qwen4 MoE | Released gate routing and decision head tested separately | Complete connected backbone |
+| Gemma 2 and Gemma 4 | No dedicated training template verified | Validate variant-specific topology and gradients |
+
+Counts include input embeddings and final normalization. They exclude the
+replaced LM projection and the frozen compact lexical table. The hybrid
+four-layer fixture has three recurrent cores with unresolved output-state
+derivatives. Strict joint compilation rejects it. The isolated full-attention
+case uses the fourth layer's actual tensor offsets and checks the gate,
+query, key, value, normalization, residual and MLP paths with directional
+finite differences. No inference circuit or model alias counts as a training
+certificate.

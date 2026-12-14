@@ -363,6 +363,7 @@
         {
           "role": "core",
           "kernel_id": "split_q_gate_backward_f32",
+          "input_names": ["d_q", "d_gate"],
           "reads": [
             "grad:q",
             "grad:gate"
@@ -388,6 +389,7 @@
         {
           "role": "core",
           "kernel_id": "attn_gate_sigmoid_mul_backward_f32",
+          "input_names": ["d_out", "x", "gate"],
           "reads": [
             "grad:out",
             "saved:x",

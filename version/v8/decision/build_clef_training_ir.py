@@ -139,6 +139,8 @@ def attach_clef_head(decoder, head):
     cfg = ir["config"]
     if not ops or ops[-1]["op"] != "logits" or ir.get("loss") or ir.get("issues"):
         raise ValueError("expected a clean decoder with a terminal logits projection")
+    if any("ignored for train IR" in message for message in ir.get("warnings", [])):
+        raise ValueError("decoder skipped unsupported training operations")
     projection = ops.pop()
     hidden = projection["dataflow"]["inputs"]["input"]["tensor"]
     meta = tensors[hidden]
