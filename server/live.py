@@ -2159,23 +2159,39 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        known_call_ids = {
-            call.get("id")
-            for message in [*messages, *current]
-            for call in message.get("tool_calls", [])
-            if isinstance(call, dict) and call.get("id")
-        }
-        for message in current:
+        # Validate in conversation order, including any stored prefix. Keep
+        # this state request-local so independent continuations can branch.
+        messages.extend(current)
+        known_call_ids: set[str] = set()
+        answered: set[str] = set()
+        for message in messages:
+            for call in message.get("tool_calls", []):
+                call_id = call["id"]
+                if not call_id.strip():
+                    raise _harness_error(
+                        400, "Function call requires a nonempty call_id",
+                        err_type="invalid_request_error", code="missing_call_id",
+                    )
+                if call_id in known_call_ids:
+                    raise _harness_error(
+                        400, f"Duplicate function call_id {call_id!r}",
+                        err_type="invalid_request_error", code="duplicate_call_id",
+                    )
+                known_call_ids.add(call_id)
             if message.get("role") != "tool":
                 continue
-            if message.get("tool_call_id") not in known_call_ids:
+            call_id = message.get("tool_call_id")
+            if call_id not in known_call_ids:
                 raise _harness_error(
-                    400,
-                    f"Function output references unknown call_id {message.get('tool_call_id')!r}",
-                    err_type="invalid_request_error",
-                    code="unknown_call_id",
+                    400, f"Function output references unknown call_id {call_id!r}",
+                    err_type="invalid_request_error", code="unknown_call_id",
                 )
-        messages.extend(current)
+            if call_id in answered:
+                raise _harness_error(
+                    400, f"Duplicate function output for call_id {call_id!r}",
+                    err_type="invalid_request_error", code="duplicate_call_output",
+                )
+            answered.add(call_id)
         return messages
 
     def _prepare_request(body):

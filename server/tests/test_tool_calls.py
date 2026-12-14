@@ -1390,3 +1390,36 @@ def test_selected_template_does_not_enable_unconnected_vision():
     )
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "unsupported_media"
+
+
+def test_tool_history_requires_one_prior_call_per_output():
+    session = FakeSession()
+    client = TestClient(create_app(
+        session, model="fake-model", chat_contract=QWEN3_CONTRACT,
+        chat_template=ROLE_AWARE_TEMPLATE,
+    ))
+    call = dict(type="function_call", call_id="a", name="lookup", arguments="{}")
+    result = dict(type="function_call_output", call_id="a", output="first")
+
+    def submit(items, **kwargs):
+        return client.post("/v1/responses", json=dict(model="fake-model", input=items, **kwargs))
+
+    for items, code in [
+        ([dict(call, call_id=" ")], "missing_call_id"),
+        ([result, call], "unknown_call_id"),
+        ([call, call], "duplicate_call_id"),
+        ([call, result, result], "duplicate_call_output"),
+    ]:
+        response = submit(items)
+        assert response.status_code == 400, response.text
+        assert code in response.text
+        assert session.last_user is None
+
+    # Parallel calls may complete in either order.
+    first = submit([call, dict(call, call_id="b"), dict(result, call_id="b"), result])
+    assert first.status_code == 200, first.text
+    session.last_user = None
+    repeated = submit([result], previous_response_id=first.json()["id"])
+    assert repeated.status_code == 400
+    assert "duplicate_call_output" in repeated.text
+    assert session.last_user is None
