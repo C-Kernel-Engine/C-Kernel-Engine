@@ -145,3 +145,31 @@ def test_suppressed_pieces_require_exact_native_lookup(tmp_path, monkeypatch):
     vocab.write_text(json.dumps({"added_tokens": added}))
     monkeypatch.setattr("server.serving_bundle._loaded_model_token_lookup", lambda _: None)
     assert runtime_renderer_tokens(tmp_path, decode_ids=hidden) is None
+
+
+def test_gguf_only_suppressed_specials_need_native_confirmation(tmp_path, monkeypatch):
+    from version.v8.scripts.convert_gguf_to_bump_v8 import _extract_special_tokens_from_meta
+
+    special = _extract_special_tokens_from_meta({
+        "tokenizer.ggml.tokens": [b"<zero>", "other", "<begin>", b"\xff"],
+        "tokenizer.ggml.padding_token_id": 0,
+        "tokenizer.ggml.bos_token_id": 2,
+        "tokenizer.ggml.add_bos_token": True,
+    })
+    assert special["gguf_pieces"] == [
+        {"id": 0, "content": "<zero>"}, {"id": 2, "content": "<begin>"},
+    ]
+    (tmp_path / "weights_manifest.json").write_text(json.dumps({"special_tokens": special}))
+    vocab = {"<zero>": 0, "<begin>": 2}
+    monkeypatch.setattr("server.serving_bundle._loaded_model_token_lookup", lambda _: vocab.get)
+    hidden = lambda ids: ""
+    assert runtime_renderer_tokens(tmp_path, decode_ids=hidden) == {
+        "bos_token": "<begin>", "pad_token": "<zero>",
+    }
+    assert runtime_auto_bos_token(tmp_path, decode_ids=hidden) == "<begin>"
+    vocab["<begin>"] = 1
+    assert runtime_renderer_tokens(tmp_path, decode_ids=hidden) is None
+    vocab["<begin>"] = 2
+    # An explicit tokenizer is authoritative even if its entries are missing.
+    (tmp_path / "tokenizer.json").write_text('{"added_tokens":[]}')
+    assert runtime_auto_bos_token(tmp_path, decode_ids=hidden) is None

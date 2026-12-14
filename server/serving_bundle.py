@@ -509,7 +509,12 @@ def _special_piece_decoder(run_dir, decode_ids):
         if lookup is None:
             return None
         if added is None:
-            added = json.loads((Path(run_dir) / "tokenizer.json").read_bytes())["added_tokens"]
+            tokenizer = Path(run_dir) / "tokenizer.json"
+            if tokenizer.is_file():
+                added = json.loads(tokenizer.read_bytes())["added_tokens"]
+            else:
+                added = _manifest_special_tokens(run_dir).get("gguf_pieces", [])
+
         candidates = {row["content"] for row in added
                       if isinstance(row, dict) and type(row.get("id")) is int and row["id"] == token_id
                       and isinstance(row.get("content"), str)}
