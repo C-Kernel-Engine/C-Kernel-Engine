@@ -1,6 +1,7 @@
 {
   "id": "hyper_connection_mix_f32",
   "op": "hyper_connection_mix",
+  "operation_interface": "hyper_connection.mix.fp32_training.v1",
   "variant": "fp32_training",
   "modes": {
     "inference": false,
@@ -19,7 +20,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "outputs": [
@@ -29,7 +34,11 @@
       "shape": [
         "rows",
         "hidden_dim"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "routing",
@@ -37,7 +46,11 @@
       "shape": [
         "rows",
         "streams"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "normalized",
@@ -45,7 +58,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "pre",
@@ -53,7 +70,11 @@
       "shape": [
         "rows",
         "rank"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "gates",
@@ -61,7 +82,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [
@@ -71,7 +96,11 @@
       "shape": [
         1,
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "down",
@@ -79,7 +108,11 @@
       "shape": [
         "rank",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "up",
@@ -90,7 +123,11 @@
           "hidden_dim"
         ],
         "rank"
-      ]
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "inject",
@@ -98,7 +135,11 @@
       "shape": [
         "streams",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     }
   ],
   "scratch": [],
@@ -130,52 +171,82 @@
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "gamma",
         "source": "weight:gamma",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "weight:gamma"
+        ]
       },
       {
         "name": "down",
         "source": "weight:down",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "weight:down"
+        ]
       },
       {
         "name": "up",
         "source": "weight:up",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "weight:up"
+        ]
       },
       {
         "name": "inject",
         "source": "weight:inject",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "weight:inject"
+        ]
       },
       {
         "name": "mixed",
         "source": "output:mixed",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:mixed"
+        ]
       },
       {
         "name": "routing",
         "source": "output:routing",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:routing"
+        ]
       },
       {
         "name": "normalized",
         "source": "output:normalized",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:normalized"
+        ]
       },
       {
         "name": "pre",
         "source": "output:pre",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:pre"
+        ]
       },
       {
         "name": "gates",
         "source": "output:gates",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:gates"
+        ]
       },
       {
         "name": "rows",

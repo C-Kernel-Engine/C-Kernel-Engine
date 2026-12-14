@@ -4631,9 +4631,9 @@ test-numerical-contracts: $(LIB)
 	@$(PYTHON) tests/test_v8_text_prompt_certification.py
 	@$(PYTHON) -m unittest tests.test_v8_numerical_replay_fixtures -v
 	@$(PYTHON) unittest/test_attention_full.py
-	@V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT="$${V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT:-$${CK_LLAMA_CPP_ROOT:-$(CURDIR)/llama.cpp}}" \
-		CK_NUM_THREADS=$${CK_NUMERICAL_CONTRACT_THREADS:-1} \
-		$(PYTHON) unittest/test_attention_f16_split_kv.py
+	@$(MAKE) --no-print-directory test-fp32-input-attention \
+		LLAMA_CPP_DIR="$${V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT:-$${CK_LLAMA_CPP_ROOT:-$(LLAMA_CPP_ABS)}}" \
+		CK_ATTN_F16_ORACLE_THREADS="$${CK_NUMERICAL_CONTRACT_THREADS:-1}"
 	@mkdir -p build/v8/contracts
 	@$(PYTHON) version/v8/scripts/resolve_attention_contracts_v8.py --circuit qwen3_vl_vision --operation vision_encoder.attention --phase prefill --mode bringup --output build/v8/contracts/qwen3vl-vision-prefill.json >/dev/null
 	@$(PYTHON) version/v8/scripts/resolve_attention_contracts_v8.py --circuit qwen3vl --operation decoder.attention.fp16_cache --phase decode --mode bringup --output build/v8/contracts/qwen3vl-decode.json >/dev/null

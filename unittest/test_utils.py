@@ -313,7 +313,7 @@ class TestReport:
         max_name_len = max(len(r.name) for r in self.results) if self.results else 10
         for r in self.results:
             status = "\033[92mPASS\033[0m" if r.passed else "\033[91mFAIL\033[0m"
-            print(f"  {r.name:<{max_name_len}}  max_diff={r.max_diff:.2e}  tol={r.tolerance:.0e}  [{status}]")
+            print(f"  {r.name:<{max_name_len}}  max_diff={float(r.max_diff)!r}  tol={float(r.tolerance)!r}  [{status}]")
 
         # Performance (if available)
         has_timing = any(r.pytorch_time or r.kernel_time for r in self.results)
@@ -340,8 +340,8 @@ class TestReport:
                         sp_str = f"\033[93m{speedup:.2f}x\033[0m"
                 else:
                     sp_str = "N/A"
-                diff_str = f"{r.max_diff:.2e}" if r.max_diff is not None else "N/A"
-                tol_str = f"{r.tolerance:.0e}" if r.tolerance is not None else "N/A"
+                diff_str = f"{float(r.max_diff)!r}" if r.max_diff is not None else "N/A"
+                tol_str = f"{float(r.tolerance)!r}" if r.tolerance is not None else "N/A"
                 print(
                     f"  {r.name:<{max_name_len}}  {pt_str:<15}  {ck_str:<15}  {sp_str:<9}  "
                     f"{diff_str:<10}  {tol_str:<6}"

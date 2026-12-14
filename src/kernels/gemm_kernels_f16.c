@@ -756,6 +756,24 @@ void gemm_f16(float *Y,
 {
 #ifdef __AVX512F__
     gemm_f16_avx512(Y, W, X, M, N, K);
+#elif defined(CK_F16_FP32_INPUT) && defined(__F16C__) && defined(__AVX__) && defined(__FMA__)
+    // Match the pinned mixed-input dot. Each lane keeps its own sum until
+    // the final AVX reduction. Scalar accumulation changes the rounding.
+    const int k8 = K / 8 * 8;
+    for (int n = 0; n < N; ++n) {
+        const float *x = X + (size_t)n * K;
+        for (int row = 0; row < M; ++row) {
+            const uint16_t *w = W + (size_t)row * K;
+            __m256 acc = _mm256_setzero_ps();
+            for (int k = 0; k < k8; k += 8) {
+                const __m128i half = _mm_loadu_si128((const __m128i *)(w + k));
+                acc = _mm256_fmadd_ps(_mm256_cvtph_ps(half), _mm256_loadu_ps(x + k), acc);
+            }
+            float sum = ck_hsum256_ps(acc);
+            for (int k = k8; k < K; ++k) sum += fp16_to_fp32(w[k]) * x[k];
+            Y[(size_t)n * M + row] = sum;
+        }
+    }
 #else
     gemm_f16_ref(Y, W, X, M, N, K);
 #endif

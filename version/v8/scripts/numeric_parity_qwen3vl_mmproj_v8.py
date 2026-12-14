@@ -429,16 +429,13 @@ def _compile_mtmd_shim(output_dir: Path) -> Path:
     if not libmtmd.is_file():
         raise FileNotFoundError(f"llama.cpp mtmd library not found: {libmtmd}")
 
-    clip_header = (LLAMA_CPP_ROOT / "tools" / "mtmd" / "clip.h").read_text(
-        encoding="utf-8", errors="ignore"
-    )
-    clip_impl_header = (LLAMA_CPP_ROOT / "tools" / "mtmd" / "clip-impl.h").read_text(
-        encoding="utf-8", errors="ignore"
-    )
-    uses_object_api = "clip_embd_nbytes_by_img" not in clip_header
-    uses_value_api = uses_object_api and "clip_image_f32_ptr" not in (
-        clip_header + clip_impl_header
-    )
+    headers = LLAMA_CPP_ROOT / "tools" / "mtmd"
+    subcontext = (headers / "mtmd-subcontext.h").is_file()
+    api_headers = (("mtmd-subcontext.h", "mtmd-model.h", "mtmd-impl.h")
+                   if subcontext else ("clip.h", "clip-impl.h"))
+    contents = {name: (headers / name).read_bytes() for name in api_headers}
+    uses_object_api = subcontext or b"clip_embd_nbytes_by_img" not in contents["clip.h"]
+    uses_value_api = uses_object_api and all(b"clip_image_f32_ptr" not in data for data in contents.values())
     image_preproc_header = LLAMA_CPP_ROOT / "tools" / "mtmd" / "mtmd-image.h"
     supports_image_preproc = uses_value_api and image_preproc_header.is_file()
     llama_commit = subprocess.run(
@@ -453,8 +450,7 @@ def _compile_mtmd_shim(output_dir: Path) -> Path:
         "llama_cpp_root": str(LLAMA_CPP_ROOT),
         "llama_cpp_commit": llama_commit,
         "shim_sha256": hashlib.sha256(shim_src.read_bytes()).hexdigest(),
-        "clip_header_sha256": hashlib.sha256(clip_header.encode()).hexdigest(),
-        "clip_impl_header_sha256": hashlib.sha256(clip_impl_header.encode()).hexdigest(),
+        "api_headers_sha256": {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()},
         "image_preproc_header_sha256": (
             hashlib.sha256(image_preproc_header.read_bytes()).hexdigest()
             if supports_image_preproc else None

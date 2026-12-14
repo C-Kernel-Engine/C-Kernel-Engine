@@ -1101,8 +1101,10 @@ def main():
         # single softmax reduction for the ordered merge, even at one ULP.
         rounded = _run_explicit(q.astype(np.float16).astype(np.float32), k, v_sensitive, 128, 20)
         query_gap = float(np.max(np.abs(split_out - rounded)))
-        results.append(Result("reject_fp16_query_rounding", query_gap, 0.0,
-                              math.isfinite(query_gap) and query_gap > 0))
+        print(f"FP16 query rounding control: query_gap={query_gap:.9e}")
+        rejects_rounding = math.isfinite(query_gap) and query_gap > 0
+        results.append(Result("reject_fp16_query_rounding",
+                              0.0 if rejects_rounding else 1.0, 0.0, rejects_rounding))
         sensitivity_ok = math.isfinite(contract_gap) and contract_gap > 0
     else:
         sensitivity_ok = contract_gap >= 5.0e-4

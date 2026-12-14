@@ -895,13 +895,16 @@ static inline void accum_q4_k_packed_meta_x8_q8_k_superblock_rows(
                         dot_q4_k_q8_k_32_vnni_q4v_q8v(q4_lo, q8_lo[row]);
                 const int32_t sum_hi =
                         dot_q4_k_q8_k_32_vnni_q4v_q8v(q4_hi, q8_hi[row]);
-#else
-                const int32_t sum_lo =
-                        dot_q4_k_q8_k_32_avx2_q4v_q8v(q4_lo, q8_lo[row]);
-                const int32_t sum_hi =
-                        dot_q4_k_q8_k_32_avx2_q4v_q8v(q4_hi, q8_hi[row]);
-#endif
                 iacc[row][lane] = scale_lo * sum_lo + scale_hi * sum_hi;
+#else
+                // Fold the two six-bit scales into madd_epi16 before the
+                // horizontal sum. 64 * 15 * 128 * 63 fits in int32.
+                const __m256i lo = dot_q4_k_q8_k_32_avx2_q4v_q8v_scaled_i32x8(
+                        q4_lo, q8_lo[row], scale_lo);
+                const __m256i hi = dot_q4_k_q8_k_32_avx2_q4v_q8v_scaled_i32x8(
+                        q4_hi, q8_hi[row], scale_hi);
+                iacc[row][lane] = hsum256_epi32(_mm256_add_epi32(lo, hi));
+#endif
                 iacc_min[row][lane] =
                         min_lo * bsum_lo[row] + min_hi * bsum_hi[row];
             }

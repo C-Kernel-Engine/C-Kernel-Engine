@@ -145,6 +145,54 @@ class NightlyArtifactStatusTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertEqual(completed.stdout.splitlines()[-1], str(shared_python))
 
+    def test_gelu_report_preserves_measured_error_and_tolerance(self):
+        runner = _load_runner()
+        # Exercise the producer and the nightly parser together. Both rounding
+        # the 0.15 limit down and rounding a near-boundary error can flip a gate.
+        report = subprocess.check_output(
+            [sys.executable, "-c", """
+# Reporting alone needs neither tensor operations nor a Torch installation.
+import sys, types
+sys.modules["torch"] = types.SimpleNamespace(Tensor=object)
+from test_utils import TestReport, TestResult
+report = TestReport("GELU Backward", shape="N=4096")
+report.add_result(TestResult("Fast (sigmoid)", True, 0.115, 0.15))
+report.add_result(TestResult("OverLimit", True, 0.15000001, 0.15))
+report.print_report()
+"""], cwd=ROOT / "unittest", text=True)
+        cases = runner.parse_sub_tests(report)
+        self.assertEqual(len(cases), 2)
+        self.assertEqual((cases[0].max_diff, cases[0].tolerance), (0.115, 0.15))
+        self.assertFalse(runner.blocking_case(cases[:1]))
+        self.assertIn("OverLimit", runner.blocking_case(cases))
+
+    def test_dashboard_reuses_only_successful_same_run_map_gate(self):
+        runner = _load_runner()
+        dashboard = runner.MAKE_TARGETS["v8_architecture_contracts"]
+        gate = runner.MAKE_TARGETS["v8_kernel_map_contracts"]
+        self.assertGreaterEqual(gate["timeout_sec"], dashboard["timeout_sec"])
+        for status in ("pass", "timeout", "skip", "fail", None):
+            prior = [] if status is None else [mock.Mock(
+                execution_kind="make", execution_id=gate["target"], execution_args=[], status=status)]
+            completed = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+            with mock.patch.object(runner.subprocess, "run", return_value=completed) as run:
+                runner.run_make_target(dashboard, prior_results=prior)
+            flags = ["-o", gate["target"]] if status == "pass" else []
+            self.assertEqual(run.call_args.args[0], ["make", *flags, dashboard["target"]])
+
+    def test_map_timeout_preserves_bounded_public_progress_only(self):
+        runner = _load_runner()
+        gate = runner.MAKE_TARGETS["v8_kernel_map_contracts"]
+        error = subprocess.TimeoutExpired("make", 900, output=b"x" * 50000 + b"last test", stderr=b"detail")
+        with mock.patch.object(runner.subprocess, "run", side_effect=error):
+            result = runner.run_make_target(gate)
+            private = runner.run_make_target(dict(gate, redact_output=True))
+        self.assertEqual(result.status, "timeout")
+        self.assertLessEqual(len(result.stdout), runner.FAIL_STDOUT_CHARS)
+        self.assertTrue(result.stdout.endswith("last test"))
+        self.assertEqual(result.stderr, "detail")
+        self.assertFalse(private.stdout or private.stderr)
+
     def test_make_target_inherits_the_runner_python(self) -> None:
         runner = _load_runner()
         target = {

@@ -265,8 +265,11 @@ class GgmlAttentionPacketTests(unittest.TestCase):
         expected = fp64_reference(q, k, v)
         self.assertEqual(identity["source_revision"], subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=tree, text=True).strip())
-        self.assertLess(float(np.max(np.abs(actual - expected))), 2e-4)
-        self.assertGreater(float(np.max(np.abs(actual - expected))), 1e-5)
+        # The pinned GGML dot reads FP32 queries. Require sensitivity to
+        # rounding with a counterfactual operand, never a minimum oracle error.
+        rounded = fp64_reference(q.astype(np.float16).astype(np.float32), k, v)
+        self.assertGreater(float(np.max(np.abs(rounded - expected))), 1e-5)
+        self.assertLess(float(np.max(np.abs(actual - expected))), 2e-6)
         self.assertGreater(float(np.max(np.abs(actual[0] - actual[-1]))), 0.1)
 
     def test_full_flash_geometry_and_operand_contract(self):
