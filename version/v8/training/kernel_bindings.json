@@ -879,11 +879,11 @@
         },
         {
           "name": "num_heads",
-          "source": "dim:ssm_time_step_rank"
+          "source": "dim:recurrent_num_heads"
         },
         {
           "name": "state_dim",
-          "source": "dim:ssm_state_size"
+          "source": "dim:recurrent_head_dim"
         },
         {
           "name": "norm_eps",
@@ -1174,11 +1174,11 @@
         },
         {
           "name": "num_heads",
-          "source": "dim:gate_dim"
+          "source": "dim:recurrent_num_heads"
         },
         {
           "name": "state_dim",
-          "source": "dim:ssm_state_size"
+          "source": "const:1"
         }
       ]
     },
@@ -1277,12 +1277,8 @@
           "source": "runtime:seq_len"
         },
         {
-          "name": "num_heads",
-          "source": "dim:gate_dim"
-        },
-        {
-          "name": "state_dim",
-          "source": "dim:ssm_state_size"
+          "name": "dim",
+          "source": "dim:recurrent_num_heads"
         }
       ]
     },
@@ -1327,14 +1323,12 @@
       "note": "Backward pass for recurrent convolution state window construction.",
       "params": [
         {"name": "d_conv_x", "source": "activation:d_conv_x", "cast": "const float*"},
-        {"name": "state_in", "source": "activation:state_in", "cast": "const float*"},
-        {"name": "q", "source": "activation:q", "cast": "const float*"},
-        {"name": "k", "source": "activation:k", "cast": "const float*"},
-        {"name": "v", "source": "activation:v", "cast": "const float*"},
+        {"name": "d_state_out", "source": "activation:d_state_out", "cast": "const float*"},
         {"name": "d_state_in", "source": "output:d_state_in", "cast": "float*"},
         {"name": "d_q", "source": "output:d_q", "cast": "float*"},
         {"name": "d_k", "source": "output:d_k", "cast": "float*"},
         {"name": "d_v", "source": "output:d_v", "cast": "float*"},
+        {"name": "d_conv_total", "source": "scratch:d_conv_total", "cast": "float*"},
         {"name": "history_len", "source": "dim:ssm_conv_history"},
         {"name": "num_seqs", "source": "dim:num_seqs"},
         {"name": "num_tokens", "source": "runtime:seq_len"},

@@ -422,7 +422,7 @@ def _infer_output_shape_numel(logical_op: str, out_name: str, config: Dict[str, 
     if logical_op == "recurrent_core":
         if out_name == "state_out":
             state_shape = list(train_config_v8._recurrent_state_shape(config))
-            return state_shape, int(state_shape[0] * state_shape[1] * state_shape[2])
+            return [t, *state_shape], int(t * state_shape[0] * state_shape[1] * state_shape[2])
         return [t, v_dim], t * v_dim
     if logical_op == "recurrent_norm_gate":
         return [t, v_dim], t * v_dim

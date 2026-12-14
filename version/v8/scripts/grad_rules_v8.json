@@ -429,6 +429,11 @@
               "kind": "grad_activation",
               "target_input": "packed_qkv"
             }
+          ],
+          "input_names": [
+            "d_q",
+            "d_k",
+            "d_v"
           ]
         }
       ]
@@ -467,6 +472,12 @@
               "kind": "tmp_grad_weight",
               "target_weight": "A"
             }
+          ],
+          "input_names": [
+            "d_gate",
+            "alpha",
+            "dt_bias",
+            "a"
           ]
         }
       ]
@@ -485,11 +496,7 @@
           "role": "core",
           "kernel_id": "recurrent_conv_state_update_backward_f32",
           "reads": [
-            "grad:conv_x",
-            "saved:state_in",
-            "saved:q",
-            "saved:k",
-            "saved:v"
+            "grad:conv_x"
           ],
           "writes": [
             {
@@ -511,7 +518,23 @@
               "name": "d_v",
               "kind": "grad_activation",
               "target_input": "v"
+            },
+            {
+              "name": "d_state_out",
+              "kind": "aux",
+              "shape_from_input": "state_in"
+            },
+            {
+              "name": "d_conv_total",
+              "kind": "aux",
+              "shape_from_output": "conv_x"
             }
+          ],
+          "input_names": [
+            "d_conv_x"
+          ],
+          "terminal_outputs": [
+            "state_out"
           ]
         }
       ]
@@ -543,6 +566,11 @@
               "kind": "tmp_grad_weight",
               "target_weight": "kernel"
             }
+          ],
+          "input_names": [
+            "d_out",
+            "conv_x",
+            "kernel"
           ]
         }
       ]
@@ -567,6 +595,10 @@
               "kind": "grad_activation",
               "target_input": "x"
             }
+          ],
+          "input_names": [
+            "d_out",
+            "x"
           ]
         }
       ]
@@ -590,6 +622,11 @@
               "kind": "grad_activation",
               "target_input": "packed_qkv"
             }
+          ],
+          "input_names": [
+            "d_q",
+            "d_k",
+            "d_v"
           ]
         }
       ]
@@ -622,6 +659,12 @@
               "kind": "grad_activation",
               "target_input": "k"
             }
+          ],
+          "input_names": [
+            "d_q_out",
+            "d_k_out",
+            "q",
+            "k"
           ]
         }
       ]
@@ -644,7 +687,6 @@
           "kernel_id": "gated_deltanet_autoregressive_backward_f32",
           "reads": [
             "grad:out",
-            "grad:state_out",
             "saved:q",
             "saved:k",
             "saved:v",
@@ -683,7 +725,25 @@
               "name": "d_state_in",
               "kind": "grad_activation",
               "target_input": "state_in"
+            },
+            {
+              "name": "d_state_out",
+              "kind": "aux",
+              "shape_from_input": "state_in"
             }
+          ],
+          "input_names": [
+            "d_out",
+            "q",
+            "k",
+            "v",
+            "g",
+            "beta",
+            "state_in",
+            "state_out"
+          ],
+          "terminal_outputs": [
+            "state_out"
           ]
         }
       ]
@@ -722,6 +782,12 @@
               "kind": "tmp_grad_weight",
               "target_weight": "weight"
             }
+          ],
+          "input_names": [
+            "d_out",
+            "x",
+            "gate",
+            "weight"
           ]
         }
       ]

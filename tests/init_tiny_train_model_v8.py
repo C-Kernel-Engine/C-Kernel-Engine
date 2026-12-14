@@ -210,7 +210,7 @@ def build_tiny_model(
                 _append_tensor(blob, entries, f"{prefix}.ssm_beta", _init_weight(rng, (gate_dim, embed_dim), init))
                 _append_tensor(blob, entries, f"{prefix}.ssm_conv1d", _init_weight(rng, (conv_channels, conv_kernel), init))
                 _append_tensor(blob, entries, f"{prefix}.ssm_dt_bias", np.zeros((gate_dim,), dtype=np.float32))
-                _append_tensor(blob, entries, f"{prefix}.ssm_a", np.ones((gate_dim,), dtype=np.float32))
+                _append_tensor(blob, entries, f"{prefix}.ssm_a", -np.ones((gate_dim,), dtype=np.float32))
                 _append_tensor(blob, entries, f"{prefix}.ssm_norm", np.ones((recurrent_head_dim,), dtype=np.float32))
                 _append_tensor(blob, entries, f"{prefix}.ssm_out", _init_weight(rng, (embed_dim, v_dim), init))
             else:
