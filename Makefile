@@ -1468,6 +1468,11 @@ v8-workflow-observe: test-workflow-graders
 test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests
 
+# Explicit integration target. Missing weights must fail a requested replay.
+.PHONY: test-v8-bienenelfe-tools
+test-v8-bienenelfe-tools:
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_bienenelfe_api.py tests/bienenelfe_replay/released_api.py
+
 .PHONY: test-v8-serve-localhost-e2e
 test-v8-serve-localhost-e2e:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_serve_localhost_e2e.py
@@ -1483,7 +1488,7 @@ endif
 
 .PHONY: test-v8-serve-native-jinja
 test-v8-serve-native-jinja:
-	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests/test_native_qwen_jinja_contract.py server/tests/test_serving_bundle.py
+	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests/test_native_qwen_jinja_contract.py server/tests/test_serving_bundle.py tests/test_bienenelfe_api.py
 
 .PHONY: test-native-session-v8
 test-native-session-v8: $(BUILD_DIR)/libckernel_engine.so ck-cli-v8 ck-session-v8
