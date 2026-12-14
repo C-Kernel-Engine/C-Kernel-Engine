@@ -1025,6 +1025,10 @@ TEST_SUITES = {
         "ZAYA Paired Trace and BF16 RoPE Input Contracts", "inference",
         ROOT / "tests" / "test_v8_zaya_trace_comparison.py", pytest=True,
     ),
+    "zaya_single_forward": TestSuite(
+        "Generated ZAYA BF16 Single-Forward Verification and Markov Drafts", "inference",
+        ROOT / "tests" / "test_v8_zaya_single_forward.py", pytest=True,
+    ),
     "zaya_decoder": TestSuite(
         "Generated ZAYA BF16 Token Readout and Continuation", "inference",
         ROOT / "tests" / "test_v8_zaya_decoder.py", pytest=True,
