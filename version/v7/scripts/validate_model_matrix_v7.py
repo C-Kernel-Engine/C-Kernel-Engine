@@ -17,7 +17,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -79,8 +78,9 @@ def _cache_dir() -> Path:
     default = Path.home() / ".cache" / "ck-engine-v7" / "models"
     try:
         default.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=default, prefix=".ck_write_probe.") as probe:
-            probe.write(b"ok")
+        probe = default / ".ck_write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
         return default
     except Exception:
         fallback = ROOT / ".ck_cache"
