@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structCKModelConfig.html":[1,0,77],
 "structCKModelConfig.html#a01453afe2f69986d9ca04a10f7b9d0a4":[1,0,77,11],
 "structCKModelConfig.html#a18a327829d25405e92ba46a79009b89f":[1,0,77,1],
 "structCKModelConfig.html#a29e2840f627ec455aca6820f5f671999":[1,0,77,7],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structCPUInfo.html#a5392c3ca44cc97b171ee980e48408e03":[1,0,99,12],
 "structCPUInfo.html#a56944d65b1cfd32ed417f22613fd3625":[1,0,99,1],
 "structCPUInfo.html#a5ee89af0328fd68d00101afcd4072405":[1,0,99,8],
-"structCPUInfo.html#a660af436345a21868c7c6f0160cd7513":[1,0,99,7],
-"structCPUInfo.html#a675b39fcccd4eac9995984acbe5d3d15":[1,0,99,24]
+"structCPUInfo.html#a660af436345a21868c7c6f0160cd7513":[1,0,99,7]
 };

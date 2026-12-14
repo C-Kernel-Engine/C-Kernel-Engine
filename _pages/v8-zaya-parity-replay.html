@@ -1,12 +1,92 @@
-<!-- TITLE: ZAYA BF16 parity replay -->
+<!-- TITLE: ZAYA1.5 CPU diffusion decoding and multi-token prediction -->
 <!-- NAV: parity -->
 <div class="container">
-<h1>ZAYA BF16 parity replay</h1>
-<p>The released graph has an offline generated C token-to-logit path. The
-acceptance case uses the published checkpoint, identical prompt tokens
-and teacher-forced cached continuation. Keep full-model parity open
-until the entire trajectory passes on more than one prompt.</p>
-<h2>Capture and compare</h2>
+<h1>ZAYA1.5 CPU diffusion decoding and multi-token prediction</h1>
+<p>C-Kernel-Engine (CKE) runs <strong>ZAYA1.5-8B-Diffusion</strong> on CPU
+in an experimental offline BF16 replay. Generated C runs the 40-layer
+decoder and verifies multiple draft tokens per pass. On a Ryzen 9 9950X3D
+the checksum chat accepted two drafts before a correction. The France
+prompt rejected the first draft. All six compared target rows passed
+the PyTorch tolerance across these two short examples.</p>
+<p>This form of multi-token prediction (MTP) uses the model's own
+masked diffusion head. The <a href="#single-forward">replay instructions</a>
+exercise the draft head and the target decoder together. The
+<a href="#autoregressive">autoregressive baseline</a> tests the decoder alone.
+A throughput comparison requires a resident runtime and longer runs.</p>
+<h2 id="single-forward">ZAYA1.5 single-forward diffusion on CPU</h2>
+<p>The experimental greedy BF16 replay uses the
+<a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153">released checkpoint and draft heads</a>.
+It follows the <a href="https://github.com/vllm-project/vllm/pull/73426">single-forward schedule</a>.
+The initial pass takes the prompt, ignores seven placeholder candidates
+and emits a target token and seven proposals. Each subsequent decoder
+pass processes one anchor, seven candidates and sixteen mask positions.
+Mask rows share the prefix through the anchor and attend to each other.
+Their rotary positions and convolution history restart at the fork.
+Packed expert batches are separate so speculative rows cannot change
+the reduction order used for the prompt.</p>
+<p>The generated <code>markov_mtp</code> circuit verifies a contiguous
+greedy prefix and selects the target token at the first mismatch or
+after all matches. If <em>a</em> candidates match, draft <em>i</em>
+uses canvas row <em>a + 1 + i</em>. Each step gathers the previous
+token's rank-256 embedding, projects it with the transposed second
+matrix, adds the canvas logits before BF16 rounding and chooses the
+first maximum. The host retains the verified KV rows and the last
+two QK inputs and delayed value input. The bonus is the next anchor.</p>
+<pre><code class="language-sh">taskset -c 0-7 python tests/capture_zaya_text_reference.py \
+  --model "$model" --output "$reference" --threads 8 --chat \
+  --prompt 'Explain why a checksum changes when a file changes.'
+CK_NUM_THREADS=8 taskset -c 0-7 python -m tests.replay_zaya_single_forward \
+  --checkpoint "$model" --reference "$reference/reference.npz" \
+  --output "$run" --packed --passes 2
+python scripts/nightly_runner.py --tests zaya_single_forward --require-executed
+</code></pre>
+<p>For a local copy, pass <code>--checkpoint-revision</code> with the
+source commit. An unlabelled copy outside a snapshot directory reports
+an unknown revision. The default four-row capture can run out before
+two passes finish on a different prompt. A missing target row fails
+the replay even when all available rows agree. Unused reference rows
+are allowed. The first EOS ends the consumed prefix.</p>
+<p>Check <code>summary.json</code> for the stop reason, profile, revision,
+coverage and timing, and each numbered directory's <code>result.json</code>
+for proposals and errors. Require a passing exit code and parity status,
+zero unchecked tokens and matching generated and compared counts.
+Bootstrap contributes one target token and no draft attempts.
+Each later block attempts seven drafts. Accepted counts include only
+consumed candidates. The first mismatch contributes a correction and a
+fully accepted block can emit a bonus. Neither is counted as an accepted
+draft.</p>
+<p>Build time includes initial setup and per-pass compilation and weight
+loading. Forward, proposal and verification, retention and oracle times
+are separate. The original per-pass <code>seconds</code> covers execution
+through retention. Total wall time includes setup, execution, reference
+checks and orchestration. See the
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/1606">portable AVX2 arithmetic investigation</a>
+for layer-zero evidence and the layer-nine expert switch.</p>
+<p>Use fresh output directories and an AVX512-BF16 CPU for the packed
+profile. On Ryzen the two passes committed <code>[107]</code> and
+<code>[818, 2430, 19565]</code>. The second pass accepted two drafts.
+All four reference rows passed the existing absolute and relative
+tolerances of 0.02 each. The maximum absolute errors per pass were
+0.125 and 0.0625. Both the canvas projection and conditional scores
+matched PyTorch with the same hidden inputs and ordered accumulation
+precision after rounding. This comparison does not independently certify
+the masked backbone against vLLM. The small nightly fixture additionally
+checks all acceptance lengths and compares the canvas to a separate
+contiguous masked pass.</p>
+<p>For the second fixture, omit <code>--chat</code> and set
+<code>--prompt 'The capital of France is'</code> with new output directories.
+The two packed passes produced 142253 and 1390. Their maximum absolute
+errors were 0.5 and 0.25, within the same per-logit bounds.</p>
+<p>Inspect the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/b5a3e36face7f3b1c4187ef2615aacd0e86191a3/version/v8/scripts/build_markov_mtp_v8.py">generated circuit builder</a>
+and the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1604">implementation and validation report</a>.</p>
+<p>The portable AVX2 profile remains experimental. On the literal
+France prompt both the ordinary decoder and the initial joint replay
+selected 207071 instead of 142253. Each exceeded tolerance at 18,708
+logits. Keep this case open. The replay rebuilds the decoder for each
+cache length, stages the two circuits separately and times execution
+without construction or the oracle. It does not establish serving
+throughput, stochastic sampling, quantization or training support.</p>
+<h2 id="autoregressive">Capture and compare autoregressive decoding</h2>
 <p>Use the same machine and CPU affinity for both sides. Record checkpoint
 revision, shard hashes, Transformers and PyTorch versions, CPU, thread
 count, and the CKE revision. The commands below use a preinstalled local

@@ -2243,6 +2243,19 @@ python3 version/v8/scripts/replay_checked_entry_v8.py "$bundle" --identity-sha25
     <li>Unsupported features clearly listed (the honest-limitation sentence is part of the deliverable)</li>
   </ul>
 
+  <h3 id="public-evidence">Make a model result easy to verify</h3>
+  <p>Start with a question a user might ask, such as “Can I run ZAYA1.5
+  diffusion decoding on CPU?” Check any reported gap against the publisher's
+  implementation and a CKE run. If execution fails, save the failing input
+  and add a regression. If the feature already works, make its evidence
+  easier to find.</p>
+  <p>Use the exact checkpoint name and execution mode in the page title
+  and summary. Link the page from the relevant README table. Publish the
+  command, revision, hardware, precision, reference, measured outputs
+  and remaining limits. Distinguish offline replay from resident serving.
+  The <a href="v8-zaya-parity-replay.html">ZAYA1.5 CPU replay</a> shows
+  both an accepted draft prefix and an immediate rejection.</p>
+
   <h2 id="further">Further reading</h2>
   <ul>
     <li><a href="kernel-maps.html">Kernel maps and provider selection</a> &mdash; the resolver, selection traces, and the map-level contributor recipe</li>
