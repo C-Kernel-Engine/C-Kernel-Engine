@@ -41,7 +41,7 @@ def _ptr(arr: np.ndarray):
     return arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
 
 
-def main() -> None:
+def test_forward_backward() -> None:
     torch.manual_seed(0)
     rows, num_heads, state_dim = 9, 4, 32
     dim = num_heads * state_dim
@@ -107,4 +107,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    main()
+    test_forward_backward()

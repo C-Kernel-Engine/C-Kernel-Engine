@@ -51,5 +51,5 @@
     {"name": "state_dim", "source": "dim:recurrent_head_dim"},
     {"name": "norm_eps", "source": "dim:rms_eps"}
   ]},
-  "tests": {"parity": ["Real Qwen3.6-27B grouped Q/K buffers across the full prompt."]}
+  "tests": {"unit": ["tests/test_deltanet_pytorch_bf16.py"], "oracle": "PyTorch grouped recurrent state and BF16 output", "parity": ["Real Qwen3.6-27B grouped Q/K buffers across the full prompt."]}
 }

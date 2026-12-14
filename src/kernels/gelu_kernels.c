@@ -139,48 +139,14 @@ static void ck_gelu_ggml_table_init(void) {
     }
 }
 
-/* Fast vectorized exp approximation (same as softmax_kernels.c) */
+#include "ck_exp_reduced.h"
+
 #if defined(__AVX512F__)
-static inline __m512 exp512_fast(__m512 x) {
-    // Clamp to avoid overflow/underflow
-    x = _mm512_max_ps(x, _mm512_set1_ps(-88.0f));
-    x = _mm512_min_ps(x, _mm512_set1_ps(88.0f));
-
-    const __m512 log2e = _mm512_set1_ps(1.4426950408889634f);
-    const __m512 c1 = _mm512_set1_ps(0.693359375f);
-    const __m512 c2 = _mm512_set1_ps(-2.12194440e-4f);
-
-    __m512 t = _mm512_mul_ps(x, log2e);
-    __m512 ti = _mm512_roundscale_ps(t, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
-
-    __m512 rx = _mm512_sub_ps(x, _mm512_mul_ps(ti, c1));
-    rx = _mm512_sub_ps(rx, _mm512_mul_ps(ti, c2));
-
-    // Polynomial approximation
-    const __m512 p0 = _mm512_set1_ps(1.0f);
-    const __m512 p1 = _mm512_set1_ps(0.6931471805599453f);
-    const __m512 p2 = _mm512_set1_ps(0.24022650695910071f);
-    const __m512 p3 = _mm512_set1_ps(0.05550410866482157f);
-    const __m512 p4 = _mm512_set1_ps(0.009618129107628477f);
-
-    __m512 poly = _mm512_fmadd_ps(p4, rx, p3);
-    poly = _mm512_fmadd_ps(poly, rx, p2);
-    poly = _mm512_fmadd_ps(poly, rx, p1);
-    poly = _mm512_fmadd_ps(poly, rx, p0);
-
-    __m512i ti_int = _mm512_cvtps_epi32(ti);
-    ti_int = _mm512_add_epi32(ti_int, _mm512_set1_epi32(127));
-    ti_int = _mm512_slli_epi32(ti_int, 23);
-    __m512 scale = _mm512_castsi512_ps(ti_int);
-
-    return _mm512_mul_ps(poly, scale);
-}
-
 // Fast vectorized tanh: tanh(x) = (exp(2x) - 1) / (exp(2x) + 1)
 static inline __m512 tanh512_fast(__m512 x) {
     __m512 two = _mm512_set1_ps(2.0f);
     __m512 one = _mm512_set1_ps(1.0f);
-    __m512 exp2x = exp512_fast(_mm512_mul_ps(two, x));
+    __m512 exp2x = ck_exp512_reduced(_mm512_mul_ps(two, x));
     __m512 num = _mm512_sub_ps(exp2x, one);
     __m512 den = _mm512_add_ps(exp2x, one);
     return _mm512_div_ps(num, den);
@@ -188,43 +154,10 @@ static inline __m512 tanh512_fast(__m512 x) {
 #endif
 
 #if defined(__AVX2__) && defined(__FMA__)
-static inline __m256 exp256_fast(__m256 x) {
-    x = _mm256_max_ps(x, _mm256_set1_ps(-88.0f));
-    x = _mm256_min_ps(x, _mm256_set1_ps(88.0f));
-
-    const __m256 log2e = _mm256_set1_ps(1.4426950408889634f);
-    const __m256 c1 = _mm256_set1_ps(0.693359375f);
-    const __m256 c2 = _mm256_set1_ps(-2.12194440e-4f);
-
-    __m256 t = _mm256_mul_ps(x, log2e);
-    __m256 ti = _mm256_round_ps(t, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
-
-    __m256 rx = _mm256_sub_ps(x, _mm256_mul_ps(ti, c1));
-    rx = _mm256_sub_ps(rx, _mm256_mul_ps(ti, c2));
-
-    const __m256 p0 = _mm256_set1_ps(1.0f);
-    const __m256 p1 = _mm256_set1_ps(0.6931471805599453f);
-    const __m256 p2 = _mm256_set1_ps(0.24022650695910071f);
-    const __m256 p3 = _mm256_set1_ps(0.05550410866482157f);
-    const __m256 p4 = _mm256_set1_ps(0.009618129107628477f);
-
-    __m256 poly = _mm256_fmadd_ps(p4, rx, p3);
-    poly = _mm256_fmadd_ps(poly, rx, p2);
-    poly = _mm256_fmadd_ps(poly, rx, p1);
-    poly = _mm256_fmadd_ps(poly, rx, p0);
-
-    __m256i ti_int = _mm256_cvtps_epi32(ti);
-    ti_int = _mm256_add_epi32(ti_int, _mm256_set1_epi32(127));
-    ti_int = _mm256_slli_epi32(ti_int, 23);
-    __m256 scale = _mm256_castsi256_ps(ti_int);
-
-    return _mm256_mul_ps(poly, scale);
-}
-
 static inline __m256 tanh256_fast(__m256 x) {
     __m256 two = _mm256_set1_ps(2.0f);
     __m256 one = _mm256_set1_ps(1.0f);
-    __m256 exp2x = exp256_fast(_mm256_mul_ps(two, x));
+    __m256 exp2x = ck_exp256_reduced(_mm256_mul_ps(two, x));
     __m256 num = _mm256_sub_ps(exp2x, one);
     __m256 den = _mm256_add_ps(exp2x, one);
     return _mm256_div_ps(num, den);
@@ -1015,7 +948,7 @@ void gelu_backward_fast(const float *input,
 
         // s = sigmoid(beta * x) = 1 / (1 + exp(-beta * x))
         __m512 neg_beta_x = _mm512_mul_ps(neg_beta_vec, x);
-        __m512 exp_neg = exp512_fast(neg_beta_x);
+        __m512 exp_neg = ck_exp512_reduced(neg_beta_x);
         __m512 s = _mm512_div_ps(one_vec, _mm512_add_ps(one_vec, exp_neg));
 
         // gelu_derivative = s * (1 + x * (1 - s) * beta)
@@ -1046,7 +979,7 @@ void gelu_backward_fast(const float *input,
 
         // s = sigmoid(beta * x) = 1 / (1 + exp(-beta * x))
         __m256 neg_beta_x = _mm256_mul_ps(neg_beta_vec, x);
-        __m256 exp_neg = exp256_fast(neg_beta_x);
+        __m256 exp_neg = ck_exp256_reduced(neg_beta_x);
         __m256 s = _mm256_div_ps(one_vec, _mm256_add_ps(one_vec, exp_neg));
 
         // gelu_derivative = s * (1 + x * (1 - s) * beta)
