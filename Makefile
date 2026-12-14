@@ -4519,6 +4519,7 @@ test-v8-decoder-matrix: ck-cli-v8
 .PHONY: certify-v8-models test-v8-model-rotation nightly-v8-models
 test-v8-model-rotation:
 	$(PYTHON) $(PYTHONFLAGS) -m unittest discover -s tests -p test_v8_model_rotation.py
+	$(PYTHON) $(PYTHONFLAGS) -m unittest discover -s tests -p test_v8_replay_memory.py
 
 certify-v8-models nightly-v8-models: test-v8-model-rotation $(if $(CK_MODEL_INVENTORY),ck-session-v8 $(BUILD_DIR)/libckernel_engine.so)
 	CK_REPLAY_THREADPOOL=1 CK_NUM_THREADS=$${CK_NUM_THREADS:-4} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-4} \
