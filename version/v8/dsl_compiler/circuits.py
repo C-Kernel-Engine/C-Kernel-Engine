@@ -905,28 +905,79 @@ def _kernel_port_size_bytes(
     return elements * _dtype_size_bytes(str(port.get("dtype", "fp32")))
 
 
+def _projection_write_bytes(op: Dict, kernel: Dict, layout: Dict) -> Dict[str, int]:
+    """Resolve contiguous FP32 projection outputs using the provider's ABI dimensions."""
+    if kernel.get("op") not in ("gemm", "gemv"):
+        return {}
+    abi = kernel.get("call_abi") or {}
+    dimensions = {
+        arg["name"]: arg["source"][4:]
+        for arg in abi.get("params", [])
+        if str(arg.get("source", "")).startswith("dim:")
+    }
+    sizes = {}
+    params = op.get("params") or {}
+    for port in kernel.get("outputs", []):
+        name = port["name"]
+        if name not in op.get("outputs", {}) or port.get("dtype") != "fp32":
+            continue
+        shape = port.get("shape")
+        if shape not in (["M"], ["M", "N"]):
+            continue
+        # GEMV's M is usually output width. GEMM's M is usually token count.
+        if any(dimensions.get(axis) not in params for axis in shape):
+            continue
+        resolved = {axis: params[dimensions[axis]] for axis in shape}
+        if (op.get("op") == "logits" and shape == ["M", "N"]
+                and layout.get("config", {}).get("logits_layout") == "last"):
+            resolved["M"] = 1
+        sizes[name] = _kernel_port_size_bytes(port, resolved, {})
+        if not sizes[name]:
+            raise RuntimeError(f"HARD ACTIVATION EXTENT FAULT: unknown projection size for {name}")
+    return sizes
+
+
 def _validate_lowered_activation_memory(
-    lowered_ir: Dict[str, Any], layout: Dict[str, Any]
+    lowered_ir: Dict[str, Any], layout: Dict[str, Any], registry: Optional[Dict] = None
 ) -> Dict[str, Any]:
     """Fail closed when a lowered write can exceed its physical allocation."""
     memory = layout.get("memory", {})
     activation_memory = memory.get("activations", {})
     arena = memory.get("arena", {})
     buffers = activation_memory.get("buffers", [])
-    activation_bytes = int(activation_memory.get("size", 0) or 0)
-    packed_layout = str(arena.get("mode", "region")) == "packed"
-    activation_base = (
-        int(arena.get("activations_base", 0) or 0) if packed_layout else 0
-    )
-    activation_limit = activation_base + activation_bytes
-    by_name = {str(buf.get("name")): buf for buf in buffers}
+    def extent(value: Any, label: str) -> int:
+        if type(value) is not int or not 0 <= value <= SIZE_MAX:
+            raise RuntimeError(f"HARD ACTIVATION LAYOUT FAULT: invalid {label} {value!r}")
+        return value
 
+    activation_bytes = extent(activation_memory.get("size", 0), "activation size")
+    mode = arena.get("mode", "region")
+    if mode not in ("region", "packed"):
+        raise RuntimeError(f"HARD ACTIVATION LAYOUT FAULT: invalid mode {mode!r}")
+    # Packed offsets already include the weight prefix. Region offsets are local.
+    prefix = extent(arena.get("activations_base", 0), "activation base")
+    activation_base = prefix if mode == "packed" else 0
+    activation_limit = activation_base + activation_bytes
+    if "total_size" in arena and prefix + activation_bytes > extent(arena["total_size"], "arena size"):
+        raise RuntimeError("HARD ACTIVATION LAYOUT FAULT: activations exceed physical arena")
+    weights = memory.get("weights", {})
+    if "activations_base" in arena and weights:
+        base = extent(weights.get("base_offset", arena.get("weights_base", 0)), "weight base")
+        if base != arena.get("weights_base", base) or base + extent(weights["size"], "weight size") > prefix:
+            raise RuntimeError("HARD ACTIVATION LAYOUT FAULT: inconsistent weight prefix")
+
+    by_name = {}
     previous_end = activation_base
     previous_name = "<activation-base>"
-    for buf in sorted(buffers, key=lambda item: int(item.get("offset", 0) or 0)):
-        name = str(buf.get("name", "<unnamed>"))
-        offset = int(buf.get("offset", 0) or 0)
-        size = int(buf.get("size", 0) or 0)
+    for buf in sorted(buffers, key=lambda item: extent(item.get("offset"), "buffer offset")):
+        name = buf.get("name")
+        if not isinstance(name, str) or not name or name in by_name:
+            raise RuntimeError(f"HARD ACTIVATION LAYOUT FAULT: invalid or duplicate buffer {name!r}")
+        by_name[name] = buf
+        offset = buf["offset"]
+        size = extent(buf.get("size"), f"{name} size")
+        if "abs_offset" in buf and extent(buf["abs_offset"], f"{name} absolute offset") != prefix + offset - activation_base:
+            raise RuntimeError(f"HARD ACTIVATION LAYOUT FAULT: inconsistent absolute offset for {name}")
         end = offset + size
         if offset < activation_base or size < 0 or end > activation_limit:
             raise RuntimeError(
@@ -941,19 +992,57 @@ def _validate_lowered_activation_memory(
         previous_end = end
         previous_name = name
 
+    kernels = {kernel["id"]: kernel for kernel in (registry or {}).get("kernels", [])}
+    projection_writes: List[Dict[str, Any]] = []
+
+    def check_write(op: Dict, layer: int, port: str, required: int) -> Dict:
+        binding = op["outputs"][port]
+        name = binding["buffer"]
+        allocation = by_name[name]
+        relative = binding["activation_offset"] - allocation["offset"]
+        available = allocation["size"] - relative
+        if not 0 < required <= available:
+            raise RuntimeError(
+                f"HARD ACTIVATION EXTENT FAULT: {op.get('op')} layer={layer} "
+                f"provider={op.get('kernel')} writes {required} bytes to {name} "
+                f"at relative offset {relative}, but only {available} bytes are available"
+            )
+        return {
+            "op": str(op.get("op", "")), "layer": layer,
+            "provider": str(op.get("kernel", "")), "port": port,
+            "buffer": name, "relative_offset": relative,
+            "required_bytes": required, "available_bytes": available,
+        }
+
     write_contracts: List[Dict[str, Any]] = []
     copy_write_contracts: List[Dict[str, Any]] = []
     scratch_contracts: List[Dict[str, Any]] = []
     external_runtime_scratch: List[Dict[str, Any]] = []
     operations = lowered_ir.get("operations", []) if isinstance(lowered_ir, dict) else []
+    binding_counts = {"activations": 0, "outputs": 0}
     for op in operations:
+        layer = op.get("layer")
+        layer = -1 if layer is None else int(layer)
+        # Validate each bound address, even when the kernel has no byte-size rule.
+        for field in binding_counts:
+            for port, binding in (op.get(field) or {}).items():
+                name = binding.get("buffer")
+                owner = by_name.get(name)
+                address = binding.get("activation_offset")
+                if (owner is None or type(address) is not int
+                        or not owner["offset"] <= address < owner["offset"] + owner["size"]):
+                    raise RuntimeError(
+                        f"HARD ACTIVATION EXTENT FAULT: {op.get('op')} layer={layer} "
+                        f"{field}.{port} offset {address!r} outside owner {name!r}"
+                    )
+                binding_counts[field] += 1
         for scratch in op.get("scratch", []) or []:
             if not isinstance(scratch, dict):
                 continue
             if scratch.get("runtime_expr"):
                 external_runtime_scratch.append({
                     "op": str(op.get("op", "")),
-                    "layer": int(op.get("layer", -1) or -1),
+                    "layer": layer,
                     "provider": str(op.get("kernel", "")),
                     "scratch": str(scratch.get("name", "")),
                     "storage": "external_runtime",
@@ -1013,7 +1102,7 @@ def _validate_lowered_activation_memory(
                     )
             scratch_contracts.append({
                 "op": str(op.get("op", "")),
-                "layer": int(op.get("layer", -1) or -1),
+                "layer": layer,
                 "provider": str(op.get("kernel", "")),
                 "scratch": str(scratch.get("name", "")),
                 "buffer": owner_name,
@@ -1031,36 +1120,21 @@ def _validate_lowered_activation_memory(
                     f"HARD ACTIVATION EXTENT FAULT: residual_save layer={op.get('layer')} "
                     "has no positive copy extent or concrete destination"
                 )
-            buffer_name = str(output.get("buffer", ""))
-            allocation = by_name.get(buffer_name)
-            if allocation is None:
+            source = (op.get("activations") or {}).get("src")
+            if not source:
+                raise RuntimeError("HARD ACTIVATION EXTENT FAULT: residual_save missing src")
+            src = by_name[source["buffer"]]
+            available = src["offset"] + src["size"] - source["activation_offset"]
+            if required > available:
                 raise RuntimeError(
-                    f"HARD ACTIVATION EXTENT FAULT: residual_save layer={op.get('layer')} "
-                    f"targets unknown buffer {buffer_name!r}"
+                    f"HARD ACTIVATION EXTENT FAULT: residual_save layer={layer} "
+                    f"src reads {required} bytes from {source['buffer']}, but only {available} bytes are available"
                 )
-            allocation_offset = int(allocation.get("offset", 0) or 0)
-            output_offset = int(
-                output.get("activation_offset", allocation_offset) or allocation_offset
-            )
-            relative_offset = output_offset - allocation_offset
-            available = int(allocation.get("size", 0) or 0) - relative_offset
-            if relative_offset < 0 or required > available:
-                raise RuntimeError(
-                    f"HARD ACTIVATION EXTENT FAULT: residual_save layer={op.get('layer')} "
-                    f"provider={op.get('kernel')} writes {required} bytes to {buffer_name} "
-                    f"at relative offset {relative_offset}, but only {available} bytes are available"
-                )
-            copy_write_contracts.append(
-                {
-                    "op": "residual_save",
-                    "layer": int(op.get("layer", -1) or -1),
-                    "provider": str(op.get("kernel", "")),
-                    "buffer": buffer_name,
-                    "relative_offset": relative_offset,
-                    "required_bytes": required,
-                    "available_bytes": available,
-                }
-            )
+            copy_write_contracts.append(check_write(op, layer, "dst", required))
+
+        kernel = kernels.get(op.get("kernel"), {})
+        for port, size in _projection_write_bytes(op, kernel, layout).items():
+            projection_writes.append(check_write(op, layer, port, size))
 
         capability = op.get("resolved_codegen_capability") or {}
         if capability.get("operator_family") != "activation_quantization":
@@ -1073,6 +1147,12 @@ def _validate_lowered_activation_memory(
             raise RuntimeError(
                 f"HARD ACTIVATION EXTENT FAULT: {op.get('kernel')} has incomplete "
                 f"quantized output storage metadata: {storage}"
+            )
+        canonical_elements = {"q8_k": 256, "q8_0": 32}[fmt]
+        if block_elements != canonical_elements:
+            raise RuntimeError(
+                f"HARD ACTIVATION EXTENT FAULT: {op.get('kernel')} declares "
+                f"block_elements={block_elements} for {fmt}, expected {canonical_elements}"
             )
         canonical_block_bytes = _dtype_size_bytes(f"{fmt}_block")
         if block_bytes != canonical_block_bytes:
@@ -1103,48 +1183,22 @@ def _validate_lowered_activation_memory(
                 f"HARD ACTIVATION EXTENT FAULT: {op.get('op')} layer={op.get('layer')} "
                 "has no concrete output allocation"
             )
-        buffer_name = str(output.get("buffer", ""))
-        allocation = by_name.get(buffer_name)
-        if allocation is None:
-            raise RuntimeError(
-                f"HARD ACTIVATION EXTENT FAULT: {op.get('op')} layer={op.get('layer')} "
-                f"targets unknown buffer {buffer_name!r}"
-            )
         required = rows * (width // block_elements) * block_bytes
-        allocation_offset = int(allocation.get("offset", 0) or 0)
-        output_offset = int(
-            output.get("activation_offset", allocation_offset) or allocation_offset
-        )
-        relative_offset = output_offset - allocation_offset
-        available = int(allocation.get("size", 0) or 0) - relative_offset
-        if relative_offset < 0 or required > available:
-            raise RuntimeError(
-                f"HARD ACTIVATION EXTENT FAULT: {op.get('op')} layer={op.get('layer')} "
-                f"provider={op.get('kernel')} writes {required} bytes to {buffer_name} "
-                f"at relative offset {relative_offset}, but only {available} bytes are available"
-            )
-        write_contracts.append(
-            {
-                "op": str(op.get("op", "")),
-                "layer": int(op.get("layer", -1) or -1),
-                "provider": str(op.get("kernel", "")),
-                "buffer": buffer_name,
-                "relative_offset": relative_offset,
-                "required_bytes": required,
-                "available_bytes": available,
-            }
-        )
+        write_contracts.append(check_write(op, layer, "output", required))
 
     return {
         "status": "PASS",
         "activation_buffer_count": len(buffers),
+        "input_address_count": binding_counts["activations"],
+        "output_address_count": binding_counts["outputs"],
+        "projection_write_count": len(projection_writes),
         "quantized_write_count": len(write_contracts),
         "copy_write_count": len(copy_write_contracts),
         "scratch_contract_count": len(scratch_contracts),
         "external_runtime_scratch_count": len(external_runtime_scratch),
         "arena_bytes": activation_bytes,
         "arena_base": activation_base,
-        "writes": copy_write_contracts + write_contracts,
+        "writes": copy_write_contracts + write_contracts + projection_writes,
         "scratch": scratch_contracts,
         "external_runtime_scratch": external_runtime_scratch,
     }

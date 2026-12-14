@@ -15,6 +15,7 @@ from .configuration import (
     _template_activation_bindings,
 )
 from .activations import (
+    _attention_scratch_limits,
     _align_up,
     _audio_activation_specs,
     _encoder_decoder_activation_specs,
@@ -398,20 +399,11 @@ def generate_memory_layout(
     head_dim = int(head_dim)
     num_heads = int(num_heads)
     num_kv_heads = int(num_kv_heads)
-    def _positive_int_config(name: str, default: int) -> int:
-        try:
-            value = int(config.get(name, default) or default)
-        except Exception:
-            value = default
-        return value if value > 0 else default
-
-    max_q_head_dim = max(head_dim, _positive_int_config("max_q_head_dim", head_dim))
-    max_k_head_dim = max(head_dim, _positive_int_config("max_k_head_dim", head_dim))
-    max_v_head_dim = max(head_dim, _positive_int_config("max_v_head_dim", head_dim))
+    max_heads, max_kv_heads, max_q_head_dim, max_k_head_dim, max_v_head_dim = (
+        _attention_scratch_limits(config, num_heads, num_kv_heads, head_dim)
+    )
     kv_cache_head_dim = max(
-        max_k_head_dim,
-        max_v_head_dim,
-        _positive_int_config("kv_cache_head_dim", head_dim),
+        max_k_head_dim, max_v_head_dim, int(config.get("kv_cache_head_dim") or head_dim)
     )
     max_attn_head_dim = max(max_q_head_dim, max_k_head_dim, max_v_head_dim, kv_cache_head_dim)
     kv_cache_token_stride_total = int(config.get("kv_cache_token_stride_total", 0) or 0)
@@ -548,28 +540,29 @@ def generate_memory_layout(
 
     # Layer scratch buffers (reused across layers)
     # Q output: [num_heads, seq_len, head_dim]
-    q_size = num_heads * seq_len * max_q_head_dim * 4
-    add_buffer("q_scratch", q_size, f"[{num_heads}, {seq_len}, {max_q_head_dim}]")
+    q_size = max_heads * seq_len * max_q_head_dim * 4
+    add_buffer("q_scratch", q_size, f"[{max_heads}, {seq_len}, {max_q_head_dim}]")
 
-    # K output: [num_kv_heads, seq_len, max_k_head_dim]
-    k_size = num_kv_heads * seq_len * max_k_head_dim * 4
-    add_buffer("k_scratch", k_size, f"[{num_kv_heads}, {seq_len}, {max_k_head_dim}]")
+    # K output: [max_kv_heads, seq_len, max_k_head_dim]
+    k_size = max_kv_heads * seq_len * max_k_head_dim * 4
+    add_buffer("k_scratch", k_size, f"[{max_kv_heads}, {seq_len}, {max_k_head_dim}]")
 
-    # V output: [num_kv_heads, seq_len, max_v_head_dim]
-    v_size = num_kv_heads * seq_len * max_v_head_dim * 4
-    add_buffer("v_scratch", v_size, f"[{num_kv_heads}, {seq_len}, {max_v_head_dim}]")
+    # V output: [max_kv_heads, seq_len, max_v_head_dim]
+    v_size = max_kv_heads * seq_len * max_v_head_dim * 4
+    add_buffer("v_scratch", v_size, f"[{max_kv_heads}, {seq_len}, {max_v_head_dim}]")
 
-    # Attention output: [num_heads, seq_len, max_q_head_dim]
-    attn_out_size = num_heads * seq_len * max_q_head_dim * 4
+    # Attention output: [max_heads, seq_len, max_q_head_dim]
+    output_head_dim = max(max_q_head_dim, max_v_head_dim)
+    attn_out_size = max_heads * seq_len * output_head_dim * 4
     q_gate_proj_dim = int(config.get("q_gate_proj_dim", config.get("attn_q_gate_proj_dim", 0)) or 0)
     if q_gate_proj_dim <= 0:
-        q_gate_proj_dim = 2 * num_heads * max_q_head_dim
-    attn_gate_dim = int(config.get("attn_gate_dim", max(q_gate_proj_dim - (num_heads * max_q_head_dim), 0)) or 0)
+        q_gate_proj_dim = 2 * max_heads * max_q_head_dim
+    attn_gate_dim = int(config.get("attn_gate_dim", max(q_gate_proj_dim - (max_heads * max_q_head_dim), 0)) or 0)
     if attn_gate_dim <= 0:
-        attn_gate_dim = num_heads * max_q_head_dim
+        attn_gate_dim = max_heads * max_q_head_dim
     add_buffer("attn_q_gate_packed", seq_len * q_gate_proj_dim * 4, f"[{seq_len}, {q_gate_proj_dim}]")
     add_buffer("attn_gate", seq_len * attn_gate_dim * 4, f"[{seq_len}, {attn_gate_dim}]")
-    add_buffer("attn_scratch", attn_out_size, f"[{num_heads}, {seq_len}, {max_q_head_dim}]")
+    add_buffer("attn_scratch", attn_out_size, f"[{max_heads}, {seq_len}, {output_head_dim}]")
 
     kv_lora_rank = int(config.get("kv_lora_rank", 0) or 0)
     qk_nope_dim = int(config.get("qk_nope_head_dim", 0) or 0)
@@ -591,7 +584,7 @@ def generate_memory_layout(
     # Fused attention scratch needs more space (Q, attn_out, proj, qkv_scratch)
     # Formula: 3 * num_heads * seq_len * head_dim * 4 + qkv_scratch (embed_dim * 4 * tokens + overhead)
     # For safety, use at least 350KB for decode fused attention
-    fused_attn_scratch = max(350 * 1024, 3 * num_heads * seq_len * max_attn_head_dim * 4 + embed_dim * 4 * seq_len * 4)
+    fused_attn_scratch = max(350 * 1024, 3 * max_heads * seq_len * max_attn_head_dim * 4 + embed_dim * 4 * seq_len * 4)
     # BF16 GeGLU needs 3 * seq_len * dim * 4 (input [a,b] + output)
     geglu_bf16_scratch = seq_len * intermediate_size * 3 * 4
     provider_scratch_reserve = _required_kernel_call_arena_bytes(
@@ -612,7 +605,7 @@ def generate_memory_layout(
 
     # Match the out-of-place Q/K/V/attention transpose contract above.
     layer_out_width = _layer_output_width_for_transpose(
-        embed_dim, num_heads, num_kv_heads,
+        embed_dim, max_heads, max_kv_heads,
         max_q_head_dim, max_k_head_dim, max_v_head_dim,
     )
     layer_out_size = seq_len * layer_out_width * 4
