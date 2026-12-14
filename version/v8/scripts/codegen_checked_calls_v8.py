@@ -204,7 +204,10 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError(f"resolved function differs from {kernel_id} map")
         declaration = kernel.get("impl", {}).get("c_declaration", "")
         expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
-        if not declaration.startswith(expected_type):
+        attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
+        if attention_status and '#include "ckernel_engine.h"' not in lines:
+            lines.insert(3, '#include "ckernel_engine.h"')
+        if not declaration.startswith(expected_type) and not attention_status:
             raise CheckedCallCodegenError(f"{kernel_id} declaration disagrees with its status contract")
         if declaration not in declarations_seen:
             lines.append(declaration)
@@ -259,7 +262,11 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                 source = arg["source"]
                 if provider_replay and source.startswith("const:"):
                     literal = source.removeprefix("const:")
-                    if not re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or expr != literal:
+                    declared_selector = re.fullmatch(r"CK_ATTN_REDUCTION_[A-Z0-9_]+", literal) and any(
+                        reduction.get("selector") == literal and reduction.get("explicit_selector") is True
+                        for reduction in kernel.get("supported_reductions", {}).values()
+                    )
+                    if expr != literal or not (re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or declared_selector):
                         raise CheckedCallCodegenError(f"call {index} changes constant {source}")
                     arg_exprs.append(literal)
                     continue

@@ -13,6 +13,7 @@ import tempfile
 import os
 
 ROOT = Path(__file__).resolve().parents[3]
+CHECKED_PROVIDER_DEFINES = {'-DCK_F16_FP32_INPUT'}
 sys.path.insert(0, str(ROOT / 'version/v8/scripts'))
 import build_ir_v8
 from checked_bundle_evidence_v8 import (
@@ -93,7 +94,7 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     )
 
 
-def compile_checked_provider_replay(root, entry, operations, *, provider_warnings="error"):
+def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", provider_warnings="error"):
     """Compile an explicitly borrowed-buffer replay of canonical checked providers."""
     from codegen_checked_calls_v8 import emit_checked_calls
 
@@ -101,7 +102,7 @@ def compile_checked_provider_replay(root, entry, operations, *, provider_warning
     registry = build_ir_v8.load_kernel_registry()
     providers = {k["id"]: k for k in registry["kernels"]}
     circuit = {"name": entry["function"], "native_entry": entry}
-    plan = {"entry": entry, "mode": "prefill", "operations": operations,
+    plan = {"entry": entry, "mode": mode, "operations": operations,
             "runtime_extent_contract": {"version": 1, "runtime_lengths": {}}}
     layout = {}
     (root / "layout.json").write_text(json.dumps(layout))
@@ -131,10 +132,15 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         (root/'execution-bindings.json').write_text(json.dumps(execution_exports,indent=2)+'\n')
     sources = set()
     selected = {}
+    provider_defines = set()
     for op in call_ir['operations']:
         provider = providers[op['call_abi']['kernel_id']]
         sources.update(provider['impl']['sources'])
+        for variant in provider["impl"].get("variants", []):
+            provider_defines.update(CHECKED_PROVIDER_DEFINES.intersection(variant.get("compile_flags", [])))
         selected[provider['id']] = hashlib.sha256(json.dumps(provider, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if provider_defines:
+        policy = {**policy, "provider_defines": sorted(provider_defines)}
     # Generated code remains ISO C checked. Legacy dependencies include POSIX
     # dlsym conversions; compile/link them under their established conventions.
     compiler_env = dict(os.environ, LC_ALL="C", LANG="C")
@@ -173,7 +179,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         policy["openmp"], policy["fp_contract"], policy["provider_warnings"])
     try:
         result = subprocess.run([
-            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags,
+            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags, *sorted(provider_defines),
             *(['-Werror'] if provider_warnings == 'error' else []), '-shared', '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
             '-Wl,--gc-sections', '-Wl,--no-undefined', '-Wl,--version-script=' + str(exports),
