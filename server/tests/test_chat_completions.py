@@ -400,3 +400,20 @@ def test_models_advertise_loaded_context_and_default_output_budget():
     model = TestClient(app).get("/v1/models/qwen38-local").json()
     assert model["cke_context_length"] == 262144
     assert model["cke_default_max_output_tokens"] == 16384
+
+
+def test_duplicate_tool_output_rejected_before_generation():
+    client, session = make_client()
+    result = {"role": "tool", "tool_call_id": "call_1", "content": "contents"}
+    body = tool_request()
+    body["messages"] = [
+        {"role": "assistant", "tool_calls": [{
+            "id": "call_1", "type": "function",
+            "function": {"name": "read_file", "arguments": '{"path":"README.md"}'},
+        }]},
+        result, result,
+    ]
+    response = client.post("/v1/chat/completions", json=body)
+    assert response.status_code == 400
+    assert "duplicate_call_output" in response.text
+    assert session.last_prompt is None

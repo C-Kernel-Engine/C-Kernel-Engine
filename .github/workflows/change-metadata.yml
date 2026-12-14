@@ -73,6 +73,8 @@ jobs:
           python-version: '3.11'
       - name: Install compiler schema validator
         run: python3 -m pip install -c .github/requirements-nightly-constraints.txt 'jsonschema>=4.18'
+      - name: Check production server routing boundaries
+        run: python3 -m unittest discover -s server/tests -p test_serving_boundaries.py
       - name: Audit compiler policy and publish change counts
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
