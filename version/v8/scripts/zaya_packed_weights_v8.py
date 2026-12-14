@@ -13,20 +13,26 @@ class PackedDecoderWeights(Mapping):
     def __init__(self, graph, weights):
         self.weights = weights
         self.transforms = {}
+        grouped_layouts = {}
         for op in graph["block_types"]["block"]["body"]["ops"]:
             kernel, refs = op["kernel"], op.get("weight_refs", {})
             if kernel in ("linear_rows_bf16_packed_checked", "linear_rows_bias_bf16_packed_checked"):
                 self._register(refs["weight"], pack_weight)
             elif kernel == "conv1d_token_major_bf16_packed_checked":
                 constants = op["params"]["call_constants"]
-                self._register(refs["weight"], partial(
-                    pack_grouped_conv_weight, groups=constants["groups"], input_block=constants["input_block"],
-                ))
+                # Two temporal branches may consume the same packed filter.
+                name = refs["weight"]
+                layout = (constants["groups"], constants["input_block"])
+                if grouped_layouts.get(name) != layout:
+                    self._register(name, partial(pack_grouped_conv_weight, groups=layout[0], input_block=layout[1]))
+                    grouped_layouts[name] = layout
             elif kernel == "routed_swiglu_packed_bf16_checked":
                 for port in ("gate_up", "down"):
                     self._register(refs[port], pack_expert_bank)
 
     def _register(self, name, transform):
+        if self.transforms.get(name) is transform:
+            return
         if name in self.transforms:
             raise ValueError(f"multiple packed layout declarations for {name}")
         self.transforms[name] = transform

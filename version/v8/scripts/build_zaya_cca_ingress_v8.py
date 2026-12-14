@@ -39,7 +39,7 @@ def _valid_conv(name, source, rows, channels, groups, weight, *, packed=False):
     }
 
 
-def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilon=1e-5, packed=False):
+def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilon=1e-5, packed=False, canvas=0):
     if (any(type(value) is not int or value < 1 for value in (rows, width, heads, kv_heads, head_dim))
             or heads % kv_heads or head_dim % 2):
         raise ValueError("invalid CCA projection geometry")
@@ -68,7 +68,7 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
         )
         if packed:
             projection["kernel"] = "linear_rows_bf16_packed_checked"
-            projection["params"]["call_constants"]["pair_chunk"] = min(width // 2, 256 if rows == 1 else 512)
+            projection["params"]["call_constants"]["pair_chunk"] = min(width // 2, 256 if rows == 1 or (canvas and rows == 24) else 512)
         buffers[name] = {"shape": [rows, channels]}
         weights[weight] = ([channels, width], "BF16")
         ops.append(projection)
@@ -95,13 +95,62 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
     ops.extend((
         concat_bf16("qk", "q", "k", q_width, k_width, rows=rows),
         concat_bf16("qk_padded", "external:qk_history", "qk", 2 * channels, rows * channels),
-        _valid_conv("qk_depthwise", "qk_padded", rows + 1, channels, channels, depthwise),
-        _valid_conv("qk_mixed", "qk_depthwise", rows, channels, heads + kv_heads, grouped, packed=packed),
-        slice_bf16("qk_next_history", "qk_padded", (rows + 2) * channels, rows * channels, 2 * channels),
-        concat_bf16("v_padded", "external:v_history", "v_delayed", value_half, rows * value_half),
-        slice_bf16("v_previous", "v_padded", (rows + 1) * value_half, 0, rows * value_half),
+    ))
+    # Both temporal mixers fork at the anchor, before the seven candidate
+    # tokens. Rebuild their short input windows, without duplicating the
+    # projections or exposing speculative rows to the masked continuation.
+    verify = rows - canvas
+    if canvas and (canvas != 16 or verify < 8):
+        raise ValueError("expected eight verify rows followed by sixteen masks")
+
+    def fork(name, source, history, size):
+        total = (history + rows) * size
+        anchor_end = verify - 7
+        parts = (("past", anchor_end, history), ("mask", history + verify, canvas))
+        for suffix, offset, count in parts:
+            part = name + "_" + suffix
+            buffers[part] = {"shape": [count, size]}
+            ops.append(slice_bf16(part, source, total, offset * size, count * size))
+        buffers[name] = {"shape": [history + canvas, size]}
+        ops.append(concat_bf16(name, name + "_past", name + "_mask", history * size, canvas * size))
+        return name
+
+    def split(name, source, history, size):
+        buffers[name] = {"shape": [verify + history, size]}
+        ops.append(slice_bf16(name, source, (rows + history) * size, 0, (verify + history) * size))
+        return name
+
+    if canvas:
+        for stem, count, source in (
+            ("verify", verify, split("verify_qk", "qk_padded", 2, channels)),
+            ("mask", canvas, fork("canvas_qk", "qk_padded", 2, channels)),
+        ):
+            dw, mixed = stem + "_depthwise", stem + "_mixed"
+            buffers[dw] = {"shape": [count + 1, channels]}
+            buffers[mixed] = {"shape": [count, channels]}
+            ops.append(_valid_conv(dw, source, count + 1, channels, channels, depthwise))
+            ops.append(_valid_conv(mixed, dw, count, channels, heads + kv_heads, grouped, packed=packed))
+        del buffers["qk_depthwise"]
+        ops.append(concat_bf16("qk_mixed", "verify_mixed", "mask_mixed", verify * channels, canvas * channels))
+    else:
+        ops.extend((
+            _valid_conv("qk_depthwise", "qk_padded", rows + 1, channels, channels, depthwise),
+            _valid_conv("qk_mixed", "qk_depthwise", rows, channels, heads + kv_heads, grouped, packed=packed),
+        ))
+    ops.append(concat_bf16("v_padded", "external:v_history", "v_delayed", value_half, rows * value_half))
+    if canvas:
+        fork("canvas_v", "v_padded", 1, value_half)
+        for stem, count, size, source in (("verify", verify, rows, "v_padded"), ("mask", canvas, canvas, "canvas_v")):
+            name = stem + "_previous"
+            buffers[name] = {"shape": [count, value_half]}
+            ops.append(slice_bf16(name, source, (size + 1) * value_half, 0, count * value_half))
+        ops.append(concat_bf16("v_previous", "verify_previous", "mask_previous", verify * value_half, canvas * value_half))
+    else:
+        ops.append(slice_bf16("v_previous", "v_padded", (rows + 1) * value_half, 0, rows * value_half))
+    ops.extend((
+        slice_bf16("qk_next_history", "qk_padded", (rows + 2) * channels, verify * channels, 2 * channels),
         concat_bf16("v_mixed", "v_current", "v_previous", value_half, value_half, rows=rows),
-        slice_bf16("v_next_history", "v_delayed", rows * value_half, (rows - 1) * value_half, value_half),
+        slice_bf16("v_next_history", "v_delayed", rows * value_half, (verify - 1) * value_half, value_half),
     ))
     graph["block_types"]["block"]["body"]["ops"] = ops
     graph["activation_buffers"] = buffers
@@ -116,13 +165,13 @@ def build_circuit(rows, *, width=2048, heads=8, kv_heads=2, head_dim=128, epsilo
 
 
 def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, head_dim=128,
-                    rotary_dim=64, epsilon=1e-5, packed=False, reference_arithmetic=False):
+                    rotary_dim=64, epsilon=1e-5, packed=False, reference_arithmetic=False, canvas=0):
     """Compose CCA, key visibility, split-half RoPE, and attention readout."""
     if (type(prefix_rows) is not int or prefix_rows < 0 or rows + prefix_rows > 131072
             or type(rotary_dim) is not int or not 2 <= rotary_dim <= head_dim or rotary_dim % 2):
         raise ValueError("invalid attention geometry")
     graph, config, weights = build_circuit(
-        rows, width=width, heads=heads, kv_heads=kv_heads, head_dim=head_dim, epsilon=epsilon, packed=packed,
+        rows, width=width, heads=heads, kv_heads=kv_heads, head_dim=head_dim, epsilon=epsilon, packed=packed, canvas=canvas,
     )
     graph["name"] = "zaya_cca_attention"
     graph["native_entry"]["function"] = "ck_zaya_cca_attention"

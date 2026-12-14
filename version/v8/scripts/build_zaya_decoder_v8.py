@@ -6,7 +6,7 @@ from version.v8.scripts.checked_circuit_authoring_v8 import slice_bf16
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
-def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, epsilon=1e-5, **geometry):
+def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, diffusion=False, epsilon=1e-5, **geometry):
     if any(type(value) is not int or value < 1 for value in (rows, layers, vocab, width)):
         raise ValueError("invalid decoder geometry")
     graph = projection_graph(rows, width, vocab)
@@ -52,7 +52,7 @@ def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, e
     carry, router_state = "embed_residual", None
     for layer_index in range(layers):
         layer, layer_config, schema = build_layer(rows, prefix_rows=prefix_rows, width=width, epsilon=epsilon,
-                                       use_prior_state=layer_index > 0, **geometry)
+                                       canvas=16 if diffusion else 0, use_prior_state=layer_index > 0, **geometry)
         weight_prefix = f"model.layers.{layer_index}."
         scope = f"layer_{layer_index}__"
         weights.update({weight_prefix + key: spec for key, spec in schema.items()})
@@ -85,16 +85,29 @@ def build_decoder(rows, *, layers=40, vocab=262272, width=2048, prefix_rows=0, e
 
     ops.append(node("readout_input", "cast_f32_bf16_checked", {"input": carry},
                     {"output": buffer("readout_input", [rows, width])}, {"count": elements}, N=elements))
-    buffer("final_hidden", [1, width])
-    ops.append(slice_bf16("final_hidden", "readout_input", elements, (rows - 1) * width, width))
     norm = "model.norm.weight"
     weights[norm] = ([width], "BF16")
-    ops.append(bf16_row_norm("final_norm", "final_hidden", buffer("final_norm", [1, width]),
-                             1, width, epsilon, "rmsnorm_rows_bf16_checked", norm))
-    project = projection_graph(1, width, vocab)["block_types"]["block"]["body"]["ops"][0]
-    project.update(id="readout_logits", weight_refs={"weight": token_table},
-                   graph_slots={"inputs": {"input": "final_norm"}, "outputs": {"output": buffer("readout_logits", [1, vocab])}})
-    ops.append(project)
+
+    def readout(start, count, table, stem, output):
+        hidden = buffer(stem + "_hidden", [count, width])
+        normalized = buffer(stem + "_norm", [count, width])
+        ops.append(slice_bf16(hidden, "readout_input", elements, start * width, count * width))
+        ops.append(bf16_row_norm(normalized, hidden, normalized, count, width, epsilon,
+                                 "rmsnorm_rows_bf16_checked", norm))
+        project = projection_graph(count, width, vocab)["block_types"]["block"]["body"]["ops"][0]
+        project.update(id=output, weight_refs={"weight": table}, graph_slots={
+            "inputs": {"input": normalized}, "outputs": {"output": buffer(output, [count, vocab])}})
+        ops.append(project)
+
+    if diffusion:
+        graph["name"] = "zaya_single_forward"
+        graph["native_entry"]["function"] = "ck_zaya_single_forward"
+        draft = "diffusion_output_layer.weight"
+        weights[draft] = ([vocab, width], "BF16")
+        readout(rows - 24, 8, token_table, "final", "readout_logits")
+        readout(rows - 16, 16, draft, "canvas", "draft_logits")
+    else:
+        readout(rows - 1, 1, token_table, "final", "readout_logits")
     graph["block_types"]["block"]["body"]["ops"] = ops
     graph["activation_buffers"] = buffers
     graph["activation_bindings"] = {key: key for key in buffers}
