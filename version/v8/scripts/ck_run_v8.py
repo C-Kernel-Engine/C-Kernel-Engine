@@ -170,9 +170,8 @@ def _bundle_is_current(
 def _can_write_dir(path: Path) -> bool:
     try:
         path.mkdir(parents=True, exist_ok=True)
-        probe = path / ".ck_write_probe"
-        probe.write_text("", encoding="utf-8")
-        probe.unlink()
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".ck_write_probe.") as probe:
+            probe.write(b"ok")
         return True
     except OSError:
         return False
