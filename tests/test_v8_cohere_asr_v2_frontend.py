@@ -484,6 +484,7 @@ def test_multilingual_certifier_rejects_empty_duplicate_and_nonfinite_evidence()
 
     sample = {
         "sample_id": "fixture-en",
+        "audio_sha256": "a" * 64,
         "language": "en",
         "outputs": {"verbatim": {}, "clean": {}},
     }
@@ -495,6 +496,8 @@ def test_multilingual_certifier_rejects_empty_duplicate_and_nonfinite_evidence()
         return {
             "sample_id": "fixture-en",
             "transcript_mode": mode,
+            "language": "en",
+            "audio": {"sha256": "a" * 64},
             "prompt_ids": [1, 2],
             "generated_token_ids": [1, 2, 3],
             "generated_score_top5": [{"ids": [3], "values": [score]}],
@@ -511,6 +514,16 @@ def test_multilingual_certifier_rejects_empty_duplicate_and_nonfinite_evidence()
             {"cases": [case("verbatim", float("nan")), case("clean")]},
             selected,
         )
+    for changes, error in [
+        (dict(audio={"sha256": "b" * 64}), "audio hash mismatch"),
+        (dict(language="de"), "language mismatch"),
+        (dict(generated_token_ids=[1, 4, 3]), "different prompt prefix"),
+        (dict(generated_token_ids=[1, 2, 4, 3]), "score trajectory length"),
+    ]:
+        with pytest.raises(ValueError, match=error):
+            certifier.validate_reference_cases(
+                {"cases": [dict(case("verbatim"), **changes), case("clean")]}, selected
+            )
     validated = certifier.validate_reference_cases(
         {"cases": [case("verbatim"), case("clean")]}, selected
     )
@@ -569,3 +582,69 @@ def test_cached_decoder_and_long_audio_reports_have_fail_closed_gates():
     assert '"complete_source_coverage"' in long_runner
     assert '"monotonic_word_timestamps"' in long_runner
     assert '"numerical_mismatch"' in long_runner
+
+
+def test_multilingual_alignment_localizes_one_tick_without_disclosing_text():
+    compare = load_multilingual_certifier().compare_word_times
+    actual = [{"text": "private", "timestamp": [0, 0.23]}]
+    assert compare(actual, [["private", 0, 0.23]])["timestamps_exact"]
+    drift = compare(actual, [["private", 0, 0.22]])
+    assert not drift["timestamps_exact"]
+    assert drift["max_timestamp_abs_seconds"] == pytest.approx(0.01)
+    assert drift["first_timestamp_mismatch"] == dict(
+        word_index=0, boundary="end", actual=0.23, reference=0.22
+    )
+    assert "private" not in json.dumps(drift)
+    different = compare(actual, [["other", 0, 1.10]])
+    assert not different["timestamps_exact"]
+    assert different["max_timestamp_abs_seconds"] is None
+    with pytest.raises(ValueError, match="non-finite timestamp"):
+        compare(actual, [["private", 0, float("nan")]])
+
+
+def test_multilingual_publisher_only_report_never_claims_token_parity(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    cert = load_multilingual_certifier()
+    audio = tmp_path / "fixture.wav"
+    audio.write_bytes(b"fixture")
+    samples = tmp_path / "samples.json"
+    output = tmp_path / "report.json"
+    modes = ("clean", "verbatim")
+    samples.write_text(json.dumps({"samples": [{
+        "sample_id": "fixture", "language": "en", "audio": audio.name,
+        "audio_sha256": cert.identity(audio)["sha256"],
+        "outputs": {mode: {"transcript": "test", "words": [["test", 0, 1]]} for mode in modes},
+    }]}))
+    argv = [
+        "certify", "--model", str(tmp_path), "--engine", "unused", "--audio-lib", "unused",
+        "--samples", str(samples), "--audio-root", str(tmp_path), "--output", str(output),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(cert, "Kernels", lambda *_: SimpleNamespace(audio=None, provenance=dict))
+    monkeypatch.setattr(cert, "BumpWeights", lambda _: SimpleNamespace(path=audio, manifest_path=samples))
+    monkeypatch.setattr(cert, "build_prompt_ids", lambda *_: np.array([1, 2]))
+    for name in ("AlignmentTokenizer", "processor_mel_filters", "load_pcm16_mono"):
+        monkeypatch.setattr(cert, name, lambda *_: None)
+    alignment = {"chunks": [{"text": "test", "timestamp": [0, 1]}], "alignment_error": None}
+    monkeypatch.setattr(cert, "transcribe_chunk", lambda *args, **kwargs: dict(
+        tokens=[3], text="test", alignment=alignment, eos_reached=True, forced_reference=None, timing={}
+    ))
+    assert cert.main() == 0
+    report = json.loads(output.read_text())
+    assert report["token_reference_available"] is False
+    for case in report["cases"]:
+        assert case["tokens_exact"] is None and case["prompt_exact"] is None
+        assert case["transcript_exact"] and case["timestamps_exact"]
+
+    reference = tmp_path / "reference.json"
+    argv.extend(["--reference-report", str(reference)])
+    reference.write_text(json.dumps({"cases": [{
+        "sample_id": "fixture", "language": "en", "transcript_mode": mode,
+        "audio": cert.identity(audio), "transcript": "test", "alignment": alignment,
+        "prompt_ids": [1], "generated_token_ids": [1, 3],
+        "generated_score_top5": [{"ids": [3], "values": [1.0]}],
+    } for mode in modes]}))
+    assert cert.main() == 1
+    for case in json.loads(output.read_text())["cases"]:
+        assert case["prompt_exact"] is False and case["tokens_exact"] is True
