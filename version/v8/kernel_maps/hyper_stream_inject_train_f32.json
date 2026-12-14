@@ -1,6 +1,7 @@
 {
   "id": "hyper_stream_inject_train_f32",
   "op": "hyper_stream_inject",
+  "operation_interface": "hyper_connection.stream_inject.fp32_training.v1",
   "variant": "fp32_training",
   "modes": {
     "inference": false,
@@ -19,7 +20,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "block_output",
@@ -27,7 +32,11 @@
       "shape": [
         "rows",
         "hidden_dim"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "injection_weight",
@@ -35,7 +44,11 @@
       "shape": [
         "rows",
         "streams"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "outputs": [
@@ -45,7 +58,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [],
@@ -76,22 +93,34 @@
       {
         "name": "hyper_input",
         "source": "activation:hyper_input",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:hyper_input"
+        ]
       },
       {
         "name": "block_output",
         "source": "activation:block_output",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:block_output"
+        ]
       },
       {
         "name": "injection_weight",
         "source": "activation:injection_weight",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:injection_weight"
+        ]
       },
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "rows",

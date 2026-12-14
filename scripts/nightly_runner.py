@@ -3077,7 +3077,9 @@ MAKE_TARGETS = {
         "name": "v8 Kernel Map Contracts",
         "category": "inference",
         "target": "v8-kernel-map-contracts",
-        "timeout_sec": 600,
+        # The same gate completed inside the dashboard in 636s on hosted EPYC.
+        "timeout_sec": 900,
+        "env": {"PYTEST_ADDOPTS": "--durations=10 -vv"},
     },
     "v8_model_memory_plans": {
         "name": "v8 Model Memory Plan Matrix",
@@ -3211,6 +3213,7 @@ MAKE_TARGETS = {
         "name": "Architecture Contract Dashboard",
         "category": "inference",
         "target": "test-architecture-contracts",
+        "reuse_passed": ("v8-kernel-map-contracts",),
         "timeout_sec": 900,
     },
     "v8_regression_fast": {
@@ -4037,12 +4040,20 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
         )
 
 
-def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
+def run_make_target(target_info: dict, verbose: bool = False, *, prior_results=()) -> TestResult:
     """Run a make target and capture results."""
     start = time.time()
+    # GNU make -o suppresses only a prerequisite verified by this invocation.
+    # Standalone replay and failed or missing prerequisites still run normally.
+    command = ["make"]
+    for prerequisite in target_info.get("reuse_passed", ()):
+        if any(r.execution_kind == "make" and r.execution_id == prerequisite
+               and r.status == "pass" and not r.execution_args for r in prior_results):
+            command.extend(["-o", prerequisite])
+    command.append(target_info["target"])
     try:
         result = subprocess.run(
-            ["make", target_info["target"]],
+            command,
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -4167,8 +4178,17 @@ def run_make_target(target_info: dict, verbose: bool = False) -> TestResult:
             sub_tests=sub_tests,
         )
 
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as exc:
+        def tail(output, limit):
+            if target_info.get("redact_output") or not output:
+                return ""
+            if isinstance(output, bytes):
+                output = output.decode("utf-8", errors="replace")
+            return _trim_output(output, limit)
+
         return TestResult(
+            stdout=tail(exc.stdout, FAIL_STDOUT_CHARS),
+            stderr=tail(exc.stderr, FAIL_STDERR_CHARS),
             name=target_info["name"],
             category=target_info["category"],
             status="timeout",
@@ -4911,7 +4931,7 @@ def main():
                             f"{result.error_msg}\n" if result.error_msg else ""
                         ) + f"Post-lane cache cleanup failed: {exc}"
         else:
-            result = run_make_target(info, verbose=args.verbose)
+            result = run_make_target(info, verbose=args.verbose, prior_results=results)
         result.execution_kind = "make"
         result.execution_id = info["target"]
         result.execution_args = [str(arg) for arg in info.get("args", [])]

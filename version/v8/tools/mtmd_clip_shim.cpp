@@ -1,5 +1,34 @@
+#if __has_include("mtmd-subcontext.h")
+#define CK_MTMD_SUBCONTEXT 1
+#include "mtmd-subcontext.h"
+using clip_ctx = mtmd_subcontext;
+using clip_image_f32 = mtmd_image_f32;
+using clip_image_u8 = mtmd_image_u8;
+
+static int clip_n_mmproj_embd(const clip_ctx *ctx) { return ctx->model.n_mmproj_embd(); }
+static int clip_n_output_tokens(const clip_ctx *ctx, const clip_image_f32 *img) {
+    return ctx->model.n_output_tokens(img);
+}
+static bool clip_image_encode(clip_ctx *ctx, int threads, clip_image_f32 *image,
+                              std::vector<float> &out) {
+    mtmd_image_f32_batch batch;
+    batch.entries.push_back(std::move(*image));
+    mtmd_subctx_encode_params params{};
+    params.imgs = &batch;
+    params.n_threads = threads;
+    params.out_embd = &out;
+    const auto expected = out.size();
+    try {
+        return ctx->encode(&params) && out.size() == expected;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "mtmd encode failed: %s\n", e.what());
+        return false;
+    }
+}
+#else
 #include "clip.h"
 #include "clip-impl.h"
+#endif
 #ifdef CK_MTMD_IMAGE_PREPROC_API
 #include "mtmd-image.h"
 #endif
@@ -62,6 +91,12 @@ struct DumpState {
 struct CKMtmdClipHandle {
     clip_ctx *ctx = nullptr;
     DumpState dump;
+#ifdef CK_MTMD_SUBCONTEXT
+    // The subcontext borrows the model, scheduler and callback state.
+    mtmd_models models;
+    std::unique_ptr<mtmd_backends> backends;
+    std::unique_ptr<mtmd_subcontext> vision;
+#endif
 };
 
 static const std::array<const char *, 24> kDefaultDumpNames = {
@@ -510,6 +545,32 @@ void *ck_mtmd_clip_init(
         return nullptr;
     }
 
+#ifdef CK_MTMD_SUBCONTEXT
+    try {
+        auto device = mtmd_select_device(use_gpu != 0, nullptr);
+        // Let mtmd own device selection and allocation. Its first buffer
+        // type is the selected accelerator, or CPU on a CPU-only run.
+        auto make_backends = [&](int nodes) {
+            return std::make_unique<mtmd_backends>(
+                device, 1, nodes, handle->dump.file ? ck_mtmd_dump_eval_callback : nullptr,
+                handle->dump.file ? &handle->dump : nullptr);
+        };
+        constexpr int initial_nodes = 8192; // mtmd_model default
+        handle->backends = make_backends(initial_nodes);
+        mtmd_model_params params{};
+        if (image_min_tokens > 0) params.image_min_tokens = image_min_tokens;
+        if (image_max_tokens > 0) params.image_max_tokens = image_max_tokens;
+        handle->models = mtmd_model_load(mmproj_path, params, handle->backends->bufts.at(0));
+        if (!handle->models.v) throw std::runtime_error("missing vision projector");
+        auto &model = *handle->models.v;
+        if (model.max_nodes > initial_nodes) handle->backends = make_backends(model.max_nodes);
+        mtmd_subctx_params subparams{static_cast<mtmd_flash_attn_type>(flash_attn_type), warmup != 0};
+        handle->vision = std::make_unique<mtmd_subcontext>(model, *handle->backends, subparams);
+        handle->ctx = handle->vision.get();
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "mtmd initialization failed: %s\n", e.what());
+    }
+#else
     clip_context_params params{};
     params.use_gpu = use_gpu != 0;
     params.flash_attn_type = static_cast<clip_flash_attn_type>(flash_attn_type);
@@ -521,6 +582,7 @@ void *ck_mtmd_clip_init(
 
     clip_init_result result = clip_init(mmproj_path, params);
     handle->ctx = result.ctx_v;
+#endif
     if (!handle->ctx) {
         dump_state_close(handle->dump);
         delete handle;
@@ -534,7 +596,12 @@ void ck_mtmd_clip_free(void *handle_ptr) {
     if (!handle) {
         return;
     }
+#ifdef CK_MTMD_SUBCONTEXT
+    handle->vision.reset();
+    handle->backends.reset();
+#else
     clip_free(handle->ctx);
+#endif
     dump_state_close(handle->dump);
     delete handle;
 }
@@ -624,7 +691,11 @@ int64_t ck_mtmd_clip_preprocess_rgb8(
         clip_image_u8 image;
         image.set_size({width, height}, false);
         image.cpy_buf(std::vector<uint8_t>(rgb, rgb + rgb_size));
+#ifdef CK_MTMD_SUBCONTEXT
+        mtmd_image_preprocessor_dyn_size preprocessor(&ctx->model);
+#else
         mtmd_image_preprocessor_dyn_size preprocessor(ctx);
+#endif
         mtmd_image_preproc_out processed = preprocessor.preprocess(image);
         if (processed.entries.size() != 1) {
             return -1;

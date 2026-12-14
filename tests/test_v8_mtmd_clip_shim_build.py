@@ -22,8 +22,6 @@ def main() -> int:
 
     llama_root = module.LLAMA_CPP_ROOT
     required = [
-        llama_root / "tools" / "mtmd" / "clip.h",
-        llama_root / "tools" / "mtmd" / "clip-impl.h",
         llama_root / "build" / "bin" / "libmtmd.so",
     ]
     missing = [str(path) for path in required if not path.is_file()]

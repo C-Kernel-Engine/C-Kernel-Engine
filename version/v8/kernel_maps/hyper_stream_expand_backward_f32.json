@@ -1,6 +1,7 @@
 {
   "id": "hyper_stream_expand_backward_f32",
   "op": "hyper_stream_expand",
+  "operation_interface": "hyper_connection.stream_expand.fp32_training_backward.v1",
   "variant": "fp32_training_backward",
   "modes": {
     "inference": false,
@@ -19,7 +20,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "outputs": [
@@ -29,7 +34,11 @@
       "shape": [
         "rows",
         "hidden_dim"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [],
@@ -60,12 +69,18 @@
       {
         "name": "d_output",
         "source": "activation:d_output",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:d_output"
+        ]
       },
       {
         "name": "d_input",
         "source": "output:d_input",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:d_input"
+        ]
       },
       {
         "name": "rows",

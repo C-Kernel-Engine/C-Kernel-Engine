@@ -158,7 +158,7 @@ class ConvOperandTests(unittest.TestCase):
                f"-I{ROOT / 'llama.cpp/include'}", str(source),
                f"-L{lib_dir}", "-lmtmd", "-lggml-cpu", "-lggml-base",
                f"-Wl,-rpath,{lib_dir}", "-o", str(binary)]
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        subprocess.run(cmd, check=True)
         capture = self.root / "capture_files"
         capture.mkdir()
         execution = subprocess.run([str(binary), str(capture)], capture_output=True, text=True)

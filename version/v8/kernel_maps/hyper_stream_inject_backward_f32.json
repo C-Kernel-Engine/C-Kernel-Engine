@@ -1,6 +1,7 @@
 {
   "id": "hyper_stream_inject_backward_f32",
   "op": "hyper_stream_inject",
+  "operation_interface": "hyper_connection.stream_inject.fp32_training_backward.v1",
   "variant": "fp32_training_backward",
   "modes": {
     "inference": false,
@@ -19,7 +20,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "block_output",
@@ -27,7 +32,11 @@
       "shape": [
         "rows",
         "hidden_dim"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "injection_weight",
@@ -35,7 +44,11 @@
       "shape": [
         "rows",
         "streams"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "outputs": [
@@ -45,7 +58,11 @@
       "shape": [
         "rows",
         "streams*hidden_dim"
-      ]
+      ],
+      "layout": "token_stream_hidden_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_block_output",
@@ -53,7 +70,11 @@
       "shape": [
         "rows",
         "hidden_dim"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_injection_weight",
@@ -61,7 +82,11 @@
       "shape": [
         "rows",
         "streams"
-      ]
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [],
@@ -92,32 +117,50 @@
       {
         "name": "d_output",
         "source": "activation:d_output",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:d_output"
+        ]
       },
       {
         "name": "block_output",
         "source": "activation:block_output",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:block_output"
+        ]
       },
       {
         "name": "injection_weight",
         "source": "activation:injection_weight",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:injection_weight"
+        ]
       },
       {
         "name": "d_hyper_input",
         "source": "output:d_hyper_input",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:d_hyper_input"
+        ]
       },
       {
         "name": "d_block_output",
         "source": "output:d_block_output",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:d_block_output"
+        ]
       },
       {
         "name": "d_injection_weight",
         "source": "output:d_injection_weight",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:d_injection_weight"
+        ]
       },
       {
         "name": "rows",
