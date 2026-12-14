@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import numpy as np
 from safetensors import safe_open
+from .memory import Guarded, SavedLayers
 from version.v8.bienenelfe.compiler import Config, generate, parameters
 
 
@@ -105,6 +106,10 @@ def compile_c(c, rows, out, context=0):
         source = emit(c, context)
     else:
         source = generate(c, rows, context)
+        source += """
+_Static_assert(offsetof(Tape, layers) == 0, "expected saved layers first");
+size_t replay_layer_bytes(void) { return sizeof(Layer); }
+"""
     tag = hashlib.sha256(source.encode()).hexdigest()[:16]
     folder = Path(tempfile.mkdtemp(prefix=f"decoder_{tag}_", dir=out))
     src = folder / "decoder.c"
@@ -161,7 +166,7 @@ def compile_c(c, rows, out, context=0):
     return lib
 
 
-def run(model, ids, out, targets=None, observer=None):
+def run(model, ids, out, targets=None, observer=None, *, memory=None):
     c = model.config
     if (
         not ids
@@ -182,14 +187,24 @@ def run(model, ids, out, targets=None, observer=None):
     size = lib.ck_tape_bytes(targets is not None)
     if size > 8 * 1024**3:
         raise ValueError("reference tape exceeds 8 GiB")
-    tape = np.empty(size, dtype=np.uint8)
-    logits = np.empty((len(ids), c.vocab), dtype=np.float64)
+    arena = Guarded(size)
+    tape = arena.data
+    output = Guarded(len(ids) * c.vocab * 8)
+    logits = output.data.view(np.float64).reshape(len(ids), c.vocab)
+    lib.replay_layer_bytes.restype = C.c_size_t
+    saved = (
+        SavedLayers(tape, len(c.layers), lib.replay_layer_bytes())
+        if targets is not None
+        else None
+    )
     loss = C.c_double()
     errors = []
 
     @Sink
     def event(layer, slot, ptr, count):
         try:
+            if saved is not None:
+                saved.event(layer, slot)
             observer(
                 layer,
                 slot,
@@ -200,23 +215,40 @@ def run(model, ids, out, targets=None, observer=None):
             errors.append(exc)
             return -10
 
-    rc = lib.ck_run(
-        model.weights,
-        len(model.weights),
-        tokens.ctypes.data,
-        labels.ctypes.data if targets is not None else None,
-        len(ids),
-        tape.ctypes.data,
-        size,
-        logits.ctypes.data,
-        logits.size,
-        C.byref(loss),
-        event if observer is not None else Sink(),
-    )
+    def invoke(nbytes):
+        return lib.ck_run(
+            model.weights,
+            len(model.weights),
+            tokens.ctypes.data,
+            labels.ctypes.data if targets is not None else None,
+            len(ids),
+            tape.ctypes.data,
+            nbytes,
+            logits.ctypes.data,
+            logits.size,
+            C.byref(loss),
+            event if observer is not None else Sink(),
+        )
+
+    if invoke(size - 1) != -1:
+        raise ValueError("invalid tape capacity accepted")
+    rc = invoke(size)
+    arena.check()
+    output.check()
     if errors:
         raise errors[0]
     if rc:
         raise RuntimeError(f"generated decoder failed at status {rc}")
+    if saved is not None:
+        result = saved.finish()
+        if memory is not None:
+            memory.update(
+                result,
+                tape_bytes=size,
+                logit_bytes=logits.nbytes,
+                short_tape_rejected=True,
+                guards_intact=True,
+            )
     return logits, loss.value if targets is not None else None
 
 
@@ -240,13 +272,29 @@ class Decoder:
         size = lib.ck_cache_bytes()
         if size > 8 * 1024**3:
             raise ValueError("cache too large")
-        self.cache = np.zeros(size, dtype=np.uint8)
+        self.arena = Guarded(size)
+        self.cache = self.arena.data
+        self.cache.fill(0)
         self.pos = 0
 
     def step(self, token, readout=True):
         if type(token) is not int or not 0 <= token < self.model.config.vocab:
             raise ValueError("invalid token")
-        y = np.empty(self.model.config.vocab, dtype=np.float64) if readout else None
+        output = Guarded(self.model.config.vocab * 8) if readout else None
+        y = output.data.view(np.float64) if output is not None else None
+        if self.pos == 0:
+            rc = self.lib.ck_decode(
+                self.model.weights,
+                len(self.model.weights),
+                token,
+                0,
+                self.cache.ctypes.data,
+                self.cache.size - 1,
+                None,
+                0,
+            )
+            if rc != (1 if self.model.granite else -1):
+                raise ValueError("invalid cache capacity accepted")
         rc = self.lib.ck_decode(
             self.model.weights,
             len(self.model.weights),
@@ -257,6 +305,9 @@ class Decoder:
             y.ctypes.data if readout else None,
             y.size if readout else 0,
         )
+        self.arena.check()
+        if output is not None:
+            output.check()
         if rc:
             raise RuntimeError(f"decode failed at position {self.pos}, status {rc}")
         self.pos += 1

@@ -1,6 +1,6 @@
 {
   "day": "2026-12-14",
-  "run": "20261214T023118.626495Z",
+  "run": "20261214T030638.021887Z",
   "selected": [
     "bienenelfe-mini",
     "minicpm5-2b",
@@ -10,7 +10,9 @@
     "gemma4-e2b",
     "inkling2-mini"
   ],
-  "commit": "a247d11c279d1eeb70fd24070b4a697a51467bc9",
+  "strict": true,
+  "suite_sha256": "ef46b6f405c30a6befaf11faddb2d046aa0a1a83c34734c2d061f5ab4f5897be",
+  "commit": "de6bbbc5d01fee912f1500204c0090a802c5790c",
   "models": {
     "bienenelfe-mini": {
       "status": "partial",
@@ -72,6 +74,24 @@
         "cache_bounds": {
           "status": "pass",
           "scope": "reject the first position beyond capacity"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "static C cache and output guards, capacity rejection",
+          "cache_bytes": 1199248,
+          "short_cache_rejected": true,
+          "guards_intact": true
+        },
+        "activation_retention": {
+          "status": "pass",
+          "scope": "SHA-256 of each saved layer at forward exit and reverse entry",
+          "verified_layers": 50,
+          "bytes_per_layer": 835040,
+          "saved_bytes": 41752000,
+          "tape_bytes": 1096364960,
+          "logit_bytes": 5120000,
+          "short_tape_rejected": true,
+          "guards_intact": true
         }
       }
     },
@@ -131,6 +151,24 @@
         "cache_bounds": {
           "status": "pass",
           "scope": "reject the first position beyond capacity"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "static C cache and output guards, capacity rejection",
+          "cache_bytes": 1218640,
+          "short_cache_rejected": true,
+          "guards_intact": true
+        },
+        "activation_retention": {
+          "status": "pass",
+          "scope": "SHA-256 of each saved layer at forward exit and reverse entry",
+          "verified_layers": 42,
+          "bytes_per_layer": 1020048,
+          "saved_bytes": 42842016,
+          "tape_bytes": 2189420592,
+          "logit_bytes": 6266880,
+          "short_tape_rejected": true,
+          "guards_intact": true
         }
       }
     },
@@ -189,6 +227,24 @@
         "cache_bounds": {
           "status": "pass",
           "scope": "reject the first position beyond capacity"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "static C cache and output guards, capacity rejection",
+          "cache_bytes": 2459824,
+          "short_cache_rejected": true,
+          "guards_intact": true
+        },
+        "activation_retention": {
+          "status": "pass",
+          "scope": "SHA-256 of each saved layer at forward exit and reverse entry",
+          "verified_layers": 28,
+          "bytes_per_layer": 789120,
+          "saved_bytes": 22095360,
+          "tape_bytes": 1273703552,
+          "logit_bytes": 6077440,
+          "short_tape_rejected": true,
+          "guards_intact": true
         }
       }
     },
@@ -242,6 +298,13 @@
         "cache_bounds": {
           "status": "pass",
           "scope": "reject the first position beyond capacity"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "static C cache and output guards, capacity rejection",
+          "cache_bytes": 117243952,
+          "short_cache_rejected": true,
+          "guards_intact": true
         }
       }
     },
@@ -307,6 +370,32 @@
         "training": {
           "status": "unverified",
           "reason": "no end-to-end probe"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "disjoint weight and activation regions",
+          "prefill": {
+            "arena_bytes": 3809528448,
+            "weights": {
+              "count": 431,
+              "bytes": 2738290706
+            },
+            "activations": {
+              "count": 30,
+              "bytes": 1071237120
+            }
+          },
+          "decode": {
+            "arena_bytes": 2877973824,
+            "weights": {
+              "count": 431,
+              "bytes": 2738290706
+            },
+            "activations": {
+              "count": 30,
+              "bytes": 139682496
+            }
+          }
         }
       }
     },
@@ -373,6 +462,32 @@
         "training": {
           "status": "unverified",
           "reason": "no end-to-end probe"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "disjoint weight and activation regions",
+          "prefill": {
+            "arena_bytes": 4145599552,
+            "weights": {
+              "count": 682,
+              "bytes": 3350343883
+            },
+            "activations": {
+              "count": 19,
+              "bytes": 795254784
+            }
+          },
+          "decode": {
+            "arena_bytes": 3444221824,
+            "weights": {
+              "count": 682,
+              "bytes": 3350343883
+            },
+            "activations": {
+              "count": 19,
+              "bytes": 93877056
+            }
+          }
         }
       }
     },
@@ -417,51 +532,25 @@
         "training": {
           "status": "unverified",
           "reason": "no end-to-end probe"
+        },
+        "memory_layout": {
+          "status": "pass",
+          "scope": "resident arena and disjoint ranges",
+          "arena_bytes": 28067775360,
+          "weights": {
+            "count": 748,
+            "bytes": 27805744800
+          },
+          "activations": {
+            "count": 4677,
+            "bytes": 262026372
+          }
         }
       }
     }
   },
   "status": "fail",
   "certified": 0,
-  "coverage_14d": {
-    "bienenelfe-mini": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 0
-    },
-    "minicpm5-2b": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 0
-    },
-    "marco-mini-base": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 0
-    },
-    "granite-4.0-h-tiny": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 0
-    },
-    "qwen3.5-4b": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 0
-    },
-    "gemma4-e2b": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 1
-    },
-    "inkling2-mini": {
-      "days_run": 1,
-      "last_run": "2026-12-14",
-      "failed_days": 0
-    }
-  },
-  "scope": "Local strict run on the #1588 base plus the certification working tree and the Gemma conversion and special token fixes from #1583 and #1589. GGUF parity is short decode agreement. Reference decoders use expanded weights and FP64.",
-  "strict": true,
   "gate_counts": {
     "ingestion": {
       "pass": 7,
@@ -503,5 +592,43 @@
       "fail": 0,
       "unverified": 7
     }
-  }
+  },
+  "coverage_14d": {
+    "bienenelfe-mini": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "minicpm5-2b": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "marco-mini-base": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "granite-4.0-h-tiny": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "qwen3.5-4b": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    },
+    "gemma4-e2b": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 1
+    },
+    "inkling2-mini": {
+      "days_run": 1,
+      "last_run": "2026-12-14",
+      "failed_days": 0
+    }
+  },
+  "scope": "Local strict run on #1590 plus the memory audit working tree and Gemma fixes from #1583 and #1589. The additional comparison of write capacities against named allocations ran separately on matching saved Qwen and Gemma layouts. GGUF parity covers short decode. The reference decoders use expanded weights and FP64."
 }
