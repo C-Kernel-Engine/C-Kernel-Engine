@@ -39,7 +39,7 @@ def _make_targets(makefile: Path) -> set[str]:
     }
 
 
-def _nightly_make_targets(path: Path) -> set[str]:
+def _registry(path: Path, name: str) -> ast.Dict:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     assignment = next(
         (
@@ -47,18 +47,23 @@ def _nightly_make_targets(path: Path) -> set[str]:
             for node in tree.body
             if isinstance(node, (ast.Assign, ast.AnnAssign))
             and (
-                any(isinstance(target, ast.Name) and target.id == "MAKE_TARGETS" for target in node.targets)
+                any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
                 if isinstance(node, ast.Assign)
-                else isinstance(node.target, ast.Name) and node.target.id == "MAKE_TARGETS"
+                else isinstance(node.target, ast.Name) and node.target.id == name
             )
         ),
         None,
     )
     if assignment is None:
-        raise ValueError(f"MAKE_TARGETS is missing from {path}")
+        raise ValueError(f"{name} is missing from {path}")
     value = assignment.value
     if not isinstance(value, ast.Dict):
-        raise ValueError("nightly MAKE_TARGETS must be a dictionary literal")
+        raise ValueError(f"nightly {name} must be a dictionary literal")
+    return value
+
+
+def _nightly_make_targets(path: Path) -> set[str]:
+    value = _registry(path, "MAKE_TARGETS")
     targets: set[str] = set()
     for row in value.values:
         if not isinstance(row, ast.Dict):
@@ -72,6 +77,35 @@ def _nightly_make_targets(path: Path) -> set[str]:
             ):
                 targets.add(item.value)
     return targets
+
+
+def _python_suites(path: Path) -> dict[str, str]:
+    """Read ROOT / ... test paths without importing or running the nightly runner."""
+    suites = _registry(path, "TEST_SUITES")
+    paths = {}
+    for key, call in zip(suites.keys, suites.values):
+        if not isinstance(key, ast.Constant) or not isinstance(call, ast.Call) or len(call.args) < 3:
+            continue
+        node, parts = call.args[2], []
+        while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) and isinstance(node.right, ast.Constant):
+            parts.insert(0, node.right.value)
+            node = node.left
+        if isinstance(node, ast.Name) and node.id == "ROOT" and parts:
+            paths[key.value] = "/".join(parts)
+    return paths
+
+
+def _python_cases(path: Path, relative: str) -> set[str]:
+    tree = ast.parse(path.read_bytes())
+    names = set()
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            names.add(f"{relative}::{node.name}")
+        if isinstance(node, ast.ClassDef):
+            for method in node.body:
+                if isinstance(method, ast.FunctionDef) and method.name.startswith("test_"):
+                    names.add(f"{relative[:-3].replace('/', '.')}.{node.name}.{method.name}")
+    return names
 
 
 def _catalog_ids(path: Path) -> set[str]:
@@ -122,6 +156,7 @@ def audit_manifest(
 
     make_targets = _make_targets(root / "Makefile")
     nightly_targets = _nightly_make_targets(root / "scripts" / "nightly_runner.py")
+    python_suites = _python_suites(root / "scripts" / "nightly_runner.py")
     catalog_ids = _catalog_ids(root / LONG_CONTEXT_CATALOG.relative_to(ROOT))
     seen: set[str] = set()
     coverage: dict[str, Counter[str]] = defaultdict(Counter)
@@ -134,16 +169,24 @@ def audit_manifest(
         coverage[case["family"]][case["evidence_level"]] += 1
 
         for circuit in case["circuits"]:
-            path = root / "version" / "v8" / "circuits" / f"{circuit}.json"
+            path = (root / circuit if circuit.endswith(".py") else
+                    root / "version" / "v8" / "circuits" / f"{circuit}.json")
             if not path.is_file():
                 errors.append(f"{case_id}: missing circuit {circuit}: {path.relative_to(root)}")
 
         target = case["entrypoint"]["target"]
-        if target not in make_targets:
-            errors.append(f"{case_id}: unknown Make target {target}")
-        events = set(case["schedule"]["events"])
-        if events & {"pull_request", "nightly"} and target not in nightly_targets:
-            errors.append(f"{case_id}: {target} is not registered in nightly MAKE_TARGETS")
+        if case["entrypoint"]["kind"] == "python":
+            source = python_suites.get(target)
+            if not source or source not in case["evidence_paths"] or not (root / source).is_file():
+                errors.append(f"{case_id}: missing or mismatched Python suite {target}")
+            elif case["entrypoint"]["case_id"] not in _python_cases(root / source, source):
+                errors.append(f"{case_id}: unknown test case in {source}")
+        else:
+            if target not in make_targets:
+                errors.append(f"{case_id}: unknown Make target {target}")
+            events = set(case["schedule"]["events"])
+            if events & {"pull_request", "nightly"} and target not in nightly_targets:
+                errors.append(f"{case_id}: {target} is not registered in nightly MAKE_TARGETS")
 
         artifact = case["artifact"]
         if artifact["kind"] == "real_model" and artifact["catalog_id"] not in catalog_ids:

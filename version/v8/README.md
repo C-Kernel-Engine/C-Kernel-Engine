@@ -1,6 +1,7 @@
 # Version 8
 
 `version/v8` owns current inference and training development.
+See the [Alpamayo 2 Edge offline replay](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-alpamayo2-edge.html) for the full FP32 camera-to-pose comparison.
 
 ## Training compiler implementation
 
@@ -12,8 +13,9 @@ Run `make v8-training-certify-fp32` for gradient parity or
 `make v8-training-matrix-fp32` for training, resume and inference export.
 
 The v8 training path runs without the v7 source tree. Use `PYTHONPATH=version/v8`
-for the Python authoring API. The initializer, training IR, shape rules, BPE
-codec, runtime builder and independent snapshot oracle live in `scripts/`.
+for the Python authoring API. The training IR, shape rules, BPE codec and runtime builder live in `scripts/`.
+The tiny-model initializer and PyTorch snapshot oracle live in the repository
+`tests/` directory for training certification.
 Training reads the v8 provider registry and `training/kernel_bindings.json`.
 The latter records training call conventions separately from inference.
 
@@ -27,8 +29,7 @@ Current scope:
 - preserve stable operator contracts while new vision ops land
 - expose a native `v8` operator surface for text and multimodal bring-up
 
-## Training compiler
-
+## Training checks
 
 Use `make regression-training-fast` for v8 generated FP32 gradients and
 native optimizer, QK norm, RMSNorm, SwiGLU and GEMM parity. The full target
@@ -47,7 +48,14 @@ templates and kernel maps there continue to trigger v8 regression.
 
 ## Runtime tools
 
-What is included here right now:
+The paths below are relative to `version/v8/`. The CLI remains
+`scripts/build_ir_v8.py`. Follow circuit stitching in `dsl_compiler/circuits.py`,
+provider selection in `providers.py`, graph assembly in `graph_ir.py` and
+fusion in `fusion.py` in that package. Follow the numbered lowering stages
+and `memory_layout.py` to the generated calls. See the
+[layered checks](../../docs/LAYERED_TEST_STRATEGY.md) before adding a provider.
+
+Current entry points and inputs:
 - `scripts/ck_run_v8.py`
 - `scripts/cks-v8-run`
 - `scripts/build_ir_v8.py`
@@ -373,6 +381,11 @@ successful capture. A decode run includes the initial prompt prefill.
 
 ### Optional training and evaluation tools
 
+Run these checks from a source checkout. The PyTorch parity harnesses and
+NumPy decoder diagnostics live in `tests/` alongside the training fixtures.
+The Make targets and `version/v8/test/` commands use those helpers only for
+testing. Generated models do not need the test tree.
+
 Use `make v8-parity-1tok v8-train-parity-3 v8-train-parity-5` for the
 PyTorch comparison and `make v8-train-parity-drift-smoke` for the bounded
 AdamW run. The full sweep is `make v8-train-parity-long-horizon`.
@@ -389,6 +402,41 @@ For a generated decoder, run `python version/v8/test/ck_test_runner.py --model D
 The ASan training profiler builds a temporary instrumented generated runtime
 and leaves the original training library intact. Its scope excludes the
 separately built engine library.
+
+## Alpamayo 2 Edge offline projections
+
+The [Alpamayo 2 Edge circuit](scripts/build_alpamayo2_edge_v8.py) generates two
+independent C entries for one sample with 64 waypoints. All four ports use
+row-major BF16 storage.
+
+| Entry | Input | Output |
+| --- | --- | --- |
+| `ck_alpamayo_encode` | `features` [64, 60] from the Fourier encoders for the two action channels and timestep | `embedding` [64, 512] |
+| `ck_alpamayo_readout` | `hidden` [64, 512] from the final expert layer | `velocity` [64, 2] in flow space |
+
+The 28-layer expert belongs between these entries. The replay supplies independent
+hidden states. Flow velocity is an update to a latent action sample. Producing
+poses still requires camera and ego-history conditioning, the reasoning backbone,
+expert attention, flow integration and trajectory decoding.
+
+Run the synthetic test from the repository root with NumPy, PyTorch and pytest.
+The optional capture reads 12 tensors from the [pinned NVIDIA checkpoint](https://huggingface.co/nvidia/Alpamayo2-Edge/tree/b92b6aa326bd3e2235db28f248ad5a30b5890e64).
+It verifies the layout and SHA-256 of the 1,119,236-byte tensor range and widens
+the two LayerNorm parameters to FP32 for the checked provider. The output must
+be a new file.
+
+```sh
+python -m pytest -q tests/test_v8_alpamayo2_edge.py
+mkdir -p build/alpamayo2
+python -m tests.capture_alpamayo2_edge_v8 build/alpamayo2/weights.npz
+CK_ALPAMAYO2_WEIGHTS=build/alpamayo2/weights.npz python -m pytest -qs tests/test_v8_alpamayo2_edge.py
+```
+
+For a direct encoder comparison, also set `CK_ALPAMAYO2_ORACLE` to a trusted local
+copy of NVIDIA's [action_in_proj.py](https://github.com/NVlabs/alpamayo2-edge/blob/02f55a7aeabc1a2b9f7a80445c08e40bddc89f5e/src/alpamayo2_edge/models/action_in_proj.py).
+The test executes that file and captures its Fourier features at the MLP input.
+The relative L2 error limit is 0.01 per output. Both entries must reject a NaN
+in the final input element without changing their previous output.
 
 ### Clef 2 decision head
 

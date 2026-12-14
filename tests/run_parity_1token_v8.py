@@ -19,9 +19,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 UNITTEST_DIR = ROOT / "unittest"
-QK_NORM_PARITY_SCRIPT = ROOT / "version" / "v8" / "scripts" / "check_qk_norm_backward_parity_v8.py"
+QK_NORM_PARITY_SCRIPT = ROOT / "tests" / "check_qk_norm_backward_parity_v8.py"
 
 
 def _import_parity_module():

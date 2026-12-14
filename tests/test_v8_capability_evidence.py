@@ -143,3 +143,32 @@ if (capabilityEvidenceIntegrity({{...valid, summary: {{...valid.summary, passed:
 if (!capabilityEvidenceIntegrity(valid).complete) process.exit(4);
 """
     subprocess.run(["node", "-e", script], check=True)
+
+
+def test_python_case_requires_unique_named_execution() -> None:
+    test = {"case_id": "tests/test_v8_cosmos_action_loop.py::test_generated_action_loop",
+            "status": "pass", "evidence_kind": "test_execution"}
+    for children, expected in (
+        ([test], "pass"),
+        ([], "not_tested"),
+        ([dict(test, status="not_tested")], "not_tested"),
+        ([dict(test, case_id="sibling")], "not_tested"),
+        ([dict(test, evidence_kind="artifact")], "not_tested"),
+        ([test, test], "error"),
+    ):
+        result = dict(_result("cosmos_action_loop", "pass"), execution_kind="python",
+                      sub_tests=children)
+        report = _build([result])
+        Draft202012Validator(json.loads(SCHEMA.read_text())).validate(report)
+        row = _row(report, "cosmos.action-loop")
+        assert row["status"] == expected
+        assert row["executed"] == (expected == "pass")
+
+
+def test_repeated_python_suite_cannot_erase_failure() -> None:
+    failure = dict(_result("cosmos_action_loop", "fail"), execution_kind="python")
+    passed = dict(failure, status="pass", sub_tests=[{
+        "case_id": "tests/test_v8_cosmos_action_loop.py::test_generated_action_loop",
+        "evidence_kind": "test_execution", "status": "pass",
+    }])
+    assert _row(_build([failure, passed]), "cosmos.action-loop")["status"] == "error"

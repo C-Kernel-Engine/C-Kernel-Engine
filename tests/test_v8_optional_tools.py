@@ -1,5 +1,6 @@
 """Exercise the optional operator surface without importing archived scripts."""
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import unittest
@@ -14,8 +15,21 @@ class OptionalTools(unittest.TestCase):
                    "v8-train-parity-drift-smoke", "v8-train-parity-long-horizon"]
         plan = subprocess.check_output(["make", "-n", *targets], cwd=ROOT, text=True)
         self.assertNotIn("version/v7/", plan)
-        self.assertIn("run_parity_1token_v8.py", plan)
-        self.assertEqual(plan.count("train_parity_epochs_v8.py"), 4)
+        self.assertIn("tests/run_parity_1token_v8.py", plan)
+        self.assertEqual(plan.count("tests/train_parity_epochs_v8.py"), 4)
+
+    def test_parity_helpers_exist(self):
+        scripts = V8 / "scripts"
+        for script, helper in (
+            (ROOT / "tests/run_parity_1token_v8.py", "QK_NORM_PARITY_SCRIPT"),
+            (scripts / "run_training_parity_regimen_v8.py", "INIT_MODEL"),
+            (scripts / "run_training_parity_regimen_v8.py", "TRAIN_PARITY"),
+            (scripts / "check_replay_determinism_v8.py", "TRAIN_PARITY"),
+        ):
+            with self.subTest(script=script.name, helper=helper):
+                path = runpy.run_path(str(script))[helper]
+                self.assertEqual(path.parent, ROOT / "tests")
+                self.assertTrue(path.is_file(), path)
 
     def test_operator_commands_import(self):
         for name in ("scripts/eval_stage_v8", "scripts/build_probe_report_v8",

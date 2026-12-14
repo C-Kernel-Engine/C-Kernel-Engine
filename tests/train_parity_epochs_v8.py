@@ -42,7 +42,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_lib() -> ctypes.CDLL:
