@@ -2960,6 +2960,22 @@ def write_f32_zeros(w: HashingWriter, count: int) -> None:
     w.write(np.zeros((count,), dtype=np.float32).tobytes())
 
 
+def copy_ffn_rows(src, offset, dst, rows, src_stride, dst_stride):
+    """Pad each FFN row or projection at complete GGML block boundaries."""
+    if not 0 < src_stride <= dst_stride or rows <= 0:
+        raise GGUFError("invalid FFN matrix extent")
+    if src_stride == dst_stride:
+        copy_bytes_stream(src, offset, rows * src_stride, dst)
+        return
+    src.seek(offset)
+    tail = bytes(dst_stride - src_stride)
+    for _ in range(rows):
+        row = src.read(src_stride)
+        if len(row) != src_stride:
+            raise GGUFError("truncated FFN matrix")
+        dst.write(row + tail)
+
+
 def write_f32_constant(w: HashingWriter, count: int, value: float) -> None:
     if count <= 0:
         return
@@ -5320,6 +5336,11 @@ def main() -> None:
             "llama.feed_forward_length", "qwen35.feed_forward_length", "qwen35moe.expert_feed_forward_length", "nemotron_h.feed_forward_length", "nemotron_h_moe.feed_forward_length", "qwen3vl.feed_forward_length", "qwen3.feed_forward_length", "qwen2.feed_forward_length",
             "gemma3.feed_forward_length", "gemma4.feed_forward_length", "glm4.feed_forward_length"
         )
+        layer_ffn = None
+        if arch == "gemma4" and isinstance(intermediate, list):
+            if len(intermediate) != num_layers or any(type(n) is not int or n <= 0 for n in intermediate):
+                raise GGUFError("invalid per-layer feed_forward_length")
+            layer_ffn = intermediate
         if isinstance(intermediate, list):
             nz_intermediate = [int(x) for x in intermediate if int(x) > 0]
             intermediate = max(nz_intermediate) if nz_intermediate else None
@@ -7544,20 +7565,25 @@ def main() -> None:
             if wo.ne0 != wq.ne1:
                 raise GGUFError(f"{wo.name}: ne0 mismatch with Q ne1: expected {wq.ne1}, got {wo.ne0}")
 
+            ff_width = layer_ffn[layer] if layer_ffn is not None else intermediate
+            if ff_width != intermediate and (fused_gate_up or any(
+                    t.ggml_type not in (GGML_TYPE_Q4_K, GGML_TYPE_Q6_K, GGML_TYPE_F32)
+                    for t in (gate, up, down))):
+                raise GGUFError("unsupported variable-width FFN packing")
             if fused_gate_up:
-                if up.ne0 != embed_dim or up.ne1 != 2 * intermediate:
+                if up.ne0 != embed_dim or up.ne1 != 2 * ff_width:
                     raise GGUFError(
-                        f"{up.name}: expected fused dims [ne0={embed_dim}, ne1={2 * intermediate}] for gate||up, got {up.dims}"
+                        f"{up.name}: expected fused dims [ne0={embed_dim}, ne1={2 * ff_width}] for gate||up, got {up.dims}"
                     )
             else:
                 for tensor, label in ((gate, "gate"), (up, "up")):
-                    if tensor.ne0 != embed_dim or tensor.ne1 != intermediate:
+                    if tensor.ne0 != embed_dim or tensor.ne1 != ff_width:
                         raise GGUFError(
-                            f"{tensor.name}: expected dims [ne0={embed_dim}, ne1={intermediate}] for {label}, got {tensor.dims}"
+                            f"{tensor.name}: expected dims [ne0={embed_dim}, ne1={ff_width}] for {label}, got {tensor.dims}"
                         )
-            if down.ne0 != intermediate or down.ne1 != embed_dim:
+            if down.ne0 != ff_width or down.ne1 != embed_dim:
                 raise GGUFError(
-                    f"{down.name}: expected dims [ne0={intermediate}, ne1={embed_dim}] for down, got {down.dims}"
+                    f"{down.name}: expected dims [ne0={ff_width}, ne1={embed_dim}] for down, got {down.dims}"
                 )
 
             for name, info in (("attn_q", wq), ("attn_k", wk), ("attn_v", wv), ("attn_output", wo),
@@ -7918,19 +7944,25 @@ def main() -> None:
                     record_entry(f"layer.{layer}.w1", get_quant_type_name(info["up"].ggml_type), up_size)
                     copy_bytes_stream(f, data_start + info["up"].offset, up_size, w)
                 else:
-                    gate_size = ggml_tensor_bytes(info["gate"])
-                    up_size = ggml_tensor_bytes(info["up"])
-                    record_entry(f"layer.{layer}.w1", get_quant_type_name(info["gate"].ggml_type), gate_size + up_size)
-                    copy_bytes_stream(f, data_start + info["gate"].offset, gate_size, w)
-                    copy_bytes_stream(f, data_start + info["up"].offset, up_size, w)
+                    # Keep the runtime's fixed stride. Zero rows belong after
+                    # each projection separately, before concatenating gate||up.
+                    row_bytes = ggml_row_bytes(info["gate"].ggml_type, embed_dim)
+                    record_entry(f"layer.{layer}.w1", get_quant_type_name(info["gate"].ggml_type),
+                                 2 * row_bytes * intermediate)
+                    for key in ("gate", "up"):
+                        tensor = info[key]
+                        copy_ffn_rows(f, data_start + tensor.offset, w, 1,
+                                      ggml_tensor_bytes(tensor), intermediate * row_bytes)
                 b1_size = 2 * intermediate * 4
                 record_entry(f"layer.{layer}.b1", "fp32", b1_size)
                 write_f32_zeros(w, 2 * intermediate)  # b1
 
                 # W2 (down)
-                down_size = ggml_tensor_bytes(info["down"])
-                record_entry(f"layer.{layer}.w2", get_quant_type_name(info["down"].ggml_type), down_size)
-                copy_bytes_stream(f, data_start + info["down"].offset, down_size, w)
+                down = info["down"]
+                src_stride = ggml_row_bytes(down.ggml_type, down.ne0)
+                dst_stride = ggml_row_bytes(down.ggml_type, intermediate)
+                record_entry(f"layer.{layer}.w2", get_quant_type_name(down.ggml_type), dst_stride * embed_dim)
+                copy_ffn_rows(f, data_start + down.offset, w, embed_dim, src_stride, dst_stride)
                 b2_size = aligned_embed_dim * 4
                 record_entry(f"layer.{layer}.b2", "fp32", b2_size)
                 write_f32_zeros(w, aligned_embed_dim)  # b2
