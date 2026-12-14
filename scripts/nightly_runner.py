@@ -3287,6 +3287,13 @@ MAKE_TARGETS = {
         "target": "test-v8-gemma4-vision-smoke",
         "timeout_sec": 5400,
     },
+    "v8_model_certification": {
+        "name": "v8 rotating checkpoint capability checks",
+        "category": "inference",
+        "target": "nightly-v8-models",
+        "timeout_sec": 7200,
+        "status_artifact": "build/v8_model_certification/summary.json",
+    },
     "v8_decoder_matrix_quick": {
         "name": "v8 Decoder Matrix (quick)",
         "category": "inference",
@@ -3424,6 +3431,7 @@ QUICK_TESTS = [
 ]
 
 NIGHTLY_PROFILES = {
+    "model-certification": ["v8_model_certification"],
     "legacy-v7": [key for key in MAKE_TARGETS if key.startswith("v7_")],
     "demo-readiness": [
         "v8_validate_contracts",

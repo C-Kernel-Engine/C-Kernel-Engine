@@ -519,6 +519,7 @@ jobs:
         id: run_nightly
         continue-on-error: true
         env:
+          CK_MODEL_INVENTORY: ${{ vars.CK_MODEL_INVENTORY }}
           CK_REVERSE_NATIVE_JOB_RESULT: ${{ needs.reverse-native.result }}
           # huggingface_hub/transformers pick up HF_TOKEN automatically; the
           # env var is simply empty when the secret is not configured (forks,
@@ -550,6 +551,14 @@ jobs:
             echo "=== Nightly Test Summary ==="
             python3 -c "import json; d=json.load(open('docs/site/site/nightly-results/latest.json')); s=d['summary']; print(f\"Passed: {s['passed']}\"); print(f\"Failed: {s['failed']}\"); print(f\"Total:  {s['total']}\")"
           fi
+
+      - name: Retain rotating model results
+        if: always() && hashFiles('build/v8_model_certification/summary.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-model-certification
+          path: build/v8_model_certification/summary.json
+          retention-days: 30
 
       - name: Attach Nightly Summaries
         if: always()

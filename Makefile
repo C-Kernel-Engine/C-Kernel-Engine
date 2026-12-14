@@ -4516,6 +4516,15 @@ test-v8-decoder-matrix: ck-cli-v8
 		--repeats $${CK_V8_DECODER_REPEATS:-1} \
 		--json-out build/v8_decoder_matrix_t$${CK_NUM_THREADS:-12}_p$${CK_V8_DECODER_PROMPT:-512}_n$${CK_V8_DECODER_DECODE:-128}.json
 
+.PHONY: certify-v8-models test-v8-model-rotation nightly-v8-models
+test-v8-model-rotation:
+	$(PYTHON) $(PYTHONFLAGS) -m unittest discover -s tests -p test_v8_model_rotation.py
+
+certify-v8-models nightly-v8-models: test-v8-model-rotation $(if $(CK_MODEL_INVENTORY),ck-session-v8 $(BUILD_DIR)/libckernel_engine.so)
+	CK_REPLAY_THREADPOOL=1 CK_NUM_THREADS=$${CK_NUM_THREADS:-4} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-4} \
+		$(PYTHON) $(PYTHONFLAGS) -m tests.bienenelfe_replay.certify \
+		$(if $(filter nightly-v8-models,$@),--nightly --count $${CK_NIGHTLY_MODEL_COUNT:-5},--strict)
+
 test-v8-decoder-matrix-quick: ck-cli-v8
 	@echo "Running v8 decoder matrix benchmark (quick, CKE vs llama.cpp)..."
 	CK_NUM_THREADS=$${CK_NUM_THREADS:-12} OMP_NUM_THREADS=$${OMP_NUM_THREADS:-1} \
