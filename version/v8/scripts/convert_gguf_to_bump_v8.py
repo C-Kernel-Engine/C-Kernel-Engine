@@ -746,6 +746,25 @@ def _extract_special_tokens_from_meta(meta: dict) -> dict:
     if pad_id is not None:
         special_tokens["pad_token_id"] = int(pad_id)
 
+    # GGUF-only runs have no tokenizer.json. Preserve candidates for special
+    # tokens suppressed by display decoding. Serving verifies their IDs.
+    vocab = meta.get("tokenizer.ggml.tokens")
+    if isinstance(vocab, (list, tuple)):
+        pieces = []
+        for token_id in sorted(set(special_tokens.values())):
+            if not 0 <= token_id < len(vocab):
+                continue
+            value = vocab[token_id]
+            if isinstance(value, bytes):
+                try:
+                    value = value.decode("utf-8")
+                except UnicodeDecodeError:
+                    continue
+            if isinstance(value, str) and value and "\x00" not in value:
+                pieces.append({"id": token_id, "content": value})
+        if pieces:
+            special_tokens["gguf_pieces"] = pieces
+
     add_bos = meta.get("tokenizer.ggml.add_bos_token")
     add_eos = meta.get("tokenizer.ggml.add_eos_token")
     add_space_prefix = meta.get("tokenizer.ggml.add_space_prefix")
