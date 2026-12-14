@@ -210,11 +210,12 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
             }
         }
         double denom = 0.0;
+        /* Left padding must not change the logical reduction lanes or BF16 pairs. */
         float lanes[16] = {0};
         for (size_t span = 0; span < 4; span += 2) {
             for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
                 scores[j] = (float)exp((double)scores[j] - largest);
-                if (lanes_and_pairs) lanes[wide_softmax ? j % 16 : 0] += scores[j];
+                if (lanes_and_pairs) lanes[wide_softmax ? (j - (size_t)r[0]) % 16 : 0] += scores[j];
                 else denom += scores[j];
             }
         }
@@ -246,7 +247,7 @@ static int evaluate_rows(const struct attention_rows *work, size_t begin, size_t
             float rounded_sum = 0.0;
             for (size_t span = 0; span < 4; span += 2) {
                 for (size_t j = (size_t)r[span]; j < (size_t)r[span + 1]; ++j) {
-                    if (lanes_and_pairs && j % 2 == 0 && j + 1 < (size_t)r[span + 1]) {
+                    if (lanes_and_pairs && (j - (size_t)r[0]) % 2 == 0 && j + 1 < (size_t)r[span + 1]) {
                         volatile double high = (double)scores[j + 1] *
                             read_element(value, (j + 1) * kw + head_offset + d, bf16);
                         volatile double low = (double)scores[j] *

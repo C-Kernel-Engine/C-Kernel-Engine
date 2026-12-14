@@ -451,3 +451,17 @@ def test_released_zaya_layer1_fp32_value_reduction(tmp_path):
             arrays["ranges"][row] = 0, row + 1, row + 1, row + 1
         assert invoke(arena, len(arena)) == 0
         assert np.count_nonzero(arrays["output"] != expected) == count
+
+
+def test_bf16_logical_pair_order_with_left_padding(tmp_path):
+    torch = pytest.importorskip("torch")
+    runtime = build_runtime(tmp_path, 1, 17, heads=1, kv_heads=1, head_dim=16, bf16=True, lanes_and_pairs=True)
+    arena, arrays, invoke = put_request(runtime, bf16=True)
+    arrays["query"][:] = arrays["key"][:] = 0
+    v = torch.tensor([2.0**20, 2.0**-8, -(2.0**20), 0], dtype=torch.bfloat16)
+    for start in (0, 1, 13):
+        arrays["value"][:] = 0
+        arrays["value"][start:start+4] = v[:, None].view(torch.uint16).numpy()
+        arrays["ranges"][:] = [start, start+4, start+4, start+4]
+        assert invoke(arena, len(arena)) == 0
+        assert not arrays["output"].any()
