@@ -2060,6 +2060,14 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
 
     ap("static float *g_memory = NULL;")
     ap("static size_t g_memory_floats = 0;")
+    ap("""#ifdef CK_TRAIN_XRAY
+typedef void (*CKTrainObserver)(int, int, const float *, size_t);
+static CKTrainObserver g_observer = NULL;
+void ck_train_set_observer(CKTrainObserver fn) { g_observer = fn; }
+#define CK_OBSERVE(phase, id) do { if (g_observer) g_observer(phase, id, g_memory, CK_TRAIN_TOTAL_FLOATS); } while (0)
+#else
+#define CK_OBSERVE(phase, id) ((void)0)
+#endif""")
     if float_inputs:
         ap("static int g_float_inputs_ready = 0;")
         if input_gradients:
@@ -4013,6 +4021,7 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
                 ap("    memset(%s, 0, (size_t)%d * sizeof(float));" % (tvars_f32[tid], tensor_numel[tid]))
         ap("    /* %s ops: %d */" % (phase, len(ops)))
         ap("    int call_count = 0;")
+        previous_forward = None
         idx = 0
         while idx < len(ops):
             op = ops[idx]
@@ -4020,6 +4029,13 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
                 ap("    /* skip explicit bridge metadata op_id=%s (%s) */" % (op.get("op_id"), op.get("op")))
                 idx += 1
                 continue
+            # A boundary also covers providers emitted through early continue paths.
+            if phase == "forward":
+                if previous_forward is not None:
+                    ap(f"    CK_OBSERVE(0, {previous_forward});")
+                previous_forward = int(op["op_id"])
+            elif phase == "backward":
+                ap(f"    CK_OBSERVE(1, {int(op['op_id'])});")
             if phase == "backward" and not trace_canary:
                 accum_batch = _collect_grad_accumulate_batch(ops, idx)
                 if _emit_grad_accumulate_batch(accum_batch):
@@ -5029,6 +5045,10 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
                 ap("    }")
             idx += 1
 
+        if previous_forward is not None:
+            ap(f"    CK_OBSERVE(0, {previous_forward});")
+        if phase == "backward":
+            ap("    CK_OBSERVE(2, 0);")
         if float_inputs and phase == "forward":
             ap("    g_float_forward_ready = 1;")
         if native_context_specs:

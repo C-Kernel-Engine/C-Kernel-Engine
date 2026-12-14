@@ -7014,10 +7014,11 @@ v8-training-gradient-gate: $(LIB)
 	@$(PYTHON) version/v8/scripts/check_gradient_gate_v8.py "$(V8_TRAIN_CERT_REPORT).gradients.xml"
 
 v8-training-certify-fp32: $(LIB) v8-training-gradient-gate
+	@$(PYTHON) -m pytest -q tests/test_v8_activation_xray.py
 	@$(PYTHON) -m pytest -q tests/test_v8_muon_training.py
 	@$(PYTHON) -m unittest tests.test_v8_training_ownership tests.test_v8_encoder_bridge_training
 	@$(PYTHON) version/v8/scripts/run_training_certification_v8.py \
-		--run-dir "$(V8_TRAIN_CERT_RUN_DIR)" \
+		--activation-xray --run-dir "$(V8_TRAIN_CERT_RUN_DIR)" \
 		--json-out "$(V8_TRAIN_CERT_REPORT)"
 
 V8_TRAIN_WORKFLOW_REPORT ?= version/v8/.cache/reports/training_workflow_latest.json
