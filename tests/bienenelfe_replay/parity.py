@@ -75,7 +75,7 @@ class Reference:
             if key != "v":
                 if c.experts:
                     y = self.norm(y, att + key + "_norm")
-                if c.layers[i] or not c.experts:
+                if c.layers[i] or not c.experts or c.qwen_moe:
                     freq = c.theta ** (
                         -torch.arange(0, c.d, 2, dtype=torch.float64) / c.d
                     )
@@ -92,7 +92,7 @@ class Reference:
         y = F.linear(
             y.transpose(0, 1).reshape(t, -1), self.weight(att + "o_proj.weight")
         )
-        if c.experts:
+        if c.experts and not c.qwen_moe:
             y = self.norm(y, prefix + "post_attn_norm")
         res = x + y
         ff = self.norm(res, prefix + "post_attention_layernorm")
@@ -107,18 +107,26 @@ class Reference:
         if not c.experts:
             return res + expert(ff, "")
         scores = F.linear(ff, self.weight(mlp + "gate.weight"))
-        bias = self.tensor(prefix + "moe.router.expert_bias").double()
+        bias = (
+            0 if c.qwen_moe else self.tensor(prefix + "moe.router.expert_bias").double()
+        )
         ids = torch.argsort(scores + bias, dim=-1, stable=True, descending=True)[
             :, : c.k
         ]
         self.routes[i] = ids
-        weights = torch.sigmoid(scores.gather(1, ids))
-        y = expert(ff, "shared_experts.")
+        weights = (
+            scores.softmax(-1).gather(1, ids)
+            if c.qwen_moe
+            else torch.sigmoid(scores.gather(1, ids))
+        )
+        if c.qwen_moe:
+            weights = weights / weights.sum(1, keepdim=True)
+        y = torch.zeros_like(ff) if c.qwen_moe else expert(ff, "shared_experts.")
         for eid in ids.unique().tolist():
             rows, cols = torch.where(ids == eid)
             out = expert(ff[rows], f"experts.{eid}.")
             y = y.index_add(0, rows, out * weights[rows, cols, None])
-        return res + self.norm(y, prefix + "post_ffn_norm")
+        return res + (y if c.qwen_moe else self.norm(y, prefix + "post_ffn_norm"))
 
     def compare(self, group, name, actual, expected):
         x = np.asarray(actual).reshape(-1)

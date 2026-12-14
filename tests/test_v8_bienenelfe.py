@@ -12,7 +12,7 @@ from tests.bienenelfe_replay.runtime import Checkpoint, Decoder, run
 from tests.bienenelfe_replay.parity import verify
 
 
-def tiny(root, dense=False):
+def tiny(root, dense=False, qwen=False):
     doc = dict(
         architectures=["Bienenelfe1ForCausalLM"],
         model_type="bienenelfe1",
@@ -44,6 +44,17 @@ def tiny(root, dense=False):
             architectures=["LlamaForCausalLM"], model_type="llama", intermediate_size=96
         )
         del doc["quantization_config"]
+    if qwen:
+        doc.update(
+            architectures=["Qwen3MoeForCausalLM"],
+            model_type="qwen3_moe",
+            use_sliding_window=False,
+            norm_topk_prob=True,
+            decoder_sparse_step=1,
+            use_qk_norm=True,
+            tie_word_embeddings=True,
+        )
+        del doc["quantization_config"]
     c = Config.read(doc)
     g = torch.Generator().manual_seed(99)
     weights = {}
@@ -56,6 +67,8 @@ def tiny(root, dense=False):
             grid = tuple(d // c.block for d in shape)
             weights[name + "_scale_inv"] = torch.rand(grid, generator=g) * 0.08 + 0.04
     (root / "config.json").write_text(json.dumps(doc))
+    if qwen:
+        weights["lm_head.weight"] = weights["model.embed_tokens.weight"].clone()
     save_file(weights, root / "weights.safetensors")
     (root / "model.safetensors.index.json").write_text(
         json.dumps({"weight_map": dict.fromkeys(weights, "weights.safetensors")})
@@ -120,3 +133,16 @@ def test_svg_gate():
     ):
         with pytest.raises(ValueError):
             validate_svg(xml.replace("</svg>", mutation + "</svg>"))
+
+
+def test_normalized_moe(tmp_path):
+    model = tiny(tmp_path, qwen=True)
+    report = verify(model, [3, 7, 7, 5], [7, 7, 5, 4], tmp_path)
+    assert report["routes"] == 16
+
+
+def test_qwen_rejects_mismatched_tied_head(tmp_path):
+    model = tiny(tmp_path, qwen=True)
+    model.weights[2].data = model.weights[5].data
+    with pytest.raises(RuntimeError):
+        Decoder(model, tmp_path, 1).step(3)

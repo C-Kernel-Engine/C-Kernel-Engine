@@ -87,4 +87,16 @@ python -m tests.bienenelfe_replay.generate &quot;$GRANITE&quot; build/granite/sv
 </code></pre>
 <p>Compact SVG checks permit a leading Markdown code fence. Retain response.txt for
 inspection. The Granite sample placed one label outside the viewport.</p>
+<h2>Marco-Mini-Base</h2>
+<p>Use the parity command above with the
+<a href="https://huggingface.co/ATH-MaaS/Marco-Mini-Base/tree/283c9c76e2c9d512ddd3aa6f871531015b6a8999">pinned base checkpoint</a>.
+This Qwen3 MoE layout uses normalized top-eight gates without a shared expert.
+Its gate derivative includes the dependence on the other selected experts.
+The loader requires both serialized copies of the tied weight. The C entry
+checks their equality. When applying gradients, add the input embedding row
+contributions to the corresponding rows of the output head gradient before
+updating a single tied parameter.</p>
+<p>The five-token probe matched every selected expert and all 759,680 logits
+against the FP64 oracle. This is a base language model. The compact chat
+prompt repeated the assistant role marker and failed the SVG task.</p>
 </div>
