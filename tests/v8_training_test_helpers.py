@@ -24,7 +24,7 @@ def order_fixture_providers(registry, names):
     registry["kernels"] = [*maps.values(), *selected]
 
 
-def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False):
+def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False, replay_adamw=False):
     try:
         import numpy as np
         import torch
@@ -103,6 +103,12 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 return lib.ck_train_step_with_i32_ex(ids, targets, count, metadata_inputs.ctypes.data_as(ip), metadata_inputs.size, loss, lr)
             def native_batch(ids, targets, count):
                 return lib.ck_train_set_batch_with_i32_ex(ids, targets, count, metadata_inputs.ctypes.data_as(ip), metadata_inputs.size)
+        if replay_adamw:
+            if optimizer_factory:
+                raise ValueError("gradient replay requires AdamW")
+            replay = {n: params[n].detach().clone().requires_grad_() for n in sorted(trainable)}
+            replay_opt = torch.optim.AdamW(list(replay.values()), lr=learning_rate,
+                                           weight_decay=.01, foreach=False)
         labels = torch.from_numpy(targets.astype('int64'))
         criterion = loss_function or (lambda logits: torch.nn.functional.cross_entropy(logits, labels))
         losses = []
@@ -209,7 +215,33 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 actual = snapshot('weight', summary['weight_snapshot_floats'])
                 expected = np.concatenate([params[n].detach().numpy().ravel() for n in ordered])
                 errors['weight'] = max(errors['weight'], float(np.max(np.abs(actual - expected))))
-                np.testing.assert_allclose(actual, expected, atol=3e-5, rtol=3e-4, err_msg=f'step={step} weights')
+                if replay_adamw:
+                    # Keep the free-running PyTorch model for every forward,
+                    # gradient and moment check. At tiny gradients AdamW can
+                    # amplify differences well inside the gradient tolerance.
+                    # Bound cumulative drift for each independent tensor and
+                    # also check every weight against identical-gradient AdamW.
+                    cursor = 0
+                    for name, tensor in replay.items():
+                        size = tensor.numel()
+                        start = offsets[name]
+                        ref = expected[start:start + size]
+                        drift = np.linalg.norm(actual[start:start + size] - ref)
+                        self.assertLessEqual(drift, 3e-5 + 3e-4 * np.linalg.norm(ref),
+                                             f"step={step} independent {name}")
+                        tensor.grad = torch.from_numpy(grads[cursor:cursor + size].copy()).view_as(tensor)
+                        cursor += size
+                    self.assertEqual(cursor, grads.size)
+                    replay_opt.step()
+                    expected = np.concatenate([
+                        (replay[n] if n in replay else params[n]).detach().numpy().ravel()
+                        for n in ordered])
+                    errors['matched_weight'] = max(errors.get('matched_weight', 0.0),
+                                                   float(np.max(np.abs(actual - expected))))
+                    np.testing.assert_allclose(actual, expected, atol=3e-6, rtol=3e-5,
+                                               err_msg=f"step={step} matched-gradient AdamW")
+                else:
+                    np.testing.assert_allclose(actual, expected, atol=3e-5, rtol=3e-4, err_msg=f'step={step} weights')
                 losses.append(native_loss.value)
                 if step + 1 == resume_at:
                     checkpoint = workflow._checkpoint_write(path, f'step{resume_at}', lib, metadata)
