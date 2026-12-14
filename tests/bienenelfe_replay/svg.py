@@ -46,3 +46,16 @@ def validate_svg(text):
     ):
         raise ValueError("missing pipeline labels")
     return dict(elements=sum(1 for _ in root.iter()), labels=labels)
+
+
+def extract_svg(text):
+    """Permit a single leading Markdown fence, preserving the raw response separately."""
+    body = text.lstrip()
+    for label in ("xml", "svg", ""):
+        if body.startswith(f"```{label}\n"):
+            body = body.split("\n", 1)[1]
+            break
+    svg, end, _ = body.partition("</svg>")
+    if not end:
+        raise ValueError("truncated SVG")
+    return svg + end

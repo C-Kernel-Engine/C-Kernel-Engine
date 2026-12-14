@@ -27,13 +27,19 @@ Sink = C.CFUNCTYPE(C.c_int, C.c_int, C.c_int, C.POINTER(C.c_double), C.c_size_t)
 class Checkpoint:
     def __init__(self, root):
         self.root = Path(root).resolve()
-        self.config = c = Config.read(
-            json.loads((self.root / "config.json").read_text())
-        )
+        doc = json.loads((self.root / "config.json").read_text())
+        self.granite = doc.get("model_type") == "granitemoehybrid"
+        if self.granite:
+            from version.v8.bienenelfe.granite import Granite, layout
+
+            self.config = c = Granite(doc)
+            self.params = list(layout(c))
+        else:
+            self.config = c = Config.read(doc)
+            self.params = list(parameters(c))
         index = json.loads((self.root / "model.safetensors.index.json").read_text())[
             "weight_map"
         ]
-        self.params = list(parameters(c))
         self.index = index
         self.files = {}
         offsets = {}
@@ -90,7 +96,14 @@ class Checkpoint:
 def compile_c(c, rows, out, context=0):
     out = Path(out).resolve()
     out.mkdir(exist_ok=True, parents=True)
-    source = generate(c, rows, context)
+    from version.v8.bienenelfe.granite import Granite, emit
+
+    if isinstance(c, Granite):
+        if rows != 1 or not context:
+            raise ValueError("Granite supports cached inference only")
+        source = emit(c, context)
+    else:
+        source = generate(c, rows, context)
     tag = hashlib.sha256(source.encode()).hexdigest()[:16]
     folder = Path(tempfile.mkdtemp(prefix=f"decoder_{tag}_", dir=out))
     src = folder / "decoder.c"
@@ -115,6 +128,8 @@ def compile_c(c, rows, out, context=0):
         check=True,
     )
     lib = C.CDLL(str(so))
+    if isinstance(c, Granite):
+        return lib
     lib.ck_tape_bytes.argtypes = [C.c_int]
     lib.ck_tape_bytes.restype = C.c_size_t
     lib.ck_run.argtypes = [

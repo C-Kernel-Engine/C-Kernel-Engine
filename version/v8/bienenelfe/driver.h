@@ -22,24 +22,30 @@ static int validate(const Weight *w) {
   CHECK(shape(w, V * N, 0));
   CHECK(shape(w + 1, N, 0));
   CHECK(shape(w + 2, V * N, 0));
+  if (QWEN && memcmp(w[0].data, w[2].data, (size_t)V * N * sizeof(uint16_t)))
+    return -6;
   for (int l = 0; l < L; ++l) {
     const Weight *p = w + 3 + l * STRIDE;
     CHECK(shape(p, N, 0));
     CHECK(shape(p + 1, N, 0));
-    CHECK(shape(p + 2, H * D * N, E != 0));
-    CHECK(shape(p + 3, KV * D * N, E != 0));
-    CHECK(shape(p + 4, KV * D * N, E != 0));
-    CHECK(shape(p + 5, H * D * N, E != 0));
+    CHECK(shape(p + 2, H * D * N, E != 0 && !QWEN));
+    CHECK(shape(p + 3, KV * D * N, E != 0 && !QWEN));
+    CHECK(shape(p + 4, KV * D * N, E != 0 && !QWEN));
+    CHECK(shape(p + 5, H * D * N, E != 0 && !QWEN));
     if (E) {
       CHECK(shape(p + 6, D, 0));
       CHECK(shape(p + 7, D, 0));
-      CHECK(shape(p + 8, N, 0));
-      CHECK(shape(p + 9, N, 0));
-      CHECK(shape(p + 10, E * N, 0));
-      CHECK(shape(p + 11, E, 0));
+      if (QWEN) {
+        CHECK(shape(p + 8, E * N, 0));
+      } else {
+        CHECK(shape(p + 8, N, 0));
+        CHECK(shape(p + 9, N, 0));
+        CHECK(shape(p + 10, E * N, 0));
+        CHECK(shape(p + 11, E, 0));
+      }
     }
     for (int j = BASE; j < STRIDE; ++j)
-      CHECK(shape(p + j, N * M, E != 0));
+      CHECK(shape(p + j, N * M, E != 0 && !QWEN));
   }
   return 0;
 }
