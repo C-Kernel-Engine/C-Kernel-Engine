@@ -703,11 +703,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         sys.path.insert(0, str(TRAIN_SCRIPTS))
         ck_run = _load_module("cke_shared_train_runtime_v8", TRAIN_SCRIPTS / "train_runtime_v8.py")
         oracle = _load_module("cke_shared_snapshot_oracle_v8", TRAIN_SCRIPTS / "oracle_snapshot_torch_v8.py")
+        xray = getattr(args, "activation_xray", False)
         c_source, library_path = ck_run._ensure_train_runtime_artifacts(
             args.run_dir,
             python_exec,
             False,
-            runtime_defines={"CK_NUM_TOKENS": int(args.seq_len)},
+            runtime_defines={"CK_NUM_TOKENS": int(args.seq_len), **({"CK_TRAIN_XRAY":1} if xray else {})},
             train_tokens=int(args.seq_len),
             bridge_lowering="explicit",
         )
@@ -799,18 +800,31 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         set_rc = int(lib.ck_train_set_batch_ex(x_buf, y_buf, int(args.seq_len)))
         if set_rc != int(args.seq_len):
             raise RuntimeError(f"ck_train_set_batch_ex returned {set_rc}")
-        lib.ck_zero_grad()
-        forward_calls = int(lib.ck_train_forward_step())
-        if forward_calls <= 0:
-            raise RuntimeError(f"generated forward returned {forward_calls}")
-        activations = _activation_snapshot(lib, summary)
-        logits_rows = [(name, value) for name, value in activations.items() if ".logits." in name]
-        if len(logits_rows) != 1:
-            raise RuntimeError(f"expected one logits activation, found {[name for name, _ in logits_rows]}")
-        logits_name, ck_logits = logits_rows[0]
-        backward_calls = int(lib.ck_train_backward_step())
-        if backward_calls <= 0:
-            raise RuntimeError(f"generated backward returned {backward_calls}")
+        if xray:
+            from xray_train_activations_v8 import ActivationTrace, Observer
+            trace = ActivationTrace(
+                json.loads((args.run_dir / "ir2_train_backward.json").read_text()),
+                json.loads((args.run_dir / "layout_train.json").read_text()),
+            )
+            lib.ck_train_set_observer.argtypes = [Observer]
+            lib.ck_train_set_observer.restype = None
+            lib.ck_train_set_observer(trace.callback)
+        try:
+            lib.ck_zero_grad()
+            forward_calls = int(lib.ck_train_forward_step())
+            if forward_calls <= 0:
+                raise RuntimeError(f"generated forward returned {forward_calls}")
+            activations = _activation_snapshot(lib, summary)
+            logits_rows = [(name, value) for name, value in activations.items() if ".logits." in name]
+            if len(logits_rows) != 1:
+                raise RuntimeError(f"expected one logits activation, found {[name for name, _ in logits_rows]}")
+            logits_name, ck_logits = logits_rows[0]
+            backward_calls = int(lib.ck_train_backward_step())
+            if backward_calls <= 0:
+                raise RuntimeError(f"generated backward returned {backward_calls}")
+        finally:
+            if xray:
+                lib.ck_train_set_observer(Observer())
         ck_loss_value = ctypes.c_float()
         if int(lib.ck_train_get_loss(ctypes.byref(ck_loss_value))) != 0:
             raise RuntimeError("ck_train_get_loss failed")
@@ -824,15 +838,19 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             np.ctypeslib.as_array(grad_buf, shape=(grad_count,)).astype(np.float32, copy=True), inventory
         )
 
+        reference = {} if xray else None
         torch_loss, torch_logits, torch_gradients = oracle.compute_loss_logits_and_gradients_from_snapshot_array(
             args.run_dir,
             summary,
             weight_snapshot,
             x,
             y,
+            activation_trace=reference,
             parameter_names=[str(row["name"]) for row in inventory],
             valid_tokens=int(args.seq_len),
         )
+        if xray:
+            report["checks"]["activation_xray"] = trace.report(reference, _compare_tensor, args)
         report["checks"]["parameter_inventory"] = {
             "passed": True,
             "count": len(inventory),
@@ -998,6 +1016,8 @@ def main() -> int:
     parser.add_argument("--probe-engine-sha256", help=argparse.SUPPRESS)
     parser.add_argument("--run-dir", type=Path, default=DEFAULT_RUN_DIR)
     parser.add_argument("--json-out", dest="report", type=Path, default=DEFAULT_REPORT)
+    parser.add_argument("--activation-xray", action="store_true",
+                        help="Compare FP32 activations, reverse reads and gradients with PyTorch")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--seq-len", type=int, default=8)
     parser.add_argument("--vocab", type=int, default=256)
