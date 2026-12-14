@@ -65,6 +65,7 @@ def validate_reference_cases(
     rows = reference.get("cases")
     if not isinstance(rows, list) or not rows:
         raise ValueError("pinned reference must contain a nonempty cases list")
+    samples = {sample["sample_id"]: sample for sample in selected.values()}
     indexed: dict[tuple[str, str], dict] = {}
     for index, case in enumerate(rows):
         if not isinstance(case, dict):
@@ -80,9 +81,20 @@ def validate_reference_cases(
             raise ValueError(f"pinned reference case {key!r} has no prompt IDs")
         if not isinstance(generated, list) or len(generated) <= len(prompt):
             raise ValueError(f"pinned reference case {key!r} has no generated trajectory")
+        sample = samples.get(key[0])
+        if sample is not None:
+            digest = sample.get("audio_sha256")
+            if not digest or (case.get("audio") or {}).get("sha256") != digest:
+                raise ValueError(f"pinned reference case {key!r} audio hash mismatch")
+            if case.get("language") != sample["language"]:
+                raise ValueError(f"pinned reference case {key!r} language mismatch")
+        if generated[:len(prompt)] != prompt:
+            raise ValueError(f"pinned reference case {key!r} has a different prompt prefix")
         top5 = case.get("generated_score_top5")
         if not isinstance(top5, list) or not top5:
             raise ValueError(f"pinned reference case {key!r} has no score trajectory")
+        if len(top5) != len(generated) - len(prompt):
+            raise ValueError(f"pinned reference case {key!r} score trajectory length mismatch")
         for step, row in enumerate(top5):
             ids, values = row.get("ids"), row.get("values")
             if not isinstance(ids, list) or not isinstance(values, list) or len(ids) != len(values):
@@ -103,6 +115,30 @@ def validate_reference_cases(
             f"unexpected={unexpected}"
         )
     return indexed
+
+
+def compare_word_times(actual_words: list[dict], expected_words: list) -> dict:
+    """Only compare boundaries for the same word sequence. Never log word text."""
+    same_words = [w["text"] for w in actual_words] == [w[0] for w in expected_words]
+    maximum = None
+    first = None
+    if same_words:
+        for index, (word, expected) in enumerate(zip(actual_words, expected_words, strict=True)):
+            for edge, actual, reference in zip(
+                ("start", "end"), word["timestamp"], expected[1:], strict=True
+            ):
+                delta = abs(float(actual) - float(reference))
+                if not np.isfinite(delta):
+                    raise ValueError(f"non-finite timestamp at word {index} {edge}")
+                maximum = delta if maximum is None else max(maximum, delta)
+                if delta and first is None:
+                    first = dict(word_index=index, boundary=edge, actual=actual, reference=reference)
+    return dict(
+        word_text_exact=same_words,
+        timestamps_exact=maximum == 0.0,
+        max_timestamp_abs_seconds=maximum,
+        first_timestamp_mismatch=first,
+    )
 
 
 def main() -> int:
@@ -161,14 +197,12 @@ def main() -> int:
                 if pinned_reference is not None else expected["words"]
             )
             prompt = build_prompt_ids(args.model, language, mode)
-            prompt_exact = (
-                pinned_reference is None
-                or prompt.tolist() == pinned_reference["prompt_ids"]
-            )
-            expected_tokens = (
-                pinned_reference["generated_token_ids"][len(prompt) :]
-                if pinned_reference is not None else None
-            )
+            # Publisher samples only provide transcript and word alignment.
+            prompt_exact = expected_tokens = None
+            if pinned_reference is not None:
+                prefix = pinned_reference["prompt_ids"]
+                prompt_exact = prompt.tolist() == prefix
+                expected_tokens = pinned_reference["generated_token_ids"][len(prefix):]
             reference_scores = (
                 pinned_reference.get("generated_score_top5")
                 if pinned_reference is not None else None
@@ -182,7 +216,7 @@ def main() -> int:
                 reference_tokens=reference_tokens,
                 reference_scores=reference_scores,
             )
-            tokens_exact = expected_tokens is None or result["tokens"] == expected_tokens
+            tokens_exact = None if expected_tokens is None else result["tokens"] == expected_tokens
             first_token_mismatch = None
             if expected_tokens is not None and not tokens_exact:
                 limit = min(len(result["tokens"]), len(expected_tokens))
@@ -206,22 +240,7 @@ def main() -> int:
                     ),
                 }
             actual_words = result["alignment"]["chunks"]
-            word_text_exact = [row["text"] for row in actual_words] == [
-                row[0] for row in expected_words
-            ]
-            timestamp_errors = [
-                abs(float(actual_time) - float(reference_time))
-                for actual, reference in zip(actual_words, expected_words, strict=False)
-                for actual_time, reference_time in zip(
-                    actual["timestamp"], reference[1:], strict=True
-                )
-            ]
-            timestamps_exact = bool(
-                word_text_exact
-                and len(actual_words) == len(expected_words)
-                and timestamp_errors
-                and max(timestamp_errors) == 0.0
-            )
+            boundaries = compare_word_times(actual_words, expected_words)
             transcript_exact = result["text"] == expected_transcript
             cases.append({
                 "sample_id": sample["sample_id"],
@@ -231,8 +250,8 @@ def main() -> int:
                 "status": "pass" if (
                     result["eos_reached"]
                     and result["alignment"]["alignment_error"] is None
-                    and prompt_exact and tokens_exact
-                    and transcript_exact and timestamps_exact
+                    and (pinned_reference is None or (prompt_exact and tokens_exact))
+                    and transcript_exact and boundaries["timestamps_exact"]
                 ) else "numerical_mismatch",
                 "eos_reached": result["eos_reached"],
                 "prompt_exact": prompt_exact,
@@ -250,13 +269,9 @@ def main() -> int:
                 "transcript_exact": transcript_exact,
                 "actual_transcript_sha256": text_hash(result["text"]),
                 "reference_transcript_sha256": text_hash(expected_transcript),
-                "word_text_exact": word_text_exact,
-                "timestamps_exact": timestamps_exact,
+                **boundaries,
                 "actual_words": len(actual_words),
                 "reference_words": len(expected_words),
-                "max_timestamp_abs_seconds": (
-                    max(timestamp_errors) if timestamp_errors else None
-                ),
                 "alignment_error": result["alignment"]["alignment_error"],
                 "timing": result["timing"],
             })
@@ -265,6 +280,7 @@ def main() -> int:
         "schema": "cke.cohere_asr_v2.multilingual.v1",
         "status": "pass" if passed == len(cases) else "numerical_mismatch",
         "scope": "One public FLEURS fixture per declared language in verbatim and clean modes",
+        "token_reference_available": args.reference_report is not None,
         "languages": sorted(selected),
         "modes": ["verbatim", "clean"],
         "passed": passed,
