@@ -1,6 +1,7 @@
 """Offline guards for the full Edge replay and an optional published checkpoint run."""
 
 import ctypes
+import json
 import os
 import subprocess
 import sys
@@ -88,8 +89,20 @@ def test_published_end_to_end(tmp_path):
         pytest.skip("set CK_EDGE_MODEL and CK_EDGE_FIXTURE")
     for name in ("inputs.npz", "oracle.npz"):
         (tmp_path / name).symlink_to(Path(fixture).resolve() / name)
-    subprocess.run([sys.executable, "-m", "tests.replay_v8_alpamayo2", model, tmp_path], check=True)
-    assert (tmp_path / "report.json").is_file()
+    subprocess.run([sys.executable, "-m", "tests.replay_v8_alpamayo2", model, tmp_path,
+                    "--runs", "2", "--reuse-vision"], check=True)
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["vision_cache_hits"] == [False, True]
+    assert report["vision_cache_bytes"] == 22 * 192 * 2048 * 4
+    assert len(report["checks"]) == 2
+
+
+def test_reuse_requires_repetitions():
+    proc = subprocess.run(
+        [sys.executable, "-m", "tests.replay_v8_alpamayo2", "model", "fixture", "--reuse-vision"],
+        capture_output=True, text=True,
+    )
+    assert proc.returncode == 2 and "requires at least two runs" in proc.stderr
 
 
 def test_packed_panel_padding_and_bf16_widening(tmp_path):

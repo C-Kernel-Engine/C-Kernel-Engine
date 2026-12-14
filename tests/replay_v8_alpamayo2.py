@@ -131,14 +131,14 @@ def pack(shard):
     return result
 
 
-def infer(model, folder, runs=1):
+def infer(model, folder, runs=1, *, reuse_vision=False):
     """Yield generated C outputs. This path requires only the checkpoint and inputs.npz."""
     data = inputs(folder / "inputs.npz")
     weights, layouts = load(model)
     arrays = [pack(shard) for shard in layouts]
     print("loaded", len(weights))
     library = ctypes.CDLL(str(compile_graph(weights, folder).resolve()))
-    entry = library.ck_edge
+    entry = library.ck_edge_series if reuse_vision else library.ck_edge
     ids = np.empty(256, np.int32)
     velocity = np.empty((10, 64, 2), np.float32)
     xyz = np.empty((64, 3), np.float32)
@@ -151,9 +151,14 @@ def infer(model, folder, runs=1):
         else np.ctypeslib.ndpointer(dtype=x.dtype, shape=x.shape, flags="C_CONTIGUOUS")
         for x in params
     ]
-    for _ in range(runs):
+    if reuse_vision:
+        features = np.empty((22, 192, 2048), np.float32)
+        entry.argtypes += [np.ctypeslib.ndpointer(dtype=np.float32, shape=features.shape,
+                                                 flags="C_CONTIGUOUS"), ctypes.c_size_t, ctypes.c_int]
+    for index in range(runs):
+        extra = (features, features.size, int(index > 0)) if reuse_vision else ()
         start = time.perf_counter()
-        count = entry(*params)
+        count = entry(*params, *extra)
         seconds = time.perf_counter() - start
         if count <= 0:
             raise RuntimeError(f"native inference failed with status {count}")
@@ -173,7 +178,11 @@ def main():
     parser.add_argument("model", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--reuse-vision", action="store_true",
+                        help="Reuse vision outputs only for repetitions of this same fixed recording")
     args = parser.parse_args()
+    if args.reuse_vision and args.runs < 2:
+        parser.error("--reuse-vision requires at least two runs")
     if args.runs < 1:
         parser.error("--runs must be positive")
     folder = args.folder
@@ -184,7 +193,13 @@ def main():
         raise ValueError("reference belongs to different inputs")
     cpus = sorted(os.sched_getaffinity(0))
     elapsed, breakdown, checks = [], [], []
-    for result, seconds, stages, tokens in infer(args.model, folder, args.runs):
+    first = None
+    for result, seconds, stages, tokens in infer(args.model, folder, args.runs, reuse_vision=args.reuse_vision):
+        if args.reuse_vision:
+            if first is None:
+                first = result
+            elif any(not np.array_equal(first[key], result[key]) for key in first):
+                raise ValueError("vision reuse changed native outputs")
         elapsed.append(seconds)
         breakdown.append(stages)
         print(elapsed, stages, result["ids"], result["xyz"][-1])
@@ -200,6 +215,8 @@ def main():
         }
     print(diagnostics)
     metrics = {
+        "vision_cache_hits": [bool(args.reuse_vision and i) for i in range(args.runs)],
+        "vision_cache_bytes": 22 * 192 * 2048 * 4 if args.reuse_vision else 0,
         "trajectory": diagnostics,
         "seconds": elapsed,
         "oracle_seconds": oracle["seconds"].tolist(),

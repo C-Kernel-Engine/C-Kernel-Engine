@@ -291,7 +291,7 @@ static void trajectory(const float *xyz, const float *rotation, const float *lat
 static int infer(State *s, const float *w0, const float *w1, const uint8_t *rgb, int bytes,
                  const int *grid, const int *ids, int count, const float *history, const float *rot,
                  const float *noise, int *generated, float *velocity, float *poses, float *matrices,
-                 double *times) {
+                 double *times, float *features, int reuse) {
     const float *table = @TABLE@;
     int cursor = 0, frame = 0, hist = 0, pos = 0;
     double start = now();
@@ -310,12 +310,22 @@ static int infer(State *s, const float *w0, const float *w1, const uint8_t *rgb,
                     return -12;
                 phase(s, i + j, pos, pos + j / (w / 2), pos + j % (w / 2));
             }
-            int rc = resize_rgb(rgb + cursor, s->intermediate, s->resized, h*16, w*16);
-            if (rc)
-                return rc;
-            rc = vision(s, w0, s->resized, h, w, dst);
-            if (rc)
-                return rc;
+            // A replay series owns one immutable set of RGB frames, grids and weights.
+            // Cache only vision outputs. Positions and the full language prefix are rebuilt.
+            size_t elements = (size_t)(h * w / 4) * 2048;
+            float *slot = features ? features + (size_t)frame * 192 * 2048 : NULL;
+            if (reuse) {
+                memcpy(dst, slot, elements * sizeof(float));
+            } else {
+                int rc = resize_rgb(rgb + cursor, s->intermediate, s->resized, h*16, w*16);
+                if (rc)
+                    return rc;
+                rc = vision(s, w0, s->resized, h, w, dst);
+                if (rc)
+                    return rc;
+                if (slot)
+                    memcpy(slot, dst, elements * sizeof(float));
+            }
             pos += (h > w ? h : w) / 2;
             cursor += 1600*900*3;
             frame++;
@@ -390,15 +400,25 @@ static int infer(State *s, const float *w0, const float *w1, const uint8_t *rgb,
 }
 
 // Internal replay ABI. The host verifies all array shapes before entering C.
-int ck_edge(const float *w0, const float *w1, const uint8_t *rgb, int bytes, const int *grid,
+int ck_edge_series(const float *w0, const float *w1, const uint8_t *rgb, int bytes, const int *grid,
             const int *ids, int count, const float *history, const float *rot, const float *noise,
-            int *generated, float *velocity, float *poses, float *matrices, double *times) {
+            int *generated, float *velocity, float *poses, float *matrices, double *times,
+            float *features, size_t capacity, int reuse) {
+    if ((features && capacity != 22u * 192 * 2048) || (!features && (reuse || capacity)))
+        return -18;
     if (count < 1 || count > MAX_PROMPT)
         return -17;
     State *s = calloc(1, sizeof(State));
     if (!s) return -5;
     int result = infer(s, w0, w1, rgb, bytes, grid, ids, count, history, rot,
-                       noise, generated, velocity, poses, matrices, times);
+                       noise, generated, velocity, poses, matrices, times, features, reuse);
     free(s);
     return result;
+}
+
+int ck_edge(const float *w0, const float *w1, const uint8_t *rgb, int bytes, const int *grid,
+            const int *ids, int count, const float *history, const float *rot, const float *noise,
+            int *generated, float *velocity, float *poses, float *matrices, double *times) {
+    return ck_edge_series(w0, w1, rgb, bytes, grid, ids, count, history, rot, noise,
+                          generated, velocity, poses, matrices, times, NULL, 0, 0);
 }
