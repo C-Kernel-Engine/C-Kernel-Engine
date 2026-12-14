@@ -4284,10 +4284,13 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_attention_backward.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
-            "command": "make v7-parity-1tok",
+            "command": "python unittest/test_attention_backward.py",
             "tolerance": "1e-4",
             "notes": "Attention backward parity."
           }
@@ -61980,6 +61983,10 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_deltanet_pytorch_bf16.py"
+        ],
+        "oracle": "PyTorch grouped recurrent state and BF16 output",
         "parity": [
           "Real Qwen3.6-27B grouped Q/K buffers; no out-of-bounds head reads.",
           "Qwen3.8 Flash Next H48/G16/D128 persistent state and BF16 output are bit-exact against PyTorch 2.13 CPU AVX-512."
@@ -62264,6 +62271,10 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_deltanet_pytorch_bf16.py"
+        ],
+        "oracle": "PyTorch grouped recurrent state and BF16 output",
         "parity": [
           "Real Qwen3.6-27B grouped Q/K buffers across the full prompt."
         ]
@@ -62701,10 +62712,13 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_geglu.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
-            "command": "make v7-parity-1tok",
+            "command": "python -m pytest unittest/test_geglu.py",
             "tolerance": "5e-5",
             "notes": "Reference backward parity check."
           }
@@ -66078,8 +66092,8 @@
       "tests": {
         "parity": [
           {
-            "kind": "pytorch",
-            "command": "make v7-parity-1tok",
+            "kind": "numpy",
+            "command": "make v8-kernel-parity-train",
             "tolerance": "1e-4",
             "notes": "Used by training IR for linear backward expansion."
           }
@@ -119295,7 +119309,7 @@
         "parity": [
           {
             "kind": "pytorch",
-            "command": "python version/v7/scripts/check_qk_norm_backward_parity_v7.py --isa-matrix",
+            "command": "make v8-kernel-parity-train",
             "tolerance": "1e-4",
             "notes": "Dedicated backward parity for d_q/d_k and d_gamma under scalar/AVX/AVX2/AVX-VNNI modes."
           }
@@ -127537,10 +127551,13 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_rmsnorm.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
-            "command": "make v7-parity-1tok",
+            "command": "python unittest/test_rmsnorm.py",
             "tolerance": "1e-4",
             "notes": "Reference backward parity check."
           }
@@ -159829,10 +159846,13 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_cross_entropy.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
-            "command": "make v7-parity-1tok",
+            "command": "python unittest/test_cross_entropy.py",
             "tolerance": "1e-5",
             "notes": "Loss and d_logits parity."
           }
@@ -162218,10 +162238,13 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_swiglu.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
-            "command": "make v7-parity-1tok",
+            "command": "python unittest/test_swiglu.py",
             "tolerance": "5e-5",
             "notes": "Reference backward parity check."
           }

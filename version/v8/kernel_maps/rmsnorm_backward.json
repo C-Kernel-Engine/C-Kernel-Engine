@@ -110,10 +110,11 @@
     ]
   },
   "tests": {
+    "unit": ["unittest/test_rmsnorm.py"],
     "parity": [
       {
         "kind": "pytorch",
-        "command": "make v7-parity-1tok",
+        "command": "python unittest/test_rmsnorm.py",
         "tolerance": "1e-4",
         "notes": "Reference backward parity check."
       }

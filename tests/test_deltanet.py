@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import ctypes
 import sys
+import statistics
+import timeit
 import unittest
 from pathlib import Path
 
@@ -180,7 +182,7 @@ class TestDeltaNetParity(unittest.TestCase):
         ck_d_g = np.zeros_like(g)
         ck_d_beta = np.zeros_like(beta)
         ck_d_state_in = np.zeros_like(state_in)
-        LIB.gated_deltanet_autoregressive_backward(
+        backward_args = (
             _as_ptr(d_out),
             _as_ptr(d_state_out),
             _as_ptr(q),
@@ -200,6 +202,8 @@ class TestDeltaNetParity(unittest.TestCase):
             state_dim,
             ctypes.c_float(self.norm_eps),
         )
+
+        LIB.gated_deltanet_autoregressive_backward(*backward_args)
 
         tq = torch.tensor(q, dtype=torch.float32, requires_grad=True)
         tk = torch.tensor(k, dtype=torch.float32, requires_grad=True)
@@ -222,6 +226,13 @@ class TestDeltaNetParity(unittest.TestCase):
         np.testing.assert_allclose(ck_d_beta, tb.grad.detach().numpy(), atol=self.atol_backward, rtol=0.0)
         np.testing.assert_allclose(ck_d_state_in, ts.grad.detach().numpy(), atol=self.atol_backward, rtol=0.0)
 
+        if (num_heads, state_dim) == (16, 128):
+            # The parity call above warmed the buffers. Keep the same pointers
+            # and exclude PyTorch, allocation and input generation from timing.
+            backward = LIB.gated_deltanet_autoregressive_backward
+            samples = timeit.repeat(lambda: backward(*backward_args), repeat=7, number=5)
+            print(f"deltanet_backward_h16_d128_us={statistics.median(samples) * 1e6 / 5:.4f}")
+
     def test_small_case(self) -> None:
         self._run_case(num_heads=2, state_dim=8, seed=7)
 
@@ -230,6 +241,9 @@ class TestDeltaNetParity(unittest.TestCase):
 
     def test_wider_case(self) -> None:
         self._run_case(num_heads=3, state_dim=24, seed=19)
+
+    def test_production_width(self) -> None:
+        self._run_case(num_heads=16, state_dim=128, seed=1576)
 
     def test_sequence_rollout_matches_repeated_autoregressive_updates(self) -> None:
         num_heads, state_dim, seq_len = 3, 12, 5

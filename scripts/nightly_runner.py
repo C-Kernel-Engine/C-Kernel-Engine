@@ -636,6 +636,7 @@ class TestSuite:
     unittest_targets: tuple[str, ...] = ()
     explicit_only: bool = False
     pytest: bool = False
+    perf_unit: str = "unit"
 
 
 def prepare_local_build() -> TestResult:
@@ -2727,7 +2728,37 @@ TEST_SUITES = {
     # Training/backward tests
     "softmax_backward": TestSuite("Softmax Backward", "training", UNITTEST_DIR / "test_softmax_backward.py"),
     "attention_backward": TestSuite("Attention Backward", "training", UNITTEST_DIR / "test_attention_backward.py"),
-    "deltanet_backward": TestSuite("DeltaNet Backward", "training", ROOT / "tests" / "test_deltanet.py"),
+    "geglu_native": TestSuite("GeGLU Native Forward and Backward", "training", UNITTEST_DIR / "test_geglu.py", pytest=True),
+    "recurrent_silu": TestSuite("Recurrent SiLU Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_silu.py"),
+    "recurrent_conv_state_update": TestSuite("Recurrent Conv State Update Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_conv_state_update.py"),
+    "recurrent_dt_gate": TestSuite("Recurrent Dt Gate Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_dt_gate.py"),
+    "recurrent_norm_gate": TestSuite("Recurrent Norm Gate Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_norm_gate.py"),
+    "recurrent_qk_l2_norm": TestSuite("Recurrent QK L2 Norm Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_qk_l2_norm.py"),
+    "recurrent_split_conv_qkv": TestSuite("Recurrent Split Conv QKV Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_split_conv_qkv.py"),
+    "recurrent_split_qkv": TestSuite("Recurrent Split QKV Forward and Backward", "training", UNITTEST_DIR / "test_recurrent_split_qkv.py"),
+    "ssm_conv": TestSuite("SSM Conv Forward and Backward", "training", UNITTEST_DIR / "test_ssm_conv.py"),
+    "attn_gate_sigmoid_mul": TestSuite("Attn Gate Sigmoid Mul Forward and Backward", "training", UNITTEST_DIR / "test_attn_gate_sigmoid_mul.py", pytest=True),
+    "split_q_gate": TestSuite("Split Q Gate Forward and Backward", "training", UNITTEST_DIR / "test_split_q_gate.py", pytest=True),
+    "kernel_oracle_audit": TestSuite(
+        "Kernel Oracle Audit Contracts", "kernels",
+        ROOT / "tests/test_kernel_oracle_audit.py", pytest=True,
+    ),
+    "wide_frozen_adjoint": TestSuite(
+        "Wide Frozen Projection Input Gradient", "training",
+        ROOT / "tests/test_v8_wide_frozen_adjoint.py", pytest=True,
+    ),
+    "deltanet_grouped_bf16": TestSuite(
+        "DeltaNet BF16 Grouped Decode and Prefill", "kernels",
+        ROOT / "tests/test_deltanet_pytorch_bf16.py", pytest=True,
+    ),
+    "deltanet_chunked_bf16": TestSuite(
+        "DeltaNet Chunked Prefill and State", "kernels",
+        ROOT / "tests/test_v8_deltanet_chunked_bf16.py", pytest=True,
+    ),
+    "deltanet_backward": TestSuite(
+        "DeltaNet Backward", "training", ROOT / "tests/test_deltanet.py",
+        perf_pattern=r"deltanet_backward_h16_d128_us=([0-9.]+)", perf_unit="us",
+    ),
 
     # Parity tests
     "pytorch_parity": TestSuite("PyTorch Parity", "parity", UNITTEST_DIR / "test_pytorch_parity.py", timeout_sec=300),
@@ -2821,6 +2852,7 @@ MAKE_TARGETS = {
         "name": "Native provider arithmetic, packing and gradient matrix",
         "category": "kernels",
         "target": "test-provider-matrix",
+        "env": {"CK_PROVIDER_BENCH": "1"},
         "timeout_sec": 600,
     },
     "rwkv_world_tokenizer": {
@@ -2887,6 +2919,12 @@ MAKE_TARGETS = {
     #     "target": "smollm-train-parity",
     #     "timeout_sec": 600,
     # },
+    "deltanet_llama_production": {
+        "name": "DeltaNet Production Decode and Prefill vs llama.cpp",
+        "category": "parity",
+        "target": "test-deltanet-llamacpp-production",
+        "timeout_sec": 300,
+    },
     "llamacpp_parity": {
         "name": "llama.cpp Full Kernel Parity (Nightly)",
         "category": "parity",
@@ -3984,7 +4022,7 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
                 stdout=_trim_output(result.stdout, PASS_STDOUT_CHARS),
                 stderr=_trim_output(result.stderr, PASS_STDERR_CHARS),
                 perf_metric=perf_metric,
-                perf_unit=suite.perf_pattern and "unit" or "",
+                perf_unit=suite.perf_unit if suite.perf_pattern else "",
                 sub_tests=sub_tests,
             )
         else:
@@ -4038,6 +4076,28 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
             duration_sec=time.time() - start,
             error_msg=str(e),
         )
+
+
+def provider_cases(stdout: str) -> list[SubTestResult]:
+    """Read only the rows emitted by this invocation, before log truncation."""
+    cases = []
+    for line in stdout.splitlines():
+        if not line.startswith('{"provider":'):
+            continue
+        row = json.loads(line)
+        name = row["provider"]
+        maximum, tolerance = row.get("max_abs"), row.get("atol")
+        ok = ("error" not in row and maximum is not None and tolerance is not None
+              and not invalid_measurement(maximum, tolerance))
+        median = row.get("median_ns")
+        cases.append(SubTestResult(
+            name=name, case_id=name, status="pass" if ok else "fail",
+            max_diff=maximum, tolerance=tolerance,
+            c_time_us=median / 1000 if median else None,
+            evidence_kind="numerical_and_performance" if median else "numerical",
+            metadata={k: row.get(k) for k in ("symbol", "shape", "quant", "oracle")},
+        ))
+    return cases
 
 
 def run_make_target(target_info: dict, verbose: bool = False, *, prior_results=()) -> TestResult:
@@ -4141,6 +4201,14 @@ def run_make_target(target_info: dict, verbose: bool = False, *, prior_results=(
             error_msg = f"{target_info['target']}: expected one positive finite performance measurement"
             perf_metric = None
         sub_tests = parse_sub_tests(result.stdout)
+        if target_info["target"] == "test-provider-matrix":
+            try:
+                cases = provider_cases(result.stdout)
+                if not cases or len({c.case_id for c in cases}) != len(cases):
+                    raise ValueError("missing or duplicate provider measurements")
+                sub_tests.extend(cases)
+            except (KeyError, ValueError, TypeError) as exc:
+                status, error_msg = "fail", f"Invalid provider matrix: {exc}"
         failure = blocking_case(sub_tests)
         if status != "fail" and failure:
             status, error_msg = "fail", failure

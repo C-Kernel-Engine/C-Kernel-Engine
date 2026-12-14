@@ -1,0 +1,271 @@
+"""Inventory v8 provider maps. Only reviewed, executed comparisons earn parity evidence.
+
+Usage: python scripts/audit_kernel_oracles.py --report build/nightly_report.json
+Makefile routes are static candidates. Recipe guards and shared test files can
+prevent a particular provider from running even when the suite succeeds.
+"""
+
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+
+if __package__:
+    from . import nightly_runner as runner
+else:
+    import nightly_runner as runner
+
+ROOT = runner.ROOT
+REGISTRY = ROOT / "version/v8/kernel_maps/KERNEL_REGISTRY.json"
+CONTRACTS = ROOT / "version/v8/testing/kernel_oracles.json"
+
+
+def routes():
+    direct = defaultdict(set)
+    for key, suite in runner.TEST_SUITES.items():
+        if not suite.explicit_only:
+            if not suite.unittest_targets or suite.pytest:
+                direct[suite.test_file.resolve()].add(key)
+            for module in suite.unittest_targets:
+                path = ROOT.joinpath(*module.split("."))
+                while path != ROOT:
+                    if path.with_suffix(".py").is_file():
+                        direct[path.with_suffix(".py").resolve()].add(key)
+                        break
+                    path = path.parent
+    # Resolve literal prerequisites and nested make invocations without
+    # executing arbitrary commands from kernel metadata.
+    recipes = defaultdict(str)
+    targets = []
+    makefile = (ROOT / "Makefile").read_text()
+    # Literal command variables, including PROVIDER_MATRIX_RUN.
+    variables = dict(re.findall(r"^(\w+)\s*:?=\s*(.*)$", makefile, re.M))
+    for line in makefile.replace("\\\n", " ").splitlines():
+        if line.startswith("\t"):
+            for key in targets:
+                recipes[key] += "\n" + line
+        elif line.strip() and not line.startswith("#"):
+            match = re.match(r"^([\w. -]+):(?!=)(.*)", line)
+            targets = match[1].split() if match else []
+            for key in targets:
+                recipes[key] += "\n" + match[2]
+    via_make = defaultdict(set)
+    scheduled = {
+        runner.MAKE_TARGETS[k]["target"] for k in runner._select_make_targets()
+    }
+    scheduled.update(t["target"] for t in runner.BENCH_TARGETS.values())
+    for root in scheduled:
+        pending, seen = [root], set()
+        while pending:
+            target = pending.pop()
+            if target in seen:
+                continue
+            seen.add(target)
+            body = re.sub(
+                r"\$\((\w+)\)",
+                lambda m: variables.get(m[1], m[0]),
+                recipes.get(target, ""),
+            )
+            for path in re.findall(
+                r"(?:tests|unittest)/[\w/.-]+\.(?:py|cpp|c)\b", body
+            ):
+                via_make[path].add(root)
+            for module in re.findall(r"\btests\.(test_\w+)", body):
+                via_make[f"tests/{module}.py"].add(root)
+            for line in body.splitlines():
+                if not line.startswith("\t") or "$(MAKE)" in line:
+                    pending.extend(set(line.split()).intersection(recipes))
+    return direct, via_make, scheduled
+
+
+def evidence(contract, executions, symbol=None):
+    kind = "python" if "python" in contract else "make"
+    rows = executions.get((kind, contract[kind]), [])
+    if len(rows) != 1:
+        return "ambiguous" if rows else "not_run"
+    row = rows[0]
+    if row["status"] != "pass":
+        return row["status"]
+    if kind == "python" or "cases" in contract:
+        cases = defaultdict(list)
+        for sub in row.get("sub_tests", []):
+            if contract.get("make") == "test-provider-matrix":
+                meta = sub.get("metadata") or {}
+                if (
+                    meta.get("symbol") != symbol
+                    or meta.get("oracle") != contract["oracle"]
+                    or sub.get("tolerance") is None
+                ):
+                    continue
+            if sub.get("evidence_kind") == "test_execution" or (
+                sub.get("evidence_kind") in ("numerical", "numerical_and_performance")
+                and sub.get("tolerance") is not None
+                and not runner.invalid_measurement(
+                    sub.get("max_diff"), sub["tolerance"]
+                )
+            ):
+                cases[sub["case_id"]].append(sub["status"])
+        if not contract["cases"] or any(
+            cases[c] != ["pass"] for c in contract["cases"]
+        ):
+            return "missing_case"
+    return "pass"
+
+
+def audit(report):
+    kernels = json.loads(REGISTRY.read_text())["kernels"]
+    contracts = json.loads(CONTRACTS.read_text())
+    direct, via_make, scheduled = routes()
+    executions = defaultdict(list)
+    timings = []
+    commit = runner._repository_commit()
+    stale = report and (
+        not commit
+        or (report.get("run_identity") or {}).get("repository_commit") != commit
+    )
+    for r in ([] if stale else report.get("results", [])):
+        kind, key = r["execution_kind"], r["execution_id"]
+        suite = runner.TEST_SUITES.get(key) if kind == "python" else None
+        if list(suite.unittest_targets if suite else ()) == r.get("execution_args", []):
+            executions[kind, key].append(r)
+        if r["status"] == "pass":
+            for case in r.get("sub_tests", []):
+                if case.get("c_time_us") and case["status"] == "pass":
+                    timings.append(
+                        dict(suite=key, case=case["case_id"], us=case["c_time_us"])
+                    )
+            if r.get("perf_metric"):
+                timings.append(
+                    dict(suite=key, value=r["perf_metric"], unit=r["perf_unit"])
+                )
+    ids = {k["id"] for k in kernels}
+    if not contracts or contracts.keys() - ids or len(ids) != len(kernels):
+        raise ValueError("Empty contracts, orphaned oracle or duplicate kernel ID")
+    # Packed weight adjoints are runtime entry points without v8 provider maps.
+    adjoints = {}
+    for dtype in ("q4_k", "q5_0", "q8_0"):
+        symbol = f"gemv_{dtype}_backward"
+        contract = dict(make="test-provider-matrix", oracle="numpy", cases=[symbol])
+        adjoints[symbol] = "stale" if stale else evidence(contract, executions, symbol)
+    rows = []
+    for kernel in kernels:
+        name = kernel["id"]
+        tests = kernel.get("tests") or {}
+        paths = {x.split("::")[0] for x in tests.get("unit", [])}
+        make = set()
+        for case in tests.get("parity", []):
+            if not isinstance(case, dict):
+                continue
+            cmd = case.get("command", "")
+            paths.update(re.findall(r"(?:tests|unittest)/[\w/.-]+\.py\b", cmd))
+            make.update(set(re.findall(r"\bmake\s+([\w-]+)", cmd)) & scheduled)
+        suites = set()
+        for path in paths:
+            suites.update(direct.get((ROOT / path).resolve(), ()))
+            make.update(via_make.get(path, ()))
+        contract = contracts.get(name)
+        if contract:
+            if (
+                contract.get("make") == "test-provider-matrix"
+                and contract["make"] in scheduled
+            ):
+                make.add(contract["make"])
+            if "python" in contract and contract["python"] not in suites:
+                raise ValueError(f"{name}: oracle suite not registered for map")
+            if "make" in contract and contract["make"] not in make:
+                raise ValueError(f"{name}: oracle target not registered for map")
+        status = (
+            (
+                "stale"
+                if stale
+                else evidence(
+                    contract, executions, kernel.get("impl", {}).get("function")
+                )
+            )
+            if contract
+            else "unreviewed"
+        )
+        route = (
+            "direct_python" if suites else "make_candidate" if make else "unresolved"
+        )
+        rows.append(
+            dict(
+                id=name,
+                operation=kernel["op"],
+                source=kernel["_source_file"],
+                symbol=kernel.get("impl", {}).get("function"),
+                quant=kernel.get("quant"),
+                backward=bool(
+                    (kernel.get("modes") or {}).get("backward") or "backward" in name
+                ),
+                declared_reference=bool(
+                    tests.get("oracle")
+                    or tests.get("parity")
+                    or tests.get("production_oracle")
+                ),
+                declared_benchmark=bool(tests.get("bench") or tests.get("performance")),
+                files=sorted(paths),
+                missing_files=sorted(x for x in paths if not (ROOT / x).is_file()),
+                route=route,
+                python=sorted(suites),
+                make_candidates=sorted(make),
+                oracle=contract,
+                evidence=status,
+            )
+        )
+
+    def counts(group):
+        return dict(
+            total=len(group),
+            routes=dict(Counter(r["route"] for r in group)),
+            declared_reference=sum(r["declared_reference"] for r in group),
+            declared_benchmark=sum(r["declared_benchmark"] for r in group),
+            missing_files=sum(bool(r["missing_files"]) for r in group),
+            no_test_path=sum(not r["files"] for r in group),
+            evidence=dict(Counter(r["evidence"] for r in group)),
+        )
+
+    return dict(
+        schema="cke.kernel_oracle_audit.v1",
+        registry_commit=commit,
+        run=report.get("run_identity"),
+        hardware=report.get("runner_hardware"),
+        summary=counts(rows),
+        backward=counts([r for r in rows if r["backward"]]),
+        packed_adjoints=adjoints,
+        timing_samples=timings,
+        kernels=rows,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--out", type=Path, default=ROOT / "build/kernel-oracle-audit.json"
+    )
+    parser.add_argument("--require-reviewed", action="store_true")
+    args = parser.parse_args()
+    result = audit(json.loads(args.report.read_text()) if args.report else {})
+    args.out.parent.mkdir(exist_ok=True, parents=True)
+    args.out.write_text(json.dumps(result, indent=2) + "\n")
+    print(result["summary"], result["backward"])
+    if args.require_reviewed:
+        if (
+            not result["run"]
+            or result["run"].get("repository_commit") != result["registry_commit"]
+        ):
+            parser.error("report and kernel registry commits differ")
+        gaps = [
+            r["id"]
+            for r in result["kernels"]
+            if r["oracle"] and r["evidence"] != "pass"
+        ]
+        gaps.extend(k for k, v in result["packed_adjoints"].items() if v != "pass")
+        if gaps:
+            parser.error("Missing reviewed kernel comparisons: " + ", ".join(gaps))
+
+
+if __name__ == "__main__":
+    main()

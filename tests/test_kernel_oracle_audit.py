@@ -1,0 +1,57 @@
+"""Regression guards for the nightly provider comparison inventory."""
+
+import json
+from scripts import audit_kernel_oracles as audit
+
+
+def test_skip_duplicate_stale_and_wrong_target_cannot_prove_a_comparison():
+    contract = {"python": "deltanet_backward", "cases": ["backward"]}
+    case = dict(case_id="backward", evidence_kind="test_execution", status="pass")
+    result = dict(
+        status="pass",
+        sub_tests=[case],
+        execution_kind="python",
+        execution_id="deltanet_backward",
+        execution_args=["tests.test_deltanet"],
+    )
+    records = {("python", "deltanet_backward"): [result]}
+    assert audit.evidence(contract, records) == "pass"
+    for cases in (
+        [],
+        [case, case],
+        [dict(case, status="not_tested")],
+        [dict(case, case_id="forward")],
+        [dict(case, evidence_kind="performance")],
+    ):
+        result["sub_tests"] = cases
+        assert audit.evidence(contract, records) == "missing_case"
+    result["sub_tests"] = [case]
+    records["python", "deltanet_backward"].append(result)
+    assert audit.evidence(contract, records) == "ambiguous"
+    report = audit.audit(
+        dict(run_identity={"repository_commit": "other"}, results=[result])
+    )
+    assert report["summary"]["evidence"]["stale"] > 0
+
+
+def test_deltanet_and_existing_backward_routes():
+    inventory = audit.audit({})
+    for kernel in inventory["kernels"]:
+        if kernel["id"].startswith("gated_deltanet_"):
+            assert kernel["oracle"], kernel["id"]
+            assert kernel["evidence"] == "not_run"
+        if kernel["backward"]:
+            assert kernel["route"] != "unresolved", kernel["id"]
+
+
+def test_provider_error_and_timing_are_independent():
+    row = dict(provider="gemv", max_abs=1e-6, atol=1e-5, median_ns=750)
+
+    def parse(**updates):
+        return audit.runner.provider_cases(json.dumps(dict(row, **updates)))[0]
+
+    assert parse().c_time_us == 0.75
+    assert parse(median_ns=None).status == "pass"
+    assert parse(max_abs=1e-4).status == "fail"
+    assert parse(max_abs=float("nan")).status == "fail"
+    assert parse(error="native call failed").status == "fail"

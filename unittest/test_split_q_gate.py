@@ -83,7 +83,7 @@ def _run_case(rows: int, q_dim: int, gate_dim: int, group_dim: int) -> None:
     np.testing.assert_allclose(d_packed_np, ref_d_packed.numpy(), rtol=0.0, atol=0.0)
 
 
-def main() -> None:
+def test_forward_backward() -> None:
     _run_case(rows=7, q_dim=64, gate_dim=64, group_dim=64)
     _run_case(rows=3, q_dim=2048, gate_dim=2048, group_dim=256)
     print("split_q_gate forward/backward parity: PASS")
@@ -91,4 +91,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    main()
+    test_forward_backward()
