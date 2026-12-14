@@ -274,6 +274,44 @@ Loaded model, engine, manifest and weight hashes identify this run; the original
 with four native threads. These are individual warm requests, not a comparative benchmark.
 The hint changes text, but without a human transcript this does not establish improved recognition.
 84 focused tests and six subtests passed; two asset-dependent tests skipped. Raw audio and transcripts remain private.</p>
+<h3 id="asr-catalog">Serve several ASR models on one port</h3>
+<p>Use a trusted local catalog to switch between prepared bundles. Save the following as
+<code>asr.json</code> beside your bundle directories and remove any entries you do not have.
+Paths resolve relative to the catalog. Only configured names are accepted over HTTP.</p>
+<pre>{
+  "default": "parakeet",
+  "models": {
+    "whisper-base": {"family": "whisper", "encoder": "whisper/encoder", "decoder": "whisper/decoder"},
+    "parakeet": {"family": "parakeet_tdt", "directory": "parakeet"},
+    "cohere": {"family": "cohere_transcribe", "directory": "cohere"},
+    "cohere-nano": {"family": "cohere_asr_v2", "directory": "nano"},
+    "cohere-2": {"family": "cohere_asr_v2", "directory": "2b"}
+  }
+}</pre>
+<pre>python -m server.asr_http --catalog asr.json --port 8110
+# In a second terminal
+curl -fsS http://127.0.0.1:8110/audio/discovery
+curl -fsS -H 'Content-Type: audio/wav' --data-binary @clip.wav \
+  'http://127.0.0.1:8110/audio/transcriptions?model=cohere-nano'</pre>
+<p>Send one mono 16 kHz PCM16 WAV of up to 28 seconds. Omitting <code>model</code> selects
+the configured default on every request. One queue serializes requests. Switching unloads the previous
+worker before loading the next one. Repeated calls to the same model reuse its weights. Check
+<code>/health</code> for the default <code>model</code>, current <code>loaded_model</code>, readiness
+and <code>worker_generation</code>. A configured model may still be cold. Startup or inference failures
+can be retried. Check the server terminal for dependency errors. Use loopback or an SSH tunnel.</p>
+<p>Parakeet takes a converted TDT bundle with its tokenizer. Original Cohere takes a directory
+containing <code>cohere-transcribe.gguf</code> or a converted BUMP bundle. Both use
+<code>libckernel_engine.so</code> and <code>libckernel_audio.so</code> from that directory
+or a separate <code>libraries</code> directory. Cohere 2 uses a generated KV-cache bundle with
+<code>weights.bump</code> (override with <code>weights</code>), processor and tokenizer files,
+manifest, weight map and the model, tokenizer and engine libraries. It requires AVX-512 BF16,
+AVX-512 SLEEF and oneDNN 3.12.0 at revision <code>80afa71049cd69a3df32adcccb623b12cd7baa22</code>.
+Set <code>sleef</code> to the library path if needed. Use the oneDNN build directory in the engine
+rpath or set <code>LD_LIBRARY_PATH</code> before starting the server. A one-second silence probe
+exercises the generated runtime before it reports readiness.
+Cohere uses English prompts. Only Whisper accepts vocabulary hints. The server performs no installation
+or conversion. The existing single-model Whisper command remains available.</p>
+
 <h3>External client and discovery</h3>
 <p>The candidate extends existing <code>GET /health</code> with
 <code>cke.whisper.capabilities.v1</code>, a service boot identity, actual HTTP limits and explicit false values

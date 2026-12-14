@@ -126,6 +126,12 @@ def _write_report(path: Path, report: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
+def load_tokenizer(model: Path):
+    from tokenizers import Tokenizer
+
+    return Tokenizer.from_file(str(model / "tokenizer.json"))
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     started = time.perf_counter()
     usage_started = resource.getrusage(resource.RUSAGE_SELF)
@@ -206,9 +212,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     try:
         with tempfile.TemporaryDirectory(prefix="cke-parakeet-long-") as temp_text:
             temp = Path(temp_text)
-            from tokenizers import Tokenizer
-
-            tokenizer = Tokenizer.from_file(str(args.model / "tokenizer.json"))
+            tokenizer = load_tokenizer(args.model)
             for window in windows[len(report["windows"]):]:
                 window_started = time.perf_counter()
                 path = temp / f"window-{window.index:04d}.wav"

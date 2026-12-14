@@ -107,6 +107,7 @@ class _Job:
     result: Future[dict[str, Any]] = field(default_factory=Future)
     cancelled: threading.Event = field(default_factory=threading.Event)
     vocabulary_hint: str = ""
+    model: str = ""
 
 
 def _wav_frames(data: bytes, *, max_bytes: int, max_seconds: float) -> int:
@@ -230,12 +231,23 @@ class _WhisperBackend:
             raise RuntimeError("resident worker cleanup failed") from errors[0]
 
 
+@dataclass(frozen=True)
+class SpeechModel:
+    family: str
+    factory: Callable[[], Any]
+    vocabulary_validator: Callable[[str], Any] | None = None
+
+
 class _Owner:
     def __init__(self, factory: Callable[[], Any], *, max_waiters: int,
-                 preload: bool, shutdown_timeout: float = 10.0) -> None:
+                 preload: bool, shutdown_timeout: float = 10.0,
+                 models: dict[str, SpeechModel] | None = None, default_model: str = "") -> None:
         if max_waiters < 1:
             raise ValueError("max_waiters must be positive")
         self._factory = factory
+        self._models = models
+        self._default = default_model
+        self._loaded = None
         self._queue: deque[_Job] = deque()
         self._max_waiters = max_waiters
         self._shutdown_timeout = shutdown_timeout
@@ -255,13 +267,17 @@ class _Owner:
     def start(self) -> None:
         self._thread.start()
 
+    def _ready(self):
+        return self._backend is not None and getattr(self._backend, "alive", lambda: True)()
+
     @property
     def status(self) -> dict[str, Any]:
         with self._lock:
-            return {"ready": self._backend is not None and not self._closed,
+            return {"ready": self._ready() and not self._closed,
                     "active": self._active.request_id if self._active else None,
                     "queued": len(self._queue), "worker_generation": self._generation,
                     "running_native": self._running_native,
+                    **({"loaded_model": self._loaded} if self._models else {}),
                     "startup_error": self._startup_error}
 
     def submit(self, job: _Job) -> bool:
@@ -298,20 +314,38 @@ class _Owner:
         return True
 
     def _discard_backend(self) -> None:
-        backend, self._backend = self._backend, None
+        with self._lock:
+            backend, self._backend = self._backend, None
+            self._loaded = None
         if backend is not None:
             try:
                 backend.close()
             except (OSError, RuntimeError, TimeoutError):
                 pass
 
+    def _load(self, model: str) -> None:
+        if self._ready() and self._loaded == model:
+            return
+        self._discard_backend()
+        factory = self._models[model].factory if self._models else self._factory
+        try:
+            backend = factory()
+        except Exception as error:
+            with self._lock:
+                self._startup_error = (f"failed to load {model}" if self._models else str(error))
+            raise
+        with self._lock:
+            self._backend = backend
+            self._loaded = model
+            self._generation += 1
+            self._startup_error = None
+
     def _run(self) -> None:
         if self._preload:
             try:
-                self._backend = self._factory()
-                self._generation += 1
-            except Exception as error:
-                self._startup_error = str(error)
+                self._load(self._default)
+            except Exception:
+                pass  # reported via health, next request retries
         while True:
             with self._condition:
                 self._condition.wait_for(lambda: self._closed or self._queue)
@@ -323,10 +357,7 @@ class _Owner:
             try:
                 if job.cancelled.is_set():
                     raise TranscriptionCancelled()
-                if self._backend is None:
-                    self._backend = self._factory()
-                    self._generation += 1
-                    self._startup_error = None
+                self._load(job.model)
                 with self._lock:
                     if job.cancelled.is_set():
                         raise TranscriptionCancelled()
@@ -341,6 +372,7 @@ class _Owner:
                         raise TranscriptionCancelled()
                     job.result.set_result({
                         "id": job.request_id, **response,
+                        **({"model": job.model} if self._models else {}),
                         "loaded_artifact": self._backend.identity,
                         "queue_seconds": started - job.queued_at,
                         "worker_generation": self._generation,
@@ -371,17 +403,29 @@ class _Owner:
             raise RuntimeError("Whisper shutdown deadline exceeded; initialization or cleanup is still pending")
 
 
-def create_app(factory: Callable[[], Any], *, max_upload_bytes: int = 1024 * 1024,
+def create_app(factory: Callable[[], Any] | None = None, *, max_upload_bytes: int = 1024 * 1024,
                max_seconds: float = 30.0, max_waiters: int = 2,
                preload: bool = False, max_uploads: int = 2,
                vocabulary_validator: Callable[[str], Any] | None = None,
                worker_timeout_seconds: float | None = None,
-               max_output_tokens: int = 128) -> FastAPI:
+               max_output_tokens: int = 128,
+               models: dict[str, SpeechModel] | None = None,
+               default_model: str = "") -> FastAPI:
     if max_upload_bytes < 44 or max_seconds <= 0 or max_uploads < 1:
         raise ValueError("invalid audio resource limits")
     if type(max_output_tokens) is not int or max_output_tokens < 1:
         raise ValueError("max_output_tokens must be a positive integer")
-    owner = _Owner(factory, max_waiters=max_waiters, preload=preload)
+    if models is not None:
+        if factory is not None or vocabulary_validator is not None:
+            raise ValueError("provide either a model catalog or one backend")
+        models = dict(models)
+        if not isinstance(default_model, str) or default_model not in models or any(not re.fullmatch(r"[a-z0-9_-]{1,64}", k) for k in models):
+            raise ValueError("invalid ASR model catalog or default model")
+        factory = models[default_model].factory
+    if factory is None:
+        raise ValueError("missing transcription backend")
+    owner = _Owner(factory, max_waiters=max_waiters, preload=preload,
+                   models=models, default_model=default_model)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -396,22 +440,11 @@ def create_app(factory: Callable[[], Any], *, max_upload_bytes: int = 1024 * 102
     service_instance_id = usage.boot_id
     # This describes this HTTP interface, not every capability in the CLI or
     # generated model. Unsupported features must never be inferred from a name.
-    from version.v8.scripts.run_whisper_v8 import (
-        MAX_VOCABULARY_HINT_BYTES, MAX_VOCABULARY_HINT_TOKENS,
-    )
     capabilities = {
-        "schema": "cke.whisper.capabilities.v1",
         "scope": "http_endpoint",
         "speech_discovery_path": _SPEECH_DISCOVERY_PATH,
-        "related_workflows": [_OFFLINE_WORD_ALIGNMENT],
         "audio": {"format": "wav_pcm16", "sample_rate_hz": 16000, "channels": 1,
                   "max_upload_bytes": max_upload_bytes, "max_seconds": max_seconds},
-        "decoding": {"language": "en", "task": "transcribe", "strategy": "greedy",
-                     "max_output_tokens": max_output_tokens},
-        "vocabulary_hint": {"supported": vocabulary_validator is not None,
-                            "max_utf8_bytes": MAX_VOCABULARY_HINT_BYTES,
-                            "max_tokens": MAX_VOCABULARY_HINT_TOKENS,
-                            "capacity_check": "hint plus generation must fit decoder context"},
         "segment_timestamps": False, "attention_traces": False,
         "word_alignment": False, "editing_review": False,
         "long_audio": False, "artifact_retrieval": False,
@@ -421,63 +454,104 @@ def create_app(factory: Callable[[], Any], *, max_upload_bytes: int = 1024 * 102
         "retry_semantics": "active IDs rejected; completed requests are not deduplicated",
         "cancellation": "queued requests release admission; active requests signal worker abort and recover before reuse",
     }
+    if models:
+        capabilities.update(schema="cke.asr.capabilities.v1", resident=True,
+                            model_selection="per_request", related_workflows=[],
+                            decoding={"task": "transcribe"},
+                            vocabulary_hint={"supported": models[default_model].vocabulary_validator is not None})
+    else:
+        from version.v8.scripts.run_whisper_v8 import (
+            MAX_VOCABULARY_HINT_BYTES, MAX_VOCABULARY_HINT_TOKENS,
+        )
+        capabilities.update(
+            schema="cke.whisper.capabilities.v1",
+            related_workflows=[_OFFLINE_WORD_ALIGNMENT],
+            decoding={"language": "en", "task": "transcribe", "strategy": "greedy",
+                      "max_output_tokens": max_output_tokens},
+            vocabulary_hint={"supported": vocabulary_validator is not None,
+                             "max_utf8_bytes": MAX_VOCABULARY_HINT_BYTES,
+                             "max_tokens": MAX_VOCABULARY_HINT_TOKENS,
+                             "capacity_check": "hint plus generation must fit decoder context"},
+        )
     app.add_middleware(SpeechUsageMiddleware, usage=usage)
 
     @app.get("/telemetry")
     async def telemetry():
-        return usage.snapshot()
+        snapshot = usage.snapshot()
+        if models:
+            snapshot["schema"] = "cke.asr.usage.v1"
+        return snapshot
 
     uploads = threading.BoundedSemaphore(max_uploads)
 
     @app.get("/health")
     async def health():
         return {"status": "ok", "service_instance_id": service_instance_id,
+                **({"model": default_model, "model_family": models[default_model].family,
+                    "models": list(models)} if models else {}),
                 "capabilities": capabilities, **owner.status}
 
     @app.get(_SPEECH_DISCOVERY_PATH)
     async def speech_discovery():
+        status = owner.status
         return {
             "schema": "cke.speech.discovery.v1",
             "http_scope": "this_service",
             "http_endpoints": [{
-                "model_family": "whisper",
+                "model_family": spec.family if spec else "whisper",
+                **({"model": key, "default": key == default_model,
+                    "vocabulary_hint": spec.vocabulary_validator is not None} if spec else {}),
                 "method": "POST",
                 "path": "/audio/transcriptions",
                 "health_path": "/health",
                 "service_instance_id": service_instance_id,
-                "ready": owner.status["ready"],
+                "ready": status["ready"] and (not models or status["loaded_model"] == key),
                 "word_alignment": capabilities["word_alignment"],
                 "segment_timestamps": capabilities["segment_timestamps"],
                 "long_audio": capabilities["long_audio"],
-            }],
+            } for key, spec in (models or {"": None}).items()],
             "offline_scope": "repository_workflows",
             "offline_workflows": _OFFLINE_SPEECH_WORKFLOWS,
         }
 
-    @app.post("/audio/transcriptions", description=(
+    description = ("Select a configured ASR model with the model query parameter. "
+                   "See /audio/discovery for supported models." if models else _TRANSCRIPTION_DESCRIPTION)
+
+    @app.post("/audio/transcriptions", description=description if models else (
         f"{_TRANSCRIPTION_DESCRIPTION} [Offline alignment runbook]"
         f"({_OFFLINE_WORD_ALIGNMENT['documentation_url']})."
     ))
     async def transcribe(request: Request):
-        unsupported = set(request.query_params) - {"vocabulary_hint"}
+        selected = default_model
+        validator = vocabulary_validator
+        allowed = {"vocabulary_hint"}
+        if models:
+            allowed.add("model")
+            if len(request.query_params.getlist("model")) > 1:
+                raise HTTPException(400, "duplicate model")
+            selected = request.query_params.get("model", default_model)
+            if selected not in models:
+                raise HTTPException(404, "unknown ASR model")
+            validator = models[selected].vocabulary_validator
+        unsupported = set(request.query_params) - allowed
         if unsupported:
             detail: dict[str, Any] = {
                 "code": "unsupported_option",
                 "scope": capabilities["scope"],
-                "message": "This HTTP endpoint accepts only vocabulary_hint. See /health for its capabilities.",
+                "message": "See /health for supported transcription options.",
             }
             if unsupported & _TIMING_OPTIONS:
-                detail["message"] = _TRANSCRIPTION_DESCRIPTION
+                detail["message"] = description
                 detail["related_workflows"] = capabilities["related_workflows"]
             raise HTTPException(400, detail)
         hint = request.query_params.get("vocabulary_hint", "")
         if len(request.query_params.getlist("vocabulary_hint")) > 1:
             raise HTTPException(400, "duplicate vocabulary hint")
         if hint:
-            if vocabulary_validator is None:
+            if validator is None:
                 raise HTTPException(501, "vocabulary prompting is unavailable")
             try:
-                vocabulary_validator(hint)
+                validator(hint)
             except ValueError as error:
                 raise HTTPException(400, "invalid or over-capacity vocabulary hint") from error
         if request.headers.get("content-type", "").split(";", 1)[0] != "audio/wav":
@@ -502,7 +576,7 @@ def create_app(factory: Callable[[], Any], *, max_upload_bytes: int = 1024 * 102
         request_id = request.headers.get("x-cke-request-id") or uuid.uuid4().hex
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request_id):
             raise HTTPException(400, "invalid request ID")
-        job = _Job(request_id, wav, time.monotonic(), vocabulary_hint=hint)
+        job = _Job(request_id, wav, time.monotonic(), vocabulary_hint=hint, model=selected)
         if not owner.submit(job):
             raise HTTPException(429, "transcription queue is full or request ID is active")
         usage.admit(audio_frames, bool(hint.strip()))
@@ -546,6 +620,28 @@ def create_app(factory: Callable[[], Any], *, max_upload_bytes: int = 1024 * 102
     return app
 
 
+def whisper_model(encoder_dir, decoder_dir, max_seconds, timeout, max_output_tokens=128):
+    config = json.loads((encoder_dir / "config.json").read_text())
+    if (int(config["audio_sample_rate"]) != 16000
+            or max_seconds > int(config["audio_sample_extent"]) / 16000):
+        raise ValueError("recording limit exceeds the 16 kHz encoder capacity")
+    from tokenizers import Tokenizer
+    from version.v8.scripts.run_whisper_v8 import vocabulary_decoder_prefix
+    tokenizer = Tokenizer.from_file(str(decoder_dir / "tokenizer.json"))
+    generation = json.loads((decoder_dir / "generation_config.json").read_text())
+    decoder_config = json.loads((decoder_dir / "config.json").read_text())
+    _validate_output_budget(decoder_dir, max_output_tokens)
+
+    def vocabulary_validator(hint):
+        return vocabulary_decoder_prefix(generation, decoder_config, tokenizer,
+                                         "en", "transcribe", hint, max_output_tokens)
+
+    def factory():
+        return _WhisperBackend(encoder_dir, decoder_dir, timeout, None, max_output_tokens)
+
+    return SpeechModel("whisper", factory, vocabulary_validator)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--encoder-run-dir", type=Path, required=True)
@@ -560,29 +656,16 @@ def main() -> None:
     args = parser.parse_args()
     if args.worker_timeout_seconds <= 0:
         parser.error("worker timeout must be positive")
-    config = json.loads((args.encoder_run_dir / "config.json").read_text())
-    if (int(config["audio_sample_rate"]) != 16000
-            or args.max_seconds > int(config["audio_sample_extent"]) / 16000):
-        parser.error("recording limit exceeds the 16 kHz encoder capacity")
-    from tokenizers import Tokenizer
-    from version.v8.scripts.run_whisper_v8 import vocabulary_decoder_prefix
-    tokenizer = Tokenizer.from_file(str(args.decoder_run_dir / "tokenizer.json"))
-    generation = json.loads((args.decoder_run_dir / "generation_config.json").read_text())
-    decoder_config = json.loads((args.decoder_run_dir / "config.json").read_text())
     try:
-        _validate_output_budget(args.decoder_run_dir, args.max_output_tokens)
+        model = whisper_model(args.encoder_run_dir, args.decoder_run_dir, args.max_seconds,
+                              args.worker_timeout_seconds, args.max_output_tokens)
     except ValueError as error:
         parser.error(str(error))
-    def vocabulary_validator(hint):
-        return vocabulary_decoder_prefix(generation, decoder_config, tokenizer,
-                                         "en", "transcribe", hint, args.max_output_tokens)
-    factory = lambda: _WhisperBackend(args.encoder_run_dir, args.decoder_run_dir,
-                                      args.worker_timeout_seconds, None, args.max_output_tokens)
     import uvicorn
-    uvicorn.run(create_app(factory, max_upload_bytes=args.max_upload_bytes,
+    uvicorn.run(create_app(model.factory, max_upload_bytes=args.max_upload_bytes,
                            max_seconds=args.max_seconds,
                            max_waiters=args.max_waiters, preload=True,
-                           vocabulary_validator=vocabulary_validator,
+                           vocabulary_validator=model.vocabulary_validator,
                            worker_timeout_seconds=args.worker_timeout_seconds,
                            max_output_tokens=args.max_output_tokens),
                 # Vocabulary travels in a query parameter for compatibility.

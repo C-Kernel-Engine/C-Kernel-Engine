@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager, nullcontext
 import ctypes
 import io
 import json
@@ -93,7 +94,29 @@ def compare_reference(report, reference, eos):
             "source": "official_model_output"}
 
 
-def transcribe(args, report):
+@contextmanager
+def open_runtime(runtime, weights):
+    """Own the generated globals exclusively until the last recording finishes."""
+    maps = runtime / "weights_manifest.map"
+    library = ctypes.CDLL(str(runtime / "libmodel.so"))
+    loaded = provenance._verify_loaded_libraries(library, runtime, {
+        "model_library": "ck_model_run_audio_decoder",
+        "engine_library": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+        "tokenizer_library": "ck_tokenizer_create",
+    })
+    _bind(library)
+    # Generated globals belong to a loaded library instance. This harness
+    # owns that instance exclusively until ck_model_free.
+    _check("initialization", library.ck_model_init_with_manifest(
+        str(weights.resolve()).encode(), str(maps.resolve()).encode(),
+    ))
+    try:
+        yield library, loaded
+    finally:
+        library.ck_model_free()
+
+
+def transcribe(args, report, *, resident=None):
     runtime = args.runtime_dir.resolve()
     weights = args.weights or runtime / "weights.bump"
     maps = runtime / "weights_manifest.map"
@@ -104,22 +127,11 @@ def transcribe(args, report):
     prompt = build_prompt_ids(
         runtime, normalize_language_argument(args.language), args.transcript_mode,
     ).astype(np.int32)
-    library = ctypes.CDLL(str(runtime / "libmodel.so"))
-    loaded = provenance._verify_loaded_libraries(library, runtime, {
-        "model_library": "ck_model_run_audio_decoder",
-        "engine_library": "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
-        "tokenizer_library": "ck_tokenizer_create",
-    })
-    _bind(library)
-    # Generated globals belong to a loaded library instance. This harness
-    # owns that instance exclusively until ck_model_free.
     started = time.perf_counter()
-    _check("initialization", library.ck_model_init_with_manifest(
-        str(weights.resolve()).encode(), str(maps.resolve()).encode(),
-    ))
-    report["timing"]["init_seconds"] = time.perf_counter() - started
-    started = time.perf_counter()
-    try:
+    context = open_runtime(runtime, weights) if resident is None else nullcontext(resident)
+    with context as (library, loaded):
+        report["timing"]["init_seconds"] = time.perf_counter() - started
+        started = time.perf_counter()
         feature_capacity = int(config["audio_feature_frames"])
         frame_capacity = library.ck_model_audio_encoder_frame_capacity()
         capacity = library.ck_model_audio_decoder_token_capacity()
@@ -191,7 +203,7 @@ def transcribe(args, report):
         report["request"] = {"prompt_ids": prompt.tolist(), "decoder_capacity": capacity,
                              "language": args.language, "transcript_mode": args.transcript_mode,
                              "last_logits": args.last_logits or args.kv_cache, "kv_cache": args.kv_cache}
-        with wave.open(str(args.audio), "rb") as stream:
+        with wave.open(args.audio if isinstance(args.audio, io.BytesIO) else str(args.audio), "rb") as stream:
             report["audio_samples"] = stream.getnframes()
             for start, end, data in wav_chunks(
                 stream, sample_rate, config["audio_max_clip_seconds"],
@@ -329,8 +341,9 @@ def transcribe(args, report):
                 "monotonic": all(left["timestamp"][1] <= right["timestamp"][0]
                                  for left, right in zip(report["words"], report["words"][1:])),
             }
-    finally:
-        library.ck_model_free()
+    if resident is not None:
+        # HTTP workers verify libraries once. Avoid hashing gigabytes per clip.
+        return
     report["runtime"] = {
         name: provenance._identity(path)
         for name, path in {**loaded, "weights": weights, "manifest_map": maps,
