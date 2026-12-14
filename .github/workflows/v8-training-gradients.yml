@@ -1,0 +1,50 @@
+name: v8 training gradients
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v8-training-gradients.yml'
+      - 'Makefile'
+      - 'include/**'
+      - 'src/**'
+      - 'version/v8/**'
+      - 'tests/**'
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  gradient-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CK_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+      V8_TRAIN_CERT_RUN_DIR: /tmp/cke-v8-fp32
+      V8_TRAIN_CERT_REPORT: /tmp/cke-v8-cert.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU oracle and test dependencies
+        run: |
+          python -m pip install numpy pytest safetensors 'jsonschema>=4.18'
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Check gradient coverage and native FP32 certification
+        run: make PYTHON=python v8-training-certify-fp32
+      - name: Check workflow metrics and capability ledger
+        run: python -m pytest -q tests/test_v8_training_workflow.py tests/test_v8_training_capability_ledger.py
+      - name: Save derivative and activation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-gradient-diagnostics
+          path: |
+            /tmp/cke-v8-cert.json
+            /tmp/cke-v8-cert.json.gradients.xml
+            /tmp/cke-v8-fp32/layout_train.json
+            /tmp/cke-v8-fp32/layout_train_audit.json
+          retention-days: 7

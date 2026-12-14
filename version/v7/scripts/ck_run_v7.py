@@ -30,7 +30,6 @@ import re
 import shlex
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,9 +64,10 @@ def _get_cache_dir() -> Path:
     path = Path(env).expanduser() if env else (Path.home() / ".cache" / "ck-engine-v7" / "models")
     try:
         path.mkdir(parents=True, exist_ok=True)
-        # Parallel initializers must never remove each other's write probe.
-        with tempfile.NamedTemporaryFile(dir=path, prefix=".ck_write_probe.") as probe:
-            probe.write(b"ok")
+        probe = path / ".ck_write_probe"
+        with open(probe, "w") as f:
+            f.write("ok")
+        probe.unlink()
         return path
     except Exception as e:
         location = str(path)
