@@ -1088,6 +1088,10 @@ The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/versio
 architecture.txt. Two arrows sit below the lower cards. XML validation
 does not establish visual quality or verify the content of generated claims.</p>
 <h2>Tool calling with the Chat Completions API</h2>
+<p>The native Jinja test target replays the two captured raw turns offline.
+For a fresh generated C run with the local checkpoint, run the command below.
+Missing weights fail this explicit target.</p>
+<pre><code>CK_BIENENELFE_CHECKPOINT="$MODEL" make test-v8-bienenelfe-tools</code></pre>
 <p>The API test passes a generated C session into the actual v8 server routes in
 process. It uses non-streaming greedy decoding. It requires no listening socket.
 The deployed CLI does not yet load this reference ABI.</p>
