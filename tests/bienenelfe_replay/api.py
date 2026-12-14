@@ -6,9 +6,7 @@ from pathlib import Path
 from threading import Event
 
 from fastapi.testclient import TestClient
-from tokenizers import Tokenizer
 from version.v8.scripts.ck_serve_v8 import create_app, CK_SESSION_REQUEST_RAW_PROMPT
-from .runtime import Checkpoint, Decoder
 from .tool_replay import TOOL
 
 NAME = "Bienenelfe-Mini"
@@ -18,6 +16,9 @@ class GreedySession:
     """Single stream, deterministic, non-network fixture for the live server routes."""
 
     def __init__(self, root, out):
+        from tokenizers import Tokenizer
+        from .runtime import Checkpoint
+
         self.tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
         self.model = Checkpoint(root)
         self.eos = set(
@@ -46,6 +47,8 @@ class GreedySession:
             raise ValueError("requires pre-rendered greedy prompt")
         self.cancelled.clear()
         ids = self.encode(user)
+        from .runtime import Decoder
+
         decoder = Decoder(self.model, self.out, len(ids) + max_tokens)
         for token in ids[:-1]:
             if self.cancelled.is_set():

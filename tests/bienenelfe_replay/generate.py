@@ -36,8 +36,15 @@ def main():
         action="store_true",
         help="Stop at the first complete SVG and check the static document",
     )
+    p.add_argument(
+        "--allow-svg-preface",
+        action="store_true",
+        help="Extract an SVG after plain text while retaining the raw response",
+    )
     p.add_argument("--tokens", type=int, default=16)
     args = p.parse_args()
+    if args.allow_svg_preface and not args.svg:
+        p.error("--allow-svg-preface requires --svg")
     if args.tokens <= 0:
         p.error("positive token count required")
     root = args.checkpoint
@@ -74,8 +81,11 @@ def main():
     if args.svg:
         from .svg import extract_svg, validate_svg
 
-        svg = extract_svg(tok.decode(generated))
+        raw = tok.decode(generated)
+        svg = extract_svg(raw, allow_preface=args.allow_svg_preface)
         checked = validate_svg(svg)
+        checked["standalone_response"] = raw.strip() == svg
+        checked["prefix_characters"] = raw.index(svg)
         (args.output / "infographic.svg").write_text(svg)
         (args.output / "svg-report.json").write_text(json.dumps(checked, indent=2))
     print("output tokens", len(generated), "seconds", time.monotonic() - start)

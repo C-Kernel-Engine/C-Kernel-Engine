@@ -2,6 +2,7 @@
 
 import ctypes as C
 import hashlib
+import os
 import tempfile
 import json
 import math
@@ -109,6 +110,17 @@ def compile_c(c, rows, out, context=0):
     src = folder / "decoder.c"
     src.write_text(source)
     so = folder / "decoder.so"
+    flags = []
+    if os.environ.get("CK_REPLAY_THREADPOOL") == "1":
+        repo = Path(__file__).resolve().parents[2]
+        flags = [
+            "-DCK_REPLAY_THREADPOOL",
+            "-I",
+            str(repo / "include"),
+            str(repo / "build/libckernel_engine.so"),
+            f"-Wl,-rpath,{repo/'build'}",
+            "-pthread",
+        ]
     subprocess.run(
         [
             "cc",
@@ -121,6 +133,7 @@ def compile_c(c, rows, out, context=0):
             "-fPIC",
             "-shared",
             str(src),
+            *flags,
             "-lm",
             "-o",
             str(so),

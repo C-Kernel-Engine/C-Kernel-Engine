@@ -5,9 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from tokenizers import Tokenizer
 from server.live import _extract_tool_calls_from_text, _render_with_chat_templates
-from .runtime import Checkpoint, Decoder
 
 SCHEMA = dict(
     type="object",
@@ -48,6 +46,9 @@ def parse(text):
 
 
 def replay(root, out):
+    from tokenizers import Tokenizer
+    from .runtime import Checkpoint, Decoder
+
     tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
     template = json.loads((root / "tokenizer_config.json").read_text())["chat_template"]
     messages = [
