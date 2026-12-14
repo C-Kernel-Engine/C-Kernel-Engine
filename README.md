@@ -12,6 +12,8 @@ C-Kernel-Engine (CKE) is a C-first compiler, kernel library, and runtime for tra
 
 **Using CKE?** Start with the [official user documentation](https://cke.antshiv.com/) for Linux setup, your first prompt, and the [model directory](https://cke.antshiv.com/guides/models).
 
+**Adding a model?** Follow [Discovery](#discovery) from the kernel map to the live server.
+
 **Contributing to CKE?** The [contributor documentation on GitHub Pages](https://c-kernel-engine.github.io/C-Kernel-Engine/) covers circuits, IR lowering, kernel selection, X-Ray, and [nightly test results](https://c-kernel-engine.github.io/C-Kernel-Engine/test-report.html). For the project's background, read [What Is the C Kernel Engine?](https://www.shivasnotes.com/blog/5889/What-Is-the-C-Kernel-Engine).
 
 The project is built around a practical thesis:
@@ -193,6 +195,56 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 | **Nemotron 3.5 Transcribe 30B-A4B IQ4_NL** | Main has generated raw mel, released PEE pre-encoder projection replays, and the first released routed decoder block. The independently generated audio prefix and the stateful full decoder must be connected before CKE can score a WAV-to-transcript run. This is separate from the working Nemotron Streaming ASR lane. [Audio frontend](docs/site/_pages/v8-nemotron35-generated-raw-mel.html) · [Decoder block](docs/site/_pages/v8-nemotron35-transcribe-iq4nl-block.html) |
 | **Granite Docling V2 2B** | The page reader above verifies the 500M checkpoint only. The 2B checkpoint needs its own import, page, and DocLang structure checks. |
 | **Broader vision serving and OCR** | The tested image bundles and document readers do not certify every family or artifact. Track encoder, decoder, image quality and HTTP/harness evidence separately in the [vision status matrix](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html). |
+
+## Discovery
+
+Run `version/v8/scripts/cks-v8-run discover` from a checkout to print this guide.
+Start with one checkpoint, a pinned revision and a small reproducible input.
+For each step record **passed**, **failed**, **untested** or **inapplicable**
+with the command and evidence. A successful replay proves only the exercised path.
+
+1. **Identify the model.** Check this README, `version/v8/model_maps/`, the
+   publisher config, tokenizer or media processor, weight index and template.
+   Record modality, dtype per component, quantization, CPU ISA, context and
+   optional heads. Identify which components a converter skips.
+2. **Follow the circuit.** Inspect `version/v8/circuits/` or the model's
+   builder in `version/v8/scripts/`. Follow tensor names from input to output
+   including branches, persistent state, masks and resets. The DSL compiler in
+   `version/v8/dsl_compiler/` lowers operations, binds providers and plans
+   memory. Check each stage in `ir_lower_1.py` through `ir_lower_3.py`.
+3. **Trace a kernel to C.** A kernel map describes the interface, shapes,
+   access, dtype and argument bindings. Inspect `version/v8/kernel_maps/`
+   and its registry and source index. For example, follow
+   `speculative_prefix_bf16_checked.json` to
+   `ck_speculative_prefix_bf16_checked` in `src/kernels/bf16_checked_tensor_ops.c`.
+   Verify the selected implementation against an independent numerical oracle.
+4. **Inspect the stitched program.** Compare producer outputs to consumer
+   inputs, sizes, offsets and lifetimes in the layout and lowered calls.
+   For a standard decoder inspect `layout_prefill.json`, `lowered_prefill_call.json`
+   and their decode counterparts. Checked bundles emit `circuit.json`,
+   `layout.json`, `call.json`, `generated.c` and `build-identity.json`.
+   Verify which library actually ran. Use `--generate-visualizer` where supported
+   and open `ir_report.html`. List any stages outside the generated program.
+5. **Measure numerical parity.** Freeze inputs, cache positions, precision and
+   tolerances. Compare full rows with PyTorch or the matching quantized reference.
+   Include prefill, cached continuation and boundary cases. For MTP also force
+   rejection and acceptance and compare committed history with greedy decoding.
+6. **Locate the first divergence with X-Ray.** Compare matching intermediate
+   tensors in execution order. Follow the first failing tensor to its producer,
+   operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
+   and `xray_train_activations_v8.py`. Preserve the failing input as a regression.
+   Test backward, optimizer steps, LoRA and QLoRA separately when applicable.
+7. **Exercise the user interfaces.** For text, use the Start Here command
+   with a prompt and again without it for the REPL (`scripts/ck_chat.py`).
+   Send two turns and test stopping. The separate native CLI for compatible
+   compiled models is `make ck-cli-v8` then `./build/ck-cli-v8 --list`.
+   Use `cks-v8-run audio --help` for audio. Record the actual frontend used.
+8. **Serve and repeat.** For supported decoders run `version/v8/scripts/cks-v8-run serve MODEL --port 8080`.
+   Verify `/v1/models`, streamed and ordinary `/v1/chat/completions` and
+   `/v1/responses` against the same rendered CLI prompt. Check cancellation,
+   request isolation and context overflow. Reuse `server/live.py` for HTTP
+   policy. Register regressions in `scripts/nightly_runner.py`. Report warm
+   latency and sustained throughput separately from compilation and loading.
 
 ## Model Support and Evidence
 

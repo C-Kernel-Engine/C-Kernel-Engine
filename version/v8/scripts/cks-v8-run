@@ -28,6 +28,9 @@ print_run_quickstart() {
   cat <<EOF
 [v8] model argument required for 'run'
 
+Discover the compiler, interfaces and validation steps:
+  version/v8/scripts/cks-v8-run discover
+
 Quick start:
   version/v8/scripts/cks-v8-run run hf://Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf \\
     --context-len 1024 --force-compile --force-convert
@@ -165,6 +168,12 @@ needs_bootstrap() {
       ;;
   esac
 }
+
+if [ "${1:-}" = "discover" ]; then
+  awk '/^## Discovery$/ {show=1; print; next} /^## / && show {exit} show {print}
+       END {if (!show) exit 1}' "$PROJECT_ROOT/README.md"
+  exit
+fi
 
 if [ "${1:-}" = "audit-dependencies" ]; then
   exec "${CONFIGURED_PY:-$SYSTEM_PY}" "$PROJECT_ROOT/scripts/audit_model_runtime_dependencies.py" "${@:2}"
