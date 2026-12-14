@@ -1136,10 +1136,17 @@ source, summary = compile_clef_training(decoder_ir, head)
 computes grouped option loss from the decoder's final normalized activations.
 Pack weights in <code>summary["init_weight_order"]</code>. The backward
 pass reaches the decoder and head, and AdamW leaves the lexical rows frozen.</p>
-<p>Run <code>python -m pytest -q tests/test_v8_clef_joint_training.py</code>
-after building the native engine. The fixtures use two-layer FP32 Qwen3 and
-Gemma 3 graphs, six tokens and a synthetic head. They check directional
-derivatives and an AdamW update.</p>
+<p>Run <code>make v8-training-gradient-gate</code> to check the generated
+FP32 training graphs. The Qwen3 and Gemma 3 fixtures use two layers, six
+tokens and a synthetic head. The four-layer Qwen3.5 fixture joins three
+DeltaNet recurrent layers and one gated attention layer to the Clef objective.
+Its checks cover state history, Q/K/V, gate and beta gradients against
+PyTorch autograd, along with directional derivatives and AdamW updates for
+51 decoder parameter tensors.</p>
+<p>The generated backward pass replays the saved FP32 state history in reverse
+token order. Coverage is limited to one sequence in a fixed window with equal
+recurrent Q/K/V widths. Cross-window state carry and grouped recurrent heads
+remain open.</p>
 </section>
 
 <section id="lora-registered-jobs">
