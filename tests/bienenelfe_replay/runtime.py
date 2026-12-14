@@ -115,7 +115,6 @@ def compile_c(c, rows, out, context=0):
             "-std=c11",
             "-O3",
             "-march=native",
-            "-fopenmp",
             "-ffp-contract=off",
             "-Wall",
             "-Werror",

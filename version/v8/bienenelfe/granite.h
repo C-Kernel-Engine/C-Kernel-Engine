@@ -21,10 +21,8 @@ static inline double bf(uint16_t a) {
 }
 static inline double silu(double x) { return x / (1 + exp(-x)); }
 static void mv(BF w, const double *x, double *y, int rows, int n) {
-#pragma omp parallel for if (rows >= 512)
   for (int i = 0; i < rows; i++) {
     double s = 0;
-#pragma omp simd reduction(+ : s)
     for (int j = 0; j < n; j++)
       s += bf(w[i * n + j]) * x[j];
     y[i] = s;
@@ -51,14 +49,12 @@ static void mamba(const Weight *w, Cache *c, int m, double *x, double *y) {
       a += bf(w[1].data[4 * i + j]) * h[j];
     u[i] = silu(a);
   }
-#pragma omp parallel for
   for (int head = 0; head < 48; head++) {
     double t = dt[head] + bf(w[4].data[head]);
     t = fmax(0, t) + log1p(exp(-fabs(t)));
     double decay = exp(-exp(bf(w[3].data[head])) * t);
     for (int i = head * 64; i < head * 64 + 64; i++) {
       double *state = c->state[m][i], sum = 0;
-#pragma omp simd reduction(+ : sum)
       for (int j = 0; j < 128; j++) {
         state[j] = decay * state[j] + t * b[j] * u[i];
         sum += state[j] * v[j];
