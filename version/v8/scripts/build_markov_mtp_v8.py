@@ -176,27 +176,3 @@ def prefix_graph(vocab, steps):
                         head_dim=1, context_length=rows, max_seq_len=rows, vocab_size=vocab,
                         activation_buffer_dtypes={k: "bf16" if k == "target" else "i32" for k in shapes})
     return graph.finish()
-
-
-def compile_prefix(directory, vocab, steps):
-    """Verify zero through steps proposals against exactly one more BF16 target row."""
-    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-
-    graph = prefix_graph(vocab, steps)
-    directory.mkdir(parents=True)
-    run, arena, view, _ = compile_checked_weight_graph(directory, graph.circuit, {}, {}, source_config=graph.config)
-
-    def verify(target, drafts):
-        n = len(drafts)
-        if (n > steps or any(type(t) is not int or not 0 <= t < vocab for t in drafts)
-                or target.dtype != "uint16" or target.shape != (n+1, vocab)):
-            raise ValueError("invalid prefix inputs")
-        view("target", "uint16")[:n+1] = target
-        packet = view("packet", "int32")
-        packet[:n+1] = [n, *drafts]
-        if run(arena, len(arena)):
-            raise ValueError("invalid target logits")
-        accepted = int(view("accepted", "int32")[0])
-        return (*drafts[:accepted], int(view("bonus", "int32")[0]))
-
-    return verify

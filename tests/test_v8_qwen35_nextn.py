@@ -73,8 +73,8 @@ def test_nextn_transactions(tmp_path, monkeypatch):
     anchor = 5
     for matched, consumed in ((0, 1), (1, 2), (2, 3), (3, 4), (3, 1), (3, 2), (3, 3)):
         start = session.position
-        hidden = rng.normal(size=(5, 32)).astype(np.float32)
-        with pytest.raises(ValueError, match="invalid NextN input"):
+        hidden = rng.normal(size=(5, 64)).astype(np.float32)[:, ::2]
+        with pytest.raises(ValueError, match="invalid token or predecessor"):
             session.propose(anchor, hidden[0].astype(np.float64), 3)
         drafts = session.propose(anchor, hidden[0], 3)
         ids = [*drafts, 7]
@@ -82,19 +82,19 @@ def test_nextn_transactions(tmp_path, monkeypatch):
         scores = np.eye(64, dtype=np.uint16)[ids] * 0x3f80
         with pytest.raises(ValueError):
             session.verify(scores[:-1])
-        with pytest.raises(ValueError, match="invalid prefix inputs"):
+        with pytest.raises(ValueError, match="expected one BF16 target row"):
             session.verify(scores.astype(np.int16))
         bad = scores.copy()
         bad[-1, 1] = 0x7fc0
         with pytest.raises(ValueError):
             session.verify(bad)
-        verified = session.verify(scores)
+        verified = session.verify(np.repeat(scores, 2, axis=1)[:, ::2])
         assert verified == tuple(ids[:matched+1])
         with pytest.raises(ValueError):
             session.advance(anchor, hidden[0])
         with pytest.raises(ValueError):
             session.commit(len(verified)+1, hidden)
-        with pytest.raises(ValueError, match="invalid consumption boundary or target states"):
+        with pytest.raises(ValueError, match="invalid consumed count or target predecessors"):
             session.commit(consumed, hidden[1:consumed].astype(np.float64))
         if consumed == 4:
             # A late error after one repaired cache entry must not publish a partial commit.
@@ -189,7 +189,15 @@ def test_nextn_sections_and_bridge_reach_generated_calls(tmp_path):
     import json
     from version.v8.scripts.qwen35_nextn_v8 import NextNSession
 
-    NextNSession(tmp_path, *tiny_draft(), 8, 3)
+    session = NextNSession(tmp_path, *tiny_draft(), 8, 3)
+    assert session.capabilities == ("draft", "greedy_verify", "draft_transaction")
+    # A missing binding cannot claim native features.
+    state = session._session.state
+    state.predecessor = state.block_bytes
+    assert session.capabilities == ()
+    with pytest.raises(ValueError):
+        session.advance(1, np.zeros(32, np.float32))
+    assert session.position == 0
     block = tmp_path / "block"
     graph = json.loads((block / "circuit.json").read_text())
     sections = graph["block_types"]["block"]
@@ -204,3 +212,21 @@ def test_nextn_sections_and_bridge_reach_generated_calls(tmp_path):
     assert draft["predecessor"]["shape"] == draft["feedback"]["shape"] == [1, 32]
     assert draft["candidate"]["dtype"] == verify["packet"]["dtype"] == "i32"
     assert verify["target"]["shape"] == [4, 64] and verify["target"]["dtype"] == "bf16"
+
+    from version.v8.scripts.checked_mtp_session_v8 import bridge_offsets
+    from version.v8.scripts.checked_execution_exports_v8 import load_exports
+
+    verify_bindings = json.loads((tmp_path / "verify" / "execution-bindings.json").read_text())
+    bindings = json.loads((block / "execution-bindings.json").read_text())
+    for key, bad in (("dtype", "bf16"), ("shape", [1, 31]), ("buffer", "hidden")):
+        previous = bindings["ports"]["feedback"][key]
+        bindings["ports"]["feedback"][key] = bad
+        with pytest.raises(ValueError, match="feedback"):
+            bridge_offsets(bindings, verify_bindings, 32, 64, 3)
+        bindings["ports"]["feedback"][key] = previous
+    bindings["entry_parameters"].pop()
+    with pytest.raises(ValueError, match="signature"):
+        bridge_offsets(bindings, verify_bindings, 32, 64, 3)
+    (block / "execution-bindings.json").write_text(json.dumps(bindings))
+    with pytest.raises(ValueError, match="bindings differ"):
+        load_exports(block, session._lib)
