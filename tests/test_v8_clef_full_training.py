@@ -5,6 +5,8 @@ Released weights require a separate asset-backed lane; backbone features remain 
 """
 
 import unittest
+import resource
+from time import perf_counter_ns
 
 
 class FullHeadTraining(unittest.TestCase):
@@ -40,6 +42,7 @@ class FullHeadTraining(unittest.TestCase):
             raise ValueError("FP32 memory exception requires the mixed experiment")
         failures = []
         step_reports = []
+        native_steps_ms = []
         first_divergence = None
 
         def bound(actual, limit, label):
@@ -392,6 +395,7 @@ class FullHeadTraining(unittest.TestCase):
                 )
                 loss.backward()
                 nl = ctypes.c_float()
+                started = perf_counter_ns()
                 rc = lib.ck_train_step_with_i32_ex(
                     ids.ctypes.data_as(ip),
                     ids.ctypes.data_as(ip),
@@ -401,6 +405,7 @@ class FullHeadTraining(unittest.TestCase):
                     ctypes.byref(nl),
                     0.001,
                 )
+                native_steps_ms.append((perf_counter_ns() - started) / 1e6)
                 assert rc > 0
                 if clef2:
                     self.assertEqual(summary["input_gradient_order"], ["input.hidden"])
@@ -659,7 +664,10 @@ class FullHeadTraining(unittest.TestCase):
                 )
                 > 0
             )
-            assert lib.ck_train_forward_step() > 0
+            started = perf_counter_ns()
+            forward_status = lib.ck_train_forward_step()
+            forward_ms = (perf_counter_ns() - started) / 1e6
+            assert forward_status > 0
             activations = wf.CERT._activation_snapshot(lib, summary)
             expected = head(
                 torch.tensor(hidden)[None],
@@ -771,8 +779,20 @@ class FullHeadTraining(unittest.TestCase):
                         atol=3e-5,
                         rtol=3e-4,
                     )
+            self.assertEqual(len(native_steps_ms), steps)
+            self.assertTrue(all(ms > 0 for ms in [forward_ms, *native_steps_ms]))
             report = dict(
                 schema_version=1,
+                cpu_measurements=dict(
+                    scope="single record with six supplied tokens and two questions",
+                    cpu_affinity=sorted(os.sched_getaffinity(0)),
+                    planned_training_bytes=layout["total_bytes"],
+                    planned_region_bytes=layout["summary"]["region_bytes"],
+                    ck_num_threads_env=os.environ.get("CK_NUM_THREADS"),
+                    train_step_ms=native_steps_ms,
+                    final_weights_forward_ms=forward_ms,
+                    oracle_process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                ),
                 comparison_mode=(
                     "same_state_one_step" if same_state else "independent_trajectory"
                 ),

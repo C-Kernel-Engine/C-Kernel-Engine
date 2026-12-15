@@ -1348,6 +1348,12 @@ TEST_SUITES = {
         timeout_sec=600,
         unittest_targets=("tests.test_v8_clef_full_training.FullHeadTraining.test_released_head_training",),
     ),
+    "training_released_clef2_head": TestSuite(
+        "Clef 2 FP32 Head, Hidden Gradients, CPU Measurements and Export (Asset-backed)",
+        "training", ROOT / "tests" / "test_v8_clef_full_training.py",
+        timeout_sec=600,
+        unittest_targets=("tests.test_v8_clef_full_training.FullHeadTraining.test_released_clef2_head_training",),
+    ),
     "training_scoring_composition": TestSuite(
         "FP32 Learned Gates, Cosine Branches and Residual Scoring Training",
         "training", ROOT / "tests" / "test_v8_scoring_training.py",
