@@ -280,6 +280,33 @@ with the command and evidence. A successful replay proves only the exercised pat
    file. They do not certify publisher provenance or executable support.
    Run `python scripts/nightly_runner.py --tests v8_mtp_sources --require-executed`
    for the offline regression cases.
+
+   To compare the single dense Qwen3.5-4B NextN block with the Transformers
+   decoder layer, use the complete local checkpoint, tokenizer.json, and
+   the companion exported above. Choose a fresh output directory.
+
+   The header embeds the anchor and joins it with the normalized predecessor
+   state. The body runs one cached attention and feed-forward layer. The
+   footer normalizes and projects to the tied vocabulary before greedy
+   selection. The compiler resolves the draft and verifier ports in
+   `execution-bindings.json`. Inspect `circuit.json`, `call.json` and
+   `generated.c` in each of the `block/` and `verify/` output directories.
+
+   ```sh
+   python -m tests.replay_qwen35_nextn_block --checkpoint /path/to/checkpoint \
+     --companion /path/to/nextn.safetensors --output build/nextn-replay \
+     --prompt 'Explain why a checksum changes when a file changes.'
+   ```
+
+   The replay uses raw text and checks that the companion matches the target
+   shards. The generated draft expands BF16 weights to FP32 once and reuses
+   the tied embedding table for the vocabulary projection. Transformers
+   supplies BF16 target hidden states and scores. The generated greedy
+   verifier is shared with ZAYA. The draft session retains only the consumed
+   prefix and restores accepted inputs with authoritative target states.
+   See `rows.json` for per-position errors and `summary.json` for acceptance
+   and continuation. This offline check does not certify native target cache
+   rollback, packed draft precision, serving latency or throughput.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
