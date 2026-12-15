@@ -4224,6 +4224,20 @@ def _special_tokens_from_tokenizer_config(
     return out
 
 
+def pinned_chat_contract(model_dir: Path, template: dict):
+    """Only select a native formatter when the circuit recognizes the publisher file."""
+    from chat_contract import build_chat_contract
+
+    variants = template.get("contract", {}).get("chat_contract_by_template_sha256")
+    path = model_dir / "chat_template.jinja"
+    if not variants or not path.is_file():
+        return None
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() not in variants:
+        return None
+    return build_chat_contract(template_data=template, chat_template=raw.decode("utf-8"))
+
+
 def _copy_tokenizer_sidecars(model_dir: Path, out_dir: Path) -> None:
     for name in (
         "tokenizer.json",
@@ -4457,6 +4471,9 @@ def main() -> int:
         )
         config["tokenizer_contract"] = tokenizer_contract
         config["special_tokens"] = special_tokens
+        chat = pinned_chat_contract(model_dir, template)
+        if chat is not None:
+            config["chat_contract"] = chat
     quant_summary: dict[str, Any] = {
         "source": "safetensors",
         "dtype_policy": args.dtype,

@@ -4484,3 +4484,45 @@ def test_decision_readout_sidecar_invalidates_cached_conversion(tmp_path, monkey
     with pytest.raises(ValueError, match="unsupported decision readout"):
         ck_run_v8.step_convert_safetensors(checkpoint, output)
     assert converted == [2, 5]
+
+
+def test_pinned_chat_sidecar_drives_generated_single_turn(tmp_path):
+    import hashlib
+    import os
+
+    converter = _load_converter()
+    from version.v8.dsl_compiler.configuration import _generate_chat_contract_c_api
+
+    template = converter._load_safetensors_template_for_arch("qwen35")
+    variants = template["contract"]["chat_contract_by_template_sha256"]
+    digest = "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"
+    path = tmp_path / "chat_template.jinja"
+    assert converter.pinned_chat_contract(tmp_path, template) is None
+    path.write_text("unknown")
+    assert converter.pinned_chat_contract(tmp_path, template) is None
+    source = os.environ.get("CK_DAISYROSE_BF16_CHECKPOINT")
+    if source:
+        path.write_bytes((Path(source) / path.name).read_bytes())
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    else:
+        variants[hashlib.sha256(path.read_bytes()).hexdigest()] = variants[digest]
+    contract = converter.pinned_chat_contract(tmp_path, template)
+    assert contract["thinking_mode_default"] == "suppressed"
+    code = "#include <string.h>\n#define CK_EXPORT\n" + _generate_chat_contract_c_api(contract)
+    library = tmp_path / "format.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", str(library)],
+                   input=code, text=True, check=True)
+    render = ctypes.CDLL(str(library)).ck_model_format_chat
+    render.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+    for system in ("", "Be precise."):
+        user = "Reply with exactly: hello"
+        expected = (f"<|im_start|>system\n{system}<|im_end|>\n" if system else "")
+        expected += f"<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+        if source:
+            from jinja2.sandbox import SandboxedEnvironment
+            messages = ([dict(role="system", content=system)] if system else []) + [dict(role="user", content=user)]
+            assert SandboxedEnvironment().from_string(path.read_text()).render(
+                messages=messages, enable_thinking=False, add_generation_prompt=True) == expected
+        output = ctypes.create_string_buffer(512)
+        n = render(system.encode(), user.encode(), output, len(output))
+        assert n == len(expected.encode()) and output.value.decode() == expected
