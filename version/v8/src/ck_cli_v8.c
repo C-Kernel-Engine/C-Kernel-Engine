@@ -48,6 +48,9 @@
 #include "ck_model_abi_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
+#ifdef CK_NATIVE_HTTP
+#include "ck_http_v8.h"
+#endif
 #include "ck_session_batch_ticket_v8.h"
 #include "ckernel_audio.h"
 #include "ck_threadpool.h"
@@ -2896,41 +2899,23 @@ static int initialize_model_api(
     return 0;
 }
 
-static int run_audio_file(ModelAPI *decoder, CLIOptions *opt) {
-    if (!decoder || !opt || !opt->audio_path) return -1;
-    if (!decoder->has_descriptor ||
-        !(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
-        fprintf(stderr, "Error: decoder does not declare generated encoder-memory capability\n");
-        return -1;
-    }
+typedef struct {
+    ModelAPI *encoder;
+    ModelAPI *decoder;
+    CLIOptions *options;
+    int (*parse_wav)(const uint8_t *, size_t, CKAudioWavInfo *);
+} AudioPair;
 
-    ModelAPI encoder;
-    if (!load_model_api(opt->encoder_lib_path, &encoder)) return -1;
+static int run_audio_bytes(AudioPair *pair, CLIOptions *opt,
+                           const uint8_t *wav_bytes, size_t wav_size) {
+    ModelAPI *encoder = pair->encoder;
+    ModelAPI *decoder = pair->decoder;
     int result = -1;
-    uint8_t *wav_bytes = NULL;
-    size_t wav_size = 0;
     int32_t *prefix = NULL;
     int prefix_count = 0;
-
-    if (!encoder.has_descriptor ||
-        !(encoder.descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
-        !(encoder.descriptor.capabilities & CK_MODEL_CAP_ENCODER_OUTPUT)) {
-        fprintf(stderr, "Error: encoder does not declare WAV input and encoder-output capabilities\n");
-        goto cleanup;
-    }
-    if (initialize_model_api(
-            &encoder, opt->encoder_weights_path, opt->encoder_manifest_path) != 0) {
-        fprintf(stderr, "Error: encoder initialization failed\n");
-        goto cleanup;
-    }
-    if (!read_file_blob(opt->audio_path, &wav_bytes, &wav_size)) {
-        fprintf(stderr, "Error: unable to read WAV input: %s\n", opt->audio_path);
-        goto cleanup;
-    }
-
     CKAudioWavInfo audio_info;
     memset(&audio_info, 0, sizeof(audio_info));
-    if (encoder.run_audio_wav(wav_bytes, wav_size, &audio_info) != 0) {
+    if (encoder->run_audio_wav(wav_bytes, wav_size, &audio_info) != 0) {
         fprintf(stderr, "Error: generated WAV encoder execution failed\n");
         goto cleanup;
     }
@@ -2938,14 +2923,14 @@ static int run_audio_file(ModelAPI *decoder, CLIOptions *opt) {
     const float *encoder_output = NULL;
     int encoder_tokens = 0;
     int encoder_dim = 0;
-    if (encoder.get_encoder_output(
+    if (encoder->get_encoder_output(
             &encoder_output, &encoder_tokens, &encoder_dim) != 0 ||
         !encoder_output || encoder_tokens <= 0 || encoder_dim <= 0) {
         fprintf(stderr, "Error: generated encoder output is unavailable\n");
         goto cleanup;
     }
-    if (encoder.descriptor.primary_input_tokens != encoder_tokens ||
-        encoder.descriptor.primary_input_dim != encoder_dim ||
+    if (encoder->descriptor.primary_input_tokens != encoder_tokens ||
+        encoder->descriptor.primary_input_dim != encoder_dim ||
         decoder->descriptor.encoder_memory_tokens != encoder_tokens ||
         decoder->descriptor.encoder_memory_dim != encoder_dim) {
         fprintf(stderr,
@@ -3003,7 +2988,109 @@ static int run_audio_file(ModelAPI *decoder, CLIOptions *opt) {
 
 cleanup:
     free(prefix);
-    free(wav_bytes);
+    return result;
+}
+
+static int run_audio_path(AudioPair *pair, const char *path) {
+    uint8_t *bytes = NULL;
+    size_t size = 0;
+    if (!read_file_blob(path, &bytes, &size)) {
+        fprintf(stderr, "Error: unable to read WAV input: %s\n", path);
+        return -1;
+    }
+    int rc = run_audio_bytes(pair, pair->options, bytes, size);
+    free(bytes);
+    return rc;
+}
+
+#ifdef CK_NATIVE_HTTP
+static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size,
+                             ck_session_token_callback_v8 callback, void *data,
+                             CKSessionGenerateResultV8 *result) {
+    AudioPair *pair = ctx;
+    CKAudioWavInfo info;
+    if (pair->parse_wav(bytes, size, &info) || info.channels != 1 ||
+        info.format_tag != 1 || info.bits_per_sample != 16 ||
+        info.sample_rate != 16000 || info.frames <= 0 || info.frames > 28 * 16000)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    CLIOptions options = *pair->options;
+    options.quiet_output = true;
+    options.stream = false;
+    options.timing = false;
+    options.token_callback = callback;
+    options.token_callback_user_data = data;
+    options.session_result = result;
+    return run_audio_bytes(pair, &options, bytes, size) ? CK_SESSION_V8_ERROR_RUNTIME : 0;
+}
+#endif
+
+static int audio_repl(AudioPair *pair) {
+    char *line = NULL;
+    size_t capacity = 0;
+    int rc = 0;
+    puts("Enter one WAV path per line. /reset clears decoder state. /exit quits.");
+    while (!g_exit_requested) {
+        printf("WAV> ");
+        fflush(stdout);
+        ssize_t n = getline(&line, &capacity, stdin);
+        if (n < 0) break;
+        while (n && (line[n-1] == '\n' || line[n-1] == '\r')) line[--n] = 0;
+        if (!n) continue;
+        if (!strcmp(line, "/exit") || !strcmp(line, "/quit")) break;
+        if (!strcmp(line, "/reset")) {
+            pair->decoder->kv_reset();
+            puts("[KV cache reset]");
+            continue;
+        }
+        if (run_audio_path(pair, line)) rc = -1;
+    }
+    free(line);
+    return rc;
+}
+
+static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
+    if (!decoder || !opt || (!opt->audio_path && !decoder->kv_reset)) return -1;
+    if (!decoder->has_descriptor ||
+        !(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
+        fprintf(stderr, "Error: decoder does not declare generated encoder-memory capability\n");
+        return -1;
+    }
+
+    ModelAPI encoder;
+    if (!load_model_api(opt->encoder_lib_path, &encoder)) return -1;
+    int result = -1;
+
+    if (!encoder.has_descriptor ||
+        !(encoder.descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
+        !(encoder.descriptor.capabilities & CK_MODEL_CAP_ENCODER_OUTPUT)) {
+        fprintf(stderr, "Error: encoder does not declare WAV input and encoder-output capabilities\n");
+        goto cleanup;
+    }
+    if (initialize_model_api(
+            &encoder, opt->encoder_weights_path, opt->encoder_manifest_path) != 0) {
+        fprintf(stderr, "Error: encoder initialization failed\n");
+        goto cleanup;
+    }
+    if (encoder.descriptor.primary_input_tokens != decoder->descriptor.encoder_memory_tokens ||
+        encoder.descriptor.primary_input_dim != decoder->descriptor.encoder_memory_dim ||
+        (!opt->decoder_prefix_tokens_csv &&
+         (!decoder->build_generation_prefix || !decoder->apply_generation_policy))) {
+        fprintf(stderr, "Error: incompatible audio pair or missing decoder policy\n");
+        goto cleanup;
+    }
+    AudioPair pair = { .encoder = &encoder, .decoder = decoder, .options = opt };
+    if (port) {
+#ifdef CK_NATIVE_HTTP
+        if (!resolve_symbol(encoder.handle, "audio_wav_parse_memory", (void **)&pair.parse_wav, true))
+            goto cleanup;
+        result = ck_http_asr_v8(&pair, transcribe_upload, port);
+#else
+        fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
+#endif
+    } else {
+        result = opt->audio_path ? run_audio_path(&pair, opt->audio_path) : audio_repl(&pair);
+    }
+cleanup:
     if (encoder.free_fn) encoder.free_fn();
     if (encoder.handle) dlclose(encoder.handle);
     return result;
@@ -5243,9 +5330,15 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s profile --run <dir> --tool perf|vtune|advisor|cachegrind|asan --train-token-file <tokens.txt> [options]\n", prog);
     fprintf(stderr, "  %s train --help | %s profile --help | %s report-index --help\n", prog, prog, prog);
     fprintf(stderr, "\n");
+#ifdef CK_NATIVE_SPEECH
+    fprintf(stderr, "  %s --tts DIR --prompt TEXT --output WAV  Native speech synthesis\n", prog);
+    fprintf(stderr, "  %s --tts DIR --output-dir DIR           Speech REPL\n", prog);
+#endif
+    fprintf(stderr, "  %s --asr DIR [--audio WAV]              Encoder/decoder pair or WAV REPL\n", prog);
     fprintf(stderr, "  %s --bundle DIR [--prompt TEXT]          Compiled text model or REPL\n", prog);
     fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
 #ifdef CK_NATIVE_HTTP
+    fprintf(stderr, "  %s --asr|--tts DIR --server [--port PORT] Loopback audio\n", prog);
     fprintf(stderr, "  %s --server DIR [--port PORT]            Loopback text server\n", prog);
 #endif
     fprintf(stderr, "Quick start:\n");
@@ -5502,7 +5595,7 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
         fprintf(stderr, "Error: --audio cannot be combined with bridge or text prompt inputs\n");
         return false;
     }
-    if (opt->audio_path &&
+    if (opt->audio_path && strcmp(argv[1], "--asr") &&
         (!opt->encoder_lib_path || !opt->encoder_weights_path ||
          !opt->encoder_manifest_path)) {
         fprintf(stderr,
@@ -7125,10 +7218,6 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 
 #ifndef CK_CLI_V8_NO_MAIN
 
-#ifdef CK_NATIVE_HTTP
-extern int ck_http_v8(const CKSessionConfigV8 *config, int port);
-#endif
-
 static int print_ir_report(const char *dir) {
     char path[4096], buf[16384];
     if (snprintf(path, sizeof(path), "%s/ir_report.html", dir) >= (int)sizeof(path)) return 1;
@@ -7171,23 +7260,48 @@ int main(int argc, char **argv) {
     if (argc >= 2 && !strcmp(argv[1], "--viz"))
         return argc == 3 ? print_ir_report(argv[2]) : 1;
 
-    const bool bundle = argc >= 2 && !strcmp(argv[1], "--bundle");
+    const bool speech = argc >= 2 && !strcmp(argv[1], "--tts");
+    const bool audio_server = argc >= 4 && !strcmp(argv[3], "--server") &&
+        (speech || !strcmp(argv[1], "--asr"));
+    int port = 0;
+    if (audio_server || (argc >= 2 && !strcmp(argv[1], "--server"))) {
+        int start = audio_server ? 4 : 3;
+        port = 8080;
+        if (argc == start + 2 && !strcmp(argv[start], "--port")) {
+            char *end;
+            long value = strtol(argv[start + 1], &end, 10);
+            if (*end || value < 1 || value > 65535) return 1;
+            port = (int)value;
+        } else if (argc != start) return 1;
+        if (audio_server) argc = 3;
+    }
+#ifdef CK_NATIVE_SPEECH
+    if (speech && argc >= 3) {
+        extern int ck_lexicon_host_v8(const char *, int, int, char **);
+        return ck_lexicon_host_v8(argv[2], port, argc - 3, argv + 3);
+    }
+#endif
+    const bool asr = argc >= 2 && !strcmp(argv[1], "--asr");
+    const bool bundle = asr || (argc >= 2 && !strcmp(argv[1], "--bundle"));
+    char enc_lib[4096], enc_weights[4096], enc_manifest[4096], dec_dir[4096];
+    if (asr) {
+        if (argc < 3 || !*argv[2] ||
+            snprintf(enc_lib, sizeof(enc_lib), "%s/encoder/libmodel.so", argv[2]) >= (int)sizeof(enc_lib) ||
+            snprintf(enc_weights, sizeof(enc_weights), "%s/encoder/weights.bump", argv[2]) >= (int)sizeof(enc_weights) ||
+            snprintf(enc_manifest, sizeof(enc_manifest), "%s/encoder/weights_manifest.map", argv[2]) >= (int)sizeof(enc_manifest) ||
+            snprintf(dec_dir, sizeof(dec_dir), "%s/decoder", argv[2]) >= (int)sizeof(dec_dir))
+            return 1;
+    }
+    const char *root = asr ? dec_dir : (argc >= 3 ? argv[2] : NULL);
     char lib[4096], weights[4096], manifest[4096];
     if (bundle || (argc >= 2 && !strcmp(argv[1], "--server"))) {
-        if (argc < 3 || !*argv[2] ||
-            snprintf(lib, sizeof(lib), "%s/libmodel.so", argv[2]) >= (int)sizeof(lib) ||
-            snprintf(weights, sizeof(weights), "%s/weights.bump", argv[2]) >= (int)sizeof(weights) ||
-            snprintf(manifest, sizeof(manifest), "%s/weights_manifest.map", argv[2]) >= (int)sizeof(manifest))
+        if (argc < 3 || !*root ||
+            snprintf(lib, sizeof(lib), "%s/libmodel.so", root) >= (int)sizeof(lib) ||
+            snprintf(weights, sizeof(weights), "%s/weights.bump", root) >= (int)sizeof(weights) ||
+            snprintf(manifest, sizeof(manifest), "%s/weights_manifest.map", root) >= (int)sizeof(manifest))
             return 1;
         if (!strcmp(argv[1], "--server")) {
 #ifdef CK_NATIVE_HTTP
-            int port = 8080;
-            if (argc == 5 && !strcmp(argv[3], "--port")) {
-                char *end;
-                long value = strtol(argv[4], &end, 10);
-                if (*end || value < 1 || value > 65535) return 1;
-                port = (int)value;
-            } else if (argc != 3) return 1;
             CKSessionConfigV8 config = {
                 .struct_size = sizeof(config), .abi_version = CK_SESSION_ABI_V8_VERSION,
                 .model_library_path = lib, .weights_path = weights, .manifest_path = manifest,
@@ -7204,6 +7318,14 @@ int main(int argc, char **argv) {
     CLIOptions opt;
     if (!parse_args(argc, argv, &opt, bundle ? lib : NULL, weights, manifest)) {
         return 1;
+    }
+    if (asr) {
+        if (opt.encoder_lib_path || opt.encoder_weights_path || opt.encoder_manifest_path ||
+            opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
+            opt.bridge_report_path || opt.image_tensor_f32_path) return 1;
+        opt.encoder_lib_path = enc_lib;
+        opt.encoder_weights_path = enc_weights;
+        opt.encoder_manifest_path = enc_manifest;
     }
     print_banner();
     printf("Loading: %s\n", opt.lib_path);
@@ -7242,7 +7364,7 @@ int main(int argc, char **argv) {
         ((api.can_encode_text && api.can_encode_text()) || (!api.can_encode_text && has_decode_tokenizer));
     if (!has_encode_tokenizer && !opt.prompt_tokens_csv && !opt.prompt_tokens_file &&
         !opt.bridge_report_path &&
-        !opt.audio_path && !opt.image_tensor_f32_path) {
+        !asr && !opt.audio_path && !opt.image_tensor_f32_path) {
         fprintf(stderr, "[Tokenizer] Model cannot encode raw text with the current tokenizer mode\n");
         fprintf(stderr, "            Use --prompt-tokens, or unset CK_DISABLE_FULL_BPE_TOKENIZER when native BPE encode is supported\n");
         return 1;
@@ -7329,8 +7451,8 @@ int main(int argc, char **argv) {
     printf("Type /help for commands, Ctrl+C to stop generation\n\n");
 
     int run_rc = 0;
-    if (opt.audio_path) {
-        run_rc = run_audio_file(&api, &opt);
+    if (asr || opt.audio_path) {
+        run_rc = run_audio(&api, &opt, port);
     } else if (opt.image_tensor_f32_path) {
         run_rc = run_image_tensor_file(&api, &opt);
     } else if (opt.bridge_report_path) {
