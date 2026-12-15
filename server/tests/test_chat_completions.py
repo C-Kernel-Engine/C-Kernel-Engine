@@ -417,3 +417,20 @@ def test_duplicate_tool_output_rejected_before_generation():
     assert response.status_code == 400
     assert "duplicate_call_output" in response.text
     assert session.last_prompt is None
+
+
+@pytest.mark.parametrize("strict", [None, False, True])
+def test_qwen_xml_chat_preserves_publisher_tool_json(strict):
+    session = FakeSession(("hello",))
+    app = create_app(
+        session, model="qwen38-local", viz=False,
+        chat_template="{% for tool in tools %}{{ tool | tojson }}{% endfor %}",
+        tool_protocol="qwen_xml",
+    )
+    payload = tool_request()
+    tool = payload["tools"][0]
+    if strict is not None:
+        tool["function"]["strict"] = strict
+    response = TestClient(app).post("/v1/chat/completions", json=payload)
+    assert response.status_code == 200, response.text
+    assert session.last_prompt == json.dumps(tool, ensure_ascii=False)
