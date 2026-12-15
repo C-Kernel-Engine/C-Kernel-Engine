@@ -157,6 +157,22 @@ int ck_diffusion_guidance_checked(const float *conditional, const float *uncondi
     return 0;
 }
 
+/* A unit-guidance graph has no unconditional prediction. Check the runtime
+ * scale before writing so a mismatched caller cannot silently change the model. */
+int ck_diffusion_unit_guidance_checked(
+    const float *conditional, const float *scale, double *output,
+    size_t elements, size_t scale_elements)
+{
+    if (!elements || scale_elements != 1) return -1;
+    const tensor_span spans[] = {{conditional,elements,4}, {scale,1,4}, {output,elements,8}};
+    if (!checked_spans(spans, 2, 3) || *scale != 1.0f) return -1;
+    for (size_t i = 0; i < elements; ++i)
+        if (!isfinite(conditional[i])) return -1;
+    for (size_t i = 0; i < elements; ++i)
+        output[i] = conditional[i];
+    return 0;
+}
+
 static float guidance_f32_value(float cond, float uncond, float scale)
 {
     if (scale == 1.0f) return cond;

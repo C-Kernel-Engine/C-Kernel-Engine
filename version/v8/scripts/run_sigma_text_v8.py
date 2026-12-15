@@ -39,8 +39,6 @@ class SigmaTextSession:
     def generate(self, text, *, seed, budget, stop_strings=(), should_cancel=None, system=None):
         if not text.strip():
             raise ValueError("Sigma requires a nonempty prompt")
-        if type(seed) is not int or not 0 <= seed < 2**64:
-            raise ValueError("Sigma seed must be an unsigned 64-bit integer")
         if any(not delimiter for delimiter in stop_strings):
             raise ValueError("Sigma stop strings must be nonempty")
         if self.chat_template is None:
@@ -50,6 +48,14 @@ class SigmaTextSession:
             messages.append({"role": "user", "content": text})
             rendered = self.chat_template.render(messages=messages)
             ids = self.tokenizer.encode(rendered, add_special_tokens=False).ids
+        return self.generate_ids(ids, seed=seed, budget=budget, stop_strings=stop_strings, should_cancel=should_cancel)
+
+    def generate_ids(self, ids, *, seed, budget, stop_strings=(), should_cancel=None):
+        """Consume a prompt already rendered and tokenized by the resident host."""
+        if type(seed) is not int or not 0 <= seed < 2**64:
+            raise ValueError("Sigma seed must be an unsigned 64-bit integer")
+        if any(type(i) is not int or not 0 <= i < self.state.vocabulary for i in ids):
+            raise ValueError("Invalid prompt token")
         n = len(ids)
         block = self.state.block_rows
         if not 0 < n <= self.state.prompt_rows:
@@ -114,13 +120,17 @@ class SigmaTextSession:
         }
 
 
-def pinned_chat_template(checkpoint):
-    from jinja2.sandbox import SandboxedEnvironment
-
+def pinned_chat_source(checkpoint):
     config = (checkpoint / "tokenizer_config.json").read_bytes()
     if hashlib.sha256(config).hexdigest() != TOKENIZER_CONFIG_SHA256:
         raise ValueError("Sigma tokenizer configuration hash mismatch")
-    return SandboxedEnvironment().from_string(json.loads(config)["chat_template"])
+    return json.loads(config)["chat_template"]
+
+
+def pinned_chat_template(checkpoint):
+    from jinja2.sandbox import SandboxedEnvironment
+
+    return SandboxedEnvironment().from_string(pinned_chat_source(checkpoint))
 
 
 def build_session(args, folder, *, chat=False, projection_backend="blas"):
@@ -140,7 +150,7 @@ def build_session(args, folder, *, chat=False, projection_backend="blas"):
     template = pinned_chat_template(args.checkpoint) if chat else None
     graph, cfg, schema = build_circuit(args.prompt_capacity, args.block, cache_capacity=args.cache,
                                       score_temperature_milli=args.score_temperature_milli if args.sampler == "ddim" else None,
-                                      **GEOMETRY, blas=projection_backend == "blas")
+                                      unit_guidance=args.guidance == 1.0, **GEOMETRY, blas=projection_backend == "blas")
     weights = pinned_weights(args.checkpoint, schema, torch, safetensors)
     payloads = {name: (value.view(torch.uint16) if schema[name][1] == "BF16" else value).contiguous().numpy()
                 for name, value in weights.items()}

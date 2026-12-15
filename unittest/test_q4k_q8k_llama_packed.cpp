@@ -361,11 +361,6 @@ static bool run_q4k_performance_gate() {
                 k);
     }
 
-    quantize_batch_q8_k_4row_nearest_even(
-            activations.data(), activations_q8.data(), m, k);
-    gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
-            activations_q8.data(), weights.data(), nullptr, ck_output.data(), m, n, k);
-
     double llama_ms = 0.0;
     if (!llama_mul_mat_repacked(
             weights, activations, llama_output, m, n, k, &llama_ms, repeats)) {
@@ -383,6 +378,12 @@ static bool run_q4k_performance_gate() {
                 std::chrono::steady_clock::now() - begin).count();
         std::printf("Q4_K standalone x8 pack_ms=%.6f bytes=%zu\n", ms, packed.size());
     }
+    // Warm the CKE pool and packed weights immediately before timing, as GGML does.
+    quantize_batch_q8_k_4row_nearest_even(
+            activations.data(), activations_q8.data(), m, k);
+    gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
+            activations_q8.data(), weights.data(), nullptr, ck_output.data(), m, n, k);
+
     profile_region("ck", true);
     const auto ck_start = std::chrono::steady_clock::now();
     for (int repeat = 0; repeat < repeats; ++repeat) {

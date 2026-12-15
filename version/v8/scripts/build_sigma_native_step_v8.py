@@ -3,7 +3,7 @@ from version.v8.scripts.build_sigma_bf16_denoiser_stack_v8 import build_circuit 
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
 
 
-def build_circuit(rows, *, latent_width=16, bands=32, vocabulary=131072, prefix_rows=0, score_temperature_milli=None, **geometry):
+def build_circuit(rows, *, latent_width=16, bands=32, vocabulary=131072, prefix_rows=0, score_temperature_milli=None, unit_guidance=False, **geometry):
     if any(type(n) is not int or n < 1 for n in (latent_width, bands)):
         raise ValueError("positive latent and time-feature extents required")
     ddim = score_temperature_milli is not None
@@ -11,9 +11,12 @@ def build_circuit(rows, *, latent_width=16, bands=32, vocabulary=131072, prefix_
         raise ValueError("score temperature must be 0.001 to 10")
     sampler = "ddim" if ddim else "ddpm"
     conditional, cond_config, schema = denoiser(rows, vocabulary=vocabulary, prefix_rows=prefix_rows, **geometry)
-    unconditional, uc_config, uc_schema = denoiser(rows, vocabulary=vocabulary, **geometry)
-    if schema != uc_schema:
-        raise ValueError("guided branches require identical denoiser weights")
+    if type(unit_guidance) is not bool:
+        raise ValueError("unit_guidance must be boolean")
+    if not unit_guidance:
+        unconditional, uc_config, uc_schema = denoiser(rows, vocabulary=vocabulary, **geometry)
+        if schema != uc_schema:
+            raise ValueError("guided branches require identical denoiser weights")
 
     width = cond_config["embed_dim"]
     graph = conditional.copy()
@@ -87,7 +90,8 @@ def build_circuit(rows, *, latent_width=16, bands=32, vocabulary=131072, prefix_
     projection("step_prior", "step_prior_input", latent_width, vocabulary, "normalized_embedding")
     add("step_latent_plus_self", "step_input_projection", "step_self_projection")
     add("step_cond_float", "step_latent_plus_self", "step_time_projection")
-    add("step_uncond_float", "step_input_projection", "step_time_projection")
+    if not unit_guidance:
+        add("step_uncond_float", "step_input_projection", "step_time_projection")
 
     def append_branch(label, shapes, dtypes, nodes):
         prefix = f"step_{label}_"
@@ -128,13 +132,14 @@ def build_circuit(rows, *, latent_width=16, bands=32, vocabulary=131072, prefix_
     # contains only the current block and its input excludes self-conditioning.
     append_branch("cond", conditional["activation_buffers"],
                   cond_config["activation_buffer_dtypes"], cond_ops)
-    append_branch("uncond", unconditional["activation_buffers"], uc_config["activation_buffer_dtypes"],
-                  unconditional["block_types"]["block"]["body"]["ops"])
+    inputs = {"conditional": "step_cond_mean", "scale": "external:step_guidance"}
+    if not unit_guidance:
+        append_branch("uncond", unconditional["activation_buffers"], uc_config["activation_buffer_dtypes"],
+                      unconditional["block_types"]["block"]["body"]["ops"])
+        inputs["unconditional"] = "step_uncond_mean"
     buffer("step_guided", [rows, latent_width], "fp64")
-    emit("guidance", "diffusion_guidance_checked", {
-        "conditional": "step_cond_mean", "unconditional": "step_uncond_mean",
-        "scale": "external:step_guidance",
-    }, {"output": "step_guided"}, {"N": latent_count}, {
+    kind = "diffusion_unit_guidance_checked" if unit_guidance else "diffusion_guidance_checked"
+    emit("guidance", kind, inputs, {"output": "step_guided"}, {"N": latent_count}, {
         "elements": latent_count, "scale_elements": 1,
     })
     transition = {"latent": "external:step_latent", "gamma": "external:step_gamma", "estimate": "step_guided"}
