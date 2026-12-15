@@ -289,7 +289,7 @@ class NextNSession:
     """
 
     def __init__(self, directory, text, tensors, table, capacity, steps):
-        from version.v8.scripts.build_markov_mtp_v8 import compile_prefix
+        from version.v8.scripts.checked_mtp_session_v8 import NativeDraftSession
         from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
         if type(steps) is not int or not 1 <= steps <= capacity:
@@ -298,65 +298,31 @@ class NextNSession:
         weights = prepare_nextn_weights(text, graph, tensors, table)
         self.width, self.vocab = text["hidden_size"], text["vocab_size"]
         self.capacity, self.steps = capacity, steps
-        self.position = 0
-        self._drafts = self._verified = None
         block = directory / "block"
         block.mkdir(parents=True)
         self._run, self._arena, self.view, self._lib = compile_checked_weight_graph(
             block, graph.circuit, weights, graph.weights, source_config=config)
-        self._verify = compile_prefix(directory / "verify", self.vocab, steps)
+        self._session = NativeDraftSession(directory, self._lib, self._arena, self.width, self.vocab, capacity, steps)
 
-    def _step(self, pos, token, hidden):
-        if (type(token) is not int or not 0 <= token < self.vocab or not 0 <= pos < self.capacity
-                or hidden.shape != (self.width,) or hidden.dtype != "float32"):
-            raise ValueError("invalid NextN input or position")
-        self.view("token", "int32")[0] = token
-        self.view("hidden")[0] = hidden
-        if self._run(self._arena, len(self._arena), pos):
-            raise ValueError("invalid NextN computation")
-        return int(self.view("proposal", "int32")[0])
+    @property
+    def position(self):
+        return self._session.state.position
+
+    @property
+    def capabilities(self):
+        return self._session.capabilities()
 
     def advance(self, token, hidden):
-        """Append one authoritative pair, including during sequential prefill."""
-        if self._drafts is not None:
-            raise ValueError("pending transaction")
-        proposal = self._step(self.position, token, hidden)
-        self.position += 1
-        return proposal
+        return self._session.advance(token, hidden)
 
     def propose(self, anchor, hidden, count):
-        if self._drafts is not None or type(count) is not int or not 1 <= count <= self.steps:
-            raise ValueError("pending transaction or invalid draft count")
-        if self.position + count > self.capacity:
-            raise ValueError("draft exceeds capacity")
-        drafts = []
-        for i in range(count):
-            anchor = self._step(self.position + i, anchor, hidden)
-            drafts.append(anchor)
-            hidden = self.view("draft_hidden")[0]
-        self._drafts = tuple(drafts)
-        return self._drafts
+        return self._session.propose(anchor, hidden, count)
 
     def verify(self, target):
-        if self._drafts is None or self._verified is not None:
-            raise ValueError("expected unverified proposals")
-        self._verified = self._verify(target, self._drafts)
-        return self._verified
+        return self._session.verify(target)
 
     def commit(self, consumed, predecessor_rows):
-        """Rebuild accepted draft inputs with target states, discarding the speculative tail.
-
-        Row zero is the target state after the anchor. The anchor pair itself
-        already used a target state. Unconsumed positions are overwritten on reuse.
-        """
-        if (self._verified is None or type(consumed) is not int or not 1 <= consumed <= len(self._verified)
-                or self.position + consumed > self.capacity or predecessor_rows.dtype != "float32"
-                or predecessor_rows.shape != (consumed - 1, self.width)):
-            raise ValueError("invalid consumption boundary or target states")
-        for i, row in enumerate(predecessor_rows):
-            self._step(self.position + i + 1, self._verified[i], row)
-        self.position += consumed
-        self.cancel()
+        self._session.commit(consumed, predecessor_rows)
 
     def cancel(self):
-        self._drafts = self._verified = None
+        self._session.cancel()
