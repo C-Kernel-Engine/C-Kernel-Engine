@@ -1416,6 +1416,10 @@ TEST_SUITES = {
         "Generated Flow UniPC Predictor-Corrector", "inference",
         ROOT / "tests" / "test_v8_flow_unipc.py", pytest=True,
     ),
+    "mochi_video": TestSuite(
+        "Mochi video and text kernel oracles", "parity",
+        ROOT / "tests" / "test_v8_mochi.py", pytest=True,
+    ),
     "wan_video_ingress": TestSuite(
         "Generated Wan Video Encoder and Gaussian Moments", "inference",
         ROOT / "tests" / "test_v8_wan_video_ingress.py", pytest=True,

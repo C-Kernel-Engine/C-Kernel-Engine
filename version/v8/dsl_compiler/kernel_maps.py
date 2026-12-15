@@ -14,6 +14,21 @@ from .dataflow import OP_DATAFLOW
 # source model is dense, recurrent, DeepStack-style, MoE, SSM, or something else.
 # Note: "matmul" is a logical op that maps to gemv (decode) or gemm (prefill) based on mode
 TEMPLATE_TO_KERNEL_OP = {
+    "video_space_to_depth_f32_checked": "video_space_to_depth_f32_checked",
+    "video_depth_to_space_f32_checked": "video_depth_to_space_f32_checked",
+    "silu_flat_f32_checked": "silu_flat_f32_checked",
+    "scale_shift_rows_f32_checked": "scale_shift_rows_f32_checked",
+    "rotary_pairs_f32_checked": "rotary_pairs_f32_checked",
+    "mean_rows_f32_checked": "mean_rows_f32_checked",
+    "gelu_tanh_mul_f32_checked": "gelu_tanh_mul_f32_checked",
+    "frame_group_norm_f32_checked": "frame_group_norm_f32_checked",
+    "euler_update_f32_checked": "euler_update_f32_checked",
+    "concat_flat_f32_checked": "concat_flat_f32_checked",
+    "column_slice_f32_checked": "column_slice_f32_checked",
+    "causal_replicate_volume_columns_f32_checked": "causal_replicate_volume_columns_f32_checked",
+    "attention_additive_bias_f32_checked": "attention_additive_bias_f32_checked",
+    "adaptive_scale_rows_f32_checked": "adaptive_scale_rows_f32_checked",
+    "adaptive_residual_rows_f32_checked": "adaptive_residual_rows_f32_checked",
     "layernorm_rows_param_checked": "layernorm",
     "audio_conv1d_checked": "audio_conv1d_checked",
     "audio_conv1d_depthwise_checked": "audio_conv1d_depthwise_checked",
