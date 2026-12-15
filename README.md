@@ -229,6 +229,11 @@ with the command and evidence. A successful replay proves only the exercised pat
    tolerances. Compare full rows with PyTorch or the matching quantized reference.
    Include prefill, cached continuation and boundary cases. For MTP also force
    rejection and acceptance and compare committed history with greedy decoding.
+   Run `python scripts/audit_mtp_sources.py --fetch` for the pinned publisher
+   configs, indexes and bounded shard headers listed in
+   `version/v8/regression/mtp_sources.json`. Omit `--fetch` to replay offline.
+   The signature covers sorted draft names, storage types and shapes. A pass
+   leaves payload integrity, generated execution and speed unverified.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
