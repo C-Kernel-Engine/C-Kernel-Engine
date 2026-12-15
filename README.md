@@ -918,9 +918,18 @@ Flash expands compressed keys and values before caching. Air uses biased
 GQA projections with partial RoPE. Each draft starts with the second token
 paired with the first target state. There is no dummy position-zero row.
 
+Add `--packed` to the replay command for a mixed Q8_0 and Q4_K draft.
+The independent NumPy reference reconstructs representable weights from
+the original checkpoint rows before the builder's layout transforms. It
+uses FP64 dot products and FP64 sums of FP32 squares. Both precision
+paths check the same feedback and logit tolerances and exact greedy IDs
+against their own reference. The packed draft arenas at capacity eight
+are about 1.16 GB for Flash, 3.28 GB for Air and 10.63 GB for DeepSeek-V3.
+These figures exclude source checkpoints and conversion workspace.
+
 The `v8_glm_mtp` suite checks both architectures on small synthetic weights.
 The standalone builder also accepts complete GLM checkpoints. A paired
-build expands model weights to FP32 and can require hundreds of GB. Draft
+build defaults to FP32 expansion and can require hundreds of GB. Draft
 parity alone does not establish full target parity or speedup.
 
 ### DeepSeek-V3 NextN replay
