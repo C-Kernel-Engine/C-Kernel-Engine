@@ -3,6 +3,20 @@
 `version/v8` owns current inference and training development.
 See the [Alpamayo 2 Edge offline replay](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-alpamayo2-edge.html) for the full FP32 camera-to-pose comparison.
 
+## Inspecting mixed recurrent weights
+
+A GGUF recipe such as Q4_K_M can store different projections at different
+precisions. For Qwen3.5, a mix of Q4_K and Q6_K recurrent QKV weights sets
+`recurrent_qkv_weight_dtype` to `mixed`. Both consume Q8_K activations.
+GraphIR selects each layer's prefill GEMM and decode GEMV from its weight
+dtype. This does not change the recurrent state precision or enable NextN.
+
+To verify a build, compare the `layer.N.attn_qkv` entries in
+`weights_manifest.json` with the `recurrent_qkv_proj` calls for the same
+layer in `lowered_prefill_call.json` and `lowered_decode_call.json`.
+The Qwen3.5 converter still rejects mixtures involving Q8_0, which needs
+a different activation format.
+
 ## Training compiler implementation
 
 Training and inference share provider maps and numerical contracts. Training
