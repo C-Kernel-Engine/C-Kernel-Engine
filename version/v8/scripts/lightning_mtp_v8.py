@@ -355,6 +355,7 @@ def _build(c, rows, capacity, packed, target):
         "head_dim": d,
         "intermediate_size": i,
         "context_length": capacity or rows,
+        "prefill_chunk_length": rows,
         "max_seq_len": capacity or rows,
         "vocab_size": v,
         "activation_buffer_dtypes": {
@@ -369,94 +370,6 @@ def _build(c, rows, capacity, packed, target):
         },
     }
     return g.finish().circuit, config, g.weights
-
-
-def load_weights(directory, declarations):
-    """Load only MTP, embedding and head tensors from an indexed Lightning checkpoint."""
-    from pathlib import Path
-
-    import numpy as np
-    from safetensors import safe_open
-
-    from version.v8.scripts.strict_json_v8 import load_unique_json
-
-    directory = Path(directory).resolve()
-    index = load_unique_json(directory / "model.safetensors.index.json")["weight_map"]
-    bindings = {}
-    for key, (shape, dtype) in declarations.items():
-        if key in ("expert_up", "expert_down"):
-            role = key.removeprefix("expert_")
-            for j in range(shape[0]):
-                bindings[f"mtp.layers.1.mixer.experts.{j}.{role}_proj.weight"] = (key, j)
-        else:
-            bindings[key] = (key, None)
-    if {key for key in index if key.startswith("mtp.")} != {
-        key for key in bindings if key.startswith("mtp.")
-    }:
-        raise ValueError("incomplete or unexpected Lightning MTP tensors")
-    weights = {}
-    by_shard = {}
-    for name in bindings:
-        shard = index[name]
-        if not shard.endswith(".safetensors") or Path(shard).name != shard:
-            raise ValueError("invalid Lightning shard path")
-        by_shard.setdefault(shard, []).append(name)
-    for shard, names in by_shard.items():
-        with safe_open(directory / shard, framework="pt", device="cpu") as f:
-            for name in names:
-                key, j = bindings[name]
-                shape, dtype = declarations[key]
-                t = f.get_slice(name)
-                expected = shape if j is None else shape[1:]
-                storage = "F32" if name.endswith("e_score_correction_bias") else "BF16"
-                if t.get_shape() != expected or t.get_dtype() != storage:
-                    raise ValueError(f"invalid Lightning tensor {name}")
-                tensor = f.get_tensor(name)
-                if dtype == "F32":
-                    weights[key] = tensor.float().numpy()
-                else:
-                    import torch
-
-                    bits = tensor.view(torch.uint16).numpy()
-                    if j is None:
-                        weights[key] = bits
-                    else:
-                        if key not in weights:
-                            weights[key] = np.empty(shape, dtype=np.uint16)
-                        weights[key][j] = bits
-    return weights
-
-
-def compile_draft(folder, config, rows, weights):
-    """Compile one fixed prefix length. Each session owns a mutable, serialized arena."""
-    import numpy as np
-
-    from version.v8.scripts.compile_checked_bundle_v8 import (
-        compile_checked_weight_graph,
-    )
-
-    graph, source, declarations = build_mtp(
-        config, rows, packed=weights["lm_head.weight"].dtype == np.uint16
-    )
-    width, vocab = config["hidden_size"], config["vocab_size"]
-    run, arena, view, _library = compile_checked_weight_graph(
-        folder, graph, weights, declarations, source_config=source, file_backed=True
-    )
-    view("ranges", np.int32)[:] = [(0, end, end, end) for end in range(1, rows + 1)]
-
-    def propose(ids, hidden):
-        if len(ids) != rows or any(type(token) is not int or not 0 <= token < vocab for token in ids):
-            raise ValueError("invalid Lightning token IDs")
-        if hidden.shape != (rows, width) or hidden.dtype != np.float32 or not np.isfinite(hidden).all():
-            raise ValueError("expected finite FP32 target states aligned with draft IDs")
-        view("draft_ids", np.int32)[:] = ids
-        view("hidden")[:] = hidden
-        status = run(arena, len(arena))
-        if status:
-            raise RuntimeError(f"generated MTP returned {status}")
-        return int(view("proposal", np.int32)[0])
-
-    return propose, view
 
 
 def _append_layer(parent, block, source, layer, output):

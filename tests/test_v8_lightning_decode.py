@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
+from tests.lightning_decode import Decoder, compile_draft
 from tests.test_v8_lightning_mtp import geometry
-from version.v8.scripts.lightning_decode_v8 import Decoder
-from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target, compile_draft
+from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
 
 
 def hybrid():
@@ -233,3 +233,76 @@ def test_greedy_stop_boundaries():
             assert result["tokens"] == seen
             limited = generate(Counter(), mode, [1, 2], len(seen), 999)
             assert limited["tokens"] == seen
+
+
+def test_horizon_resume(tmp_path):
+    from types import SimpleNamespace
+
+    from tests.bench_lightning_horizon import run
+    from version.v8.scripts.strict_json_v8 import load_unique_json
+
+    c = dict(hybrid(), eos_token_id=127)
+    capacity = 192
+    target = Decoder(
+        tmp_path / "target",
+        c,
+        capacity,
+        verifier=True,
+        weights=random_weights(build_target(c, capacity)[2]),
+    )
+    draft = Decoder(
+        tmp_path / "draft",
+        c,
+        capacity,
+        draft=True,
+        weights=random_weights(build_mtp(c, 1, capacity=capacity)[2]),
+    )
+
+    class Tokenizer:
+        def encode(self, text, add_special_tokens):
+            return SimpleNamespace(ids=[len(w) % 126 for w in text.split()])
+
+        def token_to_id(self, token):
+            return 126
+
+        def decode(self, ids, **kwargs):
+            return str(ids)
+
+    for name in ["config.json", "model.safetensors.index.json", "tokenizer.json"]:
+        (tmp_path / name).write_text("{}")
+    (tmp_path / "chat_template.jinja").write_text("{{messages[1].content}}")
+    args = SimpleNamespace(tasks=["summary", "documentation"], budgets=[128, 192], fill=True, tokens=10)
+    run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
+    path = tmp_path / "192-documentation.json"
+    expected = load_unique_json(path)
+    assert 160 < expected["prompt_tokens"] <= 182
+    path.unlink()
+    target.reset()
+    draft.reset()
+    run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
+    result = load_unique_json(path)
+    assert expected["output_ids"] == result["output_ids"]
+    assert expected["proposal_and_truth"] == result["proposal_and_truth"]
+
+
+def test_task_checks():
+    from tests.lightning_tasks import check
+
+    call = (
+        "<tool_call><function=read_guide><parameter=section>quantization</parameter></function></tool_call>"
+    )
+    assert check("tool", call)
+    assert not check("tool", call + call)
+    assert not check("tool", call.replace("quantization", "../etc/passwd"))
+    svg = '<svg viewBox="0 0 320 100"><rect/><rect/><line/><text>BF16</text><text>FP32</text></svg>'
+    assert check("svg", svg)
+    assert not check("svg", svg.replace("<line/>", "<script/>"))
+    assert not check("kernel", '#include "file.h"')
+
+
+@pytest.mark.parametrize("capacity", [16384, 32768, 65536, 131072, 262144])
+def test_long_cache_keeps_transient_rows_bounded(capacity):
+    for pair in (False, True):
+        graph, cfg, _ = build_target(hybrid(), capacity, verify=pair)
+        assert cfg["prefill_chunk_length"] == 1 + int(pair)
+        assert graph["activation_buffers"]["l2__cache_k"]["shape"] == [2, capacity, 16]

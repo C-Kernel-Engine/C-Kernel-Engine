@@ -9,7 +9,7 @@ from time import perf_counter
 
 import numpy as np
 
-from version.v8.scripts.lightning_decode_v8 import Decoder
+from tests.lightning_decode import Decoder
 from version.v8.scripts.strict_json_v8 import load_unique_json
 
 PROMPTS = {
@@ -26,6 +26,20 @@ def generate(target, draft, ids, limit, eos, *, stop=None):
     target.reset()
     if draft is not None:
         draft.reset()
+    start = perf_counter()
+    for i, token in enumerate(ids):
+        anchor, hidden = target.step(token)
+        if draft is not None and i + 1 < len(ids):
+            # Draft row i pairs target hidden i with the *next* actual token.
+            draft.sync(ids[i + 1], hidden)
+    ready = perf_counter()
+    return continue_decode(target, draft, anchor, hidden, limit, eos, stop=stop, start=start, ready=ready)
+
+
+def continue_decode(target, draft, anchor, hidden, limit, eos, *, stop=None, start=None, ready=None):
+    """Resume the same greedy loop from a prefilled prompt."""
+    if start is None:
+        start = ready = perf_counter()
     output = []
     decisions = []
     draft_seconds = []
@@ -35,13 +49,6 @@ def generate(target, draft, ids, limit, eos, *, stop=None):
         interrupted = stop(token) if stop is not None else False
         return interrupted or token == eos or len(output) == limit
 
-    start = perf_counter()
-    for i, token in enumerate(ids):
-        anchor, hidden = target.step(token)
-        if draft is not None and i + 1 < len(ids):
-            # Draft row i pairs target hidden i with the *next* actual token.
-            draft.sync(ids[i + 1], hidden)
-    ready = perf_counter()
     while not emit(anchor):
         if draft is None or limit - len(output) < 2:
             anchor, hidden = target.step(anchor)

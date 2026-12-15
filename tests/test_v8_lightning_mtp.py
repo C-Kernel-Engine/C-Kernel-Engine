@@ -1,10 +1,12 @@
 """Exercise a complete small MTP graph and its indexed checkpoint import."""
 
 import json
+
 import numpy as np
 import pytest
 
-from version.v8.scripts.lightning_mtp_v8 import build_mtp, compile_draft, load_weights
+from tests.lightning_decode import compile_draft, load_weights
+from version.v8.scripts.lightning_mtp_v8 import build_mtp
 
 
 def geometry():

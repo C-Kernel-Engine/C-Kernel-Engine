@@ -8,7 +8,8 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from version.v8.scripts.lightning_mtp_v8 import build_mtp, compile_draft, load_weights
+from tests.lightning_decode import compile_draft, load_weights
+from version.v8.scripts.lightning_mtp_v8 import build_mtp
 from version.v8.scripts.strict_json_v8 import load_unique_json
 
 
