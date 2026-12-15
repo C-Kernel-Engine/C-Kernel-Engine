@@ -146,6 +146,8 @@ def exercise(f, root, out):
         str(CAPITAL.max_tokens),
         "--min-new-tokens",
         "0",
+        "--no-repeat-ngram-size",
+        "0",
         "--repeat-penalty",
         "1",
     ]
