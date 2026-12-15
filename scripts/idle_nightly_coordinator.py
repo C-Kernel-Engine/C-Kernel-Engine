@@ -93,6 +93,70 @@ def git_output(repo: Path, *args: str) -> str:
     return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
 
 
+def retire_worktree(source: Path, path: Path, commit: str) -> str:
+    """Retire only an unchanged, detached worktree owned by this run."""
+    def common(repo: Path) -> Path:
+        return Path(git_output(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+    if path.is_symlink() or common(path) != common(source):
+        raise RuntimeError(f"refusing to remove unowned worktree: {path}")
+    if (git_output(path, "rev-parse", "HEAD") != commit or
+            git_output(path, "rev-parse", "--abbrev-ref", "HEAD") != "HEAD"):
+        return "retained (HEAD changed)"
+    gitdir = Path(git_output(path, "rev-parse", "--absolute-git-dir"))
+    if any((gitdir / name).exists() for name in (
+        "locked", "MERGE_HEAD", "rebase-apply", "rebase-merge", "CHERRY_PICK_HEAD",
+        "BISECT_START", "REVERT_HEAD", "sequencer", "index.lock",
+    )):
+        return "retained (locked or Git operation pending)"
+    if git_output(path, "status", "--porcelain", "--untracked-files=normal"):
+        return "retained (local changes)"
+    # git worktree remove also discards ignored files. Allow only disposable
+    # caches and known build outputs. Weights and evidence can be ignored too.
+    ignored = git_output(path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")
+    for name in ignored.split("\0"):
+        if not name:
+            continue
+        item = Path(name)
+        if "__pycache__" in item.parts and item.suffix == ".pyc":
+            continue
+        if ".pytest_cache" in item.parts and item.name in {
+            ".gitignore", "README.md", "CACHEDIR.TAG", "nodeids", "lastfailed", "stepwise",
+        }:
+            continue
+        if item.parts[0] == "build" and item.suffix in {".o", ".so", ".a", ".d"}:
+            continue
+        return "retained (ignored artifacts)"
+    # On shared Linux runners a server may still be using an old checkout.
+    if Path("/proc/self/fd").exists():
+        prefix = str(path.resolve()) + "/"
+        for proc in Path("/proc").glob("[0-9]*"):
+            try:
+                if proc.stat().st_uid != os.getuid():
+                    continue
+                for entry in (proc / "cwd", proc / "exe", *(proc / "fd").iterdir()):
+                    try:
+                        target = os.readlink(entry)
+                    except FileNotFoundError:
+                        continue
+                    if target == prefix[:-1] or target.startswith(prefix):
+                        return "retained (active process)"
+                if prefix in (proc / "maps").read_text(errors="replace"):
+                    return "retained (mapped library)"
+            except FileNotFoundError:
+                continue
+            except PermissionError:
+                # Some same-UID services deny ptrace access. A protected
+                # process elsewhere must not disable every cleanup on the host.
+                try:
+                    if prefix.encode() in (proc / "cmdline").read_bytes():
+                        return "retained (active process)"
+                except OSError:
+                    continue
+    removed = subprocess.run(["git", "worktree", "remove", str(path)], cwd=source, timeout=300)
+    return "removed" if removed.returncode == 0 else "retained (Git refused removal)"
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -337,22 +401,10 @@ class Coordinator:
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         ) if root.exists() else []
-        source_common = Path(git_output(self.source_repo, "rev-parse", "--git-common-dir"))
-        if not source_common.is_absolute():
-            source_common = self.source_repo / source_common
-        source_common = source_common.resolve()
         for victim in candidates[max(0, keep - 1):]:
-            victim_common = Path(git_output(victim, "rev-parse", "--git-common-dir"))
-            if not victim_common.is_absolute():
-                victim_common = victim / victim_common
-            if victim_common.resolve() != source_common:
-                raise RuntimeError(f"refusing to remove unowned worktree: {victim}")
-            subprocess.run(
-                ["git", "worktree", "remove", "--force", str(victim)],
-                cwd=self.source_repo,
-                check=True,
-                timeout=300,
-            )
+            outcome = retire_worktree(self.source_repo, victim, victim.name)
+            if outcome != "removed":
+                print(f"{victim} {outcome}", file=sys.stderr)
 
     def _validate_checkout(self) -> None:
         if not self.args.allow_dirty and git_output(self.repo, "status", "--porcelain"):

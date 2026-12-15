@@ -201,6 +201,14 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 ## Discovery
 
 Run `version/v8/scripts/cks-v8-run discover` from a checkout to print this guide.
+For a disposable validation checkout, run
+`python3 scripts/agent_worktree.py --ref origin/main -- python3 -m pytest -q tests/test_v8_prefill_codegen.py`.
+Use a foreground command and keep checkpoints outside the checkout. Write reports
+and dumps to `$CK_EVIDENCE_DIR`. The wrapper prints the evidence directory, saves
+combined output and exit status, and removes clean detached checkouts after
+success or failure. Inspect `run.json` for retained work. Use `--scratch-root`
+and `--evidence-root` before `--` to select storage on a shared host.
+
 Start with one checkpoint, a pinned revision and a small reproducible input.
 For each step record **passed**, **failed**, **untested** or **inapplicable**
 with the command and evidence. A successful replay proves only the exercised path.
