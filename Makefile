@@ -4624,6 +4624,7 @@ test-numerical-contracts: $(LIB)
 	fi
 	@PYTHONPATH=unittest CK_NUMERICAL_CAPABILITY_REPORT=version/v8/.cache/reports/mrope_capabilities_latest.json $(PYTHON) -c "import test_vision; test_vision.test_mrope_qk_vision_storage_matrix()"
 	@$(PYTHON) tests/test_v8_xray_numerical_parity.py
+	@$(PYTHON) -m pytest -q tests/test_v8_long_context_certification.py
 	@$(PYTHON) tests/test_v8_xray_decoder_pytorch.py
 	@$(PYTHON) tests/test_v8_xray_execution_state.py
 	@$(PYTHON) -m pytest -q tests/test_xray_ck_persistent_replay_v8.py
@@ -7296,6 +7297,7 @@ v8-provider-shards:
 	$(PYTHON) -m pytest -q tests/test_v8_safetensors_to_bump.py -k "shard_inventory or decision_readout_sidecar"
 
 v8-provider-circuits:
+	$(PYTHON) -m pytest -q tests/test_v8_long_context_certification.py tests/test_v8_safetensors_to_bump.py::test_qwen3vl_safetensors_auto_text_ignores_vision
 	$(PYTHON) -m pytest -q tests/test_v8_linear_rows_bf16_checked.py::test_generated_projection_consumer_edge
 	$(PYTHON) tests/test_v8_attention_contracts.py
 	$(PYTHON) -m pytest -q tests/test_v8_attention_decode_append_checked.py
