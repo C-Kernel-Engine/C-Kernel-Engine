@@ -35,23 +35,11 @@ def build_markov_mtp(vocab, rank, steps=7):
             }
         )
 
-    buf("target", [rows, vocab])
-    buf("packet", [rows], "i32")
+    prefix = prefix_graph(vocab, steps)
+    buffers.update(prefix.buffers)
+    dtypes.update(prefix.config["activation_buffer_dtypes"])
+    ops.extend(prefix.ops)
     buf("canvas", [2 * rows, vocab])
-    emit(
-        "verify",
-        "speculative_prefix_bf16_checked",
-        {"logits": "external:target", "packet": "external:packet"},
-        {
-            "accepted": buf("accepted", [1], "i32"),
-            "bonus": buf("bonus", [1], "i32"),
-            "indices": buf("indices", [steps], "i32"),
-        },
-        dict(rows=rows, vocab=vocab, logit_elements=rows * vocab, packet_elements=rows, index_elements=steps, scalar_elements=1),
-        R=rows,
-        V=vocab,
-        K=steps,
-    )
     emit(
         "selected",
         "gather_rows_bf16_checked",
@@ -154,3 +142,61 @@ def compile_markov_mtp(directory, w1, w2_transposed, steps=7):
         return committed, proposals, scores
 
     return step
+
+
+def prefix_graph(vocab, steps):
+    """The same greedy verifier node serves independent proposers and the Markov suffix."""
+    from version.v8.scripts.checked_circuit_authoring_v8 import Graph, execution_port
+
+    if any(type(x) is not int or x < 1 for x in (vocab, steps)):
+        raise ValueError("invalid prefix geometry")
+    rows = steps + 1
+    graph = Graph("greedy_prefix", rows, vocab, 1, vocab)
+    graph.buffers.clear()
+    shapes = dict(target=[rows, vocab], packet=[rows], accepted=[1], bonus=[1], indices=[steps])
+    graph.buffers.update({k: {"shape": shape} for k, shape in shapes.items()})
+    graph.ops.append({
+        "id": "verify", "op": "speculative_prefix_bf16_checked",
+        "kernel": "speculative_prefix_bf16_checked", "returns_status": True,
+        "graph_slots": {
+            "inputs": {"logits": "external:target", "packet": "external:packet"},
+            "outputs": {"accepted": "accepted", "bonus": "bonus", "indices": "indices"},
+        },
+        "weight_refs": {},
+        "params": dict(R=rows, V=vocab, K=steps, call_constants=dict(
+            rows=rows, vocab=vocab, logit_elements=rows*vocab, packet_elements=rows,
+            index_elements=steps, scalar_elements=1)),
+    })
+    graph.circuit["execution_exports"] = {
+        "schema": "cke.checked.execution_exports.v1",
+        "entries": {"verify": graph.circuit["native_entry"]["function"]},
+        "ports": {name: execution_port(graph.circuit, name) for name in ("target", "packet", "accepted", "bonus")},
+    }
+    graph.config = dict(num_layers=1, embed_dim=1, intermediate_size=1, num_heads=1, num_kv_heads=1,
+                        head_dim=1, context_length=rows, max_seq_len=rows, vocab_size=vocab,
+                        activation_buffer_dtypes={k: "bf16" if k == "target" else "i32" for k in shapes})
+    return graph.finish()
+
+
+def compile_prefix(directory, vocab, steps):
+    """Verify zero through steps proposals against exactly one more BF16 target row."""
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+    graph = prefix_graph(vocab, steps)
+    directory.mkdir(parents=True)
+    run, arena, view, _ = compile_checked_weight_graph(directory, graph.circuit, {}, {}, source_config=graph.config)
+
+    def verify(target, drafts):
+        n = len(drafts)
+        if (n > steps or any(type(t) is not int or not 0 <= t < vocab for t in drafts)
+                or target.dtype != "uint16" or target.shape != (n+1, vocab)):
+            raise ValueError("invalid prefix inputs")
+        view("target", "uint16")[:n+1] = target
+        packet = view("packet", "int32")
+        packet[:n+1] = [n, *drafts]
+        if run(arena, len(arena)):
+            raise ValueError("invalid target logits")
+        accepted = int(view("accepted", "int32")[0])
+        return (*drafts[:accepted], int(view("bonus", "int32")[0]))
+
+    return verify
