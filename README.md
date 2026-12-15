@@ -306,7 +306,11 @@ with the command and evidence. A successful replay proves only the exercised pat
 
    The replay uses raw text and checks that the companion matches the target
    shards. The generated draft expands BF16 weights to FP32 once and reuses
-   the tied embedding table for the vocabulary projection. Transformers
+   the tied embedding table for the 4B vocabulary projection. For a dense
+   single-layer draft with `tie_word_embeddings=false`, the replay requires
+   a separate BF16 `lm_head.weight` with the embedding table's shape. Both
+   matrices follow the selected draft storage format. Synthetic full-sequence
+   tests cover untied projections across all four storage options. Transformers
    supplies BF16 target hidden states and scores. The generated greedy
    verifier is shared with ZAYA. The draft session retains only the consumed
    prefix and restores accepted inputs with authoritative target states.
@@ -322,7 +326,7 @@ with the command and evidence. A successful replay proves only the exercised pat
    To check packed storage, add `--storage Q4_K`, `--storage Q5_K` or
    `--storage Q8_0` and `--ggml /path/to/libggml-base.so` from the pinned
    llama.cpp build. The replay uses ggml only to pack and independently
-   decode the matrices. Generated C uses CKE providers for the tied table
+   decode the matrices. Generated C uses CKE providers for lookup
    and all projections. The target stays BF16. Compare predictions against
    the same storage oracle first, then compare with F32 for quantization drift.
    Add `--trials 5` to measure repeated one-token proposals at a fixed cache
