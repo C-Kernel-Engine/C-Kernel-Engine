@@ -503,8 +503,10 @@ def main(argv: list[str] | None = None) -> int:
             C_ORANGE,
         )
 
-    from server.serving_bundle import load_resolved_serving, resolved_templates
+    from server.serving_bundle import load_resolved_serving, resolved_templates, verify_runtime_cpu
     resolved_serving = load_resolved_serving(run_dir)
+    if resolved_serving is not None:
+        verify_runtime_cpu(resolved_serving)
     if args.no_chat_template:
         chat_template, chat_templates, chat_contract = None, None, None
         log("Using explicitly requested untemplated raw-prompt serving", C_GRAY)

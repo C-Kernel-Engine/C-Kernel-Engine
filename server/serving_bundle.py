@@ -172,6 +172,23 @@ def load_resolved_serving(run_dir: Path, *, document: dict[str, Any] | None = No
         raise ValueError(f"invalid resolved serving bundle {sidecar}: {exc}") from exc
 
 
+def verify_runtime_cpu(doc: dict[str, Any]) -> None:
+    """Reject incompatible Linux hosts before opening the generated arena."""
+    if "sleef_log1pf16_u10" not in doc.get("runtime_dependencies", ()):
+        return
+    # This provider has a 16-lane FP32 ABI. Symbol lookup alone succeeds on
+    # AVX2 machines where the recurrent dt gate would abort on the first call.
+    try:
+        info = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return  # Linux CPU flags unavailable. Leave other platforms unchanged.
+    flags = [line.partition(":")[2].split() for line in info.splitlines()
+             if line.partition(":")[0].strip() in ("flags", "Features")]
+    if flags and any("avx512f" not in cpu for cpu in flags):
+        raise ValueError("selected 16-lane recurrent gate requires AVX-512F. "
+                         "Use an AVX-512F host or rebuild with a compatible provider.")
+
+
 def verify_runtime_dependencies(doc: dict[str, Any], *, native_library: Path | None = None) -> None:
     """Reject missing lazy native dependencies before starting inference."""
     missing = []

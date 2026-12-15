@@ -1141,3 +1141,15 @@ def test_flash_next_declared_publisher_tools_through_bundle_entry(setup, monkeyp
     prompt = session.prompts[1]
     assert prompt.count("FLASH_OK_837") == 1 and "INVALID" not in prompt
     assert prompt.index("Read /tmp/flash-read.txt") < prompt.index("<function=read_file>") < prompt.index("<tool_response>") < prompt.index("FLASH_OK_837")
+
+
+def test_recurrent_gate_checks_cpu_before_model_open(monkeypatch):
+    from server.serving_bundle import verify_runtime_cpu
+
+    doc = {"runtime_dependencies": ["sleef_log1pf16_u10"]}
+    monkeypatch.setattr(Path, "read_text", lambda _: "flags : avx2 avx512f\nflags : avx2\n")
+    with pytest.raises(ValueError, match="AVX-512F"):
+        verify_runtime_cpu(doc)
+    verify_runtime_cpu({"runtime_dependencies": ["blas_dgemm"]})
+    monkeypatch.setattr(Path, "read_text", lambda _: "flags : avx2 avx512f\n")
+    verify_runtime_cpu(doc)
