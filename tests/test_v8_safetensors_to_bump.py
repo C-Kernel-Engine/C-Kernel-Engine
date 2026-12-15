@@ -1852,7 +1852,39 @@ def test_qwen35_safetensors_to_bump_smoke(tmp_path: Path, source_model: str, nam
 
 
 
-def test_nemotron_h_safetensors_to_bump_dry_run_maps_hybrid_mamba_attention_moe(tmp_path: Path) -> None:
+@pytest.mark.parametrize("override", [
+    {"layers_block_type": ["mamba"]},
+    {"layers_block_type": ["mamba", "invalid"]},
+    {"layers_block_type": "ME"},
+    {"hybrid_override_pattern": "MM"},
+    {"quantization_config": {"quant_algo": "MIXED_PRECISION"}},
+])
+def test_nemotron_schedule_fails_closed(tmp_path, override):
+    from version.v8.scripts.inspect_model_contract_v8 import inspect_config
+
+    cfg = {
+        "model_type": "nemotron_h", "num_hidden_layers": 2, "hidden_size": 8,
+        "intermediate_size": 16, "num_attention_heads": 2, "vocab_size": 32,
+        "layers_block_type": ["mamba", "moe"], "mtp_layers_block_type": ["attention"],
+        **override,
+    }
+    report = inspect_config(cfg)
+    assert report["status"] == "bringup_required"
+    (tmp_path / "config.json").write_text(json.dumps(cfg))
+    if "quantization_config" in override:
+        assert report["layer_kind_counts"] == {"mamba": 1, "moe": 1}
+        assert report["missing_ops"] == ["nemotron_mixed_precision_mapping"]
+    else:
+        assert "nemotron_backbone_schedule" in report["missing_ops"]
+    with pytest.raises(SystemExit, match="Nemotron-H"):
+        _load_converter()._build_config(tmp_path, "nemotron_h", None)
+
+
+@pytest.mark.parametrize("schedule", [
+    {"hybrid_override_pattern": "M*E-"},
+    {"layers_block_type": ["mamba", "attention", "moe", "mlp"]},
+])
+def test_nemotron_h_safetensors_to_bump_dry_run_maps_hybrid_mamba_attention_moe(tmp_path: Path, schedule) -> None:
     torch, st = _require_torch_safetensors()
     checkpoint = tmp_path / "nemotron_h"
     out = tmp_path / "out_nemotron_h"
@@ -1872,7 +1904,7 @@ def test_nemotron_h_safetensors_to_bump_dry_run_maps_hybrid_mamba_attention_moe(
         "head_dim": 4,
         "vocab_size": 32,
         "max_position_embeddings": 128,
-        "hybrid_override_pattern": "M*E-",
+        **schedule,
         "mamba_num_heads": 2,
         "mamba_head_dim": 4,
         "ssm_state_size": 3,

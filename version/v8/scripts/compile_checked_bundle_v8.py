@@ -262,8 +262,12 @@ def compile_declared_f32_graph(folder,graph,weights, *, source_config=None, **bu
 class SharedWeightArena:
     """Serial checked variants with identical weight layouts and overlapping scratch space."""
 
-    def __init__(self):
-        self.backing = os.fdopen(os.memfd_create("cke-weights"), "w+b")
+    def __init__(self, *, directory=None):
+        # Large models use a reclaimable temporary file. Secondary variants
+        # map it copy-on-write so that scratch writes cannot corrupt live state.
+        self.private_variants = directory is not None
+        self.backing = (tempfile.TemporaryFile(dir=directory) if self.private_variants
+                        else os.fdopen(os.memfd_create("cke-weights"), "w+b"))
         self.layout = None
 
     def bind(self, layout, declarations):
@@ -279,8 +283,12 @@ class SharedWeightArena:
             raise ValueError("shared arena requires BF16 or FP32 weights")
         size = memory["arena"]["total_size"]
         if size > os.fstat(self.backing.fileno()).st_size:
-            self.backing.truncate(size)
-        raw = mmap.mmap(self.backing.fileno(), size)
+            if self.private_variants:
+                os.posix_fallocate(self.backing.fileno(), 0, size)
+            else:
+                self.backing.truncate(size)
+        private = self.private_variants and self.layout is not None
+        raw = mmap.mmap(self.backing.fileno(), size, access=mmap.ACCESS_COPY if private else mmap.ACCESS_WRITE)
         arena = (ctypes.c_uint8 * size).from_buffer(raw)
         if self.layout is None:
             self.layout = memory["weights"]
@@ -295,7 +303,7 @@ class SharedWeightArena:
 
 
 def compile_checked_weight_graph(folder, graph, weights, declarations, *, source_config=None,
-                                 file_backed=False, shared_arena=None, **build_policy):
+                                 file_backed=False, shared_arena=None, weight_loader=None, **build_policy):
     """Compile a checked graph with explicit logical shapes and stored tensor types."""
     import numpy as np
 
@@ -314,11 +322,24 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     if shared_arena is not None:
         if file_backed or (shared_arena.layout is not None and weights is not shared_arena.weights):
             raise ValueError("shared variants must reuse the original weights")
-    if weights.keys() != declarations.keys():
+    # Stream large dense banks directly into a fresh arena. Each key must supply
+    # its full logical shape or a sequence of consecutive leading-axis slices.
+    if weight_loader is not None:
+        if weights is not None or (shared_arena is not None and shared_arena.layout is not None) or not callable(weight_loader):
+            raise ValueError("streamed weights require a fresh arena and a single loader")
+    elif weights.keys() != declarations.keys():
         raise ValueError("weight declarations and payloads disagree")
     entries = []
     offset = 4096
     for name, (shape, dtype) in declarations.items():
+        if weight_loader is not None:
+            if dtype not in {"F32", "BF16"} or not shape or any(type(x) is not int or x <= 0 for x in shape):
+                raise ValueError(f"invalid streamed declaration: {name}")
+            offset = (offset + 63) & ~63
+            size = int(np.prod(shape, dtype=object)) * (2 if dtype == "BF16" else 4)
+            entries.append({"name": name, "shape": shape, "dtype": dtype, "size": size, "file_offset": offset})
+            offset += size
+            continue
         w = weights[name]
         if dtype in {"F32", "BF16", "I8", "I32"}:
             storage_dtype = {"F32": np.float32, "BF16": np.uint16, "I8": np.int8, "I32": np.int32}[dtype]
@@ -359,7 +380,23 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     else:
         raw = (ctypes.c_uint8 * (size + 63))()
         arena = (ctypes.c_uint8 * size).from_buffer(raw, (-ctypes.addressof(raw)) & 63)
-    if shared_arena is None or weights is not shared_arena.weights:
+    if weight_loader is not None:
+        for item in layout['memory']['weights']['entries']:
+            name = item['name']
+            shape, dtype = declarations[name]
+            target = np.ndarray(tuple(shape), np.uint16 if dtype == "BF16" else np.float32,
+                                buffer=arena, offset=item['abs_offset'])
+            cursor = 0
+            for block in weight_loader(name):
+                if (not isinstance(block, np.ndarray) or block.dtype != target.dtype or
+                        block.ndim != target.ndim or block.shape[1:] != target.shape[1:] or
+                        not 0 < block.shape[0] <= len(target) - cursor):
+                    raise ValueError(f"invalid streamed weight slice: {name}")
+                target[cursor:cursor + len(block)] = block
+                cursor += len(block)
+            if cursor != len(target):
+                raise ValueError(f"incomplete streamed weight: {name}")
+    elif shared_arena is None or weights is not shared_arena.weights:
         for item in layout['memory']['weights']['entries']:
             w=np.ascontiguousarray(weights[item['name']]);start=item['abs_offset']
             ctypes.memmove(ctypes.addressof(arena)+start,w.ctypes.data,w.nbytes)

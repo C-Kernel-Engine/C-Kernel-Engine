@@ -565,6 +565,34 @@
     "make": "test-provider-matrix",
     "oracle": "numpy"
   },
+  "linear_rows_bf16_lanes_checked_f32": {
+    "cases": [
+      "tests/test_v8_lightning_mtp.py::test_full_draft"
+    ],
+    "oracle": "pytorch",
+    "python": "nemotron_lightning_mtp"
+  },
+  "attention_decode_append_pair_checked_f32": {
+    "cases": [
+      "tests/test_v8_lightning_decode.py::test_verification_frontier"
+    ],
+    "oracle": "numpy",
+    "python": "nemotron_lightning_decode"
+  },
+  "mamba2_step_checked_f32": {
+    "cases": [
+      "tests/test_v8_lightning_decode.py::test_generated_target"
+    ],
+    "oracle": "pytorch",
+    "python": "nemotron_lightning_decode"
+  },
+  "routed_relu2_experts_checked_bf16": {
+    "cases": [
+      "tests/test_v8_lightning_mtp.py::test_full_draft"
+    ],
+    "oracle": "pytorch",
+    "python": "nemotron_lightning_mtp"
+  },
   "softmax_cross_entropy_loss": {
     "cases": [
       "Cross-Entropy Loss :: T=64, V=500 :: d_logits",

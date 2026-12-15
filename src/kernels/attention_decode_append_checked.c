@@ -160,3 +160,44 @@ int ck_attention_decode_append_checked_f32(
     memcpy(output, staged_output, query_need * sizeof(float));
     return 0;
 }
+
+/* Private verification arena only. The caller discards both rows on error. */
+int ck_attention_decode_append_pair_checked_f32(
+    const float *q, size_t q_elements,
+    const float *k_new, size_t k_new_elements,
+    const float *v_new, size_t v_new_elements,
+    float *k_cache, size_t k_cache_elements,
+    float *v_cache, size_t v_cache_elements,
+    float *scores, size_t score_elements,
+    float *staged_output, size_t staged_output_elements,
+    float *output, size_t output_elements,
+    size_t heads, size_t kv_heads, size_t cache_capacity,
+    size_t head_dim, size_t position)
+{
+    size_t qn, kn;
+    if (position >= cache_capacity || cache_capacity - position < 2 ||
+        !ck_mul_size(heads, head_dim, &qn) || !ck_mul_size(kv_heads, head_dim, &kn) ||
+        !qn || !kn || qn > SIZE_MAX/2 || kn > SIZE_MAX/2 ||
+        q_elements != 2*qn || output_elements != 2*qn ||
+        k_new_elements != 2*kn || v_new_elements != 2*kn) return -1;
+
+    const float *reads[] = {q, k_new, v_new};
+    const size_t rn[] = {q_elements, k_new_elements, v_new_elements};
+    float *writes[] = {k_cache, v_cache, scores, staged_output, output};
+    const size_t wn[] = {k_cache_elements, v_cache_elements, score_elements,
+                         staged_output_elements, output_elements};
+    for (size_t i = 0; i < 5; ++i) {
+        for (size_t j = 0; j < 3; ++j)
+            if (!ck_disjoint(reads[j], rn[j], writes[i], wn[i])) return -1;
+        for (size_t j = 0; j < i; ++j)
+            if (!ck_disjoint(writes[j], wn[j], writes[i], wn[i])) return -1;
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        int rc = ck_attention_decode_append_checked_f32(q+i*qn, qn, k_new+i*kn, kn,
+            v_new+i*kn, kn, k_cache, k_cache_elements, v_cache, v_cache_elements,
+            scores, score_elements, staged_output, staged_output_elements,
+            output+i*qn, qn, heads, kv_heads, cache_capacity, head_dim, position+i);
+        if (rc) return rc;
+    }
+    return 0;
+}
