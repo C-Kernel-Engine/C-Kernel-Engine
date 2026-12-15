@@ -14,6 +14,24 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from server.session_v8 import SessionBusyError, SessionError, _longest_marker_prefix_len, truncate_stop_markers
 
 
+class DiffusionBlocks:
+    """Expose completed diffusion blocks without re-tokenizing the chat prompt."""
+
+    combined_timing = True
+
+    def __init__(self, native, capacity):
+        self.native = native
+        self.capacity = capacity
+
+    def blocks(self, ids, budget, cancelled):
+        width = self.native.state.block_rows
+        padded = (budget + width - 1) // width * width
+        result = self.native.generate_ids(ids, seed=41, budget=padded, should_cancel=cancelled)
+        tokens = result["generated_ids"][:budget]
+        for start in range(0, len(tokens), width):
+            yield tokens[start:start + width], None, None
+
+
 class BlockSession:
     """Translate verified blocks into the v8 single-flight session protocol."""
 
@@ -113,7 +131,9 @@ class BlockSession:
                 )
 
             for committed, _, _ in self.engine.blocks(ids, max_tokens, self.cancelled.is_set):
-                first = first or time.monotonic()
+                # Diffusion returns a completed request. Charge its combined cost
+                # to generation, otherwise only detokenization is timed as decode.
+                first = first or (start if getattr(self.engine, "combined_timing", False) else time.monotonic())
                 blocks += 1
                 for token in committed:
                     if self.cancelled.is_set():
@@ -173,7 +193,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("run", "serve"))
     parser.add_argument("model", type=Path)
-    parser.add_argument("--runtime", choices=("zaya",), required=True)
+    parser.add_argument("--runtime", choices=("zaya", "sigma"), required=True)
     parser.add_argument("--context-len", type=int, default=512)
     parser.add_argument("--run", type=Path, help="Fresh directory for generated C and IR")
     parser.add_argument("--max-tokens", type=int, default=64)
@@ -187,19 +207,31 @@ def main():
     args = parser.parse_args()
     if not 0 < args.max_tokens < args.context_len <= 2048:
         parser.error("require 0 < max-tokens < context-len <= 2048")
-    from tokenizers import Tokenizer
-    from scripts.zaya_checkpoint import prepare
-    from version.v8.scripts.ck_run_v8 import _generate_visualizer_html
-
     checkpoint = args.model.resolve()
-    tokenizer = Tokenizer.from_file(str(checkpoint / "tokenizer.json"))
-    tokenizer.no_truncation()
-    tokenizer.no_padding()
-    template = (checkpoint / "chat_template.jinja").read_text()
-    eos = json.loads((checkpoint / "generation_config.json").read_text())["eos_token_id"]
-    directory = (args.run or Path("build") / f"zaya-{time.time_ns()}").resolve()
-    print(f"Compiling generated BF16 decoder and Markov circuits in {directory}", file=sys.stderr, flush=True)
-    session = BlockSession(prepare(checkpoint, directory, args.context_len), tokenizer, template, eos)
+    directory = (args.run or Path("build") / f"{args.runtime}-{time.time_ns()}").resolve()
+    if args.runtime == "sigma":
+        from version.v8.scripts.run_sigma_text_v8 import build_session, pinned_chat_source
+
+        # Fixed replay profile, with a private tail for a partial last block.
+        template = pinned_chat_source(checkpoint)
+        directory.mkdir(parents=True)
+        profile = argparse.Namespace(checkpoint=checkpoint, prompt_capacity=args.context_len,
+                                     cache=args.context_len + 8, block=8, steps=16, guidance=1.0,
+                                     threads=6, sampler="ddpm", isa="avx2")
+        native = build_session(profile, directory, projection_backend="native")
+        session = BlockSession(DiffusionBlocks(native, args.context_len), native.tokenizer, template, [2])
+        session.renderer_tokens = {"bos_token": "<s>", "eos_token": "</s>"}
+    else:
+        from tokenizers import Tokenizer
+        from scripts.zaya_checkpoint import prepare
+
+        tokenizer = Tokenizer.from_file(str(checkpoint / "tokenizer.json"))
+        tokenizer.no_truncation()
+        tokenizer.no_padding()
+        template = (checkpoint / "chat_template.jinja").read_text()
+        eos = json.loads((checkpoint / "generation_config.json").read_text())["eos_token_id"]
+        print(f"Compiling generated BF16 decoder and Markov circuits in {directory}", file=sys.stderr, flush=True)
+        session = BlockSession(prepare(checkpoint, directory, args.context_len), tokenizer, template, eos)
     try:
         if args.generate_visualizer:
             def visualize(folder):
@@ -210,16 +242,18 @@ def main():
                     (folder / dest).symlink_to(src)
                 _generate_visualizer_html(folder)
 
-            for folder in (directory, directory / "markov"):
-                visualize(folder)
-            session.engine.on_prefill_build = visualize
+            from version.v8.scripts.ck_run_v8 import _generate_visualizer_html
+            visualize(directory)
+            if args.runtime == "zaya":
+                visualize(directory / "markov")
+                session.engine.on_prefill_build = visualize
         if args.command == "serve":
             import uvicorn
             from version.v8.scripts.ck_serve_v8 import create_app
 
             app = create_app(
                 session,
-                model="zaya",
+                model=args.runtime,
                 context_length=args.context_len,
                 max_tokens=args.max_tokens,
                 temperature=0,

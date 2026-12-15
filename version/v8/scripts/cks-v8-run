@@ -211,7 +211,7 @@ fi
 
 # Checked circuits share the REPL and HTTP lifecycle but have a distinct artifact loader.
 if [[ "${1:-}" =~ ^(run|serve)$ && "${2:-}" =~ ^(-h|--help)$ ]]; then
-  echo "Checked BF16 session: cks-v8-run $1 CHECKPOINT_DIR --runtime zaya --help"
+  echo "Checked BF16 session: cks-v8-run $1 CHECKPOINT_DIR --runtime {zaya,sigma} --help"
 fi
 if [[ "${1:-}" =~ ^(run|serve)$ && "${3:-}" == "--runtime" ]]; then
   exec "$PY_BIN" "$PROJECT_ROOT/scripts/ck_resident.py" "$@"
