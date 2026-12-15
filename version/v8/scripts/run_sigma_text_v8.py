@@ -133,7 +133,7 @@ def pinned_chat_template(checkpoint):
     return SandboxedEnvironment().from_string(pinned_chat_source(checkpoint))
 
 
-def build_session(args, folder, *, chat=False, projection_backend="blas"):
+def build_session(args, folder, *, chat=False, projection_backend="blas", frequency_mode="torch"):
     import safetensors
     from tokenizers import Tokenizer
     import torch
@@ -151,7 +151,7 @@ def build_session(args, folder, *, chat=False, projection_backend="blas"):
     graph, cfg, schema = build_circuit(args.prompt_capacity, args.block, cache_capacity=args.cache,
                                       score_temperature_milli=args.score_temperature_milli if args.sampler == "ddim" else None,
                                       unit_guidance=args.guidance == 1.0, **GEOMETRY, blas=projection_backend == "blas")
-    weights = pinned_weights(args.checkpoint, schema, torch, safetensors)
+    weights = pinned_weights(args.checkpoint, schema, torch, safetensors, frequency_mode=frequency_mode)
     payloads = {name: (value.view(torch.uint16) if schema[name][1] == "BF16" else value).contiguous().numpy()
                 for name, value in weights.items()}
     index = json.loads((args.checkpoint / "model.safetensors.index.json").read_text())
@@ -181,6 +181,8 @@ def main():
     parser.add_argument("--sampler", choices=("ddim", "ddpm"), default="ddim")
     parser.add_argument("--score-temperature-milli", type=int, default=300, help="DDIM score temperature in thousandths")
     parser.add_argument("--guidance", type=float, default=3.0)
+    parser.add_argument("--frequency-mode", choices=("torch", "portable"), default="torch",
+                        help="use host Torch exp or scalar double exp on the same FP32 grid")
     parser.add_argument("--seed", type=int, default=41)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--projection-backend", choices=("blas", "native"), default="blas",
@@ -209,7 +211,8 @@ def main():
     def run(folder):
         nonlocal interrupted, busy
         start = time.perf_counter()
-        session = build_session(args, Path(folder), chat=args.chat, projection_backend=args.projection_backend)
+        session = build_session(args, Path(folder), chat=args.chat, projection_backend=args.projection_backend,
+                                frequency_mode=args.frequency_mode)
         print(f"Sigma loaded in {time.perf_counter() - start:.2f}s", file=sys.stderr, flush=True)
         prior_handler = signal.signal(signal.SIGINT, interrupt)
         try:
@@ -232,6 +235,7 @@ def main():
                     if args.sampler == "ddim":
                         result["score_temperature_milli"] = args.score_temperature_milli
                     result["projection_backend"] = args.projection_backend
+                    result["frequency_mode"] = args.frequency_mode
                     print(json.dumps(result, ensure_ascii=False) if args.json else result["text"], flush=True)
                 except (ValueError, RuntimeError) as exc:
                     if args.prompt is not None:

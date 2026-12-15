@@ -3,7 +3,19 @@ import hashlib
 import json
 import math
 
-def pinned_weights(checkpoint, schema, torch, safetensors):
+
+def time_frequencies(torch, *, mode="torch"):
+    # Preserve the publisher's FP32 grid. Vector exp can differ by one ULP
+    # between AVX2 and AVX-512 and change the generated diffusion trajectory.
+    grid = torch.linspace(-5., 5., 32, dtype=torch.float32)
+    if mode == "torch":
+        return grid.exp()
+    if mode != "portable":
+        raise ValueError(f"unknown Sigma frequency mode {mode!r}")
+    return torch.tensor([math.exp(x) for x in grid.tolist()], dtype=torch.float32)
+
+
+def pinned_weights(checkpoint, schema, torch, safetensors, *, frequency_mode="torch"):
     configs = {
         "config.json": "a964291d6e14ee06c467e3d5edb69af178d27890faebaec2cc9acb260758cfaf",
         "model.safetensors.index.json": "7cf433a8e3923d7f87c65d5afb5660e6aa3d64247f4a475bb42817cbaabe1d7d",
@@ -37,7 +49,7 @@ def pinned_weights(checkpoint, schema, torch, safetensors):
 
     table = values.pop("replaid_embedding_matrix.matrix").float()
     values["normalized_embedding"] = table / (torch.linalg.vector_norm(table, dim=-1, keepdim=True) + 1e-8)
-    values["time_frequencies"] = torch.linspace(-5., 5., 32, dtype=torch.float32).exp()
+    values["time_frequencies"] = time_frequencies(torch, mode=frequency_mode)
 
     dim = config["head_dim"]
     rope = config["rope_parameters"]
