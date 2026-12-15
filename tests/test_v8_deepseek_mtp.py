@@ -1,4 +1,5 @@
 """Dense numerical baselines for YaRN, biased group selection and FP8 import."""
+import hashlib
 import json
 import subprocess
 
@@ -21,6 +22,16 @@ def geometry():
                                  quant_method="fp8", activation_scheme="dynamic"),
         rope_scaling=dict(type="yarn", mscale=1., mscale_all_dim=1., factor=40, beta_fast=32,
                           beta_slow=1, original_max_position_embeddings=4096))
+
+
+def test_all_finite_e4m3fn_codes():
+    # Reproduce the digest with PyTorch 2.12.1:
+    # x = torch.arange(256, dtype=torch.uint8).view(torch.float8_e4m3fn).float()
+    # hashlib.sha256(x[torch.isfinite(x)].numpy().astype("<f4").tobytes()).hexdigest()
+    codes = np.delete(np.arange(256, dtype="u1"), [127, 255]).reshape(2, 127)
+    data = next(expand_e4m3(codes, np.ones((1, 1), dtype="f4")))
+    digest = hashlib.sha256(data.astype("<f4").tobytes()).hexdigest()
+    assert digest == "f275e267d1b70f2c583fa6b5c47be61348a1aa22f7aa676cc5a0fb66798646a5"
 
 
 def test_scaled_bytes():

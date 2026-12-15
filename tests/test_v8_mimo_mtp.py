@@ -55,8 +55,14 @@ def oracle(c, weights, tokens, previous=None):
 
 def check_entry(folder, role, tokens, expected, inputs=None):
     path = folder / role
-    exports = json.loads((path/"execution-bindings.json").read_text())
-    lib = ctypes.CDLL(str(path/"generated.so"))
+    from version.v8.scripts.checked_bundle_evidence_v8 import load_verified_checked_bundle
+    from version.v8.scripts.checked_execution_exports_v8 import digest_file, load_exports
+
+    identity = path/"build-identity.json"
+    lib = load_verified_checked_bundle(path/"generated.so", identity, digest_file(identity))
+    exports = load_exports(path, lib)
+    if (folder/(role+".bin")).stat().st_size != exports["arena_bytes"]:
+        raise ValueError("wrong arena length")
     entry = getattr(lib, exports["entries"][role])
     entry.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t]
     with (folder/(role+".bin")).open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY) as arena:
@@ -68,10 +74,15 @@ def check_entry(folder, role, tokens, expected, inputs=None):
             port("anchor")[:] = token
             if inputs is not None:
                 port("predecessor")[:] = inputs[i]
-            assert entry(ctypes.addressof(ctypes.c_char.from_buffer(arena)), len(arena), i) == 0
+            if entry(ctypes.addressof(ctypes.c_char.from_buffer(arena)), len(arena), i):
+                raise ValueError(f"{role} rejected position {i}")
             for key, ref in zip(("feedback", "logits"), expected):
-                np.testing.assert_allclose(port(key)[0], ref[i], rtol=1e-4, atol=2e-5)
-            assert port("candidate")[0] == expected[1][i].argmax()
+                if not np.isfinite(port(key)).all() or not np.isfinite(ref[i]).all():
+                    raise ValueError(f"nonfinite {role} {key} at position {i}")
+                np.testing.assert_allclose(port(key)[0], ref[i], rtol=1e-4, atol=2e-5,
+                                           err_msg=f"{role} {key} at position {i}")
+            if port("candidate")[0] != expected[1][i].argmax():
+                raise ValueError(f"{role} greedy ID mismatch at position {i}")
 
 
 def test_standalone(tmp_path):
@@ -104,7 +115,14 @@ def test_standalone(tmp_path):
             assert result["accepted"] + result["bonuses"] + result["corrections"] == 13
     for args in ("3 14 1 2 3 4", "1 1 1", "1 1 2 64", "-1 1 1 2"):
         assert subprocess.run(["./decode", *args.split()], cwd=folder).returncode
+    original = (folder/"target"/"execution-bindings.json").read_bytes()
+    (folder/"target"/"execution-bindings.json").write_text("{}")
+    with pytest.raises(ValueError, match="execution bindings"):
+        check_entry(folder, "target", tokens, target)
+    (folder/"target"/"execution-bindings.json").write_bytes(original)
     (folder/"draft.bin").write_bytes(b"truncated")
+    with pytest.raises(ValueError, match="arena length"):
+        check_entry(folder, "draft", tokens[1:], expected, previous)
     assert subprocess.run(["./decode", "1", "2", "1", "2"], cwd=folder).returncode
 
 
