@@ -555,6 +555,7 @@ def main() -> int:
         "ck_prefix_source": str(args.ck_prefix_source),
         "teacher_force_pytorch": bool(args.teacher_force_pytorch),
         "trace_top_k": int(args.trace_top_k),
+        "trace_tie_break": "first_token_id",
         "decoder_process": str(args.decoder_process),
         "runtime_provenance": runtime_provenance,
     }
@@ -629,15 +630,11 @@ def main() -> int:
         torch_ids = _pre_eos(torch_ids_raw, eos_ids)
         torch_logit_trace = []
         if args.trace_top_k:
+            ranking_tools = _load_ranking_normalizer()
             for step, scores in enumerate(generated_result.scores):
-                values, indices = torch.topk(scores[0].float(), k=int(args.trace_top_k))
-                torch_logit_trace.append({
-                    "step": int(step),
-                    "top_k": [
-                        {"token_id": int(token_id), "logit": float(logit)}
-                        for token_id, logit in zip(indices.tolist(), values.tolist())
-                    ],
-                })
+                torch_logit_trace.append(ranking_tools.greedy_trace_row(
+                    scores[0].detach().float().cpu().tolist(), step, int(args.trace_top_k)
+                ))
 
         ck_encoder_t0 = time.perf_counter()
         from compare_qwen3vl_bf16_vision_hidden_v8 import _qwen3vl_processor_pixels_to_planar
