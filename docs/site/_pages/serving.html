@@ -15,6 +15,42 @@ kernel library and runtime; serving is a layer on top of the generated model, no
 of the project. This page documents how HTTP serving actually executes today, what the merged
 two-slot batch decode does and does not do, and what true continuous batching still requires.</p>
 
+<section id="native-server-v2">
+<h2>Server v2 and the native REPL</h2>
+<p><strong>Proposed deployment contract.</strong> Build a model once with the v8 compiler. Copy a verified bundle to a compatible CPU host. Run a terminal, an HTTP service or an embedded application without installing Python on that host. Python remains useful for compilation, reference tests, training and inspection. Each release should say which interfaces were tested for each bundle.</p>
+
+<h3>What ships today</h3>
+<p>Run the existing C terminal on a compatible generated text bundle. Set <code>BUNDLE</code> to its directory. Add <code>--prompt "Hello"</code> for one-shot generation.</p>
+<pre><code>make ck-cli-v8 ck-session-v8
+./build/ck-cli-v8 --lib "$BUNDLE/libmodel.so" \
+  --weights "$BUNDLE/weights.bump" --manifest "$BUNDLE/weights_manifest.map" \
+  --temperature 0 --max-tokens 64</code></pre>
+<p>The native executable and <code>libck_session_v8.so</code> compile the same CLI and sampler sources. The library excludes <code>main</code>. The Python HTTP host opens that session through <code>server/session_v8.py</code>. The older <code>make ck-server</code> builds a demonstration using fixed response tokens. It cannot establish model serving support. The v8 launcher can still invoke Python chat. A native terminal replay proves only the tested text bundle and prompt mode.</p>
+
+<h3>Proposed boundaries</h3>
+<pre><code>Build machine    checkpoint → compiler → model, weights, tokenizer and runtime manifest
+Deployment host
+  ck-cli-v8        terminal input and output ──┐
+  ck-server-v8     HTTP, JSON, SSE and queue ──┼→ libck_session_v8 → generated model → kernels
+  embedded client C ABI ───────────────────────┘</code></pre>
+<p>Keep model-specific rendering, stop rules, thinking modes, cache policy and MTP support in the compiled contract. Resolve and validate the local bundle at startup. The HTTP layer should translate requests, enforce resource limits and deliver responses. A request must never supply executable paths. Do not execute model-requested tools inside the server.</p>
+
+<h3>Migration order and effort</h3>
+<p>These are planning estimates for one engineer familiar with v8. The stages can ship independently. Estimates exclude new model kernels and platform ports.</p>
+<table class="sv-table table"><thead><tr><th>Stage</th><th>Estimated effort</th><th>Evidence required before promotion</th></tr></thead><tbody>
+<tr><td>1. Native terminal baseline</td><td>2–5 days</td><td>Test the installed executable with a generated model and no Python on PATH. Compare text and token IDs against single-prompt execution. Exercise invalid controls, reset, multiline, EOF, cancellation and failure status. Keep independent turns distinct from conversational memory.</td></tr>
+<tr><td>2. Shared session and packaging</td><td>1–2 weeks</td><td>Extract session implementation from <code>ck_cli_v8.c</code> behind <code>include/ck_session_v8.h</code>. Link both hosts to the same library. Compare ABI exports and rerun existing session consumers. Ship a relocatable directory with provider and ISA requirements, dependency checks and hashes. Test on a clean machine without Python or compiler tools.</td></tr>
+<tr><td>3. Local text HTTP preview</td><td>1–2 weeks</td><td>Build a separate <code>ck-server-v8</code> target. Start with one configured model and one serialized worker. Use maintained HTTP and JSON parsers after dependency review. Support loopback health, readiness, model discovery and non-streaming chat. Test malformed requests, oversized input, unsupported options, context overflow, queue saturation, shutdown and recovery.</td></tr>
+<tr><td>4. Streaming and conversation parity</td><td>2–4 weeks</td><td>Compare ordinary chat, SSE and Responses with the Python host on the same request corpus. Check role history, UTF-8 boundaries, stop markers crossing chunks, token counts, first-token latency, slow readers, disconnect, cancellation and the next request. Verify tool schemas, tool results and reasoning controls separately.</td></tr>
+<tr><td>5. Broader serving and retirement</td><td>Several releases</td><td>Qualify batch scheduling, cache reuse, speculative decoding, vision and audio per capability. Keep specialized services available until each replacement passes. Switch defaults per certified bundle, retain an explicit Python fallback for a release and publish rollback instructions before removal.</td></tr>
+</tbody></table>
+
+<h3>First HTTP milestone</h3>
+<p>Open through <code>ck_session_v8_open</code> and read the descriptor before publishing readiness. Reject incompatible capabilities up front. Serialize calls that use mutable model state. Use bounded queues for requests and response bytes. The callback borrows token data, so copy bytes before returning. A disconnect should cancel the active request, release buffers and reset the session before another user is admitted. Start behind a trusted local boundary. Remote exposure requires an explicit authentication and transport policy.</p>
+<p>Run the same golden corpus through the C terminal, embedded ABI and both HTTP hosts. Keep separate results for rendered IDs, generated IDs, numerical error, visible answers, error semantics and throughput. Compare identical CPU pinning, quantization, prompt and generation budgets, with cold and warm measurements. Report executable size, shared dependencies, weights and peak resident memory separately. Removing Python from the deployment host does not establish faster matrix operations.</p>
+<p><strong>Retirement gate.</strong> Block a default switch on unexplained token drift, silently ignored options, lost history, leaked state or a failed cancellation test. Keep the Python implementation as the comparison host while investigating. Run <code>python scripts/nightly_runner.py --tests v8_native_repl --require-executed</code> on the build machine for the initial command and reset regression.</p>
+</section>
+
 <div class="sv-flags">
     <span class="badge badge-green">Default path: shipped, verified</span>
     <span class="badge badge-orange">batch2: merged, experimental opt-in</span>
