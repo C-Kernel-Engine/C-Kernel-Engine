@@ -1,0 +1,128 @@
+{
+  "cpu": "Intel Core i7-14700T",
+  "scope": "Two shared-host oracle runs. First run overlapped another replay. Planner breakdown recorded in trial 2.",
+  "trials": [
+    {
+      "comparison_mode": "independent_trajectory",
+      "cpu_measurements": {
+        "ck_num_threads_env": "4",
+        "cpu_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "final_weights_forward_ms": 159.443824,
+        "oracle_process_peak_rss_kib": 15110940,
+        "scope": "single record with six supplied tokens and two questions",
+        "train_step_ms": [
+          1708.76714,
+          1658.266677,
+          1666.096356,
+          1760.974169
+        ]
+      },
+      "dataset_sha256": "0c9ef6e3a94cfa4abd6db3e3a6364acd7418e8c6a2708769b2270cd10f506d07",
+      "dtype": "fp32",
+      "engine_sha256": "45847c823899dbf65494b5e50ac1df4ffd26ff22aeb4c0ef4257ca4df1b0b910",
+      "final_optimizer_state_sha256": "7554787ea3eb7cc22c0417f11fc125d1570afd443d7971e8d263bd4865cbcbc3",
+      "final_weights_sha256": "4d447185f3358e06fcc6465f7d9bc2c7337f24b26b9ab6eaf160be9747adf05e",
+      "first_divergence": null,
+      "fresh_process_resume": "PASS",
+      "frozen_feature_provenance": "synthetic; not generated backbone",
+      "generated_c_sha256": "7c629fe3ea8f9d086c850fe6142aa3a069c6329a42f9e17378e32d1a69deff04",
+      "generated_inference_export": "PASS",
+      "geometry": "released_complete_head",
+      "head_weights_sha256": "c84e7552d1946746ccaa8ecffcaf481225f2708618fc4412b521d13319059b55",
+      "independent_trajectory_parity": "PASS",
+      "initial_weights_sha256": "21d070ccc3f1cc7fd59d9317e7232f19f431d3ce2d887cd606de918aad425ec1",
+      "lexical_rows": "released lm_head.weight[0:16]",
+      "loss_first": 0.2940616011619568,
+      "loss_last": 0.0005205351626500487,
+      "max_abs_errors": {
+        "gradient": 2.1606683731079102e-07,
+        "hidden_gradient": 1.862645149230957e-08,
+        "moment": 2.5902409106492996e-08,
+        "weight": 9.5367431640625e-07
+      },
+      "model": "Cloudflare/clef-2",
+      "numerical_failures": [],
+      "numerical_parity": "PASS",
+      "reference_source_sha256": "3f701277df6448ab0dcbd927488e1b87edaf3275ca2353d2a5938a8b9540145e",
+      "released_head_training": "PASS",
+      "revision": "0fe0dd34811ce7402715d7f37ea48ae3147394df",
+      "runtime_contract_sha256": "efa5686085184375a3b2d5e27e1825b217fa3220de59dd6c8fa517509462dc0e",
+      "same_process_resume": "PASS",
+      "schema_version": 1,
+      "seed": 611,
+      "torch_version": "2.12.1+cpu",
+      "trainable_parameters": 109175812
+    },
+    {
+      "comparison_mode": "independent_trajectory",
+      "cpu_measurements": {
+        "ck_num_threads_env": "4",
+        "cpu_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "final_weights_forward_ms": 114.975495,
+        "oracle_process_peak_rss_kib": 15195452,
+        "planned_region_bytes": {
+          "activations": 2536264,
+          "grad_activations": 2015936,
+          "grads": 436703488,
+          "optimizer_m": 436703488,
+          "optimizer_v": 436703488,
+          "params": 436834560,
+          "scratch": 440862720
+        },
+        "planned_training_bytes": 2192360000,
+        "scope": "single record with six supplied tokens and two questions",
+        "train_step_ms": [
+          1598.133362,
+          1715.497087,
+          1622.113399,
+          1584.253777
+        ]
+      },
+      "dataset_sha256": "0c9ef6e3a94cfa4abd6db3e3a6364acd7418e8c6a2708769b2270cd10f506d07",
+      "dtype": "fp32",
+      "engine_sha256": "45847c823899dbf65494b5e50ac1df4ffd26ff22aeb4c0ef4257ca4df1b0b910",
+      "final_optimizer_state_sha256": "7554787ea3eb7cc22c0417f11fc125d1570afd443d7971e8d263bd4865cbcbc3",
+      "final_weights_sha256": "4d447185f3358e06fcc6465f7d9bc2c7337f24b26b9ab6eaf160be9747adf05e",
+      "first_divergence": null,
+      "fresh_process_resume": "PASS",
+      "frozen_feature_provenance": "synthetic; not generated backbone",
+      "generated_c_sha256": "7bcd2d29e2dfef28434b838490572b92637b02c3c92d188f9ee85ffd09f3ab4d",
+      "generated_inference_export": "PASS",
+      "geometry": "released_complete_head",
+      "head_weights_sha256": "c84e7552d1946746ccaa8ecffcaf481225f2708618fc4412b521d13319059b55",
+      "independent_trajectory_parity": "PASS",
+      "initial_weights_sha256": "21d070ccc3f1cc7fd59d9317e7232f19f431d3ce2d887cd606de918aad425ec1",
+      "lexical_rows": "released lm_head.weight[0:16]",
+      "loss_first": 0.2940616011619568,
+      "loss_last": 0.0005205351626500487,
+      "max_abs_errors": {
+        "gradient": 2.1606683731079102e-07,
+        "hidden_gradient": 1.862645149230957e-08,
+        "moment": 2.5902409106492996e-08,
+        "weight": 9.5367431640625e-07
+      },
+      "model": "Cloudflare/clef-2",
+      "numerical_failures": [],
+      "numerical_parity": "PASS",
+      "reference_source_sha256": "3f701277df6448ab0dcbd927488e1b87edaf3275ca2353d2a5938a8b9540145e",
+      "released_head_training": "PASS",
+      "revision": "0fe0dd34811ce7402715d7f37ea48ae3147394df",
+      "runtime_contract_sha256": "d595eae291e93aa54e6094b06a46cb0bd4b1456887345893dc69caba045c3a5b",
+      "same_process_resume": "PASS",
+      "schema_version": 1,
+      "seed": 611,
+      "torch_version": "2.12.1+cpu",
+      "trainable_parameters": 109175812
+    }
+  ]
+}

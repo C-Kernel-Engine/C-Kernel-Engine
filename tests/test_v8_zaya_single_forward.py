@@ -160,6 +160,19 @@ def test_generated_single_forward(tmp_path):
         expected, _ = run_decoder(tmp_path / f"full-{count}", torch, prompt + committed, g, regular)
         assert torch.equal(cached[0].float(), expected[0])
         greedy = committed
+    from version.v8.scripts.zaya_resident_v8 import ResidentDecoder
+
+    rope = tuple(map(bits, rope_tables(torch, 0, 31, g["rotary_dim"])))
+    engine = ResidentDecoder(tmp_path / "resident", g, 15, weights, bits(w1), bits(w2), rope)
+    expected, _ = run_decoder(tmp_path / "long", torch, prompt + greedy, g, regular)
+    for _ in range(2):
+        assert [i for ids, _, _ in engine.blocks(prompt, 7) for i in ids] == greedy
+        ids, rows, _ = next(engine.blocks(prompt + greedy, 1))
+        assert ids == [expected[0].argmax().item()]
+        assert torch.equal(torch.from_numpy(rows[0]).view(torch.bfloat16).float(), expected[0])
+    assert not list(engine.blocks(prompt, 1, lambda: True))
+    with pytest.raises(ValueError, match="fit context"):
+        next(engine.blocks(prompt, 13))
     projection = torch.from_numpy(weights["diffusion_output_layer.weight"]).view(torch.bfloat16)
     assert torch.equal(canvas, (hidden.double() @ projection.double().T).bfloat16())
     for count in range(8):
@@ -311,3 +324,24 @@ def test_replay_coverage(tmp_path, monkeypatch, capsys, reference_ids, eos, stop
     )
     if failed:
         assert stop in capsys.readouterr().err
+
+
+def test_shared_arena_rejects_weight_relocation():
+    from version.v8.scripts.compile_checked_bundle_v8 import SharedWeightArena
+
+    shared = SharedWeightArena()
+    def plan(offset):
+        return {"memory": {"arena": {"total_size": 128}, "weights": {
+            "entries": [{"name": "w", "abs_offset": offset}]
+        }}}
+    try:
+        first = shared.bind(plan(0), {"w": ([4], "BF16")})
+        second = shared.bind(plan(0), {"w": ([4], "BF16")})
+        first[0] = 31
+        assert second[0] == 31
+        with pytest.raises(ValueError, match="layouts differ"):
+            shared.bind(plan(64), {"w": ([4], "BF16")})
+        with pytest.raises(ValueError, match="layouts differ"):
+            shared.bind(plan(0), {"w": ([2], "F32")})
+    finally:
+        shared.backing.close()

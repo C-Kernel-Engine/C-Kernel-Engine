@@ -122,6 +122,25 @@ difference was 4.11e-5 m and the largest rotation entry difference was 2.15e-6.
 The reference generated a left-turn explanation for a straight-ahead prompt.
 Treat this as evidence of an implementation match only.</p>
 
+<h2 id="vision-reuse">Replaying the same recording on CPU</h2>
+<p>Use this mode to repeat a fixed offline case. The first call stores the 22 frames'
+projected features in a 33 MiB buffer. Repetitions copy those rows and rerun history,
+positions, language prefill, decoding and the action expert. The buffer belongs to
+one invocation with fixed weights, RGB and grids. A new invocation starts empty.
+The normal replay continues to encode every frame.</p>
+<pre><code class="language-sh">CK_NUM_THREADS=8 OMP_NUM_THREADS=8 taskset -c 0,2,4,6,8,10,12,14 \
+  python -m tests.replay_v8_alpamayo2 "$d/model" "$d/run" --runs 2 --reuse-vision</code></pre>
+<p>Two pairs on an Intel Core i7-14700T used the same recorded scene and eight
+pinned CPUs. The native timer excludes compilation and loading. The first pair
+overlapped another CPU job. The second ran after that job finished.</p>
+<table class="table"><thead><tr><th>Pair</th><th>First call</th><th>Same frames</th><th>Vision and history on repeat</th></tr></thead>
+<tbody><tr><td>1</td><td>42.61 s</td><td>28.35 s</td><td>11.5 ms</td></tr>
+<tr><td>2</td><td>47.18 s</td><td>26.95 s</td><td>12.4 ms</td></tr></tbody></table>
+<p>Each pair returned identical token IDs, velocities, positions and rotations.
+Both calls also passed the independent reference checks. The maximum position
+difference from the reference was 0.0363 mm. Prefill still took 21.33 seconds
+on the second pair's repeat. These <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/alpamayo2-edge-vision-reuse.json">raw results</a>
+do not measure latency on new images or establish real-time operation.</p>
 <h2 id="tiled-cpu-replay">Tiled CPU replay</h2>
 <p>On AVX2 with FMA, attention now packs each head into the idle projection
 scratch buffer. Six queries share one 16-column tile for QK and for the
