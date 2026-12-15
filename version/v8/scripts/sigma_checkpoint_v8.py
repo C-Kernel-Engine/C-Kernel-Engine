@@ -3,6 +3,14 @@ import hashlib
 import json
 import math
 
+
+def time_frequencies(torch):
+    # Preserve the publisher's FP32 grid. Vector exp can differ by one ULP
+    # between AVX2 and AVX-512 and change the generated diffusion trajectory.
+    grid = torch.linspace(-5., 5., 32, dtype=torch.float32)
+    return torch.tensor([math.exp(x) for x in grid.tolist()], dtype=torch.float32)
+
+
 def pinned_weights(checkpoint, schema, torch, safetensors):
     configs = {
         "config.json": "a964291d6e14ee06c467e3d5edb69af178d27890faebaec2cc9acb260758cfaf",
@@ -37,7 +45,7 @@ def pinned_weights(checkpoint, schema, torch, safetensors):
 
     table = values.pop("replaid_embedding_matrix.matrix").float()
     values["normalized_embedding"] = table / (torch.linalg.vector_norm(table, dim=-1, keepdim=True) + 1e-8)
-    values["time_frequencies"] = torch.linspace(-5., 5., 32, dtype=torch.float32).exp()
+    values["time_frequencies"] = time_frequencies(torch)
 
     dim = config["head_dim"]
     rope = config["rope_parameters"]

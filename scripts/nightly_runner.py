@@ -1098,6 +1098,11 @@ TEST_SUITES = {
         "Cosmos BF16 Generated GEN Block and Cached Prefix", "inference",
         ROOT / "tests" / "test_v8_cosmos_generator_block.py", pytest=True,
     ),
+    "sigma_native_step": TestSuite(
+        "Sigma time frequencies and generated DDPM trajectory",
+        "inference", ROOT / "tests" / "test_v8_sigma_native_step.py",
+        pytest=True, timeout_sec=600,
+    ),
     "sigma_bf16_attention_ingress": TestSuite(
         "Sigma BF16 Generated Attention Ingress", "inference",
         ROOT / "tests" / "test_v8_sigma_bf16_ingress.py", pytest=True,

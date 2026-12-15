@@ -14,6 +14,15 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from version.v8.scripts.sigma_checkpoint_v8 import pinned_weights
 
 
+def test_sigma_time_grid_rounding():
+    from version.v8.scripts.sigma_checkpoint_v8 import time_frequencies
+
+    torch = pytest.importorskip("torch")
+    grid = torch.linspace(-5., 5., 32, dtype=torch.float32)
+    reference = grid.double().exp().float()
+    assert torch.equal(time_frequencies(torch), reference)
+
+
 def bits(tensor):
     import torch
     return tensor.contiguous().view(torch.uint16).numpy()
