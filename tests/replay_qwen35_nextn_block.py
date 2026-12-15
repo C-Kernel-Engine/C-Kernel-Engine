@@ -1,0 +1,170 @@
+"""Teacher-forced dense Qwen NextN parity against a full-sequence Transformers decoder layer."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+import transformers
+from safetensors.torch import load_file
+from transformers.models.qwen3_5.modeling_qwen3_5 import (
+    Qwen3_5DecoderLayer, Qwen3_5RMSNorm, Qwen3_5TextConfig, Qwen3_5TextModel, Qwen3_5TextRotaryEmbedding,
+)
+
+from version.v8.scripts.qwen35_nextn_v8 import NextNSession
+
+
+def reference(text, weights, table, tokens, hidden):
+    """Use publisher-layout weights directly, without the CKE splitting or RMS conversion."""
+    config = Qwen3_5TextConfig.from_dict(text)
+    config._attn_implementation = "eager"
+    layer = Qwen3_5DecoderLayer(config, config.layer_types.index("full_attention")).eval()
+    prefix = "mtp.layers.0."
+    layer.load_state_dict({k[len(prefix):]: v for k, v in weights.items() if k.startswith(prefix)})
+
+    def norm(x, name):
+        module = Qwen3_5RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        module.load_state_dict({"weight": weights["mtp."+name+".weight"]})
+        return module(x)
+
+    joined = torch.cat((norm(table[tokens].float(), "pre_fc_norm_embedding"),
+                        norm(hidden, "pre_fc_norm_hidden")), dim=-1)
+    projected = torch.nn.functional.linear(joined, weights["mtp.fc.weight"].float())
+    positions = torch.arange(len(tokens))[None]
+    rotary = Qwen3_5TextRotaryEmbedding(config)(projected, positions)
+    mask = torch.full((1, 1, len(tokens), len(tokens)), -torch.inf).triu(1)
+    out = layer(projected[None], position_embeddings=rotary, attention_mask=mask, position_ids=positions)[0]
+    final = norm(out, "norm")
+    logits = torch.cat([final @ shard.float().T for shard in table.split(8192)], dim=1)
+    return dict(joined=joined, projected=projected, ffn_residual=out, draft_hidden=final, draft_logits=logits)
+
+
+@torch.inference_mode()
+def replay(text, weights, table, tokens, hidden, output):
+    if not tokens or any(type(t) is not int or not 0 <= t < len(table) for t in tokens) or hidden.shape != (len(tokens), text["hidden_size"]) or hidden.dtype != torch.float32:
+        raise ValueError("expected one FP32 target predecessor per token")
+    expected = reference(text, weights, table, tokens, hidden)
+    session = NextNSession(output, text, {k: v.view(torch.uint16).numpy() for k, v in weights.items()},
+                           table.view(torch.uint16).numpy(), len(tokens)+6, 3)
+    rows = []
+    for i, token in enumerate(tokens):
+        proposal = session.advance(token, hidden[i].numpy())
+        report = dict(position=i, token=token, proposal=proposal, reference=int(expected["draft_logits"][i].argmax()))
+        for name, values in expected.items():
+            actual = session.view(name)[0]
+            ref = values[i].numpy()
+            delta = np.abs(actual - ref)
+            report[name] = dict(max_abs=float(delta.max()), over=int((delta > 0.0005 + 0.0001*np.abs(ref)).sum()))
+            if not np.isfinite(actual).all() or not np.isfinite(ref).all():
+                raise ValueError(f"nonfinite {name} at {i}")
+        print(json.dumps(report), flush=True)
+        rows.append(report)
+    (output / "rows.json").write_text(json.dumps(rows, indent=2))
+    for row in rows:
+        for name in expected:
+            if row[name]["over"]:
+                raise ValueError(f"first mismatch at {row['position']} in {name}")
+        if row["proposal"] != row["reference"]:
+            raise ValueError(f"proposal mismatch at {row['position']}")
+    return session
+
+
+def load_target(folder, text, weights):
+    """Use the publisher text tensors, excluding vision. Refuse a companion from another base."""
+    from safetensors import safe_open
+
+    index = json.loads((folder / "model.safetensors.index.json").read_text())["weight_map"]
+    prefix = "model.language_model."
+    state = {}
+    found = set()
+    for shard in sorted(set(index.values())):
+        if Path(shard).name != shard or not shard.endswith(".safetensors"):
+            raise ValueError("invalid shard")
+        with safe_open(folder / shard, framework="pt") as f:
+            for name in f.keys():
+                if index.get(name) != shard:
+                    raise ValueError(f"index disagreement for {name}")
+                if name.startswith(prefix):
+                    state[name[len(prefix):]] = f.get_tensor(name)
+                elif name.startswith("mtp."):
+                    original = f.get_tensor(name)
+                    if (name not in weights or original.dtype != weights[name].dtype
+                            or not torch.equal(original.view(torch.uint8), weights[name].view(torch.uint8))):
+                        raise ValueError(f"companion mismatch at {name}")
+                    found.add(name)
+    if found != set(weights):
+        raise ValueError("companion inventory mismatch")
+    config = Qwen3_5TextConfig.from_dict(text)
+    config._attn_implementation = "eager"
+    with torch.device("meta"):
+        model = Qwen3_5TextModel(config)
+    model.load_state_dict(state, assign=True)
+    model.rotary_emb = Qwen3_5TextRotaryEmbedding(config)
+    return model.eval()
+
+
+@torch.inference_mode()
+def main():
+    from tokenizers import Tokenizer
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--companion", type=Path, required=True)
+    parser.add_argument("--prompt", required=True, help="Raw text, without a chat template")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    torch.set_num_threads(6)
+    text = json.loads((args.checkpoint / "config.json").read_text())["text_config"]
+    weights = load_file(args.companion)
+    if any(t.dtype != torch.bfloat16 for t in weights.values()):
+        raise ValueError("expected BF16 draft tensors")
+    tokenizer = Tokenizer.from_file(str(args.checkpoint / "tokenizer.json"))
+    ids = tokenizer.encode(args.prompt).ids
+    if len(ids) < 2:
+        parser.error("need at least two tokens")
+    target = load_target(args.checkpoint, text, weights)
+    table = target.embed_tokens.weight
+    if table.dtype != torch.bfloat16:
+        raise ValueError("expected tied BF16 embeddings")
+
+    def target_rows(tokens):
+        return target(input_ids=torch.tensor([tokens]), use_cache=False).last_hidden_state[0]
+
+    hidden = target_rows(ids)
+    session = replay(text, weights, table, ids[1:], hidden[:-1].float(), args.output)
+    anchor = int((hidden[-1] @ table.T).argmax())
+    drafts = session.propose(anchor, hidden[-1].float().numpy(), 3)
+    # Score the actual proposed suffix in one target call. Rows beyond the
+    # first rejection must never enter the next committed prefix.
+    candidates = [*ids, anchor, *drafts]
+    states = target_rows(candidates)[len(ids):]
+    scores = states @ table.T
+    committed = session.verify(scores.view(torch.uint16).numpy())
+    greedy = scores.argmax(-1).tolist()
+    accepted = 0
+    while accepted < len(drafts) and drafts[accepted] == greedy[accepted]:
+        accepted += 1
+    if committed != tuple(greedy[:accepted+1]):
+        raise ValueError("prefix verification mismatch")
+    session.commit(len(committed), states[:accepted].float().numpy())
+    next_id = session.advance(committed[-1], states[accepted].float().numpy())
+    tokens = [*ids[1:], anchor, *committed]
+    predecessors = torch.cat([hidden, states[:accepted+1]]).float()
+    ref = reference(text, weights, table, tokens, predecessors)["draft_logits"][-1]
+    actual = session.view("draft_logits")[0]
+    np.testing.assert_allclose(actual, ref.numpy(), atol=5e-4, rtol=1e-4, equal_nan=False)
+    if next_id != int(ref.argmax()):
+        raise ValueError("continuation proposal mismatch")
+    with args.companion.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+    summary = dict(companion_sha256=digest, torch=torch.__version__, transformers=transformers.__version__,
+                   vocab=text["vocab_size"], atol=0.0005, rtol=0.0001, prompt_tokens=len(ids), anchor=anchor, drafts=drafts, committed=committed,
+                   accepted=accepted, next_id=next_id, continuation_max_abs=float(np.abs(actual-ref.numpy()).max()),
+                   arithmetic="BF16 weights expanded to FP32", target="Transformers BF16", status="pass")
+    print(json.dumps(summary))
+    (args.output / "summary.json").write_text(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
