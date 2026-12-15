@@ -6,6 +6,26 @@ import re
 from typing import Any, Dict
 
 
+def prefill_history_blockers(ops: list[dict]) -> list[dict]:
+    """Explain the provider decisions that require tokenwise continuation."""
+    blockers = []
+    for op in ops:
+        if op.get("entry_scope") == "decision_block":
+            continue
+        scope = op.get("prefill_history_scope")
+        if scope not in (None, "prior_cache", "current_chunk"):
+            raise RuntimeError(f"unsupported prefill history scope: {scope!r}")
+        name = str(op.get("op", ""))
+        attention = name in {
+            "attn", "attn_sliding", "attn_shared_kv", "attn_sliding_shared_kv",
+            "qsa_attention", "mla_attention",
+        } or (name.startswith("attention") and name != "attention_gate_projection")
+        if scope == "current_chunk" or (attention and scope is None):
+            blockers.append({"idx": op.get("idx"), "layer": op.get("layer"), "op": name,
+                             "function": op.get("function"), "reason": scope or "undeclared"})
+    return blockers
+
+
 def profile_coordinates(op: Dict[str, Any]) -> str:
     """Pass declared call coordinates through to the generated timer."""
     index = op.get("idx", -1)

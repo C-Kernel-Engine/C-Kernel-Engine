@@ -198,10 +198,11 @@ def run_prefill_tail_case(seed: int) -> None:
     print(f"PASS prefill past=3 q=1: byte-exact {actual.size}/{actual.size}")
 
 
-def run_full_prefill_case(tokens: int, seed: int) -> None:
+def run_full_prefill_case(tokens: int, seed: int, *, past: int = 0, padding: int = 0) -> None:
     heads = 32
     kv_heads = 8
     head_dim = 128
+    capacity = past + tokens + padding
     generator = torch.Generator().manual_seed(seed)
     q = torch.randn(
         (1, heads, tokens, head_dim),
@@ -209,22 +210,27 @@ def run_full_prefill_case(tokens: int, seed: int) -> None:
         dtype=torch.float32,
     ).to(torch.bfloat16)
     k = torch.randn(
-        (1, kv_heads, tokens, head_dim),
+        (1, kv_heads, capacity, head_dim),
         generator=generator,
         dtype=torch.float32,
     ).to(torch.bfloat16)
     v = torch.randn(
-        (1, kv_heads, tokens, head_dim),
+        (1, kv_heads, capacity, head_dim),
         generator=generator,
         dtype=torch.float32,
     ).to(torch.bfloat16)
 
+    # Non-square causal SDPA defaults to upper-left alignment. An append
+    # query can see the entire prefix plus the current row and its predecessors.
+    length = past + tokens
+    mask = torch.ones(tokens, length, dtype=torch.bool).tril(past) if past else None
     with sdpa_kernel(SDPBackend.MATH):
         expected = torch.nn.functional.scaled_dot_product_attention(
             q,
-            k,
-            v,
-            is_causal=True,
+            k[:, :, :length],
+            v[:, :, :length],
+            attn_mask=mask,
+            is_causal=not past,
             enable_gqa=True,
             scale=head_dim**-0.5,
         )[0].float().numpy()
@@ -240,15 +246,15 @@ def run_full_prefill_case(tokens: int, seed: int) -> None:
         heads,
         kv_heads,
         tokens,
-        0,
-        tokens,
+        past,
+        capacity,
         head_dim,
         head_dim,
         CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA,
     )
     if status != CK_ATTENTION_STATUS_OK:
         raise AssertionError(
-            f"full-matrix prefill provider rejected T={tokens}: status={status}"
+            f"full-matrix prefill provider rejected T={tokens} past={past}: status={status}"
         )
     mismatch = np.flatnonzero(actual.view(np.uint32) != expected.view(np.uint32))
     if mismatch.size:
@@ -257,14 +263,14 @@ def run_full_prefill_case(tokens: int, seed: int) -> None:
         delta = np.abs(actual - expected)
         raise AssertionError(
             "BF16 native-GQA full-matrix prefill mismatch "
-            f"T={tokens} head={head} token={token} channel={channel} "
+            f"T={tokens} past={past} head={head} token={token} channel={channel} "
             f"actual={actual[head, token, channel]:.9g} "
             f"expected={expected[head, token, channel]:.9g} "
             f"max_abs={float(delta.max()):.9g} "
             f"mismatches={mismatch.size}/{actual.size}"
         )
     print(
-        f"PASS full-matrix prefill T={tokens}: "
+        f"PASS full-matrix prefill T={tokens} past={past}: "
         f"byte-exact {actual.size}/{actual.size}"
     )
 
@@ -417,10 +423,12 @@ def main() -> None:
         run_case(kv_tokens, seed)
     run_prefill_tail_case(44)
     run_full_prefill_case(4, 44)
-    total = 8
+    run_full_prefill_case(3, 19, past=512, padding=9)
+    total = 9
     if os.environ.get("CK_BF16_FULL_SHAPES") == "1":
         run_full_prefill_case(1026, 22010)
-        total += 1
+        run_full_prefill_case(311, 31, past=512, padding=201)
+        total += 2
     checkpoint = os.environ.get("CK_QWEN3VL_CHECKPOINT")
     image_path = os.environ.get("CK_QWEN3VL_IMAGE")
     if checkpoint and image_path:

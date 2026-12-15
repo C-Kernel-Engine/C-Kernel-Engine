@@ -575,6 +575,7 @@ def test_native_cli_has_no_fixed_32k_context_clamp_and_traces_logits() -> None:
 def test_capacity_runner_uses_prompt_token_file(monkeypatch, tmp_path: Path) -> None:
     commands: list[list[str]] = []
     tokens = [[10, 11], [10, 11]]
+    spans = "[CK_TRACE_POS] chunk_prefill token=-1 count=4 before_pos=0 after_pos=4 rope_pos=4"
 
     def fake_run(command, **_kwargs):
         assert _kwargs["env"]["CK_TRACE_POS"] == "1"
@@ -602,7 +603,7 @@ def test_capacity_runner_uses_prompt_token_file(monkeypatch, tmp_path: Path) -> 
                 "prefill 4 tok 1.00 ms 4000.00 tok/s | "
                 "decode 1 tok 1.00 ms 1000.00 tok/s"
             ),
-            "stderr": "[CK_TRACE_POS] chunk_prefill token=-1 count=4 before_pos=0 after_pos=4 rope_pos=4",
+            "stderr": spans,
             "error": "",
         }
 
@@ -631,6 +632,23 @@ def test_capacity_runner_uses_prompt_token_file(monkeypatch, tmp_path: Path) -> 
     assert changed["first_logits_repeatable"]
     assert changed["status"] == "FAIL"
     assert changed["first_different_generated_index"] == 1
+
+    # Repeatable tokens and matching logits alone cannot certify the schedule.
+    tokens[1][1] = 11
+    spans = ("[CK_TRACE_POS] chunk_prefill token=-1 count=2 before_pos=0 after_pos=2\n"
+             "[CK_TRACE_POS] chunk_decode token=-1 count=2 before_pos=2 after_pos=4")
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    for scope in ("prior_cache", "current_chunk"):
+        op = {"op": "attn", "function": "test_provider", "prefill_history_scope": scope}
+        (runtime / "lowered_prefill_call.json").write_text(json.dumps({"operations": [op]}))
+        observed = runner.run_cke_perf(runtime, 4, args, os.environ.copy(), tmp_path / "evidence")
+        if scope == "prior_cache":
+            assert observed["status"] == "FAIL"
+            assert "unexpected decode fallback" in observed["samples"][0]["error"]
+        else:
+            assert observed["status"] == "PASS"
+            assert observed["prefill_history_blockers"][0]["function"] == "test_provider"
 
 
 def test_chunk_evidence_detects_fallback_gaps_and_missing_trace():
@@ -691,3 +709,48 @@ def test_native_ids_must_match_persistent_cke_oracle_run():
             runner.verify_native_oracle(report, ids)
     with pytest.raises(ValueError):
         runner.verify_native_oracle(dict(report, ck_prefill_mode="auto"), [9, 5])
+
+
+def test_batched_prefill_rejects_repeatable_decode_except_singleton_tail():
+    first = "[CK_TRACE_POS] chunk_prefill token=-1 count=512 before_pos=0 after_pos=512\n"
+    for n in (513, 823, 1024):
+        rest = f"[CK_TRACE_POS] chunk_decode token=-1 count={n - 512} before_pos=512 after_pos={n}"
+        if n == 513:
+            assert runner.prefill_path(first + rest, n, require_batched=True)["decode"] == 1
+        else:
+            with pytest.raises(ValueError, match="unexpected decode fallback at position 512"):
+                runner.prefill_path(first + rest, n, require_batched=True)
+            assert runner.prefill_path(first + rest.replace("chunk_decode", "chunk_prefill"),
+                                       n, require_batched=True)["prefill"] == n
+    for n in (511, 512):
+        trace = f"[CK_TRACE_POS] chunk_prefill token=-1 count={n} before_pos=0 after_pos={n}"
+        assert runner.prefill_path(trace, n, require_batched=True)["prefill"] == n
+
+
+def test_history_blockers_name_unproven_and_chunk_local_providers():
+    op = {"op": "attn", "function": "provider", "idx": 18, "layer": 3}
+    for scope in (None, "current_chunk", "prior_cache"):
+        actual = runner.prefill_history_blockers([dict(op, prefill_history_scope=scope)])
+        assert actual == ([] if scope == "prior_cache" else [dict(op, reason=scope or "undeclared")])
+
+
+def test_prefill_xray_cli_reports_first_unexpected_fallback(tmp_path):
+    import subprocess
+
+    call_ir = tmp_path / "lowered_prefill_call.json"
+    op = {"op": "attn", "layer": 2, "function": "provider", "prefill_history_scope": "prior_cache"}
+    call_ir.write_text(json.dumps({"mode": "prefill", "operations": [op]}))
+    trace = tmp_path / "stderr"
+    trace.write_text("[CK_TRACE_POS] chunk_prefill token=-1 count=512 before_pos=0 after_pos=512\n"
+                     "[CK_TRACE_POS] chunk_decode token=-1 count=311 before_pos=512 after_pos=823\n")
+    cmd = [sys.executable, SCRIPT.with_name("xray_performance_attribution_v8.py"),
+           "--position-trace", trace, "--call-ir", call_ir, "--prompt-tokens", "823"]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    report = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert report["prompt_path"] == {"prefill": 512, "decode": 311}
+    assert "position 512" in report["error"]
+    op["prefill_history_scope"] = "current_chunk"
+    call_ir.write_text(json.dumps({"mode": "prefill", "operations": [op]}))
+    permitted = json.loads(subprocess.check_output(cmd))
+    assert permitted["prefill_history_blockers"][0]["layer"] == 2

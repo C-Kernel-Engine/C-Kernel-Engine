@@ -51,6 +51,7 @@ from typing import Dict, List, Optional
 
 from codegen_capabilities_v8 import (
     profile_coordinates,
+    prefill_history_blockers,
     activation_quantized_row_bytes_expr,
     is_q4_q6_q8_linear,
     resolved_activation_quantization_emission,
@@ -1928,27 +1929,8 @@ def emit_prefill_function(ops: List[Dict], config: Dict, profile: bool = False, 
     decision = decisions[0] if decisions else None
     if decision:
         ops = [op for op in ops if op.get("entry_scope") != "decision_block"]
-    history_scopes = {op.get("prefill_history_scope") for op in ops
-                      if op.get("prefill_history_scope") is not None}
-    if history_scopes - {"current_chunk", "prior_cache"}:
-        raise RuntimeError(f"unsupported prefill history scope: {sorted(history_scopes)!r}")
-    # A selected attention provider without a history declaration has not
-    # proven it can consume KV from a previous prefill chunk. Treat it like a
-    # current-chunk-only provider when scheduling continuation. This keeps an
-    # omitted map contract from silently dropping prior conversation state.
-    attention_ops = {
-        "attn", "attn_sliding", "attn_shared_kv", "attn_sliding_shared_kv",
-        "qsa_attention", "mla_attention", "attention", "attention_sliding",
-    }
-    unknown_attention_history = any(
-        str(op.get("op", "")) in attention_ops
-        or (str(op.get("op", "")).startswith("attention")
-            and str(op.get("op", "")) != "attention_gate_projection")
-        for op in ops if op.get("prefill_history_scope") is None
-    )
-    requires_decode_continuation = (
-        "current_chunk" in history_scopes or unknown_attention_history
-    )
+    # Undeclared attention history must never silently drop prior KV.
+    requires_decode_continuation = bool(prefill_history_blockers(ops))
     continuation_entry = config.get("prefill_continuation_entry")
     if continuation_entry not in (None, "ck_decode_prefill_continuation"):
         raise RuntimeError("unrecognized prefill continuation entry")

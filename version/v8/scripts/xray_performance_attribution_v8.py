@@ -13,9 +13,33 @@ import argparse
 import importlib.util
 import json
 import math
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
+
+
+def prefill_path(stderr: str, context_tokens: int, *, require_batched: bool = False) -> dict[str, int]:
+    """Count executed chunks, rejecting gaps, duplicated spans and stale generated C."""
+    spans = re.findall(
+        r"\[CK_TRACE_POS\] chunk_(prefill|decode) token=-1 count=(\d+) before_pos=(\d+) after_pos=(\d+)",
+        stderr,
+    )
+    totals = {"prefill": 0, "decode": 0}
+    cursor = 0
+    for kind, count, start, end in spans:
+        if int(count) <= 0 or int(start) != cursor or int(end) != cursor + int(count):
+            raise ValueError(f"invalid {kind} chunk at position {cursor}: {start}..{end}, count={count}")
+        if require_batched and kind == "decode" and not (
+            int(count) == 1 and cursor > 0 and int(end) == context_tokens
+        ):
+            raise ValueError(f"unexpected decode fallback at position {cursor}: "
+                             f"{count} prompt tokens despite batched continuation support")
+        totals[kind] += int(count)
+        cursor = int(end)
+    if cursor != context_tokens:
+        raise ValueError(f"traced {cursor}/{context_tokens} prompt tokens, rebuild the generated runtime")
+    return totals
 
 
 def _rows(path: Path, mode: str) -> list[dict[str, Any]]:
@@ -187,7 +211,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="CK per-layer/op performance X-ray with llama wall-time accounting"
     )
-    parser.add_argument("--ck-profile", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--ck-profile", type=Path)
+    source.add_argument("--position-trace", type=Path, help="CK_TRACE_POS stderr for one prompt")
+    parser.add_argument("--prompt-tokens", type=int, help="Expected positions for --position-trace")
     parser.add_argument("--mode", choices=("prefill", "decode"), default="prefill")
     parser.add_argument("--ck-wall-ms", type=float)
     parser.add_argument("--llama-wall-ms", type=float)
@@ -200,6 +227,34 @@ def main() -> int:
 
     if args.require_parity and not (args.numerical_report and args.call_ir):
         parser.error("--require-parity needs --numerical-report and --call-ir")
+    if args.position_trace:
+        if (not args.call_ir or args.mode != "prefill" or not args.prompt_tokens
+                or args.prompt_tokens < 1 or args.require_parity or args.numerical_report
+                or args.ck_wall_ms is not None or args.llama_wall_ms is not None):
+            parser.error("--position-trace requires prefill --call-ir and --prompt-tokens only")
+        if __package__:
+            from .codegen_capabilities_v8 import prefill_history_blockers
+        else:
+            from codegen_capabilities_v8 import prefill_history_blockers
+        ir = json.loads(args.call_ir.read_text())
+        if ir.get("mode") != "prefill" or not ir.get("operations"):
+            parser.error("expected the prefill call IR")
+        blockers = prefill_history_blockers(ir["operations"])
+        stderr = args.position_trace.read_text()
+        report = {"prefill_history_blockers": blockers, "status": "PASS"}
+        try:
+            report["prompt_path"] = prefill_path(stderr, args.prompt_tokens)
+            if not blockers:
+                prefill_path(stderr, args.prompt_tokens, require_batched=True)
+        except ValueError as exc:
+            report.update(status="FAIL", error=str(exc))
+        payload = json.dumps(report, indent=2)
+        if args.json_out:
+            args.json_out.write_text(payload + "\n", encoding="utf-8")
+        print(payload)
+        return int(report["status"] == "FAIL")
+    if args.prompt_tokens is not None:
+        parser.error("--prompt-tokens requires --position-trace")
     rows = _rows(args.ck_profile, args.mode)
     ir = None
     if args.call_ir:

@@ -250,6 +250,13 @@ with the command and evidence. A successful replay proves only the exercised pat
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
    and `xray_train_activations_v8.py`. Preserve the failing input as a regression.
+   For a slowdown at a prefill boundary, capture one prompt with
+   `CK_TRACE_POS=1` and save stderr. Run
+   `python version/v8/scripts/xray_performance_attribution_v8.py --position-trace trace.log --prompt-tokens 823 --call-ir "$RUN/lowered_prefill_call.json"`
+   with your actual token count. Inspect the batched and decoded row counts
+   and the layer, operation and provider behind any history restriction.
+   A final singleton may use decode. A longer decode span fails when all
+   providers support batched continuation. Check numerical parity separately.
    Test backward, optimizer steps, LoRA and QLoRA separately when applicable.
 7. **Exercise the user interfaces.** For text, use the Start Here command
    with a prompt and again without it for the REPL (`scripts/ck_chat.py`).

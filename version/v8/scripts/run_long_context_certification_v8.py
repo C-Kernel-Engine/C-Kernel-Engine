@@ -28,6 +28,11 @@ from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPT_DIR.parents[2]
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from codegen_capabilities_v8 import prefill_history_blockers
+from xray_performance_attribution_v8 import prefill_path
+
 DEFAULT_CATALOG = SCRIPT_DIR.parent / "regression" / "long_context_models.json"
 DEFAULT_PROMPTS = SCRIPT_DIR.parent / "test_assets" / "long_context_quality_prompts.json"
 DEFAULT_OUTPUT = ROOT / "build" / "v8-long-context-certification"
@@ -1139,24 +1144,6 @@ def classify_build_failure(build: dict[str, Any]) -> tuple[str, str]:
     return "FAIL", detail[-2000:]
 
 
-def prefill_path(stderr: str, context_tokens: int) -> dict[str, int]:
-    """Count executed chunks, rejecting gaps, duplicated spans and stale generated C."""
-    spans = re.findall(
-        r"\[CK_TRACE_POS\] chunk_(prefill|decode) token=-1 count=(\d+) before_pos=(\d+) after_pos=(\d+)",
-        stderr,
-    )
-    totals = {"prefill": 0, "decode": 0}
-    cursor = 0
-    for kind, count, start, end in spans:
-        if int(count) <= 0 or int(start) != cursor or int(end) != cursor + int(count):
-            raise ValueError(f"invalid {kind} chunk at position {cursor}: {start}..{end}, count={count}")
-        totals[kind] += int(count)
-        cursor = int(end)
-    if cursor != context_tokens:
-        raise ValueError(f"traced {cursor}/{context_tokens} prompt tokens, rebuild the generated runtime")
-    return totals
-
-
 def verify_generation(trace: dict, timing: dict, prompt: int, decode: int) -> None:
     # Prefill produces the first token, then each decode step produces one more.
     if trace.get("schema") != "cke.native_token_trace" or trace.get("schema_version") != 1:
@@ -1183,6 +1170,13 @@ def run_cke_perf(
     env: dict[str, str],
     evidence_dir: Path,
 ) -> dict[str, Any]:
+    # Compare the observed path with this bundle's call IR. Old artifacts
+    # without call IR still report observed spans, with unknown eligibility.
+    call_path = runtime_dir / "lowered_prefill_call.json"
+    blockers = None
+    if call_path.is_file():
+        ops = json.loads(call_path.read_text(encoding="utf-8"))["operations"]
+        blockers = prefill_history_blockers(ops)
     token_file = evidence_dir / "prompt_tokens.txt"
     token_file.parent.mkdir(parents=True, exist_ok=True)
     token_file.write_text(
@@ -1230,7 +1224,9 @@ def run_cke_perf(
                 if not isinstance(trace, dict):
                     raise ValueError("invalid trace document")
                 verify_generation(trace, timing, context_tokens, args.decode_tokens)
-                sample["prompt_path"] = prefill_path(result["stderr"], context_tokens)
+                sample["prompt_path"] = prefill_path(
+                    result["stderr"], context_tokens, require_batched=blockers == [],
+                )
                 sample.update(timing=timing, trace=trace)
             except (ValueError, OSError) as exc:
                 sample["error"] = str(exc)
@@ -1273,6 +1269,7 @@ def run_cke_perf(
         "first_different_generated_index": first_difference,
         "prompt_path": path,
         "prompt_path_repeatable": path_stable,
+        "prefill_history_blockers": blockers,
         "consumed_token_count_verified": consumed,
         "utilization_verified": utilization_verified,
         "minimum_active_cores": minimum_active_cores,

@@ -13489,6 +13489,70 @@
     {
       "id": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
       "op": "attention",
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "T",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "bf16",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_strided",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "bf16",
+          "shape": [
+            "KV",
+            "S",
+            "D"
+          ],
+          "layout": "head_major_strided",
+          "access": "read",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "T",
+            "D"
+          ],
+          "layout": "head_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "H",
+        "KV",
+        "T",
+        "S",
+        "D"
+      ],
       "variant": "causal_head_major_gqa_prefill_full_bf16cache_pytorch",
       "mode": "prefill",
       "contract_schema_version": 1,
@@ -13554,21 +13618,33 @@
         "params": [
           {
             "name": "q",
+            "ports": [
+              "input:q"
+            ],
             "source": "scratch:q_scratch",
             "cast": "const float*"
           },
           {
             "name": "k_cache",
+            "ports": [
+              "input:k_cache"
+            ],
             "source": "runtime:kv_cache_k_layer_u16",
             "cast": "const uint16_t*"
           },
           {
             "name": "v_cache",
+            "ports": [
+              "input:v_cache"
+            ],
             "source": "runtime:kv_cache_v_layer_u16",
             "cast": "const uint16_t*"
           },
           {
             "name": "output",
+            "ports": [
+              "output:out"
+            ],
             "source": "output:out",
             "cast": "float*"
           },
@@ -13605,6 +13681,11 @@
             "source": "resolved:kernel_selector"
           }
         ]
+      },
+      "prefill_history_scope": "prior_cache",
+      "prior_cache_binding": {
+        "mode": "in_place_store_before_attention",
+        "store_kernel": "kv_cache_store_batch_bf16"
       },
       "tests": {
         "unit": [

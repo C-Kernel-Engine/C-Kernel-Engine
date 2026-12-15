@@ -2796,6 +2796,10 @@ def test_qwen3vl_safetensors_auto_text_ignores_vision(tmp_path: Path) -> None:
         "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract"
     )
     assert prefill_attention["required_contract"]["tensor.kv.dtype"] == "bf16"
+    calls = json.loads((out / "call_text_prefill.json").read_text())["operations"]
+    attention = next(i for i, op in enumerate(calls) if op["op"] == "attn")
+    assert calls[attention]["prefill_history_scope"] == "prior_cache"
+    assert calls[attention - 1]["function"] == "kv_cache_store_batch_bf16"
     assert any(op.get("kernel") == "kv_cache_store_batch_bf16" for op in prefill_ops)
 
 
