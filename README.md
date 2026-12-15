@@ -13,7 +13,7 @@ C-Kernel-Engine (CKE) is a C-first compiler, kernel library, and runtime for tra
 **Using CKE?** Start with the [official user documentation](https://cke.antshiv.com/) for Linux setup, your first prompt, and the [model directory](https://cke.antshiv.com/guides/models).
 
 **Adding a model?** Follow [Discovery](#discovery) from the kernel map to the live server.
-For Sigma, ZAYA and Bison, see the [pinned first-run examples](version/v8/README.md#try-a-pinned-checkpoint).
+For Sigma, ZAYA and Bison, see the [pinned first-run examples](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#try-a-pinned-checkpoint).
 
 **Contributing to CKE?** The [contributor documentation on GitHub Pages](https://c-kernel-engine.github.io/C-Kernel-Engine/) covers circuits, IR lowering, kernel selection, X-Ray, and [nightly test results](https://c-kernel-engine.github.io/C-Kernel-Engine/test-report.html). For the project's background, read [What Is the C Kernel Engine?](https://www.shivasnotes.com/blog/5889/What-Is-the-C-Kernel-Engine).
 

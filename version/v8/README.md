@@ -5,59 +5,6 @@ See the [Alpamayo 2 Edge offline replay](https://c-kernel-engine.github.io/C-Ker
 
 See the [Qwen3.5 mixed recurrent projection guide](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#qwen35-mixed-recurrent-weights) for the GGUF import and provider checks.
 
-## Try a pinned checkpoint
-
-On Linux x86-64 with Python 3.11+, venv, a C compiler, Make and Git, start
-in a directory where you can clone the repository. Answer **y** when prompted
-to create a local Python environment. The launcher downloads pinned weights
-from Hugging Face. Sigma requires AVX2 and FMA, at least 8 GiB of disk for
-weights, plus space for dependencies and enough RAM to prepare the model.
-
-```bash
-git clone --depth 1 https://github.com/C-Kernel-Engine/C-Kernel-Engine.git
-C-Kernel-Engine/version/v8/scripts/cks-v8-run sigma --prompt 'The capital of France is'
-```
-
-Look for JSON with text starting with **Paris**. The eight-token DDPM example
-uses seed 41, 16 steps, guidance 1 and portable time frequencies. The shortcut
-uses scalar double exponentials rounded once to FP32. Direct harness runs
-and chat keep the host Torch exponential unless explicitly configured. The
-continuation can be incoherent.
-Omit the prompt for line completion. For a question, use the chat template
-with `version/v8/scripts/cks-v8-run sigma --chat --prompt 'What is the capital of France?'`.
-Expect a reply naming Paris. Omit `--prompt` and its value for the chat REPL.
-Repeat with `--offline` to require the cached weights. This still builds a new
-session. Use `--checkpoint DIR` for your own copy of the same revision.
-
-From the repository root, choose a workload below. Each `--check` checks
-prerequisites before any weight download. Local checkpoint checks cover
-required files. The hosts perform their own validation on load.
-
-| Workload | Command | Expected result |
-|---|---|---|
-| ZAYA 1.5, AVX-512 BF16, 20 GiB free for weights plus room for the live model | `version/v8/scripts/cks-v8-run zaya --generate-visualizer --prompt 'What is the capital of Japan?'` | Tokyo and paths to decoder, Markov and prefill IR reports |
-| Bison-1, AVX2, LP64 BLAS, 62 GiB for weights and another 62 GiB for working space | `version/v8/scripts/cks-v8-run bison` | The bundled login ticket scores refund **no** and team **technical** |
-| DaisyRose BF16 CPU check only | `version/v8/scripts/cks-v8-run daisyrose --check` | Reports CPU flags or exits with a missing-feature message. It does not certify oneDNN. |
-
-ZAYA opens chat when you omit the prompt. Bison accepts `--input ticket.json`
-using the [bundled schema](../../tests/fixtures/decision/bison_choices.json).
-Use `--repl` to replace the ticket text line by line. Bison recompiles each
-request. The three launchers reuse Python hosts with generated C execution.
-
-For HTTP, install the [text server requirements](../../server/requirements-text-serving.txt)
-in the same environment. Start `version/v8/scripts/cks-v8-run zaya --serve --port 8080`
-and run this from another terminal after startup.
-
-```bash
-curl -fsS http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' \
-  -d '{"model":"zaya","temperature":0,"max_tokens":12,"messages":[{"role":"user","content":"What is the capital of Japan?"}]}'
-```
-
-Sigma chat uses the same route with model `sigma`. Bison uses
-[`/v1/decisions`](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#bison-choices).
-To check the launcher locally run `python scripts/nightly_runner.py --tests v8_first_run`.
-Set `CK_SIGMA_BF16_CHECKPOINT` to include generation and exact token checks.
-
 ## Training compiler implementation
 
 Training and inference share provider maps and numerical contracts. Training
