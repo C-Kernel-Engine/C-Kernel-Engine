@@ -23,6 +23,7 @@ typedef struct {
     ck_diffusion_clean_entry prefill, append;
     ck_diffusion_arena_entry step;
     ck_diffusion_step_bindings step_bindings;
+    /* unconditional_ranges is SIZE_MAX only for a unit-guidance circuit. */
     size_t positions, conditional_ranges, unconditional_ranges, guidance;
 
     const ck_diffusion_cache_plane *planes;

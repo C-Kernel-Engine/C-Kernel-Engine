@@ -1035,6 +1035,7 @@ def generate_memory_layout_packed(
     total_size = _align_up(act_offset, 64)
 
     layout_config = dict(config)
+    layout_config["logits_layout"] = _resolve_logits_layout(config, mode)
     if context_len is not None:
         layout_config["context_length"] = context_len
         layout_config["context_len"] = context_len
