@@ -162,6 +162,16 @@ def selected_call_dependencies(run_dir: Path, registry_path: Path = V8_ROOT / "k
             if not isinstance(declared, list) or any(not isinstance(item, str) for item in declared):
                 raise ValueError(f"invalid runtime dependencies: {source}")
             dependencies.update(declared)
+            reductions = mapping.get("supported_reductions", {})
+            if any("runtime_dependencies" in spec for spec in reductions.values()):
+                resolved = operation.get("resolved_contract") or {}
+                spec = reductions.get(resolved.get("contract_id"))
+                if not spec or spec.get("selector") != resolved.get("selector"):
+                    raise ValueError(f"unresolved numerical dependency selector: {source}")
+                required = spec.get("runtime_dependencies", [])
+                if not isinstance(required, list) or any(not isinstance(item, str) for item in required):
+                    raise ValueError(f"invalid numerical dependencies: {source}")
+                dependencies.update(required)
     return sorted(dependencies)
 
 

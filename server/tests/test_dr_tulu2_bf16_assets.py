@@ -78,6 +78,22 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
     chunk = prefill.get("prefill_chunk_length") or prefill["context_length"]
     if _fits_long_replay(prefill):
         cases.append((longer_prompt(), None, 4))
+    # The original and strict wordings exercise different first-token margins.
+    # Render the tools independently of the server, with decoded arguments.
+    from server.tests.test_dr_tulu2_text_http import _research_history, _search_tools
+    research_start = len(cases)
+    for strict in (False, True):
+        history = _research_history(strict=strict)
+        for entry in history:
+            for call in entry.get("tool_calls", []):
+                function = call["function"]
+                function["arguments"] = json.loads(function["arguments"])
+        cases.append((history, _search_tools(), 4))
+        follow_up = history + [
+            {"role": "assistant", "content": "179"},
+            {"role": "user", "content": "What was the original depth? Only the integer."},
+        ]
+        cases.append((follow_up, _search_tools(), 4))
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(4)
     try:
@@ -151,7 +167,15 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
             assert error <= 0.5
             assert np.all(cosines >= 0.9995)
             np.testing.assert_array_equal(np.argmax(actual, axis=1), greedy)
-            if case == 2:
+            if case >= research_start:
+                assert greedy[-1] == tokenizer.eos_token_id
+            if case == research_start:
+                assert len(ids) == 417
+                # The earlier math reduction promoted 760 by one BF16 step.
+                # Keep the exact reference tie as well as the greedy ID check.
+                assert expected[0, 16] == expected[0, 760] == expected[0].max()
+                np.testing.assert_array_equal(actual[0, [16, 760]], expected[0, [16, 760]])
+            if case == 2 and case < research_start:
                 assert len(ids) == 823 and greedy == [22, 18, 16, 248046]
             if case == 0:
                 assert greedy == [19, 17, 248046]

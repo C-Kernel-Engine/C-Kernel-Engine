@@ -223,6 +223,13 @@ class Qwen36ContractTests(unittest.TestCase):
         digest = hashlib.sha256(("\n".join(sorted(self.names)) + "\n").encode()).hexdigest()
         self.assertEqual(digest, inventory["sorted_name_sha256"])
 
+    def test_base_only_keeps_the_same_decoder_refs_with_mtp_config(self):
+        base = {k: v for k, v in self.headers.items() if not k.startswith("mtp.")}
+        self.assertEqual(len(self.headers) - len(base), 15)
+        refs = converter._qwen35_text_refs(self.config, base)
+        self.assertEqual(refs, converter._qwen35_text_refs(self.config, self.headers))
+        self.assertEqual(converter._build_source_audit("qwen35", base, refs)["verdict"], "pass")
+
     def test_decoder_and_vision_passes_consume_their_complete_tensor_scopes(self):
         decoder_refs = converter._qwen35_text_refs(self.config, self.headers)
         decoder_audit = converter._build_source_audit("qwen35", self.headers, decoder_refs)

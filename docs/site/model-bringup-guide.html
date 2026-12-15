@@ -2067,6 +2067,19 @@ git diff --exit-code -- version/v8/kernel_maps/KERNEL_REGISTRY.json   <span clas
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <h3 id="qwen35-mixed-recurrent-weights">Check Qwen3.5 mixed recurrent projections</h3>
+  <p>A Q4_K_M GGUF can store Qwen3.5 recurrent QKV weights as Q4_K in some layers
+  and Q6_K in others. The importer records <code>recurrent_qkv_weight_dtype</code>
+  as <code>mixed</code>. Both formats consume Q8_K activations. GraphIR selects
+  each layer's prefill GEMM and decode GEMV from its weight dtype.</p>
+  <p>In the generated build directory, find each <code>layer.N.attn_qkv</code>
+  entry in <code>weights_manifest.json</code>. Match its dtype to the
+  <code>recurrent_qkv_proj</code> call for the same layer in
+  <code>lowered_prefill_call.json</code> and <code>lowered_decode_call.json</code>.
+  The selected provider should match the weight format in both phases.</p>
+  <p>The converter rejects recurrent QKV mixtures involving Q8_0 because
+  those weights require a different activation format.</p>
+
   <h3 id="inkling2-mini-import">Inkling 2 Mini checkpoint audit</h3>
   <p>The <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/ed40e7da625f594fc9c4990f5f66be24873c22d7">pinned publisher checkpoint</a>
   contains 24 physical text layers. The 12-layer core runs three passes, yielding

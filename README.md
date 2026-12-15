@@ -252,6 +252,40 @@ with the command and evidence. A successful replay proves only the exercised pat
    speech tower for ten audio codebooks. These modes have different purposes.
    The signature covers sorted draft names, storage types and shapes. A pass
    leaves payload integrity, generated execution and speed unverified.
+
+   Run `version/v8/scripts/cks-v8-run discover mtp` to list the pinned
+   draft contracts as JSON lines. Inspect local Safetensors without fetching,
+   exporting or compiling with the following command.
+
+   ```sh
+   version/v8/scripts/cks-v8-run discover mtp --repo Qwen/Qwen3.5-4B \
+     --checkpoint /path/to/checkpoint
+   ```
+
+   Listed contracts start as `uninspected`. Local inspection reports
+   `detected`, `missing` or `incompatible`. Execution stays `unverified`
+   until tested separately. For Qwen GGUF use the converter's standalone
+   `--mtp-manifest-out` inspection instead.
+
+   To inspect a local Safetensors checkpoint and preserve only the validated
+   draft tensors, run the following from the repository root.
+
+   ```sh
+   python scripts/audit_mtp_sources.py --repo Qwen/Qwen3.5-4B \
+     --checkpoint /path/to/checkpoint --companion-out /path/to/nextn.safetensors
+   ```
+
+   Supply the pinned assistant directory for a separate Gemma assistant.
+   The input needs config.json and either model.safetensors or the index
+   and its shards. The optional export copies the original storage bytes,
+   normalizes model.mtp.* to mtp.* for contracts using that prefix, and
+   refuses to overwrite files. It leaves base conversion unchanged.
+   Without `--companion-out`, missing drafts report `missing` and allow
+   base-only use. Requested export fails on missing or incompatible drafts.
+   A detected contract and output SHA-256 identify the layout and exported
+   file. They do not certify publisher provenance or executable support.
+   Run `python scripts/nightly_runner.py --tests v8_mtp_sources --require-executed`
+   for the offline regression cases.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
@@ -317,6 +351,56 @@ server for SSE, tools, history, Responses and multimodal requests. The default
 `cks-v8-run run` and `serve` commands still use the Python hosts.
 For a terminal without HTTP dependencies, use `make ck-cli-v8` and
 `./build/ck-cli-v8 --bundle DIR` on an existing generated model.
+
+### Native speech preview
+
+Build with `make ck-cli-v8 ck-host-v8` using the text host dependencies above.
+Choose one trusted package per process. Both binaries support the terminal
+examples. Only `ck-host-v8` supports HTTP. Run each server in its own terminal.
+
+For Whisper Base, use the generated audio directory containing `encoder/`
+and `decoder/`, each with `libmodel.so`, `weights.bump` and `weights_manifest.map`.
+See the audio build example above. The REPL accepts one WAV path per line,
+`/reset` and `/exit`. The encoder and decoder stay loaded.
+
+```bash
+export CK_ASR_PAIR="$HOME/.cache/ck-engine-v8/models/openai--whisper-base--audio"
+wav=version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav
+build/ck-cli-v8 --asr "$CK_ASR_PAIR" --audio "$wav"
+build/ck-cli-v8 --asr "$CK_ASR_PAIR"
+build/ck-host-v8 --asr "$CK_ASR_PAIR" --server --port 8081
+# From a second shell in the repository
+curl -fsS -H 'Content-Type: audio/wav' --data-binary @version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav \
+  http://127.0.0.1:8081/v1/audio/transcriptions
+```
+
+HTTP accepts raw mono 16 kHz PCM16 WAV up to 28 seconds and 1 MiB.
+It returns JSON with text, generated token count and finish reason.
+Multipart uploads, streaming and timestamp options are unsupported.
+
+For [Kokoro](docs/site/v8-tts-kokoro-bringup.html), use a package with
+`frontend/native-kokoro-text`, `frontend/us-gold.cklex` and the generated
+`bundle/` with its native dispatcher. Each utterance starts a native frontend
+with seed 42. Use short phrases in the package dictionary. The REPL writes
+numbered WAVs in an existing directory and accepts `/exit`.
+
+```bash
+export CK_TTS_PACKAGE=/path/to/complete
+out=$(mktemp -d)
+build/ck-cli-v8 --tts "$CK_TTS_PACKAGE" --prompt 'Hello there.' --output "$out/hello.wav"
+build/ck-cli-v8 --tts "$CK_TTS_PACKAGE" --output-dir "$out"
+build/ck-host-v8 --tts "$CK_TTS_PACKAGE" --server --port 8082
+# From a second shell
+curl -fsS -H 'Content-Type: application/json' -d '{"input":"Hello there."}' \
+  http://127.0.0.1:8082/v1/audio/speech -o reply.wav
+```
+
+Run `python -m pytest -q -rs tests/test_v8_native_speech_interfaces.py`
+with both variables exported. Each missing package skips its own test.
+The tests compare the terminal and HTTP results with the existing native
+paths, including repeated requests with an empty executable search path.
+These checks cover interface consistency. Independent model parity, MTP and
+quantization require separate tests.
 
 ### Interface regression
 
