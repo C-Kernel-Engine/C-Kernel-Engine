@@ -409,8 +409,8 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="qwen4__exp__kernels_8c_source.html#l00024">24</a> of file <a class="el" href="qwen4__exp__kernels_8c_source.html">qwen4_exp_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   30</span>                                                 {</div>
 <div class="line"><span class="lineno">   31</span>    <span class="keywordflow">if</span> (shift == 0) <span class="keywordflow">return</span> tokens[row];</div>
-<div class="line"><span class="lineno">   32</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> step = 1; step &lt;= shift; ++step) {</div>
-<div class="line"><span class="lineno">   33</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> index = row - step;</div>
+<div class="line"><span class="lineno">   32</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a> = 1; <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a> &lt;= shift; ++<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>) {</div>
+<div class="line"><span class="lineno">   33</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> index = row - <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>;</div>
 <div class="line"><span class="lineno">   34</span>        <span class="keyword">const</span> int32_t prior = index &gt;= 0</div>
 <div class="line"><span class="lineno">   35</span>            ? tokens[index]</div>
 <div class="line"><span class="lineno">   36</span>            : (position == 0 ? eos_token_id : (int32_t)state[state_len + index]);</div>
@@ -421,7 +421,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   41</span>        ? tokens[source]</div>
 <div class="line"><span class="lineno">   42</span>        : (position == 0 ? eos_token_id : (int32_t)state[state_len + source]);</div>
 <div class="line"><span class="lineno">   43</span>}</div>
+<div class="ttc" id="achecked__mtp__session_8c_html_ae2192b4a311e45462444ec89abdb3d3e"><div class="ttname"><a href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a></div><div class="ttdeci">static int step(ck_mtp_session_v1 *s, size_t pos, int32_t token, const float *hidden)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__session_8c_source.html#l00032">checked_mtp_session.c:32</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__mtp__session_8c_source.html#l00032">step()</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="qwen4__exp__kernels_8c_source.html#l00045">qwen4_ple_ngram_embed_impl()</a>.</p>
 
 </div>

@@ -15,7 +15,7 @@ var searchData=
   ['weights_5fpath_12',['weights_path',['../structCKSessionConfigV8.html#a385dc71704e389d3c4fcc54a04951e91',1,'CKSessionConfigV8']]],
   ['white_13',['WHITE',['../show__config_8c.html#a87b537f5fa5c109d3c05c13d6b18f382',1,'show_config.c']]],
   ['why_20no_20memory_20reuse_14',['PHILOSOPHY: WHY NO MEMORY REUSE?',['../ckernel__section__layout_8h.html#autotoc_md6',1,'']]],
-  ['width_15',['width',['../structck__capability__t.html#a691a1ed7473609bba2431299aab8bded',1,'ck_capability_t::width'],['../structck__checked__latent__loop.html#aa5a2f5ffa18d4d4c03c09137a8e66c17',1,'ck_checked_latent_loop::width']]],
+  ['width_15',['width',['../structck__capability__t.html#a691a1ed7473609bba2431299aab8bded',1,'ck_capability_t::width'],['../structck__mtp__session__v1.html#a4a5d8ade3d7a11e020de18e94e4eaaed',1,'ck_mtp_session_v1::width'],['../structck__checked__latent__loop.html#aa5a2f5ffa18d4d4c03c09137a8e66c17',1,'ck_checked_latent_loop::width']]],
   ['window_5fqkv_5fsplit_5fchecked_2ec_16',['window_qkv_split_checked.c',['../window__qkv__split__checked_8c.html',1,'']]],
   ['wk_17',['wk',['../structCKLayerOffsets.html#aa048d99178bf06e2687283cc506dc579',1,'CKLayerOffsets::wk'],['../structCKLayerForwardParams.html#a14ca061d781c1ed9631ff94df3e6278b',1,'CKLayerForwardParams::wk'],['../structCKLayerBackwardParams.html#a46302f164d918bf665f80e56179947cf',1,'CKLayerBackwardParams::wk'],['../structCKLayerForwardParamsQ4K.html#ad6e110f69299b040cd07f83ed612548b',1,'CKLayerForwardParamsQ4K::wk'],['../structQWEN2__0__5B__DECODELayerOffsets.html#a7170219a39f61f89e85e87b193cf8ba2',1,'QWEN2_0_5B_DECODELayerOffsets::wk']]],
   ['wk_5fdtype_18',['wk_dtype',['../structCKLayerForwardParamsQ4K.html#a150feea348e2b0c728b05364bc291d68',1,'CKLayerForwardParamsQ4K']]],

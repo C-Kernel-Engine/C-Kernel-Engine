@@ -56,7 +56,7 @@ var searchData=
   ['step_5fbindings_53',['step_bindings',['../structck__diffusion__session.html#ab917c6c942da48be19321ff319df6729',1,'ck_diffusion_session']]],
   ['step_5findex_5foffset_54',['step_index_offset',['../structck__checked__frame__loop.html#aecea8c07839a2f7dd62bce5c34d9be26',1,'ck_checked_frame_loop']]],
   ['stepping_55',['stepping',['../structCPUInfo.html#a1f7fa60b1c2d20e0eb7bc2f780461ebb',1,'CPUInfo']]],
-  ['steps_56',['steps',['../structck__guided__flow__request.html#ac7d2c0a1b1f5193deaf49c0e42755778',1,'ck_guided_flow_request']]],
+  ['steps_56',['steps',['../structck__mtp__session__v1.html#a72218a7fc08e53d12b1fb1f627ab48e7',1,'ck_mtp_session_v1::steps'],['../structck__guided__flow__request.html#ac7d2c0a1b1f5193deaf49c0e42755778',1,'ck_guided_flow_request::steps']]],
   ['stop_5flogits_57',['stop_logits',['../structck__checked__latent__loop.html#ad622fd6a290792b9b125290ced1933fd',1,'ck_checked_latent_loop']]],
   ['stop_5freason_58',['stop_reason',['../structCKSessionGenerateResultV8.html#a569248e5a07f451c2940189a8d4b67ae',1,'CKSessionGenerateResultV8']]],
   ['stream_59',['stream',['../structck__guided__flow__request.html#adf8b99f6cbb940dbc64e4fecf2cc05ab',1,'ck_guided_flow_request']]],

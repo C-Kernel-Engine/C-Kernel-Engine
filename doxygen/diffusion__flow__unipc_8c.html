@@ -135,7 +135,7 @@ $(function(){initNavTree('diffusion__flow__unipc_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a3a7747428a96bc0db8e3d5c69e3d1dd8" id="r_a3a7747428a96bc0db8e3d5c69e3d1dd8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3a7747428a96bc0db8e3d5c69e3d1dd8">ck_diffusion_flow_unipc_step_f32</a> (const float *latent, const float *velocity, const float *last_sample, const float *last_clean, const float *older_clean, float *next_latent, float *corrected_sample, float *clean, float *scratch, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t scratch_count, size_t step, float older_sigma, float last_sigma, float sigma, float next_sigma)</td></tr>
+<tr class="memitem:a3a7747428a96bc0db8e3d5c69e3d1dd8" id="r_a3a7747428a96bc0db8e3d5c69e3d1dd8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3a7747428a96bc0db8e3d5c69e3d1dd8">ck_diffusion_flow_unipc_step_f32</a> (const float *latent, const float *velocity, const float *last_sample, const float *last_clean, const float *older_clean, float *next_latent, float *corrected_sample, float *clean, float *scratch, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t scratch_count, size_t <a class="el" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>, float older_sigma, float last_sigma, float sigma, float next_sigma)</td></tr>
 <tr class="memitem:ae5c5940cd21d761a3d9d2bb229549b82" id="r_ae5c5940cd21d761a3d9d2bb229549b82"><td class="memItemLeft" align="right" valign="top">static FlowUpdate&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae5c5940cd21d761a3d9d2bb229549b82">flow_correct</a> (float from, float to, float older)</td></tr>
 <tr class="memitem:adbe6ea63e5eccc5c58d4fe13beabd6a8" id="r_adbe6ea63e5eccc5c58d4fe13beabd6a8"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adbe6ea63e5eccc5c58d4fe13beabd6a8">flow_log_snr</a> (float sigma)</td></tr>
 <tr class="memitem:ac45ea3064df41bf402d390790fbb4337" id="r_ac45ea3064df41bf402d390790fbb4337"><td class="memItemLeft" align="right" valign="top">static FlowUpdate&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac45ea3064df41bf402d390790fbb4337">flow_update</a> (float from, float to, float older)</td></tr>
@@ -235,7 +235,7 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="diffusion__flow__unipc_8c_source.html#l00057">57</a> of file <a class="el" href="diffusion__flow__unipc_8c_source.html">diffusion_flow_unipc.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   63</span>{</div>
 <div class="line"><span class="lineno">   64</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> || <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &gt; SIZE_MAX / 3 || scratch_count &lt; 3 * <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> ||</div>
-<div class="line"><span class="lineno">   65</span>        !<a class="code hl_function" href="#a8c680e8960637c57da7c1f00e342d61a">valid_region</a>(scratch, 3 * <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || step &gt; 1023)</div>
+<div class="line"><span class="lineno">   65</span>        !<a class="code hl_function" href="#a8c680e8960637c57da7c1f00e342d61a">valid_region</a>(scratch, 3 * <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) || <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a> &gt; 1023)</div>
 <div class="line"><span class="lineno">   66</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   67</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *ports[] = {latent, velocity, last_sample, last_clean, older_clean,</div>
 <div class="line"><span class="lineno">   68</span>                            next_latent, corrected_sample, clean};</div>
@@ -248,23 +248,23 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   75</span>                    <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   76</span>    }</div>
 <div class="line"><span class="lineno">   77</span>    <span class="keywordflow">if</span> (!(sigma &lt; 1.0f &amp;&amp; sigma &gt; next_sigma &amp;&amp; next_sigma &gt;= 0.0f) ||</div>
-<div class="line"><span class="lineno">   78</span>        (step == 0 ? last_sigma != 0.0f : !(last_sigma &lt; 1.0f &amp;&amp; last_sigma &gt; sigma)) ||</div>
-<div class="line"><span class="lineno">   79</span>        (step &lt; 2 ? older_sigma != 0.0f : !(older_sigma &lt; 1.0f &amp;&amp; older_sigma &gt; last_sigma)))</div>
+<div class="line"><span class="lineno">   78</span>        (<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a> == 0 ? last_sigma != 0.0f : !(last_sigma &lt; 1.0f &amp;&amp; last_sigma &gt; sigma)) ||</div>
+<div class="line"><span class="lineno">   79</span>        (<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a> &lt; 2 ? older_sigma != 0.0f : !(older_sigma &lt; 1.0f &amp;&amp; older_sigma &gt; last_sigma)))</div>
 <div class="line"><span class="lineno">   80</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   81</span> </div>
 <div class="line"><span class="lineno">   82</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> terminal = next_sigma == 0.0f;</div>
 <div class="line"><span class="lineno">   83</span>    FlowUpdate correction = {0}, prediction = {0};</div>
-<div class="line"><span class="lineno">   84</span>    <span class="keywordflow">if</span> (step)</div>
+<div class="line"><span class="lineno">   84</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>)</div>
 <div class="line"><span class="lineno">   85</span>        correction = <a class="code hl_function" href="#ae5c5940cd21d761a3d9d2bb229549b82">flow_correct</a>(last_sigma, sigma, older_sigma);</div>
 <div class="line"><span class="lineno">   86</span>    <span class="keywordflow">if</span> (!terminal)</div>
 <div class="line"><span class="lineno">   87</span>        prediction = <a class="code hl_function" href="#ac45ea3064df41bf402d390790fbb4337">flow_update</a>(sigma, next_sigma, last_sigma);</div>
 <div class="line"><span class="lineno">   88</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">   89</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> step_clean = latent[i] - sigma * velocity[i];</div>
 <div class="line"><span class="lineno">   90</span>        <span class="keywordtype">float</span> sample = latent[i];</div>
-<div class="line"><span class="lineno">   91</span>        <span class="keywordflow">if</span> (step) {</div>
+<div class="line"><span class="lineno">   91</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>) {</div>
 <div class="line"><span class="lineno">   92</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> delta = step_clean - last_clean[i];</div>
 <div class="line"><span class="lineno">   93</span>            <span class="keywordtype">float</span> residual = correction.current_weight * delta;</div>
-<div class="line"><span class="lineno">   94</span>            <span class="keywordflow">if</span> (step &gt; 1)</div>
+<div class="line"><span class="lineno">   94</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a> &gt; 1)</div>
 <div class="line"><span class="lineno">   95</span>                residual += correction.older_weight * ((older_clean[i] - last_clean[i]) / correction.ratio);</div>
 <div class="line"><span class="lineno">   96</span>            sample = correction.sample_scale * last_sample[i] - correction.clean_scale * last_clean[i];</div>
 <div class="line"><span class="lineno">   97</span>            sample -= correction.clean_scale * residual;</div>
@@ -272,7 +272,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   99</span>        <span class="keywordtype">float</span> next = step_clean;</div>
 <div class="line"><span class="lineno">  100</span>        <span class="keywordflow">if</span> (!terminal) {</div>
 <div class="line"><span class="lineno">  101</span>            next = prediction.sample_scale * sample - prediction.clean_scale * step_clean;</div>
-<div class="line"><span class="lineno">  102</span>            <span class="keywordflow">if</span> (step)</div>
+<div class="line"><span class="lineno">  102</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>)</div>
 <div class="line"><span class="lineno">  103</span>                next -= prediction.clean_scale * (prediction.older_weight * ((last_clean[i] - step_clean) / prediction.ratio));</div>
 <div class="line"><span class="lineno">  104</span>        }</div>
 <div class="line"><span class="lineno">  105</span>        <span class="keywordflow">if</span> (!isfinite(step_clean) || !isfinite(sample) || !isfinite(next))</div>
@@ -286,13 +286,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  113</span>    memcpy(clean, scratch + 2 * <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  114</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  115</span>}</div>
+<div class="ttc" id="achecked__mtp__session_8c_html_ae2192b4a311e45462444ec89abdb3d3e"><div class="ttname"><a href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a></div><div class="ttdeci">static int step(ck_mtp_session_v1 *s, size_t pos, int32_t token, const float *hidden)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__session_8c_source.html#l00032">checked_mtp_session.c:32</a></div></div>
 <div class="ttc" id="adiffusion__flow__unipc_8c_html_a4c58242d828dc01ec888f6d77e9d3514"><div class="ttname"><a href="#a4c58242d828dc01ec888f6d77e9d3514">overlaps</a></div><div class="ttdeci">static int overlaps(const float *a, size_t ac, const float *b, size_t bc)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__flow__unipc_8c_source.html#l00049">diffusion_flow_unipc.c:49</a></div></div>
 <div class="ttc" id="adiffusion__flow__unipc_8c_html_a8c680e8960637c57da7c1f00e342d61a"><div class="ttname"><a href="#a8c680e8960637c57da7c1f00e342d61a">valid_region</a></div><div class="ttdeci">static int valid_region(const float *ptr, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__flow__unipc_8c_source.html#l00043">diffusion_flow_unipc.c:43</a></div></div>
 <div class="ttc" id="adiffusion__flow__unipc_8c_html_ac45ea3064df41bf402d390790fbb4337"><div class="ttname"><a href="#ac45ea3064df41bf402d390790fbb4337">flow_update</a></div><div class="ttdeci">static FlowUpdate flow_update(float from, float to, float older)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__flow__unipc_8c_source.html#l00015">diffusion_flow_unipc.c:15</a></div></div>
 <div class="ttc" id="adiffusion__flow__unipc_8c_html_ae5c5940cd21d761a3d9d2bb229549b82"><div class="ttname"><a href="#ae5c5940cd21d761a3d9d2bb229549b82">flow_correct</a></div><div class="ttdeci">static FlowUpdate flow_correct(float from, float to, float older)</div><div class="ttdef"><b>Definition</b> <a href="diffusion__flow__unipc_8c_source.html#l00028">diffusion_flow_unipc.c:28</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="diffusion__flow__unipc_8c_source.html#l00028">flow_correct()</a>, <a class="el" href="diffusion__flow__unipc_8c_source.html#l00015">flow_update()</a>, <a class="el" href="diffusion__flow__unipc_8c_source.html#l00049">overlaps()</a>, and <a class="el" href="diffusion__flow__unipc_8c_source.html#l00043">valid_region()</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="diffusion__flow__unipc_8c_source.html#l00028">flow_correct()</a>, <a class="el" href="diffusion__flow__unipc_8c_source.html#l00015">flow_update()</a>, <a class="el" href="diffusion__flow__unipc_8c_source.html#l00049">overlaps()</a>, <a class="el" href="checked__mtp__session_8c_source.html#l00032">step()</a>, and <a class="el" href="diffusion__flow__unipc_8c_source.html#l00043">valid_region()</a>.</p>
 
 </div>
 </div>

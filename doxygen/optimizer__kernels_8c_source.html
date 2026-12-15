@@ -186,7 +186,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    <span class="keywordtype">float</span> beta2;</div>
 <div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    <span class="keywordtype">float</span> eps;</div>
 <div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>    <span class="keywordtype">float</span> weight_decay;</div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    <span class="keywordtype">int</span> step;</div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>;</div>
 <div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>} ck_adamw_parallel_args_t;</div>
 <div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span> </div>
 <div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span><span class="keyword">typedef</span> <span class="keyword">struct </span>{</div>
@@ -235,7 +235,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    <span class="keywordtype">float</span> eps;</div>
 <div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    <span class="keywordtype">float</span> weight_decay;</div>
 <div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>    <span class="keywordtype">float</span> grad_scale;</div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    <span class="keywordtype">int</span> step;</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>;</div>
 <div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>} ck_adamw_multi_parallel_args_t;</div>
 <div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span> </div>
 <div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(</div>
@@ -249,7 +249,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    <span class="keywordtype">float</span> beta2,</div>
 <div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>    <span class="keywordtype">float</span> eps,</div>
 <div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>    <span class="keywordtype">float</span> weight_decay,</div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    <span class="keywordtype">int</span> step);</div>
+<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span> </div>
 <div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="optimizer__kernels_8c.html#aee22d3d7aa1487e535d06671dd921d8d">gradient_accumulate_f32_impl</a>(<span class="keywordtype">float</span> *dst, <span class="keyword">const</span> <span class="keywordtype">float</span> *src, <span class="keywordtype">size_t</span> numel);</div>
 <div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(<span class="keywordtype">float</span> *grad, <span class="keywordtype">size_t</span> numel, <span class="keywordtype">float</span> scale);</div>
@@ -508,15 +508,15 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>    <span class="keywordtype">float</span> beta2,</div>
 <div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>    <span class="keywordtype">float</span> eps,</div>
 <div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>    <span class="keywordtype">float</span> weight_decay,</div>
-<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>    <span class="keywordtype">int</span> step)</div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>)</div>
 <div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>{</div>
 <div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>    <span class="keywordflow">if</span> (!grad || !weight || !m || !v || numel == 0) {</div>
 <div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>    }</div>
 <div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span> </div>
 <div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>    <span class="comment">// Bias correction terms</span></div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    <span class="keywordtype">float</span> bias_correction1 = 1.0f - powf(beta1, (<span class="keywordtype">float</span>)step);</div>
-<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    <span class="keywordtype">float</span> bias_correction2 = 1.0f - powf(beta2, (<span class="keywordtype">float</span>)step);</div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    <span class="keywordtype">float</span> bias_correction1 = 1.0f - powf(beta1, (<span class="keywordtype">float</span>)<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    <span class="keywordtype">float</span> bias_correction2 = 1.0f - powf(beta2, (<span class="keywordtype">float</span>)<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span> </div>
 <div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>    <span class="comment">// Precompute constants</span></div>
 <div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>    <span class="keywordtype">float</span> one_minus_beta1 = 1.0f - beta1;</div>
@@ -531,8 +531,8 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> eps_d = (double)eps;</div>
 <div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> wd_d = (double)weight_decay;</div>
 <div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span> </div>
-<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> bc1 = 1.0 - pow(beta1_d, (<span class="keywordtype">double</span>)step);</div>
-<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> bc2 = 1.0 - pow(beta2_d, (<span class="keywordtype">double</span>)step);</div>
+<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> bc1 = 1.0 - pow(beta1_d, (<span class="keywordtype">double</span>)<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
+<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> bc2 = 1.0 - pow(beta2_d, (<span class="keywordtype">double</span>)<a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00391" name="l00391"></a><span class="lineno">  391</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> step_size = lr_d / bc1;</div>
 <div class="line"><a id="l00392" name="l00392"></a><span class="lineno">  392</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> bc2_sqrt = sqrt(bc2);</div>
 <div class="line"><a id="l00393" name="l00393"></a><span class="lineno">  393</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> wd_scale = 1.0 - lr_d * wd_d;</div>
@@ -748,7 +748,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00601" name="l00601"></a><span class="lineno">  601</span>    <span class="keywordtype">float</span> beta2,</div>
 <div class="line"><a id="l00602" name="l00602"></a><span class="lineno">  602</span>    <span class="keywordtype">float</span> eps,</div>
 <div class="line"><a id="l00603" name="l00603"></a><span class="lineno">  603</span>    <span class="keywordtype">float</span> weight_decay,</div>
-<div class="line"><a id="l00604" name="l00604"></a><span class="lineno">  604</span>    <span class="keywordtype">int</span> step)</div>
+<div class="line"><a id="l00604" name="l00604"></a><span class="lineno">  604</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>)</div>
 <div class="line"><a id="l00605" name="l00605"></a><span class="lineno">  605</span>{</div>
 <div class="line"><a id="l00606" name="l00606"></a><span class="lineno">  606</span>    <span class="keywordflow">if</span> (!grad || !weight || !m || !v || numel == 0) {</div>
 <div class="line"><a id="l00607" name="l00607"></a><span class="lineno">  607</span>        <span class="keywordflow">return</span>;</div>
@@ -757,12 +757,12 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00610" name="l00610"></a><span class="lineno">  610</span>    ck_threadpool_t *pool = <a class="code hl_function" href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a>();</div>
 <div class="line"><a id="l00611" name="l00611"></a><span class="lineno">  611</span>    <span class="keywordtype">int</span> nth = pool ? <a class="code hl_function" href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a>(pool) : 1;</div>
 <div class="line"><a id="l00612" name="l00612"></a><span class="lineno">  612</span>    <span class="keywordflow">if</span> (!pool || nth &lt;= 1 || nth &gt; <a class="code hl_define" href="optimizer__kernels_8c.html#adb28b128f8218c37a63961ddc726db93">CK_OPT_PAR_MAX_THREADS</a> || numel &lt; <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>) {</div>
-<div class="line"><a id="l00613" name="l00613"></a><span class="lineno">  613</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, step);</div>
+<div class="line"><a id="l00613" name="l00613"></a><span class="lineno">  613</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00614" name="l00614"></a><span class="lineno">  614</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00615" name="l00615"></a><span class="lineno">  615</span>    }</div>
 <div class="line"><a id="l00616" name="l00616"></a><span class="lineno">  616</span>    <span class="keywordtype">int</span> active_nth = <a class="code hl_function" href="optimizer__kernels_8c.html#a5245cacc9e33f88db872de213e887c5a">ck_opt_pick_active_threads</a>(nth, numel, <a class="code hl_define" href="optimizer__kernels_8c.html#a62fd0a2d854973891c609fe9f7654a98">CK_OPT_PAR_MIN_NUMEL</a>);</div>
 <div class="line"><a id="l00617" name="l00617"></a><span class="lineno">  617</span>    <span class="keywordflow">if</span> (active_nth &lt;= 1) {</div>
-<div class="line"><a id="l00618" name="l00618"></a><span class="lineno">  618</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, step);</div>
+<div class="line"><a id="l00618" name="l00618"></a><span class="lineno">  618</span>        <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(grad, weight, m, v, numel, lr, beta1, beta2, eps, weight_decay, <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00619" name="l00619"></a><span class="lineno">  619</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00620" name="l00620"></a><span class="lineno">  620</span>    }</div>
 <div class="line"><a id="l00621" name="l00621"></a><span class="lineno">  621</span> </div>
@@ -777,7 +777,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00630" name="l00630"></a><span class="lineno">  630</span>        .beta2 = beta2,</div>
 <div class="line"><a id="l00631" name="l00631"></a><span class="lineno">  631</span>        .eps = eps,</div>
 <div class="line"><a id="l00632" name="l00632"></a><span class="lineno">  632</span>        .weight_decay = weight_decay,</div>
-<div class="line"><a id="l00633" name="l00633"></a><span class="lineno">  633</span>        .step = step,</div>
+<div class="line"><a id="l00633" name="l00633"></a><span class="lineno">  633</span>        .step = <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>,</div>
 <div class="line"><a id="l00634" name="l00634"></a><span class="lineno">  634</span>    };</div>
 <div class="line"><a id="l00635" name="l00635"></a><span class="lineno">  635</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#abde072e262515d74d1e14d7a4c2562c2">ck_adamw_parallel_work</a>, &amp;args);</div>
 <div class="line"><a id="l00636" name="l00636"></a><span class="lineno">  636</span>}</div>
@@ -798,7 +798,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00649" name="l00649"></a><span class="lineno">  649</span>    <span class="keywordtype">float</span> eps,</div>
 <div class="line"><a id="l00650" name="l00650"></a><span class="lineno">  650</span>    <span class="keywordtype">float</span> weight_decay,</div>
 <div class="line"><a id="l00651" name="l00651"></a><span class="lineno">  651</span>    <span class="keywordtype">float</span> max_grad_norm,</div>
-<div class="line"><a id="l00652" name="l00652"></a><span class="lineno">  652</span>    <span class="keywordtype">int</span> step)</div>
+<div class="line"><a id="l00652" name="l00652"></a><span class="lineno">  652</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>)</div>
 <div class="line"><a id="l00653" name="l00653"></a><span class="lineno">  653</span>{</div>
 <div class="line"><a id="l00654" name="l00654"></a><span class="lineno">  654</span>    <span class="keywordflow">if</span> (!grads || !weights || !m_states || !v_states || !numels || tensor_count &lt;= 0) {</div>
 <div class="line"><a id="l00655" name="l00655"></a><span class="lineno">  655</span>        <span class="keywordflow">return</span>;</div>
@@ -841,7 +841,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00692" name="l00692"></a><span class="lineno">  692</span>            <span class="keywordflow">if</span> (grad_scale != 1.0f) {</div>
 <div class="line"><a id="l00693" name="l00693"></a><span class="lineno">  693</span>                <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(g, n, grad_scale);</div>
 <div class="line"><a id="l00694" name="l00694"></a><span class="lineno">  694</span>            }</div>
-<div class="line"><a id="l00695" name="l00695"></a><span class="lineno">  695</span>            <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(g, w, m, v, n, lr, beta1, beta2, eps, weight_decay, step);</div>
+<div class="line"><a id="l00695" name="l00695"></a><span class="lineno">  695</span>            <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(g, w, m, v, n, lr, beta1, beta2, eps, weight_decay, <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00696" name="l00696"></a><span class="lineno">  696</span>        }</div>
 <div class="line"><a id="l00697" name="l00697"></a><span class="lineno">  697</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00698" name="l00698"></a><span class="lineno">  698</span>    }</div>
@@ -862,7 +862,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00713" name="l00713"></a><span class="lineno">  713</span>            <span class="keywordflow">if</span> (grad_scale != 1.0f) {</div>
 <div class="line"><a id="l00714" name="l00714"></a><span class="lineno">  714</span>                <a class="code hl_function" href="optimizer__kernels_8c.html#ab32c3fa8d265f54261c4ce219313aa9a">gradient_scale_f32_impl</a>(g, n, grad_scale);</div>
 <div class="line"><a id="l00715" name="l00715"></a><span class="lineno">  715</span>            }</div>
-<div class="line"><a id="l00716" name="l00716"></a><span class="lineno">  716</span>            <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(g, w, m, v, n, lr, beta1, beta2, eps, weight_decay, step);</div>
+<div class="line"><a id="l00716" name="l00716"></a><span class="lineno">  716</span>            <a class="code hl_function" href="optimizer__kernels_8c.html#a1b5c89658044de1c75abb8822b2ac8a5">adamw_update_f32_impl</a>(g, w, m, v, n, lr, beta1, beta2, eps, weight_decay, <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>);</div>
 <div class="line"><a id="l00717" name="l00717"></a><span class="lineno">  717</span>        }</div>
 <div class="line"><a id="l00718" name="l00718"></a><span class="lineno">  718</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l00719" name="l00719"></a><span class="lineno">  719</span>    }</div>
@@ -880,7 +880,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00731" name="l00731"></a><span class="lineno">  731</span>        .eps = eps,</div>
 <div class="line"><a id="l00732" name="l00732"></a><span class="lineno">  732</span>        .weight_decay = weight_decay,</div>
 <div class="line"><a id="l00733" name="l00733"></a><span class="lineno">  733</span>        .grad_scale = grad_scale,</div>
-<div class="line"><a id="l00734" name="l00734"></a><span class="lineno">  734</span>        .step = step,</div>
+<div class="line"><a id="l00734" name="l00734"></a><span class="lineno">  734</span>        .step = <a class="code hl_function" href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a>,</div>
 <div class="line"><a id="l00735" name="l00735"></a><span class="lineno">  735</span>    };</div>
 <div class="line"><a id="l00736" name="l00736"></a><span class="lineno">  736</span>    <a class="code hl_function" href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a>(pool, active_nth, <a class="code hl_function" href="optimizer__kernels_8c.html#aa599f974430c367a3cbe0f34c0899daa">ck_adamw_multi_parallel_work</a>, &amp;args);</div>
 <div class="line"><a id="l00737" name="l00737"></a><span class="lineno">  737</span>}</div>
@@ -1442,6 +1442,7 @@ $(function(){initNavTree('optimizer__kernels_8c_source.html','',''); });
 <div class="line"><a id="l01273" name="l01273"></a><span class="lineno"> 1273</span>    <span class="keywordflow">return</span> sqrtf((<span class="keywordtype">float</span>)sum_sq);</div>
 <div class="line"><a id="l01274" name="l01274"></a><span class="lineno"> 1274</span>}</div>
 </div>
+<div class="ttc" id="achecked__mtp__session_8c_html_ae2192b4a311e45462444ec89abdb3d3e"><div class="ttname"><a href="checked__mtp__session_8c.html#ae2192b4a311e45462444ec89abdb3d3e">step</a></div><div class="ttdeci">static int step(ck_mtp_session_v1 *s, size_t pos, int32_t token, const float *hidden)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__session_8c_source.html#l00032">checked_mtp_session.c:32</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html"><div class="ttname"><a href="ck__threadpool_8h.html">ck_threadpool.h</a></div><div class="ttdoc">Persistent pthread thread pool for CK-Engine inference.</div></div>
 <div class="ttc" id="ack__threadpool_8h_html_a4554995880b7a47e275f9b10511b5e43"><div class="ttname"><a href="ck__threadpool_8h.html#a4554995880b7a47e275f9b10511b5e43">ck_threadpool_dispatch_n</a></div><div class="ttdeci">void ck_threadpool_dispatch_n(ck_threadpool_t *pool, int active_threads, ck_work_fn_t fn, void *args)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00451">ck_threadpool.c:451</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_a4597badcb0a5a6c31549f2b6bc6a88a7"><div class="ttname"><a href="ck__threadpool_8h.html#a4597badcb0a5a6c31549f2b6bc6a88a7">ck_threadpool_global</a></div><div class="ttdeci">ck_threadpool_t * ck_threadpool_global(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00743">ck_threadpool.c:743</a></div></div>
