@@ -1896,6 +1896,19 @@ def audit_inkling2_loop_gguf_contract(tensors, metadata, *, data_start=0, file_s
     }
 
 
+def _qwen35moe_expert_shapes(hidden_dim, expert_count, expert_dim, shared_expert_dim):
+    return {
+        "ffn_gate_inp.weight": (hidden_dim, expert_count),
+        "ffn_gate_exps.weight": (hidden_dim, expert_dim, expert_count),
+        "ffn_up_exps.weight": (hidden_dim, expert_dim, expert_count),
+        "ffn_down_exps.weight": (expert_dim, hidden_dim, expert_count),
+        "ffn_gate_inp_shexp.weight": (hidden_dim,),
+        "ffn_gate_shexp.weight": (hidden_dim, shared_expert_dim),
+        "ffn_up_shexp.weight": (hidden_dim, shared_expert_dim),
+        "ffn_down_shexp.weight": (shared_expert_dim, hidden_dim),
+    }
+
+
 def audit_qwen35moe_gguf_contract(
     tensors: Dict[str, "TensorInfo"],
     meta: Dict[str, object],
@@ -1933,16 +1946,9 @@ def audit_qwen35moe_gguf_contract(
     if full_attention_interval <= 0:
         raise GGUFError("qwen35moe full_attention_interval must be positive")
 
-    expected_expert_shapes = {
-        "ffn_gate_inp.weight": (hidden_dim, expert_count),
-        "ffn_gate_exps.weight": (hidden_dim, expert_dim, expert_count),
-        "ffn_up_exps.weight": (hidden_dim, expert_dim, expert_count),
-        "ffn_down_exps.weight": (expert_dim, hidden_dim, expert_count),
-        "ffn_gate_inp_shexp.weight": (hidden_dim,),
-        "ffn_gate_shexp.weight": (hidden_dim, shared_expert_dim),
-        "ffn_up_shexp.weight": (hidden_dim, shared_expert_dim),
-        "ffn_down_shexp.weight": (shared_expert_dim, hidden_dim),
-    }
+    expected_expert_shapes = _qwen35moe_expert_shapes(
+        hidden_dim, expert_count, expert_dim, shared_expert_dim
+    )
     layer_kinds: list[str] = []
     quant_by_role: Dict[str, set[str]] = {
         "expert_gate": set(),
@@ -2070,20 +2076,21 @@ def qwen35_decoder_layer_count(block_count: int, nextn_layers: int) -> int:
 
 
 def qwen35_mtp_manifest(meta, tensors, data_start):
-    """Map a single dense NextN block without adding it to the target decoder."""
-    if meta.get("general.architecture") != "qwen35" or meta.get("split.count", 1) != 1:
-        raise GGUFError("MTP mapping requires a single dense qwen35 GGUF")
+    """Map a single dense or MoE NextN block without adding it to the target decoder."""
+    arch = meta.get("general.architecture")
+    if arch not in ("qwen35", "qwen35moe") or meta.get("split.count", 1) != 1:
+        raise GGUFError("MTP mapping requires a single qwen35 or qwen35moe GGUF")
 
     def dimension(key, default=None):
-        value = meta.get("qwen35." + key, default)
+        value = meta.get(arch + "." + key, default)
         if type(value) is not int or value < 0 or (not value and default is None):
-            raise GGUFError(f"invalid qwen35.{key}: {value!r}")
+            raise GGUFError(f"invalid {arch}.{key}: {value!r}")
         return value
 
     count = dimension("nextn_predict_layers", 0)
     layers = qwen35_decoder_layer_count(dimension("block_count"), count)
     if count > 1:
-        raise GGUFError("only one dense qwen35 NextN block is supported")
+        raise GGUFError("only one Qwen NextN block is supported")
     prefix = f"blk.{layers}."
     auxiliary = set()
     recurrent = {}
@@ -2104,7 +2111,7 @@ def qwen35_mtp_manifest(meta, tensors, data_start):
             raise GGUFError(f"unexpected MTP tensor outside the auxiliary block: {name}")
 
     result = {
-        "schema": "cke.qwen35.mtp.gguf.v1",
+        "schema": f"cke.{arch}.mtp.gguf.v1",
         "decoder_layers": layers,
         "target_recurrent_qkv_layers": {k: sorted(v) for k, v in recurrent.items()},
         "target_conversion_blockers": ["mixed_recurrent_qkv_dtypes"] if len(recurrent) > 1 else [],
@@ -2114,11 +2121,10 @@ def qwen35_mtp_manifest(meta, tensors, data_start):
     }
     if not count:
         if auxiliary:
-            raise GGUFError("extra blocks without qwen35.nextn_predict_layers")
+            raise GGUFError(f"extra blocks without {arch}.nextn_predict_layers")
         return result
 
     width = dimension("embedding_length")
-    ff = dimension("feed_forward_length")
     heads = dimension("attention.head_count")
     kv = dimension("attention.head_count_kv")
     dim = dimension("attention.key_length")
@@ -2138,10 +2144,21 @@ def qwen35_mtp_manifest(meta, tensors, data_start):
         "attn_k": (width, kv * dim),
         "attn_v": (width, kv * dim),
         "attn_output": (heads * dim, width),
-        "ffn_gate": (width, ff),
-        "ffn_up": (width, ff),
-        "ffn_down": (ff, width),
     }
+    if arch == "qwen35moe":
+        experts = dimension("expert_count")
+        top_k = dimension("expert_used_count")
+        if top_k > experts:
+            raise GGUFError("NextN expert_used_count exceeds expert_count")
+        expert_shapes = _qwen35moe_expert_shapes(
+            width, experts, dimension("expert_feed_forward_length"),
+            dimension("expert_shared_feed_forward_length"),
+        )
+        shapes.update({name.removesuffix(".weight"): dims for name, dims in expert_shapes.items()})
+        result["routing"] = {"experts": experts, "top_k": top_k}
+    else:
+        ff = dimension("feed_forward_length")
+        shapes.update(ffn_gate=(width, ff), ffn_up=(width, ff), ffn_down=(ff, width))
     expected = {prefix + role + ".weight" for role in shapes}
     if auxiliary != expected:
         raise GGUFError(
@@ -3791,7 +3808,7 @@ def main() -> None:
                    help="Fail conversion if RoPE metadata is incomplete/unsupported (recommended for HF publishing)")
     ap.add_argument("--bump-version", type=int, default=BUMP_VERSION_V5, choices=[BUMP_VERSION_V4, BUMP_VERSION_V5],
                    help=f"BUMP format version (default: {BUMP_VERSION_V5}). V5 adds embedded metadata.")
-    ap.add_argument("--mtp-manifest-out", help="Index a dense qwen35 GGUF for MTP without conversion")
+    ap.add_argument("--mtp-manifest-out", help="Index a qwen35 or qwen35moe GGUF for MTP without conversion")
     args = ap.parse_args()
     if args.mtp_manifest_out is not None:
         if (not args.mtp_manifest_out or args.output or args.inspect or args.list or args.plan_only
