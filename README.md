@@ -919,3 +919,28 @@ two corrected scores and mixes the selected experts with unbiased scores.
 
 Use `python scripts/nightly_runner.py --tests v8_deepseek_mtp v8_glm_mtp v8_mimo_mtp --require-executed`
 for reduced geometries, direct provider checks and cross-family replay.
+
+### Compare an independent draft with a generated v8 target
+
+Build a native host for trusted local v8 model directories. Each directory
+must contain its generated `libmodel.so`, matching CKE runtime libraries,
+weights and manifest. This host uses the generated decoder ABI and has no
+Python or inference-server dependency. It accepts raw token IDs.
+
+```sh
+cc -std=c11 -O2 -Iinclude src/runtime/checked_mtp_external.c \
+  src/runtime/checked_mtp_decode.c -ldl -lm -o build/mtp-external
+build/mtp-external TARGET_DIR lookup 0 6 1 42 32 42 32
+build/mtp-external TARGET_DIR lookup 3 6 1 42 32 42 32
+build/mtp-external TARGET_DIR DRAFT_DIR 3 6 1 42 32 42 32
+```
+
+Depth zero is target-only. The lookup assistant proposes continuations
+from matching suffixes in the current token history. A separate draft
+library must expose identical vocabulary offsets and string bytes. Only
+use a trusted pair with matching token semantics. The host replays the
+committed prefix after a rejected suffix if the draft needs a rewind.
+This reset-based compatibility path can be expensive. Compare the exact
+token arrays across runs. Acceptance counts measure proposal agreement,
+not model quality. The `v8_mtp_external` suite uses small ABI fixtures
+and checks rejection of incompatible tables and nonfinite logits.
