@@ -6,6 +6,7 @@ var diffusion__inference__checked_8c =
     [ "ck_diffusion_guidance_bf16_two_pass_checked", "diffusion__inference__checked_8c.html#a840a0ea5130460a257d81588bb5df8b6", null ],
     [ "ck_diffusion_guidance_checked", "diffusion__inference__checked_8c.html#a21747048ab4bc6abfcf80493e7aa3591", null ],
     [ "ck_diffusion_guidance_f32_checked", "diffusion__inference__checked_8c.html#a64b11573314c59fe7c318cad42b39229", null ],
+    [ "ck_diffusion_unit_guidance_checked", "diffusion__inference__checked_8c.html#ac0692672450d7ca17d4dacd6b7207af4", null ],
     [ "ck_diffusion_vp_condition_inputs_checked", "diffusion__inference__checked_8c.html#aa0a582ce0237b5384b824d20282904e2", null ],
     [ "guidance_bf16_f32_checked", "diffusion__inference__checked_8c.html#a0778b02808d335a0f454147c7caaf394", null ],
     [ "guidance_bf16_value", "diffusion__inference__checked_8c.html#ab51352e21c3fa5970239d458c5b9a01e", null ],
