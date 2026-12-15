@@ -180,7 +180,6 @@ def prefix_graph(vocab, steps):
 
 def compile_prefix(directory, vocab, steps):
     """Verify zero through steps proposals against exactly one more BF16 target row."""
-    import numpy as np
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
     graph = prefix_graph(vocab, steps)
@@ -190,7 +189,7 @@ def compile_prefix(directory, vocab, steps):
     def verify(target, drafts):
         n = len(drafts)
         if (n > steps or any(type(t) is not int or not 0 <= t < vocab for t in drafts)
-                or target.dtype != np.uint16 or target.shape != (n+1, vocab)):
+                or target.dtype != "uint16" or target.shape != (n+1, vocab)):
             raise ValueError("invalid prefix inputs")
         view("target", "uint16")[:n+1] = target
         packet = view("packet", "int32")

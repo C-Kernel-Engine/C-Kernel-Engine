@@ -74,12 +74,16 @@ def test_nextn_transactions(tmp_path, monkeypatch):
     for matched, consumed in ((0, 1), (1, 2), (2, 3), (3, 4), (3, 1), (3, 2), (3, 3)):
         start = session.position
         hidden = rng.normal(size=(5, 32)).astype(np.float32)
+        with pytest.raises(ValueError, match="invalid NextN input"):
+            session.propose(anchor, hidden[0].astype(np.float64), 3)
         drafts = session.propose(anchor, hidden[0], 3)
         ids = [*drafts, 7]
         ids[matched] = (ids[matched] + 1) % 64
         scores = np.eye(64, dtype=np.uint16)[ids] * 0x3f80
         with pytest.raises(ValueError):
             session.verify(scores[:-1])
+        with pytest.raises(ValueError, match="invalid prefix inputs"):
+            session.verify(scores.astype(np.int16))
         bad = scores.copy()
         bad[-1, 1] = 0x7fc0
         with pytest.raises(ValueError):
@@ -90,6 +94,8 @@ def test_nextn_transactions(tmp_path, monkeypatch):
             session.advance(anchor, hidden[0])
         with pytest.raises(ValueError):
             session.commit(len(verified)+1, hidden)
+        with pytest.raises(ValueError, match="invalid consumption boundary or target states"):
+            session.commit(consumed, hidden[1:consumed].astype(np.float64))
         if consumed == 4:
             # A late error after one repaired cache entry must not publish a partial commit.
             broken = hidden[1:consumed].copy()

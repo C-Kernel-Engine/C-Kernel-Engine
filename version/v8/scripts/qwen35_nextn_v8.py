@@ -258,8 +258,6 @@ def nextn_block(text, capacity):
 
 def prepare_nextn_weights(text, graph, tensors, table):
     """Lift BF16 once. Split query/gate per head and convert zero-centered RMS scales."""
-    import numpy as np
-
     q = "mtp.layers.0.self_attn.q_proj.weight"
     gate = "mtp.layers.0.self_attn.gate_proj.weight"
     if set(tensors) != set(graph.weights) - {"tied.weight", gate}:
@@ -270,9 +268,9 @@ def prepare_nextn_weights(text, graph, tensors, table):
         shape = graph.weights[key][0].copy()
         if key == q:
             shape[0] *= 2
-        if raw.dtype != np.uint16 or list(raw.shape) != shape:
+        if raw.dtype != "uint16" or list(raw.shape) != shape:
             raise ValueError(f"expected BF16 {key} with shape {shape}")
-        x = np.left_shift(raw, 16, dtype=np.uint32).view(np.float32)
+        x = (raw.astype("uint32") << 16).view("float32")
         if key == q:
             heads = x.reshape(text["num_attention_heads"], 2, text["head_dim"], -1)
             x = heads[:, 0].reshape(-1, text["hidden_size"])
@@ -309,10 +307,8 @@ class NextNSession:
         self._verify = compile_prefix(directory / "verify", self.vocab, steps)
 
     def _step(self, pos, token, hidden):
-        import numpy as np
-
         if (type(token) is not int or not 0 <= token < self.vocab or not 0 <= pos < self.capacity
-                or hidden.shape != (self.width,) or hidden.dtype != np.float32):
+                or hidden.shape != (self.width,) or hidden.dtype != "float32"):
             raise ValueError("invalid NextN input or position")
         self.view("token", "int32")[0] = token
         self.view("hidden")[0] = hidden
@@ -353,10 +349,8 @@ class NextNSession:
         Row zero is the target state after the anchor. The anchor pair itself
         already used a target state. Unconsumed positions are overwritten on reuse.
         """
-        import numpy as np
-
         if (self._verified is None or type(consumed) is not int or not 1 <= consumed <= len(self._verified)
-                or self.position + consumed > self.capacity or predecessor_rows.dtype != np.float32
+                or self.position + consumed > self.capacity or predecessor_rows.dtype != "float32"
                 or predecessor_rows.shape != (consumed - 1, self.width)):
             raise ValueError("invalid consumption boundary or target states")
         for i, row in enumerate(predecessor_rows):
