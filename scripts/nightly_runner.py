@@ -2791,6 +2791,12 @@ TEST_SUITES = {
         "Practical speculation prompt and comparison contracts", "inference",
         ROOT / "tests" / "test_v8_practical_speculation.py", pytest=True,
     ),
+    "v8_qwen35_nextn_ingress": TestSuite(
+        "Qwen NextN generated Q8_0 input projection",
+        "parity",
+        ROOT / "tests" / "test_v8_qwen35_nextn.py",
+        timeout_sec=120, pytest=True,
+    ),
     "v8_qwen35_import_policy": TestSuite(
         "Qwen Hybrid GGUF Import and Stop Policy",
         "inference",
