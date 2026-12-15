@@ -20,7 +20,10 @@ def test_sigma_time_grid_rounding():
     torch = pytest.importorskip("torch")
     grid = torch.linspace(-5., 5., 32, dtype=torch.float32)
     reference = grid.double().exp().float()
-    assert torch.equal(time_frequencies(torch), reference)
+    assert torch.equal(time_frequencies(torch), grid.exp())
+    assert torch.equal(time_frequencies(torch, mode="portable"), reference)
+    with pytest.raises(ValueError, match="frequency mode"):
+        time_frequencies(torch, mode="unknown")
 
 
 def bits(tensor):
