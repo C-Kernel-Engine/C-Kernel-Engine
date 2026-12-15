@@ -27,6 +27,18 @@ two-slot batch decode does and does not do, and what true continuous batching st
   --temperature 0 --max-tokens 64</code></pre>
 <p>The native executable and <code>libck_session_v8.so</code> compile the same CLI and sampler sources. The library excludes <code>main</code>. The Python HTTP host opens that session through <code>server/session_v8.py</code>. The older <code>make ck-server</code> builds a demonstration using fixed response tokens. It cannot establish model serving support. The v8 launcher can still invoke Python chat. A native terminal replay proves only the tested text bundle and prompt mode.</p>
 
+<h3>Native HTTP preview</h3>
+<p>On Linux, install the usual compiler dependencies and the development packages for libmicrohttpd and json-c. Use a trusted local GGUF and a fresh destination. The compiler writes generated C, a shared model library, weights, tokenizer, IR report and the host executable. The deployed directory needs a compatible CPU and shared libraries. Verify the checksums against a trusted copy before loading it.</p>
+<pre><code>make ck-host-bundle-v8 CK_HOST_MODEL="$MODEL" CK_HOST_DIR="$PWD/build/text-host" CK_HOST_THINKING=suppressed
+cd build/text-host
+sha256sum -c SHA256SUMS
+./ck-host-v8 --bundle . --prompt "What is the capital of France?"
+./ck-host-v8 --bundle .
+./ck-host-v8 --viz . &gt; /tmp/cke-ir.html
+./ck-host-v8 --server . --port 8080</code></pre>
+<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts a user message with an optional preceding system message. Use greedy decoding and no streaming. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host, conversation history, streaming, tools and Responses. The visualizer command writes the HTML prepared at compilation.</p>
+<pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
+  -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
 <h3>Proposed boundaries</h3>
 <pre><code>Build machine    checkpoint → compiler → model, weights, tokenizer and runtime manifest
 Deployment host

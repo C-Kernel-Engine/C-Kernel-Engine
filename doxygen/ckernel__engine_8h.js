@@ -19,7 +19,8 @@ var ckernel__engine_8h =
       [ "CK_ATTN_REDUCTION_F16_FLASH_AUTO_QTILE64_APPEND_TILED", "ckernel__engine_8h.html#ac4e937f6afb8a4807301eda5aa8b010eab4895eee7b51930ef1643f980de6b984", null ],
       [ "CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE", "ckernel__engine_8h.html#ac4e937f6afb8a4807301eda5aa8b010ea6d1800c3397121e03bd15a492cefe745", null ],
       [ "CK_ATTN_REDUCTION_F16_REGULAR_FP32_INPUT_NOSCALE", "ckernel__engine_8h.html#ac4e937f6afb8a4807301eda5aa8b010eae99198aa7f76766e03c6b9b1883971f1", null ],
-      [ "CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE", "ckernel__engine_8h.html#ac4e937f6afb8a4807301eda5aa8b010ea34e16dea918a7345e7ab71e9bbeb0475", null ]
+      [ "CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE", "ckernel__engine_8h.html#ac4e937f6afb8a4807301eda5aa8b010ea34e16dea918a7345e7ab71e9bbeb0475", null ],
+      [ "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH", "ckernel__engine_8h.html#ac4e937f6afb8a4807301eda5aa8b010eaa2861b75b4d39b05ff3be87dc30247a3", null ]
     ] ],
     [ "ck_attention_status_t", "ckernel__engine_8h.html#adcb33ce8a8fd7acd821411605a3baf67", [
       [ "CK_ATTENTION_STATUS_OK", "ckernel__engine_8h.html#adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1", null ],

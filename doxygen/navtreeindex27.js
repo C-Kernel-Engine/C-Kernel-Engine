@@ -1,5 +1,6 @@
 var NAVTREEINDEX27 =
 {
+"structCPUInfo.html#a5ee89af0328fd68d00101afcd4072405":[1,0,99,8],
 "structCPUInfo.html#a660af436345a21868c7c6f0160cd7513":[1,0,99,7],
 "structCPUInfo.html#a675b39fcccd4eac9995984acbe5d3d15":[1,0,99,24],
 "structCPUInfo.html#a6981442ec8c03e3486d68e5011cbe02c":[1,0,99,10],
@@ -248,6 +249,5 @@ var NAVTREEINDEX27 =
 "structblock__q8__0.html":[1,0,10],
 "structblock__q8__0.html#a0bc77a0a0101bc89b05749157bf1514e":[1,0,10,0],
 "structblock__q8__0.html#ac6f2ca6c9108456b6630b7f1bf874488":[1,0,10,1],
-"structblock__q8__K.html":[1,0,11],
-"structblock__q8__K.html#abb47e300e16fb14224979b2538edb966":[1,0,11,1]
+"structblock__q8__K.html":[1,0,11]
 };
