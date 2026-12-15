@@ -24,6 +24,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "rope_pairwise_rows_checked": "rope_pairwise_rows_checked",
     "rope_split_rows_checked": "rope_split_rows_checked",
     "rope_split_partial_position_checked": "rope_split_partial_position_checked",
+    "rope_split_yarn_position_checked": "rope_split_yarn_position_checked",
+    "grouped_sigmoid_router_checked": "grouped_sigmoid_router_checked",
     "audio_noise_counter_gaussian": "audio_noise_counter_gaussian",
     "audio_spectrum_cartesian_checked": "audio_spectrum_cartesian_checked",
     "audio_istft_complex_window_checked": "audio_istft_complex_window_checked",

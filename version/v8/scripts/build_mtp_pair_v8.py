@@ -23,15 +23,25 @@ def checkpoint_reader(folder):
             length = int.from_bytes(f.read(8), "little")
             shards[path] = (8 + length, json.loads(f.read(length)))
 
-    def read(key, shape):
+    def raw_tensor(key, shape, storage, dtype):
         item = headers[key]
         base, tensors = shards[item.shard]
         start, end = tensors[key]["data_offsets"]
-        dtype = "<f4" if key.endswith(".e_score_correction_bias") else "<u2"
-        storage = "F32" if dtype == "<f4" else "BF16"
         if item.shape != shape or item.dtype != storage or end-start != np.dtype(dtype).itemsize*math.prod(shape):
             raise ValueError(f"unexpected checkpoint layout for {key}")
-        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
+        return np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
+
+    def read(key, shape):
+        if headers[key].dtype == "F8_E4M3":
+            from version.v8.scripts.deepseek_mtp_v8 import expand_e4m3
+            if len(shape) != 2:
+                raise ValueError("expected a block-scaled matrix")
+            scales = raw_tensor(key+"_scale_inv", [(n+127)//128 for n in shape], "F32", "<f4")
+            yield from expand_e4m3(raw_tensor(key, shape, "F8_E4M3", "u1"), scales)
+            return
+        dtype = "<f4" if key.endswith(".e_score_correction_bias") else "<u2"
+        storage = "F32" if dtype == "<f4" else "BF16"
+        raw = raw_tensor(key, shape, storage, dtype)
         for i in range(0, len(raw), 1024):
             yield raw[i:i+1024] if dtype == "<f4" else (raw[i:i+1024].astype("<u4") << 16).view("<f4")
 
@@ -139,7 +149,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
-    if c["model_type"] in ("glm4_moe_lite", "glm4_moe"):
+    if c["model_type"] == "deepseek_v3":
+        from version.v8.scripts.deepseek_mtp_v8 import deepseek_decoder
+        from version.v8.scripts.glm_mtp_v8 import glm_reader
+        build = deepseek_decoder
+        read = glm_reader(c, read)
+    elif c["model_type"] in ("glm4_moe_lite", "glm4_moe"):
         from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
         build = glm_decoder
         read = glm_reader(c, read)

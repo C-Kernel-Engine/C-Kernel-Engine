@@ -904,3 +904,18 @@ The `v8_glm_mtp` suite checks both architectures on small synthetic weights.
 The standalone builder also accepts complete GLM checkpoints. A paired
 build expands model weights to FP32 and can require hundreds of GB. Draft
 parity alone does not establish full target parity or speedup.
+
+### DeepSeek-V3 NextN replay
+
+The same `python -m tests.replay_glm_mtp CHECKPOINT FRESH_OUTPUT` command
+accepts the pinned DeepSeek-V3 checkpoint. Allow about 56 GB for the FP32
+draft arena. Import decodes E4M3FN weights with the published 128 by 128
+inverse scales. Execution keeps FP32 activations throughout. This measures
+a weight-expanded reference path and does not reproduce FP8 activation
+quantization. The draft uses a YaRN frequency ramp and scales the query
+projection for the attention temperature. Zero-padded value channels keep
+the existing cached attention ABI. The router ranks groups by their top
+two corrected scores and mixes the selected experts with unbiased scores.
+
+Use `python scripts/nightly_runner.py --tests v8_deepseek_mtp v8_glm_mtp v8_mimo_mtp --require-executed`
+for reduced geometries, direct provider checks and cross-family replay.

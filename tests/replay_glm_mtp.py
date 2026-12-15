@@ -18,6 +18,8 @@ def reference(c, read, tokens, previous):
     inner = c["moe_intermediate_size"]
     stem = f"model.layers.{c['num_hidden_layers']}."
 
+    deepseek = c["model_type"] == "deepseek_v3"
+
     def weight(name, shape):
         return np.concatenate(list(read(stem+name, shape)))
 
@@ -33,13 +35,20 @@ def reference(c, read, tokens, previous):
     def rotate(x, interleaved):
         r = x.shape[-1]
         t = np.arange(rows)[:, None, None] * c["rope_theta"]**(-np.arange(0, r, 2)/r)
+        if deepseek:
+            y = c["rope_scaling"]
+            wavelengths = y["original_max_position_embeddings"]/(2*np.pi)
+            index = lambda beta: np.log(wavelengths/beta)*r/(2*np.log(c["rope_theta"]))
+            lo, hi = np.floor(index(y["beta_fast"])), np.ceil(index(y["beta_slow"]))
+            ramp = np.clip((np.arange(r//2)-lo)/(hi-lo), 0, 1)
+            t = (1-ramp)*t + ramp*t/y["factor"]
         a, b = (x[..., ::2], x[..., 1::2]) if interleaved else np.split(x, 2, axis=-1)
         return np.concatenate((a*np.cos(t)-b*np.sin(t), a*np.sin(t)+b*np.cos(t)), axis=-1).astype("f4")
 
     embedding = weight("embed_tokens.weight", [v, w])[tokens]
     x = project(np.concatenate([norm(embedding, "enorm"), norm(previous, "hnorm")], axis=1), "eh_proj", w)
     z = norm(x, "input_layernorm")
-    if c["model_type"] == "glm4_moe_lite":
+    if c["model_type"] == "glm4_moe_lite" or deepseek:
         a, r, d = c["qk_nope_head_dim"], c["qk_rope_head_dim"], c["v_head_dim"]
         qr, kr = c["q_lora_rank"], c["kv_lora_rank"]
         qa = norm(project(z, "self_attn.q_a_proj", qr), "self_attn.q_a_layernorm")
@@ -57,14 +66,23 @@ def reference(c, read, tokens, previous):
                          for name, heads in (("q", h), ("k", kv_heads), ("v", kv_heads))]
         q, key = [np.concatenate([rotate(t[..., :r], False), t[..., r:]], axis=-1) for t in (q, key)]
         key, value = [t.repeat(h//kv_heads, axis=1) for t in (key, value)]
-    scores = np.einsum("thd,shd->hts", q, key) * (d**-0.5)
+    scale = q.shape[-1]**-0.5
+    if deepseek:
+        scale *= (1 + .1*np.log(c["rope_scaling"]["factor"]))**2
+    scores = np.einsum("thd,shd->hts", q, key) * scale
     scores[:, np.triu(np.ones((rows, rows), dtype=bool), 1)] = -np.inf
     prob = np.exp(scores - scores.max(-1, keepdims=True))
     attn = np.einsum("hts,shd->thd", prob/prob.sum(-1, keepdims=True), value)
     x += project(attn.reshape(rows, -1), "self_attn.o_proj", w)
     z = norm(x, "post_attention_layernorm")
     gate = 1/(1+np.exp(-project(z, "mlp.gate", e)))
-    ids = np.argsort(-(gate + weight("mlp.gate.e_score_correction_bias", [e])), kind="stable")[:, :k]
+    choices = gate + weight("mlp.gate.e_score_correction_bias", [e])
+    if deepseek:
+        groups = choices.reshape(rows, c["n_group"], -1)
+        scores = np.sort(groups, axis=2)[:, :, -2:].sum(-1)
+        rejected = np.argsort(-scores, kind="stable")[:, c["topk_group"]:]
+        groups[np.arange(rows)[:, None], rejected] = -np.inf
+    ids = np.argsort(-choices, kind="stable")[:, :k]
     mix = np.take_along_axis(gate, ids, axis=1)
     mix = mix/mix.sum(1, keepdims=True)*c["routed_scaling_factor"]
 
@@ -94,7 +112,11 @@ if __name__ == "__main__":
     print(status, flush=True)
     read = checkpoint_reader(args.checkpoint)
     args.output.mkdir(parents=True)
-    compile_entry(args.output/"draft", "draft", *glm_decoder(c, 8, draft=True), glm_reader(c, read))
+    build = glm_decoder
+    if c["model_type"] == "deepseek_v3":
+        from version.v8.scripts.deepseek_mtp_v8 import deepseek_decoder
+        build = deepseek_decoder
+    compile_entry(args.output/"draft", "draft", *build(c, 8, draft=True), glm_reader(c, read))
     tokens = [1, 2, 3]
     prev = np.random.default_rng(1649).standard_normal((3, c["hidden_size"]), dtype=np.float32)
     expected = reference(c, read, tokens, prev)

@@ -67,10 +67,14 @@ int rope_split_rows_f32_checked(const float *input, size_t input_elements,
         output, output_elements, tokens, heads, head_dim, 0, 1);
 }
 
-int rope_split_partial_position_f32_checked(const float *input, size_t input_elements,
+int rope_split_yarn_position_f32_checked(const float *input, size_t input_elements,
     float *output, size_t output_elements, size_t heads, size_t head_dim,
-    size_t rotary_dim, size_t capacity, size_t position, float freq_base)
+    size_t rotary_dim, size_t capacity, size_t position, float freq_base,
+    float factor, float low, float high)
 {
+    if (!isfinite(factor) || factor < 1.0f || !isfinite(low) ||
+        !isfinite(high) || low < 0.0f || high <= low)
+        return -2;
     size_t n;
     if (!rotary_dim || (rotary_dim & 1) || rotary_dim > head_dim ||
         position >= capacity || !isfinite(freq_base) || freq_base <= 1.0f ||
@@ -82,7 +86,9 @@ int rope_split_partial_position_f32_checked(const float *input, size_t input_ele
     const size_t half = rotary_dim / 2;
     for (int publish = 0; publish < 2; ++publish)
         for (size_t d = 0; d < half; ++d) {
-            const double angle = (double)position * pow((double)freq_base, -(double)d / half);
+            const double ramp = fmin(1.0, fmax(0.0, ((double)d - low) / (high - low)));
+            const double scale = 1.0 + ramp * (1.0 / factor - 1.0);
+            const double angle = (double)position * pow((double)freq_base, -(double)d / half) * scale;
             const float c = (float)cos(angle), s = (float)sin(angle);
             for (size_t h = 0; h < heads; ++h) {
                 const size_t a = h * head_dim + d, b = a + half;
@@ -99,4 +105,12 @@ int rope_split_partial_position_f32_checked(const float *input, size_t input_ele
         for (size_t d = rotary_dim; d < head_dim; ++d)
             output[h * head_dim + d] = input[h * head_dim + d];
     return 0;
+}
+
+int rope_split_partial_position_f32_checked(const float *input, size_t input_elements,
+    float *output, size_t output_elements, size_t heads, size_t head_dim,
+    size_t rotary_dim, size_t capacity, size_t position, float freq_base)
+{
+    return rope_split_yarn_position_f32_checked(input, input_elements, output, output_elements,
+        heads, head_dim, rotary_dim, capacity, position, freq_base, 1.0f, 0.0f, 1.0f);
 }

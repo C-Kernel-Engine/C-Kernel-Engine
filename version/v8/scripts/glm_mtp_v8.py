@@ -17,6 +17,10 @@ def _experts(g, p, stem, x, *, config):
         if key != "hidden":
             g.buffers[p+key] = value
     for op in router["block_types"]["block"]["body"]["ops"]:
+        if op["id"] == "routes" and config["n_group"] > 1:
+            op.update(op="grouped_sigmoid_router_checked", kernel="grouped_sigmoid_router_checked_f32")
+            op["params"]["call_constants"].update(groups=config["n_group"],
+                                                   selected_groups=config["topk_group"])
         op["id"] = p+op["id"]
         for ports in op["graph_slots"].values():
             for key, name in ports.items():
@@ -40,7 +44,7 @@ def _experts(g, p, stem, x, *, config):
 def _compressed(g, p, stem, x, project, norm, *, config, capacity):
     w, h = config["hidden_size"], config["num_attention_heads"]
     qr, kr = config["q_lora_rank"], config["kv_lora_rank"]
-    r, a, d = config["qk_rope_head_dim"], config["qk_nope_head_dim"], config["v_head_dim"]
+    r, a, d = config["qk_rope_head_dim"], config["qk_nope_head_dim"], config["head_dim"]
     project(p+"qa", x, w, qr, stem+"q_a_proj")
     norm(p+"qn", p+"qa", stem+"q_a_layernorm", qr)
     project(p+"q_plain", p+"qn", qr, h*a, stem+"q_plain")
@@ -55,6 +59,11 @@ def _compressed(g, p, stem, x, project, norm, *, config, capacity):
              {"input": p+side+"_rot"}, heads*r, dict(input_elements=heads*r, output_elements=heads*r,
              heads=heads, head_dim=r, rotary_dim=r, capacity=capacity),
              H=heads, D=r, RD=r, S=capacity, freq_base=float(config["rope_theta"]))
+        if config.get("rope_scaling"):
+            from version.v8.scripts.deepseek_mtp_v8 import yarn_parameters
+            op = g.ops[-1]
+            op.update(op="rope_split_yarn_position_checked", kernel="rope_split_yarn_position_f32_checked")
+            op["params"].update(yarn_parameters(config))
         g.buffers[p+side+"_pos"]["shape"] = [heads, r]
     # The projection writes one flat row. Broadcast reads a separate per-head view.
     g.op(p+"k_rows", "copy_last_row_checked", "copy_last_row_checked_f32",
@@ -104,6 +113,10 @@ def glm_decoder(config, capacity, *, draft):
             or c["num_experts_per_tok"] > c["n_routed_experts"]
             or c["first_k_dense_replace"] != 1):
         raise ValueError("unsupported GLM dimensions")
+    return routed_decoder(c, capacity, draft, lite)
+
+
+def routed_decoder(c, capacity, draft, compressed):
     prefix = f"model.layers.{c['num_hidden_layers']}."
     return decoder(c, capacity, draft=draft, prefix=prefix, joins=("enorm", "hnorm"),
                    norm_provider=("rmsnorm_f32_square_f64_sum_rows_checked",)*2,
@@ -111,7 +124,7 @@ def glm_decoder(config, capacity, *, draft):
                    table=prefix+"embed_tokens" if draft else "model.embed_tokens",
                    final="shared_head.norm", head=prefix+"shared_head.head" if draft else "lm_head",
                    rotary=c["head_dim"]//2, routed=partial(_experts, config=c),
-                   projections=partial(_compressed, config=c, capacity=capacity) if lite else None)
+                   projections=partial(_compressed, config=c, capacity=capacity) if compressed else None)
 
 
 def glm_reader(config, read):
@@ -123,8 +136,13 @@ def glm_reader(config, read):
                 matrix = np.concatenate(list(read(f"{stem}experts.{i}.{role}_proj.weight", shape[1:])))
                 yield matrix[None]
             return
-        if config["model_type"] == "glm4_moe_lite" and ".self_attn." in key:
+        if "q_lora_rank" in config and ".self_attn." in key:
             stem, role = key.rsplit(".", 2)[:2]
+            if role == "o_proj" and config["v_head_dim"] < config["qk_nope_head_dim"]+config["qk_rope_head_dim"]:
+                h, d = config["num_attention_heads"], config["v_head_dim"]
+                for part in read(key, [shape[0], h*d]):
+                    yield np.pad(part.reshape(-1, h, d), ((0,0),(0,0),(0,shape[1]//h-d))).reshape(len(part), -1)
+                return
             if role in ("ka", "k_rot", "q_rot", "q_plain", "value", "k_plain"):
                 h, a, r = config["num_attention_heads"], config["qk_nope_head_dim"], config["qk_rope_head_dim"]
                 kr, d = config["kv_lora_rank"], config["v_head_dim"]
@@ -141,6 +159,11 @@ def glm_reader(config, read):
                 x = x.reshape(heads, rows, -1)[:, cols]
                 if role.endswith("_rot"):
                     x = x.reshape(heads, r//2, 2, -1).transpose(0, 2, 1, 3)
+                if role == "value" and d < a+r:
+                    x = np.pad(x, ((0,0),(0,a+r-d),(0,0)))
+                if role in ("q_plain", "q_rot") and config.get("rope_scaling"):
+                    # Fold the constant attention temperature into Q before rotation.
+                    x = x * np.float32((1+0.1*np.log(config["rope_scaling"]["factor"]))**2)
                 yield np.ascontiguousarray(x.reshape(shape))
                 return
         yield from read(key, shape)
