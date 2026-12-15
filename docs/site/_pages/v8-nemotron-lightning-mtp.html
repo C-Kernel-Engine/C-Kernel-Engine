@@ -133,7 +133,7 @@ python -m tests.bench_lightning_horizon --checkpoint &quot;$CKPT&quot; \
   --tasks kernel summary documentation svg tool
 python -m tests.bench_lightning_horizon --checkpoint &quot;$CKPT&quot; \
   --output build/filled --fill --budgets 16384 32768 65536 131072 262144 \
-  --tokens 384 --tasks kernel summary documentation svg tool
+  --tokens 512 --tasks kernel summary documentation svg tool
 </code></pre>
 <p>The practical suite supplies 160 source tokens plus the chat template and
 task. The sweep fills the prompt with progressively longer excerpts from
@@ -159,3 +159,178 @@ acceptance rate alone cannot establish a throughput gain.</p>
 <li>Summary and documentation checks cover length, format and key terms.
   Review the prose separately for factual accuracy.</li>
 </ul>
+<h2>Short full-checkpoint controls</h2>
+<p>On 15 December 2026, all 14 BF16 shards matched the pinned SHA-256 digests.
+An Intel Core i7-14700T used four CKE threads, one warmup and three measured
+runs per mode. Each prompt used a BOS and raw completion text. All 24 output
+tokens matched between modes. The ordinary C target agreed with Transformers
+on all 42 teacher-forced positions. The largest absolute logit difference
+was 0.0000881 and the largest hidden-state difference was 0.000290.</p>
+<table>
+<thead>
+<tr>
+<th>Eight-token completion</th>
+<th style="text-align: right;">Accepted</th>
+<th style="text-align: right;">Ordinary tokens/s</th>
+<th style="text-align: right;">MTP tokens/s</th>
+<th style="text-align: right;">Ordinary total</th>
+<th style="text-align: right;">MTP total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>def add(a, b):\n    return</code></td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">1.516</td>
+<td style="text-align: right;">1.863</td>
+<td style="text-align: right;">10.57 s</td>
+<td style="text-align: right;">9.78 s</td>
+</tr>
+<tr>
+<td><code>2 + 2 =</code></td>
+<td style="text-align: right;">2/4</td>
+<td style="text-align: right;">1.508</td>
+<td style="text-align: right;">1.459</td>
+<td style="text-align: right;">8.60 s</td>
+<td style="text-align: right;">8.86 s</td>
+</tr>
+<tr>
+<td><code>Hello, how are you</code></td>
+<td style="text-align: right;">3/4</td>
+<td style="text-align: right;">1.502</td>
+<td style="text-align: right;">1.700</td>
+<td style="text-align: right;">8.62 s</td>
+<td style="text-align: right;">8.10 s</td>
+</tr>
+</tbody>
+</table>
+<p>These short controls exercise the complete hybrid model. They are too small
+to predict performance for a model family or task category. In particular,
+accepting half of the proposals on the arithmetic example did not cover
+verification and draft overhead.</p>
+<h2>Practical CKE tasks with tool access</h2>
+<p>The 32,768-token budget was a ceiling. These prompts used 490 to 545
+tokens including 160 source tokens, instructions and a tool definition.
+Each pair ran once on eight threads on the same i7-14700T. The comparison
+covers greedy decode after a shared prefill. Both modes produced the same
+396 tokens across five tasks. The source text and prompts are defined in
+<code>tests/lightning_tasks.py</code> and <code>tests/bench_lightning_horizon.py</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: right;">Prompt</th>
+<th style="text-align: right;">Output</th>
+<th style="text-align: right;">Accepted</th>
+<th style="text-align: right;">Ordinary</th>
+<th style="text-align: right;">MTP</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q4_0 unpacker</td>
+<td style="text-align: right;">545</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">12/12</td>
+<td style="text-align: right;">14.32 s</td>
+<td style="text-align: right;">11.02 s</td>
+<td>Requested guide</td>
+</tr>
+<tr>
+<td>Summary</td>
+<td style="text-align: right;">495</td>
+<td style="text-align: right;">65</td>
+<td style="text-align: right;">27/38</td>
+<td style="text-align: right;">33.96 s</td>
+<td style="text-align: right;">35.88 s</td>
+<td>One sentence instead of two</td>
+</tr>
+<tr>
+<td>Documentation</td>
+<td style="text-align: right;">507</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">12/12</td>
+<td style="text-align: right;">14.80 s</td>
+<td style="text-align: right;">12.30 s</td>
+<td>Requested guide</td>
+</tr>
+<tr>
+<td>SVG</td>
+<td style="text-align: right;">511</td>
+<td style="text-align: right;">256</td>
+<td style="text-align: right;">122/133</td>
+<td style="text-align: right;">151.66 s</td>
+<td style="text-align: right;">124.64 s</td>
+<td>Truncated, malformed XML</td>
+</tr>
+<tr>
+<td>Tool call</td>
+<td style="text-align: right;">490</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">12/12</td>
+<td style="text-align: right;">23.04 s</td>
+<td style="text-align: right;">16.83 s</td>
+<td>Valid local lookup</td>
+</tr>
+</tbody>
+</table>
+<p>Only the explicit tool request passed the requested task check. The two
+unsolicited guide requests were valid first-turn tool syntax, but did not
+deliver the requested artifacts. The harness stops at the first tool boundary.
+It does not feed the result back for another turn. Even 122 accepted tokens
+on the SVG task did not produce a usable diagram.</p>
+<p>For an unaided comparison, omit the tool from the selected tasks.</p>
+<pre><code class="language-bash">CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m tests.bench_lightning_horizon \
+  --checkpoint &quot;$CKPT&quot; --output build/unaided --budgets 32768 --tokens 256 \
+  --tasks kernel documentation
+</code></pre>
+<p>The filled sweep requests longer summaries and documentation with source
+filenames. Other than the explicit tool case it instructs the model to work
+from the supplied sources. These prompts differ from the practical controls.
+Compare MTP against ordinary decode within each task and context length.
+The runner updates <code>report.html</code> after every completed pair, with escaped
+model output for review.</p>
+<h2>Unaided retry</h2>
+<p>Under the same 32,768-token budget, removing the tool definition shortened
+the prompt and changed model behavior. These are single paired measurements.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: right;">Prompt</th>
+<th style="text-align: right;">Output</th>
+<th style="text-align: right;">Accepted</th>
+<th style="text-align: right;">Ordinary</th>
+<th style="text-align: right;">MTP</th>
+<th>Review</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q4_0 unpacker</td>
+<td style="text-align: right;">280</td>
+<td style="text-align: right;">83</td>
+<td style="text-align: right;">40/43</td>
+<td style="text-align: right;">41.43 s</td>
+<td style="text-align: right;">33.78 s</td>
+<td>Failed numerical test</td>
+</tr>
+<tr>
+<td>Documentation</td>
+<td style="text-align: right;">242</td>
+<td style="text-align: right;">92</td>
+<td style="text-align: right;">34/58</td>
+<td style="text-align: right;">44.32 s</td>
+<td style="text-align: right;">47.50 s</td>
+<td>Passed structure, failed source review</td>
+</tr>
+</tbody>
+</table>
+<p>The unpacker indexed the input with <code>i / 2</code> for 16 iterations, read only
+the first eight packed bytes and left half of the 32 outputs unwritten.
+The documentation suggested <code>ggml_get_default_qparams</code> and
+<code>ggml_is_compute_valid</code>. Neither symbol appeared in the checked CKE source.
+Neither response is ready to use. In both cases MTP preserved the ordinary
+answer exactly. The faster kernel response and slower documentation response
+illustrate why acceptance, wall time and task quality need separate checks.</p>

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import html
 import json
 import os
 import tempfile
@@ -20,6 +21,37 @@ def write_json(path, item):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(item, indent=2) + "\n")
     tmp.replace(path)
+
+
+def report(folder):
+    """Publish only completed samples. Never execute generated markup in the report."""
+    rows = []
+    for path in sorted(folder.glob("[0-9]*-*.json"), key=lambda p: int(p.name.split("-")[0])):
+        r = load_unique_json(path)
+        passed = "Pass" if r["check_passed"] else "Review"
+        answer = html.escape(r["answer"])
+        rows.append(f"""<tr><td>{r["budget"]:,}<td>{r["prompt_tokens"]:,}
+<td><details><summary>{html.escape(r["task"])}</summary><pre>{answer}</pre></details>
+<td>{len(r["output_ids"])}<td>{r["accepted"]}/{r["proposed"]}
+<td>{r["ordinary_seconds"]:.2f}<td>{r["mtp_seconds"]:.2f}
+<td>{r["decode_speedup"]:.2f}×<td>{passed}</tr>""")
+    tmp = folder / "report.tmp"
+    tmp.write_text(
+        """<!doctype html><meta charset="utf-8"><title>Lightning CPU task results</title>
+<style>body{font:16px system-ui;margin:3vw;color:#19324a}table{border-collapse:collapse}
+th,td{padding:.65rem;border-bottom:1px solid #ccd6df;text-align:left;vertical-align:top}
+th{background:#e8f1f6}pre{max-width:32rem;white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer;color:#076c63}</style>
+<h1>Lightning CPU task results</h1>
+<p>Each completed pair produced identical greedy tokens. Select a task to review the answer.
+Times in seconds exclude the shared prompt. Speedup above 1× favors MTP.
+The final column reports the task check. A structural pass still needs human review.</p>
+<table><thead><tr><th>Budget<th>Prompt<th>Task<th>Output tokens<th>Accepted<th>Ordinary<th>MTP<th>Speedup<th>Check</tr></thead>
+<tbody>"""
+        + "".join(rows)
+        + "</tbody></table>"
+    )
+    tmp.replace(folder / "report.html")
 
 
 def material():
@@ -94,7 +126,7 @@ def advance(target, draft, ids, last, callback=None):
     return anchor, last
 
 
-def compare(target, draft, anchor, hidden, tokenizer, task, limit, stops, reverse):
+def compare(target, draft, anchor, hidden, tokenizer, task, limit, stops, reverse, filled):
     closing_tool = tokenizer.token_to_id("</tool_call>")
     modes = [("ordinary", None), ("mtp", draft)]
     reports = {}
@@ -120,7 +152,7 @@ def compare(target, draft, anchor, hidden, tokenizer, task, limit, stops, revers
         "answer": answer,
         "output_ids": tokens,
         "stopped": stopped,
-        "check_passed": stopped and check(task, answer),
+        "check_passed": stopped and check(task, answer, filled=filled),
         "ordinary_seconds": ordinary["decode_seconds"],
         "mtp_seconds": mtp["decode_seconds"],
         "decode_speedup": ordinary["decode_seconds"] / mtp["decode_seconds"],
@@ -141,7 +173,9 @@ def run(args, root, folder, c, tokenizer, target, draft):
     marker = "__CKE_SOURCE_EXCERPTS__"
 
     def parts(task):
-        before, after = chat(root, task, marker, offer_tool="tool" in args.tasks).split(marker)
+        before, after = chat(root, task, marker, offer_tool="tool" in args.tasks, filled=args.fill).split(
+            marker
+        )
         return encode(before), encode(after)
 
     prefix, _ = parts(args.tasks[0])
@@ -211,7 +245,9 @@ def run(args, root, folder, c, tokenizer, target, draft):
             prompt_length = target.position
             if prompt_length + args.tokens > budget:
                 raise ValueError("prompt exceeds budget")
-            result = compare(target, draft, anchor, row, tokenizer, task, args.tokens, stops, j % 2 == 1)
+            result = compare(
+                target, draft, anchor, row, tokenizer, task, args.tokens, stops, j % 2 == 1, args.fill
+            )
             result.update(
                 key=key,
                 task=task,
@@ -221,6 +257,7 @@ def run(args, root, folder, c, tokenizer, target, draft):
                 threads=os.environ.get("CK_NUM_THREADS"),
             )
             write_json(path, result)
+            report(folder)
             print(json.dumps(result), flush=True)
             last = restore(checkpoint, key, target, draft)
 
