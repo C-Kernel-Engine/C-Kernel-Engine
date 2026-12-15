@@ -15,6 +15,7 @@ var annotated_dup =
     [ "CacheInfo", "structCacheInfo.html", "structCacheInfo" ],
     [ "CacheTopology", "structCacheTopology.html", "structCacheTopology" ],
     [ "ck_audio_conv1d_job", "structck__audio__conv1d__job.html", "structck__audio__conv1d__job" ],
+    [ "ck_bf16_projection", "structck__bf16__projection.html", "structck__bf16__projection" ],
     [ "ck_block_iq2_s", "structck__block__iq2__s.html", "structck__block__iq2__s" ],
     [ "ck_block_iq2_xs", "structck__block__iq2__xs.html", "structck__block__iq2__xs" ],
     [ "ck_block_iq3_s", "structck__block__iq3__s.html", "structck__block__iq3__s" ],

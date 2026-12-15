@@ -136,6 +136,7 @@ $(function(){initNavTree('attention__decode__append__checked_8c.html','',''); })
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:adefd4067595fa5c5a4a3d63497d7f041" id="r_adefd4067595fa5c5a4a3d63497d7f041"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adefd4067595fa5c5a4a3d63497d7f041">ck_attention_decode_append_checked_f32</a> (const float *q, size_t q_elements, const float *k_new, size_t k_new_elements, const float *v_new, size_t v_new_elements, float *k_cache, size_t k_cache_elements, float *v_cache, size_t v_cache_elements, float *scores, size_t score_elements, float *staged_output, size_t staged_output_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t cache_capacity, size_t head_dim, size_t position)</td></tr>
+<tr class="memitem:abfa0e41aa3332b35cd71e55b39f07e3f" id="r_abfa0e41aa3332b35cd71e55b39f07e3f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abfa0e41aa3332b35cd71e55b39f07e3f">ck_attention_decode_append_pair_checked_f32</a> (const float *q, size_t q_elements, const float *k_new, size_t k_new_elements, const float *v_new, size_t v_new_elements, float *k_cache, size_t k_cache_elements, float *v_cache, size_t v_cache_elements, float *scores, size_t score_elements, float *staged_output, size_t staged_output_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t cache_capacity, size_t head_dim, size_t position)</td></tr>
 <tr class="memitem:a537d8eec176393d05d0a209e72fdc988" id="r_a537d8eec176393d05d0a209e72fdc988"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a537d8eec176393d05d0a209e72fdc988">ck_disjoint</a> (const void *a, size_t a_elements, const void *b, size_t b_elements)</td></tr>
 <tr class="memitem:a995baa5e9b23b404381beda456e507be" id="r_a995baa5e9b23b404381beda456e507be"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a995baa5e9b23b404381beda456e507be">ck_kv_cache_seed_checked_f32</a> (const float *k, size_t k_elements, const float *v, size_t v_elements, float *k_cache, size_t k_cache_elements, float *v_cache, size_t v_cache_elements, size_t kv_heads, size_t tokens, size_t cache_capacity, size_t head_dim)</td></tr>
 <tr class="memitem:ae9151d718864af23a6530aa7e8da7f46" id="r_ae9151d718864af23a6530aa7e8da7f46"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae9151d718864af23a6530aa7e8da7f46">ck_mul_size</a> (size_t a, size_t b, size_t *result)</td></tr>
@@ -355,6 +356,157 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__decode__append__checked_8c_source.html#l00025">ck_disjoint()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00009">ck_mul_size()</a>, <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>, <a class="el" href="tokenizer_8h_source.html#l00329">score</a>, and <a class="el" href="tokenizer_8h_source.html#l00308">token</a>.</p>
 
+<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00165">ck_attention_decode_append_pair_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="abfa0e41aa3332b35cd71e55b39f07e3f" name="abfa0e41aa3332b35cd71e55b39f07e3f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abfa0e41aa3332b35cd71e55b39f07e3f">&#9670;&#160;</a></span>ck_attention_decode_append_pair_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_attention_decode_append_pair_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>q</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>q_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>k_new</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>k_new_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>v_new</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>v_new_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>k_cache</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>k_cache_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>v_cache</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>v_cache_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scores</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>score_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>staged_output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>staged_output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>kv_heads</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>cache_capacity</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>head_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>position</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="attention__decode__append__checked_8c_source.html#l00165">165</a> of file <a class="el" href="attention__decode__append__checked_8c_source.html">attention_decode_append_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  176</span>{</div>
+<div class="line"><span class="lineno">  177</span>    <span class="keywordtype">size_t</span> qn, kn;</div>
+<div class="line"><span class="lineno">  178</span>    <span class="keywordflow">if</span> (position &gt;= cache_capacity || cache_capacity - position &lt; 2 ||</div>
+<div class="line"><span class="lineno">  179</span>        !<a class="code hl_function" href="#ae9151d718864af23a6530aa7e8da7f46">ck_mul_size</a>(heads, head_dim, &amp;qn) || !<a class="code hl_function" href="#ae9151d718864af23a6530aa7e8da7f46">ck_mul_size</a>(kv_heads, head_dim, &amp;kn) ||</div>
+<div class="line"><span class="lineno">  180</span>        !qn || !kn || qn &gt; SIZE_MAX/2 || kn &gt; SIZE_MAX/2 ||</div>
+<div class="line"><span class="lineno">  181</span>        q_elements != 2*qn || output_elements != 2*qn ||</div>
+<div class="line"><span class="lineno">  182</span>        k_new_elements != 2*kn || v_new_elements != 2*kn) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  183</span> </div>
+<div class="line"><span class="lineno">  184</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *reads[] = {q, k_new, v_new};</div>
+<div class="line"><span class="lineno">  185</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> rn[] = {q_elements, k_new_elements, v_new_elements};</div>
+<div class="line"><span class="lineno">  186</span>    <span class="keywordtype">float</span> *writes[] = {k_cache, v_cache, scores, staged_output, output};</div>
+<div class="line"><span class="lineno">  187</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> wn[] = {k_cache_elements, v_cache_elements, score_elements,</div>
+<div class="line"><span class="lineno">  188</span>                         staged_output_elements, output_elements};</div>
+<div class="line"><span class="lineno">  189</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 5; ++i) {</div>
+<div class="line"><span class="lineno">  190</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; 3; ++j)</div>
+<div class="line"><span class="lineno">  191</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a537d8eec176393d05d0a209e72fdc988">ck_disjoint</a>(reads[j], rn[j], writes[i], wn[i])) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  192</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; i; ++j)</div>
+<div class="line"><span class="lineno">  193</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a537d8eec176393d05d0a209e72fdc988">ck_disjoint</a>(writes[j], wn[j], writes[i], wn[i])) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  194</span>    }</div>
+<div class="line"><span class="lineno">  195</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 2; ++i) {</div>
+<div class="line"><span class="lineno">  196</span>        <span class="keywordtype">int</span> rc = <a class="code hl_function" href="#adefd4067595fa5c5a4a3d63497d7f041">ck_attention_decode_append_checked_f32</a>(q+i*qn, qn, k_new+i*kn, kn,</div>
+<div class="line"><span class="lineno">  197</span>            v_new+i*kn, kn, k_cache, k_cache_elements, v_cache, v_cache_elements,</div>
+<div class="line"><span class="lineno">  198</span>            scores, score_elements, staged_output, staged_output_elements,</div>
+<div class="line"><span class="lineno">  199</span>            output+i*qn, qn, heads, kv_heads, cache_capacity, head_dim, position+i);</div>
+<div class="line"><span class="lineno">  200</span>        <span class="keywordflow">if</span> (rc) <span class="keywordflow">return</span> rc;</div>
+<div class="line"><span class="lineno">  201</span>    }</div>
+<div class="line"><span class="lineno">  202</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  203</span>}</div>
+<div class="ttc" id="aattention__decode__append__checked_8c_html_adefd4067595fa5c5a4a3d63497d7f041"><div class="ttname"><a href="#adefd4067595fa5c5a4a3d63497d7f041">ck_attention_decode_append_checked_f32</a></div><div class="ttdeci">int ck_attention_decode_append_checked_f32(const float *q, size_t q_elements, const float *k_new, size_t k_new_elements, const float *v_new, size_t v_new_elements, float *k_cache, size_t k_cache_elements, float *v_cache, size_t v_cache_elements, float *scores, size_t score_elements, float *staged_output, size_t staged_output_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t cache_capacity, size_t head_dim, size_t position)</div><div class="ttdef"><b>Definition</b> <a href="attention__decode__append__checked_8c_source.html#l00063">attention_decode_append_checked.c:63</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="attention__decode__append__checked_8c_source.html#l00063">ck_attention_decode_append_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00025">ck_disjoint()</a>, and <a class="el" href="attention__decode__append__checked_8c_source.html#l00009">ck_mul_size()</a>.</p>
+
 </div>
 </div>
 <a id="a537d8eec176393d05d0a209e72fdc988" name="a537d8eec176393d05d0a209e72fdc988"></a>
@@ -405,7 +557,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__decode__append__checked_8c_source.html#l00015">ck_region()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00063">ck_attention_decode_append_checked_f32()</a>, and <a class="el" href="attention__decode__append__checked_8c_source.html#l00033">ck_kv_cache_seed_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00063">ck_attention_decode_append_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00165">ck_attention_decode_append_pair_checked_f32()</a>, and <a class="el" href="attention__decode__append__checked_8c_source.html#l00033">ck_kv_cache_seed_checked_f32()</a>.</p>
 
 </div>
 </div>
@@ -548,7 +700,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   12</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   13</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00063">ck_attention_decode_append_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00033">ck_kv_cache_seed_checked_f32()</a>, and <a class="el" href="attention__decode__append__checked_8c_source.html#l00015">ck_region()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00063">ck_attention_decode_append_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00165">ck_attention_decode_append_pair_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00033">ck_kv_cache_seed_checked_f32()</a>, and <a class="el" href="attention__decode__append__checked_8c_source.html#l00015">ck_region()</a>.</p>
 
 </div>
 </div>
