@@ -635,7 +635,7 @@ class CKModel:
                 errors.append(
                     "runtime artifacts look stale; "
                     f"{newest.name} is newer than {lib_path.name}. "
-                    "Rebuild this run dir with ck_run_v7.py run --force-convert --force-compile "
+                    "Rebuild this run dir with the matching compiler and --force-convert --force-compile "
                     "before retrying inference."
                 )
             if model_c_path.exists() and model_c_path.stat().st_mtime > runtime_mtime:

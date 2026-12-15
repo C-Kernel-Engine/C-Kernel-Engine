@@ -1327,6 +1327,7 @@ def step_build_ir(
     prefill_chunk_len: int | None = None,
     logits_layout: str | None = None,
     prefill_policy: str = "auto",
+    thinking_mode: str = "auto",
     prefill_manifest_path: Path | None = None,
     refresh_circuit: bool = True,
 ) -> dict[str, Path]:
@@ -1352,8 +1353,11 @@ def step_build_ir(
 
     decode_ready = all(path.exists() for path in outputs.values())
     stamp_path = output_dir / IR_STAMP_NAME
+    template_path = manifest_path.parent / "chat_template.jinja"
     ir_inputs = {
         "schema": "ck-v8-ir-bundle-v1",
+        "chat_template": _file_identity(template_path) if template_path.is_file() else None,
+        "thinking_mode": thinking_mode,
         "manifest": _file_identity(manifest_path),
         "prefill_manifest": _file_identity(prefill_manifest_path) if prefill_manifest_path else None,
         "context_len": int(context_len) if context_len is not None else None,
@@ -1362,6 +1366,7 @@ def step_build_ir(
         "prefill_policy": str(prefill_policy),
         "planner_sources": _tree_identity(
             [
+                PROJECT_ROOT / "scripts" / "chat_contract.py",
                 SCRIPTS_DIR / "build_ir_v8.py",
                 *sorted((V8_ROOT / "dsl_compiler").glob("*.py")),
                 SCRIPTS_DIR / "plan_terminal_rows_v8.py",
@@ -1408,6 +1413,8 @@ def step_build_ir(
         if mode == "decode":
             cmd.extend(["--manifest-map-output", str(outputs["manifest_map"])])
             cmd.extend(["--init-output", str(outputs["init_ir"])])
+            if thinking_mode != "auto":
+                cmd.extend(["--thinking-mode", thinking_mode])
         if context_len is not None:
             cmd.extend(["--context-len", str(int(context_len))])
         if prefill_chunk_len is not None:
@@ -2248,6 +2255,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
         prefill_chunk_len=getattr(args, "prefill_chunk_len", None),
         logits_layout=args.logits_layout,
         prefill_policy=getattr(args, "prefill_policy", "auto"),
+        thinking_mode=getattr(args, "thinking_mode", "auto"),
     )
     if getattr(args, "plan_only", False):
         log(f"  Memory plan certified without code generation: {work_dir}", C_GREEN)

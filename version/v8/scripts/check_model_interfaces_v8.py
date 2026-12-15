@@ -8,6 +8,7 @@ import signal
 import socket
 import subprocess
 import time
+import urllib.error
 import urllib.request
 
 from run_regression_v8 import (
@@ -41,13 +42,46 @@ def check_lookup(base, lookup):
     }
 
 
-def serve(model, name, log):
+def check_native_http(url, expected):
+    request = {"model": "local", "messages": [{"role": "user", "content": QUESTION}],
+               "temperature": 0, "max_tokens": CAPITAL.max_tokens}
+
+    def post(payload):
+        req = urllib.request.Request(url + "chat/completions", payload, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=120) as response:
+            return json.load(response)
+
+    first = post(json.dumps(request).encode())
+    if first["choices"][0]["message"]["content"].strip() != expected["text"].strip():
+        raise ValueError("native HTTP text differs from CLI")
+    if first["usage"]["prompt_tokens"] != len(expected["prompt_ids"]):
+        raise ValueError("native HTTP prompt length differs")
+    for body, status in [(b"{", 400), (b"x" * 65537, 413),
+                         (json.dumps(dict(request, stream=True)).encode(), 400),
+                         (json.dumps(dict(request, tools=[])).encode(), 400),
+                         (json.dumps(dict(request, messages=request["messages"] * 2)).encode(), 400)]:
+        try:
+            post(body)
+        except urllib.error.HTTPError as exc:
+            if exc.code != status:
+                raise
+        else:
+            raise ValueError("native server accepted an unsupported request")
+    post(json.dumps(dict(request, messages=[dict(role="user", content="Say hello.")])).encode())
+    if post(json.dumps(request).encode()) != first:
+        raise ValueError("native HTTP request isolation failed")
+    return {"text": first["choices"][0]["message"]["content"], "repeat": True}
+
+
+def serve(model, name, log, *, host=None, expected=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}/v1/"
     proc = subprocess.Popen(
+        [host, "--server", model, "--port", str(port)] if host else
         [RUN, "serve", model, "--no-build", "--model-name", name, "--host", "127.0.0.1", "--port", str(port)],
+        env=dict(os.environ, PATH="/nonexistent") if host else None,
         stdout=log,
         stderr=log,
         start_new_session=True,
@@ -66,6 +100,8 @@ def serve(model, name, log):
             raise TimeoutError("server readiness")
         if name not in [v["id"] for v in models]:
             raise ValueError("missing model")
+        if host:
+            return check_native_http(url, expected)
         outputs = []
         for stream in (False, True):
             data = dict(
@@ -122,7 +158,48 @@ def serve(model, name, log):
                 proc.wait()
 
 
-def exercise(f, root, out):
+def check_host(host, model, out, gate):
+    env = dict(os.environ, PATH="/nonexistent", HOME=str(out))
+    expected = json.loads((out / "cli.json").read_text())
+
+    def invoke(key, *flags, stdin=""):
+        trace = out / (key + ".json")
+        with (out / (key + ".log")).open("w") as log:
+            subprocess.run([host, "--bundle", model, "--max-tokens", str(CAPITAL.max_tokens),
+                            "--token-trace-json", trace, *flags], input=stdin, text=True,
+                           env=env, stdout=log, stderr=log, timeout=300, check=True)
+        data = json.loads(trace.read_text())
+        if data["prompt_tokens"] != len(expected["prompt_ids"]) or data["token_ids"] != expected["token_ids"]:
+            raise ValueError("native text token trace differs from reference CLI")
+        replay = json.loads((out / "native.json").read_text())
+        if data["first_logits_fnv1a64"] != replay["first_logits_fnv1a64"]:
+            raise ValueError("first logits differ from explicit prompt replay")
+        return {"tokens": data["generated_tokens"]}
+
+    def repl():
+        invoke("c_repl", stdin=f"{QUESTION}\n/reset\n{QUESTION}\n/exit\n")
+        log = (out / "c_repl.log").read_text()
+        if log.count("Assistant:") != 2 or "[KV cache reset]" not in log or "Goodbye!" not in log:
+            raise ValueError("native REPL did not execute two turns and reset")
+        return {"turns": 2, "reset": True}
+
+    def viz():
+        result = subprocess.check_output([host, "--viz", model], env=env, timeout=30)
+        if not result or result != (model / "ir_report.html").read_bytes():
+            raise ValueError("native report differs from compiled artifact")
+        return {"bytes": len(result)}
+
+    def http():
+        with (out / "c_http.log").open("wb") as log:
+            return serve(model, "local", log, host=host, expected=expected)
+
+    gate("c_text", lambda: invoke("c_text", "--prompt", QUESTION))
+    gate("c_repl", repl)
+    gate("c_viz", viz)
+    gate("c_http", http)
+
+
+def exercise(f, root, out, host=None):
     name = f.family_id
     gguf = _resolve_gguf_path(f.model)
     if not gguf or not gguf.is_file():
@@ -273,6 +350,8 @@ def exercise(f, root, out):
         gate("server", server)
         gate("harness", harness)
         gate("prompt_lookup", lookup)
+        if host:
+            check_host(host, model, out, gate)
     return gates
 
 
@@ -280,6 +359,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--families", type=Path, default=REG / "families.json")
     p.add_argument("--family", action="append")
+    p.add_argument("--native-host", type=Path, help="also test ck-host-v8 with an empty executable search path")
     p.add_argument("--run-root", type=Path, required=True)
     p.add_argument("--report-root", type=Path, required=True)
     args = p.parse_args()
@@ -294,7 +374,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     result = {}
     for family in families:
-        result[family.family_id] = exercise(family, args.run_root.resolve(), out)
+        result[family.family_id] = exercise(family, args.run_root.resolve(), out, args.native_host)
         (out / "report.json").write_text(json.dumps(result, indent=2) + "\n")
     return int(any(g["status"] != "pass" for row in result.values() for g in row.values()))
 

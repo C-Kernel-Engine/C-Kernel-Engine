@@ -116,6 +116,9 @@ def _make_qwen3_decoder_manifest(*, include_tokenizer_contract: bool = False) ->
         for token_id, piece in zip(chat_ids, chat_pieces):
             vocab_tokens[token_id] = piece
 
+        for token_id, piece in enumerate("/_hk<>", start=18):
+            vocab_tokens[token_id] = piece
+
     vocab_offsets: list[int] = []
     vocab_strings = bytearray()
     for token in vocab_tokens:
@@ -227,6 +230,7 @@ def _build_tiny_decoder_runtime(
     *,
     include_tokenizer_contract: bool = False,
     batched_prefill: bool = False,
+    thinking_mode: str = "auto",
     stop_token_ids: list[int] | None = None,
     special_token_overrides: dict[str, object] | None = None,
     inject_prefill_failure: bool = False,
@@ -234,6 +238,9 @@ def _build_tiny_decoder_runtime(
     manifest = _make_qwen3_decoder_manifest(
         include_tokenizer_contract=include_tokenizer_contract
     )
+    if thinking_mode == "suppressed":
+        # The no-merge fixture encodes the extra directives byte by byte.
+        manifest["config"].update(context_length=96, max_seq_len=96)
     if stop_token_ids is not None:
         manifest["special_tokens"]["stop_token_ids"] = stop_token_ids
     if special_token_overrides is not None:
@@ -278,7 +285,7 @@ def _build_tiny_decoder_runtime(
         if mode == "decode":
             args.extend(["--manifest-map-output", str(manifest_map)])
             if include_tokenizer_contract:
-                args.extend(["--init-output", str(init_path)])
+                args.extend(["--init-output", str(init_path), "--thinking-mode", thinking_mode])
         rc = build_ir_v8.main(args)
         if rc != 0:
             raise AssertionError(f"build_ir_v8 failed for mode={mode}")
@@ -2379,6 +2386,30 @@ class V8NativeBridgeHostTests(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+
+    def test_native_bundle_uses_compiled_thinking_mode_and_respects_markers(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            so, _, _ = _build_tiny_decoder_runtime(
+                root, include_tokenizer_contract=True, thinking_mode="suppressed",
+            )
+            (root / "libmodel.so").symlink_to(so.name)
+            fmt = ctypes.CDLL(str(so)).ck_model_format_chat
+            fmt.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+            fmt.restype = ctypes.c_int
+            for prompt, body in (("Hello", "/no_think\nHello"), ("/THINK Hello", "/THINK Hello")):
+                output = ctypes.create_string_buffer(512)
+                self.assertGreater(fmt(None, prompt.encode(), output, len(output)), 0)
+                self.assertEqual(output.value.decode(), f"<|im_start|>user\n{body}<|im_end|>\n"
+                                 "<|im_start|>assistant\n<think>\n\n</think>\n\n")
+            report = root / "ir_report.html"
+            cmd = [CK_CLI_V8, "--viz", root]
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+            report.write_bytes(b"<html>compiled IR</html>")
+            self.assertEqual(subprocess.check_output(cmd), report.read_bytes())
+            run = subprocess.run([CK_CLI_V8, "--bundle", root, "--prompt", "Hello", "--max-tokens", "1"],
+                                 env={"PATH": "/nonexistent", "CK_NUM_THREADS": "1"}, capture_output=True, timeout=30)
+            self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_generated_runtime_exports_circuit_chat_and_stop_contracts(self) -> None:
         with tempfile.TemporaryDirectory(prefix="v8_native_chat_contract_") as tmpdir:

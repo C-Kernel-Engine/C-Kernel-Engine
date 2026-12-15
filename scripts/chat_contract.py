@@ -291,6 +291,19 @@ def _infer_explicit_contract_name(
     return None
 
 
+def resolve_declared_chat_contract(declarations: dict[str, Any], chat_template: Optional[str]):
+    """Apply only a circuit-declared override for the exact publisher template."""
+    declared_contract = normalize_chat_contract(declarations.get("chat_contract"))
+    if declared_contract is not None and chat_template:
+        digest = hashlib.sha256(chat_template.encode("utf-8")).hexdigest()
+        overrides = declarations.get("chat_contract_by_template_sha256", {}).get(digest)
+        if overrides is not None:
+            if not isinstance(overrides, dict):
+                raise ValueError(f"invalid chat contract override for template SHA-256 {digest}")
+            declared_contract = normalize_chat_contract({**declared_contract, **overrides})
+    return declared_contract
+
+
 def build_chat_contract(
     *,
     template_data: Optional[dict[str, Any]] = None,
@@ -304,14 +317,7 @@ def build_chat_contract(
         template_name = str(template_data.get("name") or "")
 
     declarations = (template_data or {}).get("contract", {}) if isinstance(template_data, dict) else {}
-    declared_contract = normalize_chat_contract(declarations.get("chat_contract"))
-    if declared_contract is not None and chat_template:
-        digest = hashlib.sha256(chat_template.encode("utf-8")).hexdigest()
-        overrides = declarations.get("chat_contract_by_template_sha256", {}).get(digest)
-        if overrides is not None:
-            if not isinstance(overrides, dict):
-                raise ValueError(f"invalid chat contract override for template SHA-256 {digest}")
-            declared_contract = normalize_chat_contract({**declared_contract, **overrides})
+    declared_contract = resolve_declared_chat_contract(declarations, chat_template)
     contract = declared_contract
 
     explicit_name = _infer_explicit_contract_name(

@@ -837,6 +837,11 @@ def _generate_chat_contract_c_api(
         user_suffix = str(turn_suffix_by_role.get("user", user_suffix))
 
     thinking_default = str(chat_contract.get("thinking_mode_default") or "").strip()
+    conversation_by_mode = chat_contract.get("conversation_prefix_by_thinking_mode")
+    if thinking_default and isinstance(conversation_by_mode, dict):
+        override = conversation_by_mode.get(thinking_default)
+        if isinstance(override, str):
+            conversation_prefix = override
     assistant_by_mode = chat_contract.get("assistant_generation_prefix_by_thinking_mode")
     if thinking_default and isinstance(assistant_by_mode, dict):
         override = assistant_by_mode.get(thinking_default)
@@ -870,7 +875,31 @@ def _generate_chat_contract_c_api(
     def lit(value: str) -> str:
         return _c_string_literal(value)
 
+    markers = [last_user_prefix, *(chat_contract.get("last_user_prefix_suppression_markers") or [])]
+    guard = " && ".join(
+        f"!ck_model_chat_contains(user_value, {lit(marker)})"
+        for marker in markers if isinstance(marker, str) and marker.strip()
+    ) if last_user_prefix else ""
+    user_guard = f"if ({guard}) " if guard else ""
+    marker_helper = """
+static int ck_model_chat_contains(const char *text, const char *marker) {
+    for (; *text; ++text) {
+        size_t i = 0;
+        while (marker[i] && text[i]) {
+            unsigned char a = text[i], b = marker[i];
+            if (a >= 'A' && a <= 'Z') a += 'a' - 'A';
+            if (b >= 'A' && b <= 'Z') b += 'a' - 'A';
+            if (a != b) break;
+            ++i;
+        }
+        if (!marker[i]) return 1;
+    }
+    return 0;
+}
+""" if guard else ""
+
     return f"""
+{marker_helper}
 /* Chat formatting is generated from the circuit chat_contract. The host must
  * not infer prompt syntax from the model name. */
 static int ck_model_chat_append(char *output, int capacity, int position, const char *text) {{
@@ -921,7 +950,7 @@ CK_EXPORT int ck_model_format_chat(const char *system_text,
             position = ck_model_chat_append(output, output_capacity, position, {lit(system_separator)});
         }}
     }}
-    position = ck_model_chat_append(output, output_capacity, position, {lit(last_user_prefix)});
+    {user_guard}position = ck_model_chat_append(output, output_capacity, position, {lit(last_user_prefix)});
     position = ck_model_chat_append(output, output_capacity, position, user_value);
     position = ck_model_chat_append(output, output_capacity, position, {lit(user_suffix)});
     position = ck_model_chat_append(output, output_capacity, position, {lit(assistant_prefix)});

@@ -73,6 +73,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from jsonschema import Draft202012Validator
+from scripts.chat_contract import resolve_declared_chat_contract
 
 # Preserve the builder import surface for existing CLI and library callers.
 from version.v8.dsl_compiler.configuration import (
@@ -592,6 +593,8 @@ def main(args: List[str]) -> int:
         default="auto",
         help="Logits buffer layout (auto=last; full reserves context_len x vocab and is for training)"
     )
+    parser.add_argument("--thinking-mode", choices=("auto", "visible", "suppressed"), default="auto",
+                        help="Select circuit prefixes for the generated single-turn formatter")
     parser.add_argument(
         "--prefill-policy-override",
         choices=["auto", "batched", "sequential_decode"],
@@ -901,6 +904,21 @@ def main(args: List[str]) -> int:
     # Generate and write init IR (rope_init, etc.)
     if parsed_args.init_output:
         config = manifest.get("config", {})
+        # Init emits the native single-turn formatter. Share the publisher
+        # template selection with the chat client, without mutating the manifest.
+        declarations = (manifest.get("template") or {}).get("contract") or {}
+        contract = config.get("chat_contract")
+        if not isinstance(contract, dict):
+            contract = declarations.get("chat_contract")
+        if isinstance(contract, dict):
+            template = Path(manifest_path).parent / "chat_template.jinja"
+            if declarations.get("chat_contract_by_template_sha256") and template.is_file():
+                contract = resolve_declared_chat_contract(
+                    dict(declarations, chat_contract=contract), template.read_bytes().decode("utf-8")
+                )
+            if parsed_args.thinking_mode != "auto":
+                contract = dict(contract, thinking_mode_default=parsed_args.thinking_mode)
+            config = dict(config, chat_contract=contract)
         init_ir = generate_init_ir(manifest, config)
         with open(parsed_args.init_output, 'w') as f:
             json.dump(init_ir, f, indent=2)
