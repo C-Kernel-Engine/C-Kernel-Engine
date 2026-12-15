@@ -238,6 +238,11 @@ def run(checkpoint, request_path, output, *, blas=True, limit=None, keep_arena=F
                                                 for label, token in options}}
             for i, (name, _, options) in enumerate(packed.answers)
         ]
+        for question in report["questions"]:
+            scores = question["raw_option_scores"]
+            if not all(math.isfinite(value) for value in scores.values()):
+                raise ValueError("generated decision scores must be finite")
+            question["winner"] = max(scores, key=scores.get)
     else:
         np.save(output / "hidden.npy", observed, allow_pickle=False)
     if expected is not None:

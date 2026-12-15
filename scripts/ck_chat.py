@@ -72,8 +72,12 @@ except ImportError:
     pass
 
 # Always have GGUF tokenizer available
-from chat_contract import build_chat_contract, hydrate_chat_contract, normalize_chat_contract, resolve_chat_template_mode
-from gguf_tokenizer import GGUFTokenizer, Tokenizer as GGUFTokenizerWrapper
+if __package__:
+    from .chat_contract import build_chat_contract, hydrate_chat_contract, normalize_chat_contract, resolve_chat_template_mode
+    from .gguf_tokenizer import GGUFTokenizer, Tokenizer as GGUFTokenizerWrapper
+else:
+    from chat_contract import build_chat_contract, hydrate_chat_contract, normalize_chat_contract, resolve_chat_template_mode
+    from gguf_tokenizer import GGUFTokenizer, Tokenizer as GGUFTokenizerWrapper
 
 
 class _SimpleEncoding:
@@ -381,6 +385,20 @@ def _model_root_for_runtime(model_dir: Path) -> Path:
         if re.fullmatch(r"\.ck_build(?:_v[0-9]+)?", model_dir.name)
         else model_dir
     )
+
+
+def load_hf_tokenizer(path: Path, *, expected_sha256: str | None = None):
+    """Use the chat host's HF tokenizer, optionally checking pinned bytes."""
+    import hashlib
+
+    if not HF_TOKENIZER_AVAILABLE:
+        raise RuntimeError("Install tokenizers to load the requested tokenizer.json")
+    if expected_sha256 is None:
+        return Tokenizer.from_file(str(path))
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError("tokenizer digest mismatch")
+    return Tokenizer.from_str(raw.decode())
 
 
 def _load_transformers_auto_tokenizer():
@@ -890,7 +908,7 @@ class CKModel:
             return True
         if tokenizer_json.exists() and HF_TOKENIZER_AVAILABLE:
             # Use HuggingFace tokenizer if available
-            self.tokenizer = Tokenizer.from_file(str(tokenizer_json))
+            self.tokenizer = load_hf_tokenizer(tokenizer_json)
             self._apply_python_tokenizer_contract()
             print(f"Loaded HuggingFace tokenizer from {tokenizer_json}")
             return True
