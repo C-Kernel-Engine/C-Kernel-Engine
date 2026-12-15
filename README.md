@@ -878,6 +878,15 @@ sha256sum -c SHA256SUMS
 ./decode 2 4 9707 11 1879
 ```
 
+For weight-only quantization add `--packed` to the builder and the optional
+MiMo oracle below. This packs embeddings and unbiased projections in Q8_0,
+with FP32 biases, biased projections, router logits and activations. Routed
+gate/up banks use Q4_K and down banks use Q8_0. The builder converts each
+checkpoint slice before writing it. Incomplete quantization blocks fail.
+The original full-precision path remains the default. Compare greedy IDs
+within each precision, since repacking can change predictions. DeepSeek
+repacking from decoded FP8 weights does not simulate FP8 activations.
+
 The executable uses only the two local arena files. Verify their hashes
 before use. The arguments are proposal depth, output count and prompt IDs.
 The prompt and output together can use at most capacity plus one IDs.

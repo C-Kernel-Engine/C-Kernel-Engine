@@ -12,14 +12,21 @@ from tests.test_v8_mimo_mtp import check_entry
 
 
 @torch.no_grad()
-def reference(folder, tokens):
+def reference(folder, tokens, *, packed=False):
     mapping = json.loads((folder/"model.safetensors.index.json").read_text())["weight_map"]
     c = json.loads((folder/"config.json").read_text())
 
     def get(name, rows=None):
         with safe_open(folder/mapping[name], framework="pt") as shard:
             tensor = shard.get_tensor(name)
-            return (tensor if rows is None else tensor[rows]).float()
+            result = (tensor if rows is None else tensor[rows]).float()
+            if packed and result.ndim == 2 and name.removesuffix(".weight")+".bias" not in mapping:
+                # Recompute quantization from checkpoint tensors without reading the packed arena.
+                for chunk in result.split(1024):
+                    blocks = chunk.view(-1, 32)
+                    scale = (blocks.abs().amax(1, keepdim=True)/127).half().float().clamp_min_(2**-24)
+                    blocks.div_(scale).round_().clamp_(-127, 127).mul_(scale)
+            return result
 
     def norm(x, name):
         return F.rms_norm(x, (x.shape[-1],), get(name+".weight"), c["rms_norm_eps"])
@@ -59,7 +66,7 @@ def reference(folder, tokens):
     return pred, hidden[:-1].numpy(), (out.numpy(), proj(out, "lm_head").numpy())
 
 
-def replay(checkpoint, bundle, prompt, count, depth):
+def replay(checkpoint, bundle, prompt, count, depth, *, packed=False):
     if depth <= 0 or count <= 0 or len(prompt) < 2:
         raise ValueError("need a prompt pair and positive depth and count")
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=bundle, check=True)
@@ -75,7 +82,7 @@ def replay(checkpoint, bundle, prompt, count, depth):
         raise ValueError(f"native disagreement: {baseline} vs {assisted}")
     # Each output is checked at its causal predecessor, including corrections.
     tokens = prompt + ids[:-1]
-    pred, previous, expected = reference(checkpoint, tokens)
+    pred, previous, expected = reference(checkpoint, tokens, packed=packed)
     if pred[len(prompt)-1:] != ids:
         raise ValueError(f"target differs from PyTorch: {pred[len(prompt)-1:]} vs {ids}")
     check_entry(bundle, "draft", tokens[1:], expected, previous)
@@ -89,5 +96,6 @@ if __name__ == "__main__":
     parser.add_argument("--prompt", nargs="+", type=int, default=[9707, 11, 1879])
     parser.add_argument("--count", type=int, default=3)
     parser.add_argument("--depth", type=int, default=2)
+    parser.add_argument("--packed", action="store_true")
     args = parser.parse_args()
-    replay(args.checkpoint, args.bundle, args.prompt, args.count, args.depth)
+    replay(args.checkpoint, args.bundle, args.prompt, args.count, args.depth, packed=args.packed)

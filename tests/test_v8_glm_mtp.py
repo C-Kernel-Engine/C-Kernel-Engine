@@ -55,3 +55,36 @@ def test_generated_pair(tmp_path, lite):
 def test_unsupported(change):
     with pytest.raises(ValueError):
         glm_decoder(config(True) | change, 8, draft=True)
+
+
+@pytest.mark.parametrize("variant", ["air", "flash", "yarn"])
+def test_packed_routed(tmp_path, variant):
+    from version.v8.scripts.mtp_packing_v8 import packed_graph
+    if variant == "yarn":
+        from tests.test_v8_deepseek_mtp import geometry as deepseek_geometry
+        from version.v8.scripts.deepseek_mtp_v8 import deepseek_decoder as decoder
+        c = deepseek_geometry()
+    else:
+        c = config(variant == "flash")
+        decoder = glm_decoder
+    c.update(hidden_size=256, intermediate_size=256, moe_intermediate_size=64,
+             num_attention_heads=8, q_lora_rank=32, kv_lora_rank=32)
+    rng = np.random.default_rng(1649)
+    weights = {}
+
+    def read(name, shape):
+        if name not in weights:
+            weights[name] = (rng.normal(scale=.025, size=shape) + int("norm" in name)).astype("f4")
+        yield weights[name]
+
+    t, d = (decoder(c, 12, draft=b) for b in (False, True))
+    g = packed_graph(d[0])
+    assert {dtype for _, dtype in g.weights.values()} == {"F32", "Q4_K", "Q8_0"}
+    assert all(dtype == "F32" for k, (_, dtype) in g.weights.items() if k.endswith("mlp.gate.weight"))
+    reader = glm_reader(c, read)
+    folder = tmp_path/"quant"
+    package(folder, t, d, (reader, reader), packed=True)
+    def run(depth):
+        return json.loads(subprocess.check_output(["./decode", str(depth), "9", "3", "1", "2", "4"],
+                                                   cwd=folder, env={}))
+    assert run(3)["tokens"] == run(0)["tokens"]

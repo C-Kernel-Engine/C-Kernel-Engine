@@ -85,8 +85,11 @@ def check_entry(folder, role, tokens, expected, inputs=None):
                 raise ValueError(f"{role} greedy ID mismatch at position {i}")
 
 
-def test_standalone(tmp_path):
+@pytest.mark.parametrize("packed", [False, True])
+def test_standalone(tmp_path, packed):
     c = geometry()
+    if packed:
+        c["intermediate_size"] = 64
     t, d = [dense_decoder(c, 16, draft=b) for b in (False, True)]
     rng = np.random.default_rng(1604)
     weights = {k: (rng.normal(scale=.1, size=shape) + int("norm" in k)).astype("f4")
@@ -96,7 +99,13 @@ def test_standalone(tmp_path):
         yield weights[key]
 
     folder = tmp_path / "pair"
-    package(folder, t, d, (reader, reader))
+    package(folder, t, d, (reader, reader), packed=packed)
+    if packed:
+        for name, value in weights.items():
+            if value.ndim == 2 and name.removesuffix(".weight")+".bias" not in weights:
+                blocks = value.reshape(-1, 32)
+                scale = (np.max(abs(blocks), axis=1) / 127).astype("f2").astype("f4")[:, None]
+                blocks[:] = np.round(blocks/scale).clip(-127, 127)*scale
     tokens = [2, 7, 4, 13]
     target = oracle(c, weights, tokens)
     check_entry(folder, "target", tokens, target)
@@ -131,3 +140,28 @@ def test_standalone(tmp_path):
 def test_unsupported_geometry(change):
     with pytest.raises(ValueError):
         dense_decoder(geometry() | change, 16, draft=True)
+
+
+def test_quant_blocks():
+    from version.v8.scripts.mtp_packing_v8 import pack
+    with pytest.raises(ValueError, match="complete"):
+        pack(np.zeros((2, 16), "f4"), "Q8_0")
+    with pytest.raises(ValueError, match="scale"):
+        pack(np.full((1, 32), 1e10, "f4"), "Q8_0")
+    x = np.zeros((3, 32), "f4")
+    x[1, 0], x[2, :2] = 2**-24, [-127, 127]
+    data = pack(x, "Q8_0")
+    assert not data[0].any()
+    assert data[1, :3].tolist() == [1, 0, 1]
+    assert data[2, :4].tolist() == [0, 60, 129, 127]
+    # Decode the actual packed group bit fields independently.
+    x = np.random.default_rng(42).uniform(-1, 1, (3, 256)).astype("f4")
+    for block, row in zip(pack(x, "Q4_K"), x):
+        d, m = block[:4].view("<f2").astype(float)
+        fields = block[4:16].tolist()
+        for i, value in enumerate(row):
+            g, j = divmod(i, 32)
+            s = fields[g] & 63 if g < 4 else (fields[g+4] & 15) + (fields[g-4] >> 6)*16
+            b = fields[g+4] & 63 if g < 4 else (fields[g+4] >> 4) + (fields[g] >> 6)*16
+            code = (int(block[16+g//2*32+j]) >> (4*(g%2))) & 15
+            assert abs(value - (code*s*d - b*m)) < .09
