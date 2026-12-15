@@ -5757,6 +5757,30 @@ ck-cli-v7: $(BUILD_DIR)/ck-cli-v7
 	@echo "    ./$(BUILD_DIR)/ck-cli-v7 <model.so> <weights.bump>"
 	@echo ""
 
+# Native HTTP is opt-in. Keep the regular CLI free of HTTP dependencies.
+.PHONY: ck-host-v8 ck-host-bundle-v8
+# Keep Python and the build tree on the compiler machine. The host loads
+# the generated tokenizer beside the executable through its ORIGIN rpath.
+CK_HOST_THINKING ?= auto
+ck-host-bundle-v8: ck-host-v8
+	@test -n "$(CK_HOST_MODEL)" && test -n "$(CK_HOST_DIR)" || \
+		{ echo 'Set CK_HOST_MODEL and CK_HOST_DIR (new directory)' >&2; exit 2; }
+	mkdir -- "$(CK_HOST_DIR)"
+	version/v8/scripts/cks-v8-run run "$(CK_HOST_MODEL)" --run "$(CK_HOST_DIR)" --thinking-mode "$(CK_HOST_THINKING)" --generate-only --generate-visualizer
+	test -s "$(CK_HOST_DIR)/ir_report.html"
+	install -m 755 "$(BUILD_DIR)/ck-host-v8" "$(CK_HOST_DIR)/ck-host-v8"
+	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
+
+ck-host-v8: $(BUILD_DIR)/ck-host-v8
+
+CK_HOST_CFLAGS ?= $(shell pkg-config --cflags libmicrohttpd json-c)
+CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) -DCK_NATIVE_HTTP=1 -o $@ $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_SAMPLER_V8) \
+		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
+		$(CK_HOST_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
+
 # v8 Native CLI
 $(BUILD_DIR)/ck-cli-v8: $(CK_CLI_V8) $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)

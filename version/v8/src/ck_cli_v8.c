@@ -5243,6 +5243,11 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s profile --run <dir> --tool perf|vtune|advisor|cachegrind|asan --train-token-file <tokens.txt> [options]\n", prog);
     fprintf(stderr, "  %s train --help | %s profile --help | %s report-index --help\n", prog, prog, prog);
     fprintf(stderr, "\n");
+    fprintf(stderr, "  %s --bundle DIR [--prompt TEXT]          Compiled text model or REPL\n", prog);
+    fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
+#ifdef CK_NATIVE_HTTP
+    fprintf(stderr, "  %s --server DIR [--port PORT]            Loopback text server\n", prog);
+#endif
     fprintf(stderr, "Quick start:\n");
     fprintf(stderr, "  %s                                      Scan cache and pick a model\n", prog);
     fprintf(stderr, "  %s --model qwen                         Load by name from cache\n", prog);
@@ -5329,7 +5334,8 @@ static bool repl_command_is(const char *line, const char *command) {
     return *line == '\0';
 }
 
-static bool parse_args(int argc, char **argv, CLIOptions *opt) {
+static bool parse_args(int argc, char **argv, CLIOptions *opt,
+                       const char *lib, const char *weights, const char *manifest) {
     if (!opt) return false;
     memset(opt, 0, sizeof(*opt));
     opt->max_tokens = CK_CLI_DEFAULT_MAX_TOKENS;
@@ -5346,8 +5352,17 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt) {
     opt->eos_ids[2] = 151644;  /* <|im_sep|> */
     opt->eos_count = 3;
 
-    for (int i = 1; i < argc; i++) {
+    if (lib) {
+        opt->lib_path = lib;
+        opt->weights_path = weights;
+        opt->manifest_path = manifest;
+        opt->require_generated_abi = true;
+    }
+    for (int i = lib ? 3 : 1; i < argc; i++) {
         const char *arg = argv[i];
+        if (lib && (!strcmp(arg, "--model") || !strcmp(arg, "-m") ||
+                    !strcmp(arg, "--lib") || !strcmp(arg, "--weights") || !strcmp(arg, "--manifest")))
+            return false;
 
         if (!strcmp(arg, "--help") || !strcmp(arg, "-h")) {
             print_help(argv[0]);
@@ -7110,6 +7125,29 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 
 #ifndef CK_CLI_V8_NO_MAIN
 
+#ifdef CK_NATIVE_HTTP
+extern int ck_http_v8(const CKSessionConfigV8 *config, int port);
+#endif
+
+static int print_ir_report(const char *dir) {
+    char path[4096], buf[16384];
+    if (snprintf(path, sizeof(path), "%s/ir_report.html", dir) >= (int)sizeof(path)) return 1;
+    FILE *fp = fopen(path, "rb");
+    if (!fp) {
+        fprintf(stderr, "Missing IR report. Compile with --generate-visualizer.\n");
+        return 1;
+    }
+    size_t n;
+    bool any = false;
+    while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
+        any = true;
+        if (fwrite(buf, 1, n, stdout) != n) break;
+    }
+    int failed = !any || ferror(fp) || ferror(stdout) || fflush(stdout);
+    fclose(fp);
+    return failed ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     /* C requires setvbuf before any operation on the stream. Keeping this at
      * process entry also makes captured and interactive token output agree. */
@@ -7130,8 +7168,41 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (argc >= 2 && !strcmp(argv[1], "--viz"))
+        return argc == 3 ? print_ir_report(argv[2]) : 1;
+
+    const bool bundle = argc >= 2 && !strcmp(argv[1], "--bundle");
+    char lib[4096], weights[4096], manifest[4096];
+    if (bundle || (argc >= 2 && !strcmp(argv[1], "--server"))) {
+        if (argc < 3 || !*argv[2] ||
+            snprintf(lib, sizeof(lib), "%s/libmodel.so", argv[2]) >= (int)sizeof(lib) ||
+            snprintf(weights, sizeof(weights), "%s/weights.bump", argv[2]) >= (int)sizeof(weights) ||
+            snprintf(manifest, sizeof(manifest), "%s/weights_manifest.map", argv[2]) >= (int)sizeof(manifest))
+            return 1;
+        if (!strcmp(argv[1], "--server")) {
+#ifdef CK_NATIVE_HTTP
+            int port = 8080;
+            if (argc == 5 && !strcmp(argv[3], "--port")) {
+                char *end;
+                long value = strtol(argv[4], &end, 10);
+                if (*end || value < 1 || value > 65535) return 1;
+                port = (int)value;
+            } else if (argc != 3) return 1;
+            CKSessionConfigV8 config = {
+                .struct_size = sizeof(config), .abi_version = CK_SESSION_ABI_V8_VERSION,
+                .model_library_path = lib, .weights_path = weights, .manifest_path = manifest,
+                .required_capabilities = CK_MODEL_CAP_CHAT_FORMAT | CK_MODEL_CAP_STOP_TOKENS
+            };
+            return ck_http_v8(&config, port);
+#else
+            fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
+            return 1;
+#endif
+        }
+    }
+
     CLIOptions opt;
-    if (!parse_args(argc, argv, &opt)) {
+    if (!parse_args(argc, argv, &opt, bundle ? lib : NULL, weights, manifest)) {
         return 1;
     }
     print_banner();

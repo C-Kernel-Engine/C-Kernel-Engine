@@ -261,7 +261,8 @@ with the command and evidence. A successful replay proves only the exercised pat
 7. **Exercise the user interfaces.** For text, use the Start Here command
    with a prompt and again without it for the REPL (`scripts/ck_chat.py`).
    Send two turns and test stopping. The separate native CLI for compatible
-   compiled models is `make ck-cli-v8` then `./build/ck-cli-v8 --list`.
+   compiled models is `make ck-cli-v8` then `./build/ck-cli-v8 --bundle DIR`.
+   See the [native host preview](#native-text-host-preview) for HTTP and the C REPL.
    Use `cks-v8-run audio --help` for audio. Record the actual frontend used.
 8. **Serve and repeat.** For supported decoders run `version/v8/scripts/cks-v8-run serve MODEL --port 8080`.
    Verify `/v1/models`, streamed and ordinary `/v1/chat/completions` and
@@ -269,6 +270,49 @@ with the command and evidence. A successful replay proves only the exercised pat
    request isolation and context overflow. Reuse `server/live.py` for HTTP
    policy. Register regressions in `scripts/nightly_runner.py`. Report warm
    latency and sustained throughput separately from compilation and loading.
+
+### Native text host preview
+
+Build once on Linux with Python, the v8 build prerequisites, pkg-config,
+libmicrohttpd and json-c development headers. On Debian or Ubuntu the additional
+packages are `pkg-config libmicrohttpd-dev libjson-c-dev`. Set MODEL to a
+supported local GGUF and choose a new output directory.
+
+```bash
+make ck-host-bundle-v8 CK_HOST_MODEL="$MODEL" CK_HOST_DIR="$PWD/build/text-host" CK_HOST_THINKING=suppressed
+cd build/text-host
+sha256sum -c SHA256SUMS
+./ck-host-v8 --bundle . --prompt "What is the capital of France?"
+./ck-host-v8 --bundle .                   # C REPL, independent prompts, /reset, /exit
+./ck-host-v8 --viz . > /tmp/cke-ir.html   # copy the compiler's embedded report
+./ck-host-v8 --server . --port 8080
+```
+
+From another shell, run
+
+```bash
+curl http://127.0.0.1:8080/v1/models
+curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
+  -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64,"temperature":0}'
+```
+
+Keep the generated directory together on a compatible Linux CPU with the
+required shared libraries. Check `ldd ./ck-host-v8` and `ldd ./libmodel.so`.
+Use only trusted local bundles. The checksum list covers the runtime files
+and IR report. It does not authenticate their origin. The C host needs no
+Python process. Python builds the graph and renders the HTML at compile time.
+Changing the compiled thinking mode requires regeneration. The default
+`auto` uses the circuit default.
+
+The preview accepts one user turn with an optional preceding system turn,
+greedy decoding, up to 1,024 requested tokens within model capacity and a
+64 KiB body. It handles requests serially on loopback. Use the existing Python
+server for SSE, tools, history, Responses and multimodal requests. The default
+`cks-v8-run run` and `serve` commands still use the Python hosts.
+For a terminal without HTTP dependencies, use `make ck-cli-v8` and
+`./build/ck-cli-v8 --bundle DIR` on an existing generated model.
+
+### Interface regression
 
 For the enabled local text checkpoints in `version/v8/regression/families.json`,
 run the Linux interface checks with a fresh report directory. Select individual
@@ -278,6 +322,13 @@ entries with repeatable `--family` options. The run directory can reuse prior bu
 make ck-cli-v8 ck-session-v8
 python version/v8/scripts/check_model_interfaces_v8.py --run-root build/interface-models --report-root build/interface-results
 ```
+
+Build `make ck-host-v8` and append `--native-host "$PWD/build/ck-host-v8"`
+to the interface command to require native text, two C REPL turns, the
+compiled report and HTTP isolation with an empty executable search path.
+The native text tests compare generated IDs and the first logit row hash
+against explicit token replay. A successful interface check alone does not
+establish answer quality or numerical agreement with an external oracle.
 
 Inspect `report.json` for native token agreement, two REPL turns, embedded IR
 operations, HTTP text agreement, answer quality and prompt lookup. The CLI and

@@ -2830,6 +2830,7 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_native_bridge_host.py",
         unittest_targets=(
             "tests.test_v8_native_bridge_host.V8NativeBridgeHostTests.test_native_repl_commands_and_reset_without_python_path",
+            "tests.test_v8_native_bridge_host.V8NativeBridgeHostTests.test_native_bundle_uses_compiled_thinking_mode_and_respects_markers",
         ),
         timeout_sec=180,
     ),
