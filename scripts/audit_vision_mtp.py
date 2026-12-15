@@ -247,6 +247,11 @@ and shards 61 through 63. The test verifies tensor digests.</p>
 <pre><code>export CK_SUPER_VL_PROJECTOR=/path/to/pinned-checkpoint
 export CK_SUPER_VL_RADIO="$CK_SUPER_VL_PROJECTOR"
 CK_NUM_THREADS=4 OMP_NUM_THREADS=4 python -m pytest -qs tests/test_v8_super_vl.py</code></pre>
+<p>Instella-VL-1B passed a red-image replay with FP16 checkpoint weights on the i7-14700T.
+The host and standalone C paths produced identical bytes for 1,176 visual rows and the same
+answer and stop IDs (10252, 50279). Both returned “Red”. The combined four-test run took
+1,693 seconds, including setup. This single fixture checks replay consistency.</p>
+<pre><code>CK_INSTELLA_VL_CHECKPOINT=/path/to/Instella-VL-1B python -m pytest -q tests/test_v8_instella_vl_cpu.py</code></pre>
 <p>Granite Docling V2 fails all three released encoder cases on the i7-14700T.
 The connected receipt coarse prefix has a maximum absolute error of 0.71875 against
 PyTorch CPU flash attention, above the 0.25 bound. Replaying the connector alone on
