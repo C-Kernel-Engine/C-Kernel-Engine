@@ -1079,6 +1079,9 @@ These checks establish short greedy continuation. Throughput gains remain unveri
     --threads 8 --prompt 'The capital of France is'
 python tests/capture_zaya_text_reference.py --model "$model" --output "$chat" \
     --threads 8 --chat --prompt 'Explain why a checksum changes when a file changes.'
+# Exercise the real launcher twice, first the REPL, then loopback HTTP.
+python -m tests.check_zaya_interfaces --checkpoint "$model" --output build/zaya-interface-check
+# Compare the full vocabulary on two requests and repeat the first.
 python -m tests.replay_zaya_resident --checkpoint "$model" \
     --reference "$plain/reference.npz" --reference "$chat/reference.npz" \
     --reference "$plain/reference.npz"
