@@ -691,6 +691,45 @@ class TestCKChatRuntimeContract(unittest.TestCase):
                 "<|im_start|>assistant\n<think>\n\n</think>\n\n",
             )
 
+    def test_converted_hybrid_prefill_policy_takes_precedence_over_template(self) -> None:
+        for selected, fallback in (("batched", "sequential_decode"), ("sequential_decode", "batched")):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as td:
+                config = {
+                    "prefill_policy": selected,
+                    "prefill_policy_source": "converter",
+                    "recurrent_qkv_weight_dtype": "q5_k",
+                    "layer_kinds": ["recurrent", "full_attention"],
+                }
+                manifest = {"config": config, "template": {"flags": {"prefill_policy": fallback}}}
+                (Path(td) / "weights_manifest.json").write_text(json.dumps(manifest))
+                with mock.patch.dict(os.environ, {"CK_V8_FORCE_BATCHED_PREFILL": "0"}):
+                    self.assertEqual(ck_chat.CKModel(td)._load_runtime_contract()["prefill_policy"], selected)
+
+    def test_qwen35_native_template_preserves_user_content_in_both_modes(self) -> None:
+        digest = "7f0e529032c25183bcd66c7f238da2d377f43be754a94e2725a58c4e16d2ed67"
+        template = "<|im_start|>user\n{{ prompt }}<|im_end|>\n"
+        for kind in ("circuits", "templates"):
+            circuit = json.loads((ROOT / "version/v8" / kind / "qwen35.json").read_text())
+            variants = circuit["contract"]["chat_contract_by_template_sha256"]
+            variants[hashlib.sha256(template.encode()).hexdigest()] = variants[digest]
+            native = chat_contract.build_chat_contract(
+                template_data=circuit, chat_template=template, model_type="qwen35",
+            )
+            fallback = chat_contract.build_chat_contract(
+                template_data=circuit, chat_template=template + " ", model_type="qwen35",
+            )
+            self.assertEqual(fallback["last_user_prefix_by_thinking_mode"]["suppressed"], "/no_think\n")
+            with tempfile.TemporaryDirectory() as td:
+                (Path(td) / "config.json").write_text(json.dumps({"chat_contract": native}))
+                model = ck_chat.CKModel(td)
+                model._configure_chat_template("auto")
+                for mode, suffix in (("visible", "<think>\n"), ("suppressed", "<think>\n\n</think>\n\n")):
+                    model.thinking_mode = mode
+                    self.assertEqual(
+                        model.format_chat_prompt("Hello"),
+                        "<|im_start|>user\nHello<|im_end|>\n<|im_start|>assistant\n" + suffix,
+                    )
+
     def test_qwen4_archive_chat_override_is_bound_to_template_bytes(self) -> None:
         circuit = json.loads((ROOT / "version/v8/circuits/qwen4_exp.json").read_text())
         variants = circuit["contract"]["chat_contract_by_template_sha256"]

@@ -6532,8 +6532,10 @@ def main() -> None:
                 # recurrent kernels over the runtime prompt length, not the
                 # static IR context length. The v8 prefill generator now emits
                 # dynamic num_tokens for those calls, and CK-vs-decode plus
-                # llama.cpp replay parity cover this contract.
-                "prefill_policy": resolve_qwen35_prefill_policy(moe=False),
+                # llama.cpp replay parity cover this contract. Routed experts
+                # still require sequential replay. Preserve both choices in CLI.
+                "prefill_policy": resolve_qwen35_prefill_policy(moe=qwen35moe_audit is not None),
+                "prefill_policy_source": "converter",
                 "recurrent_state_physical_layout": "head_value_key_contiguous",
                 "sampler_defaults": {
                     "repeat_penalty": 1.12,
@@ -6551,11 +6553,6 @@ def main() -> None:
             if qwen35moe_audit is not None:
                 qwen35_config.update({
                     "mlp_execution_mode": "qwen35moe",
-                    # The routed-expert prefill path is currently certified
-                    # through causal decode replay. Keep this in model
-                    # metadata so every generated-runtime client follows the
-                    # same policy until batched MoE prefill is certified.
-                    "prefill_policy": resolve_qwen35_prefill_policy(moe=True),
                     "n_routed_experts": int(qwen35moe_audit["expert_count"]),
                     "num_experts": int(qwen35moe_audit["expert_count"]),
                     "experts_per_tok": int(qwen35moe_audit["experts_per_token"]),
