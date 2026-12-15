@@ -125,6 +125,11 @@ def resolve_runtime_dependencies(run_dir: Path, v8_root: Path = V8_ROOT) -> list
                        if Path(path).name == "KERNEL_REGISTRY.json"]
     if compiled_hashes != [registry_hash]:
         raise ValueError("kernel registry differs from compiled generated runtime; rebuild before inference")
+    return selected_call_dependencies(run_dir, registry_path)
+
+
+def selected_call_dependencies(run_dir: Path, registry_path: Path = V8_ROOT / "kernel_maps/KERNEL_REGISTRY.json") -> list[str]:
+    """Collect symbol requirements for matching lowered calls without attesting a bundle."""
     registry = _json(registry_path)
     kernels = registry.get("kernels")
     if not isinstance(kernels, list) or any(not isinstance(item, dict) for item in kernels):

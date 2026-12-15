@@ -108,3 +108,49 @@ def test_pinned_requests_reuse_generated_backbone_and_tower(tmp_path):
         repeated, again = session.synthesize("Hello, CKE.", 2)
         np.testing.assert_array_equal(first, repeated)
         assert a["code_frames"] == again["code_frames"]
+
+
+def test_preflight_precedes_weight_loading(tmp_path, monkeypatch):
+    pytest.importorskip("tokenizers")
+    from version.v8.tts import drama3_native_harness as harness
+
+    monkeypatch.setattr(harness, "selected_call_dependencies",
+                        lambda _: ["sleef_expf16_u10", "sleef_log1pf16_u10", "mkl_vsexp"])
+    monkeypatch.setenv("CK_SLEEF_LIBRARY", str(tmp_path / "missing.so"))
+    monkeypatch.setenv("CK_MKL_LIBRARY", str(tmp_path / "absent.so"))
+    with pytest.raises(ValueError, match="CK_SLEEF_LIBRARY.*CK_MKL_LIBRARY"):
+        Session(tmp_path, tmp_path, tmp_path, tmp_path / "build")
+
+
+def test_repl_reuses_session_and_publishes_only_valid_wavs(tmp_path, monkeypatch):
+    import io
+    import sys
+    import wave
+    from version.v8.tts import drama3_native_harness as harness
+
+    class Fake:
+        def __init__(self, *args, **kwargs):
+            self.count = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            assert self.count == 3
+
+        def synthesize(self, text, limit, *, require_eos):
+            self.count += 1
+            assert require_eos
+            if text == "bad":
+                raise ValueError("invalid prompt")
+            return np.zeros(2048), dict(samples=2048, finish_reason="eos")
+
+    out = tmp_path / "audio"
+    monkeypatch.setattr(harness, "Session", Fake)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("one\n\nbad\ntwo\n:quit\nignored\n"))
+    monkeypatch.setattr(sys, "argv", ["drama", "--checkpoint", ".", "--weights", ".", "--bundle", ".",
+                                     "--output", str(out), "--repl", "--require-eos"])
+    harness.main()
+    assert sorted(p.name for p in out.glob("*.wav")) == ["request-1.wav", "request-3.wav"]
+    with wave.open(str(out / "request-3.wav")) as audio:
+        assert audio.getframerate() == 44100 and audio.getnframes() == 2048
