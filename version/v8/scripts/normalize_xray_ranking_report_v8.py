@@ -4,9 +4,26 @@
 from __future__ import annotations
 
 import argparse
+from array import array
+import heapq
 import json
+import math
 from pathlib import Path
 from typing import Any
+
+
+def greedy_trace_row(logits, step: int, k: int) -> dict:
+    """Match first-index argmax even when a BF16 tie crosses the top-k cutoff."""
+    try:
+        scores = array("f", logits)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("expected a finite vocabulary row and valid top-k") from exc
+    if type(k) is not int or not 0 < k <= len(scores) or not all(map(math.isfinite, scores)):
+        raise ValueError("expected a finite vocabulary row and valid top-k")
+    order = heapq.nsmallest(k, range(len(scores)), key=lambda i: (-scores[i], i))
+    return {"step": step, "top_k": [
+        {"token_id": int(i), "logit": float(scores[i])} for i in order
+    ]}
 
 
 def _trace_top_k(row: dict, backend: str) -> list[dict]:
@@ -103,7 +120,7 @@ def normalize(source: dict, kind: str, provenance: dict | None = None) -> dict:
             checks.append({
                 "kind": kind,
                 "position": int(row.get("step", len(checks))),
-                "status": "pass" if bool(row.get("top1_match", ck == oracle)) else "fail",
+                "status": "pass" if ck == oracle and row.get("top1_match", True) is True else "fail",
                 "ck_top1": ck,
                 "oracle_top1": oracle,
                 "cosine": float(row.get("cosine", 0.0)),
@@ -121,6 +138,8 @@ def normalize(source: dict, kind: str, provenance: dict | None = None) -> dict:
             "topk_overlap_count": int(source.get("topk_overlap_count", 0)),
             "topk": int(source.get("top_k", 16)),
         })
+    if not checks or any(c["ck_top1"] < 0 or c["oracle_top1"] < 0 for c in checks):
+        raise ValueError("ranking evidence requires both top-1 token IDs for each step")
     result: dict[str, Any] = {
         "schema": "cke.xray_ranking_report",
         "schema_version": 1,
