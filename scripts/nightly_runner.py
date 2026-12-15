@@ -2795,6 +2795,10 @@ TEST_SUITES = {
         "Practical speculation prompt and comparison contracts", "inference",
         ROOT / "tests" / "test_v8_practical_speculation.py", pytest=True,
     ),
+    "v8_mtp_sources": TestSuite(
+        "MTP source contracts and local companion preservation", "inference",
+        ROOT / "tests" / "test_mtp_sources.py", pytest=True,
+    ),
     "v8_qwen35_nextn_ingress": TestSuite(
         "Qwen NextN generated Q8_0 input projection",
         "parity",
