@@ -1,5 +1,6 @@
 #include "checked_float_buffer.h"
 #include "checked_parallel.h"
+#include "checked_bf16_dot.h"
 #include "checked_q4_k_activation.h"
 #include "packed_q8_dot_ordered.h"
 #include "packed_k_dot_ordered.h"
@@ -86,16 +87,7 @@ static float expert_dot(const float *input, const unsigned char *weight,
     if (storage == EXPERT_Q3_K) return ck_packed_q3_k_dot_ordered(input, weight, width);
     if (storage == EXPERT_Q5_1) return ck_packed_q5_1_dot_ordered(input, weight, width);
     double sum = 0.0;
-    if (storage == EXPERT_BF16) {
-        for (size_t i = 0; i < width; ++i) {
-            uint16_t bits;
-            memcpy(&bits, weight + i * sizeof(bits), sizeof(bits));
-            uint32_t wide = (uint32_t)bits << 16;
-            float value;
-            memcpy(&value, &wide, sizeof(value));
-            sum += (double)input[i] * value;
-        }
-    } else if (storage == EXPERT_F32) {
+    if (storage == EXPERT_F32) {
         for (size_t i = 0; i < width; ++i) {
             float value;
             memcpy(&value, weight + i * sizeof(float), sizeof(float));
@@ -186,6 +178,17 @@ static int routed_relu2(RELU2_ARGS, int pack_activations, enum expert_storage st
             const size_t offset = (size_t)ids[route] * matrix;
             const unsigned char *u = (const unsigned char *)up + offset;
             const unsigned char *d = (const unsigned char *)down + offset;
+            if (storage == EXPERT_BF16) {
+                ck_bf16_project(x, u, activation, width, inner, 1, 0);
+                for (size_t h = 0; h < inner; ++h) {
+                    float v = activation[h];
+                    if (!isfinite(v)) return -1;
+                    activation[h] = v > 0 ? v * v : 0;
+                }
+                if (!ck_checked_finite_bulk(activation, inner)) return -1;
+                ck_bf16_project(activation, d, y, inner, width, route_weights[route], 1);
+                continue;
+            }
             if (pack_activations)
                 iq4_nl_expert_matvec(activation, u, packed_hidden, (int)inner, (int)width);
             for (size_t h = 0; h < inner; ++h) {

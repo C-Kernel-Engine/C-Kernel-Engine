@@ -2,7 +2,7 @@
   "id": "routed_relu2_experts_checked_bf16",
   "op": "routed_relu2_experts_checked",
   "operation_interface": "moe.routed_relu2.bf16_fp32_ordered.v1",
-  "variant": "bf16_bf16_ordered_ref",
+  "variant": "bf16_fp64_lanes",
   "quant": {
     "weight": "bf16",
     "activation": "fp32",
@@ -254,7 +254,7 @@
     ]
   },
   "numerical_capabilities": [{
-    "contract_id": "routed_relu2_bf16_fp64_dot_fp32_route_ordered",
+    "contract_id": "routed_relu2_bf16_fp64_lanes_fp32_route_ordered",
     "status": "validated",
     "phases": ["prefill", "decode"],
     "function": "routed_relu2_experts_checked_bf16",
@@ -262,9 +262,9 @@
     "implementation": {
       "isa_dispatch": "scalar",
       "threading": {
-        "runtime": "serial",
-        "work_partition": ["serial"],
-        "dispatch": ["inline"],
+        "runtime": "ck_threadpool",
+        "work_partition": ["independent_rows"],
+        "dispatch": ["inline", "ck_threadpool_parallel_for_n"],
         "reduction_order_effect": "contract_defined"
       }
     },
@@ -273,7 +273,7 @@
       "merge_order": "none",
       "deterministic": true,
       "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "serial"
+      "split_strategy": "independent_outputs"
     }
   }],
   "call_constant_contract": {
@@ -299,5 +299,5 @@
       "tests/test_v8_lightning_mtp.py"
     ]
   },
-  "notes": "BF16 weights for both matrices, FP32 activations, ordered FP64 dots rounded to FP32, ReLU-squared, and ordered FP32 route reduction. Scalar compatibility baseline; no activation quantization or weight materialization."
+  "notes": "BF16 weights for both matrices, FP32 activations, eight-lane FP64 dots rounded to FP32, ReLU-squared, and ordered FP32 route reduction. Independent channels run on the CKE thread pool."
 }

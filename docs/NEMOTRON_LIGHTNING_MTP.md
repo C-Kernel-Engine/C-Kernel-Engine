@@ -1,9 +1,10 @@
-# Nemotron 3.5 Lightning CPU draft replay
+# Nemotron 3.5 Lightning CPU decode and MTP verification
 
-This experiment runs one native multi-token prediction (MTP) step from a
-fixed prefix of 1–128 rows. The generated C entry takes the target's final
-hidden states and the next token IDs aligned to those states. It returns
-draft logits and a greedy proposal. The target remains authoritative.
+CKE generates four CPU entries for this BF16 checkpoint. They run a 52-layer
+target step, verify a pair of tokens, propose one draft token and advance the
+draft cache through a known token. A Python benchmark controls greedy token
+delivery. The C entries execute every model layer and select the token IDs.
+The independent prefix replay remains available for diagnosing draft math.
 
 ## What the checkpoint contains
 
@@ -32,7 +33,7 @@ python -m tests.capture_lightning_mtp --checkpoint "$CKPT" \
   --prompt 1 --output build/lightning-target
 OMP_NUM_THREADS=4 python -m tests.replay_lightning_mtp --checkpoint "$CKPT" \
   --target build/lightning-target/target.npz --output build/lightning-draft --repeats 5
-python scripts/nightly_runner.py --tests nemotron_lightning_mtp \
+python scripts/nightly_runner.py --tests nemotron_lightning_mtp nemotron_lightning_decode \
   --require-executed --json build/lightning-nightly.json
 python scripts/audit_kernel_oracles.py --report build/lightning-nightly.json
 ```
@@ -48,39 +49,58 @@ The checked circuit implements embedding lookup, separate RMS norms,
 embedding-first concatenation, fusion, unrotated grouped-query attention,
 residuals, sigmoid top-k routing, shared and selected ReLU-squared experts,
 final normalization, vocabulary projection and argmax. The correction bias
-only affects expert selection. The expert bank stays BF16. The loader widens
-dense weights to FP32 for the ordered reference projections. This costs memory
-and avoids intermediate BF16 rounding. The PyTorch draft oracle uses the same
-weight mapping with independent tensor operations. It requires identical
-expert IDs and draft IDs, and checks every logit with absolute tolerance
-0.0002 and relative tolerance 0.0001.
+only affects expert selection. The expert banks and dense projections use
+BF16 weights. Each dense dot product uses eight independent FP64 accumulators,
+then merges in lane order and stores FP32. The pair provider expands a weight
+once for both rows. The router uses FP32 weights. Use `--fp32-dense` on the
+replay command to compare with the original dense projection provider.
+The PyTorch draft oracle requires identical expert and draft IDs, and compares
+every logit with absolute tolerance 0.0002 and relative tolerance 0.0001.
 
-## Scope
+## Run the complete model
 
-The host supplies the target states, validates proposals and measures warm
-draft calls. The generated draft recomputes its prefix. It has no incremental
-KV cache or Mamba rollback. Production decoding requires a generated target
-verifier, transactional state management, EOS and tool event tests, and a
-matched target-only throughput baseline before automatic enablement.
+Allow about 70 GB of temporary space in addition to the checkpoint. The
+compiler streams one expert at a time into a temporary file. The ordinary
+target and verifier map the same weights. The verifier uses copy-on-write
+scratch space. The draft and its shorter cache entry have separate arenas.
+Compilation and weight loading are excluded from all decode timings.
 
-## Local evidence, 2026-12-15
+```bash
+CK_NUM_THREADS=4 OMP_NUM_THREADS=4 python -m tests.bench_lightning_decode \
+  --checkpoint "$CKPT" --output build/lightning-bench --tokens 8 --repeats 3 --oracle
+```
 
-On an Intel Core i7-14700T, five warm calls per shape produced the following
-medians. These are draft-only latencies including host input staging. Model
-loading, compilation, target inference and verification are excluded.
+The benchmark includes raw coding, arithmetic and conversational completions
+with a BOS token. It warms both modes once, alternates their order, resets all
+sessions between trials and rejects any token difference. The JSON report
+retains prompt IDs, output IDs, proposal and target pairs, trial times and
+medians. End-to-end time includes prompt processing. Decode throughput counts
+tokens after the first one, since the final prompt step produces that token.
+Acceptance counts distinct attempted proposals in a single deterministic
+generation. Repeating a prompt does not increase the sample count.
+With `--oracle`, a separate teacher-forced Transformers pass checks the target
+at every prompt and continuation position and reports the maximum absolute
+hidden-state and logit differences.
 
-| Prompt token IDs | Median | Max absolute draft logit error | Last C / PyTorch draft | Target |
-|---|---:|---:|---|---:|
-| 1 | 231 ms | 4.77e-6 | 1278 / 1278 | 1041 |
-| 1, 1110 | 374 ms | 4.65e-6 | 1032 / 1032 | 1321 |
+## Commit rules
 
-Both unique draft positions matched PyTorch, including the six routed expert
-IDs per position. Both proposals disagreed with greedy target decoding.
-These two short prefixes share the same beginning and cannot establish a
-production acceptance rate. A separate three-row synthetic hidden-state
-fixture matched all draft IDs with maximum logit error 1.05e-5.
+1. Pair each target hidden row with the next known token. During prompt
+   processing the short draft entry stops at the attention cache update.
+2. Deliver the target's greedy token. Check the token budget, EOS and the
+   optional host callback before proposing a continuation.
+3. Run the target on that token and the proposal together. The two rows
+   share projection weights. Each Mamba layer stores two separate convolution
+   histories and recurrent states. Attention appends in causal order.
+4. When the first row predicts the proposed token, commit both rows. Deliver
+   the accepted token through the same stop checks before offering the bonus.
+   Otherwise commit just the first row and continue with its prediction.
+   A failed verifier never publishes either row. A single remaining token
+   uses the ordinary target.
+5. The explicit transaction API restores recurrent buffers and the logical
+   KV length on rejection or exception. New appends overwrite stale KV rows.
 
-The local replay used all released MTP tensors, the shared embedding and
-output tensors, and a subset of the BF16 target checkpoint containing every
-weight accessed for these inputs. The subset is specific to these routes.
-Use a complete checkpoint for new prompts.
+Sessions are single-owner and fixed capacity. This benchmark covers greedy
+generation. Sampling, continuous batching, long-context throughput and real
+server tool parsers need separate validation. The verifier currently copies
+the active KV prefix and recurrent states between arenas. This cost is part
+of the timed run. Automatic serving acceleration remains disabled.

@@ -2,8 +2,8 @@
 
 import argparse
 import json
-from time import perf_counter
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import torch
@@ -65,17 +65,17 @@ def reference(c, weights, ids, hidden):
     shared = project(up.relu().square(), m + "mixer.shared_experts.down_proj.weight")
     out = norm(residual + (routed + shared), m + "final_layernorm.weight")
     logits = project(out, "lm_head.weight")
-    return dict(
-        fused=fused,
-        context=context,
-        attn_residual=residual,
-        indices=indices,
-        route_weights=routes,
-        routed=routed,
-        shared=shared,
-        draft_hidden=out,
-        draft_logits=logits,
-    )
+    return {
+        "fused": fused,
+        "context": context,
+        "attn_residual": residual,
+        "indices": indices,
+        "route_weights": routes,
+        "routed": routed,
+        "shared": shared,
+        "draft_hidden": out,
+        "draft_logits": logits,
+    }
 
 
 def replay(folder, c, weights, ids, hidden, *, repeats=0, source="fixture", target_logits=None):
@@ -93,9 +93,12 @@ def replay(folder, c, weights, ids, hidden, *, repeats=0, source="fixture", targ
     for key, ref in expected.items():
         actual = torch.from_numpy(view(key, np.int32 if key == "indices" else np.float32))
         errors[key] = float((actual - ref).abs().max())
-    report = dict(
-        ids=ids, max_abs=errors, proposal=proposal, expected=int(expected["draft_logits"][-1].argmax())
-    )
+    report = {
+        "ids": ids,
+        "max_abs": errors,
+        "proposal": proposal,
+        "expected": int(expected["draft_logits"][-1].argmax()),
+    }
     report["hidden_source"] = source
     if seconds:
         report["draft_seconds"] = seconds
@@ -121,7 +124,7 @@ def replay(folder, c, weights, ids, hidden, *, repeats=0, source="fixture", targ
         # Earlier positions follow the supplied prompt, so score each prefix independently.
         targets = target_logits.argmax(axis=1)
         report["prefix_checks"] = [
-            dict(proposal=int(draft), target_id=int(target), accepted=bool(draft == target))
+            {"proposal": int(draft), "target_id": int(target), "accepted": bool(draft == target)}
             for draft, target in zip(draft_ids, targets)
         ]
     (folder / "replay.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -135,6 +138,11 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--target", type=Path, help="target.npz from tests.capture_lightning_mtp")
     parser.add_argument("--repeats", type=int, default=0, help="Time warm draft calls only")
+    parser.add_argument(
+        "--fp32-dense",
+        action="store_true",
+        help="Widen dense BF16 projections to benchmark the FP32 provider",
+    )
     args = parser.parse_args()
     if args.repeats < 0:
         parser.error("--repeats must be nonnegative")
@@ -151,7 +159,7 @@ if __name__ == "__main__":
         states = torch.randn(
             (len(ids), config["hidden_size"]), generator=torch.Generator().manual_seed(1636)
         )
-    _, _, schema = build_mtp(config, len(ids))
+    _, _, schema = build_mtp(config, len(ids), packed=not args.fp32_dense)
     args.output.mkdir(parents=True, exist_ok=False)
     replay(
         args.output,
