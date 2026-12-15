@@ -834,5 +834,34 @@
     "settings": {
       "text_config.num_nextn_predict_layers": 1
     }
+  },
+  {
+    "priority": 1,
+    "repo": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr",
+    "revision": "292bf1efc06ba39567da7351f2ad7a522afa3959",
+    "model_type": "qwen3",
+    "prefix": "",
+    "layers": 5,
+    "width": 4096,
+    "tensors": 177,
+    "signature": "b4a1d0745e3cb5358b3bb596333e2a7386e06d527b820cb2ec17d870066b24e2",
+    "draft_class": "LiLiCorrDraftModel",
+    "settings": {
+      "block_size": 8,
+      "num_target_layers": 88,
+      "draft_vocab_size": 131072,
+      "has_own_lm_head": true,
+      "dflash_config.target_layer_ids": [
+        1,
+        22,
+        43,
+        64,
+        85
+      ],
+      "dflash_config.causal": false,
+      "dflash_config.lilicorr_enabled": true,
+      "dflash_config.mask_token_id": 990,
+      "quantization_config.quant_algo": "W4A16_NVFP4"
+    }
   }
 ]

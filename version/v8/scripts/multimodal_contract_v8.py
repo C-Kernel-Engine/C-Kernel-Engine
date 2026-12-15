@@ -27,16 +27,24 @@ def declarations(config):
         for k in ("audio_config", "sound_config", "audio_decoder_config")
     )
     names = ("num_nextn_predict_layers", "mtp_num_hidden_layers", "num_mtp_layers")
+    sources = [*containers, *(text_config(c) for c in containers)]
     counts = [
         obj[key]
-        for obj in [*containers, *(text_config(c) for c in containers)]
+        for obj in sources
         for key in names
         if obj.get(key) is not None
     ]
+    counts.extend(
+        obj["mtp"]["num_hidden_layers"]
+        for obj in sources
+        if isinstance(obj.get("mtp"), dict) and "num_hidden_layers" in obj["mtp"]
+    )
     if any(type(n) is not int or n < 0 for n in counts) or len(set(counts)) > 1:
         draft = "conflict"
     elif counts:
         draft = "declared" if counts[0] else "disabled"
+    elif config.get("architectures") == ["LiLiCorrDraftModel"]:
+        draft = "lilicorr"
     elif config.get("model_type") in ("gemma4_assistant", "gemma4_unified_assistant"):
         draft = "assistant"
     else:

@@ -138,3 +138,18 @@ def test_narrow_outputs_never_export_float_pointer(monkeypatch):
         source = _emit_runtime_capability_api({}, layout, None)
         assert ("CK_MODEL_CAP_ENCODER_OUTPUT" in source) == (dtype == "fp32")
         assert ("ck_model_get_encoder_output(" in source) == (dtype == "fp32")
+
+
+def test_draft_and_moe_models_do_not_inherit_dense_decoder_support():
+    config = {"model_type": "qwen3", "architectures": ["LiLiCorrDraftModel"]}
+    report = inspect_config(config)
+    assert report["arch"] == "lilicorr_draft"
+    assert report["capabilities"]["mtp"] == "lilicorr"
+    assert report["decoder_contract_status"] == "bringup_required"
+    for kind in ("qwen3_next", "qwen3_5_moe_text"):
+        report = inspect_config({"model_type": kind})
+        assert report["arch"] == kind
+        assert report["decoder_contract_status"] == "bringup_required"
+    nested = {"text_config": {"mtp": {"num_hidden_layers": 1}}}
+    assert declarations(nested)["steps"] == 1
+    assert declarations(dict(nested, num_nextn_predict_layers=2))["draft"] == "conflict"

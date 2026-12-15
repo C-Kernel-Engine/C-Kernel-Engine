@@ -96,7 +96,10 @@ def validate(row, config, entries):
             actual = actual[field]
         if type(actual) is not type(expected) or actual != expected:
             raise ValueError(f"incompatible MTP setting {path}")
-    if not row["prefix"]:
+    if "draft_class" in row:
+        if config.get("architectures") != [row["draft_class"]]:
+            raise ValueError("incompatible standalone draft architecture")
+    elif not row["prefix"]:
         if (
             config["architectures"] != [row.get("assistant_class", "Gemma4AssistantForCausalLM")]
             or entries["pre_projection.weight"]["shape"] != [text["hidden_size"], 2 * row["width"]]

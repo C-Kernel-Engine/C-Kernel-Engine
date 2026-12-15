@@ -113,7 +113,7 @@ def inspect(rows, pins, fetch=False):
             or not isinstance(kind, str)
             or not isinstance(dtype, str)
             or draft
-            not in {"declared", "disabled", "assistant", "unspecified", "unknown"}
+            not in {"declared", "disabled", "assistant", "lilicorr", "unspecified", "unknown"}
             or (draft == "unknown") != (kind == "pipeline")
             or (draft == "declared" and (type(steps) is not int or steps <= 0))
             or (draft == "disabled" and (type(steps) is not int or steps != 0))
@@ -124,7 +124,7 @@ def inspect(rows, pins, fetch=False):
         contract = contracts.get(repo)
         if contract and (contract["revision"] != rev or contract["model_type"] != kind):
             raise ValueError(f"stale draft pin for {repo}")
-        if draft in {"declared", "assistant"} and not contract:
+        if draft in {"declared", "assistant", "lilicorr"} and not contract:
             raise ValueError(f"missing MTP pin for {repo}")
         if contract:
             for key, value in contract.get("settings", {}).items():
@@ -213,7 +213,8 @@ only by a publisher pipeline tag. {counts["related_implementation"]} have a rela
         """</tbody></table>
 <h2>How to read the evidence</h2>
 <p>The Lightning 30B BF16 and NVFP4 configurations declare one draft step and no vision tower.
-Super-VL is a separate checkpoint with a nested language model. The Nano v2 implementation
+Super-VL is a separate checkpoint with a nested language model. Its NVFP4 LiLiCorr
+companion is a standalone draft. The qwen3 model type alone cannot identify that architecture. The Nano v2 implementation
 covers a specific tile contract. It cannot establish compatibility with Super-VL or Bolt.</p>
 <p>Qwen3-VL, Qwen3.6 and Gemma 4 have scoped profiles. Consult the
 <a href="v8-vision-status.html">vision status page</a> for known numerical issues.

@@ -63,6 +63,10 @@ def _infer_arch(config: dict[str, Any]) -> str:
     text = _text_config(config)
     model_type = str(text.get("model_type") or config.get("model_type") or "").lower()
     architectures = " ".join(str(x).lower() for x in config.get("architectures", []))
+    if config.get("architectures") == ["LiLiCorrDraftModel"]:
+        return "lilicorr_draft"
+    if model_type in {"qwen3_next", "qwen3_5_moe_text", "qwen3_5_moe"}:
+        return model_type
     # Instella deliberately publishes model_type=deepseek_v3 because it reuses
     # Transformers' DeepSeek-V3 blocks.  Its architecture class is authoritative:
     # gated MLA and FarSkip two-stream residuals are not stock DeepSeek-V3.
