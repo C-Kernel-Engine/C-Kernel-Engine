@@ -28,7 +28,7 @@ EVIDENCE = {
     "Gemma 4 profile": "version/v8/parity_profiles/vision/gemma4_llamacpp_v1.json",
     "Qwen3-VL profile": "version/v8/parity_profiles/vision/qwen3vl_llamacpp_v1.json",
     "Qwen3.6 profile": "version/v8/parity_profiles/vision/qwen36vl_llamacpp_v1.json",
-    "Super-VL projector": "tests/test_v8_super_vl.py",
+    "Super-VL image prefix": "tests/test_v8_super_vl.py",
     "Nano v2 tile": "server/vision_nemotron.py",
     "Docling stack": "tests/test_v8_granite_docling_vision_stack.py",
     "Instella stages": "tests/test_v8_instella_vl_checked.py",
@@ -40,7 +40,7 @@ def implementation(repo, kind):
         repo == "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16"
         and kind == "nemotron_h_omni"
     ):
-        return "Super-VL projector"
+        return "Super-VL image prefix"
     if repo.startswith("google/gemma-4-") and kind == "gemma4":
         return "Gemma 4 profile"
     if kind in {"qwen3_vl", "qwen3_vl_moe"}:
@@ -232,8 +232,21 @@ from text MTP.</p>
 Generated C applies it before packing 2×2 spatial blocks. A seeded 1024 × 1280 BF16 feature tile
 and five released projector tensors produced 256 × 4096 decoder embeddings. Against PyTorch CPU
 the relative L2 error was 0.000226, RMSE 0.00348 and peak absolute difference 1.0.
-This excludes pixels, RADIO, video, decoder and speculative verification.</p>
-<pre><code>CK_SUPER_VL_PROJECTOR=/path/to/pinned-checkpoint python -m pytest -qs tests/test_v8_super_vl.py</code></pre>
+This first comparison isolates the projector.</p>
+<p>A second test starts with a fixed 512 × 512 RGB gradient and checkerboard. It reads 387 BF16
+RADIO parameters and the five projector tensors. The generated patch, position, encoder and
+projector stages run under Python orchestration. Input normalization and patch packing,
+position interpolation and prefix-token assembly use the host. The FP32 encoder uses ten
+class and register tokens and half-pixel interpolation. The projector consumes BF16 spatial
+features. All 32 block outputs were compared to independent PyTorch FP32 math. The highest
+relative L2 error was 0.00000121 or less. The final 256 × 4096 prefix had relative L2 error
+0.000896, RMSE 0.000355 and maximum absolute error 0.03125. This tests a single tile.
+Multi-image, dynamic resolution, video, language decoding and MTP verification remain open.</p>
+<p>Use the pinned BF16 checkpoint directory with config.json, the Safetensors index
+and shards 61 through 63. The test verifies tensor digests.</p>
+<pre><code>export CK_SUPER_VL_PROJECTOR=/path/to/pinned-checkpoint
+export CK_SUPER_VL_RADIO="$CK_SUPER_VL_PROJECTOR"
+CK_NUM_THREADS=4 OMP_NUM_THREADS=4 python -m pytest -qs tests/test_v8_super_vl.py</code></pre>
 <p>Granite Docling V2 fails all three released encoder cases on the i7-14700T.
 The connected receipt coarse prefix has a maximum absolute error of 0.71875 against
 PyTorch CPU flash attention, above the 0.25 bound. Replaying the connector alone on

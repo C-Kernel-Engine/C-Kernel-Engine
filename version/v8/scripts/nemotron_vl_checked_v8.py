@@ -6,7 +6,6 @@ import numpy as np
 
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
-
 PUBLISHER_REVISION = "ca9543b126e8bf3176916d3d305ccc415f89fd4d"
 GRID = 32
 CHANNELS = 1280

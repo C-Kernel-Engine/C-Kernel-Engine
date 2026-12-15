@@ -49,8 +49,21 @@ from text MTP.</p>
 Generated C applies it before packing 2×2 spatial blocks. A seeded 1024 × 1280 BF16 feature tile
 and five released projector tensors produced 256 × 4096 decoder embeddings. Against PyTorch CPU
 the relative L2 error was 0.000226, RMSE 0.00348 and peak absolute difference 1.0.
-This excludes pixels, RADIO, video, decoder and speculative verification.</p>
-<pre><code>CK_SUPER_VL_PROJECTOR=/path/to/pinned-checkpoint python -m pytest -qs tests/test_v8_super_vl.py</code></pre>
+This first comparison isolates the projector.</p>
+<p>A second test starts with a fixed 512 × 512 RGB gradient and checkerboard. It reads 387 BF16
+RADIO parameters and the five projector tensors. The generated patch, position, encoder and
+projector stages run under Python orchestration. Input normalization and patch packing,
+position interpolation and prefix-token assembly use the host. The FP32 encoder uses ten
+class and register tokens and half-pixel interpolation. The projector consumes BF16 spatial
+features. All 32 block outputs were compared to independent PyTorch FP32 math. The highest
+relative L2 error was 0.00000121 or less. The final 256 × 4096 prefix had relative L2 error
+0.000896, RMSE 0.000355 and maximum absolute error 0.03125. This tests a single tile.
+Multi-image, dynamic resolution, video, language decoding and MTP verification remain open.</p>
+<p>Use the pinned BF16 checkpoint directory with config.json, the Safetensors index
+and shards 61 through 63. The test verifies tensor digests.</p>
+<pre><code>export CK_SUPER_VL_PROJECTOR=/path/to/pinned-checkpoint
+export CK_SUPER_VL_RADIO="$CK_SUPER_VL_PROJECTOR"
+CK_NUM_THREADS=4 OMP_NUM_THREADS=4 python -m pytest -qs tests/test_v8_super_vl.py</code></pre>
 <p>Granite Docling V2 fails all three released encoder cases on the i7-14700T.
 The connected receipt coarse prefix has a maximum absolute error of 0.71875 against
 PyTorch CPU flash attention, above the 0.25 bound. Replaying the connector alone on
@@ -201,7 +214,7 @@ ordinary versus speculative output equality, rejection recovery and per-token st
 <tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9">nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16</a></td><td>bfloat16</td><td>No signal</td><td>—</td><td>1 step</td><td>270</td></tr>
 <tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4/tree/bee7596271d1495f6992ae224aefde4410e816b8">nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4</a></td><td>MIXED_PRECISION</td><td>No signal</td><td>—</td><td>1 step</td><td>270</td></tr>
 <tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-SoloSpec/tree/8f01660ad4665bd330d83f98b753b968b716b4a3">nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-SoloSpec</a></td><td>unavailable</td><td>No signal</td><td>—</td><td>unknown</td><td>—</td></tr>
-<tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/tree/fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe">nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16</a></td><td>bfloat16</td><td>Yes</td><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/tests/test_v8_super_vl.py">Super-VL projector</a></td><td>1 step</td><td>1040</td></tr>
+<tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/tree/fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe">nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16</a></td><td>bfloat16</td><td>Yes</td><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/tests/test_v8_super_vl.py">Super-VL image prefix</a></td><td>1 step</td><td>1040</td></tr>
 <tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Base-BF16/tree/5d80455a9bf1305b898a1088f8824b02ba451c93">nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Base-BF16</a></td><td>bfloat16</td><td>Yes</td><td>—</td><td>1 step</td><td>1040</td></tr>
 <tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4/tree/ae1368329b1fc76b71534c5d04b87b35d9cc6e15">nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4</a></td><td>MIXED_PRECISION</td><td>Yes</td><td>—</td><td>1 step</td><td>4120</td></tr>
 <tr><td><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr/tree/292bf1efc06ba39567da7351f2ad7a522afa3959">nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-LiLiCorr</a></td><td>W4A16_NVFP4</td><td>No signal</td><td>—</td><td>lilicorr</td><td>177</td></tr>
