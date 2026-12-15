@@ -69,6 +69,39 @@ class Qwen35MtpTests(unittest.TestCase):
         add("blk.2.ffn_down.weight", (512, 256), GGML_TYPE_Q6_K)
         add("blk.2.nextn.eh_proj.weight", (512, 256), GGML_TYPE_Q8_0)
 
+    def test_moe_nextn_maps_experts_separately_from_decoder(self):
+        meta = {k.replace("qwen35.", "qwen35moe."): v for k, v in self.meta.items()}
+        meta.pop("qwen35moe.feed_forward_length")
+        meta.update({
+            "general.architecture": "qwen35moe",
+            "qwen35moe.expert_count": 4,
+            "qwen35moe.expert_used_count": 2,
+            "qwen35moe.expert_feed_forward_length": 512,
+            "qwen35moe.expert_shared_feed_forward_length": 256,
+        })
+        tensors = {k: v for k, v in self.tensors.items() if ".ffn_" not in k}
+        for role, dims in {
+            "gate_inp": (256, 4), "gate_inp_shexp": (256,),
+            "gate_exps": (256, 512, 4), "up_exps": (256, 512, 4), "down_exps": (512, 256, 4),
+            "gate_shexp": (256, 256), "up_shexp": (256, 256), "down_shexp": (256, 256),
+        }.items():
+            key = f"blk.2.ffn_{role}.weight"
+            info = TensorInfo(key, dims, 0 if "inp" in role else GGML_TYPE_Q4_K, self.size)
+            tensors[key] = info
+            self.size += (ggml_tensor_bytes(info) + 31) // 32 * 32
+        result = qwen35_mtp_manifest(meta, tensors, 32)
+        self.assertEqual(result["decoder_layers"], 2)
+        self.assertEqual(result["routing"], {"experts": 4, "top_k": 2})
+        self.assertEqual(len(result["tensors"]), 20)
+        self.assertFalse(result["executable"])
+        for field, value in [("expert_count", 3), ("expert_used_count", 5),
+                             ("expert_shared_feed_forward_length", 512), ("expert_used_count", True)]:
+            with self.assertRaises(GGUFError):
+                qwen35_mtp_manifest({**meta, "qwen35moe." + field: value}, tensors, 32)
+        del tensors["blk.2.ffn_down_shexp.weight"]
+        with self.assertRaisesRegex(GGUFError, "missing"):
+            qwen35_mtp_manifest(meta, tensors, 32)
+
     def gguf_fixture(self):
         def string(value):
             return struct.pack("<Q", len(value)) + value.encode()
