@@ -234,6 +234,8 @@ with the command and evidence. A successful replay proves only the exercised pat
    Run `python scripts/audit_mtp_sources.py --fetch` for the pinned publisher
    configs, indexes and bounded shard headers listed in
    `version/v8/regression/mtp_sources.json`. Omit `--fetch` to replay offline.
+   DaisyRose checks a single text draft layer. Drama 3 checks the shared
+   speech tower for ten audio codebooks. These modes have different purposes.
    The signature covers sorted draft names, storage types and shapes. A pass
    leaves payload integrity, generated execution and speed unverified.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate

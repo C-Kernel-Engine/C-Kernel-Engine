@@ -65,6 +65,12 @@ def read(cache, row, filename, fetch):
 
 
 def validate(row, config, entries):
+    for path, expected in row.get("settings", {}).items():
+        actual = config
+        for field in path.split("."):
+            actual = actual[field]
+        if type(actual) is not type(expected) or actual != expected:
+            raise ValueError(f"incompatible MTP setting {path}")
     text = config.get("text_config", config)
     if (
         text["num_hidden_layers"] != row["layers"]
@@ -129,6 +135,8 @@ def main():
         if args.repo and row["repo"] not in args.repo:
             continue
         result = {"repo": row["repo"], "revision": row["revision"], "scope": "draft_metadata_only"}
+        if "purpose" in row:
+            result["purpose"] = row["purpose"]
         try:
             result["dtypes"] = audit(row, args.cache, args.fetch)
             result["status"] = "pass"

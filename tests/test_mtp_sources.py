@@ -26,6 +26,14 @@ class SourceTests(unittest.TestCase):
             self.assertRegex(row["signature"], r"^[a-f0-9]{64}$")
             self.assertGreater(row["tensors"], 0)
 
+    def test_draft_settings_are_typed(self):
+        row = dict(self.row, settings={"audio.count": 1})
+        for count in (False, True, 2):
+            with self.assertRaisesRegex(ValueError, "audio.count"):
+                audit.validate(row, dict(self.config, audio={"count": count}), {"mtp.fc": self.tensor})
+        self.assertEqual(audit.validate(row, dict(self.config, audio={"count": 1}), {"mtp.fc": self.tensor}),
+                         {"BF16": 1})
+
     def test_corruptions(self):
         def check(entries):
             return audit.validate(self.row, self.config, entries)
