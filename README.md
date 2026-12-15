@@ -862,3 +862,28 @@ It runs one target call per output token. This is a correctness baseline
 for fixed token counts, without sampling, EOS handling or batched speedup.
 Run `python scripts/nightly_runner.py --tests v8_mtp_decode --require-executed`
 to force prefix mismatches, bonus tokens, bounds failures and callback errors.
+
+### Build a standalone MiMo replay
+
+Use the complete BF16 [MiMo-7B-Base checkpoint](https://huggingface.co/XiaomiMiMo/MiMo-7B-Base/tree/c47ff18753ada0c9e0c8c0dfe73233d75c4f77aa).
+The build requires the v8 Python environment, Safetensors, NumPy and a
+Linux compiler with static libc. Allow about 37 GB for the expanded FP32
+arenas in addition to the checkpoint. Choose a new output directory.
+
+```sh
+python -m version.v8.scripts.build_mtp_pair_v8 /path/to/checkpoint build/mimo-pair --capacity 128
+cd build/mimo-pair
+sha256sum -c SHA256SUMS
+./decode 0 4 9707 11 1879
+./decode 2 4 9707 11 1879
+```
+
+The executable uses only the two local arena files. Verify their hashes
+before use. The arguments are proposal depth, output count and prompt IDs.
+The prompt and output together can use at most capacity plus one IDs.
+Use at least two prompt IDs for conditioned decoding. Both runs must emit
+the same IDs. The draft joins normalized predecessor first and embedding
+second, as in the [publisher layer](https://huggingface.co/XiaomiMiMo/MiMo-7B-Base/blob/c47ff18753ada0c9e0c8c0dfe73233d75c4f77aa/modeling_mimo.py).
+Draft positions start at zero for the second input token, a uniform shift
+under relative RoPE. The offline `v8_mimo_mtp` suite uses small deterministic
+weights and an independent full-prefix NumPy oracle for both graphs.
