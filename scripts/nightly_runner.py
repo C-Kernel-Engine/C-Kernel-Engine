@@ -2814,6 +2814,15 @@ TEST_SUITES = {
         "kernels", ROOT / "tests" / "test_v8_pointwise_conv_schedule.py",
         unittest_targets=("tests.test_v8_pointwise_conv_schedule",),
     ),
+    "v8_native_repl": TestSuite(
+        "Native v8 REPL Commands and Session Reset",
+        "inference",
+        ROOT / "tests" / "test_v8_native_bridge_host.py",
+        unittest_targets=(
+            "tests.test_v8_native_bridge_host.V8NativeBridgeHostTests.test_native_repl_commands_and_reset_without_python_path",
+        ),
+        timeout_sec=180,
+    ),
     "vision_encoder_resize_manifest_contract": TestSuite(
         "Vision Encoder Resize Manifest Capacity",
         "parity",

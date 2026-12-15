@@ -2305,6 +2305,51 @@ class V8NativeBridgeHostTests(unittest.TestCase):
             )
             self.assertNotIn("Model does not have built-in tokenizer", combined)
 
+    def test_native_repl_commands_and_reset_without_python_path(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="v8_repl_") as td:
+            root = Path(td)
+            so, weights, manifest = _build_tiny_decoder_runtime(root, include_tokenizer_contract=True)
+            command = [
+                str(CK_CLI_V8), "--lib", str(so), "--weights", str(weights),
+                "--manifest", str(manifest), "--max-tokens", "1", "--no-timing",
+            ]
+
+            def run(text, *args):
+                return subprocess.run(
+                    [*command, *args], input=text, text=True, capture_output=True, timeout=30,
+                    cwd=td, env={"HOME": td, "PATH": str(root / "empty"), "CK_NUM_THREADS": "1"},
+                )
+
+            result = run(
+                "/exitlater\n/resetnow\n/system Hello\n/system Hi\n/clear\n"
+                "/temp nan\n/top-p 0\n/temp 0\n/top-p 1\nHello\n/reset\nHello\n/quit  \nHello\n",
+                "--token-trace-json", str(root / "repl.json"),
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("Unknown command: /exitlater", result.stdout)
+            self.assertIn("Unknown command: /resetnow", result.stdout)
+            self.assertEqual(result.stdout.count("[System prompt set]"), 2)
+            self.assertEqual(result.stdout.count("[KV cache reset]"), 1)
+            self.assertIn("Invalid temperature", result.stderr)
+            self.assertIn("Invalid top-p", result.stderr)
+            self.assertEqual(result.stdout.count("Assistant:"), 2)
+            self.assertIn("Goodbye!", result.stdout)
+            single = run("", "--prompt", "Hello", "--token-trace-json", str(root / "single.json"))
+            self.assertEqual(single.returncode, 0, single.stderr)
+            repl_trace = json.loads((root / "repl.json").read_text())
+            single_trace = json.loads((root / "single.json").read_text())
+            self.assertEqual(len(repl_trace["token_ids"]), 1)
+            for key in ("prompt_tokens", "token_ids", "stop_reason", "first_logits_fnv1a64"):
+                self.assertEqual(repl_trace[key], single_trace[key], key)
+            for option, value in (("--temperature", "-1"), ("--temperature", "0oops"),
+                                  ("--top-p", "1.1"), ("--top-p", "nan")):
+                rejected = run("", option, value)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("Invalid", rejected.stderr)
+            failed = run("Hello\n/help\n/exit\n", "--context", "1")
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("REPL Commands", failed.stdout)
+
     def test_ck_cli_v8_reads_prompt_tokens_from_file(self) -> None:
         with tempfile.TemporaryDirectory(prefix="v8_native_prompt_tokens_") as tmpdir:
             tmp = Path(tmpdir)

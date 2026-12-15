@@ -5305,6 +5305,30 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  Models are cached in: ~/.cache/ck-engine-v8/models/\n");
 }
 
+/* Keep the one-shot and interactive sampler domains aligned with CKSessionV8. */
+static bool parse_sampler_value(const char *text, bool top_p, float *out) {
+    char *end = NULL;
+    errno = 0;
+    float value = strtof(text, &end);
+    bool invalid = end == text || errno == ERANGE || !isfinite(value);
+    while (isspace((unsigned char)*end)) ++end;
+    if (invalid || *end || (top_p ? (value <= 0.0f || value > 1.0f) : value < 0.0f)) {
+        fprintf(stderr, "Invalid %s: expected %s\n", top_p ? "top-p" : "temperature",
+                top_p ? "a number in (0, 1]" : "a nonnegative finite number");
+        return false;
+    }
+    *out = value;
+    return true;
+}
+
+static bool repl_command_is(const char *line, const char *command) {
+    size_t len = strlen(command);
+    if (strncmp(line, command, len) != 0) return false;
+    line += len;
+    while (isspace((unsigned char)*line)) ++line;
+    return *line == '\0';
+}
+
 static bool parse_args(int argc, char **argv, CLIOptions *opt) {
     if (!opt) return false;
     memset(opt, 0, sizeof(*opt));
@@ -5384,9 +5408,9 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt) {
         } else if ((!strcmp(arg, "--context") || !strcmp(arg, "-c")) && i + 1 < argc) {
             opt->context_override = atoi(argv[++i]);
         } else if ((!strcmp(arg, "--temperature") || !strcmp(arg, "-T")) && i + 1 < argc) {
-            opt->temperature = (float)atof(argv[++i]);
+            if (!parse_sampler_value(argv[++i], false, &opt->temperature)) return false;
         } else if (!strcmp(arg, "--top-p") && i + 1 < argc) {
-            opt->top_p = (float)atof(argv[++i]);
+            if (!parse_sampler_value(argv[++i], true, &opt->top_p)) return false;
         } else if (!strcmp(arg, "--stream") || !strcmp(arg, "-s")) {
             opt->stream = true;
         } else if (!strcmp(arg, "--no-stream")) {
@@ -5543,14 +5567,14 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt) {
  * REPL Command Processing
  * ============================================================================ */
 
-static bool process_repl_command(const char *line, CLIOptions *opt, ModelAPI *api) {
+static bool process_repl_command(const char *line, CLIOptions *opt, ModelAPI *api, char **owned_system) {
     if (!line || line[0] != '/') return false;
 
-    if (!strncmp(line, "/exit", 5) || !strncmp(line, "/quit", 5)) {
+    if (repl_command_is(line, "/exit") || repl_command_is(line, "/quit")) {
         g_exit_requested = 1;
         return true;
     }
-    if (!strncmp(line, "/help", 5)) {
+    if (repl_command_is(line, "/help")) {
         printf("REPL Commands:\n");
         printf("  /exit, /quit        Exit\n");
         printf("  /reset              Reset KV cache\n");
@@ -5562,39 +5586,48 @@ static bool process_repl_command(const char *line, CLIOptions *opt, ModelAPI *ap
         printf("  /verbose            Toggle verbose mode\n");
         return true;
     }
-    if (!strncmp(line, "/reset", 6)) {
+    if (repl_command_is(line, "/reset")) {
         if (api->kv_reset) {
             api->kv_reset();
             printf("[KV cache reset]\n");
         }
         return true;
     }
-    if (!strncmp(line, "/timing", 7)) {
+    if (repl_command_is(line, "/timing")) {
         opt->timing = !opt->timing;
         printf("[Timing %s]\n", opt->timing ? "enabled" : "disabled");
         return true;
     }
-    if (!strncmp(line, "/verbose", 8)) {
+    if (repl_command_is(line, "/verbose")) {
         opt->verbose = !opt->verbose;
         printf("[Verbose %s]\n", opt->verbose ? "enabled" : "disabled");
         return true;
     }
     if (!strncmp(line, "/temp ", 6)) {
-        opt->temperature = (float)atof(line + 6);
+        if (!parse_sampler_value(line + 6, false, &opt->temperature)) return true;
         printf("[Temperature set to %.2f]\n", opt->temperature);
         return true;
     }
     if (!strncmp(line, "/top-p ", 7)) {
-        opt->top_p = (float)atof(line + 7);
+        if (!parse_sampler_value(line + 7, true, &opt->top_p)) return true;
         printf("[Top-p set to %.2f]\n", opt->top_p);
         return true;
     }
     if (!strncmp(line, "/system ", 8)) {
-        opt->system_prompt = strdup(line + 8);
+        char *next = strdup(line + 8);
+        if (!next) {
+            fprintf(stderr, "Error: unable to save system prompt\n");
+            return true;
+        }
+        free(*owned_system);
+        *owned_system = next;
+        opt->system_prompt = next;
         printf("[System prompt set]\n");
         return true;
     }
-    if (!strncmp(line, "/clear", 6)) {
+    if (repl_command_is(line, "/clear")) {
+        free(*owned_system);
+        *owned_system = NULL;
         opt->system_prompt = NULL;
         printf("[System prompt cleared]\n");
         return true;
@@ -7257,7 +7290,8 @@ int main(int argc, char **argv) {
     } else if (opt.prompt_once) {
         run_rc = run_prompt(&api, &opt, opt.prompt_once);
     } else {
-        /* REPL */
+        /* The initial --system argument belongs to argv. Only /system allocates. */
+        char *owned_system = NULL;
 #ifdef HAVE_READLINE
         char *home = getenv("HOME");
         char history_path[4096];
@@ -7281,17 +7315,18 @@ int main(int argc, char **argv) {
             }
 
             if (line[0] == '/') {
-                process_repl_command(line, &opt, &api);
+                process_repl_command(line, &opt, &api, &owned_system);
                 free(line);
                 continue;
             }
 
             printf("\033[1;34mAssistant:\033[0m ");
             fflush(stdout);
-            run_prompt(&api, &opt, line);
+            if (run_prompt(&api, &opt, line) != 0) run_rc = 1;
             free(line);
         }
 
+        free(owned_system);
 #ifdef HAVE_READLINE
         if (home) {
             write_history(history_path);
