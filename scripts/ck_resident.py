@@ -53,13 +53,11 @@ class BlockSession:
         return 0
 
     def format_chat_conversation(self, turns):
-        from server.live import _render_with_chat_templates
+        from server.chat_render import render_selected_template
 
-        return _render_with_chat_templates(
+        return render_selected_template(
             self.template,
-            None,
             [dict(role=role, content=text) for role, text in turns],
-            None,
             renderer_tokens=self.renderer_tokens,
         )
 

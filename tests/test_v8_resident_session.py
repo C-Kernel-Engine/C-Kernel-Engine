@@ -98,3 +98,12 @@ def test_diffusion_partial_budget_and_timing(session):
     assert "".join(pieces) == "foobar"
     assert result["generated_tokens"] == 3 and result["prefill_time_ms"] == 0
     assert result["decode_time_ms"] > 0
+
+
+def test_terminal_rendering_without_http_packages(monkeypatch, session):
+    import sys
+    monkeypatch.setitem(sys.modules, "server.live", None)
+    monkeypatch.setitem(sys.modules, "fastapi", None)
+    session.template = "{{ bos_token }}{% generation %}{{ messages[-1].content }}{% endgeneration %}"
+    session.renderer_tokens = {"bos_token": "<bos>"}
+    assert session.format_chat_prompt("test") == "<bos>test"

@@ -18,7 +18,9 @@ C-Kernel-Engine/version/v8/scripts/cks-v8-run sigma --prompt 'The capital of Fra
 
 Look for JSON with text starting with **Paris**. The eight-token DDPM example
 uses seed 41, 16 steps and guidance 1. The continuation can be incoherent.
-Omit the prompt for line completion or use `--chat` for the resident chat REPL.
+Omit the prompt for line completion. For a question, use the chat template
+with `version/v8/scripts/cks-v8-run sigma --chat --prompt 'What is the capital of France?'`.
+Expect a reply naming Paris. Omit `--prompt` and its value for the chat REPL.
 Repeat with `--offline` to require the cached weights. This still builds a new
 session. Use `--checkpoint DIR` for your own copy of the same revision.
 
