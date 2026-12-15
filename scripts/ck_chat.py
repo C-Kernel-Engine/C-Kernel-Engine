@@ -2839,7 +2839,14 @@ def main():
     parser.add_argument("--gemm-schedule", choices=["auto", "static", "dynamic"], default="auto",
                        help="Independent GEMM tile scheduling policy (default: auto/dynamic)")
 
+    parser.add_argument("--min-new-tokens", type=int, help="Override the chat contract minimum before EOS")
+    parser.add_argument("--token-trace-json", type=Path,
+                        help="Save prompt and generated IDs and speculation counts for a single prompt")
     args = parser.parse_args()
+    if args.min_new_tokens is not None and not 0 <= args.min_new_tokens <= args.max_tokens:
+        parser.error("--min-new-tokens must be between zero and --max-tokens")
+    if args.token_trace_json and not args.prompt:
+        parser.error("--token-trace-json requires --prompt")
 
     # Determine parity directory
     parity_dir = None
@@ -2919,6 +2926,9 @@ def main():
     if args.no_repeat_ngram_size is None:
         args.no_repeat_ngram_size = int(sampler_defaults.get("no_repeat_ngram_size", 0))
 
+    if args.min_new_tokens is not None:
+        model.chat_contract = dict(model.chat_contract or {}, min_response_tokens=args.min_new_tokens)
+
     print(f"Model loaded! Vocab: {model.vocab_size}, Context: {model.context_window}")
     stop_markers = list(args.stop_on_text or [])
     for marker in model.default_stop_text_markers():
@@ -2942,7 +2952,8 @@ def main():
                     file=sys.stderr,
                 )
 
-            generate(model, formatted_prompt, max_tokens=args.max_tokens,
+            trace = {} if args.token_trace_json else None
+            response = generate(model, formatted_prompt, max_tokens=args.max_tokens, trace=trace,
                     temperature=args.temperature, verbose=args.verbose,
                     show_stats=args.stats, validator=validator,
                     check_every_n=args.check_every,
@@ -2961,6 +2972,9 @@ def main():
                     min_new_tokens=model.default_min_new_tokens() if model.use_chat_template else 0,
                     stop_on_text=stop_markers,
                     speculative=speculative)
+            if trace is not None:
+                with args.token_trace_json.open("x", encoding="utf-8") as output:
+                    json.dump(dict(trace, text=response), output, ensure_ascii=False)
             print()
         else:
             # Interactive chat mode

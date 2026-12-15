@@ -246,6 +246,23 @@ with the command and evidence. A successful replay proves only the exercised pat
    policy. Register regressions in `scripts/nightly_runner.py`. Report warm
    latency and sustained throughput separately from compilation and loading.
 
+For the enabled local text checkpoints in `version/v8/regression/families.json`,
+run the Linux interface checks with a fresh report directory. Select individual
+entries with repeatable `--family` options. The run directory can reuse prior builds.
+
+```bash
+make ck-cli-v8 ck-session-v8
+python version/v8/scripts/check_model_interfaces_v8.py --run-root build/interface-models --report-root build/interface-results
+```
+
+Inspect `report.json` for native token agreement, two REPL turns, embedded IR
+operations, HTTP text agreement, answer quality and prompt lookup. The CLI and
+server can render different templates. Their text equality is reported separately.
+A missing checkpoint or zero proposals leaves the sweep incomplete. Prompt lookup
+tests greedy verification only. Provider-trained MTP needs its own numerical replay.
+The optional `run --token-trace-json PATH` records prompt IDs and generated text.
+Use a new private file for each run.
+
 ## Model Support and Evidence
 
 CKE separates coherent execution from sampled numerical agreement, exact token
