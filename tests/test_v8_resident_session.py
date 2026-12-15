@@ -81,3 +81,20 @@ def test_http(session):
         assert http.post(url, json=dict(request, max_tokens=35)).status_code == 400
         result = http.post("/v1/responses", json=dict(model="test", input="test", stream=True))
         assert "response.completed" in result.text, result.text
+
+
+def test_diffusion_partial_budget_and_timing(session):
+    from scripts.ck_resident import DiffusionBlocks
+
+    def generate(ids, *, seed, budget, should_cancel):
+        assert ids == [3] and seed == 41 and budget == 8 and not should_cancel()
+        return {"generated_ids": [4, 5, 6, 7, 7, 7, 7, 7]}
+
+    native = SimpleNamespace(generate_ids=generate, state=SimpleNamespace(block_rows=8))
+    session.engine = DiffusionBlocks(native, 32)
+    pieces = []
+    result = session.generate(None, "test", temperature=0, top_p=1, max_tokens=3,
+                              on_token=lambda _, piece: pieces.append(piece))
+    assert "".join(pieces) == "foobar"
+    assert result["generated_tokens"] == 3 and result["prefill_time_ms"] == 0
+    assert result["decode_time_ms"] > 0
