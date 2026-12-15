@@ -3,6 +3,7 @@ import ctypes as C
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,18 @@ def longer_prompt():
              "\nWhat is the ORCHID release identifier? Answer only with the number."}]
 
 
+def _fits_long_replay(config):
+    # 823 input tokens, then three teacher-forced decode calls.
+    return config["context_length"] >= 823 + 3
+
+
+@pytest.mark.parametrize("context,chunk,expected", [
+    (512, 512, False), (825, 512, False), (826, 512, True), (4096, 512, True), (4096, 1024, True),
+])
+def test_long_replay_uses_runtime_capacity(context, chunk, expected):
+    assert _fits_long_replay({"context_length": context, "prefill_chunk_length": chunk}) is expected
+
+
 def test_pinned_dr_tulu2_prefill_decode_and_reset():
     checkpoint = os.getenv("CK_DR_TULU2_CHECKPOINT")
     runtime = os.getenv("CK_DR_TULU2_RUNTIME")
@@ -62,7 +75,8 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
     ).eval()
     cases = [(PLAIN, None, 3), (RESULT, [SEARCH], 12)]
     prefill = json.loads((runtime / "layout_prefill.json").read_text())["config"]
-    if prefill["prefill_chunk_length"] >= 1024:
+    chunk = prefill.get("prefill_chunk_length") or prefill["context_length"]
+    if _fits_long_replay(prefill):
         cases.append((longer_prompt(), None, 4))
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(4)
@@ -118,7 +132,9 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
             assert encode(prompt, len(prompt), encoded, encoded.size) == len(ids)
             np.testing.assert_array_equal(encoded, ids)
             reset()
+            start = time.perf_counter()
             assert embed(ids, ids.size) == 0 and forward(row) == 0
+            prefill_ms = (time.perf_counter() - start) * 1000
             actual = [row.copy()]
             for token in greedy[:-1]:
                 assert decode(token, row) == 0
@@ -129,7 +145,9 @@ def test_pinned_dr_tulu2_prefill_decode_and_reset():
             cosines = np.sum(actual * expected, axis=1) / (
                 np.linalg.norm(actual, axis=1) * np.linalg.norm(expected, axis=1)
             )
-            print({"prompt_tokens": len(ids), "max_logit_error": error, "minimum_cosine": float(cosines.min())})
+            print({"prompt_tokens": len(ids), "max_logit_error": error, "minimum_cosine": float(cosines.min()),
+                   "prefill_ms": prefill_ms, "prefill_chunk_length": chunk,
+                   "crosses_chunk_boundary": len(ids) > chunk})
             assert error <= 0.5
             assert np.all(cosines >= 0.9995)
             np.testing.assert_array_equal(np.argmax(actual, axis=1), greedy)
