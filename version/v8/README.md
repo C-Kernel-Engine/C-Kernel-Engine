@@ -3,6 +3,8 @@
 `version/v8` owns current inference and training development.
 See the [Alpamayo 2 Edge offline replay](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-alpamayo2-edge.html) for the full FP32 camera-to-pose comparison.
 
+See the [Qwen3.5 mixed recurrent projection guide](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#qwen35-mixed-recurrent-weights) for the GGUF import and provider checks.
+
 ## Training compiler implementation
 
 Training and inference share provider maps and numerical contracts. Training

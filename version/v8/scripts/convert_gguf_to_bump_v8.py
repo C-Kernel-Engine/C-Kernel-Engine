@@ -98,7 +98,7 @@ import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Any, BinaryIO, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -2075,6 +2075,12 @@ def qwen35_decoder_layer_count(block_count: int, nextn_layers: int) -> int:
     return block_count - nextn_layers
 
 
+def _qwen35_per_layer_qkv(dtypes: Iterable[str]) -> bool:
+    # Both formats consume the same Q8_K activation. GraphIR resolves the
+    # projection from the actual layer weight, as for other mixed matmuls.
+    return {dtype.lower() for dtype in dtypes} == {"q4_k", "q6_k"}
+
+
 def qwen35_mtp_manifest(meta, tensors, data_start):
     """Map a single dense or MoE NextN block without adding it to the target decoder."""
     arch = meta.get("general.architecture")
@@ -2114,7 +2120,10 @@ def qwen35_mtp_manifest(meta, tensors, data_start):
         "schema": f"cke.{arch}.mtp.gguf.v1",
         "decoder_layers": layers,
         "target_recurrent_qkv_layers": {k: sorted(v) for k, v in recurrent.items()},
-        "target_conversion_blockers": ["mixed_recurrent_qkv_dtypes"] if len(recurrent) > 1 else [],
+        "target_conversion_blockers": (
+            ["mixed_recurrent_qkv_dtypes"]
+            if len(recurrent) > 1 and not _qwen35_per_layer_qkv(recurrent) else []
+        ),
         "status": "mapped" if count else "absent",
         "executable": False,
         "tensors": {},
@@ -2593,13 +2602,18 @@ def resolve_qwen35_recurrent_qkv_weight_dtype(
     layer_kinds: list[str],
     layer_quant_summary: Dict[str, Dict[str, str]],
 ) -> Optional[str]:
-    """Return the uniform recurrent-QKV storage dtype used by the circuit."""
-    dtypes = sorted({
-        str(layer_quant_summary.get(f"layer.{layer}", {}).get("attn_qkv", "")).strip().lower()
+    """Select a uniform contract or leave mixed K-quants to per-layer resolution."""
+    by_layer = {
+        layer: str(layer_quant_summary.get(f"layer.{layer}", {}).get("attn_qkv") or "").strip().lower()
         for layer, kind in enumerate(layer_kinds)
         if str(kind).strip().lower() == "recurrent"
-        and layer_quant_summary.get(f"layer.{layer}", {}).get("attn_qkv")
-    })
+    }
+    dtypes = sorted(set(by_layer.values()) - {""})
+    if _qwen35_per_layer_qkv(dtypes):
+        for layer, dtype in by_layer.items():
+            if not dtype:
+                raise GGUFError(f"missing recurrent QKV dtype for layer {layer}")
+        return "mixed"
     if len(dtypes) > 1:
         raise GGUFError(
             "qwen35 recurrent QKV tensors use mixed dtypes that cannot share one "

@@ -26,7 +26,7 @@ from convert_gguf_to_bump_v8 import (  # type: ignore
     qwen35_mtp_source_reason,
     resolve_qwen35_recurrent_qkv_weight_dtype,
 )
-from build_ir_v8 import _hydrate_manifest_template  # type: ignore
+from build_ir_v8 import _hydrate_manifest_template, build_ir1_direct  # type: ignore
 
 
 class Qwen35MtpTests(unittest.TestCase):
@@ -193,6 +193,12 @@ class Qwen35MtpTests(unittest.TestCase):
         report = qwen35_mtp_manifest(self.meta, self.tensors, 0)
         self.assertEqual(report["status"], "mapped")
         self.assertEqual(report["target_recurrent_qkv_layers"], {"Q4_K": [0], "Q6_K": [1]})
+        self.assertEqual(report["target_conversion_blockers"], [])
+        self.assertFalse(report["executable"])
+
+        name = "blk.1.attn_qkv.weight"
+        self.tensors[name] = TensorInfo(name, (256, 512), GGML_TYPE_Q8_0, 0)
+        report = qwen35_mtp_manifest(self.meta, self.tensors, 0)
         self.assertEqual(report["target_conversion_blockers"], ["mixed_recurrent_qkv_dtypes"])
 
     def test_ordinary_gguf_and_conflicting_declaration(self):
@@ -322,7 +328,41 @@ class V8Qwen35PolicyTests(unittest.TestCase):
             "q6_k",
         )
 
-    def test_mixed_recurrent_qkv_dtypes_hard_fail(self) -> None:
+    def test_mixed_recurrent_qkv_lowering(self) -> None:
+        kinds = ["recurrent", "recurrent", "full_attention"]
+        circuit = REPO_ROOT / "version/v8/circuits/qwen35.json"
+        for mode, prefix, types in (
+            ("decode", "gemv", ("q4_k", "q6_k")),
+            ("prefill", "gemm_nt", ("q6_k", "q4_k")),
+        ):
+            quant = {"token_emb": "q6_k", "lm_head": "q6_k"}
+            for i, dtype in enumerate(types):
+                roles = "attn_gate ssm_alpha ssm_beta ssm_out ffn_gate ffn_up ffn_down"
+                quant[f"layer.{i}"] = dict.fromkeys(roles.split(), "q4_k")
+                quant[f"layer.{i}"]["attn_qkv"] = dtype
+            quant["layer.2"] = dict.fromkeys("wq wk wv wo ffn_gate ffn_up ffn_down".split(), "q4_k")
+            policy = resolve_qwen35_recurrent_qkv_weight_dtype(kinds, quant)
+            self.assertEqual(policy, "mixed")
+            manifest = {
+                "template": json.loads(circuit.read_text()), "quant_summary": quant, "num_layers": 3,
+                "config": {"model_type": "qwen35", "num_layers": 3, "layer_kinds": kinds,
+                           "recurrent_qkv_weight_dtype": policy},
+            }
+            with tempfile.TemporaryDirectory() as tmp:
+                ops = build_ir1_direct(manifest, Path(tmp) / "weights_manifest.json", mode=mode)
+            projections = [(o["layer"], o["kernel"]) for o in ops if o["op"] == "recurrent_qkv_proj"]
+            self.assertEqual([i for i, _ in projections], [0, 1])
+            for i, kernel in projections:
+                self.assertTrue(kernel.startswith(f"{prefix}_{types[i]}_q8_k"), kernel)
+
+    def test_missing_mixed_recurrent_dtype_fails(self) -> None:
+        with self.assertRaisesRegex(GGUFError, "missing recurrent QKV dtype for layer 1"):
+            resolve_qwen35_recurrent_qkv_weight_dtype(
+                ["recurrent"] * 3,
+                {"layer.0": {"attn_qkv": "q4_k"}, "layer.2": {"attn_qkv": "q6_k"}},
+            )
+
+    def test_unsupported_mixed_recurrent_qkv_dtypes_hard_fail(self) -> None:
         with self.assertRaisesRegex(GGUFError, "mixed dtypes"):
             resolve_qwen35_recurrent_qkv_weight_dtype(
                 ["recurrent", "recurrent"],
