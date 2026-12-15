@@ -170,6 +170,9 @@ needs_bootstrap() {
 }
 
 if [ "${1:-}" = "discover" ]; then
+  if [ "${2:-}" = "mtp" ]; then
+    exec "${CONFIGURED_PY:-$SYSTEM_PY}" "$PROJECT_ROOT/scripts/audit_mtp_sources.py" --discover "${@:3}"
+  fi
   awk '/^## Discovery$/ {show=1; print; next} /^## / && show {exit} show {print}
        END {if (!show) exit 1}' "$PROJECT_ROOT/README.md"
   exit

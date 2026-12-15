@@ -246,6 +246,40 @@ with the command and evidence. A successful replay proves only the exercised pat
    speech tower for ten audio codebooks. These modes have different purposes.
    The signature covers sorted draft names, storage types and shapes. A pass
    leaves payload integrity, generated execution and speed unverified.
+
+   Run `version/v8/scripts/cks-v8-run discover mtp` to list the pinned
+   draft contracts as JSON lines. Inspect local Safetensors without fetching,
+   exporting or compiling with the following command.
+
+   ```sh
+   version/v8/scripts/cks-v8-run discover mtp --repo Qwen/Qwen3.5-4B \
+     --checkpoint /path/to/checkpoint
+   ```
+
+   Listed contracts start as `uninspected`. Local inspection reports
+   `detected`, `missing` or `incompatible`. Execution stays `unverified`
+   until tested separately. For Qwen GGUF use the converter's standalone
+   `--mtp-manifest-out` inspection instead.
+
+   To inspect a local Safetensors checkpoint and preserve only the validated
+   draft tensors, run the following from the repository root.
+
+   ```sh
+   python scripts/audit_mtp_sources.py --repo Qwen/Qwen3.5-4B \
+     --checkpoint /path/to/checkpoint --companion-out /path/to/nextn.safetensors
+   ```
+
+   Supply the pinned assistant directory for a separate Gemma assistant.
+   The input needs config.json and either model.safetensors or the index
+   and its shards. The optional export copies the original storage bytes,
+   normalizes model.mtp.* to mtp.* for contracts using that prefix, and
+   refuses to overwrite files. It leaves base conversion unchanged.
+   Without `--companion-out`, missing drafts report `missing` and allow
+   base-only use. Requested export fails on missing or incompatible drafts.
+   A detected contract and output SHA-256 identify the layout and exported
+   file. They do not certify publisher provenance or executable support.
+   Run `python scripts/nightly_runner.py --tests v8_mtp_sources --require-executed`
+   for the offline regression cases.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
