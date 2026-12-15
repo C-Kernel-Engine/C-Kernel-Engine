@@ -849,3 +849,16 @@ To contribute hardware, remote lab access, components, or funding, see [Support 
 - Planned work is labeled as planned.
 
 The cover image was generated with Google Gemini.
+
+### Native greedy draft replay
+
+`ck_mtp_decode` in `include/ck_mtp_decode.h` coordinates a target and
+either a hidden-conditioned draft or an independent decoder sharing the
+target tokenizer. A conditioned draft starts with the second prompt token
+and the preceding target state. Depth zero runs the target alone. The
+driver compares exact greedy IDs, replays accepted input pairs with target
+states, and overwrites rejected append-only KV suffixes on the next step.
+It runs one target call per output token. This is a correctness baseline
+for fixed token counts, without sampling, EOS handling or batched speedup.
+Run `python scripts/nightly_runner.py --tests v8_mtp_decode --require-executed`
+to force prefix mismatches, bonus tokens, bounds failures and callback errors.
