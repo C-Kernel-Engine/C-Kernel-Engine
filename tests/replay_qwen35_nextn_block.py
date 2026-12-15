@@ -2,7 +2,9 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
+from time import perf_counter_ns
 
 import numpy as np
 import torch
@@ -41,12 +43,22 @@ def reference(text, weights, table, tokens, hidden):
 
 
 @torch.inference_mode()
-def replay(text, weights, table, tokens, hidden, output):
+def replay(text, weights, table, tokens, hidden, output, storage, ggml):
     if not tokens or any(type(t) is not int or not 0 <= t < len(table) for t in tokens) or hidden.shape != (len(tokens), text["hidden_size"]) or hidden.dtype != torch.float32:
         raise ValueError("expected one FP32 target predecessor per token")
-    expected = reference(text, weights, table, tokens, hidden)
-    session = NextNSession(output, text, {k: v.view(torch.uint16).numpy() for k, v in weights.items()},
-                           table.view(torch.uint16).numpy(), len(tokens)+6, 3)
+    if storage != "F32":
+        from tests.replay_zaya_draft_precision import pack_reference
+
+    payloads, decoded = {}, {}
+    for name, tensor in {**weights, "tied.weight": table}.items():
+        if storage != "F32" and tensor.ndim == 2:
+            payloads[name], decoded[name] = pack_reference(ggml, tensor, storage)
+        else:
+            payloads[name], decoded[name] = tensor.view(torch.uint16).numpy(), tensor
+    draft_table = decoded.pop("tied.weight")
+    expected = reference(text, decoded, draft_table, tokens, hidden)
+    packed_table = payloads.pop("tied.weight")
+    session = NextNSession(output, text, payloads, packed_table, len(tokens)+6, 3, storage=storage)
     rows = []
     for i, token in enumerate(tokens):
         proposal = session.advance(token, hidden[i].numpy())
@@ -67,7 +79,7 @@ def replay(text, weights, table, tokens, hidden, output):
                 raise ValueError(f"first mismatch at {row['position']} in {name}")
         if row["proposal"] != row["reference"]:
             raise ValueError(f"proposal mismatch at {row['position']}")
-    return session
+    return session, decoded, draft_table
 
 
 def load_target(folder, text, weights):
@@ -113,7 +125,12 @@ def main():
     parser.add_argument("--companion", type=Path, required=True)
     parser.add_argument("--prompt", required=True, help="Raw text, without a chat template")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--storage", choices=("F32", "Q8_0", "Q4_K", "Q5_K"), default="F32")
+    parser.add_argument("--ggml", type=Path, help="Reference packing and independent dequantization only")
+    parser.add_argument("--trials", type=int, default=0, help="Time warm one-token proposals at fixed position")
     args = parser.parse_args()
+    if args.trials < 0 or (args.storage != "F32" and not args.ggml):
+        parser.error("packed storage requires --ggml and trials must be nonnegative")
     torch.set_num_threads(6)
     text = json.loads((args.checkpoint / "config.json").read_text())["text_config"]
     weights = load_file(args.companion)
@@ -132,9 +149,22 @@ def main():
         return target(input_ids=torch.tensor([tokens]), use_cache=False).last_hidden_state[0]
 
     hidden = target_rows(ids)
-    session = replay(text, weights, table, ids[1:], hidden[:-1].float(), args.output)
+    session, decoded, draft_table = replay(text, weights, table, ids[1:], hidden[:-1].float(),
+                                           args.output, args.storage, args.ggml)
     anchor = int((hidden[-1] @ table.T).argmax())
-    drafts = session.propose(anchor, hidden[-1].float().numpy(), 3)
+    times_ms = []
+    predecessor = hidden[-1].float().numpy()
+    if args.trials:
+        warm = session.propose(anchor, predecessor, 1)
+        session.cancel()
+        for _ in range(args.trials):
+            start = perf_counter_ns()
+            result = session.propose(anchor, predecessor, 1)
+            times_ms.append((perf_counter_ns() - start) / 1e6)
+            session.cancel()
+            if result != warm:
+                raise ValueError("proposal changed on identical input")
+    drafts = session.propose(anchor, predecessor, 3)
     # Score the actual proposed suffix in one target call. Rows beyond the
     # first rejection must never enter the next committed prefix.
     candidates = [*ids, anchor, *drafts]
@@ -151,7 +181,7 @@ def main():
     next_id = session.advance(committed[-1], states[accepted].float().numpy())
     tokens = [*ids[1:], anchor, *committed]
     predecessors = torch.cat([hidden, states[:accepted+1]]).float()
-    ref = reference(text, weights, table, tokens, predecessors)["draft_logits"][-1]
+    ref = reference(text, decoded, draft_table, tokens, predecessors)["draft_logits"][-1]
     actual = session.view("draft_logits")[0]
     np.testing.assert_allclose(actual, ref.numpy(), atol=5e-4, rtol=1e-4, equal_nan=False)
     if next_id != int(ref.argmax()):
@@ -161,7 +191,9 @@ def main():
     summary = dict(native_capabilities=session.capabilities, companion_sha256=digest, torch=torch.__version__, transformers=transformers.__version__,
                    vocab=text["vocab_size"], atol=0.0005, rtol=0.0001, prompt_tokens=len(ids), anchor=anchor, drafts=drafts, committed=committed,
                    accepted=accepted, next_id=next_id, continuation_max_abs=float(np.abs(actual-ref.numpy()).max()),
-                   arithmetic="BF16 weights expanded to FP32", target="Transformers BF16", status="pass")
+                   storage=args.storage, arena_bytes=len(session._arena), warm_proposal_ms=times_ms,
+                   median_ms=float(np.median(times_ms)) if times_ms else None,
+                   ck_threads=os.getenv("CK_NUM_THREADS", "auto"), arithmetic="FP32 activations", target="Transformers BF16", status="pass")
     print(json.dumps(summary))
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2))
 

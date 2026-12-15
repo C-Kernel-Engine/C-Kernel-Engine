@@ -39,7 +39,7 @@ def test_invalid_ingress(args):
         nextn_ingress(*args)
 
 
-def tiny_draft():
+def tiny_draft(**overrides):
     from version.v8.scripts.qwen35_nextn_v8 import nextn_block
 
     text = dict(model_type="qwen3_5_text", hidden_size=32, intermediate_size=48, num_attention_heads=4,
@@ -48,6 +48,7 @@ def tiny_draft():
                 mtp_use_dedicated_embeddings=False, hidden_act="silu", attention_bias=False,
                 max_position_embeddings=128,
                 rope_parameters=dict(rope_type="default", rope_theta=10000000, partial_rotary_factor=0.25))
+    text.update(overrides)
     graph, _ = nextn_block(text, 64)
     rng = np.random.default_rng(1604)
     weights = {}
@@ -117,6 +118,10 @@ def test_nextn_rejects_wrong_geometry_and_payloads():
     from version.v8.scripts.qwen35_nextn_v8 import nextn_block, prepare_nextn_weights
 
     text, tensors, table = tiny_draft()
+    for storage in ("Q6_K", "Q8_0", "Q4_K", "Q5_K"):
+        # Q6_K has no checked tied lookup. The remaining formats need aligned inner widths.
+        with pytest.raises(ValueError, match="storage or row alignment"):
+            nextn_block(text, 8, storage)
     for update in (dict(num_key_value_heads=3), dict(attn_output_gate=False), dict(mtp_num_hidden_layers=2)):
         with pytest.raises(ValueError):
             nextn_block(dict(text, **update), 8)
@@ -128,20 +133,46 @@ def test_nextn_rejects_wrong_geometry_and_payloads():
         prepare_nextn_weights(text, graph, tensors, table)
 
 
-def test_nextn_full_sequence_oracle(tmp_path):
-    """Independent FP64 full attention vs generated incremental FP32 with BF16 source weights."""
-    from version.v8.scripts.qwen35_nextn_v8 import NextNSession
+@pytest.mark.parametrize("storage", ["F32", "Q8_0", "Q4_K", "Q5_K"])
+def test_nextn_full_sequence_oracle(tmp_path, storage):
+    """Independent full attention in FP64 using the exact values encoded in each fixture."""
+    from tests.test_v8_intellect3_gguf import q4_k_blocks, q5_k_blocks, q8_0_blocks
+    from version.v8.scripts.qwen35_nextn_v8 import NextNSession, nextn_block, prepare_nextn_weights
 
-    text, tensors, table = tiny_draft()
-    session = NextNSession(tmp_path, text, tensors, table, 4, 2)
+    geometry = {} if storage == "F32" else dict(hidden_size=256, intermediate_size=256, num_attention_heads=16,
+                                               num_key_value_heads=8)
+    text, tensors, table = tiny_draft(**geometry)
+    heads = text["num_attention_heads"]
+    kv = text["num_key_value_heads"]
+    rng = np.random.default_rng(43)
+    payload, dense = {}, {}
+    for key, tensor in {**tensors, "tied.weight": table}.items():
+        if storage == "F32" or tensor.ndim == 1:
+            payload[key] = tensor
+            dense[key] = (tensor.astype(np.uint32) << 16).view(np.float32).astype(np.float64)
+        else:
+            pack = {"Q8_0": q8_0_blocks, "Q4_K": q4_k_blocks, "Q5_K": q5_k_blocks}[storage]
+            payload[key], values = pack(rng, tensor.size // (32 if storage == "Q8_0" else 256))
+            dense[key] = values.reshape(tensor.shape).astype(np.float64)
+    table = payload.pop("tied.weight")
+    if storage != "F32":
+        graph, _ = nextn_block(text, 4, storage)
+        with pytest.raises(ValueError, match="packed byte span"):
+            prepare_nextn_weights(text, graph, payload, table[:-1])
+    session = NextNSession(tmp_path, text, payload, table, 4, 2, storage=storage)
+    if storage != "F32":
+        import json
+
+        calls = json.loads((tmp_path / "block" / "call.json").read_text())["operations"]
+        providers = [op["call_abi"]["kernel_id"] for op in calls]
+        assert providers[0] == f"embedding_lookup_{storage.lower()}_checked_f32"
+        assert providers.count(f"linear_rows_{storage.lower()}_checked_f32") == 10
+        assert "linear_rows_checked_no_bias_f32" not in providers
     ids = [2, 17, 52, 1]
-    hidden = np.random.default_rng(41).normal(size=(4, 32)).astype(np.float32)
-
-    def lift(x):
-        return (x.astype(np.uint32) << 16).view(np.float32).astype(np.float64)
+    hidden = np.random.default_rng(41).normal(size=(4, text["hidden_size"])).astype(np.float32)
 
     def weight(name):
-        return lift(tensors["mtp."+name+".weight"])
+        return dense["mtp."+name+".weight"]
 
     def norm(x, name):
         return (1 + weight(name)) * x / np.sqrt(np.square(x).mean(-1, keepdims=True) + 1e-6)
@@ -152,21 +183,21 @@ def test_nextn_full_sequence_oracle(tmp_path):
         return np.concatenate([a*np.cos(angles)-b*np.sin(angles),
                                b*np.cos(angles)+a*np.sin(angles), x[..., 4:]], -1)
 
-    t = lift(table)
+    t = dense["tied.weight"]
     joined = np.concatenate([norm(t[ids], "pre_fc_norm_embedding"),
                              norm(hidden.astype(np.float64), "pre_fc_norm_hidden")], axis=1)
     x = joined @ weight("fc").T
     z = norm(x, "layers.0.input_layernorm")
     p = "layers.0.self_attn."
-    q, gate = np.split((z @ weight(p+"q_proj").T).reshape(4, 4, 32), 2, axis=-1)
+    q, gate = np.split((z @ weight(p+"q_proj").T).reshape(4, heads, 32), 2, axis=-1)
     q = rotate(norm(q, p+"q_norm"))
-    k = rotate(norm((z @ weight(p+"k_proj").T).reshape(4, 2, 16), p+"k_norm"))
-    v = (z @ weight(p+"v_proj").T).reshape(4, 2, 16)
+    k = rotate(norm((z @ weight(p+"k_proj").T).reshape(4, kv, 16), p+"k_norm"))
+    v = (z @ weight(p+"v_proj").T).reshape(4, kv, 16)
     scores = np.einsum("thd,shd->hts", q, k.repeat(2, axis=1)) / 4
     scores[:, np.triu_indices(4, 1)[0], np.triu_indices(4, 1)[1]] = -np.inf
     prob = np.exp(scores - scores.max(-1, keepdims=True))
     attn = np.einsum("hts,shd->thd", prob/prob.sum(-1, keepdims=True), v.repeat(2, axis=1))
-    x += (attn / (1 + np.exp(-gate))).reshape(4, 64) @ weight(p+"o_proj").T
+    x += (attn / (1 + np.exp(-gate))).reshape(4, heads*16) @ weight(p+"o_proj").T
     z = norm(x, "layers.0.post_attention_layernorm")
     p = "layers.0.mlp."
     gate = z @ weight(p+"gate_proj").T
