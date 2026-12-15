@@ -19,6 +19,8 @@ def operation(kernel):
 
 class Circuit:
     def __init__(self, name, width, heads, inner, rows):
+        self.compact = False
+        self.fast_attention = False
         self.width, self.heads, self.inner, self.rows = width, heads, inner, rows
         self.graph = projection_graph(1, 1, 1)
         self.graph["name"] = name
@@ -36,8 +38,8 @@ class Circuit:
         self.sizes["external:" + key] = count
         return "external:" + key
 
-    def weight(self, name, *shape):
-        desc = (list(shape), "F32")
+    def weight(self, name, *shape, dtype="F32"):
+        desc = (list(shape), dtype)
         if self.weights.setdefault(name, desc) != desc:
             raise ValueError("inconsistent weight " + name)
         return name
@@ -108,11 +110,18 @@ class Circuit:
 
     def linear(self, x, key, rows, out, bias=True):
         k = self.sizes[x] // rows
+        dims = {"M": rows, "K": k, "N": out}
+        stage = rows * out
+        if self.compact:
+            stage += k * out
+            dims["X"] = stage
         return self.emit(
-            "linear_rows_sgemm_checked_f32",
+            "linear_rows_bf16_weight_sgemm_checked_f32"
+            if self.compact
+            else "linear_rows_sgemm_checked_f32",
             {"input": x},
             rows * out,
-            {"M": rows, "K": k, "N": out},
+            dims,
             {
                 "linear_rows": rows,
                 "linear_input_channels": k,
@@ -121,10 +130,12 @@ class Circuit:
                 "linear_weight_elements": k * out,
                 "linear_bias_elements": out,
                 "linear_output_elements": rows * out,
-                "stage_elements": rows * out,
+                "stage_elements": stage,
             },
             {
-                "weight": self.weight(key + ".weight", out, k),
+                "weight": self.weight(
+                    key + ".weight", out, k, dtype="BF16" if self.compact else "F32"
+                ),
                 "bias": self.weight(key + ".bias" if bias else f"zeros_{out}", out),
             },
         )
@@ -195,17 +206,20 @@ class Circuit:
     def attend(self, q, k, v, h, d):
         n, m = self.sizes[q], self.sizes[k]
         r, s = n // (h * d), m // (h * d)
+        scratch = n + (r * s if self.fast_attention else s)
         return self.emit(
-            "attention_cross_token_major_checked_f32",
+            "attention_cross_sgemm_checked_f32"
+            if self.fast_attention
+            else "attention_cross_token_major_checked_f32",
             {"query": q, "key": k, "value": v},
             n,
-            {"Q": r, "S": s, "H": h, "D": d, "X": n + s},
+            {"Q": r, "S": s, "H": h, "D": d, "X": scratch},
             {
                 "query_elements": n,
                 "key_elements": m,
                 "value_elements": m,
                 "output_elements": n,
-                "scratch_elements": n + s,
+                "scratch_elements": scratch,
                 "query_tokens": r,
                 "memory_tokens": s,
                 "heads": h,
@@ -281,11 +295,13 @@ def geometry(t, h, w):
         raise ValueError("invalid latent grid")
 
 
-def denoiser(t, h, w, s, *, guided=False):
+def denoiser(t, h, w, s, *, guided=False, compact=False, fast_attention=False):
     geometry(t, h, w)
     if type(s) != int or not 1 <= s <= 256:
         raise ValueError("invalid text length")
     g = Circuit("asymmetric_video_dit", 3072, 24, 8192, t * h * w // 4 + s)
+    g.compact = compact
+    g.fast_attention = fast_attention
     r = t * h * w // 4
     z = g.input("latent", r * 48)
     text = g.input("text", s * 4096)

@@ -41,6 +41,98 @@ Each compiled entry has its own `circuit.json`, `layout.json`, `call.json`,
 `generated.c` and shared library. The libraries expect populated arenas.
 The temporary weights are released between stages.
 
+## Native video CLI and terminal loop
+
+Use a trusted local checkpoint and a trusted package directory. Linux x86-64
+requires the setup above, a C compiler, OpenSSL and zlib development files
+(`libssl-dev zlib1g-dev` on Debian). Budget another 42 GB on disk for one
+small native package. The model assets stay local. A package contains the
+model parameters and is subject to the checkpoint's distribution terms.
+
+From the repository root, with the Python build environment active, compile once.
+
+```sh
+make ck-cli-v8
+python -m version.v8.scripts.package_mochi_v8 checkpoints/mochi1 build/ball \
+  --prompt 'A red ball rolls.' --frames 7 --height 32 --width 48 \
+  --steps 4 --guidance 4.5 --seed 27
+```
+
+Set the LP64 BLAS environment before running the model. Use the measured
+MKL configuration below for closest reproduction. The following commands
+only need native binaries and libraries. Each writes a new file. Use a
+fresh output directory in the terminal loop.
+
+```sh
+build/ck-cli-v8 --video build/ball --prompt 'A red ball rolls.' --output red.png
+mkdir clips
+printf '%s\n' 'A blue ball rolls.' '/exit' | build/ck-cli-v8 --video build/ball --output-dir clips
+```
+
+`ck-host-v8` accepts the same terminal arguments. This release has no video
+HTTP endpoint. Omit the pipe for the interactive prompt. Each request
+starts the package executable and verifies its libraries and arena files.
+The CLI executes the selected package's `ck-video` binary directly. Run
+only packages you built or trust. The SHA-256 checks detect changes to
+individual files and the generated entry must match its build identity.
+
+To use the package on its own or retain the time-major, unclipped FP32
+RGB tensor for comparison, use its binary directly.
+
+```sh
+build/ball/ck-video --tokens 'A red ball rolls.'
+build/ball/ck-video 'A red ball rolls.' clip.png clip.rgb
+```
+
+The tokenizer should print `71 1131 1996 15246 5 1`. The example includes
+EOS. CKE uses its native unigram tokenizer and verifies the original prompt
+against SentencePiece at packaging. Check other prompts with `--tokens`.
+The graph is specialized for the exact token count. Unexpected lengths
+fail before loading weights. Recompile for a new length, geometry,
+guidance, schedule or seed. The native package requires guidance above
+one. Tokenization of arbitrary Unicode text is unverified.
+
+The compiler prepares the noise, rotary tables, time features and scheduler
+constants. At runtime the C host tokenizes new text, invokes both T5
+entries, runs the two denoising entries per step and calls the decoder.
+It writes an APNG at ten frames per second. The model computations live
+in the generated libraries. The native executable uses the checked
+compiler's resolved offsets and shares one arena across the two variants
+of each stage. No Python, subprocess shell or PyTorch runs inside the package.
+
+## Larger frames and compact storage
+
+The diagnostic runner supports both compact storage and the existing
+SGEMM attention provider. The two options are independent. With
+`--compact`, transformer projection matrices stay in their original BF16
+format. The compiler reserves scratch for exactly one expanded matrix
+and the staged output per call. FP32 activation, bias and BLAS arithmetic
+are unchanged. The text encoder uses the original FP32 weights.
+
+| Seven-frame trajectory | Transformer arena, conditional branch |
+| --- | ---: |
+| 48 × 32 with expanded weights | 40,119,145,472 bytes |
+| 48 × 32 with compact weights | 20,266,456,064 bytes |
+| 320 × 192 with compact weights and SGEMM attention | 20,492,626,752 bytes |
+
+These are planner sizes. Process RSS, on-disk package size and peak
+storage across stages differ. At 320 × 192 the causal decoder alone needs
+a 19,488,095,936-byte arena. Allow substantial extra space for temporary
+files. The larger prompt takes much longer than the reference smoke run.
+
+```sh
+python -m version.v8.scripts.run_mochi_v8 checkpoints/mochi1 build/wider \
+  --prompt 'Close-up of a bright red rubber ball rolling slowly from left to right across a clean white tabletop. Soft natural daylight, realistic photograph, fixed camera.' \
+  --frames 7 --height 192 --width 320 --steps 24 --guidance 4.5 --seed 27 \
+  --compact --fast-attention
+```
+
+SGEMM attention changes reduction order. Keep it opt-in for numerical
+experiments. The original four-step oracle below uses the default attention
+provider. The native compact smoke produced bit-identical raw RGB and
+all seven displayed frames compared with that run. The measurement covers
+one prompt, seed, shape and BLAS installation.
+
 ## Verify the result
 
 Use a separate CPU PyTorch environment with Transformers, SentencePiece,
@@ -106,11 +198,11 @@ Text took 50.37 seconds, flow 237.98 and decoding with file output 7.02.
 The short sample looks abstract. This test measures numerical execution
 and cannot establish prompt fidelity, production resolution or throughput.
 
-## Execution boundary
+## Diagnostic runner execution boundary
 
 SentencePiece tokenization, preparation of position and timestep constants,
 checkpoint conversion, the host iteration loop and file output run in
-Python. The inference command does not import PyTorch or Diffusers.
+Python. The diagnostic inference command does not import PyTorch or Diffusers.
 The v8 compiler emits C for the following entries.
 
 1. The 24-layer T5 encoder looks up tokens and relative attention biases.

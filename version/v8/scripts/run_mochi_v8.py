@@ -157,7 +157,7 @@ class Checkpoint:
         if not self.index:
             raise ValueError("missing safetensors under " + str(folder))
 
-    def tensor(self, key, shape):
+    def tensor(self, key, shape, dtype="F32"):
         if key.startswith(("ones_", "zeros_")):
             return np.full(shape, int(key.startswith("ones_")), np.float32)
         raw = self.index[key].get_slice(key)
@@ -170,18 +170,17 @@ class Checkpoint:
             expected = [shape[0], shape[0], 3, 3, 3]
         if raw.get_shape() != expected or raw.get_dtype() not in ("BF16", "F32"):
             raise ValueError("incompatible tensor " + key)
-        value = (
-            self.index[key]
-            .get_tensor(key)
-            .astype(np.float32, copy=False)
-            .reshape(shape)
-        )
+        if dtype == "BF16" and raw.get_dtype() != "BF16":
+            raise ValueError("compact storage requires original BF16 weights")
+        value = self.index[key].get_tensor(key).reshape(shape)
+        if dtype == "F32":
+            value = value.astype(np.float32, copy=False)
         if key in ("proj_out.weight", "proj_out.bias"):
             # Diffusers emits patch, patch, channel. Depth-to-space reads channel first.
             value = value.reshape(4, 12, *shape[1:]).swapaxes(0, 1).reshape(shape)
         if not np.isfinite(value).all():
             raise ValueError("nonfinite tensor " + key)
-        return value
+        return value.view(np.uint16) if dtype == "BF16" else value
 
 
 class Entry:
@@ -190,7 +189,7 @@ class Entry:
         folder.mkdir()
 
         def load(name):
-            yield checkpoint.tensor(name, circuit.weights[name][0])
+            yield checkpoint.tensor(name, *circuit.weights[name])
 
         fresh = shared.layout is None
         self.run, self.arena, self.view, self.library = compile_checked_weight_graph(
@@ -249,7 +248,9 @@ def encode(root, out, prompts):
     return rows
 
 
-def sample(root, out, initial, rows, steps, guidance):
+def sample(
+    root, out, initial, rows, steps, guidance, compact=False, fast_attention=False
+):
     t, h, w, _ = initial.shape
     ckpt = Checkpoint(root / "transformer")
     angles = rope(ckpt.tensor("pos_frequencies", [3, 24, 64]), t, h, w)
@@ -257,7 +258,15 @@ def sample(root, out, initial, rows, steps, guidance):
     branches = [
         Entry(
             out / f"dit_{i}",
-            circuits.denoiser(t, h, w, len(x), guided=i == 0 and len(rows) == 2),
+            circuits.denoiser(
+                t,
+                h,
+                w,
+                len(x),
+                guided=i == 0 and len(rows) == 2,
+                compact=compact,
+                fast_attention=fast_attention,
+            ),
             ckpt,
             shared,
         )
@@ -302,7 +311,17 @@ def decode(root, out, x):
 
 
 def generate(
-    root, out, prompt, frames=7, height=16, width=16, steps=2, guidance=1.0, seed=0
+    root,
+    out,
+    prompt,
+    frames=7,
+    height=16,
+    width=16,
+    steps=2,
+    guidance=1.0,
+    seed=0,
+    compact=False,
+    fast_attention=False,
 ):
     from PIL import Image
 
@@ -332,6 +351,8 @@ def generate(
         "steps": steps,
         "guidance": guidance,
         "seed": seed,
+        "compact": compact,
+        "fast_attention": fast_attention,
     }
     (out / "request.json").write_text(json.dumps(params, indent=2))
     start = time.monotonic()
@@ -340,7 +361,7 @@ def generate(
     encoded = time.monotonic()
     noise = np.random.default_rng(seed).standard_normal((*shape, 12), dtype=np.float32)
     np.save(out / "noise.npy", noise)
-    latent = sample(root, out, noise, text, steps, guidance)
+    latent = sample(root, out, noise, text, steps, guidance, compact, fast_attention)
     gc.collect()
     sampled = time.monotonic()
     rgb = decode(root, out, latent)
@@ -377,4 +398,6 @@ if __name__ == "__main__":
     ]:
         parser.add_argument("--" + name, type=int, default=default)
     parser.add_argument("--guidance", type=float, default=1.0)
+    parser.add_argument("--compact", action="store_true")
+    parser.add_argument("--fast-attention", action="store_true")
     generate(**vars(parser.parse_args()))
