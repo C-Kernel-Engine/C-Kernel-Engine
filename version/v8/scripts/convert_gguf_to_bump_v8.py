@@ -2194,6 +2194,77 @@ def qwen35_mtp_manifest(meta, tensors, data_start):
     return result
 
 
+def gemma4_assistant_manifest(meta, tensors, data_start):
+    """Inspect the Q-only, shared-KV assistant separately from its target."""
+    arch = "gemma4-assistant"
+    if meta.get("general.architecture") != arch or meta.get("split.count", 1) != 1:
+        raise GGUFError("expected a single Gemma 4 assistant GGUF")
+
+    def positive(key):
+        value = meta.get(f"{arch}.{key}")
+        if type(value) is not int or value <= 0:
+            raise GGUFError(f"invalid {arch}.{key}")
+        return value
+
+    count = positive("block_count")
+    if count != positive("nextn_predict_layers") or count != positive("attention.shared_kv_layers"):
+        raise GGUFError("all assistant blocks must use target KV")
+    pattern = meta.get(f"{arch}.attention.sliding_window_pattern")
+    if not isinstance(pattern, list) or len(pattern) != count or any(type(v) is not bool for v in pattern):
+        raise GGUFError("invalid assistant sliding window pattern")
+    width = positive("embedding_length")
+    target = positive("embedding_length_out")
+    ff = positive("feed_forward_length")
+    heads = positive("attention.head_count")
+    if heads % positive("attention.head_count_kv"):
+        raise GGUFError("invalid assistant GQA ratio")
+    rope = positive("rope.dimension_count")
+    if rope % 2 or rope > positive("attention.key_length"):
+        raise GGUFError("invalid assistant RoPE dimensions")
+    embedding = tensors.get("token_embd.weight")
+    if embedding is None or len(embedding.dims) != 2:
+        raise GGUFError("missing assistant embedding matrix")
+    vocab = embedding.dims[1]
+    shapes = {
+        "token_embd.weight": (width, vocab),
+        "output_norm.weight": (width,),
+        "rope_freqs.weight": (rope // 2,),
+        "nextn.pre_projection.weight": (2 * target, width),
+        "nextn.post_projection.weight": (width, target),
+    }
+    for i, sliding in enumerate(pattern):
+        suffix = "_swa" if sliding else ""
+        dim = positive("attention.key_length" + suffix)
+        if positive("attention.value_length" + suffix) != dim:
+            raise GGUFError("unsupported assistant key/value geometry")
+        roles = {
+            "attn_norm": (width,), "attn_q": (width, heads * dim), "attn_q_norm": (dim,),
+            "attn_output": (heads * dim, width), "post_attention_norm": (width,),
+            "ffn_norm": (width,), "ffn_gate": (width, ff), "ffn_up": (width, ff),
+            "ffn_down": (ff, width), "post_ffw_norm": (width,), "layer_output_scale": (1,),
+        }
+        shapes.update({f"blk.{i}.{role}.weight": shape for role, shape in roles.items()})
+    if set(tensors) != set(shapes):
+        raise GGUFError(f"unexpected assistant tensor set: {sorted(set(tensors) ^ set(shapes))}")
+    mapped = {}
+    floats = {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16}
+    matrices = floats | {GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0}
+    for name, shape in shapes.items():
+        info = tensors[name]
+        if info.dims != shape or info.ggml_type not in (floats if len(shape) == 1 else matrices):
+            raise GGUFError(f"{name}: incompatible assistant shape or dtype")
+        mapped[name] = {
+            "gguf_dims": list(shape), "dtype": ggml_type_name(info.ggml_type),
+            "offset": data_start + info.offset, "bytes": ggml_tensor_bytes(info),
+        }
+    return {
+        "schema": "cke.gemma4_assistant.mtp.gguf.v1", "status": "mapped", "executable": False,
+        "target_embedding_length": target, "vocab_size": vocab, "shared_kv_layers": count,
+        "sliding_window_pattern": pattern, "ordered_embedding_sidecars": "absent",
+        "target_pair_verified": False, "tensors": mapped,
+    }
+
+
 def validate_gemma4_attention_plan(plan: Dict[str, object], num_layers: int) -> None:
     """Reject split-brain Gemma4 layer and shared-KV metadata."""
     field_to_record_key = {
@@ -3808,7 +3879,7 @@ def main() -> None:
                    help="Fail conversion if RoPE metadata is incomplete/unsupported (recommended for HF publishing)")
     ap.add_argument("--bump-version", type=int, default=BUMP_VERSION_V5, choices=[BUMP_VERSION_V4, BUMP_VERSION_V5],
                    help=f"BUMP format version (default: {BUMP_VERSION_V5}). V5 adds embedded metadata.")
-    ap.add_argument("--mtp-manifest-out", help="Index a qwen35 or qwen35moe GGUF for MTP without conversion")
+    ap.add_argument("--mtp-manifest-out", help="Index a qwen35, qwen35moe or gemma4-assistant GGUF for MTP without conversion")
     args = ap.parse_args()
     if args.mtp_manifest_out is not None:
         if (not args.mtp_manifest_out or args.output or args.inspect or args.list or args.plan_only
@@ -3820,6 +3891,20 @@ def main() -> None:
 
     # Support multiple architectures (llama, qwen2, mistral3, deepseek2, etc.)
     wanted_meta = {
+        "gemma4-assistant.block_count",
+        "gemma4-assistant.nextn_predict_layers",
+        "gemma4-assistant.attention.shared_kv_layers",
+        "gemma4-assistant.attention.sliding_window_pattern",
+        "gemma4-assistant.embedding_length",
+        "gemma4-assistant.embedding_length_out",
+        "gemma4-assistant.feed_forward_length",
+        "gemma4-assistant.attention.head_count",
+        "gemma4-assistant.attention.head_count_kv",
+        "gemma4-assistant.rope.dimension_count",
+        "gemma4-assistant.attention.key_length",
+        "gemma4-assistant.attention.key_length_swa",
+        "gemma4-assistant.attention.value_length",
+        "gemma4-assistant.attention.value_length_swa",
         "general.architecture",
         "general.alignment",
         "split.count",
@@ -4140,7 +4225,10 @@ def main() -> None:
         if not (args.inspect or args.list) and meta.get("split.count", 1) != 1:
             raise GGUFError("split GGUF requires a complete merged source before conversion")
         if args.mtp_manifest_out:
-            report = qwen35_mtp_manifest(meta, tensors, data_start)
+            if meta.get("general.architecture") == "gemma4-assistant":
+                report = gemma4_assistant_manifest(meta, tensors, data_start)
+            else:
+                report = qwen35_mtp_manifest(meta, tensors, data_start)
             f.seek(0)
             digest = hashlib.sha256()
             for chunk in iter(lambda: f.read(4 << 20), b""):
