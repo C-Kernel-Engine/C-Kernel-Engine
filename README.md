@@ -304,6 +304,11 @@ with the command and evidence. A successful replay proves only the exercised pat
    supplies BF16 target hidden states and scores. The generated greedy
    verifier is shared with ZAYA. The draft session retains only the consumed
    prefix and restores accepted inputs with authoritative target states.
+   The prefix library links `src/runtime/checked_mtp_session.c` for native
+   proposal, verification, commit and cancellation. The host supplies target
+   scores, predecessor rows and the count actually consumed. Query
+   `ck_mtp_capabilities_v1` on the bound session for draft-only capabilities.
+   Target checkpointing and HTTP serving require separate validation.
    See `rows.json` for per-position errors and `summary.json` for acceptance
    and continuation. This offline check does not certify native target cache
    rollback, packed draft precision, serving latency or throughput.

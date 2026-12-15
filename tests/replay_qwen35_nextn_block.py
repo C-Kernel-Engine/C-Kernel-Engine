@@ -158,7 +158,7 @@ def main():
         raise ValueError("continuation proposal mismatch")
     with args.companion.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256").hexdigest()
-    summary = dict(companion_sha256=digest, torch=torch.__version__, transformers=transformers.__version__,
+    summary = dict(native_capabilities=session.capabilities, companion_sha256=digest, torch=torch.__version__, transformers=transformers.__version__,
                    vocab=text["vocab_size"], atol=0.0005, rtol=0.0001, prompt_tokens=len(ids), anchor=anchor, drafts=drafts, committed=committed,
                    accepted=accepted, next_id=next_id, continuation_max_abs=float(np.abs(actual-ref.numpy()).max()),
                    arithmetic="BF16 weights expanded to FP32", target="Transformers BF16", status="pass")

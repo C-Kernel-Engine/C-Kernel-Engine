@@ -183,7 +183,15 @@ def test_nextn_sections_and_bridge_reach_generated_calls(tmp_path):
     import json
     from version.v8.scripts.qwen35_nextn_v8 import NextNSession
 
-    NextNSession(tmp_path, *tiny_draft(), 8, 3)
+    session = NextNSession(tmp_path, *tiny_draft(), 8, 3)
+    assert session.capabilities == ("draft", "greedy_verify", "draft_transaction")
+    # A missing binding cannot claim native features.
+    state = session._session.state
+    state.predecessor = state.block_bytes
+    assert session.capabilities == ()
+    with pytest.raises(ValueError):
+        session.advance(1, np.zeros(32, np.float32))
+    assert session.position == 0
     block = tmp_path / "block"
     graph = json.loads((block / "circuit.json").read_text())
     sections = graph["block_types"]["block"]
@@ -198,3 +206,21 @@ def test_nextn_sections_and_bridge_reach_generated_calls(tmp_path):
     assert draft["predecessor"]["shape"] == draft["feedback"]["shape"] == [1, 32]
     assert draft["candidate"]["dtype"] == verify["packet"]["dtype"] == "i32"
     assert verify["target"]["shape"] == [4, 64] and verify["target"]["dtype"] == "bf16"
+
+    from version.v8.scripts.checked_mtp_session_v8 import bridge_offsets
+    from version.v8.scripts.checked_execution_exports_v8 import load_exports
+
+    verify_bindings = json.loads((tmp_path / "verify" / "execution-bindings.json").read_text())
+    bindings = json.loads((block / "execution-bindings.json").read_text())
+    for key, bad in (("dtype", "bf16"), ("shape", [1, 31]), ("buffer", "hidden")):
+        previous = bindings["ports"]["feedback"][key]
+        bindings["ports"]["feedback"][key] = bad
+        with pytest.raises(ValueError, match="feedback"):
+            bridge_offsets(bindings, verify_bindings, 32, 64, 3)
+        bindings["ports"]["feedback"][key] = previous
+    bindings["entry_parameters"].pop()
+    with pytest.raises(ValueError, match="signature"):
+        bridge_offsets(bindings, verify_bindings, 32, 64, 3)
+    (block / "execution-bindings.json").write_text(json.dumps(bindings))
+    with pytest.raises(ValueError, match="bindings differ"):
+        load_exports(block, session._lib)
