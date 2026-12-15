@@ -312,6 +312,56 @@ server for SSE, tools, history, Responses and multimodal requests. The default
 For a terminal without HTTP dependencies, use `make ck-cli-v8` and
 `./build/ck-cli-v8 --bundle DIR` on an existing generated model.
 
+### Native speech preview
+
+Build with `make ck-cli-v8 ck-host-v8` using the text host dependencies above.
+Choose one trusted package per process. Both binaries support the terminal
+examples. Only `ck-host-v8` supports HTTP. Run each server in its own terminal.
+
+For Whisper Base, use the generated audio directory containing `encoder/`
+and `decoder/`, each with `libmodel.so`, `weights.bump` and `weights_manifest.map`.
+See the audio build example above. The REPL accepts one WAV path per line,
+`/reset` and `/exit`. The encoder and decoder stay loaded.
+
+```bash
+export CK_ASR_PAIR="$HOME/.cache/ck-engine-v8/models/openai--whisper-base--audio"
+wav=version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav
+build/ck-cli-v8 --asr "$CK_ASR_PAIR" --audio "$wav"
+build/ck-cli-v8 --asr "$CK_ASR_PAIR"
+build/ck-host-v8 --asr "$CK_ASR_PAIR" --server --port 8081
+# From a second shell in the repository
+curl -fsS -H 'Content-Type: audio/wav' --data-binary @version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav \
+  http://127.0.0.1:8081/v1/audio/transcriptions
+```
+
+HTTP accepts raw mono 16 kHz PCM16 WAV up to 28 seconds and 1 MiB.
+It returns JSON with text, generated token count and finish reason.
+Multipart uploads, streaming and timestamp options are unsupported.
+
+For [Kokoro](docs/site/v8-tts-kokoro-bringup.html), use a package with
+`frontend/native-kokoro-text`, `frontend/us-gold.cklex` and the generated
+`bundle/` with its native dispatcher. Each utterance starts a native frontend
+with seed 42. Use short phrases in the package dictionary. The REPL writes
+numbered WAVs in an existing directory and accepts `/exit`.
+
+```bash
+export CK_TTS_PACKAGE=/path/to/complete
+out=$(mktemp -d)
+build/ck-cli-v8 --tts "$CK_TTS_PACKAGE" --prompt 'Hello there.' --output "$out/hello.wav"
+build/ck-cli-v8 --tts "$CK_TTS_PACKAGE" --output-dir "$out"
+build/ck-host-v8 --tts "$CK_TTS_PACKAGE" --server --port 8082
+# From a second shell
+curl -fsS -H 'Content-Type: application/json' -d '{"input":"Hello there."}' \
+  http://127.0.0.1:8082/v1/audio/speech -o reply.wav
+```
+
+Run `python -m pytest -q -rs tests/test_v8_native_speech_interfaces.py`
+with both variables exported. Each missing package skips its own test.
+The tests compare the terminal and HTTP results with the existing native
+paths, including repeated requests with an empty executable search path.
+These checks cover interface consistency. Independent model parity, MTP and
+quantization require separate tests.
+
 ### Interface regression
 
 For the enabled local text checkpoints in `version/v8/regression/families.json`,
