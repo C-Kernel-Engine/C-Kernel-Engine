@@ -287,6 +287,18 @@ with the command and evidence. A successful replay proves only the exercised pat
    Run `python scripts/nightly_runner.py --tests v8_mtp_sources --require-executed`
    for the offline regression cases.
 
+   Check the GLM-4.7-Flash and GLM-4.5-Air draft input stages with
+   `OMP_NUM_THREADS=2 python -m tests.replay_glm_nextn --fetch`. Omit
+   `--fetch` for offline replay. The initial run downloads metadata and
+   about 80 MiB of SHA-256 pinned BF16 slices into `build/mtp-sources`.
+   Each case uses four embedding rows (position zero masked by the caller)
+   and seeded synthetic predecessor states. Generated C and PyTorch both
+   use FP32 for the two RMS norms, embedding-first join and bias-free
+   projection. Replay checks each intermediate with atol and rtol of 1e-5.
+   The draft attention, experts, logits and target verification remain untested.
+   Run `python scripts/nightly_runner.py --tests v8_nextn_f32_ingress v8_qwen35_nextn_ingress --require-executed`
+   for the small offline arithmetic and transaction tests.
+
    To compare the single dense Qwen3.5-4B NextN block with the Transformers
    decoder layer, use the complete local checkpoint, tokenizer.json, and
    the companion exported above. Choose a fresh output directory.

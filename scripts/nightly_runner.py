@@ -2812,6 +2812,11 @@ TEST_SUITES = {
         "MTP source contracts and local companion preservation", "inference",
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
     ),
+    "v8_nextn_f32_ingress": TestSuite(
+        "NextN FP32 normalization, embedding-first join and bias-free projection",
+        "parity", ROOT / "tests" / "test_v8_nextn_ingress.py",
+        timeout_sec=120, pytest=True,
+    ),
     "v8_qwen35_nextn_ingress": TestSuite(
         "Qwen NextN Q8_0 ingress, dense FP32 draft and transactional verification",
         "parity",
