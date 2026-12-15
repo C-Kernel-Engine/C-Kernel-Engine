@@ -887,3 +887,20 @@ second, as in the [publisher layer](https://huggingface.co/XiaomiMiMo/MiMo-7B-Ba
 Draft positions start at zero for the second input token, a uniform shift
 under relative RoPE. The offline `v8_mimo_mtp` suite uses small deterministic
 weights and an independent full-prefix NumPy oracle for both graphs.
+
+### GLM draft replay
+
+Use `OPENBLAS_NUM_THREADS=4 python -m tests.replay_glm_mtp CHECKPOINT FRESH_OUTPUT`
+with the pinned GLM-4.7-Flash or GLM-4.5-Air Safetensors directory. This
+checks three consecutive positions with synthetic predecessor states. The
+reference consumes the original packed rows and individual experts.
+Generated C uses split-half rotary coordinates, FP32 weights, FP64 sums of
+FP32 squares for RMSNorm and a full expert bank with identity slot mapping.
+Flash expands compressed keys and values before caching. Air uses biased
+GQA projections with partial RoPE. Each draft starts with the second token
+paired with the first target state. There is no dummy position-zero row.
+
+The `v8_glm_mtp` suite checks both architectures on small synthetic weights.
+The standalone builder also accepts complete GLM checkpoints. A paired
+build expands model weights to FP32 and can require hundreds of GB. Draft
+parity alone does not establish full target parity or speedup.

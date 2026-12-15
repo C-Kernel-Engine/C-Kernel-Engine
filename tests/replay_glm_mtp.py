@@ -1,0 +1,102 @@
+"""Independent, full-prefix GLM oracle over publisher tensors before packing."""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from scripts.audit_mtp_sources import SOURCES, inspect_local
+from tests.test_v8_mimo_mtp import check_entry
+from version.v8.scripts.build_mtp_pair_v8 import checkpoint_reader, compile_entry
+from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
+
+
+def reference(c, read, tokens, previous):
+    rows = len(tokens)
+    w, h = c["hidden_size"], c["num_attention_heads"]
+    v, e, k = c["vocab_size"], c["n_routed_experts"], c["num_experts_per_tok"]
+    inner = c["moe_intermediate_size"]
+    stem = f"model.layers.{c['num_hidden_layers']}."
+
+    def weight(name, shape):
+        return np.concatenate(list(read(stem+name, shape)))
+
+    def project(x, name, out, bias=False):
+        y = x @ weight(name+".weight", [out, x.shape[-1]]).T
+        if bias:
+            y += weight(name+".bias", [out])
+        return y
+
+    def norm(x, name):
+        return x / np.sqrt((x*x).mean(-1, keepdims=True) + c["rms_norm_eps"]) * weight(name+".weight", [x.shape[-1]])
+
+    def rotate(x, interleaved):
+        r = x.shape[-1]
+        t = np.arange(rows)[:, None, None] * c["rope_theta"]**(-np.arange(0, r, 2)/r)
+        a, b = (x[..., ::2], x[..., 1::2]) if interleaved else np.split(x, 2, axis=-1)
+        return np.concatenate((a*np.cos(t)-b*np.sin(t), a*np.sin(t)+b*np.cos(t)), axis=-1).astype("f4")
+
+    embedding = weight("embed_tokens.weight", [v, w])[tokens]
+    x = project(np.concatenate([norm(embedding, "enorm"), norm(previous, "hnorm")], axis=1), "eh_proj", w)
+    z = norm(x, "input_layernorm")
+    if c["model_type"] == "glm4_moe_lite":
+        a, r, d = c["qk_nope_head_dim"], c["qk_rope_head_dim"], c["v_head_dim"]
+        qr, kr = c["q_lora_rank"], c["kv_lora_rank"]
+        qa = norm(project(z, "self_attn.q_a_proj", qr), "self_attn.q_a_layernorm")
+        q = project(qa, "self_attn.q_b_proj", h*(a+r)).reshape(rows, h, a+r)
+        q = np.concatenate([q[..., :a], rotate(q[..., a:], True)], axis=-1)
+        ka = project(z, "self_attn.kv_a_proj_with_mqa", kr+r)
+        latent = norm(ka[:, :kr], "self_attn.kv_a_layernorm")
+        kv = project(latent, "self_attn.kv_b_proj", h*(a+d)).reshape(rows, h, a+d)
+        key = np.concatenate([kv[..., :a], rotate(ka[:, None, kr:], True).repeat(h, axis=1)], axis=-1)
+        value = kv[..., a:]
+    else:
+        d, kv_heads = c["head_dim"], c["num_key_value_heads"]
+        r = d//2
+        q, key, value = [project(z, "self_attn."+name+"_proj", heads*d, True).reshape(rows, heads, d)
+                         for name, heads in (("q", h), ("k", kv_heads), ("v", kv_heads))]
+        q, key = [np.concatenate([rotate(t[..., :r], False), t[..., r:]], axis=-1) for t in (q, key)]
+        key, value = [t.repeat(h//kv_heads, axis=1) for t in (key, value)]
+    scores = np.einsum("thd,shd->hts", q, key) * (d**-0.5)
+    scores[:, np.triu(np.ones((rows, rows), dtype=bool), 1)] = -np.inf
+    prob = np.exp(scores - scores.max(-1, keepdims=True))
+    attn = np.einsum("hts,shd->thd", prob/prob.sum(-1, keepdims=True), value)
+    x += project(attn.reshape(rows, -1), "self_attn.o_proj", w)
+    z = norm(x, "post_attention_layernorm")
+    gate = 1/(1+np.exp(-project(z, "mlp.gate", e)))
+    ids = np.argsort(-(gate + weight("mlp.gate.e_score_correction_bias", [e])), kind="stable")[:, :k]
+    mix = np.take_along_axis(gate, ids, axis=1)
+    mix = mix/mix.sum(1, keepdims=True)*c["routed_scaling_factor"]
+
+    def expert(t, key):
+        g = project(t, key+"gate_proj", inner)
+        u = project(t, key+"up_proj", inner)
+        return project(g/(1+np.exp(-g))*u, key+"down_proj", w)
+
+    y = expert(z, "mlp.shared_experts.")
+    for i in range(rows):
+        for j in range(k):
+            y[i] += mix[i, j]*expert(z[i], f"mlp.experts.{ids[i,j]}.")
+    final = norm(x+y, "shared_head.norm")
+    return final, project(final, "shared_head.head", v)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    c = json.loads((args.checkpoint/"config.json").read_text())
+    row, = [s for s in json.loads(SOURCES.read_text()) if s["model_type"] == c["model_type"]]
+    status = inspect_local(row, args.checkpoint)
+    if status["status"] != "detected":
+        raise ValueError(status)
+    print(status, flush=True)
+    read = checkpoint_reader(args.checkpoint)
+    args.output.mkdir(parents=True)
+    compile_entry(args.output/"draft", "draft", *glm_decoder(c, 8, draft=True), glm_reader(c, read))
+    tokens = [1, 2, 3]
+    prev = np.random.default_rng(1649).standard_normal((3, c["hidden_size"]), dtype=np.float32)
+    expected = reference(c, read, tokens, prev)
+    check_entry(args.output, "draft", tokens, expected, prev)
+    print(row["repo"], "cached draft proposals", expected[1].argmax(1).tolist())

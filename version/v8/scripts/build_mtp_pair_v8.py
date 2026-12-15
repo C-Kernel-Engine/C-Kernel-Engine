@@ -27,11 +27,13 @@ def checkpoint_reader(folder):
         item = headers[key]
         base, tensors = shards[item.shard]
         start, end = tensors[key]["data_offsets"]
-        if item.shape != shape or item.dtype != "BF16" or end-start != 2*math.prod(shape):
-            raise ValueError(f"unexpected BF16 layout for {key}")
-        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype="<u2", shape=tuple(shape))
+        dtype = "<f4" if key.endswith(".e_score_correction_bias") else "<u2"
+        storage = "F32" if dtype == "<f4" else "BF16"
+        if item.shape != shape or item.dtype != storage or end-start != np.dtype(dtype).itemsize*math.prod(shape):
+            raise ValueError(f"unexpected checkpoint layout for {key}")
+        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
         for i in range(0, len(raw), 1024):
-            yield (raw[i:i+1024].astype("<u4") << 16).view("<f4")
+            yield raw[i:i+1024] if dtype == "<f4" else (raw[i:i+1024].astype("<u4") << 16).view("<f4")
 
     return read
 
@@ -73,6 +75,13 @@ def compile_entry(folder, role, graph, config, reader):
     arena = exports["arena_bytes"]
     with (folder.parent / (role+".bin")).open("xb") as out:
         out.truncate(arena)
+        for item in layout["memory"]["activations"]["buffers"]:
+            if item["name"] == "expert_slots":
+                count, = graph.buffers["expert_slots"]["shape"]
+                if item["size"] < count*4:
+                    raise ValueError("invalid expert bank index capacity")
+                out.seek(item["abs_offset"])
+                np.arange(count, dtype="<i4").tofile(out)
         for item in layout["memory"]["weights"]["entries"]:
             key = item["name"]
             shape, _ = graph.weights[key]
@@ -130,5 +139,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
-    package(args.output, dense_decoder(c, args.capacity, draft=False),
-            dense_decoder(c, args.capacity, draft=True), (read, read))
+    if c["model_type"] in ("glm4_moe_lite", "glm4_moe"):
+        from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
+        build = glm_decoder
+        read = glm_reader(c, read)
+    else:
+        build = dense_decoder
+    package(args.output, build(c, args.capacity, draft=False),
+            build(c, args.capacity, draft=True), (read, read))
