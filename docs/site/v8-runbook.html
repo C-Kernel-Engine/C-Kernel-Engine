@@ -2648,6 +2648,48 @@ V8_NEMOTRON9_MIN_MEM_GB=24 make test-v8-nemotron9-highmem</pre>
     <p class="mini-note">Gemma4 followed this route: BF16 safetensors proved the split-direct RoPE circuit against PyTorch, then the GGUF Q4_K_M path reused the same IR/kernel contract for coherent long-answer smoke testing.</p>
 </div>
 
+<h2 id="try-a-pinned-checkpoint">Try a pinned checkpoint</h2>
+<p>Use Linux x86-64 with Python 3.11+, venv, a C compiler, Make, and Git.
+Answer <strong>y</strong> if prompted to create a Python environment. The launcher downloads
+pinned weights from Hugging Face. Sigma requires AVX2 and FMA, at least 8 GiB for weights,
+and additional space and RAM to prepare the model.</p>
+<pre><code class="language-bash">git clone --depth 1 https://github.com/C-Kernel-Engine/C-Kernel-Engine.git
+cd C-Kernel-Engine
+version/v8/scripts/cks-v8-run sigma --prompt 'The capital of France is'</code></pre>
+<p>Expect JSON with text starting with <strong>Paris</strong>. This eight-token DDPM
+example uses seed 41, 16 steps, guidance 1, and portable time frequencies. The continuation
+can be incoherent. Use <code>sigma --chat --prompt 'What is the capital of France?'</code>
+for a chat response. Omit the prompt for an interactive session. Use <code>--offline</code>
+to require cached weights or <code>--checkpoint DIR</code> for a local copy of the pinned revision.</p>
+<table>
+    <thead><tr><th>Workload</th><th>Command from the repository root</th><th>Expected result</th></tr></thead>
+    <tbody>
+        <tr><td>ZAYA 1.5, AVX-512 BF16 and 20 GiB for weights plus working space</td>
+            <td><code>version/v8/scripts/cks-v8-run zaya --generate-visualizer --prompt 'What is the capital of Japan?'</code></td>
+            <td>Tokyo and paths to decoder, Markov, and prefill IR reports</td></tr>
+        <tr><td>Bison-1, AVX2, LP64 BLAS, and 62 GiB each for weights and working space</td>
+            <td><code>version/v8/scripts/cks-v8-run bison</code></td>
+            <td>The bundled login ticket scores refund <strong>no</strong> and team <strong>technical</strong></td></tr>
+        <tr><td>DaisyRose BF16 CPU prerequisite check</td>
+            <td><code>version/v8/scripts/cks-v8-run daisyrose --check</code></td>
+            <td>CPU flags or a missing-feature message</td></tr>
+    </tbody>
+</table>
+<p>Use <code>--check</code> to verify prerequisites before downloading weights.
+ZAYA opens chat when you omit the prompt. Bison accepts <code>--input ticket.json</code>
+using the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/tests/fixtures/decision/bison_choices.json">bundled request schema</a>.
+Use <code>--repl</code> to replace ticket text line by line. Bison recompiles each request.
+The launchers use Python hosts to run the generated C models.</p>
+<p>For HTTP, install the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/server/requirements-text-serving.txt">text server requirements</a>
+in the same environment. Run <code>version/v8/scripts/cks-v8-run zaya --serve --port 8080</code>,
+then send the request from another terminal.</p>
+<pre><code class="language-bash">curl -fsS http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model":"zaya","temperature":0,"max_tokens":12,"messages":[{"role":"user","content":"What is the capital of Japan?"}]}'</code></pre>
+<p>Sigma chat uses the same route with model <code>sigma</code>. Bison uses
+<a href="#bison-choices"><code>/v1/decisions</code></a>.
+Run <code>python scripts/nightly_runner.py --tests v8_first_run</code> for launcher checks.
+Set <code>CK_SIGMA_BF16_CHECKPOINT</code> to include Sigma generation and exact token checks.</p>
+
 <h2 id="sigma-resident">Sigma through the resident v8 host</h2>
 <p>Use the pinned nvidia/Nemotron-Labs-Sigma-3B snapshot 7eff02e0b72dace46d9084430330c192bf5a4386
 in a CKE development environment on AVX2 Linux. Set SIGMA to the snapshot directory.

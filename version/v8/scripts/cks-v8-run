@@ -15,7 +15,7 @@ SELECTED_PY=""
 
 requires_source_integrity() {
   case "${1:-}" in
-    run|audio|serve)
+    run|audio|serve|sigma|zaya|bison|daisyrose)
       return 0
       ;;
     *)
@@ -187,6 +187,10 @@ if requires_source_integrity "$@"; then
   export CK_SOURCE_INTEGRITY_CHECKED=1
 fi
 
+if [[ "${1:-}" == daisyrose ]]; then
+  exec "$SYSTEM_PY" "$PROJECT_ROOT/scripts/ck_first_run.py" "$@"
+fi
+
 if needs_bootstrap "$@"; then
   ensure_bootstrap
 fi
@@ -210,6 +214,10 @@ if [ -n "$SELECTED_PY" ]; then
   PY_BIN="$SELECTED_PY"
 elif [ -x "$VENV_PY" ]; then
   PY_BIN="$VENV_PY"
+fi
+
+if [[ "${1:-}" =~ ^(sigma|zaya|bison)$ ]]; then
+  exec "$PY_BIN" "$PROJECT_ROOT/scripts/ck_first_run.py" "$@"
 fi
 
 # Checked circuits share the REPL and HTTP lifecycle but have a distinct artifact loader.
