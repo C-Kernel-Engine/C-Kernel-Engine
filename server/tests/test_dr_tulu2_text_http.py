@@ -68,14 +68,18 @@ def test_short_text(chat, prompt, expected):
     assert (choice["message"]["content"] or "").strip() == expected
 
 
-def test_offline_search_and_repeat(chat):
-    tools = [{"type": "function", "function": {
+def _search_tools():
+    return [{"type": "function", "function": {
         "name": "search",
         "description": "Look up a term in the offline index.",
         "parameters": {
             "type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"],
         },
     }}]
+
+
+def test_offline_search_and_repeat(chat):
+    tools = _search_tools()
     plain = [{"role": "user", "content": "What is 17 plus 25? Give just the number."}]
     first = chat(plain, limit=96)
     assert first["finish_reason"] == "stop"
@@ -103,3 +107,45 @@ def test_offline_search_and_repeat(chat):
     repeat = chat(plain, limit=96)
     assert repeat["finish_reason"] == "stop"
     assert repeat["message"]["content"] == first["message"]["content"]
+
+
+def _research_history():
+    history = [{"role": "user", "content": (
+        "Find the original and revised Lake Merin depths in the offline index. "
+        "Report the revised depth only, as an integer in meters."
+    )}]
+    for revision, depth in (("original", 163), ("revised", 179)):
+        call_id = "depth_" + revision
+        history.extend([
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "id": call_id, "type": "function", "function": {
+                    "name": "search", "arguments": json.dumps({"query": f"Lake Merin {revision} depth"}),
+                },
+            }]},
+            {"role": "tool", "tool_call_id": call_id,
+             "content": f"Lake Merin {revision} survey. Maximum depth is {depth} meters."},
+        ])
+    return history
+
+
+def test_replay_binds_distinct_search_results():
+    history = _research_history()
+    assert len({history[i]["tool_call_id"] for i in (2, 4)}) == 2
+    for i in (2, 4):
+        assert history[i]["tool_call_id"] == history[i - 1]["tool_calls"][0]["id"]
+
+
+def test_research_history_and_follow_up(chat):
+    # Inject fixed search observations. No network search or tool execution.
+    history = _research_history()
+    for expected in ("179", "163"):
+        choice = chat(history, tools=_search_tools(), limit=40)
+        assert choice["finish_reason"] == "stop"
+        assert not choice["message"].get("tool_calls")
+        answer = choice["message"]["content"].strip()
+        assert answer == expected
+        if expected == "179":
+            history.extend([
+                {"role": "assistant", "content": answer},
+                {"role": "user", "content": "What was the original depth? Only the integer."},
+            ])
