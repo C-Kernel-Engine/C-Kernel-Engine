@@ -14,10 +14,22 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version" / "v8" / "scripts"))
 
+import check_model_interfaces_v8 as interfaces
 import run_regression_v8 as regression  # type: ignore
 
 
 class RegressionHarnessV8Tests(unittest.TestCase):
+    def test_prompt_lookup_requires_real_proposals_and_greedy_identity(self):
+        base = dict(prompt_ids=[3, 4], token_ids=[5, 6], stop_reason="eos")
+        trace = dict(base, drafted=0, accepted=0, rejected=0)
+        self.assertEqual(interfaces.check_lookup(base, trace)["status"], "unexercised")
+        trace.update(drafted=4, accepted=1, rejected=1)
+        self.assertEqual(interfaces.check_lookup(base, trace)["status"], "pass")
+        for override in (dict(prompt_ids=[4]), dict(token_ids=[5]), dict(stop_reason="limit"),
+                         dict(accepted=4), dict(rejected=-1)):
+            with self.assertRaises(ValueError):
+                interfaces.check_lookup(base, {**trace, **override})
+
     def test_extract_assistant_output(self) -> None:
         text = (
             "You: Hello\n"

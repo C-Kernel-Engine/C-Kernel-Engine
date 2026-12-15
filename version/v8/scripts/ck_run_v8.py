@@ -2028,6 +2028,12 @@ def step_run_chat(work_dir: Path, args: argparse.Namespace, *, gguf_path: Path |
         cmd.append("--memory")
     if getattr(args, "multiline_input", False):
         cmd.append("--multiline-input")
+    if getattr(args, "speculative_prompt_lookup", False):
+        cmd.append("--speculative-prompt-lookup")
+    if getattr(args, "min_new_tokens", None) is not None:
+        cmd.extend(["--min-new-tokens", str(args.min_new_tokens)])
+    if getattr(args, "token_trace_json", None):
+        cmd.extend(["--token-trace-json", str(args.token_trace_json)])
     if getattr(args, "speculative_draft_model_dir", None):
         cmd.extend(["--speculative-draft-model-dir", str(args.speculative_draft_model_dir)])
     if getattr(args, "speculative_draft_tokens", None) is not None:
@@ -2813,7 +2819,12 @@ Examples:
         action="store_true",
         help="Accept pasted multiline turns; submit with /send or / on its own line",
     )
-    run_parser.add_argument("--speculative-draft-model-dir", default=None,
+    run_parser.add_argument("--min-new-tokens", type=int, help="Override the chat contract minimum before EOS")
+    run_parser.add_argument("--token-trace-json", type=Path, help="New path for single-prompt trace including token IDs")
+    proposer = run_parser.add_mutually_exclusive_group()
+    proposer.add_argument("--speculative-prompt-lookup", action="store_true",
+                          help="Propose from the committed prefix with greedy verification")
+    proposer.add_argument("--speculative-draft-model-dir", default=None,
                             help="Path to a compiled draft model directory for greedy speculative decoding")
     run_parser.add_argument("--speculative-draft-tokens", type=int, default=4,
                             help="Number of draft tokens to propose per speculative batch")
