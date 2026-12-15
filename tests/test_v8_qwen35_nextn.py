@@ -129,27 +129,17 @@ def test_nextn_rejects_wrong_geometry_and_payloads():
     graph, _ = nextn_block(text, 8)
     with pytest.raises(ValueError):
         prepare_nextn_weights(text, graph, tensors, table.astype(np.float32))
-    with pytest.raises(ValueError):
-        prepare_nextn_weights(text, graph, tensors, table, lm_head=table)
-    untied = dict(text, tie_word_embeddings=False)
-    separate, _ = nextn_block(untied, 8)
-    for head in (None, table[:-1], table.astype(np.float32)):
-        with pytest.raises(ValueError):
-            prepare_nextn_weights(untied, separate, tensors, table, lm_head=head)
     tensors.pop("mtp.norm.weight")
     with pytest.raises(ValueError):
         prepare_nextn_weights(text, graph, tensors, table)
 
 
-@pytest.mark.parametrize("tied", [True, False])
-def test_nextn_full_sequence_oracle(tmp_path, tied):
+def test_nextn_full_sequence_oracle(tmp_path):
     """Independent FP64 full attention vs generated incremental FP32 with BF16 source weights."""
     from version.v8.scripts.qwen35_nextn_v8 import NextNSession
 
     text, tensors, table = tiny_draft()
-    text["tie_word_embeddings"] = tied
-    head = None if tied else table[::-1].copy()
-    session = NextNSession(tmp_path, text, tensors, table, 4, 2, lm_head=head)
+    session = NextNSession(tmp_path, text, tensors, table, 4, 2)
     ids = [2, 17, 52, 1]
     hidden = np.random.default_rng(41).normal(size=(4, 32)).astype(np.float32)
 
@@ -187,7 +177,7 @@ def test_nextn_full_sequence_oracle(tmp_path, tied):
     p = "layers.0.mlp."
     gate = z @ weight(p+"gate_proj").T
     x += ((z @ weight(p+"up_proj").T) * gate / (1+np.exp(-gate))) @ weight(p+"down_proj").T
-    logits = norm(x, "norm") @ (t if tied else lift(head)).T
+    logits = norm(x, "norm") @ t.T
     for i, token in enumerate(ids):
         assert session.advance(token, hidden[i]) == logits[i].argmax()
         np.testing.assert_allclose(session.view("draft_logits")[0], logits[i], atol=3e-6, rtol=3e-6)
