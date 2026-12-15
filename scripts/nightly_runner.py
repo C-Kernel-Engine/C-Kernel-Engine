@@ -2651,6 +2651,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_instella_vl_checked",),
         timeout_sec=120,
     ),
+    "v8_super_vl_projector": TestSuite(
+        "Super-VL BF16 MTP final normalization, pixel shuffle and projection", "inference",
+        ROOT / "tests" / "test_v8_super_vl.py", pytest=True,
+    ),
     "v8_nemotron_vl_projector_input": TestSuite(
         "Nemotron VL Generated Projector Input Packing",
         "parity",
@@ -2807,6 +2811,10 @@ TEST_SUITES = {
     "v8_practical_speculation": TestSuite(
         "Practical speculation prompt and comparison contracts", "inference",
         ROOT / "tests" / "test_v8_practical_speculation.py", pytest=True,
+    ),
+    "v8_vision_mtp_audit": TestSuite(
+        "Vision declarations, draft coverage and typed bridge outputs", "inference",
+        ROOT / "tests" / "test_v8_vision_mtp_audit.py", pytest=True,
     ),
     "v8_mtp_sources": TestSuite(
         "MTP source contracts and local companion preservation", "inference",

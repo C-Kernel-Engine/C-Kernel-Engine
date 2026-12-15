@@ -15,7 +15,7 @@ import tempfile
 
 SOURCES = Path(__file__).resolve().parents[1] / "version/v8/regression/mtp_sources.json"
 LIMIT = 2 << 20
-WIDTHS = {"BF16": 2, "I64": 8, "F32": 4, "F8_E4M3": 1}
+WIDTHS = {"BF16": 2, "I64": 8, "F32": 4, "F8_E4M3": 1, "U8": 1}
 
 
 def unique(pairs):
@@ -68,12 +68,20 @@ def read(cache, row, filename, fetch):
 def validate_config(row, config):
     if "model_type" in row and config.get("model_type") != row["model_type"]:
         raise ValueError("wrong model type for draft contract")
-    text = config.get("text_config", config)
+    text = config[row["text_key"]] if "text_key" in row else config.get("text_config", config)
+    layers = text.get("num_hidden_layers")
+    if row.get("layer_schedule"):
+        schedule = text[row["layer_schedule"]]
+        if not isinstance(schedule, list) or not schedule or any(type(x) is not str for x in schedule):
+            raise ValueError("invalid backbone schedule")
+        if layers is not None and (type(layers) is not int or layers != len(schedule)):
+            raise ValueError("conflicting backbone length")
+        layers = len(schedule)
     if (
-        type(text["num_hidden_layers"]) is not int
+        type(layers) is not int
         or type(text["hidden_size"]) is not int
         or type(config.get("backbone_hidden_size", 0)) is not int
-        or text["num_hidden_layers"] != row["layers"]
+        or layers != row["layers"]
         or config.get("backbone_hidden_size", text["hidden_size"]) != row["width"]
     ):
         raise ValueError("wrong target width or layer count")
@@ -90,7 +98,7 @@ def validate(row, config, entries):
             raise ValueError(f"incompatible MTP setting {path}")
     if not row["prefix"]:
         if (
-            config["architectures"] != ["Gemma4AssistantForCausalLM"]
+            config["architectures"] != [row.get("assistant_class", "Gemma4AssistantForCausalLM")]
             or entries["pre_projection.weight"]["shape"] != [text["hidden_size"], 2 * row["width"]]
             or entries["post_projection.weight"]["shape"] != [row["width"], text["hidden_size"]]
         ):
@@ -120,7 +128,7 @@ def audit(row, cache, fetch):
     config = load("config.json")
     prefix = row["prefix"]
     entries = {}
-    if prefix:
+    if prefix and not row.get("single_file"):
         mapping = load("model.safetensors.index.json")["weight_map"]
         selected = {k: v for k, v in mapping.items() if k.startswith(prefix)}
         for shard in sorted(set(selected.values())):
@@ -131,7 +139,7 @@ def audit(row, cache, fetch):
             entries.update({k: data[k] for k, v in selected.items() if v == shard})
     else:
         entries = load("model.safetensors")
-        entries.pop("__metadata__", None)
+        entries = {k: v for k, v in entries.items() if k != "__metadata__" and k.startswith(prefix)}
     return validate(row, config, entries)
 
 

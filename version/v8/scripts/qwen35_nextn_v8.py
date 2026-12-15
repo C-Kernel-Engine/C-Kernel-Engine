@@ -137,7 +137,7 @@ def load_ingress(source, rows):
 
 
 def nextn_block(text, capacity):
-    """Dense, single-layer text NextN. The tied table serves lookup and logits."""
+    """Dense one-layer NextN. Share lookup and logits only when the publisher ties them."""
     from version.v8.scripts.checked_circuit_authoring_v8 import linear
 
     w, inner, vocab = text["hidden_size"], text["intermediate_size"], text["vocab_size"]
@@ -153,7 +153,7 @@ def nextn_block(text, capacity):
             or text["model_type"] != "qwen3_5_text"
             or type(text["mtp_num_hidden_layers"]) is not int or text["mtp_num_hidden_layers"] != 1
             or text["attention_bias"] is not False or text["attn_output_gate"] is not True
-            or text["tie_word_embeddings"] is not True or text["mtp_use_dedicated_embeddings"] is not False):
+            or type(text["tie_word_embeddings"]) is not bool or text["mtp_use_dedicated_embeddings"] is not False):
         raise ValueError("unsupported dense NextN geometry or configuration")
     rd = int(d * fraction)
     g = Graph("qwen35_nextn", 1, w, h, inner)
@@ -182,7 +182,7 @@ def nextn_block(text, capacity):
          {"ids": "external:token"}, w,
          dict(id_elements=1, table_elements=vocab*w, vocabulary=vocab, channels=w,
               table_stride=w, output_elements=w, tokens=1, output_stride=w),
-         refs={"table": g.weight("tied.weight", vocab, w)}, T=1, V=vocab, C=w)
+         refs={"table": g.weight("tied.weight" if text["tie_word_embeddings"] else "embed_tokens.weight", vocab, w)}, T=1, V=vocab, C=w)
     norm("enorm", "embedding", w, "mtp.pre_fc_norm_embedding")
     norm("hnorm", "external:hidden", w, "mtp.pre_fc_norm_hidden")
     g.op("joined", "concat_feature_rows_checked", "concat_feature_rows_checked_f32",
@@ -234,7 +234,7 @@ def nextn_block(text, capacity):
 
     g.ops = block["footer"]
     norm("draft_hidden", "ffn_residual", w, "mtp.norm")
-    project("draft_logits", "draft_hidden", w, vocab, "tied")
+    project("draft_logits", "draft_hidden", w, vocab, "tied" if text["tie_word_embeddings"] else "lm_head")
     g.op("proposal", "argmax_last_row_checked", "audio_argmax_last_row_checked_f32",
          {"values": "draft_logits"}, 1,
          dict(values_elements=vocab, rows=1, channels=vocab, row_stride=vocab, selected_elements=1),
@@ -251,18 +251,22 @@ def nextn_block(text, capacity):
         )},
     }
     config = dict(num_layers=1, embed_dim=w, intermediate_size=inner, num_heads=h, num_kv_heads=kv,
-                  head_dim=d, context_length=capacity, max_seq_len=capacity, vocab_size=vocab,
+                  head_dim=d, context_length=capacity, max_seq_len=capacity, vocab_size=vocab, prefill_chunk_length=1,
                   activation_buffer_dtypes={k: "i32" if k in ("token", "proposal") else "fp32" for k in g.buffers})
     return g.finish(), config
 
 
-def prepare_nextn_weights(text, graph, tensors, table):
+def prepare_nextn_weights(text, graph, tensors, table, *, lm_head=None):
     """Lift BF16 once. Split query/gate per head and convert zero-centered RMS scales."""
     q = "mtp.layers.0.self_attn.q_proj.weight"
     gate = "mtp.layers.0.self_attn.gate_proj.weight"
-    if set(tensors) != set(graph.weights) - {"tied.weight", gate}:
+    if text["tie_word_embeddings"] is not (lm_head is None):
+        raise ValueError("untied NextN requires a separate LM head, tied NextN forbids one")
+    tables = ({"tied.weight": table} if lm_head is None else
+              {"embed_tokens.weight": table, "lm_head.weight": lm_head})
+    if not set(tables).issubset(graph.weights) or set(tensors) != set(graph.weights) - set(tables) - {gate}:
         raise ValueError("incomplete or unexpected draft tensors")
-    arrays = {**tensors, "tied.weight": table}
+    arrays = {**tensors, **tables}
     weights = {}
     for key, raw in arrays.items():
         shape = graph.weights[key][0].copy()
@@ -288,14 +292,14 @@ class NextNSession:
     becomes the next anchor. Only authoritative hidden rows may enter retained KV.
     """
 
-    def __init__(self, directory, text, tensors, table, capacity, steps):
+    def __init__(self, directory, text, tensors, table, capacity, steps, *, lm_head=None):
         from version.v8.scripts.checked_mtp_session_v8 import NativeDraftSession
         from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
         if type(steps) is not int or not 1 <= steps <= capacity:
             raise ValueError("invalid speculation bound")
         graph, config = nextn_block(text, capacity)
-        weights = prepare_nextn_weights(text, graph, tensors, table)
+        weights = prepare_nextn_weights(text, graph, tensors, table, lm_head=lm_head)
         self.width, self.vocab = text["hidden_size"], text["vocab_size"]
         self.capacity, self.steps = capacity, steps
         block = directory / "block"
