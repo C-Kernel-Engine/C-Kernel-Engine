@@ -2829,6 +2829,11 @@ TEST_SUITES = {
         "kernels", ROOT / "tests" / "test_v8_pointwise_conv_schedule.py",
         unittest_targets=("tests.test_v8_pointwise_conv_schedule",),
     ),
+    "v8_first_run": TestSuite(
+        "v8 first-run launcher and checkpoint cache",
+        "inference", ROOT / "tests" / "test_v8_first_run.py",
+        pytest=True, timeout_sec=600,
+    ),
     "v8_native_repl": TestSuite(
         "Native v8 REPL Commands and Session Reset",
         "inference",
