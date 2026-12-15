@@ -3,7 +3,9 @@
 import argparse
 import ctypes
 import json
+import io
 import os
+import sys
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
@@ -11,6 +13,8 @@ import wave
 
 import numpy as np
 
+from server.serving_bundle import verify_runtime_dependencies
+from version.v8.scripts.resolve_serving_bundle_v8 import selected_call_dependencies
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.tts.build_drama3_bf16_codebook_frame import build_circuit, build_prefill_circuit
 from version.v8.tts.build_drama3_codec_waveform_circuit import build_circuit as codec_circuit
@@ -116,6 +120,12 @@ class Session:
 
         if tower_projection not in {"native", "blas"}:
             raise ValueError(f"unknown tower projection provider: {tower_projection}")
+        # Native recurrent kernels abort on a missing lazy provider. Check
+        # before staging the large backbone or running the first prompt.
+        dependencies = selected_call_dependencies(bundle)
+        if tower_projection == "blas":
+            dependencies.append("blas_dgemm")
+        verify_runtime_dependencies({"runtime_dependencies": dependencies})
         self.tower_settings = dict(TOWER_SETTINGS, blas=tower_projection == "blas")
         self.build_dir = build_dir
         self.weights, self.tables, feedback = load_speech_weights(checkpoint)
@@ -296,28 +306,67 @@ class Session:
             }
 
 
+def wav_bytes(samples):
+    stream = io.BytesIO()
+    with wave.open(stream, "wb") as writer:
+        writer.setparams((1, 2, SAMPLE_RATE, 0, "NONE", "not compressed"))
+        writer.writeframes(np.rint(np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+    return stream.getvalue()
+
+
+def requests(lines):
+    for line in lines:
+        text = line.strip()
+        if text == ":quit":
+            break
+        if text:
+            yield text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "bundle", "weights", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--tower-projection", choices=("native", "blas"), default="blas",
                         help="select projections for tower prefill and frame generation")
-    parser.add_argument("--text", required=True, action="append")
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--text", action="append")
+    inputs.add_argument("--serve", type=int, metavar="PORT", help="serve completed WAVs on loopback")
+    inputs.add_argument("--repl", action="store_true", help="one utterance per line, :quit to end")
+
     parser.add_argument("--max-frames", type=int, default=96)
     parser.add_argument("--require-eos", action="store_true", help="publish only nonempty speech completed by the model")
     args = parser.parse_args()
+    if args.serve is not None and not 1 <= args.serve <= 65535:
+        parser.error("port must be in 1..65535")
     args.output.mkdir(parents=True, exist_ok=False)
     with Session(args.checkpoint, args.bundle, args.weights, args.output / "build",
                  tower_projection=args.tower_projection) as session:
-        for index, text in enumerate(args.text, 1):
-            samples, report = session.synthesize(text, args.max_frames, require_eos=args.require_eos)
+        if args.serve is not None:
+            import uvicorn
+            from server.tts_http import create_app
+
+            def synthesize_wav(text):
+                samples, _ = session.synthesize(text, args.max_frames, require_eos=True)
+                return wav_bytes(samples)
+
+            uvicorn.run(create_app("drama-3", synthesize_wav), host="127.0.0.1", port=args.serve)
+            return
+        if args.repl:
+            print("Enter one utterance per line or :quit to exit.", file=sys.stderr, flush=True)
+        for index, text in enumerate(requests(sys.stdin) if args.repl else args.text, 1):
+            try:
+                samples, report = session.synthesize(text, args.max_frames, require_eos=args.require_eos)
+            except ValueError as error:
+                if not args.repl:
+                    raise
+                print(error, file=sys.stderr, flush=True)
+                continue
             report["tower_projection"] = args.tower_projection
             stem = args.output / f"request-{index}"
             temporary = stem.with_suffix(".wav.tmp")
             try:
-                with wave.open(str(temporary), "wb") as writer:
-                    writer.setparams((1, 2, SAMPLE_RATE, 0, "NONE", "not compressed"))
-                    writer.writeframes(np.rint(np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+                temporary.write_bytes(wav_bytes(samples))
                 temporary.replace(stem.with_suffix(".wav"))
             finally:
                 temporary.unlink(missing_ok=True)
