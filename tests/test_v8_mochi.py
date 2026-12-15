@@ -268,3 +268,49 @@ def test_guided_checkpoint_trajectory(tmp_path):
         ],
         check=True,
     )
+
+
+def test_rectangular_rotary_grid():
+    """Exercise the one-ULP edge difference on a non-square patch grid."""
+    from version.v8.scripts.run_mochi_v8 import rope
+
+    # Unit frequency per axis isolates coordinates from dot-product rounding.
+    table = rope(np.eye(3, dtype=np.float32), 2, 4, 6)
+    y = np.float32(39.191837)
+    x = np.float32(78.38367)
+    positions = np.array(
+        [(t, i, j) for t in (0, 1) for i in (-y, y) for j in (-x, 0, x)],
+        dtype=np.float32,
+    )
+    expected = np.stack([np.cos(positions), np.sin(positions)], axis=-1)
+    np.testing.assert_allclose(table, expected, rtol=0, atol=1e-7)
+
+
+def test_wide_rms_preserves_small_squares(tmp_path):
+    from version.v8.scripts.build_mochi_v8 import Circuit
+    from version.v8.scripts.compile_checked_bundle_v8 import (
+        compile_checked_weight_graph,
+    )
+
+    # A serial FP32 sum loses the entire tail when a large feature comes first.
+    width = 4096
+    x = np.ones((2, width), dtype=np.float32)
+    x[0, 0] = x[1, -1] = 8192
+    g = Circuit("wide_rms", width, 1, width, 2)
+    out = g.rms(g.input("features", x.size), width)
+    g.finish(out)
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path,
+        g.graph,
+        {f"ones_{width}": np.ones(width, np.float32)},
+        g.weights,
+        source_config=g.config(),
+    )
+    view("features")[:] = x.ravel()
+    assert run(arena, len(arena)) == 0
+    actual = view(out).reshape(x.shape)
+    expected = x / np.sqrt(
+        np.mean(x.astype(np.float64) ** 2, axis=1, keepdims=True) + 1e-6
+    )
+    np.testing.assert_allclose(actual, expected, rtol=2e-7, atol=0)
+    np.testing.assert_array_equal(actual[0], actual[1, ::-1])

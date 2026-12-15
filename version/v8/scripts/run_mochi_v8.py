@@ -108,9 +108,14 @@ def rope(freq, t, h, w):
     scale = 192 / math.sqrt(h * w)
 
     def centers(size):
-        edges = np.linspace(
-            -size * scale / 2, size * scale / 2, size + 1, dtype=np.float32
-        )
+        # Match FP32 endpoints and two-sided stepping in the reference.
+        # Rounding only at the end perturbs non-square rotary coordinates.
+        end = np.float32(size * scale / 2)
+        step = np.float32(end * 2 / size)
+        i = np.arange(size + 1, dtype=np.float64)
+        edges = np.where(
+            i < (size + 1) // 2, i * step - end, end - (size - i) * step
+        ).astype(np.float32)
         return (edges[1:] + edges[:-1]) / 2
 
     coords = np.stack(

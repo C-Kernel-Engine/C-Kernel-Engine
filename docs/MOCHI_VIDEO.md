@@ -67,6 +67,45 @@ CK_MOCHI_CHECKPOINT="$PWD/checkpoints/mochi1" python -m pytest -q -s \
   tests/test_v8_mochi.py::test_guided_checkpoint_trajectory
 ```
 
+## Measured trajectory
+
+On an Intel Core i7-14700T, the command above produced a seven-frame APNG
+with the following maximum absolute differences from the independent CPU
+trajectory. The prompt and empty prompt were unpadded. Every comparison
+used the same seed and the verifier generated its own text and latent states.
+
+| Compared values | Maximum absolute difference |
+| --- | ---: |
+| Both token sequences and initial noise | 0 |
+| Prompt and empty T5 features | 4.18e-7 |
+| Euler step 1 | 4.34e-6 |
+| Euler step 2 | 5.49e-6 |
+| Euler step 3 | 9.94e-5 |
+| Euler step 4 | 7.44e-4 |
+| All 32,256 decoded RGB values | 8.59e-4 |
+
+Values are rounded up. The first attempt exceeded the 0.001 limit on
+the final latent and RGB. Two changes brought this example within bounds.
+The rotary grid uses FP32 endpoints with symmetric stepping. RMSNorm
+uses the existing provider that sums FP32 squares in FP64. Grid correction
+alone still exceeded the limit. Neither change alters the oracle.
+
+For numerical reproduction the measured host used the following environment
+in place of the OpenBLAS example. Inference used Python 3.14 and NumPy
+2.5.5. Verification used NumPy 2.5.1, PyTorch 2.12.1+cpu, Transformers
+5.13.0 and Diffusers 0.35.2.
+Other BLAS implementations and input sizes require separate verification.
+
+```sh
+export CK_BLAS_LIBRARY=/opt/intel/oneapi/mkl/2026.0/lib/libmkl_rt.so
+export MKL_THREADING_LAYER=GNU MKL_NUM_THREADS=6 OMP_NUM_THREADS=6
+```
+
+One shared-host run took 295.37 seconds including compilation and loading.
+Text took 50.37 seconds, flow 237.98 and decoding with file output 7.02.
+The short sample looks abstract. This test measures numerical execution
+and cannot establish prompt fidelity, production resolution or throughput.
+
 ## Execution boundary
 
 SentencePiece tokenization, preparation of position and timestep constants,

@@ -148,7 +148,7 @@ class Circuit:
     def rms(self, x, c, key=None, eps=1e-6):
         n = self.sizes[x]
         return self.emit(
-            "rmsnorm_rows_checked_f32",
+            "rmsnorm_f32_square_f64_sum_rows_checked",
             {"input": x},
             n,
             {"R": n // c, "C": c, "eps": eps},
