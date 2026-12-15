@@ -2316,13 +2316,14 @@ export CK_DR_TULU2_RUNTIME="$ROOT/bundle"
     --logits-layout last --generate-only --resolve-serving
 "$ref" -m pytest -q -s server/tests/test_dr_tulu2_bf16_assets.py</code></pre>
 <p>The reference test verifies checkpoint hashes, prompt IDs, teacher-forced logits, greedy IDs and repeatability. It does not run inside the HTTP host.</p>
+<p>Repeat the build in a fresh bundle with <code>--prefill-chunk-len 512</code> and keep the 4096-token context. The pinned 823-token replay now crosses the chunk boundary. Compare <code>prefill_ms</code>, full logit errors and greedy IDs against the 1024-row run on the same machine. The elapsed time includes embedding and forward execution. A boundary crossing alone cannot identify the continuation kernel.</p>
 <h3>Serve and check the ordinary HTTP path</h3>
 <p>The direct entry point skips the convenience wrapper's build-environment dependency check. Run with a prebuilt native session library (<code>make ck-session-v8</code>) and bundle. For a retained bundle, set <code>CK_DR_TULU2_RUNTIME</code> to its directory instead.</p>
 <pre><code>ldd "$CK_DR_TULU2_RUNTIME/libckernel_engine.so"
 env -u PYTHONPATH "$ROOT/serve/bin/python" version/v8/scripts/ck_serve_v8.py \
     "$CK_DR_TULU2_RUNTIME" --no-build --host 127.0.0.1 --port 8387 \
     --model-name dr-tulu2-4b --temperature 0</code></pre>
-<p>In another terminal, run the 20 short text cases and the offline tool round trip (pytest is a test-client dependency, not a host dependency):</p>
+<p>In another terminal, run the 20 short text cases, live offline tool round trip and two-result history replay (pytest is a test-client dependency, not a host dependency):</p>
 <pre><code>CK_DR_TULU2_HTTP_URL=http://127.0.0.1:8387 \
   "$ROOT/reference/bin/python" -m pytest -q server/tests/test_dr_tulu2_text_http.py</code></pre>
 <p>Confirm the live process actually maps the intended oneDNN, MKL and SLEEF libraries in <code>/proc/&lt;server-pid&gt;/maps</code>. Retain the bundle and library hashes with the HTTP and numerical results; do not infer the loaded providers from installed package versions alone.</p>

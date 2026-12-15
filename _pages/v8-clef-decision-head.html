@@ -57,6 +57,30 @@ snapshots and the independent PyTorch comparison need additional memory.</p>
 <p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/clef2-head-20261213.json">training report</a>
 covers four head updates, checkpoint recovery and inference export using synthetic features
 and frozen compact embedding rows. It does not measure backbone execution or task quality.</p>
+<h3 id="clef2-cpu">Clef 2 head training on an Intel CPU</h3>
+<p>Two FP32 trials used the released 109,175,812-parameter head on an Intel
+Core i7-14700T with four pinned CPUs. Each repeated a single synthetic
+six-token record with two questions. Both passed four independent AdamW steps
+against PyTorch, including the gradient into the supplied features, checkpoint
+resume and inference export. Final weight and optimizer hashes matched across
+trials. The maximum hidden-gradient error was 1.87e-8 or less.</p>
+<table class="table"><thead><tr><th>Trial</th><th>Native training step, median of four</th><th>One forward call after training</th></tr></thead>
+<tbody><tr><td>1</td><td>1.69 s</td><td>159.4 ms</td></tr>
+<tr><td>2</td><td>1.61 s</td><td>115.0 ms</td></tr></tbody></table>
+<p>The planner assigned 2,192,360,000 bytes to the training arena, including
+both optimizer moments and scratch. The peak RSS in the
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/clef2-head-cpu.json">trial records</a>
+covers the combined oracle process, including PyTorch and diagnostic copies.
+The timers cover the generated training entry and a separate forward call in
+the training runtime. They exclude model preparation, oracle comparisons and
+checkpoint I/O. The machine was shared. Neither trial ran a Qwen4 backbone
+or measured predictive accuracy on held-out decisions.</p>
+<pre><code class="language-sh"># Set the two released asset paths above. Use a volume with room for checkpoints.
+mkdir -p build/clef-scratch
+export TMPDIR="$PWD/build/clef-scratch" CK_NUM_THREADS=4 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1
+taskset -c 0,2,4,6 python -m tests.run_clef_training_oracle --clef2 --report build/clef-cpu.json
+python scripts/nightly_runner.py --tests training_released_clef2_head --require-executed
+</code></pre>
 <h3>Inspect the Qwen4 text checkpoint</h3>
 <p>Set <code>CKE_CLEF2_CHECKPOINT</code> to a local copy of the pinned checkpoint.
 The v8 importer checks the Qwen4 MoE text layouts, excludes vision and auxiliary
