@@ -397,5 +397,58 @@ class IdleNightlyCoordinatorTests(unittest.TestCase):
             self.assertFalse((state / "ledger.json").exists())
 
 
+class AgentWorktreeTests(unittest.TestCase):
+    def test_foreground_exit_and_evidence_survive_cleanup(self):
+        for status in (0, 7):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                init_repo(root)
+                scripts = root / "scripts"
+                scripts.mkdir()
+                for name in ("agent_worktree.py", "idle_nightly_coordinator.py"):
+                    (scripts / name).write_bytes((SCRIPT.parent / name).read_bytes())
+                result = subprocess.run([
+                    sys.executable, str(scripts / "agent_worktree.py"),
+                    "--scratch-root", str(root), "--evidence-root", str(root / "logs"),
+                    "--", sys.executable, "-c",
+                    "import os, pathlib; print('validation'); "
+                    "pathlib.Path(os.environ['CK_EVIDENCE_DIR'], 'trace').write_text('123'); "
+                    f"raise SystemExit({status})",
+                ])
+                self.assertEqual(result.returncode, status)
+                evidence, = (root / "logs").iterdir()
+                record = json.loads((evidence / "run.json").read_text())
+                self.assertEqual(record["exit_code"], status)
+                self.assertEqual(record["cleanup"], "removed")
+                self.assertFalse(Path(record["checkout"]).exists())
+                self.assertEqual((evidence / "trace").read_text(), "123")
+                self.assertEqual((evidence / "output.log").read_text(), "validation\n")
+
+    def test_retention_preserves_local_changes_and_ignored_weights(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_repo(root)
+            commit = runner.git_output(root, "rev-parse", "HEAD")
+            tree = root / "checkout"
+            subprocess.run(["git", "worktree", "add", "--detach", str(tree), commit],
+                           cwd=root, check=True)
+            (tree / "tracked").write_text("edit")
+            self.assertIn("local changes", runner.retire_worktree(root, tree, commit))
+            self.assertEqual((tree / "tracked").read_text(), "edit")
+            (tree / "tracked").write_text("fixture\n")
+            (root / ".git/info/exclude").write_text("build/\n")
+            (tree / "build").mkdir()
+            weights = tree / "build/weights.bump"
+            weights.write_bytes(b"retain")
+            self.assertIn("ignored artifacts", runner.retire_worktree(root, tree, commit))
+            self.assertEqual(weights.read_bytes(), b"retain")
+            weights.unlink()
+            if Path("/proc/self/fd").exists():
+                with (tree / "tracked").open():
+                    self.assertIn("active process", runner.retire_worktree(root, tree, commit))
+            (tree / "build/model.o").touch()
+            self.assertEqual(runner.retire_worktree(root, tree, commit), "removed")
+
+
 if __name__ == "__main__":
     unittest.main()
