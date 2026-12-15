@@ -435,13 +435,14 @@ def compare_ddim_text(folder, session, torch, geometry, weights, text, seed, tem
 
 
 
-def test_sigma_text_ddim_and_request_controls(tmp_path):
+@pytest.mark.parametrize("guidance", [3.0, 1.0])
+def test_sigma_text_ddim_and_request_controls(tmp_path, guidance):
     from types import SimpleNamespace
 
     torch = pytest.importorskip("torch")
-    rows, temperature, guidance, seed = 3, 0.3, 3.0, 145
+    rows, temperature, seed = 3, 0.3, 145
     graph, config, schema = build_circuit(
-        rows, rows, cache_capacity=9, score_temperature_milli=300, **SMALL,
+        rows, rows, cache_capacity=9, score_temperature_milli=300, unit_guidance=guidance == 1.0, **SMALL,
     )
     weights = synthetic_weights(torch, schema)
     payloads = {name: bits(weights[name]) if dtype == "BF16" else weights[name].contiguous().numpy()
@@ -515,3 +516,53 @@ def test_pinned_sigma_text_ddim(tmp_path, record_property, projection_backend):
     # transition has its own same-input gate. Report end-to-end latent drift
     # alongside the independent model's token-ID verdict.
     assert all(step["agreeing_ids"] == args.block for step in metrics), metrics
+
+
+@pytest.mark.parametrize("temperature", [None, 300], ids=["ddpm", "ddim"])
+def test_unit_guidance_matches_every_transition(tmp_path, temperature):
+    from types import SimpleNamespace
+
+    torch = pytest.importorskip("torch")
+    codec = SimpleNamespace(encode=lambda _: SimpleNamespace(ids=[1, 7, 12]),
+                            decode=lambda ids, **kwargs: str(ids))
+
+    def replay(unit):
+        folder = tmp_path / ("single" if unit else "paired")
+        folder.mkdir()
+        graph, config, schema = build_circuit(
+            3, 3, cache_capacity=9, score_temperature_milli=temperature, unit_guidance=unit, **SMALL,
+        )
+        weights = synthetic_weights(torch, schema)
+        payloads = {name: bits(weights[name]) if dtype == "BF16" else weights[name].contiguous().numpy()
+                    for name, (_, dtype) in schema.items()}
+        _, arena, _, library = compile_checked_weight_graph(
+            folder, graph, payloads, schema, source_config=config, target_isa="portable",
+            runtime_sources=("src/runtime/checked_diffusion_session.c", "src/runtime/checked_diffusion_schedule.c"),
+            extra_exports=("ck_generate_seeded_diffusion",),
+        )
+        assert ("step_uncond_" in (folder / "call.json").read_text()) == (not unit)
+        session = SigmaTextSession(folder, arena, library, SMALL, codec, [2., .5, -.75, -2.5], 1.)
+        native = ENTRY(session.state.step)
+        trajectory = []
+
+        @ENTRY
+        def traced(ptr, size):
+            status = native(ptr, size)
+            if status == 0:
+                bindings = session.state.step_bindings
+                latent = (C.c_double * session.state.latent_elements).from_address(ptr + bindings.next_latent)
+                ids = (C.c_int32 * 3).from_address(ptr + bindings.cond_ids)
+                trajectory.append((bytes(latent), bytes(ids)))
+            return status
+
+        session.state.step = C.cast(traced, PTR)
+        result = session.generate("sample", seed=145, budget=6)
+        assert len(trajectory) == 8 and len(result["generated_ids"]) == 6
+        if unit:
+            session.guidance = 1.25
+            with pytest.raises(RuntimeError, match="status"):
+                session.generate("sample", seed=145, budget=6)
+            assert len(trajectory) == 8
+        return trajectory, result["generated_ids"]
+
+    assert replay(False) == replay(True)

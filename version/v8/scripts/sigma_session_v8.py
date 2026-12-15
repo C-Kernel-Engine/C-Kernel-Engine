@@ -102,7 +102,8 @@ def bind_session(folder, arena, library, geometry):
                else offset("step_" + name, dtype, shape)
                for name, (dtype, shape) in zip(STEP_FIELDS, step_specs, strict=True))),
         offset("step_positions", "i32", [block]), offset("step_cond_ranges", "i32", [block, 4]),
-        offset("step_uncond_ranges", "i32", [block, 4]), offset("step_guidance", "fp32", [1]),
+        offset("step_uncond_ranges", "i32", [block, 4]) if "step_uncond_ranges" in checked["ports"] else SIZE(-1).value,
+        offset("step_guidance", "fp32", [1]),
         plane_array, len(plane_array), kv_width, capacity, prompt, block, block * latent_width,
         geometry["vocabulary"], 0,
     ), checked["loaded_build_identity"]

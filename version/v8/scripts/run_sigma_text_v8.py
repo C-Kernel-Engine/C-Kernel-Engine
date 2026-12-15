@@ -140,7 +140,7 @@ def build_session(args, folder, *, chat=False, projection_backend="blas"):
     template = pinned_chat_template(args.checkpoint) if chat else None
     graph, cfg, schema = build_circuit(args.prompt_capacity, args.block, cache_capacity=args.cache,
                                       score_temperature_milli=args.score_temperature_milli if args.sampler == "ddim" else None,
-                                      **GEOMETRY, blas=projection_backend == "blas")
+                                      unit_guidance=args.guidance == 1.0, **GEOMETRY, blas=projection_backend == "blas")
     weights = pinned_weights(args.checkpoint, schema, torch, safetensors)
     payloads = {name: (value.view(torch.uint16) if schema[name][1] == "BF16" else value).contiguous().numpy()
                 for name, value in weights.items()}

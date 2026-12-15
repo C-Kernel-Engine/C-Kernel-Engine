@@ -75,11 +75,14 @@ static int valid_session(const ck_diffusion_session *s)
     const size_t counts[] = {p,p,4*p,b,b,4*b,b,4*b,4*b,1,n,n,2,n,n,b,n};
     const size_t widths[] = {4,4,4,4,4,4,4,4,4,4,8,8,8,4,4,4,8};
     span fixed[sizeof offsets / sizeof offsets[0]];
-    const size_t fixed_count = sizeof fixed / sizeof fixed[0] - (d->noise == SIZE_MAX);
-    for (size_t i = 0; i < fixed_count; ++i) {
-        if (!slot(s, &fixed[i], offsets[i], counts[i], widths[i])) return 0;
-        for (size_t j = 0; j < i; ++j)
-            if (!disjoint(fixed[i], fixed[j])) return 0;
+    size_t fixed_count = 0;
+    const size_t candidates = sizeof fixed / sizeof fixed[0] - (d->noise == SIZE_MAX);
+    for (size_t i = 0; i < candidates; ++i) {
+        if (i == 8 && s->unconditional_ranges == SIZE_MAX) continue;
+        if (!slot(s, &fixed[fixed_count], offsets[i], counts[i], widths[i])) return 0;
+        for (size_t j = 0; j < fixed_count; ++j)
+            if (!disjoint(fixed[fixed_count], fixed[j])) return 0;
+        ++fixed_count;
     }
 
     for (size_t i = 0; i < s->plane_count; ++i) {
@@ -177,6 +180,7 @@ int ck_generate_diffusion_block(ck_diffusion_session *s, const ck_diffusion_bloc
 {
     if (!r || (uintptr_t)r % _Alignof(ck_diffusion_block_request) || !valid_session(s) ||
         !s->valid_rows || s->block_rows > s->capacity - s->valid_rows ||
+        (s->unconditional_ranges == SIZE_MAX && r->guidance != 1.0f) ||
         !isfinite(r->guidance) || r->latent_elements != s->latent_elements ||
         r->staged_capacity < s->block_rows || r->output_capacity < s->block_rows)
         return -1;
@@ -199,11 +203,13 @@ int ck_generate_diffusion_block(ck_diffusion_session *s, const ck_diffusion_bloc
     if (cancelled(r->should_cancel, r->cancel_context)) return -7;
 
     bind_visibility(s->arena, s->valid_rows, s->capacity, s->block_rows, 0, s->positions, s->conditional_ranges);
-    int32_t *ranges = (int32_t *)(s->arena + s->unconditional_ranges);
-    for (size_t i = 0; i < s->block_rows; ++i) {
-        const int32_t end = (int32_t)s->block_rows;
-        const int32_t row[4] = {0, end, end, end};
-        memcpy(ranges + 4*i, row, sizeof(row));
+    if (s->unconditional_ranges != SIZE_MAX) {
+        int32_t *ranges = (int32_t *)(s->arena + s->unconditional_ranges);
+        for (size_t i = 0; i < s->block_rows; ++i) {
+            const int32_t end = (int32_t)s->block_rows;
+            const int32_t row[4] = {0, end, end, end};
+            memcpy(ranges + 4*i, row, sizeof(row));
+        }
     }
     memcpy(s->arena + s->guidance, &r->guidance, sizeof(r->guidance));
     const ck_diffusion_schedule_request step = {
@@ -228,6 +234,7 @@ int ck_generate_seeded_diffusion(ck_diffusion_session *s, ck_diffusion_seeded_re
         !r->token_budget || r->token_budget % s->block_rows ||
         r->token_budget > s->capacity - r->prompt_rows || r->output_capacity < r->token_budget ||
         r->schedule_count < 2 || s->latent_elements > SIZE_MAX / sizeof(double) / r->schedule_count ||
+        (s->unconditional_ranges == SIZE_MAX && r->guidance != 1.0f) ||
         !isfinite(r->guidance) || r->staged_capacity < s->block_rows)
         return -1;
     const size_t n = s->latent_elements;

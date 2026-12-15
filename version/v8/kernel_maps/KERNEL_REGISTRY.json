@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 767,
+      "total": 768,
       "by_op": {
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "add_backward": 1,
@@ -128,6 +128,7 @@
         "diffusion_guidance_bf16_f32_checked": 2,
         "diffusion_guidance_checked": 1,
         "diffusion_guidance_f32_checked": 1,
+        "diffusion_unit_guidance_checked": 1,
         "diffusion_vp_condition_inputs_checked": 1,
         "diffusion_vp_ddim_step_checked": 1,
         "diffusion_vp_ddpm_step_checked": 2,
@@ -54741,6 +54742,151 @@
       "notes": "Compute unconditional + scale * (conditional - unconditional) with separately rounded FP32 operations. Scale one copies the conditional result. Validate all input and output values before publishing.",
       "name": "diffusion_guidance_f32_checked",
       "_source_file": "diffusion_guidance_f32_checked.json"
+    },
+    {
+      "id": "diffusion_unit_guidance_checked",
+      "op": "diffusion_unit_guidance_checked",
+      "operation_interface": "diffusion.unit_guidance.f32_to_f64.checked.v1",
+      "variant": "checked_serial",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp64"
+      },
+      "inputs": [
+        {
+          "name": "conditional",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp64",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_diffusion_unit_guidance_checked",
+        "c_declaration": "int ck_diffusion_unit_guidance_checked(const float *conditional, const float *scale, double *output, size_t elements, size_t scale_elements);",
+        "sources": [
+          "src/kernels/diffusion_inference_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "conditional",
+            "source": "activation:conditional",
+            "cast": "const float*",
+            "ports": [
+              "input:conditional"
+            ]
+          },
+          {
+            "name": "scale",
+            "source": "activation:scale",
+            "cast": "const float*",
+            "ports": [
+              "input:scale"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "double*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale_elements",
+            "source": "runtime:scale_elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "conditional",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "scale",
+            "elements": "scale_elements",
+            "rows": 1,
+            "width": "scale_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 8,
+            "storage_dtype": "fp64"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sigma_native_session.py"
+        ]
+      },
+      "notes": "Unit guidance widens the conditional estimate directly. Reject any other scale.",
+      "name": "diffusion_unit_guidance_checked",
+      "_source_file": "diffusion_unit_guidance_checked.json"
     },
     {
       "id": "diffusion_vp_condition_inputs_checked",
