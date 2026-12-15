@@ -1641,6 +1641,10 @@ TEST_SUITES = {
         "Generated IQ4_NL Routed ReLU-squared Experts", "inference",
         ROOT / "tests" / "test_v8_routed_relu2_iq4_nl.py", pytest=True, timeout_sec=90,
     ),
+    "nemotron_lightning_mtp": TestSuite(
+        "Nemotron Lightning generated attention and MoE draft", "parity",
+        ROOT / "tests" / "test_v8_lightning_mtp.py", pytest=True, timeout_sec=150,
+    ),
     "nemotron_iq4_moe_block": TestSuite(
         "Nemotron IQ4_NL Generated MoE Block", "inference",
         ROOT / "tests" / "test_v8_nemotron_iq4_moe_block.py", pytest=True, timeout_sec=120,

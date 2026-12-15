@@ -17,6 +17,12 @@ from pathlib import Path
 from typing import Any
 
 
+if __package__:
+    from .nemotron_schedule_v8 import backbone_layers, mixed_weights
+else:
+    from nemotron_schedule_v8 import backbone_layers, mixed_weights
+
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[2]
 
@@ -81,22 +87,6 @@ def _infer_arch(config: dict[str, Any]) -> str:
     return model_type or "unknown"
 
 
-def _parse_nemotron_h_pattern(pattern: str, num_layers: int) -> list[str]:
-    """Parse Nemotron-H per-layer pattern characters into CK layer labels.
-
-    NVIDIA's config code defines the pattern as one character per layer:
-    M = Mamba2, * = attention, - = dense MLP, E = MoE.  The hyphen is a layer
-    kind, not a separator.
-    """
-    mapping = {"M": "mamba", "*": "attention", "-": "mlp", "E": "moe"}
-    chars = [ch for ch in str(pattern).strip() if not ch.isspace()]
-    kinds = [mapping.get(ch, "unknown") for ch in chars]
-    if num_layers > 0 and len(kinds) != num_layers:
-        kinds.extend(["unspecified"] * max(0, num_layers - len(kinds)))
-        kinds = kinds[:num_layers]
-    return kinds
-
-
 def _generic_dense_layers(config: dict[str, Any]) -> list[str]:
     text = _text_config(config)
     n = int(text.get("num_hidden_layers") or 0)
@@ -155,7 +145,11 @@ def _instella_moe_layers(config: dict[str, Any]) -> list[str]:
 def _layer_kinds(arch: str, config: dict[str, Any]) -> list[str]:
     text = _text_config(config)
     if arch == "nemotron_h":
-        return _parse_nemotron_h_pattern(str(text.get("hybrid_override_pattern") or ""), int(text.get("num_hidden_layers") or 0))
+        count = int(text.get("num_hidden_layers") or 0)
+        try:
+            return backbone_layers(text, count)
+        except ValueError:
+            return ["unknown"] * count
     if arch == "qwen35":
         return _qwen35_layers(config)
     if arch == "gemma4":
@@ -455,7 +449,10 @@ def _weights_audit(root: Path, arch: str) -> dict[str, Any]:
             "status": "skipped",
             "reason": "no model.safetensors.index.json found",
         }
-    import audit_safetensors_index_v8  # type: ignore
+    if __package__:
+        from . import audit_safetensors_index_v8
+    else:
+        import audit_safetensors_index_v8
 
     report = audit_safetensors_index_v8.audit_index(index, arch=arch)
     return {
@@ -476,6 +473,11 @@ def inspect_config(config: dict[str, Any], *, model_root: Path | None = None, in
     layer_kinds = _layer_kinds(arch, config)
     required_ops = _required_ops(arch, config, layer_kinds)
     missing_ops = _missing_ops(arch, required_ops)
+    if arch == "nemotron_h":
+        if not layer_kinds or "unknown" in layer_kinds:
+            missing_ops.append("nemotron_backbone_schedule")
+        if mixed_weights(config) or mixed_weights(text):
+            missing_ops.append("nemotron_mixed_precision_mapping")
     if "baseten_modeling_overrides" in config:
         missing_ops.extend(["checkpoint_attention_override", "checkpoint_decision_readout"])
     kernel_report = _kernel_registry_report(required_ops)
@@ -498,6 +500,12 @@ def inspect_config(config: dict[str, Any], *, model_root: Path | None = None, in
         "template_suggestion": template_suggestion,
         "notes": _notes(arch, config, layer_kinds, missing_ops),
     }
+    if arch == "nemotron_h" and "mtp_layers_block_type" in text:
+        report["mtp"] = {
+            "scope": "configuration_only",
+            "steps": text.get("num_nextn_predict_layers"),
+            "layers": text["mtp_layers_block_type"],
+        }
     if "baseten_modeling_overrides" in config:
         report["checkpoint_modeling_overrides"] = config["baseten_modeling_overrides"]
         report["notes"].append(
@@ -513,14 +521,15 @@ def _notes(arch: str, config: dict[str, Any], layer_kinds: list[str], missing_op
     text = _text_config(config)
     notes: list[str] = []
     if arch == "nemotron_h":
-        pattern_chars = [ch for ch in str(text.get("hybrid_override_pattern") or "").strip() if not ch.isspace()]
-        if int(text.get("num_hidden_layers") or 0) and len(pattern_chars) != int(text.get("num_hidden_layers") or 0):
-            notes.append(
-                f"hybrid_override_pattern describes {len(pattern_chars)} layers but num_hidden_layers={text.get('num_hidden_layers')}; "
-                "confirm whether the pattern repeats or whether checkpoint code expands it."
-            )
+        if "nemotron_backbone_schedule" in missing_ops:
+            notes.append("Check the backbone schedule length, names and conflicting declarations.")
+        if "nemotron_mixed_precision_mapping" in missing_ops:
+            notes.append("Mixed-precision weight and scale mapping requires separate validation.")
+        if "layers_block_type" in text:
+            notes.append("Backbone order comes from layers_block_type. MTP layers are excluded.")
         notes.append("Nemotron-H is a hybrid Mamba/attention decoder; CK DeltaNet kernels are not a substitute for Mamba selective scan.")
-        notes.append(f"hybrid_override_pattern={text.get('hybrid_override_pattern')}")
+        if text.get("hybrid_override_pattern"):
+            notes.append(f"hybrid_override_pattern={text.get('hybrid_override_pattern')}")
         notes.append(f"mamba heads={text.get('mamba_num_heads')} head_dim={text.get('mamba_head_dim')} state={text.get('ssm_state_size')} conv_kernel={text.get('conv_kernel')}")
         notes.append("Mamba2 decode split/conv/dt/state-update/gated-norm reference kernels exist; full selective scan has a scalar reference; chunk-optimized scan remains future performance work.")
         notes.append(f"MLP activation={text.get('mlp_hidden_act')}; ReLU2 primitive exists, dense/shared MLP lowering uses matmul -> relu2 -> matmul.")

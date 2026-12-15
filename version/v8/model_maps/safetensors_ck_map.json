@@ -2,6 +2,18 @@
   "version": 1,
   "description": "Declarative safetensors-to-CK source tensor mapping. Source formats are not first-class CK runtime artifacts; they map into BUMP manifest names consumed by templates.",
   "architectures": {
+    "nemotron_h": {
+      "aliases": ["NemotronHForCausalLM"],
+      "status": "backbone_index_patterns",
+      "required_tensor_patterns": [
+        "backbone.embeddings.weight",
+        "backbone.layers.{L}.norm.weight",
+        "backbone.layers.{L}.mixer.in_proj.weight",
+        "backbone.layers.{L}.mixer.conv1d.weight",
+        "backbone.layers.{L}.mixer.out_proj.weight",
+        "backbone.norm_f.weight"
+      ]
+    },
     "fish_omni_text": {
       "template_kernel_overrides": {
         "moe_router": "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage",

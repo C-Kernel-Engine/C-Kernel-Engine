@@ -16,6 +16,7 @@
 
 enum expert_storage {
     EXPERT_F32,
+    EXPERT_BF16,
     EXPERT_Q8_0,
     EXPERT_IQ4_NL,
     EXPERT_Q4_K,
@@ -39,6 +40,7 @@ static const int8_t iq4_nl_values[16] = {
 static size_t packed_block_bytes(enum expert_storage storage)
 {
     switch (storage) {
+    case EXPERT_BF16: return sizeof(uint16_t);
     case EXPERT_Q8_0: return sizeof(block_q8_0);
     case EXPERT_Q4_K: return sizeof(block_q4_K);
     case EXPERT_Q5_0: return sizeof(block_q5_0);
@@ -57,6 +59,7 @@ static size_t packed_block_bytes(enum expert_storage storage)
 static size_t packed_block_elements(enum expert_storage storage)
 {
     switch (storage) {
+    case EXPERT_BF16:
     case EXPERT_F32: return 1;
     case EXPERT_Q4_K:
     case EXPERT_IQ2_XS:
@@ -83,7 +86,16 @@ static float expert_dot(const float *input, const unsigned char *weight,
     if (storage == EXPERT_Q3_K) return ck_packed_q3_k_dot_ordered(input, weight, width);
     if (storage == EXPERT_Q5_1) return ck_packed_q5_1_dot_ordered(input, weight, width);
     double sum = 0.0;
-    if (storage == EXPERT_F32) {
+    if (storage == EXPERT_BF16) {
+        for (size_t i = 0; i < width; ++i) {
+            uint16_t bits;
+            memcpy(&bits, weight + i * sizeof(bits), sizeof(bits));
+            uint32_t wide = (uint32_t)bits << 16;
+            float value;
+            memcpy(&value, &wide, sizeof(value));
+            sum += (double)input[i] * value;
+        }
+    } else if (storage == EXPERT_F32) {
         for (size_t i = 0; i < width; ++i) {
             float value;
             memcpy(&value, weight + i * sizeof(float), sizeof(float));
@@ -114,7 +126,7 @@ static int region(const void *p, size_t bytes)
     return p && bytes && (uintptr_t)p <= UINTPTR_MAX - bytes;
 }
 
-#define RELU2_IQ4_ARGS \
+#define RELU2_ARGS \
     const float *hidden, const int32_t *ids, const float *route_weights, \
     const void *up, const void *down, float *output, float *work, \
     size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, \
@@ -124,15 +136,16 @@ static int region(const void *p, size_t bytes)
 static void iq4_nl_expert_matvec(float *out, const void *weight, const void *input,
                                 int rows, int width);
 
-static int routed_relu2_iq4_nl(RELU2_IQ4_ARGS, int pack_activations)
+static int routed_relu2(RELU2_ARGS, int pack_activations, enum expert_storage storage)
 {
     if (!rows || rows > CHECKED_ROUTED_EXPERT_MAX_ROWS || !width || width > 8192 ||
-        !inner || inner > 8192 || width % QK8_0 || inner % QK8_0 ||
+        !inner || inner > 8192 ||
+        (storage == EXPERT_IQ4_NL && (width % QK8_0 || inner % QK8_0)) ||
         !experts || experts > 1024 || !top_k || top_k > experts) return -1;
     const size_t elements = rows * width;
     const size_t routes = rows * top_k;
-    const size_t up_row = width / QK8_0 * IQ4_NL_BLOCK_BYTES;
-    const size_t down_row = inner / QK8_0 * IQ4_NL_BLOCK_BYTES;
+    const size_t up_row = width / packed_block_elements(storage) * packed_block_bytes(storage);
+    const size_t down_row = inner / packed_block_elements(storage) * packed_block_bytes(storage);
     const size_t matrix = inner * up_row;
     const size_t packed_hidden_bytes = width / QK8_0 * sizeof(block_q8_0);
     const size_t packed_inner_bytes = inner / QK8_0 * sizeof(block_q8_0);
@@ -177,7 +190,7 @@ static int routed_relu2_iq4_nl(RELU2_IQ4_ARGS, int pack_activations)
                 iq4_nl_expert_matvec(activation, u, packed_hidden, (int)inner, (int)width);
             for (size_t h = 0; h < inner; ++h) {
                 const float v = pack_activations ? activation[h] :
-                    expert_dot(x, u + h * up_row, width, EXPERT_IQ4_NL, NULL);
+                    expert_dot(x, u + h * up_row, width, storage, NULL);
                 if (!isfinite(v)) return -1;
                 activation[h] = v > 0.0f ? v * v : 0.0f;
             }
@@ -189,7 +202,7 @@ static int routed_relu2_iq4_nl(RELU2_IQ4_ARGS, int pack_activations)
                 if (pack_activations)
                     iq4_nl_expert_matvec(&v, d + h * down_row, packed_inner, 1, (int)inner);
                 else
-                    v = expert_dot(activation, d + h * down_row, inner, EXPERT_IQ4_NL, NULL);
+                    v = expert_dot(activation, d + h * down_row, inner, storage, NULL);
                 const volatile float term = route_weights[route] * v;
                 y[h] += term;
             }
@@ -200,16 +213,17 @@ static int routed_relu2_iq4_nl(RELU2_IQ4_ARGS, int pack_activations)
     return 0;
 }
 
-#define RELU2_IQ4_PROVIDER(name, pack) \
-    int name(RELU2_IQ4_ARGS) { \
-        return routed_relu2_iq4_nl(hidden, ids, route_weights, up, down, output, work, rows, width, \
+#define RELU2_PROVIDER(name, pack, storage) \
+    int name(RELU2_ARGS) { \
+        return routed_relu2(hidden, ids, route_weights, up, down, output, work, rows, width, \
             inner, experts, top_k, hidden_elements, id_elements, route_elements, \
-            up_bytes, down_bytes, output_elements, work_elements, pack); \
+            up_bytes, down_bytes, output_elements, work_elements, pack, storage); \
     }
-RELU2_IQ4_PROVIDER(routed_relu2_experts_checked_iq4_nl, 0)
-RELU2_IQ4_PROVIDER(routed_relu2_experts_checked_iq4_nl_q8_activation, 1)
-#undef RELU2_IQ4_PROVIDER
-#undef RELU2_IQ4_ARGS
+RELU2_PROVIDER(routed_relu2_experts_checked_bf16, 0, EXPERT_BF16)
+RELU2_PROVIDER(routed_relu2_experts_checked_iq4_nl, 0, EXPERT_IQ4_NL)
+RELU2_PROVIDER(routed_relu2_experts_checked_iq4_nl_q8_activation, 1, EXPERT_IQ4_NL)
+#undef RELU2_PROVIDER
+#undef RELU2_ARGS
 
 #define EXPERT_ARGS \
     const float *hidden, const int32_t *ids, const float *route_weights, \
