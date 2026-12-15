@@ -170,8 +170,10 @@ class RegressionHarnessV8Tests(unittest.TestCase):
         prompts = regression.load_prompts(ROOT / "version" / "v8" / "regression" / "prompts.json")
         families = regression.load_families(ROOT / "version" / "v8" / "regression" / "families.json", prompts)
         ids = {family.family_id for family in families}
-        self.assertEqual(ids, {"gemma", "qwen2", "qwen3", "qwen35", "nanbeige"})
+        self.assertEqual(ids, {"gemma", "gemma4", "qwen2", "qwen3", "qwen35", "nanbeige"})
         by_id = {family.family_id: family for family in families}
+        self.assertTrue(by_id["gemma4"].coherence_gate)
+        self.assertEqual(by_id["gemma4"].smoke_prompts, ["hello", "france_capital"])
         self.assertIn("--thinking-mode", by_id["qwen3"].runtime_args)
         self.assertIn("suppressed", by_id["qwen3"].runtime_args)
         arm_manifest = json.loads(
