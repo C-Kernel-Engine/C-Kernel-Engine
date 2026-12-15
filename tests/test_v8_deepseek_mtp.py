@@ -79,6 +79,9 @@ def test_grouped_pair(tmp_path):
     for depth in (0, 1, 3):
         result = json.loads(subprocess.check_output(["./decode", str(depth), "10", *map(str, tokens)],
                                                     cwd=folder, env={}))
+        batched = json.loads(subprocess.check_output(["./decode", "--batch", str(depth), "10", *map(str, tokens)],
+                                                    cwd=folder, env={}))
+        assert batched == result
         if not depth:
             baseline = result["tokens"]
         else:

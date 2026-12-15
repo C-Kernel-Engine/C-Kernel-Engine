@@ -876,6 +876,7 @@ cd build/mimo-pair
 sha256sum -c SHA256SUMS
 ./decode 0 4 9707 11 1879
 ./decode 2 4 9707 11 1879
+./decode --batch 2 4 9707 11 1879
 ```
 
 For weight-only quantization add `--packed` to the builder and the optional
@@ -886,6 +887,14 @@ checkpoint slice before writing it. Incomplete quantization blocks fail.
 The original full-precision path remains the default. Compare greedy IDs
 within each precision, since repacking can change predictions. DeepSeek
 repacking from decoded FP8 weights does not simulate FP8 activations.
+
+The optional `--batch` decoder switch verifies an anchor and its draft
+suffix in one native packet. The generated target groups contiguous linear
+projections across positions and appends attention rows in causal order.
+On rejection only the processed prefix survives. Later appends overwrite
+speculative rows. This requires append-only caches with position-bounded
+reads. The verifier allocates private activation storage proportional to
+the packet length. Rejected suffixes still consume compute.
 
 The executable uses only the two local arena files. Verify their hashes
 before use. The arguments are proposal depth, output count and prompt IDs.
@@ -961,6 +970,11 @@ the build directory and run this optional PyTorch gate from the repo root.
 OMP_NUM_THREADS=3 python -m tests.replay_mimo_mtp /path/to/checkpoint build/mimo-pair \
   --prompt 9707 11 1879 --count 3 --depth 2
 ```
+
+Add `--batch --trials 3` to the replay command to rotate the order of the
+three modes, check deterministic token IDs and acceptance statistics, and
+record process wall time including prompt processing. Use `--packed` for
+a packed bundle. These timings include startup and page faults.
 
 The gate checks the local bundle manifest, executes target-only and assisted
 decoding in separate empty environments, then runs an independent full-prefix

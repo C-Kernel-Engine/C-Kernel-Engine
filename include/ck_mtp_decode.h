@@ -28,4 +28,14 @@ typedef struct {
 int ck_mtp_decode(const ck_mtp_decoder *target, const ck_mtp_decoder *draft,
                   int conditioned, size_t depth, const int32_t *prompt, size_t length,
                   int32_t *output, size_t count, ck_mtp_stats *stats);
+/* A verifier evaluates anchor followed by proposals[0..rows-2] in causal order.
+ * It writes rows IDs and rows * width feedback floats. Its KV storage must
+ * allow overwrite of every row following the accepted prefix. */
+typedef int (*ck_mtp_verify)(void *context, size_t position, int32_t anchor,
+                             const int32_t *proposals, size_t rows,
+                             int32_t *ids, float *feedback);
+
+int ck_mtp_decode_batch(const ck_mtp_decoder *target, const ck_mtp_decoder *draft,
+                        int conditioned, size_t depth, const int32_t *prompt, size_t length,
+                        int32_t *output, size_t count, ck_mtp_stats *stats, ck_mtp_verify verify);
 #endif
