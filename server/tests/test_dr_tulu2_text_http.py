@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from urllib.request import Request, urlopen
 
 import pytest
@@ -109,12 +110,14 @@ def test_offline_search_and_repeat(chat):
     assert repeat["message"]["content"] == first["message"]["content"]
 
 
-def _research_history():
+def _research_history(original=163, revised=179, *, strict=False):
     history = [{"role": "user", "content": (
         "Find the original and revised Lake Merin depths in the offline index. "
         "Report the revised depth only, as an integer in meters."
     )}]
-    for revision, depth in (("original", 163), ("revised", 179)):
+    if strict:
+        history[0]["content"] += " Answer with exactly one integer. No units, words, or punctuation."
+    for revision, depth in (("original", original), ("revised", revised)):
         call_id = "depth_" + revision
         history.extend([
             {"role": "assistant", "content": "", "tool_calls": [{
@@ -128,24 +131,44 @@ def _research_history():
     return history
 
 
-def test_replay_binds_distinct_search_results():
-    history = _research_history()
+def _assert_pairing(history):
     assert len({history[i]["tool_call_id"] for i in (2, 4)}) == 2
     for i in (2, 4):
         assert history[i]["tool_call_id"] == history[i - 1]["tool_calls"][0]["id"]
 
 
-def test_research_history_and_follow_up(chat):
+def test_replay_binds_distinct_search_results():
+    _assert_pairing(_research_history())
+
+
+def _stopped_text(choice):
+    assert choice["finish_reason"] == "stop"
+    assert not choice["message"].get("tool_calls")
+    return choice["message"]["content"]
+
+
+def _exchange(chat, history):
+    _assert_pairing(history)
+    first = _stopped_text(chat(history, tools=_search_tools(), limit=40))
+    follow_up = history + [
+        {"role": "assistant", "content": first},
+        {"role": "user", "content": "What was the original depth? Only the integer."},
+    ]
+    return first, _stopped_text(chat(follow_up, tools=_search_tools(), limit=40))
+
+
+@pytest.mark.parametrize("original,revised", [(163, 179), (284, 251)])
+def test_research_history_and_follow_up(chat, original, revised):
     # Inject fixed search observations. No network search or tool execution.
-    history = _research_history()
-    for expected in ("179", "163"):
-        choice = chat(history, tools=_search_tools(), limit=40)
-        assert choice["finish_reason"] == "stop"
-        assert not choice["message"].get("tool_calls")
-        answer = choice["message"]["content"].strip()
-        assert answer == expected
-        if expected == "179":
-            history.extend([
-                {"role": "assistant", "content": answer},
-                {"role": "user", "content": "What was the original depth? Only the integer."},
-            ])
+    first, second = _exchange(chat, _research_history(original, revised, strict=True))
+    assert first.strip() == str(revised)
+    assert second.strip() == str(original)
+    fresh = chat([{"role": "user", "content": "What is 17 plus 25? Give just the number."}])
+    assert _stopped_text(fresh).strip() == "42"
+
+
+def test_research_history_original_wording_semantics(chat):
+    # Track factual retrieval separately from the strict formatting contract.
+    first, second = _exchange(chat, _research_history())
+    assert re.findall(r"\d+", first) == ["179"]
+    assert second.strip() == "163"

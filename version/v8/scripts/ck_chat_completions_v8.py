@@ -144,7 +144,7 @@ def _to_responses_request(body: CreateChatCompletionRequest) -> CreateResponseRe
     _validate_supported(body)
     template_kwargs = body.chat_template_kwargs or {}
     include_thinking = bool(template_kwargs.get("enable_thinking"))
-    return CreateResponseRequest(
+    request = CreateResponseRequest(
         model=body.model,
         input=_responses_input(body),
         tools=_responses_tools(body),
@@ -159,6 +159,12 @@ def _to_responses_request(body: CreateChatCompletionRequest) -> CreateResponseRe
         else None,
         user=body.user,
     )
+    if body.tools:
+        request._chat_tools = [
+            {"type": tool.type, "function": tool.function.model_dump(exclude_unset=True)}
+            for tool in body.tools
+        ]
+    return request
 
 
 def _finish_reason(response: dict[str, Any]) -> str:

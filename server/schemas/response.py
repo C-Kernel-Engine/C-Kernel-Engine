@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from .common import (
     Includable,
@@ -102,6 +102,10 @@ CreateResponseInput = str | list[
 
 
 class CreateResponseRequest(BaseModel):
+    # Validated Chat input for publisher templates. Never accepted on the
+    # Responses wire or included in stored response metadata.
+    _chat_tools: list[dict[str, Any]] | None = PrivateAttr(default=None)
+
     model_config = ConfigDict(extra="forbid")
 
     model: str

@@ -960,6 +960,10 @@ def _render_with_chat_templates(
             render_tools = _effective_tools(body) if namespace_descriptions else body.tools
             if tool_protocol == _TOOL_SYNTAX_GEMMA4_DSL_V1:
                 tools = [_gemma_template_tool(t) for t in render_tools]
+            elif tool_protocol == _TOOL_SYNTAX_QWEN_XML and getattr(body, "_chat_tools", None):
+                # The publisher serializes whole declarations with tojson.
+                # Flattening them or injecting Responses defaults changes IDs.
+                tools = body._chat_tools
             else:
                 tools = [t.model_dump() for t in render_tools]
 
