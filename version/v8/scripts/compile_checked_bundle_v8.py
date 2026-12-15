@@ -259,7 +259,43 @@ def compile_declared_f32_graph(folder,graph,weights, *, source_config=None, **bu
     )
 
 
-def compile_checked_weight_graph(folder, graph, weights, declarations, *, source_config=None, file_backed=False, **build_policy):
+class SharedWeightArena:
+    """Serial checked variants with identical weight layouts and overlapping scratch space."""
+
+    def __init__(self):
+        self.backing = os.fdopen(os.memfd_create("cke-weights"), "w+b")
+        self.layout = None
+
+    def bind(self, layout, declarations):
+        import mmap
+        import numpy as np
+
+        memory = layout["memory"]
+        entries = memory["weights"]["entries"]
+        if self.layout is not None:
+            if self.layout != memory["weights"] or self.declarations != declarations:
+                raise ValueError("shared weight layouts differ")
+        elif any(dtype not in ("BF16", "F32") for _, dtype in declarations.values()):
+            raise ValueError("shared arena requires BF16 or FP32 weights")
+        size = memory["arena"]["total_size"]
+        if size > os.fstat(self.backing.fileno()).st_size:
+            self.backing.truncate(size)
+        raw = mmap.mmap(self.backing.fileno(), size)
+        arena = (ctypes.c_uint8 * size).from_buffer(raw)
+        if self.layout is None:
+            self.layout = memory["weights"]
+            self.declarations = declarations
+            self.weights = {}
+            for item in entries:
+                name = item["name"]
+                shape, dtype = declarations[name]
+                self.weights[name] = np.ndarray(tuple(shape), np.uint16 if dtype == "BF16" else np.float32,
+                                                buffer=arena, offset=item["abs_offset"])
+        return arena
+
+
+def compile_checked_weight_graph(folder, graph, weights, declarations, *, source_config=None,
+                                 file_backed=False, shared_arena=None, **build_policy):
     """Compile a checked graph with explicit logical shapes and stored tensor types."""
     import numpy as np
 
@@ -275,6 +311,9 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
                     "IQ3_S": GGML_TYPE_IQ3_S, "IQ3_XXS": GGML_TYPE_IQ3_XXS,
                     "IQ4_NL": GGML_TYPE_IQ4_NL,
                     "NVFP4": GGML_TYPE_NVFP4, "Q8_0": GGML_TYPE_Q8_0}
+    if shared_arena is not None:
+        if file_backed or (shared_arena.layout is not None and weights is not shared_arena.weights):
+            raise ValueError("shared variants must reuse the original weights")
     if weights.keys() != declarations.keys():
         raise ValueError("weight declarations and payloads disagree")
     entries = []
@@ -308,7 +347,9 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     path=folder/'circuit.json';path.write_text(json.dumps(graph))
     layout,calls,library,loaded,fn=compile_native_graph(folder,source,path,**build_policy)
     size = layout['memory']['arena']['total_size']
-    if file_backed:
+    if shared_arena is not None:
+        arena = shared_arena.bind(layout, declarations)
+    elif file_backed:
         # A page-aligned, reclaimable arena for large connected graphs.
         import mmap
         with tempfile.TemporaryFile(dir=folder) as backing:
@@ -318,9 +359,10 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     else:
         raw = (ctypes.c_uint8 * (size + 63))()
         arena = (ctypes.c_uint8 * size).from_buffer(raw, (-ctypes.addressof(raw)) & 63)
-    for item in layout['memory']['weights']['entries']:
-        w=np.ascontiguousarray(weights[item['name']]);start=item['abs_offset']
-        ctypes.memmove(ctypes.addressof(arena)+start,w.ctypes.data,w.nbytes)
+    if shared_arena is None or weights is not shared_arena.weights:
+        for item in layout['memory']['weights']['entries']:
+            w=np.ascontiguousarray(weights[item['name']]);start=item['abs_offset']
+            ctypes.memmove(ctypes.addressof(arena)+start,w.ctypes.data,w.nbytes)
     buffers={b['name']:b for b in layout['memory']['activations']['buffers']}
     ephemeral = set(layout["memory"].get("activation_reuse", {}).get("ephemeral", ()))
 

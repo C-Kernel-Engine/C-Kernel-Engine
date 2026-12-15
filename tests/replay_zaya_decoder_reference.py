@@ -2,31 +2,15 @@
 
 import argparse
 import json
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 import torch
-from safetensors import safe_open
+from scripts.zaya_checkpoint import load_weights, decoder_geometry
 
 from tests.test_v8_zaya_decoder import run_decoder
 from version.v8.scripts.build_zaya_decoder_v8 import build_decoder
 from version.v8.scripts.xray_operation_bundle_v8 import sha256
-
-
-def load_weights(checkpoint, schema):
-    index = json.loads((checkpoint / "model.safetensors.index.json").read_text())["weight_map"]
-    shards = defaultdict(list)
-    for key in schema:
-        shards[index[key]].append(key)
-    weights = {}
-    for file, keys in shards.items():
-        with safe_open(checkpoint / file, framework="pt", device="cpu") as source:
-            for key in keys:
-                value = source.get_tensor(key)
-                weights[key] = value.view(torch.uint16).numpy() if value.dtype == torch.bfloat16 else value.numpy()
-    return weights
-
 
 
 def compare_trace(native, oracle, step):
@@ -74,21 +58,6 @@ def bf16_ulp_distance(native, oracle):
         bits = (fp32_bits >> 16).astype(np.int32)
         coordinates.append(np.where(bits < 0x8000, 0x8000 + bits, 0x10000 - bits))
     return int(np.max(np.abs(coordinates[0] - coordinates[1])))
-
-
-def decoder_geometry(config):
-    if (config["model_type"] != "zaya" or config["num_experts_per_tok"] != 1 or
-            set(config["layer_types"]) != {"hybrid"} or not config["tie_word_embeddings"] or
-            config["attention_bias"] or config["lm_head_bias"] or
-            config["rope_parameters"]["hybrid"]["rope_theta"] != 5000000 or
-            config["rope_parameters"]["hybrid"]["rope_type"] != "default"):
-        raise ValueError("checkpoint does not match the supported replay graph")
-    return dict(
-        width=config["hidden_size"], layers=config["num_hidden_layers"], vocab=config["vocab_size"],
-        heads=config["num_attention_heads"], kv_heads=config["num_key_value_heads"], head_dim=config["head_dim"],
-        rotary_dim=int(config["head_dim"] * config["partial_rotary_factor"]), router_width=config["router_hidden_size"],
-        experts=config["num_experts"], expert_inner=config["moe_intermediate_size"], epsilon=config["rms_norm_eps"],
-    )
 
 
 def main():
