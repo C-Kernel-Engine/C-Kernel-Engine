@@ -2411,6 +2411,7 @@ typedef enum {
     CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE = 8,
     CK_ATTN_REDUCTION_F16_REGULAR_FP32_INPUT_NOSCALE = 9,
     CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE = 10,
+    CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11,
 } ck_attention_reduction_t;
 
 // Research selectors for partitioning independent prefill attention outputs.

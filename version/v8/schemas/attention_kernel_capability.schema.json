@@ -46,6 +46,7 @@
           "status": {"enum": ["unresolved", "observed", "validated"]},
           "function": {"type": "string", "minLength": 1},
           "explicit_selector": {"type": "boolean"},
+          "runtime_dependencies": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
           "selector": {"type": ["string", "null"]},
           "notes": {"type": "string", "minLength": 1}
         }

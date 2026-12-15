@@ -248,10 +248,10 @@
             "tensor.q.dtype": "fp32",
             "tensor.kv.dtype": "bf16",
             "tensor.layout": "head_major",
-            "numerics.attention_reduction": "bf16_pytorch_sdpa"
+            "numerics.attention_reduction": "bf16_pytorch_cpu_flash"
           },
           "validation": "observed",
-          "evidence": "Qwen3Next BF16 full-attention prefill preserves BF16 Q/K/V storage and uses the PyTorch SDPA arithmetic contract."
+          "evidence": "Qwen3Next BF16 full-attention prefill preserves BF16 Q/K/V storage and uses PyTorch CPU flash SDPA with BF16 probability tiles."
         },
         "decode": {
           "requires": {
@@ -259,10 +259,10 @@
             "tensor.q.dtype": "fp32",
             "tensor.kv.dtype": "bf16",
             "tensor.layout": "head_major",
-            "numerics.attention_reduction": "bf16_pytorch_sdpa"
+            "numerics.attention_reduction": "bf16_pytorch_cpu_flash"
           },
           "validation": "observed",
-          "evidence": "Qwen3Next DynamicCache preserves BF16 K/V storage during incremental decode."
+          "evidence": "Qwen3Next DynamicCache uses BF16 K/V storage and CPU flash SDPA during incremental decode."
         }
       }
     }

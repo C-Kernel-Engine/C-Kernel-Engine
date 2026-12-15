@@ -178,6 +178,26 @@ def test_selected_blas_map_preflight(setup, monkeypatch, tmp_path, maps, symbol,
         verify_runtime_dependencies(doc, native_library=library)
 
 
+def test_attention_dependencies_follow_resolved_reduction(tmp_path):
+    registry = ROOT / "version/v8/kernel_maps/KERNEL_REGISTRY.json"
+    kernel = "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract"
+    operation = {
+        "call_abi": {"owner": "kernel_map", "kernel_id": kernel, "source_file": kernel + ".json"},
+        "function": kernel,
+    }
+    (tmp_path / "lowered_decode_call.json").write_text('{"operations":[]}')
+    def selected(contract, selector):
+        operation["resolved_contract"] = {"contract_id": contract, "selector": selector}
+        (tmp_path / "lowered_prefill_call.json").write_text(json.dumps({"operations": [operation]}))
+        return resolver.selected_call_dependencies(tmp_path, registry)
+
+    flash = "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH"
+    assert selected("bf16_pytorch_cpu_flash", flash) == ["mkl_gemm_bf16bf16f32", "sleef_expf16_u10"]
+    assert selected("bf16_pytorch_sdpa", "CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA") == []
+    with pytest.raises(ValueError, match="dependency selector"):
+        selected("bf16_pytorch_sdpa", flash)
+
+
 def test_qsa_map_declares_sparse_attention_runtime_dependencies(setup, monkeypatch, tmp_path):
     qsa_map = ROOT / "version/v8/kernel_maps/qsa_attention_bf16.json"
     dependencies = json.loads(qsa_map.read_text())["runtime_dependencies"]

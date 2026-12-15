@@ -9551,6 +9551,73 @@ static ck_attention_status_t ck_attention_decode_bf16_pytorch_math_gqa(
     return CK_ATTENTION_STATUS_OK;
 }
 
+/* CPU flash SDPA rounds unnormalized probabilities to BF16 before P*V.
+ * Keep the running denominator in FP32, including across cache tiles. */
+static ck_attention_status_t ck_attention_prefill_bf16_pytorch_cpu_flash(
+    const float *q, const uint16_t *k_cache, const uint16_t *v_cache,
+    float *output, int heads, int kv_heads, int tokens, int past,
+    int capacity, int dim, int stride)
+{
+    enum { Q_TILE = 64, KV_TILE = 512, MAX_DIM = 512 };
+    if (!ck_pytorch_bf16_gemm || !ck_pytorch_attention_expf16 || dim > MAX_DIM)
+        return CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT;
+    /* Fixed 384 KiB per call, independent of sequence and cache capacity. */
+    float scores[Q_TILE * KV_TILE], dst[Q_TILE * MAX_DIM];
+    uint16_t probs[Q_TILE * KV_TILE], query[Q_TILE * MAX_DIM];
+    const float scale = 1.0f / sqrtf((float)dim);
+    const char trans = 'T', normal = 'N';
+    const float one = 1.0f, zero = 0.0f;
+    for (int h = 0; h < heads; ++h) {
+        size_t base = (size_t)(h / (heads / kv_heads)) * capacity * stride;
+        for (int offset = 0; offset < tokens; offset += Q_TILE) {
+            int rows = tokens - offset < Q_TILE ? tokens - offset : Q_TILE;
+            size_t pos = ((size_t)h * tokens + offset) * stride;
+            float maxima[Q_TILE], sums[Q_TILE];
+            for (int i = 0; i < rows; ++i) {
+                maxima[i] = -INFINITY;
+                sums[i] = 0;
+                for (int d = 0; d < dim; ++d)
+                    query[i * dim + d] = float_to_bf16(q[pos + (size_t)i * stride + d]);
+            }
+            int end = past + offset + rows;
+            for (int start = 0; start < end; start += KV_TILE) {
+                /* Keep the full key tile, including masked columns. Truncating at
+                 * the last visible key changes GEMM and softmax reduction order. */
+                int remaining = past + tokens - start;
+                int cols = remaining < KV_TILE ? remaining : KV_TILE;
+                size_t kv = base + (size_t)start * stride;
+                ck_pytorch_bf16_gemm(&trans, &normal, &cols, &rows, &dim, &one,
+                    k_cache + kv, &stride, query, &dim, &zero, scores, &cols);
+                for (int i = 0; i < rows; ++i) {
+                    float *row = scores + i * cols;
+                    int valid = past + offset + i + 1 - start;
+                    if (valid <= 0) {
+                        memset(probs + i * cols, 0, cols * sizeof(uint16_t));
+                        continue;
+                    }
+                    for (int j = valid; j < cols; ++j) row[j] = -INFINITY;
+                    float maximum = fmaxf(maxima[i], ck_pytorch_scale_max_f32(row, cols, scale));
+                    float prev = expf(maxima[i] - maximum);
+                    sums[i] = prev * sums[i] + ck_pytorch_exp_sum_bf16(row, probs + i * cols, cols, maximum);
+                    maxima[i] = maximum;
+                    if (start)
+                        for (int d = 0; d < dim; ++d) dst[i * dim + d] *= prev;
+                }
+                ck_pytorch_bf16_gemm(&normal, &normal, &dim, &rows, &cols, &one,
+                    v_cache + kv, &stride, probs, &cols, start ? &one : &zero, dst, &dim);
+            }
+            for (int i = 0; i < rows; ++i) {
+                float *out = output + pos + (size_t)i * stride;
+                float inv = 1.0f / sums[i];
+                for (int d = 0; d < dim; ++d)
+                    out[d] = bf16_to_float(float_to_bf16(dst[i * dim + d] * inv));
+                for (int d = dim; d < stride; ++d) out[d] = 0;
+            }
+        }
+    }
+    return CK_ATTENTION_STATUS_OK;
+}
+
 static ck_attention_status_t ck_attention_prefill_bf16_pytorch_math_gqa_full(
     const float *q,
     const uint16_t *k_cache,
@@ -10270,6 +10337,14 @@ ck_attention_status_t attention_forward_decode_head_major_gqa_bf16cache_pytorch_
         num_heads % num_kv_heads != 0) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
+#if defined(__AVX512F__)
+    if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH) {
+        pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
+        return ck_attention_decode_bf16_pytorch_cpu_flash_masked(
+            q_token, k_cache, v_cache, out_token, NULL, 0, num_heads,
+            num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim);
+    }
+#endif
     if (reduction != CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA) {
         return CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT;
     }
@@ -10463,6 +10538,14 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_full_bf16c
         head_dim <= 0 || aligned_head_dim < head_dim) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
+#if defined(__AVX512F__)
+    if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH) {
+        pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
+        return ck_attention_prefill_bf16_pytorch_cpu_flash(
+            q, k_cache, v_cache, output, num_heads, num_kv_heads, q_tokens,
+            past_tokens, cache_capacity, head_dim, aligned_head_dim);
+    }
+#endif
     if (reduction != CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA) {
         return CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT;
     }
