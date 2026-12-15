@@ -2812,6 +2812,10 @@ TEST_SUITES = {
         "MTP source contracts and local companion preservation", "inference",
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
     ),
+    "v8_mtp_training": TestSuite(
+        "Frozen-target MTP head gradients, export and greedy replay", "training",
+        ROOT / "tests" / "test_v8_mtp_training.py", timeout_sec=180, pytest=True,
+    ),
     "v8_qwen35_nextn_ingress": TestSuite(
         "Qwen NextN Q8_0 ingress, dense FP32 draft and transactional verification",
         "parity",

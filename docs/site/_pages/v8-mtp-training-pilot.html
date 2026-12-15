@@ -1,0 +1,76 @@
+<!-- TITLE: Training a one-token draft for Qwen3.5-4B -->
+<!-- NAV: architecture-links -->
+<h1>Training a one-token draft for Qwen3.5-4B</h1>
+<p>15 December 2026. This CPU pilot tests whether a small learned head can propose
+one extra token while the target retains authority over every emitted ID.
+The head is experimental. The test set contains only two seven-token continuations.</p>
+
+<h2>What runs where</h2>
+<p>The pinned BF16 target supplies its final hidden row at position t and the
+committed token at t+1. The label is the target's greedy choice at t+2. The row
+at t+1 is reserved for scoring. Cached and full-prefix teacher runs agreed on
+42 generated IDs across six raw prompts. Each request ends at its own boundary.</p>
+<p>The generated C circuit projects the concatenated hidden row and token embedding
+through a rank-32 bottleneck, applies GELU, projects back to 2,560 dimensions and
+adds the original hidden row. A CKE matrix kernel scores all 248,320 tokens.
+The frozen embedding table is widened to FP32 once for the draft, adding about
+2.37 GiB. It has no gradient or AdamW state. The head has 248,352 trainable
+parameters. Python schedules CKE loss, backward kernels and AdamW. PyTorch
+provides the target and independent numerical references.</p>
+
+<h2>What the pilot measured</h2>
+<p>On a shared Intel Core i7-14700T with four configured threads, five full-batch
+updates on 18 examples reduced the pre-update training loss from 10.066 to
+2.715. Two fresh training runs produced byte-identical NPZ files. A small
+FP64 reference checks gradients and the first update separately.</p>
+<table><thead><tr><th>Evaluation</th><th>Matching proposals</th></tr></thead><tbody>
+<tr><td>Training, code, documentation and JSON</td><td>10 / 18</td></tr>
+<tr><td>Validation, arithmetic</td><td>0 / 6</td></tr>
+<tr><td>Held-out, CPU cache and tool JSON prompts</td><td>3 / 12</td></tr>
+<tr><td>Publisher NextN on the same held-out positions</td><td>6 / 12</td></tr>
+<tr><td>Prompt lookup</td><td>0 hits, 2 proposals, 10 abstentions</td></tr>
+</tbody></table>
+<p>Each offline proposal uses the correct teacher history. The live check instead
+advances the request one anchor and at most one extra token per round.
+It verifies the candidate using the target logits after the anchor. A match
+allows reuse of the next target row. A miss discards tentative state and
+replays the corrected prefix. This is an expensive correctness oracle.
+It tests greedy token equality. The JSON prompt does not exercise a tool executor.</p>
+<p id="live-result">The two live requests emitted 14 of 14 expected IDs. The verifier accepted one
+of six proposals and corrected five. Each round starts with a committed anchor, so
+these requests exercised six of the twelve possible offline positions.</p>
+<p id="timing">Across 36 paired positions the generic vocabulary projection path took
+559.5 ms per proposal at the median. Selecting the single-row CKE matrix-vector
+path reduced the median to 204.9 ms. The run alternated order, reproduced all
+36 candidate IDs and observed a peak absolute logit difference of 0.0000783
+or less. These timings exclude teacher computation and verification. Five
+optimizer steps took 49.6 seconds together in the second run, excluding setup.
+The host was shared, so absolute timings may vary.</p>
+<p>No serving speedup is established. The next experiment should compare total
+committed tokens per second with a native cached target and measure the cost of
+reading the entire vocabulary. Keep this head disabled for automatic serving.</p>
+
+<h2>Reproduction</h2>
+<p>Use a fresh output directory and the complete
+<a href="https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a">pinned Qwen3.5-4B checkpoint</a>.
+The reference environment needs PyTorch, Transformers, Safetensors and tokenizers.
+The training script uses NumPy and the CKE build. Run from the repository root.</p>
+<pre><code>export CK_NUM_THREADS=4 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1
+export TARGET=/path/to/Qwen3.5-4B
+export OUT=build/mtp-pilot
+mkdir -p "$OUT"
+make -j4 build/libckernel_engine.so
+python -m pytest -q tests/test_v8_mtp_training.py
+python scripts/audit_mtp_sources.py --repo Qwen/Qwen3.5-4B \
+  --checkpoint "$TARGET" --companion-out "$OUT/draft.safetensors"
+python -m tests.capture_qwen_mtp_teacher --checkpoint "$TARGET" \
+  --companion "$OUT/draft.safetensors" --out "$OUT/teacher"
+python -m tests.train_qwen_mtp_pilot --teacher "$OUT/teacher" --out "$OUT/trained"
+python -m tests.compare_qwen_mtp_pilot --teacher "$OUT/teacher" \
+  --config "$TARGET/config.json" --companion "$OUT/draft.safetensors" --out "$OUT/baseline"
+python -m tests.replay_trained_qwen_mtp --teacher "$OUT/teacher" \
+  --checkpoint "$TARGET" --companion "$OUT/draft.safetensors" \
+  --pilot "$OUT/trained" --out "$OUT/live"</code></pre>
+<p>Inspect trained/report.json, baseline/baseline.json and live/live.json.
+The trained/head.npz artifact depends on the frozen table and teacher manifest.
+Keep the checkpoint, captures and generated libraries local.</p>

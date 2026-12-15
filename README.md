@@ -267,6 +267,11 @@ with the command and evidence. A successful replay proves only the exercised pat
    until tested separately. For Qwen GGUF use the converter's standalone
    `--mtp-manifest-out` inspection instead.
 
+   The [Qwen3.5-4B training pilot](docs/site/_pages/v8-mtp-training-pilot.html)
+   shows how to capture teacher rows, train a small draft through CKE,
+   export it and verify the generated head against the live greedy target.
+   This offline experiment leaves serving defaults unchanged.
+
    To inspect a local Safetensors checkpoint and preserve only the validated
    draft tensors, run the following from the repository root.
 
