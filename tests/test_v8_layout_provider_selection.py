@@ -543,7 +543,7 @@ void run(float *arena) {{
         with self.assertRaisesRegex(RuntimeError, "exactly one K input port"):
             build_ir._attention_input_port_name(mutated, provider["id"], "k")
 
-    def test_legacy_attention_provider_keeps_semantic_port_names(self):
+    def test_bf16_attention_provider_declares_cache_ports(self):
         registry = json.loads(
             (ROOT / "version" / "v8" / "kernel_maps" / "KERNEL_REGISTRY.json").read_text()
         )
@@ -551,6 +551,12 @@ void run(float *arena) {{
             "attention_forward_causal_head_major_gqa_prefill_full_"
             "bf16cache_pytorch_contract"
         )
+        for role, port in (("q", "q"), ("k", "k_cache"), ("v", "v_cache")):
+            self.assertEqual(build_ir._attention_input_port_name(registry, provider, role), port)
+
+    def test_legacy_attention_provider_keeps_semantic_port_names(self):
+        provider = "legacy_attention_without_physical_ports"
+        registry = {"kernels": [{"id": provider}]}
         self.assertEqual(
             build_ir._attention_input_port_name(registry, provider, "q"), "q"
         )

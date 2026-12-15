@@ -347,6 +347,32 @@
       },
       "description": "Complete block prefill over BF16 KV and widened Q. Uses tiled FP32 online softmax and rounds context to BF16."
     },
+    "bf16_pytorch_cpu_flash": {
+      "status": "observed",
+      "q_compute": "bf16_rounded",
+      "k_compute": "bf16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "bf16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "fp32",
+      "partial_merge": "fp32_chunk_order",
+      "partition": {
+        "kind": "query_key_tiles",
+        "query_tile_size": 64,
+        "key_tile_size": 512,
+        "softmax_sum_update": "fp32_add",
+        "worker_partition": "contiguous_head_query_rows"
+      },
+      "description": "CPU Flash Attention with causal masking, BF16 Q/K/V and unnormalized probabilities, FP32 online normalization and BF16 output. Decode uses one query row.",
+      "validation": {
+        "test": "server/tests/test_dr_tulu2_bf16_assets.py",
+        "cases": [
+          "DR-Tulu2 BF16 research history, prefill and incremental decode"
+        ],
+        "reference": "Transformers Qwen3.5 CPU SDPA with CPU Flash Attention"
+      }
+    },
     "bf16_pytorch_sdpa": {
       "status": "observed",
       "q_compute": "bf16_rounded",

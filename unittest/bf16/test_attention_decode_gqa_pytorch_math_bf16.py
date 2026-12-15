@@ -66,6 +66,7 @@ PROVIDER_AVAILABLE.argtypes = []
 PROVIDER_AVAILABLE.restype = ctypes.c_int
 
 CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA = 4
+CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11
 CK_ATTENTION_STATUS_OK = 0
 
 
@@ -403,6 +404,41 @@ def run_qwen3vl_activation_case(checkpoint: Path, image_path: Path) -> None:
     )
 
 
+def run_flash_case(tokens: int, past: int = 0) -> None:
+    """CPU flash is a distinct reduction even with identical BF16 inputs."""
+    heads, groups, dim = 4, 2, 256
+    length = past + tokens
+    capacity = length + 5
+    gen = torch.Generator().manual_seed(11)
+    q, k, v = [
+        torch.randn(1, h, size, dim, generator=gen).bfloat16()
+        for h, size in ((heads, tokens), (groups, capacity), (groups, capacity))
+    ]
+    # Repeat KV explicitly so older PyTorch releases cannot switch native GQA
+    # to math SDPA. The non-square append mask is lower-right aligned.
+    mask = None
+    if past and tokens > 1:
+        mask = torch.zeros(tokens, length, dtype=q.dtype).masked_fill_(
+            torch.ones(tokens, length, dtype=torch.bool).triu(past + 1), -torch.inf)
+    expected, _ = torch.ops.aten._scaled_dot_product_flash_attention_for_cpu(
+        q, k[:, :, :length].repeat_interleave(heads // groups, dim=1),
+        v[:, :, :length].repeat_interleave(heads // groups, dim=1),
+        0.0, not past, attn_mask=mask)
+    query = q.float().numpy()
+    actual = np.empty_like(query)
+    args = (query.ctypes.data_as(FLOAT_P), k.view(torch.uint16).numpy().ctypes.data_as(U16_P),
+            v.view(torch.uint16).numpy().ctypes.data_as(U16_P), actual.ctypes.data_as(FLOAT_P),
+            heads, groups)
+    tail = (capacity, dim, dim, CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH)
+    if tokens == 1:
+        status = KERNEL(*args, length, *tail)
+    else:
+        status = FULL_PREFILL_KERNEL(*args, tokens, past, *tail)
+    assert status == CK_ATTENTION_STATUS_OK
+    np.testing.assert_array_equal(actual, expected.float().numpy())
+    print(f"PASS CPU flash past={past} q={tokens}: byte-exact {actual.size}/{actual.size}")
+
+
 def main() -> None:
     flags = cpu_flags()
     if "avx512f" not in flags or not ({"avx512_bf16", "amx_bf16"} & flags):
@@ -425,6 +461,9 @@ def main() -> None:
     run_full_prefill_case(4, 44)
     run_full_prefill_case(3, 19, past=512, padding=9)
     total = 9
+    for tokens, past in ((417, 0), (513, 0), (311, 512), (1, 416), (1, 822)):
+        run_flash_case(tokens, past)
+        total += 1
     if os.environ.get("CK_BF16_FULL_SHAPES") == "1":
         run_full_prefill_case(1026, 22010)
         run_full_prefill_case(311, 31, past=512, padding=201)
