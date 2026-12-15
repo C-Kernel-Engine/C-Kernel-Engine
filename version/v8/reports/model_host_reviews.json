@@ -145,9 +145,17 @@
       "path": "version/v8/scripts/run_sigma_text_v8.py",
       "symbol": "SigmaTextSession.generate",
       "kind": "Native delegation",
-      "stage": "Python prepares token IDs and installs a stop callback; the seeded generation call is native.",
-      "next": "Exercise the native request separately from tokenization and stop-string callbacks.",
-      "source_sha256": "ed7f9140b8ef135ddb4f30abb8faa222d587a462338d8c3369a1c74e8ddec534"
+      "stage": "Python tokenizes raw prompts and passes IDs to generate_ids. The resident host supplies already rendered IDs.",
+      "next": "Check chat-template parity across the two input paths.",
+      "source_sha256": "ea4e59fd081964d3a4a2141ec0da0d6cd3d7d0c334d31c9de88f948d5681f06c"
+    },
+    {
+      "path": "version/v8/scripts/run_sigma_text_v8.py",
+      "symbol": "SigmaTextSession.generate_ids",
+      "kind": "Native delegation",
+      "stage": "Python validates IDs and handles cancellation and stop text. The seeded diffusion request runs in C.",
+      "next": "Expose separate prefill and generation timers from the native session.",
+      "source_sha256": "eff4b96fd0d9bd293638103ce49ac1e91aafa0d4da417b29bba4c460a46cb921"
     }
   ],
   "Cohere Transcribe": [
