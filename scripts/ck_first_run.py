@@ -102,7 +102,7 @@ def command(args, folder):
         cmd = [sys.executable, "-m", "version.v8.scripts.run_sigma_text_v8",
                "--checkpoint", str(folder), "--projection-backend", "native", "--threads", "6",
                "--seed", "41", "--sampler", "ddpm", "--steps", "16", "--guidance", "1",
-               "--block", "8", "--budget", "8", "--json"]
+               "--block", "8", "--budget", "8", "--frequency-mode", "portable", "--json"]
     else:
         cmd = [sys.executable, str(ROOT / "scripts/ck_resident.py"),
                "serve" if args.serve else "run", str(folder), "--runtime", args.model,

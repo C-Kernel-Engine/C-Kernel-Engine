@@ -17,7 +17,10 @@ C-Kernel-Engine/version/v8/scripts/cks-v8-run sigma --prompt 'The capital of Fra
 ```
 
 Look for JSON with text starting with **Paris**. The eight-token DDPM example
-uses seed 41, 16 steps and guidance 1. The continuation can be incoherent.
+uses seed 41, 16 steps, guidance 1 and portable time frequencies. The shortcut
+uses scalar double exponentials rounded once to FP32. Direct harness runs
+and chat keep the host Torch exponential unless explicitly configured. The
+continuation can be incoherent.
 Omit the prompt for line completion. For a question, use the chat template
 with `version/v8/scripts/cks-v8-run sigma --chat --prompt 'What is the capital of France?'`.
 Expect a reply naming Paris. Omit `--prompt` and its value for the chat REPL.

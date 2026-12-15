@@ -38,7 +38,7 @@ class FirstRun(unittest.TestCase):
         cmd = self.invoke("sigma", "--checkpoint", str(self.root), "--prompt", "The capital of France is")
         self.assertEqual(cmd[:3], [sys.executable, "-m", "version.v8.scripts.run_sigma_text_v8"])
         for key, value in {"sampler": "ddpm", "seed": "41", "steps": "16", "budget": "8",
-                           "guidance": "1", "projection-backend": "native", "block": "8"}.items():
+                           "guidance": "1", "frequency-mode": "portable", "projection-backend": "native", "block": "8"}.items():
             self.assertEqual(cmd[cmd.index("--" + key) + 1], value)
 
     def test_resident_routes(self):
@@ -125,5 +125,6 @@ class FirstRun(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         answer = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertEqual(answer["frequency_mode"], "portable")
         self.assertTrue(answer["text"].strip().startswith("Paris"))
         self.assertEqual(answer["generated_ids"], [6993, 1046, 5484, 21169, 1799, 10674, 1395, 126418])
