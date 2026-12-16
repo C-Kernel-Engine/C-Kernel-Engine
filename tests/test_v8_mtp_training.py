@@ -3,7 +3,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.bench_qwen_mtp_domains import experiment, selections, summarize
+from tests.bench_qwen_mtp_domains import (
+    experiment,
+    selections,
+    summarize,
+    teacher_disputes,
+)
 from tests.mtp_domain_prompts import PROMPTS, TASKS
 from tests.mtp_training_fixture import DraftHead, Trainer, initialize
 
@@ -235,3 +240,18 @@ def test_generated_residual_experiment(tmp_path):
     assert all(r["rows"] == 15 for r in report["runs"].values())
     assert report["runs"]["mixed"]["sha256"] != report["runs"]["code"]["sha256"]
     np.testing.assert_array_equal(before, table)
+
+
+def test_disputed_teacher_suffix():
+    detail = {"index": 2, "cached": [1, 2, 494, 9], "full": [1, 2, 1083, 9]}
+    row = {"split": "test", "group": "chemistry_3", "divergence": detail}
+    archive = {"replay": np.array([1, 2])}
+    requests = [(row, archive, None)]
+    assert teacher_disputes(requests) == {"chemistry_3": detail}
+    row["split"] = "train"
+    with pytest.raises(ValueError, match="divergence"):
+        teacher_disputes(requests)
+    row["split"] = "test"
+    archive["replay"] = np.array(detail["cached"])
+    with pytest.raises(ValueError, match="divergence"):
+        teacher_disputes(requests)

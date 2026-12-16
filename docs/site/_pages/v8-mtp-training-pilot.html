@@ -121,3 +121,11 @@ are correlated. Prompt wording and formatting can affect the results.
 This offline test measures one-step agreement under the teacher's history.
 Actual acceptance, latency and response quality require separate evaluation.
 Keep each exported adapter with the report that identifies its teacher and draft.</p>
+<p>Strict capture stops if the BF16 teacher makes different greedy choices
+with cached and full-prefix execution. For a separate diagnostic, repeat
+capture in a fresh directory with <code>--domains --diagnose-prefix</code>.
+Only held-out prompts may be shortened. Both disputed tokens and all later
+positions are excluded from scoring. At least two matching generated tokens
+are required per request. Check <code>teacher_disputes</code> in the resulting
+report before comparing domain denominators. This diagnostic cannot certify
+full teacher parity.</p>

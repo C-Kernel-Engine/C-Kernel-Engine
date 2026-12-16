@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tests.capture_qwen_mtp_teacher import digest
+from tests.capture_qwen_mtp_teacher import agreement, digest
 from tests.mtp_domain_prompts import PROMPTS
 from tests.mtp_training_fixture import DraftHead, Trainer, initialize
 from tests.train_qwen_mtp_pilot import load
@@ -25,6 +25,24 @@ def publisher(folder, config, tensors, bits, a):
         proposals.append(session.advance(int(token), h))
         states.append(session.view("draft_hidden")[0].copy())
     return np.stack(states), np.array(proposals, np.int32)
+
+
+def teacher_disputes(requests):
+    disputes = {}
+    for r, a, _ in requests:
+        if "divergence" in r:
+            detail = r["divergence"]
+            n = agreement(detail["cached"], detail["full"])
+            if (
+                r["split"] != "test"
+                or n != detail["index"]
+                or n == len(detail["full"])
+                or n < 2
+                or a["replay"].tolist() != detail["cached"][:n]
+            ):
+                raise ValueError("invalid teacher divergence boundary")
+            disputes[r["group"]] = detail
+    return disputes
 
 
 def selections(records):
@@ -149,6 +167,7 @@ def main():
     if not 1 <= args.steps <= 100:
         parser.error("expected 1 to 100 updates")
     meta, table, requests = load(args.teacher, prompts=PROMPTS)
+    disputes = teacher_disputes(requests)
     if (
         digest(args.config) != meta["hashes"]["config.json"]
         or digest(args.companion) != meta["draft_sha256"]
@@ -174,6 +193,7 @@ def main():
         print(key, int((proposals == labels).sum()), len(labels), flush=True)
     report = experiment(records, table, args.out, args.engine, args.steps)
     report.update(
+        teacher_disputes=disputes,
         teacher_sha256=digest(args.teacher / "manifest.json"),
         companion_sha256=meta["draft_sha256"],
         engine_sha256=digest(args.engine),
