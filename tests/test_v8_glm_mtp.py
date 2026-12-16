@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from tests.replay_glm_mtp import quantized_reference, reference
+from tests.replay_glm_mtp import quantized_reference, reference, verify_pair
 from tests.test_v8_mimo_mtp import check_entry, geometry
 from version.v8.scripts.build_mtp_pair_v8 import package
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
@@ -37,6 +37,19 @@ def test_generated_pair(tmp_path, lite):
     package(folder, glm_decoder(c, 16, draft=False), glm_decoder(c, 16, draft=True), (packed, packed))
     tokens = [1, 2, 3, 7]
     prev = rng.standard_normal((4, c["hidden_size"]), dtype=np.float32)
+    trace = {}
+    target = reference(c, read, tokens, trace=trace)
+    check_entry(folder, "target", tokens, target, trace=trace)
+    wrong = trace["b1_indices"].copy()
+    wrong[1, 0] += 1
+    with pytest.raises(AssertionError, match="target b1_indices at position 1"):
+        check_entry(folder, "target", tokens, target, trace={"b1_indices": wrong})
+    calls = folder/"target"/"call.json"
+    original = calls.read_bytes()
+    calls.write_bytes(original+b" ")
+    with pytest.raises(ValueError, match=r"stale execution artifact: call\.json"):
+        check_entry(folder, "target", tokens, target, trace=trace)
+    calls.write_bytes(original)
     expected = reference(c, read, tokens, prev)
     check_entry(folder, "draft", tokens, expected, prev)
     for depth in (0, 1, 3):
@@ -89,6 +102,7 @@ def test_packed_routed(tmp_path, variant):
     package(folder, t, d, (reader, reader), packed=True)
     tokens = [3, 1, 2, 4]
     prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
+    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2)
     expected = reference(c, quantized_reference(c, read), tokens, prev)
     check_entry(folder, "draft", tokens, expected, prev)
 
