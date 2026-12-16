@@ -5,6 +5,7 @@ var topk__kernels_8c =
     [ "ck_topk_insert_desc", "topk__kernels_8c.html#a9dc5d560c77f2007215b056557df5b1c", null ],
     [ "group_limited_topk_router_f32_impl", "topk__kernels_8c.html#afa77249829b65634e0e0a03ee5b4d3c3", null ],
     [ "group_limited_topk_router_sigmoid_f32", "topk__kernels_8c.html#a5d8341d6bceeb7209f19bf99f1720b77", null ],
+    [ "grouped_sigmoid_router_checked_f32", "topk__kernels_8c.html#a058907148b80cb2466e0e3c62ffa7c30", null ],
     [ "moe_softmax_topk_router_llama_f32_workspace", "topk__kernels_8c.html#a5f3477ab2e309912c261704e62b0923b", null ],
     [ "moe_softmax_topk_router_partition_f32_workspace", "topk__kernels_8c.html#a6762b18207a995f8a1db38fc16f63f51", null ],
     [ "moe_softmax_topk_router_pytorch_bf16_workspace", "topk__kernels_8c.html#aef6f6d076d35008ec1e385829b11d92f", null ],

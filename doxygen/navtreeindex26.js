@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structCKMemSpan.html#af281883bfadbea82697819bbf12aa759":[1,0,75,2],
 "structCKMergeRule.html":[1,0,76],
 "structCKMergeRule.html#a2f4fb999c8ad7581926948836ad96949":[1,0,76,0],
 "structCKMergeRule.html#ad429814a773c9faa0526991078347e4f":[1,0,76,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structCKTokenizerConfig.html":[1,0,95],
 "structCKTokenizerConfig.html#a1c6c52e64b87d70be97a2e9547f950e5":[1,0,95,0],
 "structCKTokenizerConfig.html#a25de8175fe44fc209d958136ce3c669e":[1,0,95,9],
-"structCKTokenizerConfig.html#a61cf1a1974d46e1da99c1c86f43fad4b":[1,0,95,7],
-"structCKTokenizerConfig.html#a6318844b8b3efb4e6e5e352f1967c4a9":[1,0,95,2]
+"structCKTokenizerConfig.html#a61cf1a1974d46e1da99c1c86f43fad4b":[1,0,95,7]
 };

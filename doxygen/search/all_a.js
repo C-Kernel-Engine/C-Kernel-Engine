@@ -499,10 +499,11 @@ var searchData=
   ['group_5fmetadata_496',['group_metadata',['../structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307',1,'ck_block_iq3_xxs']]],
   ['grouped_5fcross_5fentropy_2ec_497',['grouped_cross_entropy.c',['../grouped__cross__entropy_8c.html',1,'']]],
   ['grouped_5fcross_5fentropy_5ff32_498',['grouped_cross_entropy_f32',['../grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7',1,'grouped_cross_entropy.c']]],
-  ['grouped_5fweighted_5frows_2ec_499',['grouped_weighted_rows.c',['../grouped__weighted__rows_8c.html',1,'']]],
-  ['guidance_500',['guidance',['../structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21',1,'ck_diffusion_session::guidance'],['../structck__diffusion__block__request.html#ac5714bb55b53ded117ad43559f87c692',1,'ck_diffusion_block_request::guidance'],['../structck__diffusion__seeded__request.html#a68365db53e34cbb620f6616b423de967',1,'ck_diffusion_seeded_request::guidance']]],
-  ['guidance_5fbf16_5ff32_5fchecked_501',['guidance_bf16_f32_checked',['../diffusion__inference__checked_8c.html#a0778b02808d335a0f454147c7caaf394',1,'diffusion_inference_checked.c']]],
-  ['guidance_5fbf16_5fvalue_502',['guidance_bf16_value',['../diffusion__inference__checked_8c.html#ab51352e21c3fa5970239d458c5b9a01e',1,'diffusion_inference_checked.c']]],
-  ['guidance_5ff32_5fvalue_503',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
-  ['guidance_5fvalue_504',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
+  ['grouped_5fsigmoid_5frouter_5fchecked_5ff32_499',['grouped_sigmoid_router_checked_f32',['../topk__kernels_8c.html#a058907148b80cb2466e0e3c62ffa7c30',1,'topk_kernels.c']]],
+  ['grouped_5fweighted_5frows_2ec_500',['grouped_weighted_rows.c',['../grouped__weighted__rows_8c.html',1,'']]],
+  ['guidance_501',['guidance',['../structck__diffusion__session.html#a3e35d1c0c6705d7b9871bc9c905c2a21',1,'ck_diffusion_session::guidance'],['../structck__diffusion__block__request.html#ac5714bb55b53ded117ad43559f87c692',1,'ck_diffusion_block_request::guidance'],['../structck__diffusion__seeded__request.html#a68365db53e34cbb620f6616b423de967',1,'ck_diffusion_seeded_request::guidance']]],
+  ['guidance_5fbf16_5ff32_5fchecked_502',['guidance_bf16_f32_checked',['../diffusion__inference__checked_8c.html#a0778b02808d335a0f454147c7caaf394',1,'diffusion_inference_checked.c']]],
+  ['guidance_5fbf16_5fvalue_503',['guidance_bf16_value',['../diffusion__inference__checked_8c.html#ab51352e21c3fa5970239d458c5b9a01e',1,'diffusion_inference_checked.c']]],
+  ['guidance_5ff32_5fvalue_504',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
+  ['guidance_5fvalue_505',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
 ];

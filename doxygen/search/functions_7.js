@@ -383,8 +383,9 @@ var searchData=
   ['group_5flimited_5ftopk_5frouter_5ff32_5fimpl_380',['group_limited_topk_router_f32_impl',['../topk__kernels_8c.html#afa77249829b65634e0e0a03ee5b4d3c3',1,'topk_kernels.c']]],
   ['group_5flimited_5ftopk_5frouter_5fsigmoid_5ff32_381',['group_limited_topk_router_sigmoid_f32',['../ckernel__engine_8h.html#a5d8341d6bceeb7209f19bf99f1720b77',1,'group_limited_topk_router_sigmoid_f32(const float *logits, const float *correction_bias, int *indices, float *weights, int rows, int n_experts, int top_k, int n_group, int topk_group, int norm_topk_prob, float routed_scaling_factor):&#160;topk_kernels.c'],['../topk__kernels_8c.html#a5d8341d6bceeb7209f19bf99f1720b77',1,'group_limited_topk_router_sigmoid_f32(const float *logits, const float *correction_bias, int *indices, float *weights, int rows, int n_experts, int top_k, int n_group, int topk_group, int norm_topk_prob, float routed_scaling_factor):&#160;topk_kernels.c']]],
   ['grouped_5fcross_5fentropy_5ff32_382',['grouped_cross_entropy_f32',['../grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7',1,'grouped_cross_entropy.c']]],
-  ['guidance_5fbf16_5ff32_5fchecked_383',['guidance_bf16_f32_checked',['../diffusion__inference__checked_8c.html#a0778b02808d335a0f454147c7caaf394',1,'diffusion_inference_checked.c']]],
-  ['guidance_5fbf16_5fvalue_384',['guidance_bf16_value',['../diffusion__inference__checked_8c.html#ab51352e21c3fa5970239d458c5b9a01e',1,'diffusion_inference_checked.c']]],
-  ['guidance_5ff32_5fvalue_385',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
-  ['guidance_5fvalue_386',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
+  ['grouped_5fsigmoid_5frouter_5fchecked_5ff32_383',['grouped_sigmoid_router_checked_f32',['../topk__kernels_8c.html#a058907148b80cb2466e0e3c62ffa7c30',1,'topk_kernels.c']]],
+  ['guidance_5fbf16_5ff32_5fchecked_384',['guidance_bf16_f32_checked',['../diffusion__inference__checked_8c.html#a0778b02808d335a0f454147c7caaf394',1,'diffusion_inference_checked.c']]],
+  ['guidance_5fbf16_5fvalue_385',['guidance_bf16_value',['../diffusion__inference__checked_8c.html#ab51352e21c3fa5970239d458c5b9a01e',1,'diffusion_inference_checked.c']]],
+  ['guidance_5ff32_5fvalue_386',['guidance_f32_value',['../diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da',1,'diffusion_inference_checked.c']]],
+  ['guidance_5fvalue_387',['guidance_value',['../diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618',1,'diffusion_inference_checked.c']]]
 ];
