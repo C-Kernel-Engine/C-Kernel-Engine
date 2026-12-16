@@ -939,11 +939,14 @@ for reduced geometries, direct provider checks and cross-family replay.
 
 Build a native host for trusted local v8 model directories. Each directory
 must contain its generated `libmodel.so`, matching CKE runtime libraries,
-weights and manifest. This host uses the generated decoder ABI and has no
+weights and manifest. The host uses the native v8 CLI loader to validate the decoder ABI and has no
 Python or inference-server dependency. It accepts raw token IDs.
 
 ```sh
-cc -std=c11 -O2 -Iinclude src/runtime/checked_mtp_external.c \
+mkdir -p build
+cc -std=c11 -O2 -Iinclude -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections \
+  -c version/v8/src/ck_cli_v8.c -o build/mtp-loader.o
+cc -std=c11 -O2 -Iinclude build/mtp-loader.o -Wl,--gc-sections src/runtime/checked_mtp_external.c \
   src/runtime/checked_mtp_decode.c -ldl -lm -o build/mtp-external
 build/mtp-external TARGET_DIR lookup 0 6 1 42 32 42 32
 build/mtp-external TARGET_DIR lookup 3 6 1 42 32 42 32
