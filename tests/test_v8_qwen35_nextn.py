@@ -134,13 +134,21 @@ def test_nextn_rejects_wrong_geometry_and_payloads():
     graph, _ = nextn_block(text, 8)
     with pytest.raises(ValueError):
         prepare_nextn_weights(text, graph, tensors, table.astype(np.float32))
+    with pytest.raises(ValueError):
+        prepare_nextn_weights(text, graph, tensors, table, lm_head=table)
+    untied = dict(text, tie_word_embeddings=False)
+    separate, _ = nextn_block(untied, 8)
+    for head in (None, table[:-1], table.astype(np.float32)):
+        with pytest.raises(ValueError):
+            prepare_nextn_weights(untied, separate, tensors, table, lm_head=head)
     tensors.pop("mtp.norm.weight")
     with pytest.raises(ValueError):
         prepare_nextn_weights(text, graph, tensors, table)
 
 
 @pytest.mark.parametrize("storage", ["F32", "Q8_0", "Q4_K", "Q5_K"])
-def test_nextn_full_sequence_oracle(tmp_path, storage):
+@pytest.mark.parametrize("tied", [True, False])
+def test_nextn_full_sequence_oracle(tmp_path, storage, tied):
     """Independent full attention in FP64 using the exact values encoded in each fixture."""
     from tests.test_v8_intellect3_gguf import q4_k_blocks, q5_k_blocks, q8_0_blocks
     from version.v8.scripts.qwen35_nextn_v8 import NextNSession, nextn_block, prepare_nextn_weights
@@ -152,7 +160,9 @@ def test_nextn_full_sequence_oracle(tmp_path, storage):
     kv = text["num_key_value_heads"]
     rng = np.random.default_rng(43)
     payload, dense = {}, {}
-    for key, tensor in {**tensors, "tied.weight": table}.items():
+    text["tie_word_embeddings"] = tied
+    tables = {"input": table} if tied else {"input": table, "output": table[::-1].copy()}
+    for key, tensor in {**tensors, **tables}.items():
         if storage == "F32" or tensor.ndim == 1:
             payload[key] = tensor
             dense[key] = (tensor.astype(np.uint32) << 16).view(np.float32).astype(np.float64)
@@ -160,12 +170,13 @@ def test_nextn_full_sequence_oracle(tmp_path, storage):
             pack = {"Q8_0": q8_0_blocks, "Q4_K": q4_k_blocks, "Q5_K": q5_k_blocks}[storage]
             payload[key], values = pack(rng, tensor.size // (32 if storage == "Q8_0" else 256))
             dense[key] = values.reshape(tensor.shape).astype(np.float64)
-    table = payload.pop("tied.weight")
+    table = payload.pop("input")
+    head = payload.pop("output", None)
     if storage != "F32":
         graph, _ = nextn_block(text, 4, storage)
         with pytest.raises(ValueError, match="packed byte span"):
-            prepare_nextn_weights(text, graph, payload, table[:-1])
-    session = NextNSession(tmp_path, text, payload, table, 4, 2, storage=storage)
+            prepare_nextn_weights(text, graph, payload, table[:-1], lm_head=head)
+    session = NextNSession(tmp_path, text, payload, table, 4, 2, storage=storage, lm_head=head)
     if storage != "F32":
         import json
 
@@ -189,7 +200,7 @@ def test_nextn_full_sequence_oracle(tmp_path, storage):
         return np.concatenate([a*np.cos(angles)-b*np.sin(angles),
                                b*np.cos(angles)+a*np.sin(angles), x[..., 4:]], -1)
 
-    t = dense["tied.weight"]
+    t = dense["input"]
     joined = np.concatenate([norm(t[ids], "pre_fc_norm_embedding"),
                              norm(hidden.astype(np.float64), "pre_fc_norm_hidden")], axis=1)
     x = joined @ weight("fc").T
@@ -208,7 +219,7 @@ def test_nextn_full_sequence_oracle(tmp_path, storage):
     p = "layers.0.mlp."
     gate = z @ weight(p+"gate_proj").T
     x += ((z @ weight(p+"up_proj").T) * gate / (1+np.exp(-gate))) @ weight(p+"down_proj").T
-    logits = norm(x, "norm") @ t.T
+    logits = norm(x, "norm") @ (t if tied else dense["output"]).T
     for i, token in enumerate(ids):
         assert session.advance(token, hidden[i]) == logits[i].argmax()
         np.testing.assert_allclose(session.view("draft_logits")[0], logits[i], atol=3e-6, rtol=3e-6)
