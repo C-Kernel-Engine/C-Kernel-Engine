@@ -6,13 +6,14 @@ import numpy as np
 
 
 def storage_bytes(shape, dtype):
-    block, size = {"F32": (1, 4), "Q8_0": (32, 34), "Q4_K": (256, 144)}[dtype]
+    block, size = {"F32": (1, 4), "Q8_0": (32, 34), "Q4_K": (256, 144), "Q8_K": (256, 292)}[dtype]
     if shape[-1] % block:
         raise ValueError(f"{dtype} requires complete {block}-element rows")
     return math.prod(shape) // block * size
 
 
-def packed_graph(graph, *, q8_activations=False):
+def packed_graph(graph, *, q8_activations=False, q8_experts=False):
+    found_experts = False
     g = copy.deepcopy(graph)
     block = g.circuit["block_types"]["block"]
     nodes = block["header"] + block["body"]["ops"] + block["footer"]
@@ -47,10 +48,20 @@ def packed_graph(graph, *, q8_activations=False):
                 p["call_constants"]["activation_bytes"] = p["M"] * (p["K"] // 32 * 34 + p["N"] * 4)
         elif node["kernel"] == "routed_swiglu_experts_checked_f32":
             node["kernel"] = "routed_swiglu_experts_checked_q4_k_q8_0"
+            found_experts = True
+            if q8_experts:
+                node["kernel"] += "_q8_activation"
+                c = p["call_constants"]
+                hidden = storage_bytes([c["hidden_dim"]], "Q8_K")
+                down = storage_bytes([c["inner"]], "Q8_0")
+                p["W"] += c["top_k"] * ((hidden + down + 3) // 4)
+                c["work_elements"] = p["W"]
             size = bind("gate", "Q4_K")
             if bind("up", "Q4_K") != size:
                 raise ValueError("inconsistent expert banks")
             p["call_constants"].update(matrix_bytes=size, down_matrix_bytes=bind("down"))
+    if q8_experts and not found_experts:
+        raise ValueError("Q8 experts require routed SwiGLU")
     return g
 
 

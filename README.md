@@ -1004,8 +1004,13 @@ weights, final feedback and logits. The conditioned draft consumes reference
 target states. The first failed trace identifies a position and buffer.
 For GLM Flash and Air, add `--q8-activations` to **both** commands to
 check packed projections with quantized inputs. This reference simulates
-eight-lane FMA reduction from original tensors. Expert banks retain their
-mixed weight-only arithmetic and router inputs remain FP32. The DeepSeek
+eight-lane FMA reduction from original tensors. By default, expert banks use
+mixed weight-only arithmetic. Add `--q8-experts` to both the packed build
+and pair replay to select the separate routed SwiGLU contract. This packs
+hidden rows to Q8_K for the Q4_K gate and up projections and the SiLU
+products to Q8_0 for the Q8_0 down projection. Router inputs stay FP32.
+The activation oracle targets the x86 AVX2/FMA/F16C reduction order.
+Compare each pair against its own reference before measuring speed. The DeepSeek
 pair oracle covers FP32 and weight-only packing. Use the native sweep
 separately for same-precision token comparisons across depths.
 

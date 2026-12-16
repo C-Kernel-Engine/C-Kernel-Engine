@@ -89,7 +89,12 @@ def test_q8_activation_pair(tmp_path, variant):
     _check_packed(tmp_path, variant, True)
 
 
-def _check_packed(tmp_path, variant, q8):
+@pytest.mark.parametrize("variant", ["air", "flash"])
+def test_quantized_experts(tmp_path, variant):
+    _check_packed(tmp_path, variant, True, True)
+
+
+def _check_packed(tmp_path, variant, q8, experts=False):
     from version.v8.scripts.mtp_packing_v8 import packed_graph
     if variant == "yarn":
         from tests.test_v8_deepseek_mtp import geometry as deepseek_geometry
@@ -122,16 +127,16 @@ def _check_packed(tmp_path, variant, q8):
     assert all(dtype == "F32" for k, (_, dtype) in g.weights.items() if k.endswith("mlp.gate.weight"))
     reader = glm_reader(c, read)
     folder = tmp_path/"quant"
-    package(folder, t, d, (reader, reader), packed=True, q8_activations=q8)
+    package(folder, t, d, (reader, reader), packed=True, q8_activations=q8, q8_experts=experts)
     tokens = [3, 1, 2, 4]
     prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
-    source = read if q8 else None
+    sources = dict(activation_source=read if q8 else None, expert_source=read if experts else None)
     if variant == "flash" and q8:
         # Inspect every packet row, including rows that a correction discards.
-        packet = reference(c, quantized_reference(c, read), tokens, activation_source=source)
+        packet = reference(c, quantized_reference(c, read), tokens, **sources)
         check_packet(folder, tokens, packet)
-    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2, activation_source=source)
-    expected = reference(c, quantized_reference(c, read), tokens, prev, activation_source=source)
+    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2, **sources)
+    expected = reference(c, quantized_reference(c, read), tokens, prev, **sources)
     check_entry(folder, "draft", tokens, expected, prev)
 
     def run(depth):

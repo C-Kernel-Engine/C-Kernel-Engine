@@ -61,7 +61,8 @@ int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anch
         # coalesce projections. Attention appends must run in causal order.
         multi = op["function"] in ("linear_rows_checked_f32", "linear_rows_q8_0_checked_f32",
                                    "linear_rows_q8_0_checked_q8_activation")
-        routed = op["function"] == "routed_swiglu_experts_checked_q4_k_q8_0"
+        routed = op["function"] in ("routed_swiglu_experts_checked_q4_k_q8_0",
+                                   "routed_swiglu_experts_checked_q4_k_q8_0_q8_activation")
         extents = {"hidden": "hidden_elements", "ids": "id_elements",
                    "route_weights": "route_elements", "expert_output": "expert_output_elements",
                    "output": "output_capacity", "work": "work_elements"} if routed else {}
