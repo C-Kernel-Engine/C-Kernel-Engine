@@ -106,3 +106,55 @@ def test_full_draft(tmp_path):
     path.write_text(json.dumps({"weight_map": index}))
     with pytest.raises(ValueError, match="incomplete"):
         load_weights(tmp_path, schema)
+
+
+@pytest.mark.parametrize("fp4", [False, True])
+def test_packed_modelopt_projection(tmp_path, fp4):
+    import torch
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+    from version.v8.scripts.modelopt_projection_v8 import projection
+
+    config = {"quant_algo": "W4A16_NVFP4", "group_size": 16} if fp4 else {"quant_algo": "FP8"}
+    with pytest.raises(ValueError, match="unsupported"):
+        projection(2, 32, 4, dict(config, group_size=32))
+    g = projection(2, 32, 8, config)
+    scale = np.array([0.125], dtype="f4")
+    if fp4:
+        packed = np.arange(128, dtype="u1").reshape(8, 16) * 2 + 1
+        scales = np.arange(16, dtype="u1").reshape(8, 2) * 7
+        raw = np.concatenate([packed, scales], axis=1)
+        levels = np.array([0, .5, 1, 1.5, 2, 3, 4, 6], dtype="f4")
+        codes = np.stack([packed & 15, packed >> 4], axis=-1).reshape(8, 32)
+        values = np.where(codes < 8, 1, -1) * levels[codes % 8]
+        values *= torch.from_numpy(scales).view(torch.float8_e4m3fn).float().numpy().repeat(16, axis=1)
+    else:
+        raw = np.arange(256, dtype="u1").reshape(8, 32)
+        raw[(raw & 127) == 127] = 0
+        values = torch.from_numpy(raw).view(torch.float8_e4m3fn).float().numpy()
+    scales = scale if fp4 else np.array([scale.item(), 1.0], dtype="f4")
+    weights = {"output.weight": raw.reshape(-1).view("i1"), "output.scale": scales}
+    fn, arena, view, _ = compile_checked_weight_graph(tmp_path, g.circuit, weights, g.weights)
+    x = np.random.default_rng(97).normal(size=(2, 32)).astype("f4")
+    x[0, :8] = [2**-10, 3 * 2**-10, -1.0625, 1.1875, 448, -512, 0, -2**-6]
+    view("input")[:] = x
+    assert fn(arena, len(arena)) == 0
+    xt = torch.from_numpy(x)
+    rounded = xt.bfloat16() if fp4 else xt.clamp(-448, 448).to(torch.float8_e4m3fn)
+    expected = rounded.float().numpy().astype("f8") @ (values * scale).T
+    np.testing.assert_array_equal(view("output"), expected.astype("f4"))
+    saved = view("output").copy()
+    view("input")[1, 0] = np.nan
+    assert fn(arena, len(arena)) != 0
+    np.testing.assert_array_equal(view("output"), saved)
+    view("input")[:] = x
+    layout = json.loads((tmp_path / "layout.json").read_text())
+    offsets = {item["name"]: item["abs_offset"] for item in layout["memory"]["weights"]["entries"]}
+    packed = np.ndarray(raw.shape, np.uint8, buffer=arena, offset=offsets["output.weight"])
+    packed[0, 16 if fp4 else 0] = 127  # E4M3FN NaN in block scale or direct weight
+    assert fn(arena, len(arena)) != 0
+    np.testing.assert_array_equal(view("output"), saved)
+    packed[:] = raw
+    factors = np.ndarray(scales.shape, np.float32, buffer=arena, offset=offsets["output.scale"])
+    factors[-1] = 0
+    assert fn(arena, len(arena)) != 0
+    np.testing.assert_array_equal(view("output"), saved)
