@@ -1199,18 +1199,18 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  217</span>            <span class="keywordflow">while</span> (j &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &amp;&amp; <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[j] == <span class="charliteral">&#39; &#39;</span>) {</div>
 <div class="line"><span class="lineno">  218</span>                j++;</div>
 <div class="line"><span class="lineno">  219</span>            }</div>
-<div class="line"><span class="lineno">  220</span>            <span class="keywordtype">int</span> run = j - i;</div>
+<div class="line"><span class="lineno">  220</span>            <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> = j - i;</div>
 <div class="line"><span class="lineno">  221</span> </div>
 <div class="line"><span class="lineno">  222</span>            <span class="comment">/* Match llama.cpp behavior for this GGUF family:</span></div>
 <div class="line"><span class="lineno">  223</span><span class="comment">             * single separators map to ▁, but multi-space runs remain literal. */</span></div>
-<div class="line"><span class="lineno">  224</span>            <span class="keywordflow">if</span> (run == 1) {</div>
+<div class="line"><span class="lineno">  224</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> == 1) {</div>
 <div class="line"><span class="lineno">  225</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a> + 3 &gt; out_max) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  226</span>                out[<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a>++] = (char)0xE2;</div>
 <div class="line"><span class="lineno">  227</span>                out[<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a>++] = (char)0x96;</div>
 <div class="line"><span class="lineno">  228</span>                out[<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a>++] = (char)0x81;</div>
 <div class="line"><span class="lineno">  229</span>            } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno">  230</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a> + run &gt; out_max) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  231</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; run; k++) {</div>
+<div class="line"><span class="lineno">  230</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a> + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> &gt; out_max) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  231</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>; k++) {</div>
 <div class="line"><span class="lineno">  232</span>                    out[<a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a>++] = <span class="charliteral">&#39; &#39;</span>;</div>
 <div class="line"><span class="lineno">  233</span>                }</div>
 <div class="line"><span class="lineno">  234</span>            }</div>
@@ -1223,10 +1223,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  241</span> </div>
 <div class="line"><span class="lineno">  242</span>    <span class="keywordflow">return</span> <a class="code hl_variable" href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a>;</div>
 <div class="line"><span class="lineno">  243</span>}</div>
+<div class="ttc" id="achecked__mtp__decode_8c_html_af1ee017bfef7b8ee700d378512278f45"><div class="ttname"><a href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a></div><div class="ttdeci">static int run(const ck_mtp_decoder *d, size_t pos, int32_t token, const float *previous, int32_t *next, const float **feedback)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__decode_8c_source.html#l00004">checked_mtp_decode.c:4</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a4ce4bea5b5798ca1aa9a1a3061f3d668"><div class="ttname"><a href="tokenizer_8h.html#a4ce4bea5b5798ca1aa9a1a3061f3d668">add_space_prefix</a></div><div class="ttdeci">bool add_space_prefix</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00254">tokenizer.h:254</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_afcd8f560b02b3c7a2bc2b3effa325fcf"><div class="ttname"><a href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a></div><div class="ttdeci">const int32_t int int * out_len</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00449">tokenizer.h:449</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00254">add_space_prefix</a>, <a class="el" href="tokenizer_8h_source.html#l00449">out_len</a>, <a class="el" href="tokenizer_8h_source.html#l00567">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00287">text_len</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00254">add_space_prefix</a>, <a class="el" href="tokenizer_8h_source.html#l00449">out_len</a>, <a class="el" href="checked__mtp__decode_8c_source.html#l00004">run()</a>, <a class="el" href="tokenizer_8h_source.html#l00567">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00287">text_len</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="tokenizer__spm_8c_source.html#l00291">ck_tokenizer_encode_spm_llama_impl()</a>.</p>
 
@@ -1455,25 +1456,25 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="tokenizer__spm_8c_source.html#l00773">773</a> of file <a class="el" href="tokenizer__spm_8c_source.html">tokenizer_spm.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  773</span>                                                                                                     {</div>
-<div class="line"><span class="lineno">  774</span>    <span class="keywordtype">int</span> run = 0;</div>
-<div class="line"><span class="lineno">  775</span>    <span class="keywordflow">while</span> (pos + run &lt; (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
+<div class="line"><span class="lineno">  774</span>    <span class="keywordtype">int</span> <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> = 0;</div>
+<div class="line"><span class="lineno">  775</span>    <span class="keywordflow">while</span> (pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> &lt; (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
 <div class="line"><span class="lineno">  776</span>        <span class="comment">/* Stop at &#39;▁&#39; (U+2581 = 0xE2 0x96 0x81) since that&#39;s a known token */</span></div>
-<div class="line"><span class="lineno">  777</span>        <span class="keywordflow">if</span> (pos + run + 3 &lt;= (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &amp;&amp;</div>
-<div class="line"><span class="lineno">  778</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos + run] == 0xE2 &amp;&amp;</div>
-<div class="line"><span class="lineno">  779</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos + run + 1] == 0x96 &amp;&amp;</div>
-<div class="line"><span class="lineno">  780</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos + run + 2] == 0x81) {</div>
+<div class="line"><span class="lineno">  777</span>        <span class="keywordflow">if</span> (pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> + 3 &lt;= (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &amp;&amp;</div>
+<div class="line"><span class="lineno">  778</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>] == 0xE2 &amp;&amp;</div>
+<div class="line"><span class="lineno">  779</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> + 1] == 0x96 &amp;&amp;</div>
+<div class="line"><span class="lineno">  780</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> + 2] == 0x81) {</div>
 <div class="line"><span class="lineno">  781</span>            <span class="keywordflow">break</span>;</div>
 <div class="line"><span class="lineno">  782</span>        }</div>
 <div class="line"><span class="lineno">  783</span> </div>
 <div class="line"><span class="lineno">  784</span>        <span class="comment">/* Check if any vocab token matches at this position */</span></div>
 <div class="line"><span class="lineno">  785</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> = 64;</div>
-<div class="line"><span class="lineno">  786</span>        <span class="keywordflow">if</span> (pos + run + <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> &gt; (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
-<div class="line"><span class="lineno">  787</span>            <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> = (int)(<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - pos - run);</div>
+<div class="line"><span class="lineno">  786</span>        <span class="keywordflow">if</span> (pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> + <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> &gt; (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
+<div class="line"><span class="lineno">  787</span>            <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> = (int)(<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - pos - <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>);</div>
 <div class="line"><span class="lineno">  788</span>        }</div>
 <div class="line"><span class="lineno">  789</span>        <span class="keywordtype">int</span> found = 0;</div>
 <div class="line"><span class="lineno">  790</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> len = <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a>; len &gt;= 1; len--) {</div>
 <div class="line"><span class="lineno">  791</span>            <span class="keywordtype">char</span> tmp[65];</div>
-<div class="line"><span class="lineno">  792</span>            memcpy(tmp, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + pos + run, len);</div>
+<div class="line"><span class="lineno">  792</span>            memcpy(tmp, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + pos + <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>, len);</div>
 <div class="line"><span class="lineno">  793</span>            tmp[len] = <span class="charliteral">&#39;\0&#39;</span>;</div>
 <div class="line"><span class="lineno">  794</span>            TokenInfo *info = (TokenInfo *)<a class="code hl_function" href="hash__table_8h.html#af81905a0c1fc31346ff3b77c555453f3">ck_tokenizer_hash_table_lookup</a>(tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#ab6541ede40f4da3f746f4c45920dd26c">vocab</a>, tmp);</div>
 <div class="line"><span class="lineno">  795</span>            <span class="keywordflow">if</span> (info &amp;&amp; info-&gt;id &gt;= 0 &amp;&amp; info-&gt;id != tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#a35f73551a504361ab117452f40fe81bf">unk_id</a> &amp;&amp; <a class="code hl_function" href="#a2c7f98baa1b54c93346843cf02b007ad">spm_token_allowed_in_dp</a>(tok, info-&gt;id)) {</div>
@@ -1482,13 +1483,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  798</span>            }</div>
 <div class="line"><span class="lineno">  799</span>        }</div>
 <div class="line"><span class="lineno">  800</span>        <span class="keywordflow">if</span> (found) <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">  801</span>        run++;</div>
+<div class="line"><span class="lineno">  801</span>        <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>++;</div>
 <div class="line"><span class="lineno">  802</span>    }</div>
-<div class="line"><span class="lineno">  803</span>    <span class="keywordflow">return</span> run;</div>
+<div class="line"><span class="lineno">  803</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>;</div>
 <div class="line"><span class="lineno">  804</span>}</div>
 <div class="ttc" id="atrue__bpe_8h_html_a59dd98a65ac03cdb1deea39c7580fb33"><div class="ttname"><a href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a></div><div class="ttdeci">const int32_t int char int max_len</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00305">true_bpe.h:305</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="hash__table_8c_source.html#l00202">ck_tokenizer_hash_table_lookup()</a>, <a class="el" href="true__bpe_8h_source.html#l00305">max_len</a>, <a class="el" href="tokenizer__spm_8c_source.html#l00118">spm_token_allowed_in_dp()</a>, <a class="el" href="tokenizer_8h_source.html#l00567">text</a>, <a class="el" href="true__bpe_8h_source.html#l00287">text_len</a>, <a class="el" href="ck__tokenizer_8h_source.html#l00097">CKTokenizer::unk_id</a>, and <a class="el" href="tokenizer_8h_source.html#l00102">CKTokenizer::vocab</a>.</p>
+<p class="reference">References <a class="el" href="hash__table_8c_source.html#l00202">ck_tokenizer_hash_table_lookup()</a>, <a class="el" href="true__bpe_8h_source.html#l00305">max_len</a>, <a class="el" href="checked__mtp__decode_8c_source.html#l00004">run()</a>, <a class="el" href="tokenizer__spm_8c_source.html#l00118">spm_token_allowed_in_dp()</a>, <a class="el" href="tokenizer_8h_source.html#l00567">text</a>, <a class="el" href="true__bpe_8h_source.html#l00287">text_len</a>, <a class="el" href="ck__tokenizer_8h_source.html#l00097">CKTokenizer::unk_id</a>, and <a class="el" href="tokenizer_8h_source.html#l00102">CKTokenizer::vocab</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="tokenizer__spm_8c_source.html#l00489">ck_tokenizer_encode_spm_impl()</a>.</p>
 

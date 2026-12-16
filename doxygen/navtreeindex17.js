@@ -1,5 +1,13 @@
 var NAVTREEINDEX17 =
 {
+"gemm__kernels__q4k__q8k__vnni_8c.html#aebc84f92c8ee76e675d2cb8cf71087cf":[2,0,1,1,97,13],
+"gemm__kernels__q4k__q8k__vnni_8c.html#aed46b49a5b455d8c2389e37120166bc5":[2,0,1,1,97,52],
+"gemm__kernels__q4k__q8k__vnni_8c.html#aee6618aa49215c88f8e3591262713be2":[2,0,1,1,97,43],
+"gemm__kernels__q4k__q8k__vnni_8c.html#af16ca131bc6fbde6337780063954f194":[2,0,1,1,97,49],
+"gemm__kernels__q4k__q8k__vnni_8c.html#af2735920939c1cff90716fe930a2079e":[2,0,1,1,97,30],
+"gemm__kernels__q4k__q8k__vnni_8c.html#afb003ea6f1a85e4c99cd1de1dd8ee4a7":[2,0,1,1,97,47],
+"gemm__kernels__q4k__q8k__vnni_8c.html#afba55b0782ba30fb5fed1e1cad973ebf":[2,0,1,1,97,20],
+"gemm__kernels__q4k__q8k__vnni_8c.html#afbcd0fb0a860f9ef66af4e0455cabc67":[2,0,1,1,97,10],
 "gemm__kernels__q4k__q8k__vnni_8c.html#afc87d4cd688a3776a0b701545249269f":[2,0,1,1,97,26],
 "gemm__kernels__q4k__q8k__vnni_8c.html#afdb9211b27e323b6f839776eef0d22eb":[2,0,1,1,97,12],
 "gemm__kernels__q4k__q8k__vnni_8c.html#afe404a6111e79a5486377ad564a7cf46":[2,0,1,1,97,50],
@@ -241,13 +249,5 @@ var NAVTREEINDEX17 =
 "gemma4__per__layer__embed_8c.html":[2,0,1,1,111],
 "gemma4__per__layer__embed_8c.html#a0020e0bc4bd80b2f2499bb960a5b4365":[2,0,1,1,111,28],
 "gemma4__per__layer__embed_8c.html#a0f2251e860e038855b37b4f6cb135cce":[2,0,1,1,111,0],
-"gemma4__per__layer__embed_8c.html#a21313e5d9f149097d8059085232aabe9":[2,0,1,1,111,31],
-"gemma4__per__layer__embed_8c.html#a21bf1789acc5556879531b42b0bd40cd":[2,0,1,1,111,24],
-"gemma4__per__layer__embed_8c.html#a24f3486d9b94d24936ace7c78bc02a80":[2,0,1,1,111,17],
-"gemma4__per__layer__embed_8c.html#a2aa87174026cb74a26c93cba1b96ba10":[2,0,1,1,111,4],
-"gemma4__per__layer__embed_8c.html#a2ccfd9ef2d621e944c206120692d8299":[2,0,1,1,111,18],
-"gemma4__per__layer__embed_8c.html#a30422424fed31c45296604972fcf124e":[2,0,1,1,111,9],
-"gemma4__per__layer__embed_8c.html#a327edb72784cd87df4f59509fe097860":[2,0,1,1,111,21],
-"gemma4__per__layer__embed_8c.html#a366a3269b17fe454744ebd3f335bb8cc":[2,0,1,1,111,12],
-"gemma4__per__layer__embed_8c.html#a3915d5caeeb9b8fca7ba2081e552dc10":[2,0,1,1,111,29]
+"gemma4__per__layer__embed_8c.html#a21313e5d9f149097d8059085232aabe9":[2,0,1,1,111,31]
 };

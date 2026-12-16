@@ -33,7 +33,7 @@ var searchData=
   ['verify_30',['verify',['../structck__mtp__session__v1.html#ab69ae626030ec0d42214e304950ee48f',1,'ck_mtp_session_v1']]],
   ['verify_5fbytes_31',['verify_bytes',['../structck__mtp__session__v1.html#a0770b1baaa1b4b611b3a5ef31d5c592c',1,'ck_mtp_session_v1']]],
   ['version_32',['version',['../structCKBumpHeaderV5.html#ac9d9d27ee6b660da40e40517b5cc6a36',1,'CKBumpHeaderV5']]],
-  ['vocab_33',['vocab',['../structck__mtp__session__v1.html#a159e4d9134848b979a07216c64b55258',1,'ck_mtp_session_v1::vocab'],['../structCKTokenizer.html#ab6541ede40f4da3f746f4c45920dd26c',1,'CKTokenizer::vocab']]],
+  ['vocab_33',['vocab',['../structck__mtp__decoder.html#aa3043b22d9ab212b39c3154700539c3e',1,'ck_mtp_decoder::vocab'],['../structck__mtp__session__v1.html#a159e4d9134848b979a07216c64b55258',1,'ck_mtp_session_v1::vocab'],['../structCKTokenizer.html#ab6541ede40f4da3f746f4c45920dd26c',1,'CKTokenizer::vocab']]],
   ['vocab_5fcapacity_34',['vocab_capacity',['../structCKTokenizer.html#ac429a4c7fcc505d94281488fa9aaa8c9',1,'CKTokenizer']]],
   ['vocab_5fhash_35',['vocab_hash',['../structCKTokenizer.html#a52c39349a30ea0dfb6ab48fa975e6fed',1,'CKTokenizer']]],
   ['vocab_5fhash_5fsize_36',['vocab_hash_size',['../structCKTokenizer.html#a8271e0624b9f4efe137f25938204bbcb',1,'CKTokenizer']]],

@@ -94,7 +94,7 @@ var searchData=
   ['vision_5fmrope_5fyarn_5fcorr_5fdims_91',['vision_mrope_yarn_corr_dims',['../rope__kernels_8c.html#aaf2bc1ad8ac5e11ab24b67429a8b674b',1,'rope_kernels.c']]],
   ['vision_5fmrope_5fyarn_5framp_92',['vision_mrope_yarn_ramp',['../rope__kernels_8c.html#af98a35fe79365aa6793f1d5b47cecdd2',1,'rope_kernels.c']]],
   ['vision_5fposition_5fids_5f2d_5fmerge_93',['vision_position_ids_2d_merge',['../ckernel__engine_8h.html#af0161c757898c6d0193bcae1415dc1e4',1,'vision_position_ids_2d_merge(int32_t *positions, int grid_h, int grid_w, int merge_size):&#160;vision_kernels.c'],['../vision__kernels_8c.html#af0161c757898c6d0193bcae1415dc1e4',1,'vision_position_ids_2d_merge(int32_t *positions, int grid_h, int grid_w, int merge_size):&#160;vision_kernels.c']]],
-  ['vocab_94',['vocab',['../structck__mtp__session__v1.html#a159e4d9134848b979a07216c64b55258',1,'ck_mtp_session_v1::vocab'],['../structCKTokenizer.html#ab6541ede40f4da3f746f4c45920dd26c',1,'CKTokenizer::vocab']]],
+  ['vocab_94',['vocab',['../structck__mtp__decoder.html#aa3043b22d9ab212b39c3154700539c3e',1,'ck_mtp_decoder::vocab'],['../structck__mtp__session__v1.html#a159e4d9134848b979a07216c64b55258',1,'ck_mtp_session_v1::vocab'],['../structCKTokenizer.html#ab6541ede40f4da3f746f4c45920dd26c',1,'CKTokenizer::vocab']]],
   ['vocab_5fcapacity_95',['vocab_capacity',['../structCKTokenizer.html#ac429a4c7fcc505d94281488fa9aaa8c9',1,'CKTokenizer']]],
   ['vocab_5fhash_96',['vocab_hash',['../structCKTokenizer.html#a52c39349a30ea0dfb6ab48fa975e6fed',1,'CKTokenizer']]],
   ['vocab_5fhash_5fsize_97',['vocab_hash_size',['../structCKTokenizer.html#a8271e0624b9f4efe137f25938204bbcb',1,'CKTokenizer']]],

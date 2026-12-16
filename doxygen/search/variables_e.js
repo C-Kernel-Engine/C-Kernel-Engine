@@ -48,5 +48,6 @@ var searchData=
   ['proj_5ftmp_45',['proj_tmp',['../structCKLayerForwardParams.html#a1fa5c8ae6f1c35f1edd9041c6007731d',1,'CKLayerForwardParams::proj_tmp'],['../structCKLayerForwardParamsQ4K.html#a66da64885aa1cf87cb9e687ad7fcd34b',1,'CKLayerForwardParamsQ4K::proj_tmp'],['../structQWEN2__0__5B__DECODELayerOffsets.html#a346ac8ddf3a96db669d95275d9d9636b',1,'QWEN2_0_5B_DECODELayerOffsets::proj_tmp']]],
   ['prompt_5fids_46',['prompt_ids',['../structck__diffusion__seeded__request.html#ad2d55cf09f0a1d85693e27f22566bd4e',1,'ck_diffusion_seeded_request']]],
   ['prompt_5frows_47',['prompt_rows',['../structck__diffusion__session.html#aa0b3d25042d89ca3cb3c684c5c528ac4',1,'ck_diffusion_session::prompt_rows'],['../structck__diffusion__seeded__request.html#a2cba5f192f77c2b0e94ae14cb475c2a3',1,'ck_diffusion_seeded_request::prompt_rows'],['../structck__checked__latent__loop.html#abdd90752f565e3ccab3b7031547f6950',1,'ck_checked_latent_loop::prompt_rows']]],
-  ['prompt_5ftokens_48',['prompt_tokens',['../structCKSessionGenerateResultV8.html#a79e9f14728cb1bd52f788517ca9058f5',1,'CKSessionGenerateResultV8']]]
+  ['prompt_5ftokens_48',['prompt_tokens',['../structCKSessionGenerateResultV8.html#a79e9f14728cb1bd52f788517ca9058f5',1,'CKSessionGenerateResultV8']]],
+  ['proposed_49',['proposed',['../structck__mtp__stats.html#a74476882313be154bce187e0ec0a7e1c',1,'ck_mtp_stats']]]
 ];

@@ -1,5 +1,13 @@
 var NAVTREEINDEX16 =
 {
+"gemm__kernels__bf16_8c.html#ab156ba564d203faafb4681fee861c9c0":[2,0,1,1,88,12],
+"gemm__kernels__bf16_8c.html#ab1ff051870eb81a06b9d60bcda0c9399":[2,0,1,1,88,57],
+"gemm__kernels__bf16_8c.html#ab32643e4416889fd1d220f85a0298591":[2,0,1,1,88,44],
+"gemm__kernels__bf16_8c.html#ab46e965339ef66d5b5a8a67ee06a6b6c":[2,0,1,1,88,46],
+"gemm__kernels__bf16_8c.html#abbe18e9b25f7d53664f05b3f5b67f75e":[2,0,1,1,88,7],
+"gemm__kernels__bf16_8c.html#abbfd311f35b93ca0a85961399aa5d417":[2,0,1,1,88,60],
+"gemm__kernels__bf16_8c.html#abec281918caf22a4df7af7dfd72b72f0":[2,0,1,1,88,16],
+"gemm__kernels__bf16_8c.html#abf6ed4ab211d6c57b384e9894186d0a6":[2,0,1,1,88,24],
 "gemm__kernels__bf16_8c.html#abfe1ab8bb2bd3731fb9805b03455abea":[2,0,1,1,88,26],
 "gemm__kernels__bf16_8c.html#ac00859667ac5f738df005fb1f5f2f3df":[2,0,1,1,88,74],
 "gemm__kernels__bf16_8c.html#ac5d7318c45a162932cc6b2aa9f1ee463":[2,0,1,1,88,54],
@@ -241,13 +249,5 @@ var NAVTREEINDEX16 =
 "gemm__kernels__q4k__q8k__vnni_8c.html#adf9c6819f9541308ceef366a5d5786bb":[2,0,1,1,97,61],
 "gemm__kernels__q4k__q8k__vnni_8c.html#ae11dee7f374c17b8dd3120de0b6e50a0":[2,0,1,1,97,63],
 "gemm__kernels__q4k__q8k__vnni_8c.html#ae4c983d2cd2545567eac615b8d4f6596":[2,0,1,1,97,55],
-"gemm__kernels__q4k__q8k__vnni_8c.html#ae8564fcd501a855eb082f7a7c8780f65":[2,0,1,1,97,42],
-"gemm__kernels__q4k__q8k__vnni_8c.html#aebc84f92c8ee76e675d2cb8cf71087cf":[2,0,1,1,97,13],
-"gemm__kernels__q4k__q8k__vnni_8c.html#aed46b49a5b455d8c2389e37120166bc5":[2,0,1,1,97,52],
-"gemm__kernels__q4k__q8k__vnni_8c.html#aee6618aa49215c88f8e3591262713be2":[2,0,1,1,97,43],
-"gemm__kernels__q4k__q8k__vnni_8c.html#af16ca131bc6fbde6337780063954f194":[2,0,1,1,97,49],
-"gemm__kernels__q4k__q8k__vnni_8c.html#af2735920939c1cff90716fe930a2079e":[2,0,1,1,97,30],
-"gemm__kernels__q4k__q8k__vnni_8c.html#afb003ea6f1a85e4c99cd1de1dd8ee4a7":[2,0,1,1,97,47],
-"gemm__kernels__q4k__q8k__vnni_8c.html#afba55b0782ba30fb5fed1e1cad973ebf":[2,0,1,1,97,20],
-"gemm__kernels__q4k__q8k__vnni_8c.html#afbcd0fb0a860f9ef66af4e0455cabc67":[2,0,1,1,97,10]
+"gemm__kernels__q4k__q8k__vnni_8c.html#ae8564fcd501a855eb082f7a7c8780f65":[2,0,1,1,97,42]
 };

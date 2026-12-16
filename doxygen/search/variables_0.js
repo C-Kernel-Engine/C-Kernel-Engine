@@ -1,7 +1,7 @@
 var searchData=
 [
   ['abi_5fversion_0',['abi_version',['../structCKDecoderFeatures.html#a3993a80005b3595e7988c619ae4c0450',1,'CKDecoderFeatures::abi_version'],['../structCKModelRuntimeDescriptorV8.html#af425dd44d5d3c8b98f14d709e846c175',1,'CKModelRuntimeDescriptorV8::abi_version'],['../structCKSessionConfigV8.html#adddfa06e356784ee8dc61967f1766fbd',1,'CKSessionConfigV8::abi_version'],['../structCKSessionGenerateRequestV8.html#aa6274c83f941a5c47d04f56a952d72bb',1,'CKSessionGenerateRequestV8::abi_version'],['../structCKSessionGenerateResultV8.html#a4b9e80b1e1a1f2ce5d2cffe64033f58e',1,'CKSessionGenerateResultV8::abi_version'],['../structCKSessionProgressV8.html#ad217fd75924a12dc8cba5991b61adcc4',1,'CKSessionProgressV8::abi_version'],['../structCKSessionVisualInputV8.html#a08272d3bee1be6f422cc97212c65406c',1,'CKSessionVisualInputV8::abi_version']]],
-  ['accepted_1',['accepted',['../structck__mtp__session__v1.html#a32a29f7ae6a02f4a5b88492b8e303cf9',1,'ck_mtp_session_v1']]],
+  ['accepted_1',['accepted',['../structck__mtp__stats.html#a77d0428709a1c24c299cd24320b4833e',1,'ck_mtp_stats::accepted'],['../structck__mtp__session__v1.html#a32a29f7ae6a02f4a5b88492b8e303cf9',1,'ck_mtp_session_v1::accepted']]],
   ['accumulate_2',['accumulate',['../structck__bf16__projection.html#a1d54ae01234e8d41062590d2d9c345a0',1,'ck_bf16_projection']]],
   ['action_3',['action',['../structRecommendation.html#ad4009263d6f5d6e3feeab261f071beaf',1,'Recommendation']]],
   ['activation_5fbytes_4',['activation_bytes',['../structCKModelConfig.html#a3be18cb0e7b29fa1449ac753beeca7db',1,'CKModelConfig::activation_bytes'],['../structCKModel.html#aca3677590515480ee313d29adad814fb',1,'CKModel::activation_bytes']]],

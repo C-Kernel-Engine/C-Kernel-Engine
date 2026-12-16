@@ -1,5 +1,13 @@
 var NAVTREEINDEX14 =
 {
+"deepseek__kernels_8c.html#a4882861ab445aaffa944b4b8ce3c633d":[2,0,1,1,58,38],
+"deepseek__kernels_8c.html#a4e00703bb8e58c23c9bcf3f8b3d595e7":[2,0,1,1,58,33],
+"deepseek__kernels_8c.html#a4e29c86ada4d525f0e3ffc4aeb03c3b7":[2,0,1,1,58,7],
+"deepseek__kernels_8c.html#a56a3b28ef641f0c78cfbbb7a20b8e86d":[2,0,1,1,58,11],
+"deepseek__kernels_8c.html#a5cf609c6189f831fd35aebb7b18d14da":[2,0,1,1,58,6],
+"deepseek__kernels_8c.html#a5f3cd25acd6882deffb633effd2e7560":[2,0,1,1,58,17],
+"deepseek__kernels_8c.html#a616166a7b2d278032964e9120d2b1be9":[2,0,1,1,58,20],
+"deepseek__kernels_8c.html#a66957d98f0155057099dfe060c13c55f":[2,0,1,1,58,31],
 "deepseek__kernels_8c.html#a6700a4c759f698eba1825ff1b7d27d3e":[2,0,1,1,58,19],
 "deepseek__kernels_8c.html#a715106bc2b7b505a7b03a77a53f4485c":[2,0,1,1,58,36],
 "deepseek__kernels_8c.html#a72c3e7c08b9cfa387d3b6b74837b8e22":[2,0,1,1,58,34],
@@ -241,13 +249,5 @@ var NAVTREEINDEX14 =
 "functions_r.html":[1,2,0,16],
 "functions_s.html":[1,2,0,17],
 "functions_t.html":[1,2,0,18],
-"functions_u.html":[1,2,0,19],
-"functions_v.html":[1,2,0,20],
-"functions_vars.html":[1,2,1],
-"functions_vars.html":[1,2,1,0],
-"functions_vars_b.html":[1,2,1,1],
-"functions_vars_c.html":[1,2,1,2],
-"functions_vars_d.html":[1,2,1,3],
-"functions_vars_e.html":[1,2,1,4],
-"functions_vars_f.html":[1,2,1,5]
+"functions_u.html":[1,2,0,19]
 };
