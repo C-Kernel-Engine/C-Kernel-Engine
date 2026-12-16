@@ -121,6 +121,7 @@ limitations, vision/audio inputs, and long-context operation.
 |---|---|---|
 | **Baidu Unlimited-OCR** | Image file → decoded text and layout markup | One process read a receipt, a cheque, and the receipt again. Both receipt token sequences matched through EOS. Raw output included an extra year on the receipt and an extra date on the cheque. Python prepares images and drives five generated C stages. [Setup and command](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#unlimited-ocr-reader) |
 | **IBM Granite Docling V2 500M** | PNG/JPEG page → structured DocLang | The local reader reuses a loaded plan for pages of the same geometry. A receipt still produced the same token sequence after a rejected file and a cheque. Coarse and fine tile routes are selectable; difficult cheque fields can be omitted. [Checkpoint, command and page results](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1433) |
+| **Indra Tiny** | Printed Latin images and scanned PDFs → Markdown with HTML tables | Generated CKE vocabulary projection and CTC selection with the publisher's ONNX CPU pipeline. [Run and verify](#indra-tiny-ocr) |
 | **OCRia Nano 1.0.0** | Upright Latin text in an image → detected and recognized text | Generated C runs the detector and Latin recognizer. The image runner handles geometry and assembles the text. Coverage is limited to upright Latin images. [Image command and CPU results](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html) |
 
 With the pinned Unlimited-OCR checkpoint downloaded and at least 16 GiB free for the work directory, read multiple images in one process from the repository root:
@@ -978,3 +979,38 @@ and compares cached draft feedback, vocabulary logits and greedy IDs using
 the reference predecessor states. Only the optional oracle requires PyTorch.
 An untrusted manifest cannot establish the origin of a binary. Use a locally
 built or independently authenticated bundle.
+
+
+### Indra Tiny OCR
+
+Use [Datalab's Apache-2.0 Tiny checkpoint](https://huggingface.co/datalab-to/indra-tiny)
+for printed Latin text. The six ONNX models weigh 975,039 bytes in total.
+The runtime, compiler and working memory are additional. This hybrid runner
+uses the publisher's page processing and ONNX Runtime CPU backbone. CKE
+generates C for the recognizer's final projection, vocabulary mapping and
+frame selection. The publisher assembles lines and tables. PyTorch and a
+GPU are unnecessary.
+
+From the repository root with Python 3.12 and a C compiler installed, run
+
+```sh
+python -m pip install indra-ocr==1.3.1 onnxruntime==1.32.0 onnx==1.23.2 jsonschema
+python version/v8/scripts/run_indra_tiny_v8.py --download --verify --json \
+  tests/fixtures/nano_vl_ocr/receipt.png
+python version/v8/scripts/run_indra_tiny_v8.py scan.pdf > scan.md
+```
+
+Only the first command downloads weights. Omit `--download` to require local
+assets. Use `--assets DIR` to select another folder containing all eight
+pinned files. The runner verifies SHA-256 before loading. It builds one
+temporary CKE footer per invocation and reuses it across input files.
+Use `--backend onnx` for the unmodified reference. With the CKE backend,
+`--verify` checks frame IDs, lengths and logits against the original
+recognizer. Identical IDs can still contain OCR errors.
+
+For the optional published-model test, install pytest and Pillow, then run
+
+```sh
+CKE_INDRA_TINY=build/indra-tiny/3ad0f39b22b21028792139f257a80986b51ea51b \
+  python scripts/nightly_runner.py --tests v8_indra_tiny --require-executed
+```
