@@ -2820,6 +2820,10 @@ TEST_SUITES = {
         "MTP source contracts and local companion preservation", "inference",
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
     ),
+    "v8_mimo_mtp": TestSuite(
+        "MiMo generated target and draft against independent causal reference and static replay",
+        "parity", ROOT / "tests" / "test_v8_mimo_mtp.py", pytest=True, timeout_sec=150,
+    ),
     "v8_mtp_decode": TestSuite(
         "Native greedy target and draft replay with forced prefix mismatches",
         "parity", ROOT / "tests" / "test_v8_mtp_decode.py", pytest=True, timeout_sec=30,
