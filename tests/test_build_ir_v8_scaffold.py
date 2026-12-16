@@ -106,6 +106,21 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     {op: {"x": "main_stream_q8"} for op in projections},
                 )
                 if name == "qwen35":
+                    # v8 selects these serving overrides by exact template digest.
+                    # Check every override before comparing the inherited graph.
+                    prefixes = {
+                        "last_user_prefix_by_thinking_mode": {"visible": "", "suppressed": ""},
+                        "assistant_generation_prefix_by_thinking_mode": {
+                            "visible": "<|im_start|>assistant\n<think>\n",
+                            "suppressed": "<|im_start|>assistant\n<think>\n\n</think>\n\n",
+                        },
+                    }
+                    self.assertEqual(v8_doc["contract"].pop("chat_contract_by_template_sha256"), {
+                        "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041": {
+                            **prefixes, "thinking_mode_default": "suppressed",
+                        },
+                        "7f0e529032c25183bcd66c7f238da2d377f43be754a94e2725a58c4e16d2ed67": prefixes,
+                    })
                     # The v8 GGUF importer also accepts the end-of-text alias,
                     # including on the first generated token. Check these two
                     # intentional changes before comparing all remaining fields.

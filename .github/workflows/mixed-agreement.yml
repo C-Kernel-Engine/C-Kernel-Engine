@@ -1,0 +1,63 @@
+name: Mixed prefix CPU replay
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 * * *'
+permissions:
+  contents: read
+jobs:
+  train-export-serve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+      CK_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install numpy safetensors 'jsonschema>=4.18' -r server/requirements-text-serving.txt
+          python -m pip install -c .github/requirements-nightly-constraints.txt torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Train and verify each template mix
+        run: |
+          for recipe in base varied; do
+            args=()
+            if [[ "$recipe" == varied ]]; then args+=(--varied); fi
+            python -m version.v8.examples.mixed_agreement "$recipe" "${args[@]}"
+            python tests/mixed_agreement_reference.py "$recipe" > "$recipe/oracle.json"
+            python -m version.v8.examples.mixed_agreement "$recipe" --serve 18397 > "$recipe/server.log" 2>&1 &
+            pid=$!
+            trap 'kill "$pid" || true' EXIT
+            for attempt in {1..180}; do
+              kill -0 "$pid"
+              if curl -fsS http://127.0.0.1:18397/v1/models >/dev/null 2>&1; then break; fi
+              sleep 1
+            done
+            python -m tests.check_mixed_http "$recipe"
+            python - "$recipe" <<'PY'
+          import json, sys
+          from pathlib import Path
+          d = Path(sys.argv[1])
+          metrics = json.loads((d/'metrics.json').read_text())
+          last = metrics['history'][-1]
+          assert last['test'] >= 135 and last['step'] == 2880, last
+          assert d.name != 'varied' or last['front'] >= 135, last
+          assert len(metrics['changes']) == 55 and min(metrics['changes'].values()) > 0
+          PY
+            kill "$pid"
+            wait "$pid" || test $? = 143
+            trap - EXIT
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agreement-reports
+          path: |
+            base/*.json
+            varied/*.json
+            base/server.log
+            varied/server.log
+          retention-days: 7

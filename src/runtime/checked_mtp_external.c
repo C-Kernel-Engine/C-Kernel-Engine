@@ -2,7 +2,7 @@
  * No tokenizer runs here. Inputs and outputs are token IDs. */
 #define _POSIX_C_SOURCE 200809L
 #include "ck_mtp_decode.h"
-#include <dlfcn.h>
+#include "ck_token_decoder_v8.h"
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
@@ -11,65 +11,28 @@
 #include <string.h>
 
 typedef struct {
-    void *lib;
-    int (*decode)(int32_t, float *);
-    void (*reset)(void);
-    void (*release)(void);
-    float *(*logits)(void);
-    int (*position)(void);
-    const int32_t *(*offsets)(void);
-    const uint8_t *(*strings)(void);
-    int (*bytes)(void);
-    int vocab, capacity;
+    CKTokenDecoderV8 api;
     int32_t *history;
 } model;
 
 static int open_model(model *m, const char *dir, const model *target)
 {
-    char path[4096];
-    if (strlen(dir) > sizeof(path)-32)
+    char library[4096], weights[4096];
+    if (strlen(dir) > sizeof(library)-32)
         return -1;
-    snprintf(path, sizeof(path), "%s/libmodel.so", dir);
-    m->lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-    if (!m->lib) {
-        fprintf(stderr, "%s\n", dlerror());
+    snprintf(library, sizeof(library), "%s/libmodel.so", dir);
+    snprintf(weights, sizeof(weights), "%s/weights.bump", dir);
+    if (ck_token_decoder_open_v8(&m->api, library, weights, target ? &target->api : NULL))
         return -1;
-    }
-    if (target && m->lib == target->lib)
-        return -1;
-    int (*init)(const char *), (*vocab)(void), (*capacity)(void);
-#define LOAD(field, symbol) do { \
-    field = dlsym(m->lib, "ck_model_" #symbol); \
-    if (!field) return -1; \
-} while (0)
-    LOAD(init, init);
-    LOAD(vocab, get_vocab_size);
-    LOAD(capacity, get_context_window);
-    LOAD(m->decode, decode);
-    LOAD(m->reset, kv_cache_reset);
-    LOAD(m->position, get_active_tokens);
-    LOAD(m->logits, get_logits);
-    LOAD(m->bytes, get_vocab_strings_size);
-    LOAD(m->offsets, get_vocab_offsets);
-    LOAD(m->strings, get_vocab_strings);
-    LOAD(m->release, free);
-#undef LOAD
-    snprintf(path, sizeof(path), "%s/weights.bump", dir);
-    if (init(path))
-        return -1;
-    m->vocab = vocab();
-    m->capacity = capacity();
-    if (m->vocab <= 0 || m->capacity <= 0)
-        return -1;
-    if (target && (m->vocab != target->vocab || m->bytes() <= 0 || m->bytes() != target->bytes() ||
-        !m->offsets() || !target->offsets() || !m->strings() || !target->strings() ||
-        memcmp(m->offsets(), target->offsets(), (size_t)m->vocab * sizeof(int32_t)) ||
-        memcmp(m->strings(), target->strings(), (size_t)m->bytes()))) {
+    if (target && (m->api.vocab != target->api.vocab || m->api.bytes() <= 0 || m->api.bytes() != target->api.bytes() ||
+        !m->api.offsets() || !target->api.offsets() || !m->api.strings() || !target->api.strings() ||
+        memcmp(m->api.offsets(), target->api.offsets(), (size_t)m->api.vocab * sizeof(int32_t)) ||
+        memcmp(m->api.strings(), target->api.strings(), (size_t)m->api.bytes()))) {
         fprintf(stderr, "Missing or incompatible token ID tables\n");
         return -1;
     }
-    m->reset();
-    m->history = calloc((size_t)m->capacity, sizeof(int32_t));
+    m->api.reset();
+    m->history = calloc((size_t)m->api.capacity, sizeof(int32_t));
     return m->history ? 0 : -1;
 }
 
@@ -77,27 +40,27 @@ static int step(void *context, size_t pos, int32_t token, const float *previous,
                 int32_t *next, const float **feedback)
 {
     model *m = context;
-    if (previous || pos >= (size_t)m->capacity)
+    if (previous || pos >= (size_t)m->api.capacity)
         return -1;
     /* A legacy decoder may expose only reset, not a KV rewind operation.
      * Replay the authoritative prefix on a rejected speculative suffix. */
-    int n = m->position();
+    int n = m->api.position();
     if (n < 0 || pos > (size_t)n)
         return -1;
     if (pos < (size_t)n) {
-        m->reset();
+        m->api.reset();
         for (size_t i = 0; i < pos; ++i)
-            if (m->decode(m->history[i], NULL))
+            if (m->api.decode(m->history[i], NULL))
                 return -1;
     }
-    if (m->decode(token, NULL) || m->position() != (int)pos+1)
+    if (m->api.decode(token, NULL) || m->api.position() != (int)pos+1)
         return -1;
     m->history[pos] = token;
-    const float *scores = m->logits();
+    const float *scores = m->api.logits();
     if (!scores)
         return -1;
     *next = 0;
-    for (int i = 0; i < m->vocab; ++i) {
+    for (int i = 0; i < m->api.vocab; ++i) {
         if (!isfinite(scores[i]))
             return -1;
         if (scores[i] > scores[*next])
@@ -142,28 +105,31 @@ int main(int argc, char **argv)
         fprintf(stderr, "Usage: %s TARGET_DIR lookup|DRAFT_DIR DEPTH COUNT TOKEN...\n", argv[0]);
         return 2;
     }
+    int rc = -1;
+    int32_t *ids = NULL, *out = NULL;
     model target = {0}, draft = {0};
     int depth = parse(argv[3]), count = parse(argv[4]), length = argc-5;
     if (depth < 0 || count <= 0 || open_model(&target, argv[1], NULL) ||
-        length > target.capacity || count-1 > target.capacity-length)
-        return 1;
-    ck_mtp_decoder t = {step, &target, target.capacity, target.vocab, 1};
+        length > target.api.capacity || count-1 > target.api.capacity-length)
+        goto cleanup;
+    ck_mtp_decoder t = {step, &target, target.api.capacity, target.api.vocab, 1};
     ck_mtp_decoder d = {lookup, NULL, t.capacity, t.vocab, 1};
     if (depth && strcmp(argv[2], "lookup")) {
         if (open_model(&draft, argv[2], &target))
-            return 1;
-        d = (ck_mtp_decoder){step, &draft, draft.capacity, draft.vocab, 1};
+            goto cleanup;
+        d = (ck_mtp_decoder){step, &draft, draft.api.capacity, draft.api.vocab, 1};
     } else {
         draft.history = calloc(t.capacity, sizeof(int32_t));
         d.context = draft.history;
     }
-    int32_t *ids = calloc(length, sizeof(*ids)), *out = calloc(count, sizeof(*out));
+    ids = calloc(length, sizeof(*ids));
+    out = calloc(count, sizeof(*out));
     if (!ids || !out || !draft.history)
-        return 1;
+        goto cleanup;
     for (int i = 0; i < length; ++i)
         ids[i] = parse(argv[5+i]);
     ck_mtp_stats stats;
-    int rc = ck_mtp_decode(&t, &d, 0, depth, ids, length, out, count, &stats);
+    rc = ck_mtp_decode(&t, &d, 0, depth, ids, length, out, count, &stats);
     if (!rc) {
         printf("{\"proposed\":%zu,\"accepted\":%zu,\"corrections\":%zu,\"bonuses\":%zu,\"tokens\":[",
                stats.proposed, stats.accepted, stats.corrections, stats.bonuses);
@@ -171,9 +137,9 @@ int main(int argc, char **argv)
             printf("%s%d", i ? "," : "", out[i]);
         puts("]}");
     }
-    if (draft.release)
-        draft.release();
-    target.release();
+cleanup:
+    ck_token_decoder_close_v8(&draft.api);
+    ck_token_decoder_close_v8(&target.api);
     free(target.history);
     free(draft.history);
     free(ids);
