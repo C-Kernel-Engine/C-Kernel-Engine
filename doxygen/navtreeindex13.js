@@ -1,5 +1,10 @@
 var NAVTREEINDEX13 =
 {
+"ckernel__quant_8h.html#a9a391502006009a0bc3b66e8d400b8c5":[2,0,0,66,16],
+"ckernel__quant_8h.html#aa18d3f14b90d1f8a16ea4c1f811f2a6e":[2,0,0,66,36],
+"ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d":[2,0,0,66,14],
+"ckernel__quant_8h.html#aa6d6be89dba6b145e0bb597417b33861":[2,0,0,66,13],
+"ckernel__quant_8h.html#aad813e4bdcbac9185791f31e3558f770":[2,0,0,66,23],
 "ckernel__quant_8h.html#ab58c945a0911101ac318f093dfce1770":[2,0,0,66,43],
 "ckernel__quant_8h.html#ab9e5cf745434c79f71cc18f8f3268fd7":[2,0,0,66,31],
 "ckernel__quant_8h.html#abc9374932a8d3d97cd60a4c47b5479ce":[2,0,0,66,18],
@@ -244,10 +249,5 @@ var NAVTREEINDEX13 =
 "decision__tensor__ops_8c.html#a455abd42d7d4b5a968634525610bdb7b":[2,0,1,1,57,11],
 "decision__tensor__ops_8c.html#a59f9aa13d71ceace58a948de0aa27cf4":[2,0,1,1,57,7],
 "decision__tensor__ops_8c.html#a5a2c5faec6f65a81d41f3342b732ce46":[2,0,1,1,57,12],
-"decision__tensor__ops_8c.html#a5d28199a889d048ce31328685d05ad60":[2,0,1,1,57,10],
-"decision__tensor__ops_8c.html#a61d246514990c7dba54f8835f2b5853e":[2,0,1,1,57,14],
-"decision__tensor__ops_8c.html#a673293001b30ba095a5acc905f894e0d":[2,0,1,1,57,4],
-"decision__tensor__ops_8c.html#a958ae5ec70dedb28b7f30716bd875a9e":[2,0,1,1,57,15],
-"decision__tensor__ops_8c.html#aaa1d4d4573618cbb76f8ae1bedb1b889":[2,0,1,1,57,13],
-"decision__tensor__ops_8c.html#ac54e22c982f2c3d280146c79b734fd42":[2,0,1,1,57,0]
+"decision__tensor__ops_8c.html#a5d28199a889d048ce31328685d05ad60":[2,0,1,1,57,10]
 };

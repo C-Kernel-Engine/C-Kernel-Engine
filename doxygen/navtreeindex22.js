@@ -1,5 +1,10 @@
 var NAVTREEINDEX22 =
 {
+"recurrent__qk__norm__kernels_8c.html#ae9fc56aa223b683c2ca687df124458e8":[2,0,1,1,184,0],
+"recurrent__qk__norm__kernels_8c.html#aed1cf9fdbfe14ac17ad5060c8805b386":[2,0,1,1,184,4],
+"recurrent__qk__norm__kernels_8c_source.html":[2,0,1,1,184],
+"recurrent__split__kernels_8c.html":[2,0,1,1,185],
+"recurrent__split__kernels_8c.html#a147c4ce1106e978ae62cdc54eff7002d":[2,0,1,1,185,0],
 "recurrent__split__kernels_8c.html#a3f02cdb7838789a010d2fb34b94f2a61":[2,0,1,1,185,2],
 "recurrent__split__kernels_8c.html#a53ca38835096b418b4a2089db9a24b40":[2,0,1,1,185,1],
 "recurrent__split__kernels_8c.html#a9525efb4fcb62c7c88e7f4bc369ca1b8":[2,0,1,1,185,4],
@@ -244,10 +249,5 @@ var NAVTREEINDEX22 =
 "routed__softcapped__experts__checked_8c.html#a0bd719ef28d932a7e818c7c599908d49":[2,0,1,1,201,6],
 "routed__softcapped__experts__checked_8c.html#a0f8ef5827847f24bd2617d379fb796f1":[2,0,1,1,201,19],
 "routed__softcapped__experts__checked_8c.html#a12058ac45a5ce809600c431dfa137986":[2,0,1,1,201,13],
-"routed__softcapped__experts__checked_8c.html#a1472a4ef0ebd8f3311b64b9553fdbb47":[2,0,1,1,201,27],
-"routed__softcapped__experts__checked_8c.html#a1a7aa6eefd200719031c0270debd3149":[2,0,1,1,201,38],
-"routed__softcapped__experts__checked_8c.html#a1d417d874edfb7de2cf0fc8b4442dfee":[2,0,1,1,201,17],
-"routed__softcapped__experts__checked_8c.html#a1f4ee0509d785d01f79f6f3b6452c3b0":[2,0,1,1,201,62],
-"routed__softcapped__experts__checked_8c.html#a20eff77c5a4c35e71c92c0c7f7c7a6e8":[2,0,1,1,201,49],
-"routed__softcapped__experts__checked_8c.html#a252c5b72864d2483e12b2ef20b422f1b":[2,0,1,1,201,64]
+"routed__softcapped__experts__checked_8c.html#a1472a4ef0ebd8f3311b64b9553fdbb47":[2,0,1,1,201,27]
 };

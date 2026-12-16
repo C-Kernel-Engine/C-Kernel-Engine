@@ -1,5 +1,10 @@
 var NAVTREEINDEX35 =
 {
+"video__conv__bf16__checked_8c.html#a94016446c6573313e4eafcdf2907dc34":[2,0,1,1,223,3],
+"video__conv__bf16__checked_8c.html#a98e54c5bce9e16bc8ca559f9e761bc74":[2,0,1,1,223,7],
+"video__conv__bf16__checked_8c.html#aaa6f88b6dc607f8a27a7686195ba372f":[2,0,1,1,223,8],
+"video__conv__bf16__checked_8c.html#ac47c2b52a709d6db2941cc6362aa8be9":[2,0,1,1,223,4],
+"video__conv__bf16__checked_8c.html#af311e64dbc818b2c91892b45b67811e0":[2,0,1,1,223,10],
 "video__conv__bf16__checked_8c_source.html":[2,0,1,1,223],
 "video__rows__checked_8c.html":[2,0,1,1,224],
 "video__rows__checked_8c.html#a104fb79a2b847f117a263a6a1e524314":[2,0,1,1,224,0],

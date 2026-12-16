@@ -80,7 +80,7 @@ var searchData=
   ['vector_5ferf_5ffn_77',['vector_erf_fn',['../linear__rows__sgemm__checked_8c.html#ab38d001e871d33ed993a5713a513cb9f',1,'linear_rows_sgemm_checked.c']]],
   ['vendor_78',['vendor',['../structCPUInfo.html#a49e6a0b2a711e5acbb16ab29ed9da21f',1,'CPUInfo::vendor'],['../structPCIeDevice.html#ad0ee5cdc2f18d4a309e541766e95a5e6',1,'PCIeDevice::vendor']]],
   ['verified_79',['verified',['../structck__mtp__session__v1.html#ae6073b69c5f2d06c16ef520cf789aa58',1,'ck_mtp_session_v1']]],
-  ['verify_80',['verify',['../structck__mtp__session__v1.html#ab69ae626030ec0d42214e304950ee48f',1,'ck_mtp_session_v1']]],
+  ['verify_80',['verify',['../structck__mtp__session__v1.html#ab69ae626030ec0d42214e304950ee48f',1,'ck_mtp_session_v1::verify'],['../checked__mtp__cli_8c.html#a85f97a9ea45dcbb04f7af23ccdc83c94',1,'verify():&#160;checked_mtp_cli.c']]],
   ['verify_5fbytes_81',['verify_bytes',['../structck__mtp__session__v1.html#a0770b1baaa1b4b611b3a5ef31d5c592c',1,'ck_mtp_session_v1']]],
   ['version_82',['version',['../structCKBumpHeaderV5.html#ac9d9d27ee6b660da40e40517b5cc6a36',1,'CKBumpHeaderV5']]],
   ['video_5fconv_5fbf16_5fchecked_2ec_83',['video_conv_bf16_checked.c',['../video__conv__bf16__checked_8c.html',1,'']]],
