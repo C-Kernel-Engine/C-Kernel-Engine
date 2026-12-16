@@ -51,6 +51,15 @@ static int step(void *opaque, size_t position, int32_t token, const float *previ
     return 0;
 }
 
+int ck_verify_packet(uint8_t *, size_t, size_t, int32_t, const int32_t *, size_t, int32_t *, float *);
+
+static int verify(void *opaque, size_t position, int32_t anchor, const int32_t *packet,
+                  size_t rows, int32_t *ids, float *states)
+{
+    binding *b = opaque;
+    return ck_verify_packet(b->arena, b->bytes, position, anchor, packet, rows, ids, states);
+}
+
 static int number(const char *s, size_t max, size_t *value)
 {
     if (!*s || strspn(s, "0123456789") != strlen(s))
@@ -65,10 +74,15 @@ static int number(const char *s, size_t max, size_t *value)
 
 int main(int argc, char **argv)
 {
+    int batch = argc > 1 && !strcmp(argv[1], "--batch");
+    if (batch) {
+        ++argv;
+        --argc;
+    }
     size_t depth, count;
     if (argc < 4 || number(argv[1], CAPACITY, &depth) ||
         number(argv[2], CAPACITY, &count) || !count || (size_t)(argc - 3) > CAPACITY) {
-        fprintf(stderr, "Usage from bundle directory: ./decode DEPTH COUNT TOKEN...\n");
+        fprintf(stderr, "Usage from bundle directory: ./decode [--batch] DEPTH COUNT TOKEN...\n");
         return 2;
     }
     size_t length = (size_t)(argc - 3);
@@ -87,7 +101,8 @@ int main(int argc, char **argv)
     ck_mtp_decoder t = {step, &target, CAPACITY, VOCAB, target.width};
     ck_mtp_decoder d = {step, &draft, CAPACITY, VOCAB, draft.width};
     ck_mtp_stats stats;
-    if (ck_mtp_decode(&t, &d, CONDITIONED, depth, prompt, length, out, count, &stats))
+    if (ck_mtp_decode_batch(&t, &d, CONDITIONED, depth, prompt, length, out, count, &stats,
+                            batch ? verify : NULL))
         goto done;
     printf("{\"proposed\":%zu,\"accepted\":%zu,\"corrections\":%zu,\"bonuses\":%zu,\"tokens\":[",
            stats.proposed, stats.accepted, stats.corrections, stats.bonuses);

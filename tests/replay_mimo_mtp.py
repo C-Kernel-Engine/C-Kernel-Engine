@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import time
 
 import torch
 from safetensors import safe_open
@@ -66,16 +67,31 @@ def reference(folder, tokens, *, packed=False):
     return pred, hidden[:-1].numpy(), (out.numpy(), proj(out, "lm_head").numpy())
 
 
-def replay(checkpoint, bundle, prompt, count, depth, *, packed=False):
-    if depth <= 0 or count <= 0 or len(prompt) < 2:
+def replay(checkpoint, bundle, prompt, count, depth, *, packed=False, batch=False, trials=1):
+    if trials <= 0 or depth <= 0 or count <= 0 or len(prompt) < 2:
         raise ValueError("need a prompt pair and positive depth and count")
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=bundle, check=True)
 
-    def run(n):
-        return json.loads(subprocess.check_output(
-            ["./decode", str(n), str(count), *map(str, prompt)], cwd=bundle, env={}))
-
-    baseline, assisted = run(0), run(depth)
+    modes = {"baseline": ["0"], "assisted": [str(depth)]}
+    if batch:
+        modes["batched"] = ["--batch", str(depth)]
+    elapsed = {name: [] for name in modes}
+    results = {}
+    for trial in range(trials):
+        # Rotate first position so repeated trials share cold-start costs.
+        order = list(modes)
+        start = trial % len(order)
+        for name in order[start:] + order[:start]:
+            before = time.perf_counter()
+            result = json.loads(subprocess.check_output(
+                ["./decode", *modes[name], str(count), *map(str, prompt)], cwd=bundle, env={}))
+            elapsed[name].append(time.perf_counter() - before)
+            if results.setdefault(name, result) != result:
+                raise ValueError(f"nondeterministic {name} replay")
+            print(name, elapsed[name][-1], result, flush=True)
+    baseline, assisted = results["baseline"], results["assisted"]
+    if batch and results["batched"] != assisted:
+        raise ValueError(f"serial/batch disagreement: {results}")
     ids = baseline["tokens"]
     if (len(ids) != count or assisted["tokens"] != ids or not assisted["proposed"]
             or sum(assisted[k] for k in ("accepted", "corrections", "bonuses")) != count):
@@ -86,7 +102,7 @@ def replay(checkpoint, bundle, prompt, count, depth, *, packed=False):
     if pred[len(prompt)-1:] != ids:
         raise ValueError(f"target differs from PyTorch: {pred[len(prompt)-1:]} vs {ids}")
     check_entry(bundle, "draft", tokens[1:], expected, previous)
-    print(json.dumps(dict(baseline=baseline, assisted=assisted, draft_ids=expected[1].argmax(1).tolist())))
+    print(json.dumps(dict(**results, wall_seconds=elapsed, draft_ids=expected[1].argmax(1).tolist())))
 
 
 if __name__ == "__main__":
@@ -97,5 +113,8 @@ if __name__ == "__main__":
     parser.add_argument("--count", type=int, default=3)
     parser.add_argument("--depth", type=int, default=2)
     parser.add_argument("--packed", action="store_true")
+    parser.add_argument("--batch", action="store_true")
+    parser.add_argument("--trials", type=int, default=1)
     args = parser.parse_args()
-    replay(args.checkpoint, args.bundle, args.prompt, args.count, args.depth, packed=args.packed)
+    replay(args.checkpoint, args.bundle, args.prompt, args.count, args.depth, packed=args.packed,
+           batch=args.batch, trials=args.trials)

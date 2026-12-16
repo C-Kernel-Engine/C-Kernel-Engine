@@ -103,10 +103,16 @@ def package(folder, target, draft, readers, *, packed=False):
         sources.update(providers)
         header += declaration
     (folder/"pair_layout.h").write_text(header)
+    link_pair(folder, sources, capacity)
+
+
+def link_pair(folder, sources, capacity):
+    from version.v8.scripts.mtp_verify_v8 import emit_verify
+    emit_verify(folder/"target", capacity)
     subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static",
                     "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                     "-I", ROOT/"include", "-I", folder, ROOT/"src/runtime/checked_mtp_cli.c",
-                    ROOT/"src/runtime/checked_mtp_decode.c", folder/"target/generated.c",
+                    ROOT/"src/runtime/checked_mtp_decode.c", folder/"verify.c",
                     folder/"draft/generated.c", *(ROOT/p for p in sorted(sources)), "-lm", "-lpthread",
                     "-o", folder/"decode"], check=True)
     with (folder/"SHA256SUMS").open("w") as manifest:

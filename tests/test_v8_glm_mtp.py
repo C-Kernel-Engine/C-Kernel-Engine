@@ -42,6 +42,9 @@ def test_generated_pair(tmp_path, lite):
     for depth in (0, 1, 3):
         result = json.loads(subprocess.check_output(["./decode", str(depth), "8", *map(str, tokens)],
                                                     cwd=folder, env={}))
+        batched = json.loads(subprocess.check_output(["./decode", "--batch", str(depth), "8", *map(str, tokens)],
+                                                    cwd=folder, env={}))
+        assert batched == result
         if not depth:
             baseline = result["tokens"]
         else:
@@ -114,4 +117,7 @@ def test_packed_routed(tmp_path, variant):
     def run(depth):
         return json.loads(subprocess.check_output(["./decode", str(depth), "9", "3", "1", "2", "4"],
                                                    cwd=folder, env={}))
-    assert run(3)["tokens"] == run(0)["tokens"]
+    serial = run(3)
+    assert serial["tokens"] == run(0)["tokens"]
+    assert json.loads(subprocess.check_output(
+        ["./decode", "--batch", "3", "9", "3", "1", "2", "4"], cwd=folder, env={})) == serial

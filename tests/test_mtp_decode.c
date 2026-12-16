@@ -26,6 +26,22 @@ static int step(void *context, size_t pos, int32_t input, const float *previous,
     return 0;
 }
 
+static int verify(void *context, size_t pos, int32_t anchor, const int32_t *packet,
+                  size_t rows, int32_t *ids, float *states)
+{
+    toy *t = context;
+    assert(rows > 0 && rows <= 6 && rows <= 16 - pos);
+    for (size_t i = 0; i < rows; ++i) {
+        const float *hidden;
+        if (step(t, pos + i, i ? packet[i-1] : anchor, NULL, ids+i, &hidden))
+            return -1;
+        states[i*4] = *hidden;
+    }
+    if (t->fail == -2)
+        ids[rows-1] = 19;
+    return 0;
+}
+
 int main(void)
 {
     toy target = {.fail = -1}, draft = {.draft = 1, .fail = -1};
@@ -43,6 +59,13 @@ int main(void)
                 memset(draft.cache, -1, sizeof(draft.cache));
                 assert(!ck_mtp_decode(&t, &d, shift, depth, prompt, 3, out, 14, &stats));
                 assert(!memcmp(oracle, out, sizeof(out)));
+                ck_mtp_stats serial = stats;
+                memset(target.cache, -1, sizeof(target.cache));
+                memset(draft.cache, -1, sizeof(draft.cache));
+                assert(!ck_mtp_decode_batch(&t, &d, shift, depth, prompt, 3, out, 14, &stats, verify));
+                assert(!memcmp(oracle, out, sizeof(out)));
+                assert(stats.accepted == serial.accepted && stats.corrections == serial.corrections &&
+                       stats.bonuses == serial.bonuses && stats.proposed == serial.proposed);
                 assert(stats.accepted + stats.corrections + stats.bonuses == 14);
                 assert(stats.proposed >= stats.accepted + stats.corrections);
                 if (bad == -1)
@@ -68,6 +91,12 @@ int main(void)
     draft.fail = -1;
     target.fail = 4;
     assert(ck_mtp_decode(&t, &d, 0, 3, prompt, 3, out, 14, &stats));
+    assert(ck_mtp_decode_batch(&t, &d, 0, 3, prompt, 3, out, 14, &stats, verify));
+    target.fail = -2;
+    assert(ck_mtp_decode_batch(&t, &d, 0, 3, prompt, 3, out, 14, &stats, verify));
+    t.width = SIZE_MAX;
+    assert(ck_mtp_decode_batch(&t, &d, 0, 3, prompt, 3, out, 14, &stats, verify));
+    t.width = 4;
     prompt[0] = -1;
     assert(ck_mtp_decode(&t, &d, 0, 3, prompt, 3, out, 1, &stats));
 }
