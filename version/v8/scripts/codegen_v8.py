@@ -234,6 +234,11 @@ def _emit_runtime_capability_api(
     )
     encoder_output_tokens = int(bridge.get("prefix_tokens", 0) or 0)
     encoder_output_dim = int(bridge.get("embed_dim", 0) or 0)
+    # The native descriptor returns const float **. Narrow activations are
+    # available by name to typed consumers, never through this FP32 ABI.
+    if bridge["storage_dtype"] != "fp32":
+        encoder_output_name = ""
+        encoder_output_tokens = encoder_output_dim = 0
     if encoder_only and encoder_output_name and encoder_output_tokens > 0 and encoder_output_dim > 0:
         capabilities.append("CK_MODEL_CAP_ENCODER_OUTPUT")
     if _has_audio_frontend(op_names):
@@ -2031,7 +2036,7 @@ def _inject_strict_vision_encoder_oracle(code: str, layout_obj: Dict[str, Any]) 
     bridge = resolve_vision_bridge_contract(layout_obj, by_name)
     target_name = str(bridge.get("fallback_buffer_name", "vision_output"))
     output_buf = by_name.get(target_name)
-    if not image_buf or not output_buf:
+    if not image_buf or not output_buf or bridge["storage_dtype"] != "fp32":
         return code
 
     cfg = dict(layout_obj.get("config", {}) or {})

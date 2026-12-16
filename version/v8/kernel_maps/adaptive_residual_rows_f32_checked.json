@@ -1,0 +1,208 @@
+{
+  "id": "adaptive_residual_rows_f32_checked",
+  "op": "adaptive_residual_rows_f32_checked",
+  "operation_interface": "tensor.adaptive_residual_rows_f32_checked.v1",
+  "variant": "contiguous_fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "R*C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "scale",
+      "dtype": "fp32",
+      "shape": [
+        "C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "residual",
+      "dtype": "fp32",
+      "shape": [
+        "R*C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R*C"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "C"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_adaptive_residual_rows_f32_checked",
+    "c_declaration": "int ck_adaptive_residual_rows_f32_checked(const float *input, size_t input_elements, const float *scale, size_t scale_elements, const float *residual, size_t residual_elements, float *output, size_t output_elements, size_t r, size_t c);",
+    "sources": [
+      "src/kernels/video_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scale",
+        "source": "activation:scale",
+        "cast": "const float*",
+        "ports": [
+          "input:scale"
+        ]
+      },
+      {
+        "name": "scale_elements",
+        "source": "runtime:scale_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "residual",
+        "source": "activation:residual",
+        "cast": "const float*",
+        "ports": [
+          "input:residual"
+        ]
+      },
+      {
+        "name": "residual_elements",
+        "source": "runtime:residual_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r",
+        "source": "runtime:r",
+        "value_type": "size_t"
+      },
+      {
+        "name": "c",
+        "source": "runtime:c",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r",
+      "C": "c"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "c"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "scale",
+        "elements": "scale_elements",
+        "rows": 1,
+        "width": "scale_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "c"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "residual",
+        "elements": "residual_elements",
+        "rows": 1,
+        "width": "residual_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "c"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "c"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_mochi.py"
+    ]
+  }
+}

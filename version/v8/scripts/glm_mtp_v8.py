@@ -1,8 +1,6 @@
 """GLM draft and target declarations. Projection packing is performed at import."""
 from functools import partial
 
-import numpy as np
-
 from version.v8.scripts.nextn_decoder_v8 import decoder
 from version.v8.scripts.checked_circuit_authoring_v8 import sigmoid_router_graph
 
@@ -116,11 +114,13 @@ def glm_decoder(config, capacity, *, draft):
 
 def glm_reader(config, read):
     """Split packed projections and permute interleaved rotary pairs to split halves."""
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import collect_checkpoint_matrix
+
     def load(key, shape):
         if ".mlp.bank." in key:
             stem, role = key.split("bank.")
             for i in range(shape[0]):
-                matrix = np.concatenate(list(read(f"{stem}experts.{i}.{role}_proj.weight", shape[1:])))
+                matrix = collect_checkpoint_matrix(read, f"{stem}experts.{i}.{role}_proj.weight", shape[1:])
                 yield matrix[None]
             return
         if config["model_type"] == "glm4_moe_lite" and ".self_attn." in key:
@@ -137,11 +137,11 @@ def glm_reader(config, read):
                 else:
                     name, rows, heads = "kv_b_proj", a+d, h
                     cols = slice(None, a) if role == "k_plain" else slice(a, None)
-                x = np.concatenate(list(read(stem+"."+name+".weight", [heads*rows, shape[1]])))
+                x = collect_checkpoint_matrix(read, stem+"."+name+".weight", [heads*rows, shape[1]])
                 x = x.reshape(heads, rows, -1)[:, cols]
                 if role.endswith("_rot"):
                     x = x.reshape(heads, r//2, 2, -1).transpose(0, 2, 1, 3)
-                yield np.ascontiguousarray(x.reshape(shape))
+                yield x.reshape(shape).copy(order="C")
                 return
         yield from read(key, shape)
     return load

@@ -1,0 +1,162 @@
+{
+  "id": "gelu_tanh_mul_f32_checked",
+  "op": "gelu_tanh_mul_f32_checked",
+  "operation_interface": "tensor.gelu_tanh_mul_f32_checked.v1",
+  "variant": "contiguous_fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "up",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_gelu_tanh_mul_f32_checked",
+    "c_declaration": "int ck_gelu_tanh_mul_f32_checked(const float *gate, size_t gate_elements, const float *up, size_t up_elements, float *output, size_t output_elements, size_t n);",
+    "sources": [
+      "src/kernels/video_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "gate_elements",
+        "source": "runtime:gate_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "up",
+        "source": "activation:up",
+        "cast": "const float*",
+        "ports": [
+          "input:up"
+        ]
+      },
+      {
+        "name": "up_elements",
+        "source": "runtime:up_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "N": "n"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "gate",
+        "elements": "gate_elements",
+        "rows": 1,
+        "width": "gate_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "up",
+        "elements": "up_elements",
+        "rows": 1,
+        "width": "up_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_mochi.py"
+    ]
+  }
+}

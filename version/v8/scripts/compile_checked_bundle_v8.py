@@ -139,6 +139,8 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         for variant in provider["impl"].get("variants", []):
             provider_defines.update(CHECKED_PROVIDER_DEFINES.intersection(variant.get("compile_flags", [])))
         selected[provider['id']] = hashlib.sha256(json.dumps(provider, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if not policy["openmp"] and "src/kernels/attention_kernels.c" in sources:
+        provider_defines.add("-DCK_SERIAL_ATTENTION")
     if provider_defines:
         policy = {**policy, "provider_defines": sorted(provider_defines)}
     # Generated code remains ISO C checked. Legacy dependencies include POSIX
