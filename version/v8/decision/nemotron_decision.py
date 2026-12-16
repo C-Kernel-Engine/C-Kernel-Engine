@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from jinja2.sandbox import SandboxedEnvironment
 
+from version.v8.decision import nemotron_mixed_weights as mixed
 from version.v8.decision.build_bison_backbone import Backbone
 from version.v8.decision.packed_question_layout import PackedQuestionLayout
 from version.v8.decision.run_bison_backbone import Checkpoint, execute_graph, file_sha256
@@ -71,11 +72,12 @@ def yarn(dim, settings):
     return (1 - blend) / period + blend / (settings["factor"] * period)
 
 
-def build(config, packed, table_size, labels, *, blas=True):
+def build(config, packed, table_size, labels, *, tree64=False, blas=True):
     rows = len(packed.token_ids)
     dim = config["head_dim"]
     graph = MinistralDecision(rows, table_size, config["hidden_size"], config["num_attention_heads"],
-                              config["intermediate_size"], config["rms_norm_eps"], blas=blas)
+                              config["intermediate_size"], config["rms_norm_eps"], blas=blas and not tree64,
+                              projection="linear_rows_bf16_tree64_checked" if tree64 else None)
     graph.graph["name"] = "ministral_decision"
     hidden = "input"
     for i in range(config["num_hidden_layers"]):
@@ -110,11 +112,14 @@ def options(question, config):
     return [dict(code=c, label=n, meaning=m) for c, n, m in zip(codes, names, meanings)]
 
 
-def prepare(root, request):
+def prepare(root, request, *, mixed_weights=False):
     from tokenizers import Tokenizer
 
-    for name in HASHES:
-        if not name.endswith(".safetensors") and file_sha256(root / name) != HASHES[name]:
+    hashes = HASHES
+    if mixed_weights:
+        hashes = {**mixed.METADATA, **{n: HASHES[n] for n in ("tokenizer.json", "decision_template.jinja")}}
+    for name in hashes:
+        if not name.endswith(".safetensors") and file_sha256(root / name) != hashes[name]:
             raise ValueError(f"publisher digest mismatch: {name}")
     config = json.loads((root / "decision.json").read_text())
     template = SandboxedEnvironment().from_string((root / "decision_template.jinja").read_text())
@@ -179,24 +184,48 @@ def decode(question, names, logits):
     return result
 
 
-def run(root, request, output):
-    packed = prepare(root, request)
+def load_readout(path, labels, width):
+    if path is None:
+        return None
+    from version.v8.decision.run_bison_backbone import bf16_bits, widen
+
+    with np.load(path, allow_pickle=False) as bundle:
+        w = bundle["weight"]
+        tokens = bundle["tokens"]
+        if (w.shape != (len(labels), width) or w.dtype != np.float32 or
+                not np.array_equal(tokens, labels) or not np.isfinite(w).all()):
+            raise ValueError("readout shape, label order or values do not match")
+        bits = bf16_bits(w)
+        if not np.isfinite(widen(bits)).all():
+            raise ValueError("readout overflows BF16")
+        return bits
+
+
+def run(root, request, output, *, mixed_weights=False, capture=None, tree64=False, readout=None):
+    packed = prepare(root, request, mixed_weights=mixed_weights)
     config = json.loads((root / "config.json").read_text())
     tokens, inverse = np.unique(packed.token_ids, return_inverse=True)
     labels = sorted({token for _, _, opts in packed.answers for _, token in opts})
-    graph = build(config, packed, len(tokens), len(labels))
+    graph = build(config, packed, len(tokens), len(labels), tree64=tree64)
     dim = config["head_dim"]
     frequencies = {f"rope.full.{dim}": yarn(dim, config["rope_parameters"])}
-    weights = Checkpoint(root, HASHES)
+    weights = mixed.MixedWeights(root) if mixed_weights else Checkpoint(root, HASHES)
+    adapted = load_readout(readout, labels, graph.width)
     observed, library, seconds = execute_graph(
         graph, weights, output, frequencies, packed, tokens, inverse, labels,
-        {"full"}, config["vocab_size"], "model.embed_tokens.weight", 1., "scores")
+        {"full"}, config["vocab_size"], "model.embed_tokens.weight", 1., "scores", capture=capture, readout=adapted)
+    if capture is not None:
+        capture["weight"] = adapted if adapted is not None else weights.tensor("lm_head.weight", [config["vocab_size"], graph.width])[labels].copy()
+        capture["tokens"] = labels
+        capture["answers"] = packed.answers
     scores, answers = {}, {}
     for row, (name, _, opts) in enumerate(packed.answers):
         logits = observed[row, [labels.index(token) for _, token in opts]]
         scores[name] = logits.tolist()
         answers[name] = decode(request["questions"][name], [o[0] for o in opts], logits)
-    report = dict(revision=REVISION, verified_weights=weights.verified, native_seconds=seconds,
+    report = dict(adapted=adapted is not None, revision=mixed.REVISION if mixed_weights else REVISION,
+                  storage="modelopt_expanded_bf16" if mixed_weights else "bf16",
+                  reduction="tree64" if tree64 else "fp64", verified_weights=weights.verified, native_seconds=seconds,
                   library_sha256=file_sha256(library), raw_scores=scores, answers=answers,
                   usage=dict(input_tokens=len(inverse), output_tokens=0))
     (output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False))
@@ -208,5 +237,9 @@ if __name__ == "__main__":
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("request", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--expand-modelopt", action="store_true", help="expand FP8 and FP4 weights, retain BF16 activations")
+    parser.add_argument("--tree64", action="store_true", help="experimental FP32 reduction")
+    parser.add_argument("--readout", type=Path, help="use trained option rows, rounded to BF16")
     args = parser.parse_args()
-    print(json.dumps(run(args.checkpoint, json.loads(args.request.read_text()), args.output), indent=2))
+    print(json.dumps(run(args.checkpoint, json.loads(args.request.read_text()), args.output,
+                         mixed_weights=args.expand_modelopt, tree64=args.tree64, readout=args.readout), indent=2))

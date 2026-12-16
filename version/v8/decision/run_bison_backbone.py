@@ -118,7 +118,7 @@ def manifest(graph):
 
 
 def execute_graph(graph, weights, output, frequencies, packed, tokens, inverse, option_ids,
-                  kinds, vocab_size, embedding_name, embedding_scale, result_name, *, keep_arena=False):
+                  kinds, vocab_size, embedding_name, embedding_scale, result_name, *, keep_arena=False, capture=None, package=False, readout=None):
     """Compile and execute a checked BF16 decision graph with compact vocabulary rows."""
     width = graph.width
     output.mkdir(parents=True)
@@ -148,7 +148,10 @@ def execute_graph(graph, weights, output, frequencies, packed, tokens, inverse, 
                         elif name in frequencies:
                             target[:] = frequencies[name]
                         elif name == "option.weight":
-                            target[:] = weights.tensor("lm_head.weight", [vocab_size, width])[option_ids]
+                            if readout is None:
+                                target[:] = weights.tensor("lm_head.weight", [vocab_size, width])[option_ids]
+                            else:
+                                target[:] = readout
                         else:
                             stored = weights.tensor(name, shape)
                             target[:] = widen(stored) if dtype == "F32" else stored
@@ -160,6 +163,11 @@ def execute_graph(graph, weights, output, frequencies, packed, tokens, inverse, 
                     return np.ndarray(shape, dtype, buffer=arena, offset=activations[name])
 
                 embedding = weights.tensor(embedding_name, [vocab_size, width])
+                if package:
+                    if embedding_scale != 1. or not keep_arena:
+                        raise ValueError("persistent decision package requires unscaled embeddings")
+                    view("embedding_table", np.uint16)[:] = embedding
+                    return activations, library, memory
                 scale = widen(bf16_bits(embedding_scale))
                 view("embedding_table", np.uint16)[:] = bf16_bits(widen(embedding[tokens]) * scale)
                 view("token_rows", np.int32)[:] = inverse
@@ -179,6 +187,8 @@ def execute_graph(graph, weights, output, frequencies, packed, tokens, inverse, 
                 if result:
                     raise RuntimeError(f"generated backbone rejected the request with status {result}")
                 observed = widen(view(result_name, np.uint16))
+                if capture is not None:
+                    capture["selected"] = widen(view("selected", np.uint16))
     finally:
         if not keep_arena:
             arena_path.unlink()

@@ -16,11 +16,12 @@ class Layer:
 class Backbone:
     """Author operations, buffer dimensions and checkpoint bindings for native lowering."""
 
-    def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False):
+    def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False, projection=None):
         if any(type(n) is not int or n <= 0 for n in (rows, table_rows, width, heads, inner)):
             raise ValueError("positive integer backbone dimensions required")
         self.rows, self.width, self.heads, self.inner, self.epsilon = rows, width, heads, inner, epsilon
         self.blas, self.cblas = blas, cblas
+        self.projection = projection
         self.graph, self.config = ingress(
             rows, table_rows=table_rows, width=width, q_width=heads, kv_width=heads, epsilon=epsilon,
         )
@@ -78,7 +79,7 @@ class Backbone:
             "input_elements": rows * width, "weight_elements": channels * width,
             "output_elements": rows * channels, "staged_elements": rows * channels,
         }
-        provider = None
+        provider = self.projection
         if self.cblas:
             provider = "linear_rows_bf16_cblas_checked"
             constants.pop("staged_elements")
@@ -178,5 +179,7 @@ class Backbone:
             self.buffer(name, readout["activation_buffers"][name]["shape"], dtype)
         ops = readout["block_types"]["block"]["body"]["ops"]
         ops[0]["graph_slots"]["inputs"]["input"] = norm
+        if self.projection:
+            ops[1]["kernel"] = self.projection
         self.ops.extend(ops)
         self.weights["option.weight"] = ([labels, self.width], "BF16")

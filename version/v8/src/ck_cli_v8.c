@@ -5339,6 +5339,9 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
 #ifdef CK_NATIVE_HTTP
     fprintf(stderr, "  %s --asr|--tts DIR --server [--port PORT] Loopback audio\n", prog);
+#ifdef CK_NATIVE_DECISION
+    fprintf(stderr, "  %s --decision DIR [--request JSON | --server [--port PORT]]  Token scores or REPL\n", prog);
+#endif
     fprintf(stderr, "  %s --server DIR [--port PORT]            Loopback text server\n", prog);
 #endif
     fprintf(stderr, "Quick start:\n");
@@ -7260,6 +7263,23 @@ int main(int argc, char **argv) {
     if (argc >= 2 && !strcmp(argv[1], "--viz"))
         return argc == 3 ? print_ir_report(argv[2]) : 1;
 
+#ifdef CK_NATIVE_DECISION
+    if (argc >= 3 && !strcmp(argv[1], "--decision")) {
+        if (argc == 3) return ck_decision_host_v8(argv[2], NULL, 0);
+        if (argc == 5 && !strcmp(argv[3], "--request"))
+            return ck_decision_host_v8(argv[2], argv[4], 0);
+        if (!strcmp(argv[3], "--server")) {
+            if (argc == 4) return ck_decision_host_v8(argv[2], NULL, 8080);
+            if (argc == 6 && !strcmp(argv[4], "--port")) {
+                char *end;
+                long port = strtol(argv[5], &end, 10);
+                if (!*end && port > 0 && port <= 65535)
+                    return ck_decision_host_v8(argv[2], NULL, (int)port);
+            }
+        }
+        return 1;
+    }
+#endif
     const bool speech = argc >= 2 && !strcmp(argv[1], "--tts");
     const bool audio_server = argc >= 4 && !strcmp(argv[3], "--server") &&
         (speech || !strcmp(argv[1], "--asr"));

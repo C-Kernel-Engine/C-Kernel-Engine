@@ -1068,8 +1068,7 @@ BF16 storage and double precision BLAS accumulation. Python applies softmax
 and formats choice, boolean (<code>noul</code>) and ordered score results.</p>
 <p>The current limit is 512 total input tokens including repeated state. Longer
 requests, supplied media and reserved control tokens fail closed. Shared-state
-layout variants, NVFP4, training, HTTP and a native terminal host are outside
-this implementation.</p>
+layout variants and unrestricted training remain outside this implementation.</p>
 <h2>Verification</h2>
 <pre><code class="language-sh">mkdir -p build/decision-tmp
 TMPDIR=&quot;$PWD/build/decision-tmp&quot; python -m pytest -q -rs tests/test_v8_nemotron_decision.py
@@ -1099,6 +1098,70 @@ matched after the first normalization. The first query projection differed
 in 21 values, with maximum absolute difference 0.015625. Later block
 outputs diverged further. This establishes an early rounding difference
 and leaves the downstream error attribution open.</p>
+<h2>Native token scoring</h2>
+<p>Use a trusted package built on the target machine. The native host needs
+libmicrohttpd, json-c, OpenSSL development files and the LP64 BLAS runtime
+above. Budget another 19 GB for the private arena file and at least
+two minutes for some CPU requests. The first command packages the graph
+and the entire embedding table. Reuse the resulting directory for subsequent
+requests. The CLI, line-based REPL and loopback HTTP endpoint run in C.</p>
+<pre><code class="language-sh">make ck-host-v8
+python -m version.v8.decision.package_nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
+  tests/fixtures/nemotron_decision/request.json build/invoice-package
+build/ck-host-v8 --decision build/invoice-package --request &quot;$(cat build/invoice-package/reads.json)&quot;
+build/ck-host-v8 --decision build/invoice-package &lt;build/invoice-package/reads.json
+build/ck-host-v8 --decision build/invoice-package --server --port 19288
+</code></pre>
+<p>From another shell, send a POST to the local server.</p>
+<pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' --data-binary @build/invoice-package/reads.json \
+  http://127.0.0.1:19288/v1/decisions
+</code></pre>
+<p>Each request supplies a JSON object with a <code>reads</code> array of token ID arrays.
+The package fixes the number of questions, total token count and label
+columns. The last position of each read is the scoring position. The raw
+interface expects preformatted reads including the mask. Submit only reads
+using the package's label order. Inspect <code>decision.json</code> for the labels.
+To prepare new reads use <code>inputs(prepare(checkpoint_path, request))</code> from
+the packaging module. Repackage if the shape or labels change.</p>
+<p>On the invoice example all three interfaces returned the same rows with
+Python absent from PATH. The first two questions use only the first two
+columns. The third question uses all three. The structured text runner
+handles the per-question selection and probability conversion separately.</p>
+<h2>ModelOpt checkpoint and readout training</h2>
+<pre><code class="language-sh">export MIXED=&quot;$PWD/checkpoints/nemotron-decision-mixed&quot;
+hf download nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4 \
+  --revision ef1a265d1bb1cf78685ef48cf249a9e3e0b28535 \
+  --include model.safetensors config.json decision.json decision_template.jinja tokenizer.json \
+  --local-dir &quot;$MIXED&quot;
+python -m version.v8.decision.nemotron_decision &quot;$MIXED&quot; \
+  tests/fixtures/nemotron_decision/request.json build/mixed --expand-modelopt
+make build/libckernel_engine.so
+echo '{&quot;team&quot;:&quot;billing&quot;,&quot;duplicate&quot;:&quot;true&quot;,&quot;urgency&quot;:&quot;1&quot;}' &gt;build/targets.json
+python -m version.v8.decision.train_nemotron_readout &quot;$MIXED&quot; \
+  tests/fixtures/nemotron_decision/request.json build/targets.json build/adapt --expand-modelopt
+python -m version.v8.decision.nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
+  tests/fixtures/nemotron_decision/request.json build/adapted --readout build/adapt/training/readout.npz
+</code></pre>
+<p>The ModelOpt loader expands 139 NVFP4 and 99 FP8 projections into BF16
+during binding. It uses BF16 activations. It does not simulate low-bit
+activation quantization or reduce the runtime arena. Against independent
+PyTorch unpacking, the first query and layer 10 down projection matched
+across all 75,497,472 expanded weights. Full ModelOpt arithmetic parity
+remains unverified.</p>
+<p>The training command freezes the backbone and captures its selected hidden
+rows. It uses the existing generated FP32 readout trainer, with cross-entropy
+over each valid label prefix. On this one invoice, loss went from 0.001292
+to 0.001163 in three steps. Maximum first-step absolute gradient error
+against PyTorch was 0.00000195. This checks 12,288 trainable weights on one
+example. No held-out quality, LoRA or full-backbone training claim follows.
+Both the text runner and the package builder accept <code>--readout</code>, validating
+row shape and label IDs before rounding the trained rows back to BF16.</p>
+<h2>Reduction diagnostic</h2>
+<p>Use <code>--tree64</code> on the text runner to test the checked 64-lane FP32
+projection. This matched the first 909,312 query, key and value elements
+on the isolated urgency read. It matched three of seven invoice logits
+exactly, compared with five of seven for the default FP64 accumulation.
+The default remains unchanged. The strict score regression remains open.</p>
 </div>
     </main>
 
