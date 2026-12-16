@@ -1416,6 +1416,10 @@ TEST_SUITES = {
         "Generated Flow UniPC Predictor-Corrector", "inference",
         ROOT / "tests" / "test_v8_flow_unipc.py", pytest=True,
     ),
+    "mochi_video": TestSuite(
+        "Mochi video and text kernel oracles", "parity",
+        ROOT / "tests" / "test_v8_mochi.py", pytest=True,
+    ),
     "wan_video_ingress": TestSuite(
         "Generated Wan Video Encoder and Gaussian Moments", "inference",
         ROOT / "tests" / "test_v8_wan_video_ingress.py", pytest=True,
@@ -2651,6 +2655,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_instella_vl_checked",),
         timeout_sec=120,
     ),
+    "v8_super_vl_projector": TestSuite(
+        "Super-VL BF16 MTP final normalization, pixel shuffle and projection", "inference",
+        ROOT / "tests" / "test_v8_super_vl.py", pytest=True,
+    ),
     "v8_nemotron_vl_projector_input": TestSuite(
         "Nemotron VL Generated Projector Input Packing",
         "parity",
@@ -2808,9 +2816,42 @@ TEST_SUITES = {
         "Practical speculation prompt and comparison contracts", "inference",
         ROOT / "tests" / "test_v8_practical_speculation.py", pytest=True,
     ),
+    "v8_vision_mtp_audit": TestSuite(
+        "Vision declarations, draft coverage and typed bridge outputs", "inference",
+        ROOT / "tests" / "test_v8_vision_mtp_audit.py", pytest=True,
+    ),
     "v8_mtp_sources": TestSuite(
         "MTP source contracts and local companion preservation", "inference",
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
+    ),
+    "v8_mtp_training": TestSuite(
+        "Frozen-target MTP head gradients, export and greedy replay", "training",
+        ROOT / "tests" / "test_v8_mtp_training.py", timeout_sec=180, pytest=True,
+    ),
+    "v8_deepseek_mtp": TestSuite(
+        "DeepSeek-V3 grouped routing, YaRN, FP8 import and native greedy replay",
+        "parity", ROOT / "tests" / "test_v8_deepseek_mtp.py", pytest=True, timeout_sec=180,
+    ),
+    "v8_glm_mtp": TestSuite(
+        "Generated cached GLM compressed and grouped-query drafts with routed experts",
+        "parity", ROOT / "tests" / "test_v8_glm_mtp.py", pytest=True, timeout_sec=240,
+    ),
+    "v8_mimo_mtp": TestSuite(
+        "MiMo generated target and draft against independent causal reference and static replay",
+        "parity", ROOT / "tests" / "test_v8_mimo_mtp.py", pytest=True, timeout_sec=150,
+    ),
+    "v8_mtp_external": TestSuite(
+        "Native independent assistant rollback and token ID compatibility",
+        "parity", ROOT / "tests" / "test_v8_mtp_external.py", pytest=True, timeout_sec=30,
+    ),
+    "v8_mtp_decode": TestSuite(
+        "Native greedy target and draft replay with forced prefix mismatches",
+        "parity", ROOT / "tests" / "test_v8_mtp_decode.py", pytest=True, timeout_sec=30,
+    ),
+    "v8_nextn_f32_ingress": TestSuite(
+        "NextN FP32 normalization, embedding-first join and bias-free projection",
+        "parity", ROOT / "tests" / "test_v8_nextn_ingress.py",
+        timeout_sec=120, pytest=True,
     ),
     "v8_qwen35_nextn_ingress": TestSuite(
         "Qwen NextN F32, Q8_0, Q4_K and Q5_K drafts and transactional verification",
