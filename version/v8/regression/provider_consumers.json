@@ -93,6 +93,53 @@
     "sigmoid_topk_router_weight_bias_checked_f32.json",
     "silu_mul_rows_checked_f32.json"
   ],
+  "tests/test_v8_glm_mtp.py::test_packed_routed[air]": [
+    "add_rows_checked_f32.json",
+    "attention_decode_append_entry_position_checked_f32.json",
+    "audio_argmax_last_row_checked_f32.json",
+    "concat_feature_rows_checked_f32.json",
+    "embedding_lookup_q8_0_checked_f32.json",
+    "linear_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
+    "rmsnorm_f32_square_f64_sum_rows_checked.json",
+    "rope_split_partial_position_f32_checked.json",
+    "routed_swiglu_experts_checked_q4_k_q8_0.json",
+    "sigmoid_topk_router_weight_bias_checked_f32.json",
+    "silu_mul_rows_checked_f32.json"
+  ],
+  "tests/test_v8_glm_mtp.py::test_packed_routed[flash]": [
+    "add_rows_checked_f32.json",
+    "attention_decode_append_entry_position_checked_f32.json",
+    "audio_argmax_last_row_checked_f32.json",
+    "concat_feature_rows_checked_f32.json",
+    "copy_last_row_checked_f32.json",
+    "embedding_lookup_q8_0_checked_f32.json",
+    "feature_concat_broadcast_rows_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
+    "rmsnorm_f32_square_f64_sum_rows_checked.json",
+    "rope_split_partial_position_f32_checked.json",
+    "routed_swiglu_experts_checked_q4_k_q8_0.json",
+    "sigmoid_topk_router_weight_bias_checked_f32.json",
+    "silu_mul_rows_checked_f32.json"
+  ],
+  "tests/test_v8_glm_mtp.py::test_packed_routed[yarn]": [
+    "add_rows_checked_f32.json",
+    "attention_decode_append_entry_position_checked_f32.json",
+    "audio_argmax_last_row_checked_f32.json",
+    "concat_feature_rows_checked_f32.json",
+    "copy_last_row_checked_f32.json",
+    "embedding_lookup_q8_0_checked_f32.json",
+    "feature_concat_broadcast_rows_f32.json",
+    "grouped_sigmoid_router_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
+    "rmsnorm_f32_square_f64_sum_rows_checked.json",
+    "rope_split_yarn_position_f32_checked.json",
+    "routed_swiglu_experts_checked_q4_k_q8_0.json",
+    "silu_mul_rows_checked_f32.json"
+  ],
   "tests/test_v8_hyper_training.py::HyperTraining::test_connected_training": [
     "hyper_connection_mix_backward_f32.json",
     "hyper_connection_mix_f32.json",
@@ -160,7 +207,7 @@
     "linear_rows_checked_no_bias_f32.json",
     "sigmoid_topk_router_weight_bias_checked_f32.json"
   ],
-  "tests/test_v8_mimo_mtp.py::test_standalone": [
+  "tests/test_v8_mimo_mtp.py::test_standalone[False]": [
     "add_rows_checked_f32.json",
     "attention_decode_append_entry_position_checked_f32.json",
     "audio_argmax_last_row_checked_f32.json",
@@ -168,6 +215,18 @@
     "concat_feature_rows_checked_f32.json",
     "linear_rows_checked_f32.json",
     "linear_rows_checked_no_bias_f32.json",
+    "rmsnorm_rows_checked_f32.json",
+    "rope_split_partial_position_f32_checked.json",
+    "silu_mul_rows_checked_f32.json"
+  ],
+  "tests/test_v8_mimo_mtp.py::test_standalone[True]": [
+    "add_rows_checked_f32.json",
+    "attention_decode_append_entry_position_checked_f32.json",
+    "audio_argmax_last_row_checked_f32.json",
+    "concat_feature_rows_checked_f32.json",
+    "embedding_lookup_q8_0_checked_f32.json",
+    "linear_rows_checked_f32.json",
+    "linear_rows_q8_0_checked_f32.json",
     "rmsnorm_rows_checked_f32.json",
     "rope_split_partial_position_f32_checked.json",
     "silu_mul_rows_checked_f32.json"
