@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import struct
 import subprocess
 
 from version.v8.scripts.compile_checked_bundle_v8 import ROOT, compile_native_graph
@@ -12,9 +13,9 @@ from version.v8.scripts.mimo_mtp_v8 import dense_decoder
 
 
 def checkpoint_reader(folder):
-    """Use the converter's validated directory and stream BF16 rows without torch."""
+    """Use the converter's validated directory and stream BF16 rows and FP32 router corrections."""
     from version.v8.scripts.convert_safetensors_to_bump_v8 import bf16_row_reader
-    return bf16_row_reader(folder)
+    return bf16_row_reader(folder, fp32_suffixes=(".e_score_correction_bias",))
 
 
 def compile_entry(folder, role, graph, config, reader):
@@ -54,6 +55,13 @@ def compile_entry(folder, role, graph, config, reader):
     arena = exports["arena_bytes"]
     with (folder.parent / (role+".bin")).open("xb") as out:
         out.truncate(arena)
+        for item in layout["memory"]["activations"]["buffers"]:
+            if item["name"] == "expert_slots":
+                count, = graph.buffers["expert_slots"]["shape"]
+                if item["size"] < count*4:
+                    raise ValueError("invalid expert bank index capacity")
+                out.seek(item["abs_offset"])
+                out.write(struct.pack(f"<{count}i", *range(count)))
         for item in layout["memory"]["weights"]["entries"]:
             key = item["name"]
             shape, _ = graph.weights[key]
@@ -112,5 +120,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
-    package(args.output, dense_decoder(c, args.capacity, draft=False),
-            dense_decoder(c, args.capacity, draft=True), (read, read))
+    if c["model_type"] in ("glm4_moe_lite", "glm4_moe"):
+        from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
+        build = glm_decoder
+        read = glm_reader(c, read)
+    else:
+        build = dense_decoder
+    package(args.output, build(c, args.capacity, draft=False),
+            build(c, args.capacity, draft=True), (read, read))

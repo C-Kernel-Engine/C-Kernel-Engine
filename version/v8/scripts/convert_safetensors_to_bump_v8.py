@@ -812,8 +812,8 @@ def _scaled_fp8_moe_refs(
     return result
 
 
-def bf16_row_reader(folder: Path):
-    """Return a bounded FP32 row reader for validated BF16 safetensors shards."""
+def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = ()):
+    """Return a bounded FP32 row reader for BF16 shards with explicitly declared FP32 exceptions."""
     headers = _load_safetensors_headers(folder)
     shards = {}
     for path in {item.shard for item in headers.values()}:
@@ -825,13 +825,24 @@ def bf16_row_reader(folder: Path):
         item = headers[key]
         base, tensors = shards[item.shard]
         start, end = tensors[key]["data_offsets"]
-        if item.shape != shape or item.dtype != "BF16" or end-start != 2*math.prod(shape):
-            raise ValueError(f"unexpected BF16 layout for {key}")
-        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype="<u2", shape=tuple(shape))
+        fp32 = key.endswith(fp32_suffixes)
+        storage, dtype = ("F32", "<f4") if fp32 else ("BF16", "<u2")
+        if item.shape != shape or item.dtype != storage or end-start != np.dtype(dtype).itemsize*math.prod(shape):
+            raise ValueError(f"unexpected {storage} layout for {key}")
+        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
         for i in range(0, len(raw), 1024):
-            yield (raw[i:i+1024].astype("<u4") << 16).view("<f4")
+            batch = raw[i:i+1024]
+            yield batch if fp32 else (batch.astype("<u4") << 16).view("<f4")
 
     return read
+
+
+def collect_checkpoint_matrix(read, key, shape):
+    """Join one streamed projection before splitting heads or packing an expert bank."""
+    matrix = np.concatenate(list(read(key, shape)))
+    if matrix.shape != tuple(shape) or matrix.dtype != "<f4":
+        raise ValueError(f"invalid projection layout for {key}")
+    return matrix
 
 
 def _validate_tied_safetensors(first: HeaderTensor, second: HeaderTensor) -> None:
