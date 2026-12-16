@@ -815,13 +815,17 @@ void group_limited_topk_router_sigmoid_f32(const float *logits,
     );
 }
 
-int sigmoid_topk_router_checked_f32(const float *logits, size_t logits_elements,
+int grouped_sigmoid_router_checked_f32(const float *logits, size_t logits_elements,
                                     const float *bias, size_t bias_elements,
                                     int32_t *indices, size_t indices_elements,
                                     float *weights, size_t weights_elements,
                                     size_t rows, size_t experts, size_t top_k,
-                                    float route_scale)
+                                    float route_scale, size_t groups, size_t selected_groups)
 {
+    if (!groups || groups > experts || experts % groups ||
+        !selected_groups || selected_groups > groups ||
+        top_k > (experts / groups) * selected_groups)
+        return -2;
     size_t input_count, output_count;
     if (rows > INT_MAX || experts > 1024 || top_k > experts ||
         !ck_checked_span(rows, experts, experts, &input_count) ||
@@ -842,10 +846,28 @@ int sigmoid_topk_router_checked_f32(const float *logits, size_t logits_elements,
         ck_checked_overlap((const float *)(const void *)indices, output_count, weights, output_count)) return -1;
     if (!ck_checked_finite(logits, input_count) || !ck_checked_finite(bias, experts)) return -3;
 
+    /* The group score adds the two largest corrected values. Reject
+     * finite biases that could overflow before publishing any route. */
+    for (size_t i = 0; i < experts; ++i)
+        if (fabsf(bias[i]) > FLT_MAX / 2.0f) return -3;
+
     group_limited_topk_router_sigmoid_f32(
-        logits, bias, indices, weights, (int)rows, (int)experts, (int)top_k, 1, 1, 1, route_scale
+        logits, bias, indices, weights, (int)rows, (int)experts, (int)top_k,
+        (int)groups, (int)selected_groups, 1, route_scale
     );
     return 0;
+}
+
+int sigmoid_topk_router_checked_f32(const float *logits, size_t logits_elements,
+                                    const float *bias, size_t bias_elements,
+                                    int32_t *indices, size_t indices_elements,
+                                    float *weights, size_t weights_elements,
+                                    size_t rows, size_t experts, size_t top_k,
+                                    float route_scale)
+{
+    return grouped_sigmoid_router_checked_f32(
+        logits, logits_elements, bias, bias_elements, indices, indices_elements,
+        weights, weights_elements, rows, experts, top_k, route_scale, 1, 1);
 }
 
 static void swap_route(int *a, int *b)

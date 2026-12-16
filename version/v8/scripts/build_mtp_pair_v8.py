@@ -15,7 +15,8 @@ from version.v8.scripts.mimo_mtp_v8 import dense_decoder
 def checkpoint_reader(folder):
     """Use the converter's validated directory and stream BF16 rows and FP32 router corrections."""
     from version.v8.scripts.convert_safetensors_to_bump_v8 import bf16_row_reader
-    return bf16_row_reader(folder, fp32_suffixes=(".e_score_correction_bias",))
+    from version.v8.scripts.deepseek_mtp_v8 import expand_e4m3
+    return bf16_row_reader(folder, fp32_suffixes=(".e_score_correction_bias",), expand_e4m3=expand_e4m3)
 
 
 def compile_entry(folder, role, graph, config, reader):
@@ -120,7 +121,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
-    if c["model_type"] in ("glm4_moe_lite", "glm4_moe"):
+    if c["model_type"] == "deepseek_v3":
+        from version.v8.scripts.deepseek_mtp_v8 import deepseek_decoder
+        from version.v8.scripts.glm_mtp_v8 import glm_reader
+        build = deepseek_decoder
+        read = glm_reader(c, read)
+    elif c["model_type"] in ("glm4_moe_lite", "glm4_moe"):
         from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
         build = glm_decoder
         read = glm_reader(c, read)

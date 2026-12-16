@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 788,
+      "total": 790,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -183,6 +183,7 @@
         "gqa_relative_sink_checked": 3,
         "group_limited_topk_router": 2,
         "grouped_cross_entropy_checked": 2,
+        "grouped_sigmoid_router_checked": 1,
         "grouped_softmax_weighted_rows_checked": 1,
         "grouped_weighted_rows_backward_checked": 2,
         "hyper_connection_final_mix": 2,
@@ -316,6 +317,7 @@
         "rope_split_positions_bf16_checked": 1,
         "rope_split_rows_checked": 1,
         "rope_split_tables_bf16_checked": 1,
+        "rope_split_yarn_position_checked": 1,
         "rotary_pairs_f32_checked": 1,
         "round_rows_fp16_checked": 1,
         "routed_geglu_bf16_checked": 2,
@@ -80982,6 +80984,231 @@
       "_source_file": "grouped_cross_entropy_checked_f32.json"
     },
     {
+      "id": "grouped_sigmoid_router_checked_f32",
+      "op": "grouped_sigmoid_router_checked",
+      "operation_interface": "moe.router.grouped_sigmoid_unbiased_weights.checked.fp32.v1",
+      "variant": "grouped_sigmoid_router_checked_f32",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "moe.router.grouped_sigmoid_unbiased_weights.checked.fp32.v1"
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "E",
+        "K"
+      ],
+      "impl": {
+        "function": "grouped_sigmoid_router_checked_f32",
+        "c_declaration": "int grouped_sigmoid_router_checked_f32(const float *logits, size_t logits_elements, const float *bias, size_t bias_elements, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale, size_t groups, size_t selected_groups);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "source": "activation:logits",
+            "cast": "const float*",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "logits_elements",
+            "source": "runtime:logits_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "indices",
+            "source": "output:indices",
+            "cast": "int32_t*",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "indices_elements",
+            "source": "runtime:indices_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weights",
+            "source": "output:weights",
+            "cast": "float*",
+            "ports": [
+              "output:weights"
+            ]
+          },
+          {
+            "name": "weights_elements",
+            "source": "runtime:weights_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "experts",
+            "source": "runtime:experts",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          },
+          {
+            "name": "route_scale",
+            "source": "param:route_scale"
+          },
+          {
+            "name": "groups",
+            "source": "runtime:groups",
+            "value_type": "size_t"
+          },
+          {
+            "name": "selected_groups",
+            "source": "runtime:selected_groups",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "E": "experts",
+          "K": "top_k"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "logits",
+            "elements": "logits_elements",
+            "rows": "rows",
+            "width": "experts",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "experts",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "indices",
+            "elements": "indices_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weights",
+            "elements": "weights_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_deepseek_mtp.py"
+        ]
+      },
+      "notes": "Rank groups by the two highest bias-corrected scores, select experts and normalize unbiased sigmoid weights.",
+      "name": "grouped_sigmoid_router_checked_f32",
+      "_source_file": "grouped_sigmoid_router_checked_f32.json"
+    },
+    {
       "id": "grouped_softmax_weighted_rows_checked_f32",
       "op": "grouped_softmax_weighted_rows_checked",
       "operation_interface": "tensor.grouped_softmax_weighted_rows.checked.fp32.v1",
@@ -140387,6 +140614,178 @@
       "notes": "The input and output use token-major head rows. Cosine and sine contain one half of a split-half rotary table per token. Round each BF16 product and sum independently and copy dimensions after rotary_dim unchanged. Staging protects output on rejection.",
       "name": "rope_split_tables_bf16_checked",
       "_source_file": "rope_split_tables_bf16_checked.json"
+    },
+    {
+      "id": "rope_split_yarn_position_f32_checked",
+      "op": "rope_split_yarn_position_checked",
+      "operation_interface": "rope.split_half.yarn_position.checked.f32.v1",
+      "variant": "rope_split_yarn_position_f32_checked",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "H",
+            "D"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "H",
+        "D",
+        "RD",
+        "S"
+      ],
+      "impl": {
+        "function": "rope_split_yarn_position_f32_checked",
+        "c_declaration": "int rope_split_yarn_position_f32_checked(const float *input, size_t input_elements, float *output, size_t output_elements, size_t heads, size_t head_dim, size_t rotary_dim, size_t capacity, size_t position, float freq_base, float factor, float low, float high);",
+        "sources": [
+          "src/kernels/rope_pairwise_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rotary_dim",
+            "source": "runtime:rotary_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "entry:position"
+          },
+          {
+            "name": "freq_base",
+            "source": "param:freq_base"
+          },
+          {
+            "name": "factor",
+            "source": "param:factor"
+          },
+          {
+            "name": "low",
+            "source": "param:low"
+          },
+          {
+            "name": "high",
+            "source": "param:high"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "H": "heads",
+          "D": "head_dim",
+          "RD": "rotary_dim",
+          "S": "capacity"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "exact_elements_product": [
+              "heads",
+              "head_dim"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_deepseek_mtp.py"
+        ]
+      },
+      "notes": "Interpolate rotary frequencies across the declared half-width ramp. The attention scale is separate.",
+      "name": "rope_split_yarn_position_f32_checked",
+      "_source_file": "rope_split_yarn_position_f32_checked.json"
     },
     {
       "id": "rotary_pairs_f32_checked",

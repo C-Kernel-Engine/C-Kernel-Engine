@@ -812,8 +812,8 @@ def _scaled_fp8_moe_refs(
     return result
 
 
-def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = ()):
-    """Return a bounded FP32 row reader for BF16 shards with explicitly declared FP32 exceptions."""
+def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = (), expand_e4m3=None):
+    """Stream BF16 rows with optional FP32 exceptions and block-scaled E4M3 expansion."""
     headers = _load_safetensors_headers(folder)
     shards = {}
     for path in {item.shard for item in headers.values()}:
@@ -821,20 +821,36 @@ def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = ()):
             length = int.from_bytes(f.read(8), "little")
             shards[path] = (8 + length, json.loads(f.read(length)))
 
-    def read(key, shape):
+    def raw_tensor(key, shape, storage, dtype):
         item = headers[key]
         base, tensors = shards[item.shard]
         start, end = tensors[key]["data_offsets"]
-        fp32 = key.endswith(fp32_suffixes)
-        storage, dtype = ("F32", "<f4") if fp32 else ("BF16", "<u2")
         if item.shape != shape or item.dtype != storage or end-start != np.dtype(dtype).itemsize*math.prod(shape):
             raise ValueError(f"unexpected {storage} layout for {key}")
-        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
+        return np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
+
+    def read(key, shape):
+        fp32 = key.endswith(fp32_suffixes)
+        if expand_e4m3 is not None and not fp32 and headers[key].dtype == "F8_E4M3":
+            if len(shape) != 2:
+                raise ValueError("expected a block-scaled matrix")
+            scales = raw_tensor(key+"_scale_inv", [(n+127)//128 for n in shape], "F32", "<f4")
+            yield from expand_e4m3(raw_tensor(key, shape, "F8_E4M3", "u1"), scales)
+            return
+        storage, dtype = ("F32", "<f4") if fp32 else ("BF16", "<u2")
+        raw = raw_tensor(key, shape, storage, dtype)
         for i in range(0, len(raw), 1024):
             batch = raw[i:i+1024]
             yield batch if fp32 else (batch.astype("<u4") << 16).view("<f4")
 
     return read
+
+
+def pad_projection_channels(matrix, axis, width):
+    """Zero-fill a checkpoint projection along the requested per-head axis."""
+    padding = [(0, 0)] * matrix.ndim
+    padding[axis] = (0, width - matrix.shape[axis])
+    return np.pad(matrix, padding)
 
 
 def collect_checkpoint_matrix(read, key, shape):

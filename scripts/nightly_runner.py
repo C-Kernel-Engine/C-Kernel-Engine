@@ -2824,6 +2824,10 @@ TEST_SUITES = {
         "MTP source contracts and local companion preservation", "inference",
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
     ),
+    "v8_deepseek_mtp": TestSuite(
+        "DeepSeek-V3 grouped routing, YaRN, FP8 import and native greedy replay",
+        "parity", ROOT / "tests" / "test_v8_deepseek_mtp.py", pytest=True, timeout_sec=180,
+    ),
     "v8_glm_mtp": TestSuite(
         "Generated cached GLM compressed and grouped-query drafts with routed experts",
         "parity", ROOT / "tests" / "test_v8_glm_mtp.py", pytest=True, timeout_sec=240,
