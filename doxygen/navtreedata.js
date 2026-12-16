@@ -86,7 +86,7 @@ var NAVTREEINDEX =
 "v6_85_2test__generated_2int8__q4k__test_8c.html#a94f4f65438d8c9135b60d9258afd3da3",
 "v6_86_2generated_2ck-kernel-inference_8h.html#ada7d13d4447806a85b48c8bbb257e539",
 "v6_86_2test__generated_2qwen2__int8_8c.html#a039257c70cad72866b0746bbb4f1c350",
-"vision__kernels_8c_source.html"
+"vision__kernels_8c.html#a291cc308b7585045636b55fafb97beb4"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronization';
