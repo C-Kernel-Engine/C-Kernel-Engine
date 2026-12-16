@@ -34,6 +34,8 @@ def _load_index(path: Path) -> dict[str, Any]:
 
 
 def _family(name: str) -> str:
+    if name.startswith(("mtp.", "model.mtp.")):
+        return "mtp"
     if name in {
         "lm_head.weight",
         "head.weight",
@@ -246,11 +248,13 @@ def audit_index(path: Path, arch: str | None = None, model_map_path: Path = DEFA
     expert_ids: dict[int, set[int]] = defaultdict(set)
     shards = Counter(wm.values())
     for name in wm:
+        fam = _family(name)
+        if fam == "mtp":
+            continue
         m = LAYER_RE.search(name)
         if not m:
             continue
         layer = int(m.group(1))
-        fam = _family(name)
         layers[layer][fam] += 1
         em = EXPERT_RE.search(name)
         if em:

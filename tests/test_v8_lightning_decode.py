@@ -1,0 +1,308 @@
+"""Independent scan oracle, branch isolation and prefix versus cached MTP."""
+
+import numpy as np
+import pytest
+
+from tests.lightning_decode import Decoder, compile_draft
+from tests.test_v8_lightning_mtp import geometry
+from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
+
+
+def hybrid():
+    return dict(
+        geometry(),
+        layers_block_type=["mamba", "moe", "attention"],
+        num_hidden_layers=3,
+        mamba_num_heads=4,
+        mamba_head_dim=16,
+        n_groups=2,
+        ssm_state_size=8,
+        conv_kernel=4,
+        use_conv_bias=True,
+        mamba_proj_bias=False,
+        mamba_hidden_act="silu",
+        time_step_min=0.001,
+    )
+
+
+def random_weights(schema):
+    rng = np.random.default_rng(77)
+    weights = {}
+    for name, (shape, dtype) in schema.items():
+        data = rng.normal(0, 0.09, shape).astype(np.float32)
+        if "norm" in name:
+            data += 1
+        if name.endswith("mixer.params"):
+            data[-64:] += 1
+            data[-72:-68] = -np.exp(data[-72:-68])
+        weights[name] = (data.view(np.uint32) >> 16).astype(np.uint16) if dtype == "BF16" else data
+    return weights
+
+
+def test_generated_target(tmp_path):
+    torch = pytest.importorskip("torch")
+    c = hybrid()
+    weights = random_weights(build_target(c, 5)[2])
+    model = Decoder(
+        tmp_path / "target",
+        c,
+        5,
+        loader=lambda name: np.array_split(weights[name], 2) if len(weights[name]) > 1 else [weights[name]],
+    )
+    params = torch.from_numpy(weights["backbone.layers.0.mixer.params"])
+    filt, bias, dt_bias, a, d, norm = params.split([384, 96, 4, 4, 4, 64])
+    hist = torch.zeros(96, 4)
+    state = torch.zeros(4, 16, 8)
+    for token in [1, 5, 6]:
+        model.step(token)
+        gate, xbc, t = torch.from_numpy(model.view("l0__in_proj")[0]).split([64, 96, 4])
+        hist = torch.cat([hist[:, 1:], xbc[:, None]], dim=1)
+        x, b, z = torch.nn.functional.silu((hist * filt.view(96, 4)).sum(1) + bias).split([64, 16, 16])
+        x = x.view(4, 16)
+        b, z = (r.view(2, 8).repeat_interleave(2, 0) for r in (b, z))
+        dt = torch.nn.functional.softplus(t + dt_bias).clamp_min(0.001)
+        state = state * torch.exp(dt * a)[:, None, None] + dt[:, None, None] * x[:, :, None] * b[:, None, :]
+        y = (state * z[:, None, :]).sum(-1) + d[:, None] * x
+        y = (y.flatten() * torch.nn.functional.silu(gate)).view(2, 32)
+        y = y * torch.rsqrt(y.square().mean(1, keepdim=True) + 1e-5)
+        np.testing.assert_allclose(model.view("l0__scan")[0], y.flatten() * norm, atol=2e-6, rtol=1e-5)
+        np.testing.assert_allclose(
+            model.view("l0__mamba_state"), torch.cat([hist.flatten(), state.flatten()]), atol=1e-7
+        )
+    saved = model.view("l0__mamba_state").copy()
+    with model.transaction() as commit:
+        model.step(10)
+        model.step(11)
+        with pytest.raises(RuntimeError), model.transaction():
+            pass
+    assert model.position == 3
+    np.testing.assert_array_equal(model.view("l0__mamba_state"), saved)
+    with pytest.raises(RuntimeError):
+        commit()
+    with pytest.raises(RuntimeError, match="generated decode failed"), model.transaction():
+        model.view("l0__mamba_state")[0] = np.nan
+        model.step(7)
+    assert model.position == 3 and not model.failed
+    np.testing.assert_array_equal(model.view("l0__mamba_state"), saved)
+    with pytest.raises(ValueError), model.transaction() as commit:
+        model.step(12)
+        commit()
+        model.step(-1)
+    assert model.position == 3
+    with model.transaction() as commit:
+        model.step(7)
+        commit()
+    assert model.position == 4
+    model.step(9)
+    expected = model.view("draft_logits").copy()
+    with pytest.raises(RuntimeError):
+        model.step(10)
+    model.reset()
+    for token in [1, 5, 6, 7, 9]:
+        model.step(token)
+    np.testing.assert_array_equal(model.view("draft_logits"), expected)
+
+
+def test_cached_draft(tmp_path):
+    c = geometry()
+    weights = random_weights(build_mtp(c, 3)[2])
+    draft = Decoder(tmp_path / "draft", c, 3, draft=True, weights=weights)
+    hidden = np.random.default_rng(42).normal(size=(3, 64)).astype(np.float32)
+    folder = tmp_path / "prefix"
+    folder.mkdir()
+    run, view = compile_draft(folder, c, 3, weights)
+    ids = [1, 7, 3]
+    proposal = run(ids, hidden)
+    with pytest.raises(ValueError):
+        draft.step(0, hidden[:1])
+    for i, token in enumerate(ids):
+        with draft.transaction():
+            draft.step(11, hidden[i])
+        actual, row = draft.step(token, hidden[i])
+        np.testing.assert_allclose(row, view("draft_hidden")[i], atol=1e-5)
+        np.testing.assert_allclose(draft.view("draft_logits")[0], view("draft_logits")[i], atol=1e-5)
+    assert actual == proposal
+    draft.reset()
+    for i in range(2):
+        draft.sync(ids[i], hidden[i])
+    actual, row = draft.step(ids[2], hidden[2])
+    assert actual == proposal
+    np.testing.assert_allclose(draft.view("draft_logits")[0], view("draft_logits")[2], atol=1e-5)
+
+
+@pytest.mark.parametrize("loader", [lambda name: [], lambda name: [np.zeros(2)]])
+def test_bad_stream(tmp_path, loader):
+    with pytest.raises(ValueError, match="streamed weight"):
+        Decoder(tmp_path / "broken", hybrid(), 2, loader=loader)
+
+
+@pytest.mark.parametrize("change", [{"time_step_min": float("nan")}, {"n_groups": 3}, {"conv_kernel": 65}])
+def test_unsupported_scan(change):
+    with pytest.raises(ValueError, match="Mamba"):
+        build_target(dict(hybrid(), **change), 2)
+
+
+def test_verification_frontier(tmp_path):
+    c = hybrid()
+    weights = random_weights(build_target(c, 6)[2])
+    model = Decoder(tmp_path / "model", c, 6, verifier=True, loader=lambda name: [weights[name]])
+    model.step(1)
+    # Fail at attention, after the verifier has already run Mamba and MoE.
+    # A failed private branch must leave the live recurrent state untouched.
+    state = model.view("l0__mamba_state").copy()
+    cache = model.view("l2__cache_k")
+    value = cache[0, 0, 0]
+    cache[0, 0, 0] = np.nan
+    with pytest.raises(RuntimeError, match="generated verifier failed"):
+        model.verify_pair(3, 9)
+    assert model.position == 1
+    np.testing.assert_array_equal(model.view("l0__mamba_state"), state)
+    cache[0, 0, 0] = value
+    truth, row1 = model.step(3)
+    bonus, row2 = model.step(truth)
+    next_id, row3 = model.step(7)
+    for accept in [True, False, True]:
+        model.reset()
+        model.step(1)
+        candidate = truth if accept else (truth + 1) % 128
+        actual, hidden, extra = model.verify_pair(3, candidate)
+        pair_view = model._pair[2]
+        # Independent causal grouped-query attention over both verifier rows.
+        q = pair_view("l2__q").reshape(2, 4, 16).astype(np.float64)
+        k, v = (
+            np.repeat(pair_view("l2__cache_" + kind), 2, axis=0).astype(np.float64) for kind in ("k", "v")
+        )
+        for r in range(2):
+            scores = (q[r, :, None, :] * k[:, : 2 + r]).sum(-1) / 4
+            prob = np.exp(scores - scores.max(axis=1, keepdims=True))
+            prob /= prob.sum(axis=1, keepdims=True)
+            expected = (prob[:, :, None] * v[:, : 2 + r]).sum(1)
+            np.testing.assert_allclose(pair_view("l2__context")[r], expected.flatten(), atol=1e-6)
+        assert actual == truth
+        np.testing.assert_array_equal(hidden, row1)
+        assert model.position == 2 + int(accept)
+        if accept:
+            assert extra[0] == bonus
+            np.testing.assert_array_equal(extra[1], row2)
+        else:
+            assert extra is None
+            assert model.step(truth)[0] == bonus
+        observed, hidden = model.step(7)
+        assert observed == next_id
+        np.testing.assert_array_equal(hidden, row3)
+    with model.transaction():
+        model.verify_pair(3, truth)
+    assert model.position == 4
+    model.step(7)
+    with pytest.raises(RuntimeError):
+        model.verify_pair(3, truth)
+
+
+def test_greedy_stop_boundaries():
+    from tests.bench_lightning_decode import generate
+
+    class Counter:
+        def reset(self):
+            self.position = 0
+
+        def step(self, token, hidden=None):
+            if hidden is not None:
+                assert hidden == self.position
+            self.position += 1
+            return token + 1, self.position - 1
+
+        sync = step
+
+        def verify_pair(self, anchor, proposal):
+            truth, row = self.step(anchor)
+            return truth, row, self.step(proposal) if truth == proposal else None
+
+    for boundary in range(3, 11):
+        seen = []
+        stopped = generate(
+            Counter(),
+            Counter(),
+            [1, 2],
+            8,
+            999,
+            stop=lambda t, seen=seen, boundary=boundary: seen.append(t) or t == boundary,
+        )
+        assert stopped["tokens"] == seen == list(range(3, boundary + 1))
+        for mode in [None, Counter()]:
+            result = generate(Counter(), mode, [1, 2], 8, boundary)
+            assert result["tokens"] == seen
+            limited = generate(Counter(), mode, [1, 2], len(seen), 999)
+            assert limited["tokens"] == seen
+
+
+def test_horizon_resume(tmp_path):
+    from types import SimpleNamespace
+
+    from tests.bench_lightning_horizon import run
+    from version.v8.scripts.strict_json_v8 import load_unique_json
+
+    c = dict(hybrid(), eos_token_id=127)
+    capacity = 192
+    target = Decoder(
+        tmp_path / "target",
+        c,
+        capacity,
+        verifier=True,
+        weights=random_weights(build_target(c, capacity)[2]),
+    )
+    draft = Decoder(
+        tmp_path / "draft",
+        c,
+        capacity,
+        draft=True,
+        weights=random_weights(build_mtp(c, 1, capacity=capacity)[2]),
+    )
+
+    class Tokenizer:
+        def encode(self, text, add_special_tokens):
+            return SimpleNamespace(ids=[len(w) % 126 for w in text.split()])
+
+        def token_to_id(self, token):
+            return 126
+
+        def decode(self, ids, **kwargs):
+            return str(ids)
+
+    for name in ["config.json", "model.safetensors.index.json", "tokenizer.json"]:
+        (tmp_path / name).write_text("{}")
+    (tmp_path / "chat_template.jinja").write_text("{{messages[1].content}}")
+    args = SimpleNamespace(tasks=["summary", "documentation"], budgets=[128, 192], fill=True, tokens=10)
+    run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
+    path = tmp_path / "192-documentation.json"
+    expected = load_unique_json(path)
+    assert 160 < expected["prompt_tokens"] <= 182
+    path.unlink()
+    target.reset()
+    draft.reset()
+    run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
+    result = load_unique_json(path)
+    assert expected["output_ids"] == result["output_ids"]
+    assert expected["proposal_and_truth"] == result["proposal_and_truth"]
+
+
+def test_task_checks():
+    from tests.lightning_tasks import check
+
+    call = (
+        "<tool_call><function=read_guide><parameter=section>quantization</parameter></function></tool_call>"
+    )
+    assert check("tool", call)
+    assert not check("tool", call + call)
+    assert not check("tool", call.replace("quantization", "../etc/passwd"))
+    svg = '<svg viewBox="0 0 320 100"><rect/><rect/><line/><text>BF16</text><text>FP32</text></svg>'
+    assert check("svg", svg)
+    assert not check("svg", svg.replace("<line/>", "<script/>"))
+    assert not check("kernel", '#include "file.h"')
+
+
+@pytest.mark.parametrize("capacity", [16384, 32768, 65536, 131072, 262144])
+def test_long_cache_keeps_transient_rows_bounded(capacity):
+    for pair in (False, True):
+        graph, cfg, _ = build_target(hybrid(), capacity, verify=pair)
+        assert cfg["prefill_chunk_length"] == 1 + int(pair)
+        assert graph["activation_buffers"]["l2__cache_k"]["shape"] == [2, capacity, 16]

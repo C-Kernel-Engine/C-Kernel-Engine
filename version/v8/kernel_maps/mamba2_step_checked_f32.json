@@ -1,0 +1,280 @@
+{
+  "id": "mamba2_step_checked_f32",
+  "op": "mamba2_step_checked",
+  "variant": "fp32",
+  "operation_interface": "mamba2.step.checked.fp32.v1",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "projected",
+      "dtype": "fp32",
+      "shape": [
+        "P"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state",
+      "dtype": "fp32",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "params",
+      "dtype": "fp32",
+      "shape": [
+        "A"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "I"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state",
+      "dtype": "fp32",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required",
+      "alias_of": "input:state"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "work",
+      "dtype": "fp32",
+      "shape": [
+        "W"
+      ],
+      "size_bytes": "4 * W",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64,
+      "layout": "contiguous",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "P",
+    "A",
+    "S",
+    "I",
+    "W",
+    "H",
+    "D",
+    "G",
+    "R",
+    "K"
+  ],
+  "impl": {
+    "function": "ck_mamba2_step_checked_f32",
+    "c_declaration": "int ck_mamba2_step_checked_f32(const float* projected, size_t projected_elements, const float* params, size_t params_elements, float* state, size_t state_elements, float* output, size_t output_elements, float* work, size_t work_elements, size_t heads, size_t dim, size_t groups, size_t rank, size_t kernel, float dt_min, float eps);",
+    "sources": [
+      "src/kernels/mamba2_step_checked.c",
+      "src/kernels/mamba2_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "projected",
+        "source": "activation:projected",
+        "cast": "const float*",
+        "ports": [
+          "input:projected"
+        ]
+      },
+      {
+        "name": "projected_elements",
+        "source": "runtime:projected_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "params",
+        "source": "weight:params",
+        "cast": "const float*",
+        "ports": [
+          "weight:params"
+        ]
+      },
+      {
+        "name": "params_elements",
+        "source": "runtime:params_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "state",
+        "source": "activation:state",
+        "cast": "float*",
+        "ports": [
+          "input:state",
+          "output:state"
+        ]
+      },
+      {
+        "name": "state_elements",
+        "source": "runtime:state_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "work",
+        "source": "scratch:work",
+        "cast": "float*"
+      },
+      {
+        "name": "work_elements",
+        "source": "runtime:work_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "heads",
+        "source": "runtime:heads",
+        "value_type": "size_t"
+      },
+      {
+        "name": "dim",
+        "source": "runtime:dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "groups",
+        "source": "runtime:groups",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rank",
+        "source": "runtime:rank",
+        "value_type": "size_t"
+      },
+      {
+        "name": "kernel",
+        "source": "runtime:kernel",
+        "value_type": "size_t"
+      },
+      {
+        "name": "dt_min",
+        "source": "param:dt_min"
+      },
+      {
+        "name": "eps",
+        "source": "param:eps"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "P": "projected_elements",
+      "A": "params_elements",
+      "S": "state_elements",
+      "I": "output_elements",
+      "W": "work_elements",
+      "H": "heads",
+      "D": "dim",
+      "G": "groups",
+      "R": "rank",
+      "K": "kernel"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "projected",
+        "elements": "projected_elements",
+        "rows": 1,
+        "width": "projected_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "params",
+        "elements": "params_elements",
+        "rows": 1,
+        "width": "params_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "state",
+        "elements": "state_elements",
+        "rows": 1,
+        "width": "state_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "work",
+        "elements": "work_elements",
+        "rows": 1,
+        "width": "work_elements",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lightning_decode.py"
+    ]
+  },
+  "notes": "One step stages convolution and recurrence before publication. Two steps use a private verifier arena with consecutive state frontiers. Discard both on failure. Packed FP32 parameters contain convolution, bias, dt bias, negative exponential of A_log, D and norm weight."
+}

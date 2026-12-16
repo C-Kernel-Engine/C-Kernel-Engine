@@ -102,6 +102,8 @@ class ModelContractInspectorTests(unittest.TestCase):
             "num_key_value_heads": 8,
             "num_hidden_layers": 10,
             "hybrid_override_pattern": "MEMEM*EMEM",
+            "num_nextn_predict_layers": 1,
+            "mtp_layers_block_type": ["attention", "moe"],
             "mamba_num_heads": 128,
             "mamba_head_dim": 64,
             "ssm_state_size": 128,
@@ -121,6 +123,9 @@ class ModelContractInspectorTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
         self.assertEqual(report["arch"], "nemotron_h")
+        self.assertEqual(report["mtp"], {
+            "scope": "configuration_only", "steps": 1, "layers": ["attention", "moe"],
+        })
         self.assertEqual(report["status"], "supported")
         self.assertEqual(report["layer_kind_counts"], {"attention": 1, "mamba": 5, "moe": 4})
         self.assertEqual(report["missing_ops"], [])
@@ -155,6 +160,9 @@ class ModelContractInspectorTests(unittest.TestCase):
                 "backbone.layers.1.mixer.v_proj.weight": "model-00001-of-00001.safetensors",
                 "backbone.layers.1.mixer.o_proj.weight": "model-00001-of-00001.safetensors",
                 "backbone.layers.2.norm.weight": "model-00001-of-00001.safetensors",
+                "backbone.norm_f.weight": "model-00001-of-00001.safetensors",
+                "mtp.layers.0.mixer.experts.5.up_proj.weight": "model-00001-of-00001.safetensors",
+                "model.mtp.layers.4.mixer.q_proj.weight": "model-00001-of-00001.safetensors",
                 "backbone.layers.2.mixer.gate.weight": "model-00001-of-00001.safetensors",
                 "backbone.layers.2.mixer.gate.e_score_correction_bias": "model-00001-of-00001.safetensors",
                 "backbone.layers.2.mixer.experts.0.up_proj.weight": "model-00001-of-00001.safetensors",
@@ -168,12 +176,16 @@ class ModelContractInspectorTests(unittest.TestCase):
             path = Path(td) / "model.safetensors.index.json"
             path.write_text(json.dumps(index), encoding="utf-8")
             proc = subprocess.run(
-                [sys.executable, str(AUDIT_SCRIPT), str(path)],
+                [sys.executable, str(AUDIT_SCRIPT), str(path), "--arch", "nemotron_h"],
                 check=True,
                 text=True,
                 stdout=subprocess.PIPE,
             )
         report = json.loads(proc.stdout)
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["families"]["mtp"], 2)
+        self.assertEqual(report["layers"]["0"]["expert_count"], 0)
+        self.assertNotIn("4", report["layers"])
         self.assertEqual(report["families"]["mamba"], 3)
         self.assertEqual(report["families"]["attention"], 4)
         self.assertEqual(report["families"]["moe_router"], 2)
@@ -252,7 +264,7 @@ class ModelContractInspectorTests(unittest.TestCase):
             "tiktoken_tokenizer",
         ):
             self.assertIn(op, report["required_ops"])
-        self.assertEqual(report["missing_ops"], ["moonvit_bridge_contract"])
+        self.assertEqual(report["missing_ops"], ["moonvit_bridge_contract", "image_to_answer_validation"])
         missing_kernel_ops = {
             row["op"] for row in report["kernel_registry"]["missing_kernel_ops"]
         }

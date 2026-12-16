@@ -1641,6 +1641,14 @@ TEST_SUITES = {
         "Generated IQ4_NL Routed ReLU-squared Experts", "inference",
         ROOT / "tests" / "test_v8_routed_relu2_iq4_nl.py", pytest=True, timeout_sec=90,
     ),
+    "nemotron_lightning_decode": TestSuite(
+        "Nemotron Lightning generated target and incremental draft", "parity",
+        ROOT / "tests" / "test_v8_lightning_decode.py", pytest=True, timeout_sec=180,
+    ),
+    "nemotron_lightning_mtp": TestSuite(
+        "Nemotron Lightning generated attention and MoE draft", "parity",
+        ROOT / "tests" / "test_v8_lightning_mtp.py", pytest=True, timeout_sec=150,
+    ),
     "nemotron_iq4_moe_block": TestSuite(
         "Nemotron IQ4_NL Generated MoE Block", "inference",
         ROOT / "tests" / "test_v8_nemotron_iq4_moe_block.py", pytest=True, timeout_sec=120,
@@ -2643,6 +2651,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_instella_vl_checked",),
         timeout_sec=120,
     ),
+    "v8_super_vl_projector": TestSuite(
+        "Super-VL BF16 MTP final normalization, pixel shuffle and projection", "inference",
+        ROOT / "tests" / "test_v8_super_vl.py", pytest=True,
+    ),
     "v8_nemotron_vl_projector_input": TestSuite(
         "Nemotron VL Generated Projector Input Packing",
         "parity",
@@ -2800,9 +2812,26 @@ TEST_SUITES = {
         "Practical speculation prompt and comparison contracts", "inference",
         ROOT / "tests" / "test_v8_practical_speculation.py", pytest=True,
     ),
+    "v8_vision_mtp_audit": TestSuite(
+        "Vision declarations, draft coverage and typed bridge outputs", "inference",
+        ROOT / "tests" / "test_v8_vision_mtp_audit.py", pytest=True,
+    ),
     "v8_mtp_sources": TestSuite(
         "MTP source contracts and local companion preservation", "inference",
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
+    ),
+    "v8_mimo_mtp": TestSuite(
+        "MiMo generated target and draft against independent causal reference and static replay",
+        "parity", ROOT / "tests" / "test_v8_mimo_mtp.py", pytest=True, timeout_sec=150,
+    ),
+    "v8_mtp_decode": TestSuite(
+        "Native greedy target and draft replay with forced prefix mismatches",
+        "parity", ROOT / "tests" / "test_v8_mtp_decode.py", pytest=True, timeout_sec=30,
+    ),
+    "v8_nextn_f32_ingress": TestSuite(
+        "NextN FP32 normalization, embedding-first join and bias-free projection",
+        "parity", ROOT / "tests" / "test_v8_nextn_ingress.py",
+        timeout_sec=120, pytest=True,
     ),
     "v8_qwen35_nextn_ingress": TestSuite(
         "Qwen NextN F32, Q8_0, Q4_K and Q5_K drafts and transactional verification",

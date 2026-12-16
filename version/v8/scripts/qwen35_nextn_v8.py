@@ -8,53 +8,11 @@ def nextn_ingress(rows, width, epsilon):
     """Consume selected token embeddings and post-final-norm target hidden states."""
     if type(rows) is not int or rows < 1 or type(width) is not int or width < 1 or width % 16:
         raise ValueError("Q8_0 needs positive rows and a joined width divisible by 32")
-    if type(epsilon) not in (int, float) or not math.isfinite(epsilon) or epsilon <= 0:
-        raise ValueError("invalid normalization epsilon")
+    from version.v8.scripts.checked_circuit_authoring_v8 import normalized_pair
+
     g = Graph("qwen35_nextn_ingress", rows, width, 1, 2 * width)
-    del g.buffers["input"]
+    normalized_pair(g, width, epsilon, {"enorm": "nextn.enorm", "hnorm": "nextn.hnorm"})
     elements = rows * width
-    for source, role in (("embedding", "enorm"), ("hidden", "hnorm")):
-        g.buffers[source] = {"shape": [rows, width]}
-        g.op(
-            role,
-            "rmsnorm_rows_checked",
-            "rmsnorm_rows_checked_f32",
-            {"input": "external:" + source},
-            width,
-            {
-                "input_elements": elements,
-                "input_stride": width,
-                "gamma_elements": width,
-                "output_elements": elements,
-                "output_stride": width,
-                "rows": rows,
-                "width": width,
-            },
-            refs={"gamma": g.weight("nextn." + role, width)},
-            R=rows,
-            C=width,
-            eps=epsilon,
-        )
-    g.op(
-        "joined",
-        "concat_feature_rows_checked",
-        "concat_feature_rows_checked_f32",
-        {"left": "enorm", "right": "hnorm"},
-        2 * width,
-        {
-            "left_elements": elements,
-            "right_elements": elements,
-            "output_elements": 2 * elements,
-            "rows": rows,
-            "left_width": width,
-            "right_width": width,
-            "width": 2 * width,
-        },
-        R=rows,
-        L=width,
-        C=width,
-        J=2 * width,
-    )
     g.weights["nextn.eh_proj"] = ([width, 2 * width], "Q8_0")
     g.op(
         "projected",

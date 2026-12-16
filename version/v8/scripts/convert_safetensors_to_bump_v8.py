@@ -30,6 +30,7 @@ REPO_ROOT = SCRIPT_DIR.parents[2]
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from nemotron_schedule_v8 import backbone_layers, mixed_weights
 from strict_json_v8 import load_unique_json
 from convert_gguf_to_bump_v8 import (  # type: ignore
     BUMP_META_FOOTER_MAGIC,
@@ -811,6 +812,28 @@ def _scaled_fp8_moe_refs(
     return result
 
 
+def bf16_row_reader(folder: Path):
+    """Return a bounded FP32 row reader for validated BF16 safetensors shards."""
+    headers = _load_safetensors_headers(folder)
+    shards = {}
+    for path in {item.shard for item in headers.values()}:
+        with path.open("rb") as f:
+            length = int.from_bytes(f.read(8), "little")
+            shards[path] = (8 + length, json.loads(f.read(length)))
+
+    def read(key, shape):
+        item = headers[key]
+        base, tensors = shards[item.shard]
+        start, end = tensors[key]["data_offsets"]
+        if item.shape != shape or item.dtype != "BF16" or end-start != 2*math.prod(shape):
+            raise ValueError(f"unexpected BF16 layout for {key}")
+        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype="<u2", shape=tuple(shape))
+        for i in range(0, len(raw), 1024):
+            yield (raw[i:i+1024].astype("<u4") << 16).view("<f4")
+
+    return read
+
+
 def _validate_tied_safetensors(first: HeaderTensor, second: HeaderTensor) -> None:
     """Some tied checkpoints serialize both names with identical payloads."""
     def span(stream, tensor):
@@ -1210,20 +1233,11 @@ def _qwen4_exp_architecture_metadata(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _parse_nemotron_h_pattern(pattern: str, num_layers: int) -> list[str]:
-    mapping = {"M": "mamba", "*": "attention", "-": "mlp", "E": "moe"}
-    chars = [ch for ch in str(pattern or "").strip() if not ch.isspace()]
-    if not chars:
-        return ["mamba"] * num_layers
-    if len(chars) != num_layers:
-        raise SystemExit(f"Nemotron-H hybrid_override_pattern length {len(chars)} != num_layers {num_layers}")
+def _nemotron_backbone(text: dict[str, Any], count: int) -> list[str]:
     try:
-        return [mapping[ch] for ch in chars]
-    except KeyError as exc:
-        raise SystemExit(f"Unsupported Nemotron-H layer pattern character: {exc.args[0]!r}") from exc
-
-
-
+        return backbone_layers(text, count)
+    except ValueError as exc:
+        raise SystemExit(f"Invalid Nemotron-H schedule: {exc}") from exc
 
 
 def _kimi_vl_text_refs(
@@ -1468,7 +1482,7 @@ def _nemotron_h_text_refs(config: dict[str, Any], headers: dict[str, HeaderTenso
     moe_intermediate = int(text.get("moe_intermediate_size") or intermediate)
     shared_intermediate = int(text.get("moe_shared_expert_intermediate_size") or moe_intermediate)
     n_experts = int(text.get("n_routed_experts") or 0)
-    layer_kinds = list(config.get("layer_kinds") or _parse_nemotron_h_pattern(str(text.get("hybrid_override_pattern") or ""), num_layers))
+    layer_kinds = list(config.get("layer_kinds") or _nemotron_backbone(text, num_layers))
     if num_layers <= 0 or hidden <= 0 or intermediate <= 0:
         raise SystemExit("Nemotron-H config missing num_hidden_layers/hidden_size/intermediate_size")
     if len(layer_kinds) != num_layers:
@@ -2597,7 +2611,9 @@ def _build_config(
                 }
             )
     if arch == "nemotron_h":
-        layer_kinds = _parse_nemotron_h_pattern(str(text.get("hybrid_override_pattern") or ""), int(cfg.get("num_layers") or 0))
+        if mixed_weights(hf) or mixed_weights(text):
+            raise SystemExit("Nemotron-H mixed-precision checkpoint mapping is not implemented")
+        layer_kinds = _nemotron_backbone(text, int(cfg.get("num_layers") or 0))
         mamba_num_heads = int(text.get("mamba_num_heads") or 0)
         mamba_head_dim = int(text.get("mamba_head_dim") or 0)
         ssm_state_size = int(text.get("ssm_state_size") or 0)
