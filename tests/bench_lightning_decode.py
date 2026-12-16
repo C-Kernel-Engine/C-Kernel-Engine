@@ -36,13 +36,31 @@ def generate(target, draft, ids, limit, eos, *, stop=None):
     return continue_decode(target, draft, anchor, hidden, limit, eos, stop=stop, start=start, ready=ready)
 
 
-def continue_decode(target, draft, anchor, hidden, limit, eos, *, stop=None, start=None, ready=None):
+def below_cutoff(decisions):
+    """Experimental policy. Require six hits in the latest eight verified pairs."""
+    return len(decisions) >= 8 and sum(a == b for a, b in decisions[-8:]) < 6
+
+
+def continue_decode(
+    target,
+    draft,
+    anchor,
+    hidden,
+    limit,
+    eos,
+    *,
+    stop=None,
+    start=None,
+    ready=None,
+    adaptive=False,
+):
     """Resume the same greedy loop from a prefilled prompt."""
     if start is None:
         start = ready = perf_counter()
     output = []
     decisions = []
     draft_seconds = []
+    cutoff_after = None
 
     def emit(token):
         output.append(token)
@@ -58,6 +76,11 @@ def continue_decode(target, draft, anchor, hidden, limit, eos, *, stop=None, sta
         draft_seconds.append(perf_counter() - t)
         truth, row, bonus = target.verify_pair(anchor, proposal)
         decisions.append([proposal, truth])
+        if adaptive and below_cutoff(decisions):
+            # The verifier has already committed the authoritative target state.
+            # We can abandon this draft, but cannot resume it after skipping KV rows.
+            cutoff_after = len(decisions)
+            draft = None
         if bonus is None:
             anchor, hidden = truth, row
             continue
@@ -65,7 +88,7 @@ def continue_decode(target, draft, anchor, hidden, limit, eos, *, stop=None, sta
             break
         anchor, hidden = bonus
         # Synchronize draft KV through the accepted token if another pair is possible.
-        if anchor != eos and limit - len(output) >= 3:
+        if draft is not None and anchor != eos and limit - len(output) >= 3:
             draft.sync(truth, row)
     end = perf_counter()
     return {
@@ -75,6 +98,7 @@ def continue_decode(target, draft, anchor, hidden, limit, eos, *, stop=None, sta
         "prefill_seconds": ready - start,
         "decode_seconds": end - ready,
         "draft_seconds": draft_seconds,
+        "cutoff_after": cutoff_after,
     }
 
 

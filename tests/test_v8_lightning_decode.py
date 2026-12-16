@@ -271,16 +271,28 @@ def test_horizon_resume(tmp_path):
     for name in ["config.json", "model.safetensors.index.json", "tokenizer.json"]:
         (tmp_path / name).write_text("{}")
     (tmp_path / "chat_template.jinja").write_text("{{messages[1].content}}")
-    args = SimpleNamespace(tasks=["summary", "documentation"], budgets=[128, 192], fill=True, tokens=10)
+    args = SimpleNamespace(
+        tasks=["summary", "documentation"],
+        budgets=[128, 192],
+        fill=True,
+        tokens=16,
+        adaptive=True,
+    )
     run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     path = tmp_path / "192-documentation.json"
     expected = load_unique_json(path)
-    assert 160 < expected["prompt_tokens"] <= 182
+    assert 160 < expected["prompt_tokens"] <= 176
     path.unlink()
     target.reset()
     draft.reset()
     run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     result = load_unique_json(path)
+    assert result["adaptive"]["cutoff_after"] == 8
+    assert result["adaptive"]["proposed"] < result["proposed"]
+    assert result["adaptive"]["seconds"] > 0
+    args.adaptive = False
+    with pytest.raises(ValueError, match="identity mismatch"):
+        run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     assert expected["output_ids"] == result["output_ids"]
     assert expected["proposal_and_truth"] == result["proposal_and_truth"]
 
@@ -306,3 +318,37 @@ def test_long_cache_keeps_transient_rows_bounded(capacity):
         graph, cfg, _ = build_target(hybrid(), capacity, verify=pair)
         assert cfg["prefill_chunk_length"] == 1 + int(pair)
         assert graph["activation_buffers"]["l2__cache_k"]["shape"] == [2, capacity, 16]
+
+
+@pytest.mark.parametrize("hits", ["00011111", "11111000", "111111000", "00111111"])
+def test_adaptive_boundary(hits):
+    from tests.bench_lightning_decode import continue_decode
+
+    class Target:
+        def step(self, token):
+            return token + 1, token
+
+        def verify_pair(self, anchor, proposal):
+            truth, row = self.step(anchor)
+            return truth, row, self.step(truth) if truth == proposal else None
+
+    class Draft:
+        count = 0
+
+        def step(self, anchor, hidden):
+            assert hidden == anchor - 1
+            self.count += 1
+            return anchor + int(self.count > len(hits) or hits[self.count - 1] == "1"), None
+
+        def sync(self, token, hidden):
+            assert token == hidden + 1
+            assert self.count < len(hits) or hits == "00111111"
+
+    seen = []
+    draft = Draft()
+    result = continue_decode(Target(), draft, 1, 0, 32, 24, stop=seen.append, adaptive=True)
+    assert result["tokens"] == seen == list(range(1, 25))
+    if hits == "00111111":
+        assert result["cutoff_after"] is None and draft.count > 8
+    else:
+        assert result["cutoff_after"] == draft.count == len(hits)
