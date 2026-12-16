@@ -46,5 +46,6 @@ var searchData=
   ['load_5fweights_5ffrom_5fbump_43',['load_weights_from_bump',['../v6_85_2test__generic__api_8c.html#a82f4142d2a0e754351c8bda8d186ba65',1,'load_weights_from_bump(void *model, const char *bump_path):&#160;test_generic_api.c'],['../v6_86_2test__generic__api_8c.html#a82f4142d2a0e754351c8bda8d186ba65',1,'load_weights_from_bump(void *model, const char *bump_path):&#160;test_generic_api.c']]],
   ['log_5fposition_5fscale_5frows_5fchecked_5ff32_44',['log_position_scale_rows_checked_f32',['../log__position__scale__rows__checked_8c.html#aa136f213c639384ca6b13e8dc2043119',1,'log_position_scale_rows_checked.c']]],
   ['logits_5fcopy_5fto_5fposition_45',['logits_copy_to_position',['../kv__cache__kernels_8c.html#aea95247a7e5d56f78b56f3d48bac580a',1,'kv_cache_kernels.c']]],
-  ['lookup_5ftoken_5fexact_46',['lookup_token_exact',['../true__bpe_8c.html#ae277dc9b5acb2244cae7f956ac418f5f',1,'true_bpe.c']]]
+  ['lookup_46',['lookup',['../checked__mtp__external_8c.html#af79b1b84091bf82916b5d3a7d4184f71',1,'checked_mtp_external.c']]],
+  ['lookup_5ftoken_5fexact_47',['lookup_token_exact',['../true__bpe_8c.html#ae277dc9b5acb2244cae7f956ac418f5f',1,'true_bpe.c']]]
 ];

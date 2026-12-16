@@ -65,7 +65,7 @@ var searchData=
   ['dataset_5fname_62',['dataset_name',['../structCKMetricsContext.html#a7ef94c2aea4187d50a9d1ef0f2d5fbd6',1,'CKMetricsContext']]],
   ['decision_5fscoring_5fbackward_2ec_63',['decision_scoring_backward.c',['../decision__scoring__backward_8c.html',1,'']]],
   ['decision_5ftensor_5fops_2ec_64',['decision_tensor_ops.c',['../decision__tensor__ops_8c.html',1,'']]],
-  ['decode_65',['decode',['../structCKDecoderFeatures.html#a90206c7d225f0f1d69aed180bb0921d4',1,'CKDecoderFeatures::decode'],['../structck__checked__latent__loop.html#a628af8fe739b4cdba19918473092fcff',1,'ck_checked_latent_loop::decode']]],
+  ['decode_65',['decode',['../structCKDecoderFeatures.html#a90206c7d225f0f1d69aed180bb0921d4',1,'CKDecoderFeatures::decode'],['../structCKTokenDecoderV8.html#a2a7ca3603de237cbf7817359ad653f30',1,'CKTokenDecoderV8::decode'],['../structck__checked__latent__loop.html#a628af8fe739b4cdba19918473092fcff',1,'ck_checked_latent_loop::decode']]],
   ['decode_5fbpe_5ftoken_66',['decode_bpe_token',['../ck__cli__v6_85_8c.html#a8e11af01f9cfb415dbaaafbc33447dfc',1,'decode_bpe_token(const char *token, char *out, int max):&#160;ck_cli_v6.5.c'],['../ck__cli__v6_86_8c.html#a8e11af01f9cfb415dbaaafbc33447dfc',1,'decode_bpe_token(const char *token, char *out, int max):&#160;ck_cli_v6.6.c']]],
   ['decode_5fhidden_67',['decode_hidden',['../structck__checked__latent__loop.html#a1ade91c345fe1a6494fe6710fb6fa3d4',1,'ck_checked_latent_loop']]],
   ['decode_5finput_68',['decode_input',['../structck__checked__latent__loop.html#a9eb45963e318b7ef92972e8127bbc0f9',1,'ck_checked_latent_loop']]],

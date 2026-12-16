@@ -62,7 +62,7 @@ var searchData=
   ['stop_5freason_59',['stop_reason',['../structCKSessionGenerateResultV8.html#a569248e5a07f451c2940189a8d4b67ae',1,'CKSessionGenerateResultV8']]],
   ['stream_60',['stream',['../structck__guided__flow__request.html#adf8b99f6cbb940dbc64e4fecf2cc05ab',1,'ck_guided_flow_request']]],
   ['stride_61',['stride',['../structck__audio__conv1d__job.html#a071e9c9d0a9f06bee83d76516f8ae88b',1,'ck_audio_conv1d_job']]],
-  ['strings_62',['strings',['../true__bpe_8h.html#a24d810ef07e5196cf41374aba53c3021',1,'true_bpe.h']]],
+  ['strings_62',['strings',['../structCKTokenDecoderV8.html#ac81211e9293e3200268cefa8e8ee9ce4',1,'CKTokenDecoderV8::strings'],['../true__bpe_8h.html#a24d810ef07e5196cf41374aba53c3021',1,'strings:&#160;true_bpe.h']]],
   ['strsm_63',['strsm',['../deltanet__chunked__bf16_8c.html#a0706285465e1c3ef250aaa92859635e4',1,'deltanet_chunked_bf16.c']]],
   ['struct_5fsize_64',['struct_size',['../structCKModelRuntimeDescriptorV8.html#aac257f1176bc4823b6e7334638fc9537',1,'CKModelRuntimeDescriptorV8::struct_size'],['../structCKSessionConfigV8.html#a6e3a15db35c3a66a44dadff55af9f31a',1,'CKSessionConfigV8::struct_size'],['../structCKSessionGenerateRequestV8.html#ae18f23f160fed1d26cd64fc5c757c87b',1,'CKSessionGenerateRequestV8::struct_size'],['../structCKSessionGenerateResultV8.html#a990e348ccbec7d7d18544b4fadbf3722',1,'CKSessionGenerateResultV8::struct_size'],['../structCKSessionProgressV8.html#ab5c72e9c3b4866f90cc753477f224a50',1,'CKSessionProgressV8::struct_size'],['../structCKSessionVisualInputV8.html#a54ca1456b6c9dd8754eedfe246196682',1,'CKSessionVisualInputV8::struct_size']]],
   ['style_65',['style',['../tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346',1,'tokenizer.h']]],

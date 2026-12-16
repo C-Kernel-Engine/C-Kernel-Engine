@@ -19,6 +19,7 @@ var dir_d44c64559bbebec7f509842c48db8b23 =
     [ "ck_session_v8.h", "ck__session__v8_8h.html", "ck__session__v8_8h" ],
     [ "ck_speed_profiles.h", "ck__speed__profiles_8h.html", "ck__speed__profiles_8h" ],
     [ "ck_threadpool.h", "ck__threadpool_8h.html", "ck__threadpool_8h" ],
+    [ "ck_token_decoder_v8.h", "ck__token__decoder__v8_8h.html", "ck__token__decoder__v8_8h" ],
     [ "ck_tokenizer.h", "ck__tokenizer_8h.html", "ck__tokenizer_8h" ],
     [ "ck_topology.h", "ck__topology_8h.html", "ck__topology_8h" ],
     [ "ckernel_alloc.h", "ckernel__alloc_8h.html", "ckernel__alloc_8h" ],

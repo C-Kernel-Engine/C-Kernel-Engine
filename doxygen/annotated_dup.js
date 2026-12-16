@@ -94,6 +94,7 @@ var annotated_dup =
     [ "CKSessionGenerateResultV8", "structCKSessionGenerateResultV8.html", "structCKSessionGenerateResultV8" ],
     [ "CKSessionProgressV8", "structCKSessionProgressV8.html", "structCKSessionProgressV8" ],
     [ "CKSessionVisualInputV8", "structCKSessionVisualInputV8.html", "structCKSessionVisualInputV8" ],
+    [ "CKTokenDecoderV8", "structCKTokenDecoderV8.html", "structCKTokenDecoderV8" ],
     [ "CKTokenizer", "structCKTokenizer.html", "structCKTokenizer" ],
     [ "CKTokenizerConfig", "structCKTokenizerConfig.html", "structCKTokenizerConfig" ],
     [ "CKTokenizerHashEntry", "structCKTokenizerHashEntry.html", "structCKTokenizerHashEntry" ],

@@ -63,7 +63,7 @@ var searchData=
   ['data_5foffset_60',['data_offset',['../structCKAudioWavInfo.html#a7f03c9c155c83eadf60a4bf620d62ebd',1,'CKAudioWavInfo']]],
   ['data_5fwidth_5fbits_61',['data_width_bits',['../structMemorySlot.html#af95b0bc9c39a80072ba71c88506125d3',1,'MemorySlot']]],
   ['dataset_5fname_62',['dataset_name',['../structCKMetricsContext.html#a7ef94c2aea4187d50a9d1ef0f2d5fbd6',1,'CKMetricsContext']]],
-  ['decode_63',['decode',['../structCKDecoderFeatures.html#a90206c7d225f0f1d69aed180bb0921d4',1,'CKDecoderFeatures::decode'],['../structck__checked__latent__loop.html#a628af8fe739b4cdba19918473092fcff',1,'ck_checked_latent_loop::decode']]],
+  ['decode_63',['decode',['../structCKDecoderFeatures.html#a90206c7d225f0f1d69aed180bb0921d4',1,'CKDecoderFeatures::decode'],['../structCKTokenDecoderV8.html#a2a7ca3603de237cbf7817359ad653f30',1,'CKTokenDecoderV8::decode'],['../structck__checked__latent__loop.html#a628af8fe739b4cdba19918473092fcff',1,'ck_checked_latent_loop::decode']]],
   ['decode_5fhidden_64',['decode_hidden',['../structck__checked__latent__loop.html#a1ade91c345fe1a6494fe6710fb6fa3d4',1,'ck_checked_latent_loop']]],
   ['decode_5finput_65',['decode_input',['../structck__checked__latent__loop.html#a9eb45963e318b7ef92972e8127bbc0f9',1,'ck_checked_latent_loop']]],
   ['decode_5fposition_66',['decode_position',['../structck__checked__latent__loop.html#a62c5c83e56fa46eb76759bc57d9d2f66',1,'ck_checked_latent_loop']]],

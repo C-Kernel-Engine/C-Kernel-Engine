@@ -1,5 +1,17 @@
 var NAVTREEINDEX24 =
 {
+"structAffinityInfo.html#ac336f376702b1b1724111b291c9fac84":[1,0,0,4],
+"structAffinityInfo.html#ad7c543698d7fa66a65b006a8e16e5368":[1,0,0,1],
+"structAffinityInfo.html#aed549054fb9376cc874f3d8d710d1e89":[1,0,0,5],
+"structCKAudioWavInfo.html":[1,0,44],
+"structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90":[1,0,44,5],
+"structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd":[1,0,44,6],
+"structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19":[1,0,44,1],
+"structCKAudioWavInfo.html#a7f03c9c155c83eadf60a4bf620d62ebd":[1,0,44,3],
+"structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7":[1,0,44,4],
+"structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9":[1,0,44,0],
+"structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0":[1,0,44,2],
+"structCKBPEConfig.html":[1,0,45],
 "structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5":[1,0,45,2],
 "structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c":[1,0,45,4],
 "structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c":[1,0,45,3],
@@ -237,17 +249,5 @@ var NAVTREEINDEX24 =
 "structCKLayerBackwardParams.html#af47c65e499530a8b3ece76388b824eed":[1,0,65,30],
 "structCKLayerBackwardParams.html#afb6c0da50e07fdc05e2ad5c3e160f388":[1,0,65,53],
 "structCKLayerForwardParams.html":[1,0,66],
-"structCKLayerForwardParams.html#a070376c4c42bb40d7cdd919ea74c669b":[1,0,66,40],
-"structCKLayerForwardParams.html#a0a48ad009d13315fb1a18ec1f9aff5c8":[1,0,66,11],
-"structCKLayerForwardParams.html#a1002972e750e6b75ba1151cc4de47a05":[1,0,66,9],
-"structCKLayerForwardParams.html#a122026c6f33e91f706fc37dab39c10b2":[1,0,66,22],
-"structCKLayerForwardParams.html#a14ca061d781c1ed9631ff94df3e6278b":[1,0,66,41],
-"structCKLayerForwardParams.html#a16731d5e0724c25e7b807955d41be75a":[1,0,66,26],
-"structCKLayerForwardParams.html#a1d16cc6fe19fb9e3b934eccba86c35b0":[1,0,66,28],
-"structCKLayerForwardParams.html#a1fa5c8ae6f1c35f1edd9041c6007731d":[1,0,66,29],
-"structCKLayerForwardParams.html#a332fc12fb11a99adfd72dba034c56ea7":[1,0,66,34],
-"structCKLayerForwardParams.html#a3be9a0f9fae1ab8fddc30e14628d74a0":[1,0,66,32],
-"structCKLayerForwardParams.html#a402aac9e95e1c00fc1de2ab5a423a82d":[1,0,66,20],
-"structCKLayerForwardParams.html#a4a3337a600f787d4b2fe9ab83f7594c9":[1,0,66,18],
-"structCKLayerForwardParams.html#a4bad26d55e52ce0462fb8b4081880a0f":[1,0,66,23]
+"structCKLayerForwardParams.html#a070376c4c42bb40d7cdd919ea74c669b":[1,0,66,40]
 };
