@@ -2836,6 +2836,10 @@ TEST_SUITES = {
         "MiMo generated target and draft against independent causal reference and static replay",
         "parity", ROOT / "tests" / "test_v8_mimo_mtp.py", pytest=True, timeout_sec=150,
     ),
+    "v8_mtp_external": TestSuite(
+        "Native independent assistant rollback and token ID compatibility",
+        "parity", ROOT / "tests" / "test_v8_mtp_external.py", pytest=True, timeout_sec=30,
+    ),
     "v8_mtp_decode": TestSuite(
         "Native greedy target and draft replay with forced prefix mismatches",
         "parity", ROOT / "tests" / "test_v8_mtp_decode.py", pytest=True, timeout_sec=30,

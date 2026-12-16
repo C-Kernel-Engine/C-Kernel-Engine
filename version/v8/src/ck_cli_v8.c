@@ -46,6 +46,7 @@
 #include "tokenizer/true_bpe.h"
 #include "ck_features.h"
 #include "ck_model_abi_v8.h"
+#include "ck_token_decoder_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
 #ifdef CK_NATIVE_HTTP
@@ -2019,6 +2020,39 @@ fail:
     if (api->handle) dlclose(api->handle);
     memset(api, 0, sizeof(*api));
     return false;
+}
+
+void ck_token_decoder_close_v8(CKTokenDecoderV8 *decoder) {
+    if (!decoder || !decoder->handle) return;
+    decoder->release();
+    dlclose(decoder->handle);
+    memset(decoder, 0, sizeof(*decoder));
+}
+
+int ck_token_decoder_open_v8(CKTokenDecoderV8 *out, const char *library,
+                             const char *weights, const CKTokenDecoderV8 *exclude) {
+    ModelAPI api;
+    if (!out || out->handle || !weights || !load_model_api(library, &api)) return -1;
+    if ((exclude && exclude->handle == api.handle) ||
+        (api.has_descriptor && !(api.descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE)) ||
+        !api.init || !api.free_fn || !api.decode || !api.kv_reset || !api.get_logits ||
+        !api.get_active_tokens || !api.get_vocab_offsets || !api.get_vocab_strings ||
+        !api.get_vocab_strings_size || !api.get_vocab_size || !api.get_context || api.init(weights)) {
+        dlclose(api.handle);
+        return -1;
+    }
+    *out = (CKTokenDecoderV8){
+        .handle = api.handle, .decode = api.decode, .reset = api.kv_reset,
+        .release = api.free_fn, .logits = api.get_logits, .position = api.get_active_tokens,
+        .offsets = api.get_vocab_offsets, .strings = api.get_vocab_strings,
+        .bytes = api.get_vocab_strings_size, .vocab = api.get_vocab_size(),
+        .capacity = api.get_context()
+    };
+    if (out->capacity <= 0 || out->vocab <= 0) {
+        ck_token_decoder_close_v8(out);
+        return -1;
+    }
+    return 0;
 }
 
 /* ============================================================================
