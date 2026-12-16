@@ -1,5 +1,8 @@
 # Mochi 1 preview on a CPU
 
+**Experimental.** External runtime review is pending. The larger clip
+fails the full trajectory check described below.
+
 This is a bounded text-to-video inference path for the Diffusers conversion
 of [Genmo Mochi 1](https://www.genmo.ai/blog/mochi-1-a-new-sota-in-open-text-to-video).
 Start with a short numerical check. Four flow steps and a 48 by 32 frame
@@ -132,6 +135,48 @@ experiments. The original four-step oracle below uses the default attention
 provider. The native compact smoke produced bit-identical raw RGB and
 all seven displayed frames compared with that run. The measurement covers
 one prompt, seed, shape and BLAS installation.
+
+## Larger run and still image results
+
+The 320 × 192 command above completed on a shared Intel i7-14700T with six
+threads and MKL. The diagnostic Python host called generated C. Text took
+76.7 seconds, denoising took 2,165.6 seconds and decoding plus output took
+128.0 seconds. Total time was 39 minutes 30 seconds for 0.7 seconds of
+animation. This is a single run. The smaller native CLI test used a
+different shape and step count.
+
+**The larger run fails strict numerical verification.** Run the verifier
+below with `build/wider` as the output directory argument to reproduce
+the comparison. The independent 12-thread CPU reference regenerated the
+tokens, text features and noise. The first 19 updates passed. The 20th
+(`step19`) crossed the 0.001 maximum absolute error limit at 0.001164.
+The peak latent error was 0.02671. Final raw RGB differed by up to
+0.006584, with 2,155 of 1,290,240 values over the limit. After display
+conversion, 7,954 channels differed by one level and the rest matched.
+All saved APNG frames matched CKE's own display conversion exactly.
+
+Replaying updates 20 through 24 individually with CKE's saved incoming
+latent and text features gave a worst single-update error of 0.0002642.
+This is consistent with accumulated drift. The test does not establish
+which operation first introduced the difference.
+
+The decoder in isolation, given the same final CKE latent, passed with
+maximum RGB error 0.00004852. Both independent trajectories lost the red
+object in frames four and five. Counting pixels with red above 120 and
+more than 80 above both other channels gave the same counts in every
+frame across implementations. Neither produced the requested rolling
+motion. Treat this run as an investigation fixture.
+
+A separate one-frame run used the same video model. All four updates
+and 12,288 raw RGB values passed the reference check with maximum RGB
+error 0.00005007. The output is abstract. This tests the single-frame
+shape only.
+
+```sh
+python -m version.v8.scripts.run_mochi_v8 checkpoints/mochi1 build/still \
+  --prompt 'A blue ball rolls.' --frames 1 --height 64 --width 64 \
+  --steps 4 --guidance 1 --seed 27 --compact --fast-attention
+```
 
 ## Verify the result
 
