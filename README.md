@@ -1032,10 +1032,27 @@ The summary embeds three release notes in real project material. The
 native MTP header. The task request stays at the end of the input.
 `--prompt-tokens` is the input length alone. A 32K model window cannot
 fit a 32K input plus a multi-token continuation. Use a compatible larger
-window for 32768 or 65536 input IDs. Capture the CPU mask with the results.
+window for 32768 or 65536 input IDs. The Linux driver records the CPU
+mask. Use `--placement physical` for one logical CPU per allowed core or
+`--placement largest-l3` for the largest visible group sharing an L3.
+Omit `--threads` to match the selected CPU count. Use taskset to compare
+other groups. These choices constrain scheduling without ranking cores.
+
+For work completion measurements, pass the checkpoint's complete list
+of stop IDs, e.g. `--eos 151643` for MiMo-7B-Base. Only committed target
+tokens stop generation. The ID remains in the parity trace and is excluded
+from decoded content and its rate. Without stop IDs this is a fixed-budget
+runtime test and can count tokens after end of text.
+
+Add `--adaptive` to compare each fixed depth with native cost control.
+Each trial first measures target-only decode nanoseconds per emitted ID.
+After at least eight new committed tokens the native loop halves depth
+if its elapsed time per token exceeds that budget. Depth zero retires
+the draft for this request. This cannot recover draft prefill cost.
+Rebuild the standalone binary before using the new options.
 
 The offline driver uses the tokenizers package. The native executable
-processes fixed token budgets without chat wrapping, stop-string handling
+processes bounded token budgets without chat wrapping, stop-string handling
 or a server. The run saves the exact IDs, decoded text, timings, transaction
 counts and hashes. Each depth must match batched target-only IDs. Only
 trust a run with the `complete` marker. Compare end-to-end time separately
