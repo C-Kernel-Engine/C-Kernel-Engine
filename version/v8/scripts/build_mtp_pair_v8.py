@@ -136,6 +136,7 @@ def package(folder, target, draft, readers, *, packed=False, q8_activations=Fals
 
 
 def link_pair(folder, sources, capacity):
+    (folder/"SHA256SUMS").unlink(missing_ok=True)
     from version.v8.scripts.mtp_verify_v8 import emit_verify
     count = emit_verify(folder/"target", capacity)
     subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static", f"-DCK_PACKET_OPS={count}",
@@ -144,10 +145,21 @@ def link_pair(folder, sources, capacity):
                     ROOT/"src/runtime/checked_mtp_decode.c", folder/"verify.c",
                     folder/"draft/generated.c", *(ROOT/p for p in sorted(sources)), "-lm", "-lpthread",
                     "-o", folder/"decode"], check=True)
-    with (folder/"SHA256SUMS").open("w") as manifest:
-        for name in ("decode", "target.bin", "draft.bin"):
-            with (folder/name).open("rb") as f:
-                print(hashlib.file_digest(f, "sha256").hexdigest(), name, file=manifest)
+    publish_manifest(folder)
+
+
+def publish_manifest(folder):
+    """Make all three digests visible together after the pair is ready."""
+    staging = folder/".SHA256SUMS.tmp"
+    stream = staging.open("x")
+    try:
+        with stream as manifest:
+            for name in ("decode", "target.bin", "draft.bin"):
+                with (folder/name).open("rb") as f:
+                    print(hashlib.file_digest(f, "sha256").hexdigest(), name, file=manifest)
+        staging.replace(folder/"SHA256SUMS")
+    finally:
+        staging.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
