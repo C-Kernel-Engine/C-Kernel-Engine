@@ -93,3 +93,31 @@ python -m tests.replay_trained_qwen_mtp --teacher "$OUT/teacher" \
 <p>Inspect trained/report.json, baseline/baseline.json and live/live.json.
 The trained/head.npz artifact depends on the frozen table and teacher manifest.
 Keep the checkpoint, captures and generated libraries local.</p>
+
+<h2>Does a specialized adapter transfer across tasks?</h2>
+<p>The optional domain experiment keeps the publisher's NextN block and target
+frozen. It feeds the draft's final hidden row and current token embedding to
+a width-32 residual adapter before the frozen vocabulary projection. The
+adapter has 248,352 trainable parameters. Its output projection starts at
+zero. Replaying this identity control must reproduce every publisher proposal.
+Only the residual adapter receives generated AdamW updates.</p>
+<p>Use the checkpoint, companion and build from the preceding example.
+Choose fresh output directories for each run.</p>
+<pre><code>python -m tests.capture_qwen_mtp_teacher --domains --tokens 17 \
+  --checkpoint "$TARGET" --companion "$OUT/draft.safetensors" --out "$OUT/domains"
+python -m tests.bench_qwen_mtp_domains --teacher "$OUT/domains" \
+  --config "$TARGET/config.json" --companion "$OUT/draft.safetensors" \
+  --out "$OUT/transfer" --steps 5</code></pre>
+<p>Both adapters start from the same seed. One trains on five coding prompts.
+The other trains on one prompt per domain, including one shared coding prompt.
+Training requires equal numbers of prediction positions. Three separate prompts
+per domain are reserved for evaluation. The first generated token anchors the
+draft, leaving up to 16 scored predictions per request.</p>
+<p>Inspect <code>transfer/report.json</code>. For each held-out domain, compare
+the publisher, code and mixed match counts against the same target IDs.
+<code>_gained</code> counts misses corrected by the adapter and <code>_lost</code>
+counts previously correct predictions it broke. Positions within a prompt
+are correlated. Prompt wording and formatting can affect the results.
+This offline test measures one-step agreement under the teacher's history.
+Actual acceptance, latency and response quality require separate evaluation.
+Keep each exported adapter with the report that identifies its teacher and draft.</p>

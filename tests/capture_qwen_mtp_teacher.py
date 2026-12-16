@@ -50,7 +50,13 @@ def main():
     for key in ("checkpoint", "companion", "out"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--tokens", type=int, default=7)
+    parser.add_argument(
+        "--domains", action="store_true", help="use fixed domain transfer splits"
+    )
     args = parser.parse_args()
+    prompts = PROMPTS
+    if args.domains:
+        from tests.mtp_domain_prompts import PROMPTS as prompts
     if not 2 <= args.tokens <= 64:
         parser.error("use 2 to 64 tokens")
     folder = args.checkpoint
@@ -84,7 +90,7 @@ def main():
             raise ValueError("expected BF16")
         np.save(args.out / "table.npy", table.view(torch.uint16).numpy())
         meta["table_sha256"] = digest(args.out / "table.npy")
-        for split, group, prompt in PROMPTS:
+        for split, group, prompt in prompts:
             ids = tokenizer.encode(prompt).ids
             start = len(ids)
             times = []

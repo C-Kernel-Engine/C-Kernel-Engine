@@ -3,6 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.bench_qwen_mtp_domains import experiment, selections, summarize
+from tests.mtp_domain_prompts import PROMPTS, TASKS
 from tests.mtp_training_fixture import DraftHead, Trainer, initialize
 
 ENGINE = Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"
@@ -178,3 +180,58 @@ def test_training_requires_generated_step(tmp_path, monkeypatch):
     assert trainer.lib.ck_train_get_opt_step() == 1
     for k, value in trainer.snapshot().items():
         np.testing.assert_array_equal(value, before[k])
+
+
+def test_transfer_split():
+    assert len(PROMPTS) == len({p.strip() for _, _, p in PROMPTS}) == 24
+    rows = {key: {"split": split, "labels": [1, 2]} for split, key, _ in PROMPTS}
+    arms = selections(rows)
+    assert all(k.startswith("code_") for k in arms["code"])
+    assert {k.split("_")[0] for k in arms["mixed"]} == set(TASKS)
+    assert all(rows[k]["split"] == "train" for keys in arms.values() for k in keys)
+    rows["code_0"]["labels"].pop()
+    with pytest.raises(ValueError, match="unequal"):
+        selections(rows)
+
+
+def test_paired_positions_only():
+    trace = {"labels": [2, 4], "publisher": [2, 3], "code": [1, 3], "mixed": [2, 4]}
+    rows = {"code_0": dict(trace, split="train"), "code_5": dict(trace, split="test")}
+    assert summarize(rows) == {
+        "code": {
+            "prompts": 1,
+            "positions": 2,
+            "publisher": 1,
+            "code": 0,
+            "mixed": 2,
+            "code_gained": 0,
+            "code_lost": 1,
+            "mixed_gained": 1,
+            "mixed_lost": 0,
+        }
+    }
+    rows["code_5"]["mixed"] = [2]
+    with pytest.raises(ValueError):
+        summarize(rows)
+
+
+def test_generated_residual_experiment(tmp_path):
+    rng = np.random.default_rng(7)
+    table = rng.normal(size=(19, 8)).astype("f4")
+    before = table.copy()
+    records = {}
+    for split, key, _ in PROMPTS:
+        x = rng.normal(size=(3, 8)).astype("f4")
+        records[key] = {
+            "split": split,
+            "states": x,
+            "proposals": (x @ table.T).argmax(1),
+            "tokens": np.arange(3, dtype=np.int32),
+            "labels": np.arange(1, 4, dtype=np.int32),
+        }
+    report = experiment(records, table, tmp_path, ENGINE, 2)
+    assert set(report["held_out"]) == set(TASKS)
+    assert all(r["positions"] == 9 for r in report["held_out"].values())
+    assert all(r["rows"] == 15 for r in report["runs"].values())
+    assert report["runs"]["mixed"]["sha256"] != report["runs"]["code"]["sha256"]
+    np.testing.assert_array_equal(before, table)
