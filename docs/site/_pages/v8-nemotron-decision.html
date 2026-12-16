@@ -1,0 +1,74 @@
+<!-- TITLE: NVIDIA Nemotron 3.5 Decision 8B on CPU -->
+<!-- NAV: architecture -->
+<div class="container">
+<h1>NVIDIA Nemotron 3.5 Decision 8B on CPU</h1>
+<p>This experimental v8 runner scores named questions about text or JSON state.
+The <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16/tree/23d5cfcfa6df559b92b1d4be81c7d980055f829e">pinned BF16 release</a>
+uses a bidirectional Ministral 3 backbone. It returns probabilities without
+decoding any text tokens.</p>
+<h2>Try the invoice example</h2>
+<p>Start from the repository root in a CKE Python environment with Python 3.11+
+and an AVX2 Linux host, a C compiler and an LP64 BLAS library exporting
+<code>dgemm_</code>. Use a trusted library path. Allow 17 GB for the model and at
+least another 19 GB for temporary arena storage. A 64 GB host is recommended.
+This example uses the MKL runtime on the test host. Adjust its path locally.</p>
+<pre><code class="language-sh">python -m pip install numpy tokenizers jinja2 jsonschema huggingface_hub
+export CK_NEMOTRON_DECISION=&quot;$PWD/checkpoints/nemotron-decision&quot;
+hf download nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 \
+  --revision 23d5cfcfa6df559b92b1d4be81c7d980055f829e \
+  --include '*.safetensors' model.safetensors.index.json config.json tokenizer.json decision.json decision_template.jinja \
+  --local-dir &quot;$CK_NEMOTRON_DECISION&quot;
+export CK_BLAS_LIBRARY=/opt/intel/oneapi/mkl/2026.0/lib/libmkl_rt.so
+export MKL_THREADING_LAYER=GNU MKL_NUM_THREADS=8 CK_NUM_THREADS=8 OMP_NUM_THREADS=8
+python -m version.v8.decision.nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
+  tests/fixtures/nemotron_decision/request.json build/decision-invoice
+</code></pre>
+<p>Use a fresh output directory. Inspect <code>report.json</code> for scores in the input
+option order, answers, token counts and native call time. The directory also
+contains the generated C source, circuit, layout and shared library. The
+temporary arena is deleted after execution. The library requires a populated
+arena. It cannot run by itself. Input state should be treated as sensitive.</p>
+<h2>Execution contract</h2>
+<p>Python verifies the pinned metadata and tensor shards, renders the publisher
+template, tokenizes each read and binds the compact embedding and option rows.
+No checkpoint Python modules are executed during CKE inference. Each question
+gets its own copy of the state. Positions restart and half-open attention
+ranges isolate reads in one graph. All 34 layers execute through the checked
+C compiler, including grouped-query attention, YaRN rotary embeddings,
+SwiGLU and the final masked-row readout. The CKE projection provider uses
+BF16 storage and double precision BLAS accumulation. Python applies softmax
+and formats choice, boolean (<code>noul</code>) and ordered score results.</p>
+<p>The current limit is 512 total input tokens including repeated state. Longer
+requests, supplied media and reserved control tokens fail closed. Shared-state
+layout variants, NVFP4, training, HTTP and a native terminal host are outside
+this implementation.</p>
+<h2>Verification</h2>
+<pre><code class="language-sh">mkdir -p build/decision-tmp
+TMPDIR=&quot;$PWD/build/decision-tmp&quot; python -m pytest -q -rs tests/test_v8_nemotron_decision.py
+</code></pre>
+<p>The small generated two-block fixture compares against separate PyTorch
+reads and checks isolation after a token change. The asset checks require
+<code>CK_NEMOTRON_DECISION</code>. The token hashes in <code>reads.json</code> cover little-endian
+32-bit IDs from NVIDIA's <code>prepare_decisions</code> with Transformers 5.25.1.</p>
+<h2>First CPU replay</h2>
+<p>On a shared Core i7-14700T with MKL and eight threads, the generated
+call took 54.37 seconds for 420 input tokens across three independent reads.
+Compilation, shard verification and binding are excluded. There were
+514 generated calls and a 17,829,840,256-byte arena. This single example
+is a functional check. It does not establish performance or accuracy across
+a workload.</p>
+<p>The invoice went to billing (0.999245). The probability of a duplicate
+charge was 0.998935. The most likely urgency was level 1, requiring
+follow-up, with an expected score of 0.999139 out of 2.</p>
+<p><strong>Exact BF16 score verification fails.</strong> The reference in <code>scores.json</code>
+comes from the pinned NVIDIA model's <code>decide</code> with Transformers 5.25.1,
+CPU BF16, eager attention, optional kernels disabled and separate reads.
+All four choice and boolean scores matched exactly. For urgency the
+reference returned [7.0625, 13.5, 6.28125] and CKE returned
+[7.09375, 13.5625, 6.28125]. The exact asset assertion remains active.</p>
+<p>Replaying urgency alone gave the same CKE scores. All 606,208 values
+matched after the first normalization. The first query projection differed
+in 21 values, with maximum absolute difference 0.015625. Later block
+outputs diverged further. This establishes an early rounding difference
+and leaves the downstream error attribution open.</p>
+</div>

@@ -112,3 +112,24 @@ def test_official_read_layout():
     for state in ("<SPECIAL_100>", "<|im_start|>", "too long " * 600):
         with pytest.raises(ValueError):
             prepare(root, {**request, "state": state})
+
+
+@pytest.fixture(scope="module")
+def invoice(tmp_path_factory):
+    root = checkpoint()
+    request = json.loads((FIXTURES / "request.json").read_text())
+    return run(root, request, tmp_path_factory.mktemp("model") / "invoice")
+
+
+def test_publisher_scores(invoice):
+    """Pinned NVIDIA eager BF16 scores from three separate reads."""
+    reference = json.loads((FIXTURES / "scores.json").read_text())
+    assert invoice["raw_scores"] == reference
+
+
+def test_invoice_outcomes(invoice):
+    report = invoice
+    assert report["usage"] == {"input_tokens": 420, "output_tokens": 0}
+    assert report["answers"]["team"]["choice"] == "billing"
+    assert report["answers"]["duplicate"]["noul"] > .99
+    assert abs(report["answers"]["urgency"]["score"] - 1.) < .01
