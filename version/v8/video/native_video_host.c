@@ -1,7 +1,6 @@
 /* Fixed-shape CPU video host. All learned operations, guidance and Euler
  * integration run in the checked entries emitted by the v8 compiler. */
 #define _GNU_SOURCE
-#include <dlfcn.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <math.h>
@@ -25,7 +24,8 @@ typedef struct {
   const char *sha;
 } Asset;
 typedef struct {
-  const char *library, *symbol, *identity, *sha;
+  const char *symbol;
+  int (*run)(uint8_t *, size_t);
   size_t size;
   Span ids, buckets, text, latent, time_features, angles, unit, delta, guidance,
       negative, velocity, mean, std, output;
@@ -88,37 +88,9 @@ static void bind_constant(Mapping a, Span dst, Mapping constants, Span src) {
   put(a, dst, at(constants, src), src.bytes);
 }
 
-typedef int (*Entry)(uint8_t *, size_t);
-typedef const char *(*Identity)(void);
-typedef struct {
-  void *handle;
-  int fd;
-  Entry run;
-  const Stage *stage;
-} Library;
-
-static Library load(const Stage *s) {
-  int fd = checked_open(s->library, 0, s->sha);
-  char path[64];
-  snprintf(path, sizeof(path), "/proc/self/fd/%d", fd);
-  void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-  if (!lib)
-    fail(dlerror());
-  Identity identity = (Identity)dlsym(lib, "ck_checked_bundle_build_identity");
-  Entry run = (Entry)dlsym(lib, s->symbol);
-  if (!identity || !run || strcmp(identity(), s->identity))
-    fail("wrong entry identity");
-  return (Library){lib, fd, run, s};
-}
-
-static void invoke(Library lib, Mapping a) {
-  if (a.bytes < lib.stage->size || lib.run(a.base, lib.stage->size))
-    fail(lib.stage->symbol);
-}
-
-static void release(Library lib) {
-  dlclose(lib.handle);
-  close(lib.fd);
+static void invoke(const Stage *s, Mapping a) {
+  if (a.bytes < s->size || s->run(a.base, s->size))
+    fail(s->symbol);
 }
 
 static int tokenize(const char *prompt, int32_t *ids) {
@@ -166,13 +138,11 @@ static void encode(float *contexts[2], int32_t *ids) {
       put(a, s->buckets, &zero, 4);
     else
       bind_constant(a, s->buckets, c, c_buckets);
-    Library lib = load(s);
-    invoke(lib, a);
+    invoke(s, a);
     contexts[i] = malloc(s->output.bytes);
     if (!contexts[i])
       fail("context allocation");
     memcpy(contexts[i], at(a, s->output), s->output.bytes);
-    release(lib);
   }
   munmap(a.base, a.bytes);
   munmap(c.base, c.bytes);
@@ -180,10 +150,10 @@ static void encode(float *contexts[2], int32_t *ids) {
 
 static void sample(Mapping c, float *contexts[2]) {
   Mapping a = map_asset(flow_file);
-  Library branches[] = {load(&flow0), load(&flow1)};
+  const Stage *branches[] = {&flow0, &flow1};
   for (int i = 0; i < STEPS; i++) {
     for (int j = 1; j >= 0; j--) {
-      const Stage *s = branches[j].stage;
+      const Stage *s = branches[j];
       put(a, s->text, contexts[j], j ? text1.output.bytes : text0.output.bytes);
       bind_constant(a, s->latent, c, c_noise);
       bind_constant(a, s->angles, c, c_positions);
@@ -211,8 +181,6 @@ static void sample(Mapping c, float *contexts[2]) {
     }
     fprintf(stderr, "flow %d/%d\n", i + 1, STEPS);
   }
-  release(branches[0]);
-  release(branches[1]);
   munmap(a.base, a.bytes);
 }
 
@@ -315,8 +283,6 @@ int main(int argc, char **argv) {
             count);
     return 2;
   }
-  if (!getenv("CK_BLAS_LIBRARY"))
-    fail("set CK_BLAS_LIBRARY");
   if (access(argv[2], F_OK) == 0 || (argc == 4 && access(argv[3], F_OK) == 0))
     fail("output exists");
   float *contexts[2];
@@ -329,8 +295,7 @@ int main(int argc, char **argv) {
   bind_constant(a, decoder0.latent, c, c_noise);
   bind_constant(a, decoder0.mean, c, c_mean);
   bind_constant(a, decoder0.std, c, c_std);
-  Library decoder = load(&decoder0);
-  invoke(decoder, a);
+  invoke(&decoder0, a);
   if (decoder0.output.bytes != 12ULL * HEIGHT * WIDTH * FRAMES)
     fail("RGB dimensions");
   float *rgb = at(a, decoder0.output);
@@ -345,7 +310,6 @@ int main(int argc, char **argv) {
   if (!file)
     fail("opening animation");
   animation(file, rgb);
-  release(decoder);
   munmap(a.base, a.bytes);
   munmap(c.base, c.bytes);
   close(directory);

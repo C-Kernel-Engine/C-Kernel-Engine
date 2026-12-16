@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.replay_mochi_v8 import buckets, schedule, time_features
 from version.v8.scripts.build_mochi_v8 import decoder, denoiser, text_encoder
-from version.v8.scripts.run_mochi_v8 import buckets, schedule, time_features
 
 
 @pytest.fixture(scope="module")
@@ -189,19 +189,47 @@ def test_generated_video_providers(tmp_path):
     assert run(arena, len(arena)) != 0
 
 
-def test_generated_projection_workspace(tmp_path, monkeypatch):
+@pytest.fixture
+def lp64_blas(tmp_path, monkeypatch):
     import os
     from ctypes.util import find_library
 
-    from version.v8.scripts.build_mochi_v8 import Circuit
-    from version.v8.scripts.compile_checked_bundle_v8 import (
-        compile_checked_weight_graph,
-    )
-
     blas = os.environ.get("CK_BLAS_LIBRARY") or find_library("blas")
     if not blas or not hasattr(ct.CDLL(blas), "cblas_sgemm"):
-        pytest.skip("LP64 CBLAS unavailable")
+        # Exercise the real generated staging allocation and LP64 call even
+        # when the runner has no system BLAS. Never use this outside the test.
+        blas = str(tmp_path / "reference.so")
+        subprocess.run(
+            ["cc", "-shared", "-fPIC", "-O2", "-x", "c", "-", "-o", blas],
+            input="""
+            #include <stdlib.h>
+            void cblas_sgemm(int layout, int ta, int tb, int m, int n, int k,
+                float alpha, const float *a, int lda, const float *b, int ldb,
+                float beta, float *c, int ldc) {
+                if (layout != 101 || ta != 111 || (tb != 112 && tb != 111) ||
+                    beta != 0 || lda < k || ldb < (tb == 112 ? k : n) || ldc < n)
+                    abort();
+                for (int i = 0; i < m; ++i)
+                    for (int j = 0; j < n; ++j) {
+                        float sum = 0;
+                        for (int l = 0; l < k; ++l)
+                            sum += a[i*lda+l] * b[tb == 112 ? j*ldb+l : l*ldb+j];
+                        c[i*ldc+j] = alpha * sum;
+                    }
+            }
+            """,
+            text=True,
+            check=True,
+        )
     monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
+
+
+def test_generated_projection_workspace(tmp_path, lp64_blas):
+    from version.v8.scripts.build_mochi_v8 import Circuit
+    from version.v8.scripts.checked_circuit_authoring_v8 import select_contiguous_sgemm
+    from version.v8.scripts.compile_checked_bundle_v8 import SharedWeightArena
+    from version.v8.scripts.run_mochi_v8 import Entry
+
     # A video expansion can exceed the default transformer scratch reservation.
     graph = Circuit("wide_projection", 4, 1, 4, 1)
     x = graph.input("pixels", 512 * 4)
@@ -211,16 +239,25 @@ def test_generated_projection_workspace(tmp_path, monkeypatch):
         k: rng.normal(size=shape).astype(np.float32)
         for k, (shape, _) in graph.weights.items()
     }
-    run, arena, view, _ = compile_checked_weight_graph(
-        tmp_path, graph.graph, values, graph.weights, source_config=graph.config()
-    )
     pixels = rng.normal(size=(512, 4)).astype(np.float32)
-    view("pixels")[:] = pixels.ravel()
-    assert run(arena, len(arena)) == 0
     expected = pixels @ values["expand.weight"].T + values["expand.bias"]
-    np.testing.assert_allclose(
-        view(graph.output), expected.ravel(), rtol=2e-6, atol=2e-6
-    )
+
+    class Weights:
+        def tensor(self, key, shape):
+            assert list(values[key].shape) == shape
+            return values[key]
+
+    for mode in ("native", "sgemm"):
+        if mode == "sgemm":
+            select_contiguous_sgemm(graph.ops[0])
+        entry = Entry(tmp_path / mode, graph, Weights(), SharedWeightArena(directory=tmp_path))
+        with pytest.raises(ValueError, match="wrong dtype"):
+            entry(pixels=pixels.astype(np.float64))
+        with pytest.raises(ValueError, match="wrong length"):
+            entry(pixels=pixels[:-1])
+        np.testing.assert_allclose(
+            entry(pixels=pixels), expected.ravel(), rtol=2e-6, atol=2e-6
+        )
 
 
 def test_guided_checkpoint_trajectory(tmp_path):
@@ -238,7 +275,7 @@ def test_guided_checkpoint_trajectory(tmp_path):
         [
             sys.executable,
             "-m",
-            "version.v8.scripts.run_mochi_v8",
+            "tests.replay_mochi_v8",
             checkpoint,
             str(out),
             "--prompt",
@@ -262,7 +299,7 @@ def test_guided_checkpoint_trajectory(tmp_path):
         [
             sys.executable,
             "-m",
-            "version.v8.scripts.verify_mochi_v8",
+            "tests.verify_mochi_v8",
             checkpoint,
             str(out),
         ],
@@ -272,7 +309,7 @@ def test_guided_checkpoint_trajectory(tmp_path):
 
 def test_rectangular_rotary_grid():
     """Exercise the one-ULP edge difference on a non-square patch grid."""
-    from version.v8.scripts.run_mochi_v8 import rope
+    from tests.replay_mochi_v8 import rope
 
     # Unit frequency per axis isolates coordinates from dot-product rounding.
     table = rope(np.eye(3, dtype=np.float32), 2, 4, 6)
@@ -316,19 +353,12 @@ def test_wide_rms_preserves_small_squares(tmp_path):
     np.testing.assert_array_equal(actual[0], actual[1, ::-1])
 
 
-def test_compact_projection(tmp_path, monkeypatch):
-    import os
-    from ctypes.util import find_library
-
+def test_compact_projection(tmp_path):
     from version.v8.scripts.build_mochi_v8 import Circuit
     from version.v8.scripts.compile_checked_bundle_v8 import (
         compile_checked_weight_graph,
     )
 
-    blas = os.environ.get("CK_BLAS_LIBRARY") or find_library("blas")
-    if not blas or not hasattr(ct.CDLL(blas), "cblas_sgemm"):
-        pytest.skip("LP64 CBLAS unavailable")
-    monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
     rng = np.random.default_rng(73)
     x = rng.normal(size=(5, 63)).astype(np.float32)
     bias = rng.normal(size=71).astype(np.float32)
@@ -346,9 +376,9 @@ def test_compact_projection(tmp_path, monkeypatch):
         run, arena, view, _ = compile_checked_weight_graph(
             folder, g.graph, weights, g.weights, source_config=g.config()
         )
-        view("x")[:] = x.ravel()
+        view("x").reshape(-1)[:] = x.ravel()
         assert run(arena, len(arena)) == 0
-        results.append(view(g.output).copy())
+        results.append(view(g.output).flatten())
     np.testing.assert_array_equal(*results)
     np.testing.assert_allclose(
         results[1], (x @ expanded.T + bias).ravel(), atol=1e-5, rtol=2e-6
@@ -366,7 +396,8 @@ def test_compact_projection_bounds(tmp_path):
             "-fPIC",
             "-I",
             str(root / "include"),
-            str(root / "src/kernels/linear_rows_sgemm_checked.c"),
+            str(root / "src/kernels/linear_rows_bf16_weight_checked.c"),
+            str(root / "src/kernels/linear_rows_checked.c"),
             str(root / "src/ck_threadpool.c"),
             str(root / "src/ckernel_strict.c"),
             "-lm",
@@ -377,7 +408,7 @@ def test_compact_projection_bounds(tmp_path):
         ],
         check=True,
     )
-    fn = ct.CDLL(str(lib)).ck_linear_rows_bf16_weight_sgemm_checked
+    fn = ct.CDLL(str(lib)).ck_linear_rows_bf16_weight_checked
     fn.argtypes = [ct.c_void_p, ct.c_size_t] * 5 + [ct.c_size_t] * 3
     x, w, b, y, s = [np.ones(n, np.float32) for n in (3, 3, 2, 2, 8)]
     args = [
@@ -411,10 +442,11 @@ def test_compact_projection_bounds(tmp_path):
 
 def test_native_video_host(tmp_path):
     """Use tiny entry fixtures to exercise the actual C scheduler and APNG writer."""
-    import os
     import struct
 
-    from version.v8.scripts.package_mochi_v8 import compile_host, digest
+    from tests.package_mochi_v8 import compile_host, digest, stage
+    from version.v8.scripts.build_mochi_v8 import Circuit
+    from version.v8.scripts.compile_checked_bundle_v8 import SharedWeightArena
 
     if not Path("/proc/self/exe").exists():
         pytest.skip("Linux host required")
@@ -422,28 +454,39 @@ def test_native_video_host(tmp_path):
     (tmp_path / "vocab.bin").write_bytes(
         b"".join(struct.pack("=If", len(t.encode()), -1.0) + t.encode() for t in vocab)
     )
-    for file in ["flow", "text", "decoder", "constants"]:
+    for file in ["flow", "text", "constants"]:
         (tmp_path / (file + ".bin")).write_bytes(bytes(4096))
     (tmp_path / "fake.c").write_text("""
 #include <stdint.h>
 #include <stddef.h>
-const char *ck_checked_bundle_build_identity(void) {return "fixture";}
-int encode(uint8_t *a,size_t n) {*(float*)(a+16)=*(int32_t*)a;return n!=4096;}
+int fixture_encode(uint8_t *a,size_t n) {*(float*)(a+16)=*(int32_t*)a;return n!=4096;}
 int negative(uint8_t *a,size_t n) {*(float*)(a+24)=*(float*)(a+4);return 0;}
 int step(uint8_t *a,size_t n) {
     *(float*)(a+28)=*(float*)a+*(float*)(a+4)-*(float*)(a+8);
     return 0;
 }
-int decode(uint8_t *a,size_t n) {
-    for(int i=0;i<6;i++) ((float*)(a+16))[i]=*(float*)a/8;
-    return 0;
-}
 """)
-    lib = tmp_path / "fixture.so"
-    subprocess.run(
-        ["cc", "-shared", "-fPIC", str(tmp_path / "fake.c"), "-o", str(lib)], check=True
-    )
-    header = ["enum { WIDTH=1, HEIGHT=1, FRAMES=2, STEPS=2, TOKENS=2, VOCAB=5 };"]
+
+    class Weights:
+        def tensor(self, name, shape, dtype="F32"):
+            if dtype == "BF16":
+                return np.full(shape, 0x3E00, dtype=np.uint16)  # 1/8
+            return np.zeros(shape, dtype=np.float32)
+
+    graph = Circuit("decoder", 1, 1, 6, 1)
+    graph.compact = True
+    latent = graph.add(graph.input("latent", 1), graph.input("mean", 1))
+    latent = graph.add(latent, graph.input("std", 1))
+    graph.finish(graph.linear(latent, "projection", 1, 6))
+    shared = SharedWeightArena(backing_path=tmp_path / "decoder.bin")
+    sources = {tmp_path / "fake.c"}
+    desc = stage(tmp_path, "decoder0", graph, Weights(), shared, sources)
+    shared.backing.close()
+    header = [
+        "enum { WIDTH=1, HEIGHT=1, FRAMES=2, STEPS=2, TOKENS=2, VOCAB=5 };",
+        "extern int ck_video_decoder0(uint8_t *, size_t);",
+        f"static const Stage decoder0={desc};",
+    ]
     for file in tmp_path.glob("*.bin"):
         header.append(
             f'static const Asset {file.stem}_file={{"{file.name}",{file.stat().st_size},"{digest(file)}"}};'
@@ -451,8 +494,8 @@ int decode(uint8_t *a,size_t n) {
     header.append("""static const Span c_noise={0,4}, c_positions={4,4}, c_guidance={8,4},
         c_buckets={12,16}, c_mean={28,4}, c_std={32,4}, c_times={40,2048}, c_deltas={2100,8};""")
     for name, symbol, fields in (
-        ("text0", "encode", ".ids={0,8},.buckets={24,16},.output={16,4}"),
-        ("text1", "encode", ".ids={0,4},.buckets={24,4},.output={16,4}"),
+        ("text0", "fixture_encode", ".ids={0,8},.buckets={24,16},.output={16,4}"),
+        ("text1", "fixture_encode", ".ids={0,4},.buckets={24,4},.output={16,4}"),
         (
             "flow1",
             "negative",
@@ -463,15 +506,15 @@ int decode(uint8_t *a,size_t n) {
             "step",
             ".latent={0,4},.text={4,4},.negative={8,4},.delta={12,4},.angles={16,4},.unit={20,4},.guidance={32,4},.time_features={64,1024},.output={28,4}",
         ),
-        ("decoder0", "decode", ".latent={0,4},.mean={4,4},.std={8,4},.output={16,24}"),
     ):
+        header.append(f"extern int {symbol}(uint8_t *, size_t);")
         header.append(
-            f'static const Stage {name}={{.library="fixture.so",.symbol="{symbol}",.identity="fixture",.size=4096,.sha="{digest(lib)}",{fields}}};'
+            f'static const Stage {name}={{.symbol="{symbol}",.run={symbol},.size=4096,{fields}}};'
         )
     (tmp_path / "bindings.h").write_text("\n".join(header))
-    compile_host(tmp_path)
+    compile_host(tmp_path, sources)
     exe = tmp_path / "ck-video"
-    env = {**os.environ, "PATH": "", "CK_BLAS_LIBRARY": "unused"}
+    env = {"PATH": ""}
     assert subprocess.check_output([exe, "--tokens", "a"], env=env).split() == [
         b"3",
         b"1",
@@ -486,26 +529,19 @@ int decode(uint8_t *a,size_t n) {
         assert b"acTL" in image.read_bytes() and b"fdAT" in image.read_bytes()
     failed = tmp_path / "failed.png"
     assert subprocess.run([exe, "a b", failed], env=env, check=False).returncode == 2
-    lib.write_bytes(b"wrong")
+    (tmp_path / "flow.bin").write_bytes(b"wrong")
     assert subprocess.run([exe, "a", failed], env=env, check=False).returncode != 0
     assert not failed.exists()
 
 
-def test_video_sgemm_attention(tmp_path, monkeypatch):
-    import os
-    from ctypes.util import find_library
-
+def test_video_sgemm_attention(tmp_path, lp64_blas):
     from version.v8.scripts.build_mochi_v8 import Circuit
     from version.v8.scripts.compile_checked_bundle_v8 import (
         compile_checked_weight_graph,
     )
 
-    blas = os.environ.get("CK_BLAS_LIBRARY") or find_library("blas")
-    if not blas or not hasattr(ct.CDLL(blas), "cblas_sgemm"):
-        pytest.skip("LP64 CBLAS unavailable")
-    monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
     g = Circuit("pooled_attention", 32, 2, 32, 7)
-    g.fast_attention = True
+    from tests.replay_mochi_v8 import select_video_sgemm_attention
     rng = np.random.default_rng(81)
     q, k, v = [rng.normal(size=(n, 2, 16)).astype(np.float32) for n in (7, 11, 11)]
     g.finish(
@@ -513,6 +549,7 @@ def test_video_sgemm_attention(tmp_path, monkeypatch):
             g.input("q", q.size), g.input("k", k.size), g.input("v", v.size), 2, 16
         )
     )
+    select_video_sgemm_attention(g)
     run, arena, view, _ = compile_checked_weight_graph(
         tmp_path, g.graph, {}, g.weights, source_config=g.config()
     )

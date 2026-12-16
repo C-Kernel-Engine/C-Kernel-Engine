@@ -186,30 +186,3 @@ int ck_gelu_rows_vector_erf_f32(const float *x, size_t xn, size_t xs, float *out
 int ck_gelu_rows_vector_erf_pool_f32(const float *x, size_t xn, size_t xs, float *out,
     size_t on, size_t os, float *stage, size_t sn, size_t rows, size_t channels)
 { return gelu_impl(x,xn,xs,out,on,os,stage,sn,rows,channels,1); }
-
-/* Expand one BF16 matrix into reusable planner scratch. Preserve the exact
- * FP32 BLAS operation, including its dimensions and bias rounding boundary. */
-int ck_linear_rows_bf16_weight_sgemm_checked(
-    const float *x, size_t xn, const uint16_t *w, size_t wn,
-    const float *bias, size_t bn, float *out, size_t on,
-    float *stage, size_t sn, size_t m, size_t k, size_t n)
-{
-    if (!m || !k || !n || m > INT_MAX || k > INT_MAX || n > INT_MAX ||
-        m > xn/k || n > wn/k || n > bn || m > on/n || n > sn/k ||
-        m > (sn - n*k)/n || !w || (uintptr_t)w % _Alignof(uint16_t) ||
-        wn > (UINTPTR_MAX - (uintptr_t)w)/sizeof(uint16_t) ||
-        !valid_region(x,xn) || !valid_region(bias,bn) ||
-        !valid_region(out,on) || !valid_region(stage,sn)) return -2;
-    uintptr_t lo = (uintptr_t)w, hi = lo + wn*sizeof(uint16_t);
-    if (intersects(stage,sn,x,xn) || intersects(stage,sn,bias,bn) ||
-        intersects(stage,sn,out,on) || intersects(out,on,x,xn) ||
-        intersects(out,on,bias,bn) ||
-        (lo < (uintptr_t)stage + sn*sizeof(float) && (uintptr_t)stage < hi) ||
-        (lo < (uintptr_t)out + on*sizeof(float) && (uintptr_t)out < hi)) return -1;
-    for (size_t i = 0; i < n*k; ++i) {
-        uint32_t bits = (uint32_t)w[i] << 16;
-        memcpy(stage + i, &bits, sizeof(bits));
-    }
-    return ck_linear_rows_sgemm_checked(x,xn,stage,n*k,bias,bn,out,on,
-                                       stage+n*k,sn-n*k,m,k,n);
-}

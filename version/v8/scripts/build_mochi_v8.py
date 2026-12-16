@@ -8,6 +8,7 @@ import json
 from functools import cache
 from pathlib import Path
 
+from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
@@ -20,7 +21,6 @@ def operation(kernel):
 class Circuit:
     def __init__(self, name, width, heads, inner, rows):
         self.compact = False
-        self.fast_attention = False
         self.width, self.heads, self.inner, self.rows = width, heads, inner, rows
         self.graph = projection_graph(1, 1, 1)
         self.graph["name"] = name
@@ -109,36 +109,32 @@ class Circuit:
         )
 
     def linear(self, x, key, rows, out, bias=True):
+        if rows <= 0 or out <= 0 or self.sizes[x] % rows:
+            raise ValueError("invalid projection shape")
         k = self.sizes[x] // rows
-        dims = {"M": rows, "K": k, "N": out}
-        stage = rows * out
         if self.compact:
-            stage += k * out
-            dims["X"] = stage
-        return self.emit(
-            "linear_rows_bf16_weight_sgemm_checked_f32"
-            if self.compact
-            else "linear_rows_sgemm_checked_f32",
-            {"input": x},
-            rows * out,
-            dims,
-            {
-                "linear_rows": rows,
-                "linear_input_channels": k,
-                "linear_output_channels": out,
-                "linear_input_elements": rows * k,
-                "linear_weight_elements": k * out,
-                "linear_bias_elements": out,
-                "linear_output_elements": rows * out,
-                "stage_elements": stage,
-            },
-            {
-                "weight": self.weight(
-                    key + ".weight", out, k, dtype="BF16" if self.compact else "F32"
-                ),
-                "bias": self.weight(key + ".bias" if bias else f"zeros_{out}", out),
-            },
+            stage = (k + rows) * out
+            return self.emit(
+                "linear_rows_bf16_weight_checked_f32",
+                {"input": x}, rows * out,
+                {"M": rows, "K": k, "N": out, "X": stage},
+                dict(linear_rows=rows, linear_input_channels=k, linear_output_channels=out,
+                     linear_input_elements=rows*k, linear_weight_elements=k*out,
+                     linear_bias_elements=out, linear_output_elements=rows*out, stage_elements=stage),
+                {"weight": self.weight(key + ".weight", out, k, dtype="BF16"),
+                 "bias": self.weight(key + ".bias" if bias else f"zeros_{out}", out)},
+            )
+        name = f"row_{len(self.ops)}"
+        op = linear(name, x, name, k, out, rows, key)
+        self.weight(key + ".weight", out, k)
+        op["weight_refs"]["bias"] = self.weight(
+            key + ".bias" if bias else f"zeros_{out}", out
         )
+        self.buffers[x.removeprefix("external:")]["shape"] = [rows, k]
+        self.buffers[name] = {"shape": [rows, out]}
+        self.sizes[name] = rows * out
+        self.ops.append(op)
+        return name
 
     def pair(self, kernel, inputs):
         (n,) = {self.sizes[x] for x in inputs.values()}
@@ -206,20 +202,17 @@ class Circuit:
     def attend(self, q, k, v, h, d):
         n, m = self.sizes[q], self.sizes[k]
         r, s = n // (h * d), m // (h * d)
-        scratch = n + (r * s if self.fast_attention else s)
         return self.emit(
-            "attention_cross_sgemm_checked_f32"
-            if self.fast_attention
-            else "attention_cross_token_major_checked_f32",
+            "attention_cross_token_major_checked_f32",
             {"query": q, "key": k, "value": v},
             n,
-            {"Q": r, "S": s, "H": h, "D": d, "X": scratch},
+            {"Q": r, "S": s, "H": h, "D": d, "X": n + s},
             {
                 "query_elements": n,
                 "key_elements": m,
                 "value_elements": m,
                 "output_elements": n,
-                "scratch_elements": scratch,
+                "scratch_elements": n + s,
                 "query_tokens": r,
                 "memory_tokens": s,
                 "heads": h,
@@ -295,13 +288,12 @@ def geometry(t, h, w):
         raise ValueError("invalid latent grid")
 
 
-def denoiser(t, h, w, s, *, guided=False, compact=False, fast_attention=False):
+def denoiser(t, h, w, s, *, guided=False, compact=False):
     geometry(t, h, w)
     if type(s) != int or not 1 <= s <= 256:
         raise ValueError("invalid text length")
     g = Circuit("asymmetric_video_dit", 3072, 24, 8192, t * h * w // 4 + s)
     g.compact = compact
-    g.fast_attention = fast_attention
     r = t * h * w // 4
     z = g.input("latent", r * 48)
     text = g.input("text", s * 4096)

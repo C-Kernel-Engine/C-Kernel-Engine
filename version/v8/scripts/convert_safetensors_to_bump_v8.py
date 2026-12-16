@@ -812,6 +812,105 @@ def _scaled_fp8_moe_refs(
     return result
 
 
+def packed_weight_bytes(shape, dtype):
+    block, size = {"F32": (1, 4), "Q8_0": (32, 34), "Q4_K": (256, 144)}[dtype]
+    if shape[-1] % block:
+        raise ValueError(f"{dtype} requires complete {block}-element rows")
+    return math.prod(shape) // block * size
+
+
+def _packed_half_scale(x):
+    with np.errstate(over="ignore"):
+        s = x.astype("<f2")
+    s[(s == 0) & (x > 0)] = np.finfo(np.float16).smallest_subnormal
+    if not np.isfinite(s).all():
+        raise ValueError("unrepresentable packed scale")
+    return s
+
+
+def pack_weight_rows(a, dtype):
+    """Encode complete rows for checked F32, Q8_0 and Q4_K weight slots."""
+    if dtype == "F32":
+        return a
+    size = packed_weight_bytes(a.shape, dtype)
+    if dtype == "Q8_0":
+        x = a.reshape(-1, 32)
+        scale = _packed_half_scale(np.abs(x).max(axis=1, keepdims=True)/127)
+        out = np.empty((size//34, 34), "u1")
+        out[:, :2] = scale.view("u1")
+        out[:, 2:] = np.rint(x / np.where(scale == 0, 1, scale)).clip(-127, 127).astype("i1")
+        return out
+    # Eight affine groups per K block. Pack the upper two scale bits into the
+    # first eight bytes, with the low nibbles of groups 4..7 sharing a byte.
+    x = a.reshape(-1, 8, 32)
+    lo = np.maximum(-x.min(axis=2), 0)
+    scales = (np.maximum(x.max(axis=2), 0) + lo)/15
+    out = np.empty((size//144, 144), "u1")
+
+    def encode(values, offset):
+        d = _packed_half_scale(values.max(axis=1, keepdims=True)/63)
+        out[:, offset:offset+2] = d.view("u1")
+        codes = np.rint(values/np.where(d == 0, 1, d)).clip(0, 63).astype("u1")
+        out[:, 4+offset*2:8+offset*2] = codes[:, :4] | ((codes[:, 4:] >> 4) << 6)
+        return codes, (codes*d.astype("f4"))[:, :, None]
+
+    s, step = encode(scales, 0)
+    m, bias = encode(lo, 2)
+    out[:, 12:16] = (s[:, 4:] & 15) | (m[:, 4:] << 4)
+    q = np.rint((x+bias)/np.where(step == 0, 1, step)).clip(0, 15).astype("u1")
+    out[:, 16:] = (q[:, ::2] | (q[:, 1::2] << 4)).reshape(-1, 128)
+    return out
+
+
+def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = (), expand_e4m3=None):
+    """Stream BF16 rows with optional FP32 exceptions and block-scaled E4M3 expansion."""
+    headers = _load_safetensors_headers(folder)
+    shards = {}
+    for path in {item.shard for item in headers.values()}:
+        with path.open("rb") as f:
+            length = int.from_bytes(f.read(8), "little")
+            shards[path] = (8 + length, json.loads(f.read(length)))
+
+    def raw_tensor(key, shape, storage, dtype):
+        item = headers[key]
+        base, tensors = shards[item.shard]
+        start, end = tensors[key]["data_offsets"]
+        if item.shape != shape or item.dtype != storage or end-start != np.dtype(dtype).itemsize*math.prod(shape):
+            raise ValueError(f"unexpected {storage} layout for {key}")
+        return np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
+
+    def read(key, shape):
+        fp32 = key.endswith(fp32_suffixes)
+        if expand_e4m3 is not None and not fp32 and headers[key].dtype == "F8_E4M3":
+            if len(shape) != 2:
+                raise ValueError("expected a block-scaled matrix")
+            scales = raw_tensor(key+"_scale_inv", [(n+127)//128 for n in shape], "F32", "<f4")
+            yield from expand_e4m3(raw_tensor(key, shape, "F8_E4M3", "u1"), scales)
+            return
+        storage, dtype = ("F32", "<f4") if fp32 else ("BF16", "<u2")
+        raw = raw_tensor(key, shape, storage, dtype)
+        for i in range(0, len(raw), 1024):
+            batch = raw[i:i+1024]
+            yield batch if fp32 else (batch.astype("<u4") << 16).view("<f4")
+
+    return read
+
+
+def pad_projection_channels(matrix, axis, width):
+    """Zero-fill a checkpoint projection along the requested per-head axis."""
+    padding = [(0, 0)] * matrix.ndim
+    padding[axis] = (0, width - matrix.shape[axis])
+    return np.pad(matrix, padding)
+
+
+def collect_checkpoint_matrix(read, key, shape):
+    """Join one streamed projection before splitting heads or packing an expert bank."""
+    matrix = np.concatenate(list(read(key, shape)))
+    if matrix.shape != tuple(shape) or matrix.dtype != "<f4":
+        raise ValueError(f"invalid projection layout for {key}")
+    return matrix
+
+
 def _validate_tied_safetensors(first: HeaderTensor, second: HeaderTensor) -> None:
     """Some tied checkpoints serialize both names with identical payloads."""
     def span(stream, tensor):

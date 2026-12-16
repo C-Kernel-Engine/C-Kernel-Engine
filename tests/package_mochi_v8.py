@@ -10,11 +10,9 @@ from pathlib import Path
 
 import numpy as np
 
+from tests import replay_mochi_v8 as model
 from version.v8.scripts import build_mochi_v8 as graphs
-from version.v8.scripts import run_mochi_v8 as model
-from version.v8.scripts.compile_checked_bundle_v8 import SharedWeightArena
-
-ROOT = Path(__file__).resolve().parents[3]
+from version.v8.scripts.compile_checked_bundle_v8 import ROOT, SharedWeightArena
 
 
 def digest(path):
@@ -22,17 +20,27 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def stage(out, name, graph, checkpoint, shared):
+def stage(out, name, graph, checkpoint, shared, sources):
     folder = out / name
+    symbol = "ck_video_" + name
+    graph.graph["native_entry"]["function"] = symbol
     entry = model.Entry(folder, graph, checkpoint, shared)
     identity = json.loads((folder / "build-identity.json").read_text())
     if digest(folder / "generated.so") != identity["library_sha256"]:
         raise ValueError("compiled library changed")
+    inputs = identity["identity_inputs"]
+    generated = folder / "generated.c"
+    if digest(generated) != inputs["generated_source_sha256"]:
+        raise ValueError("generated source changed")
+    sources.add(generated)
+    for filename, expected in inputs["source_sha256"].items():
+        source = ROOT / filename
+        if digest(source) != expected:
+            raise ValueError("provider source changed")
+        sources.add(source)
     desc = [
-        f'.library="{name}/generated.so"',
-        f'.symbol="{graph.graph["native_entry"]["function"]}"',
-        f'.identity="{identity["build_identity_sha256"]}"',
-        f'.sha="{identity["library_sha256"]}"',
+        f'.symbol="{symbol}"',
+        f".run={symbol}",
         f".size={len(entry.arena)}ULL",
     ]
     base = np.frombuffer(entry.arena, dtype=np.uint8).ctypes.data
@@ -49,9 +57,7 @@ def stage(out, name, graph, checkpoint, shared):
     return "{" + ",\n".join(desc) + "}"
 
 
-def package(
-    root, out, prompt, frames, height, width, steps, guidance, seed, fast_attention
-):
+def package(root, out, prompt, frames, height, width, steps, guidance, seed):
     import sentencepiece as sp
 
     model.validate_checkpoint(root)
@@ -79,7 +85,7 @@ def package(
                 "guidance": guidance,
                 "seed": seed,
                 "compact": True,
-                "fast_attention": fast_attention,
+                "fast_attention": False,
             },
             indent=2,
         )
@@ -92,6 +98,7 @@ def package(
             token = tokenizer.id_to_piece(i).encode()
             stream.write(struct.pack("=If", len(token), tokenizer.get_score(i)) + token)
     names = []
+    sources = set()
 
     def group(prefix, part, circuits):
         shared = SharedWeightArena(backing_path=out / (prefix + ".bin"))
@@ -99,7 +106,8 @@ def package(
         try:
             for idx, graph in enumerate(circuits):
                 name = prefix + str(idx)
-                desc = stage(out, name, graph, checkpoint, shared)
+                desc = stage(out, name, graph, checkpoint, shared, sources)
+                names.append(f"extern int ck_video_{name}(uint8_t *, size_t);")
                 names.append(f"static const Stage {name} = {desc};")
         finally:
             shared.backing.close()
@@ -112,9 +120,7 @@ def package(
         "flow",
         "transformer",
         [
-            graphs.denoiser(
-                *shape, n, guided=i == 0, compact=True, fast_attention=fast_attention
-            )
+            graphs.denoiser(*shape, n, guided=i == 0, compact=True)
             for i, n in enumerate((len(ids), 1))
         ],
     )
@@ -151,7 +157,7 @@ def package(
         f"enum {{ WIDTH={width}, HEIGHT={height}, FRAMES={frames}, STEPS={steps}, TOKENS={len(ids)}, VOCAB={tokenizer.get_piece_size()} }};"
     )
     (out / "bindings.h").write_text("\n".join(names) + "\n")
-    compile_host(out)
+    compile_host(out, sources)
     check = subprocess.check_output(
         [str(out / "ck-video"), "--tokens", prompt], text=True
     )
@@ -159,7 +165,7 @@ def package(
         raise ValueError("native tokenization differs from SentencePiece")
 
 
-def compile_host(out):
+def compile_host(out, generated_sources):
     """Build the host against the compiler-resolved package bindings."""
     sources = [
         ROOT / "src/tokenizer" / (name + ".c")
@@ -177,6 +183,12 @@ def compile_host(out):
             "cc",
             "-std=gnu11",
             "-O2",
+            "-ffp-contract=off",
+            "-ffunction-sections",
+            "-fdata-sections",
+            "-Wl,--gc-sections",
+            "-pthread",
+            *map(str, sorted(generated_sources)),
             "-I",
             str(ROOT / "include"),
             "-I",
@@ -209,5 +221,4 @@ if __name__ == "__main__":
     ):
         parser.add_argument("--" + key, type=int, default=value)
     parser.add_argument("--guidance", type=float, default=4.5)
-    parser.add_argument("--fast-attention", action="store_true")
     package(**vars(parser.parse_args()))

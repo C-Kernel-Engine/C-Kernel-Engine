@@ -1,0 +1,223 @@
+{
+  "id": "grouped_sigmoid_router_checked_f32",
+  "op": "grouped_sigmoid_router_checked",
+  "operation_interface": "moe.router.grouped_sigmoid_unbiased_weights.checked.fp32.v1",
+  "variant": "grouped_sigmoid_router_checked_f32",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "moe.router.grouped_sigmoid_unbiased_weights.checked.fp32.v1"
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "logits",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "E"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "E"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "weights",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "E",
+    "K"
+  ],
+  "impl": {
+    "function": "grouped_sigmoid_router_checked_f32",
+    "c_declaration": "int grouped_sigmoid_router_checked_f32(const float *logits, size_t logits_elements, const float *bias, size_t bias_elements, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale, size_t groups, size_t selected_groups);",
+    "sources": [
+      "src/kernels/topk_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "source": "activation:logits",
+        "cast": "const float*",
+        "ports": [
+          "input:logits"
+        ]
+      },
+      {
+        "name": "logits_elements",
+        "source": "runtime:logits_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bias",
+        "source": "weight:bias",
+        "cast": "const float*",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "bias_elements",
+        "source": "runtime:bias_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "indices",
+        "source": "output:indices",
+        "cast": "int32_t*",
+        "ports": [
+          "output:indices"
+        ]
+      },
+      {
+        "name": "indices_elements",
+        "source": "runtime:indices_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "weights",
+        "source": "output:weights",
+        "cast": "float*",
+        "ports": [
+          "output:weights"
+        ]
+      },
+      {
+        "name": "weights_elements",
+        "source": "runtime:weights_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "experts",
+        "source": "runtime:experts",
+        "value_type": "size_t"
+      },
+      {
+        "name": "top_k",
+        "source": "runtime:top_k",
+        "value_type": "size_t"
+      },
+      {
+        "name": "route_scale",
+        "source": "param:route_scale"
+      },
+      {
+        "name": "groups",
+        "source": "runtime:groups",
+        "value_type": "size_t"
+      },
+      {
+        "name": "selected_groups",
+        "source": "runtime:selected_groups",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows",
+      "E": "experts",
+      "K": "top_k"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "logits",
+        "elements": "logits_elements",
+        "rows": "rows",
+        "width": "experts",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "bias",
+        "elements": "bias_elements",
+        "rows": 1,
+        "width": "experts",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "indices",
+        "elements": "indices_elements",
+        "rows": "rows",
+        "width": "top_k",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "weights",
+        "elements": "weights_elements",
+        "rows": "rows",
+        "width": "top_k",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_deepseek_mtp.py"
+    ]
+  },
+  "notes": "Rank groups by the two highest bias-corrected scores, select experts and normalize unbiased sigmoid weights."
+}
