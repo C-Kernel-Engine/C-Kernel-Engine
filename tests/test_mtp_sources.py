@@ -18,6 +18,21 @@ class SourceTests(unittest.TestCase):
         )
         self.tensor = dict(dtype="BF16", shape=[4, 8], data_offsets=[0, 64])
 
+    def test_nested_schedule_and_single_shard(self):
+        text = dict(hidden_size=4, schedule=["attention", "mamba"], num_mtp_layers=1)
+        row = dict(self.row, text_key="llm_config", layer_schedule="schedule",
+                   single_file=True, settings={"llm_config.num_mtp_layers": 1})
+        config = {"llm_config": text}
+        header = {"__metadata__": {}, "target.weight": {}, "mtp.fc": self.tensor}
+        with patch.object(audit, "read", side_effect=[config, header]):
+            self.assertEqual(audit.audit(row, None, False), {"BF16": 1})
+        text["num_hidden_layers"] = 3
+        with self.assertRaisesRegex(ValueError, "conflicting backbone"):
+            audit.validate_config(row, config)
+        text.update(num_hidden_layers=2, num_mtp_layers=True)
+        with self.assertRaisesRegex(ValueError, "incompatible MTP"):
+            audit.validate(row, config, {"mtp.fc": self.tensor})
+
     def test_release_pins(self):
         rows = json.loads(audit.SOURCES.read_text(), object_pairs_hook=audit.unique)
         self.assertEqual(len(rows), len({row["repo"] for row in rows}))
