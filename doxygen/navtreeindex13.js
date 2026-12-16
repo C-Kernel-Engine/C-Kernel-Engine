@@ -1,5 +1,12 @@
 var NAVTREEINDEX13 =
 {
+"ckernel__quant_8h.html#aedc9eb1ae7fe9c543d0aa2d8860c5255":[2,0,0,65,58],
+"ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a":[2,0,0,65,26],
+"ckernel__quant_8h.html#af3f29c11bc7575b8d3c3d88433875d3b":[2,0,0,65,42],
+"ckernel__quant_8h.html#af70a67fd0282b522baf6898293bf0de2":[2,0,0,65,15],
+"ckernel__quant_8h.html#afae7b0ff0904761e59897e996ddd862f":[2,0,0,65,49],
+"ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50":[2,0,0,65,27],
+"ckernel__quant_8h_source.html":[2,0,0,65],
 "ckernel__registry_8c.html":[2,0,1,26],
 "ckernel__registry_8c.html#a099423d6ff299adc431de6513f61c7e9":[2,0,1,26,0],
 "ckernel__registry_8c.html#a34455ff3579fffe6c7c006a92e8987d9":[2,0,1,26,1],
@@ -238,16 +245,9 @@ var NAVTREEINDEX13 =
 "decision__tensor__ops_8c.html#af3887406a7f46806ebda4409b4cc4961":[2,0,1,1,57,16],
 "decision__tensor__ops_8c.html#affb329750038230c55de6f165fd2012f":[2,0,1,1,57,8],
 "decision__tensor__ops_8c_source.html":[2,0,1,1,57],
-"decoder__features__sequence_8c.html":[2,0,1,2,9],
-"decoder__features__sequence_8c.html#a86ed0ded046c522cd0b6403a07f576f9":[2,0,1,2,9,1],
-"decoder__features__sequence_8c.html#ad4503996c4fa9fb51331326d30f311a3":[2,0,1,2,9,0],
-"decoder__features__sequence_8c_source.html":[2,0,1,2,9],
-"deepseek__kernels_8c.html":[2,0,1,1,58],
-"deepseek__kernels_8c.html#a055589c2ea54c496e37add9646657afc":[2,0,1,1,58,25],
-"deepseek__kernels_8c.html#a0682ad34fba6fad7f8d57eb75e7be390":[2,0,1,1,58,21],
-"deepseek__kernels_8c.html#a0d2105645ed8d3c361c54d8bc14bc285":[2,0,1,1,58,29],
-"deepseek__kernels_8c.html#a3625048a020bc0685ef19a2e65b3874f":[2,0,1,1,58,14],
-"deepseek__kernels_8c.html#a42069d74cf9da1df1e67b745cc299e11":[2,0,1,1,58,24],
-"deepseek__kernels_8c.html#a435b225c9743498f15d7383701d379c5":[2,0,1,1,58,27],
-"deepseek__kernels_8c.html#a47f29d3282fe91bd35a7fbf682cbcd10":[2,0,1,1,58,1]
+"decoder__features__sequence_8c.html":[2,0,1,2,10],
+"decoder__features__sequence_8c.html#a86ed0ded046c522cd0b6403a07f576f9":[2,0,1,2,10,1],
+"decoder__features__sequence_8c.html#ad4503996c4fa9fb51331326d30f311a3":[2,0,1,2,10,0],
+"decoder__features__sequence_8c_source.html":[2,0,1,2,10],
+"deepseek__kernels_8c.html":[2,0,1,1,58]
 };

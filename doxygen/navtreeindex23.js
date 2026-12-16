@@ -1,5 +1,12 @@
 var NAVTREEINDEX23 =
 {
+"routed__softcapped__experts__checked_8c.html#a4b7df611fd42363dae265f0f51dc5ad1":[2,0,1,1,201,20],
+"routed__softcapped__experts__checked_8c.html#a4bbd341660b35d284dd7472a6766084f":[2,0,1,1,201,79],
+"routed__softcapped__experts__checked_8c.html#a4c97cce259a0cf656fa19c11b62328e4":[2,0,1,1,201,53],
+"routed__softcapped__experts__checked_8c.html#a51704e41030387bb52e3933ab076cf0b":[2,0,1,1,201,31],
+"routed__softcapped__experts__checked_8c.html#a53759bf05388460d018bd68939449516":[2,0,1,1,201,66],
+"routed__softcapped__experts__checked_8c.html#a58ff4d23678fb87afe4bdb501b07c054":[2,0,1,1,201,12],
+"routed__softcapped__experts__checked_8c.html#a59eab840c1cdb74e043b389ed218cf76":[2,0,1,1,201,1],
 "routed__softcapped__experts__checked_8c.html#a5aba59535fd2de2ff99d3d738a0ce522":[2,0,1,1,201,54],
 "routed__softcapped__experts__checked_8c.html#a5acb7fd77f8360bb90d12da515fa7024":[2,0,1,1,201,61],
 "routed__softcapped__experts__checked_8c.html#a5b8b2b0bcc0963380d24e9202578bfe5":[2,0,1,1,201,23],
@@ -242,12 +249,5 @@ var NAVTREEINDEX23 =
 "structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9":[1,0,44,0],
 "structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0":[1,0,44,2],
 "structCKBPEConfig.html":[1,0,45],
-"structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5":[1,0,45,2],
-"structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c":[1,0,45,4],
-"structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c":[1,0,45,3],
-"structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238":[1,0,45,0],
-"structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5":[1,0,45,1],
-"structCKBufferSpec.html":[1,0,46],
-"structCKBufferSpec.html#a2b1e3d9cac9dfffef27a598dc88207c9":[1,0,46,2],
-"structCKBufferSpec.html#a313cd889d11375cfaf4db616ed1c99ac":[1,0,46,5]
+"structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5":[1,0,45,2]
 };
