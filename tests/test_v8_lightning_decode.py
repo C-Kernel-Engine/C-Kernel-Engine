@@ -39,6 +39,43 @@ def random_weights(schema):
     return weights
 
 
+def test_oracle_rejects_nonwinning_logit_and_hidden_drift():
+    from tests.bench_lightning_decode import check_target
+
+    class Target:
+        def reset(self):
+            pass
+
+        def step(self, token):
+            return 1, np.array([0.5])
+
+        def view(self, name):
+            assert name == "draft_logits"
+            return np.array([[0.0, 2.0, 1.0]])
+
+    target = Target()
+    with pytest.raises(ValueError, match="target logits differs at row 0, column 0"):
+        check_target(target, [1], [[0.5]], np.array([[0.01, 2.0, 1.0]]))
+    for bad in (0.6, np.inf, np.nan):
+        with pytest.raises(ValueError, match="target hidden"):
+            check_target(target, [1], [[bad]], np.array([[0.0, 2.0, 1.0]]))
+
+
+def test_recurrent_prefix_without_kv_position(tmp_path):
+    c = dict(hybrid(), layers_block_type=["mamba", "moe"], num_hidden_layers=2)
+    graph, _, schema = build_target(c, 3)
+    assert [p["name"] for p in graph["native_entry"]["params"]] == ["arena", "arena_bytes"]
+    model = Decoder(tmp_path / "prefix", c, 3, weights=random_weights(schema), verifier=True)
+    truth, first = model.step(1)
+    bonus, second = model.step(truth)
+    model.reset()
+    actual, hidden, extra = model.verify_pair(1, truth)
+    assert actual == truth and extra[0] == bonus
+    np.testing.assert_array_equal(hidden, first)
+    np.testing.assert_array_equal(extra[1], second)
+    assert model.position == 2
+
+
 def test_generated_target(tmp_path):
     torch = pytest.importorskip("torch")
     c = hybrid()
@@ -329,40 +366,3 @@ def test_long_cache_keeps_transient_rows_bounded(capacity):
         graph, cfg, _ = build_target(hybrid(), capacity, verify=pair)
         assert cfg["prefill_chunk_length"] == 1 + int(pair)
         assert graph["activation_buffers"]["l2__cache_k"]["shape"] == [2, capacity, 16]
-
-
-def test_oracle_rejects_nonwinning_logit_and_hidden_drift():
-    from tests.bench_lightning_decode import check_target
-
-    class Target:
-        def reset(self):
-            pass
-
-        def step(self, token):
-            return 1, np.array([0.5])
-
-        def view(self, name):
-            assert name == "draft_logits"
-            return np.array([[0.0, 2.0, 1.0]])
-
-    target = Target()
-    with pytest.raises(ValueError, match="target logits differs at row 0, column 0"):
-        check_target(target, [1], [[0.5]], np.array([[0.01, 2.0, 1.0]]))
-    for bad in (0.6, np.inf, np.nan):
-        with pytest.raises(ValueError, match="target hidden"):
-            check_target(target, [1], [[bad]], np.array([[0.0, 2.0, 1.0]]))
-
-
-def test_recurrent_prefix_without_kv_position(tmp_path):
-    c = dict(hybrid(), layers_block_type=["mamba", "moe"], num_hidden_layers=2)
-    graph, _, schema = build_target(c, 3)
-    assert [p["name"] for p in graph["native_entry"]["params"]] == ["arena", "arena_bytes"]
-    model = Decoder(tmp_path / "prefix", c, 3, weights=random_weights(schema), verifier=True)
-    truth, first = model.step(1)
-    bonus, second = model.step(truth)
-    model.reset()
-    actual, hidden, extra = model.verify_pair(1, truth)
-    assert actual == truth and extra[0] == bonus
-    np.testing.assert_array_equal(hidden, first)
-    np.testing.assert_array_equal(extra[1], second)
-    assert model.position == 2
