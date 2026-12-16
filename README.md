@@ -317,7 +317,17 @@ with the command and evidence. A successful replay proves only the exercised pat
    Target checkpointing and HTTP serving require separate validation.
    See `rows.json` for per-position errors and `summary.json` for acceptance
    and continuation. This offline check does not certify native target cache
-   rollback, packed draft precision, serving latency or throughput.
+   rollback, serving latency or throughput.
+
+   To check packed storage, add `--storage Q4_K`, `--storage Q5_K` or
+   `--storage Q8_0` and `--ggml /path/to/libggml-base.so` from the pinned
+   llama.cpp build. The replay uses ggml only to pack and independently
+   decode the matrices. Generated C uses CKE providers for the tied table
+   and all projections. The target stays BF16. Compare predictions against
+   the same storage oracle first, then compare with F32 for quantization drift.
+   Add `--trials 5` to measure repeated one-token proposals at a fixed cache
+   position after warmup. Timing includes the host call and excludes packing,
+   compilation, target verification, commit and cancellation.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`

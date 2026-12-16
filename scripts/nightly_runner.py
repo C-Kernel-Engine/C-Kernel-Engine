@@ -2813,7 +2813,7 @@ TEST_SUITES = {
         ROOT / "tests" / "test_mtp_sources.py", pytest=True,
     ),
     "v8_qwen35_nextn_ingress": TestSuite(
-        "Qwen NextN Q8_0 ingress, dense FP32 draft and transactional verification",
+        "Qwen NextN F32, Q8_0, Q4_K and Q5_K drafts and transactional verification",
         "parity",
         ROOT / "tests" / "test_v8_qwen35_nextn.py",
         timeout_sec=120, pytest=True,
