@@ -55,7 +55,15 @@ def quantized_reference(c, read):
     return quantized
 
 
-def reference(c, read, tokens, previous=None, *, trace=None):
+def mix_experts(ids, weights, outputs):
+    """Keep slots in rank order, but sum FP32 terms in ascending expert ID order."""
+    result = np.zeros_like(outputs[0])
+    for slot in np.argsort(ids, kind="stable"):
+        result += weights[slot] * outputs[slot]
+    return result
+
+
+def reference(c, read, tokens, previous=None, *, trace=None, activation_source=None):
     rows = len(tokens)
     w, h = c["hidden_size"], c["num_attention_heads"]
     v, e, k = c["vocab_size"], c["n_routed_experts"], c["num_experts_per_tok"]
@@ -69,6 +77,12 @@ def reference(c, read, tokens, previous=None, *, trace=None):
         return np.concatenate(list(read(stem+name, shape)))
 
     def project(x, name, out, bias=False):
+        if (activation_source is not None and not bias and name != "mlp.gate"
+                and not name.startswith("mlp.experts.")):
+            # Start from original weights. Repacking rounded Q8 levels can change the scale.
+            from tests.mtp_q8_oracle import projection
+            parts = activation_source(stem+name+".weight", [out, x.shape[-1]])
+            return np.concatenate([projection(x, part) for part in parts], axis=-1)
         # Checked projection contracts accumulate FP32 operands in FP64.
         # Stream the vocabulary head rather than expanding it all in FP64.
         y = np.concatenate([np.matmul(x, part.T, dtype=np.float64)
@@ -160,8 +174,10 @@ def reference(c, read, tokens, previous=None, *, trace=None):
 
         y = np.zeros_like(z)
         for i in range(rows):
-            for j in range(k):
-                y[i] += mix[i, j]*expert(z[i], f"mlp.experts.{ids[i,j]}.", inner)
+            outputs = [expert(z[i], f"mlp.experts.{idx}.", inner) for idx in ids[i]]
+            y[i] = mix_experts(ids[i], mix[i], outputs)
+        if trace is not None:
+            trace[f"b{layer}_mixture"] = y
         return x + (y + expert(z, "mlp.shared_experts.", inner))
 
     x = weight("embed_tokens.weight", [v, w])[tokens]
@@ -179,8 +195,10 @@ def reference(c, read, tokens, previous=None, *, trace=None):
     return final, project(final, "lm_head", v)
 
 
-def verify_pair(c, read, folder, prompt, count, depth):
+def verify_pair(c, read, folder, prompt, count, depth, *, activation_source=None):
     """Verify every emitted ID, target row and conditioned draft row."""
+    if activation_source is not None and c["model_type"] not in ("glm4_moe_lite", "glm4_moe"):
+        raise ValueError("Q8 activation replay requires GLM projection geometry")
     if len(prompt) < 2 or min(count, depth) <= 0 or min(prompt) < 0 or max(prompt) >= c["vocab_size"]:
         raise ValueError("invalid pair replay bounds")
     subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], check=True, cwd=folder)
@@ -196,7 +214,7 @@ def verify_pair(c, read, folder, prompt, count, depth):
         raise ValueError(f"native pair disagreement: {baseline} {serial} {batch}")
     tokens = prompt + ids[:-1]
     trace = {}
-    target = reference(c, read, tokens, trace=trace)
+    target = reference(c, read, tokens, trace=trace, activation_source=activation_source)
     oracle_ids = target[1][len(prompt)-1:].argmax(-1).tolist()
     print(json.dumps(dict(native=serial, oracle=oracle_ids)), flush=True)
     check_entry(folder, "target", tokens, target, trace=trace)
@@ -204,7 +222,7 @@ def verify_pair(c, read, folder, prompt, count, depth):
         raise ValueError("target greedy ID mismatch")
     previous = target[0][:-1]
     trace = {}
-    draft = reference(c, read, tokens[1:], previous, trace=trace)
+    draft = reference(c, read, tokens[1:], previous, trace=trace, activation_source=activation_source)
     check_entry(folder, "draft", tokens[1:], draft, previous, trace=trace)
     print(json.dumps(dict(target_rows=len(tokens), draft_ids=draft[1].argmax(1).tolist())))
 
@@ -214,11 +232,14 @@ if __name__ == "__main__":
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--packed", action="store_true")
+    parser.add_argument("--q8-activations", action="store_true")
     parser.add_argument("--verify-pair", action="store_true", help="validate an existing full pair")
     parser.add_argument("--prompt", type=int, nargs="+", default=[1, 2, 3])
     parser.add_argument("--count", type=int, default=3)
     parser.add_argument("--depth", type=int, default=2)
     args = parser.parse_args()
+    if args.q8_activations and not (args.packed and args.verify_pair):
+        parser.error("--q8-activations requires --packed --verify-pair")
     c = json.loads((args.checkpoint/"config.json").read_text())
     row, = [s for s in json.loads(SOURCES.read_text()) if s["model_type"] == c["model_type"]]
     status = inspect_local(row, args.checkpoint)
@@ -228,7 +249,8 @@ if __name__ == "__main__":
     read = checkpoint_reader(args.checkpoint)
     if args.verify_pair:
         verify_pair(c, quantized_reference(c, read) if args.packed else read,
-                    args.output, args.prompt, args.count, args.depth)
+                    args.output, args.prompt, args.count, args.depth,
+                    activation_source=read if args.q8_activations else None)
         raise SystemExit(0)
     args.output.mkdir(parents=True)
     build = glm_decoder

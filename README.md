@@ -960,8 +960,12 @@ full causal prefixes from the original checkpoint. The reference inspects
 each block's attention residual and output, routed expert indices and
 weights, final feedback and logits. The conditioned draft consumes reference
 target states. The first failed trace identifies a position and buffer.
-The pair oracle covers FP32 and weight-only packing. Activation-quantized
-pairs use the separate native sweep for same-precision token comparisons.
+For GLM Flash and Air, add `--q8-activations` to **both** commands to
+check packed projections with quantized inputs. This reference simulates
+eight-lane FMA reduction from original tensors. Expert banks retain their
+mixed weight-only arithmetic and router inputs remain FP32. The DeepSeek
+pair oracle covers FP32 and weight-only packing. Use the native sweep
+separately for same-precision token comparisons across depths.
 
 ### DeepSeek-V3 NextN replay
 

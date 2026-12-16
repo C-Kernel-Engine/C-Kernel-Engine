@@ -5,10 +5,16 @@ import subprocess
 import numpy as np
 import pytest
 
-from tests.replay_glm_mtp import quantized_reference, reference, verify_pair
+from tests.replay_glm_mtp import mix_experts, quantized_reference, reference, verify_pair
 from tests.test_v8_mimo_mtp import check_entry, geometry
 from version.v8.scripts.build_mtp_pair_v8 import package
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
+
+
+def test_expert_reduction_by_id():
+    # Rank order loses the unit before the large values cancel.
+    values = np.array([[2**25], [1], [-2**25]], dtype="f4")
+    np.testing.assert_array_equal(mix_experts([0, 2, 1], np.ones(3, "f4"), values), [1])
 
 
 def config(lite):
@@ -75,6 +81,15 @@ def test_unsupported(change):
 
 @pytest.mark.parametrize("variant", ["air", "flash", "yarn"])
 def test_packed_routed(tmp_path, variant):
+    _check_packed(tmp_path, variant, False)
+
+
+@pytest.mark.parametrize("variant", ["air", "flash"])
+def test_q8_activation_pair(tmp_path, variant):
+    _check_packed(tmp_path, variant, True)
+
+
+def _check_packed(tmp_path, variant, q8):
     from version.v8.scripts.mtp_packing_v8 import packed_graph
     if variant == "yarn":
         from tests.test_v8_deepseek_mtp import geometry as deepseek_geometry
@@ -99,11 +114,12 @@ def test_packed_routed(tmp_path, variant):
     assert all(dtype == "F32" for k, (_, dtype) in g.weights.items() if k.endswith("mlp.gate.weight"))
     reader = glm_reader(c, read)
     folder = tmp_path/"quant"
-    package(folder, t, d, (reader, reader), packed=True)
+    package(folder, t, d, (reader, reader), packed=True, q8_activations=q8)
     tokens = [3, 1, 2, 4]
     prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
-    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2)
-    expected = reference(c, quantized_reference(c, read), tokens, prev)
+    source = read if q8 else None
+    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2, activation_source=source)
+    expected = reference(c, quantized_reference(c, read), tokens, prev, activation_source=source)
     check_entry(folder, "draft", tokens, expected, prev)
 
     def run(depth):
