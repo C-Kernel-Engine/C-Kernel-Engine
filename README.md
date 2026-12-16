@@ -189,6 +189,7 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 | **Zyphra ZAYA1.5-8B-Diffusion** | Experimental [single-forward CPU diffusion and multi-token prediction (MTP)](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html) in generated C. The [v8 REPL and HTTP server](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html#resident) use resident BF16 weights. Two short Ryzen prompts passed eight full target rows. AVX2 parity and speedup remain open. |
 | **Nemotron Sigma-3B BF16** | Native seeded text diffusion and a resident REPL with cancellation recovery. Short DDPM prompts ran; DDIM trajectory parity and broader answer quality remain open. [REPL and numerical limits](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
 | **Black Forest Labs FLUX 3 Action** | Generated C replayed the four-step joint video/action UniPC sampler on supplied velocities against the pinned publisher implementation. The checkpoint is gated; native denoiser and observation-to-action execution are not verified. [Sampler replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1459) |
+| **Mochi 1 preview** | Generated FP32 T5, asymmetric video transformer, guided flow steps and causal video decoding on CPU with a Python host. [Run a small clip and compare to Diffusers](docs/site/v8-runbook.html#mochi-video) · [Kernel oracles](tests/test_v8_mochi.py) |
 | **Wan video VAE** | Generated BF16 encoding goes from normalized frames through the down blocks, middle attention and latent mean/log-variance projection. This is encoder evidence, not video generation or a connected policy parity result. [Encoder test](tests/test_v8_wan_video_ingress.py) · [Execution scope](docs/site/_pages/v8-model-execution-ownership.html) |
 
 ### Pending model work
@@ -318,7 +319,11 @@ with the command and evidence. A successful replay proves only the exercised pat
 
    The replay uses raw text and checks that the companion matches the target
    shards. The generated draft expands BF16 weights to FP32 once and reuses
-   the tied embedding table for the vocabulary projection. Transformers
+   the tied embedding table for the 4B vocabulary projection. For a dense
+   single-layer draft with `tie_word_embeddings=false`, the replay requires
+   a separate BF16 `lm_head.weight` with the embedding table's shape. Both
+   matrices follow the selected draft storage format. Synthetic full-sequence
+   tests cover untied projections across all four storage options. Transformers
    supplies BF16 target hidden states and scores. The generated greedy
    verifier is shared with ZAYA. The draft session retains only the consumed
    prefix and restores accepted inputs with authoritative target states.
@@ -329,7 +334,17 @@ with the command and evidence. A successful replay proves only the exercised pat
    Target checkpointing and HTTP serving require separate validation.
    See `rows.json` for per-position errors and `summary.json` for acceptance
    and continuation. This offline check does not certify native target cache
-   rollback, packed draft precision, serving latency or throughput.
+   rollback, serving latency or throughput.
+
+   To check packed storage, add `--storage Q4_K`, `--storage Q5_K` or
+   `--storage Q8_0` and `--ggml /path/to/libggml-base.so` from the pinned
+   llama.cpp build. The replay uses ggml only to pack and independently
+   decode the matrices. Generated C uses CKE providers for lookup
+   and all projections. The target stays BF16. Compare predictions against
+   the same storage oracle first, then compare with F32 for quantization drift.
+   Add `--trials 5` to measure repeated one-token proposals at a fixed cache
+   position after warmup. Timing includes the host call and excludes packing,
+   compilation, target verification, commit and cancellation.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`

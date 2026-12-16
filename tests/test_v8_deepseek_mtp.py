@@ -23,6 +23,30 @@ def geometry():
                           beta_slow=1, original_max_position_embeddings=4096))
 
 
+def test_mixed_checkpoint_reader(tmp_path):
+    from version.v8.scripts.build_mtp_pair_v8 import checkpoint_reader
+
+    tensors = {
+        "proj.weight": ("F8_E4M3", [1, 2], bytes([56, 192])),
+        "proj.weight_scale_inv": ("F32", [1, 1], np.array([0.5], dtype="<f4").tobytes()),
+        "norm.weight": ("BF16", [1], bytes([128, 63])),
+        "gate.e_score_correction_bias": ("F32", [1], np.array([0.25], dtype="<f4").tobytes()),
+    }
+    header, payload = {}, bytearray()
+    for key, (dtype, shape, data) in tensors.items():
+        header[key] = dict(dtype=dtype, shape=shape, data_offsets=[len(payload), len(payload)+len(data)])
+        payload.extend(data)
+    encoded = json.dumps(header).encode()
+    encoded += b" " * (-len(encoded) % 8)
+    (tmp_path / "model.safetensors").write_bytes(len(encoded).to_bytes(8, "little") + encoded + payload)
+    read = checkpoint_reader(tmp_path)
+    np.testing.assert_array_equal(np.concatenate(list(read("proj.weight", [1, 2]))), [[0.5, -1]])
+    np.testing.assert_array_equal(next(read("norm.weight", [1])), [1])
+    np.testing.assert_array_equal(next(read("gate.e_score_correction_bias", [1])), [0.25])
+    with pytest.raises(ValueError):
+        next(read("proj.weight", [1, 129]))
+
+
 def test_scaled_bytes():
     codes = np.array([0, 1, 7, 8, 56, 64, 126, 129, 184, 254], dtype=np.uint8)
     expected = np.array([0, 1/512, 7/512, 1/64, 1, 2, 448, -1/512, -1, -448])

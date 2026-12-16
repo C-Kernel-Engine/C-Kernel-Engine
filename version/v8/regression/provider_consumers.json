@@ -1,4 +1,16 @@
 {
+  "tests/test_mixed_prefix_v8.py::MixedPrefix::test_mixed": [
+    "attention_sliding_head_major_bounded_f32.json",
+    "audio_scaled_sum_strided_f32_checked.json",
+    "deltanet_rows_checked_f32.json",
+    "layout_head_to_token_checked_f32.json",
+    "layout_token_to_head_checked_f32.json",
+    "linear_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "rmsnorm_rows_checked_f32.json",
+    "rope_qk_split_bounded_f32.json",
+    "silu_mul_rows_checked_f32.json"
+  ],
   "tests/test_v8_attention_ranges_checked.py::test_generated_bf16_fp32_value_reduction": [
     "attention_ranges_checked_bf16.json",
     "attention_ranges_checked_bf16_pv_f32.json"
@@ -171,6 +183,30 @@
     "rmsnorm_rows_checked_f32.json",
     "rope_split_partial_position_f32_checked.json",
     "silu_mul_rows_checked_f32.json"
+  ],
+  "tests/test_v8_mochi.py::test_generated_projection_workspace": [
+    "linear_rows_checked_f32.json",
+    "linear_rows_sgemm_checked_f32.json"
+  ],
+  "tests/test_v8_mochi.py::test_generated_video_providers": [
+    "adaptive_residual_rows_f32_checked.json",
+    "adaptive_scale_rows_f32_checked.json",
+    "attention_additive_bias_f32_checked.json",
+    "causal_replicate_volume_columns_f32_checked.json",
+    "column_slice_f32_checked.json",
+    "concat_flat_f32_checked.json",
+    "euler_update_f32_checked.json",
+    "frame_group_norm_f32_checked.json",
+    "gelu_tanh_mul_f32_checked.json",
+    "mean_rows_f32_checked.json",
+    "rotary_pairs_f32_checked.json",
+    "scale_shift_rows_f32_checked.json",
+    "silu_flat_f32_checked.json",
+    "video_depth_to_space_f32_checked.json",
+    "video_space_to_depth_f32_checked.json"
+  ],
+  "tests/test_v8_mochi.py::test_wide_rms_preserves_small_squares": [
+    "rmsnorm_f32_square_f64_sum_rows_checked.json"
   ],
   "tests/test_v8_muon_training.py::test_generated_hybrid": [
     "muon_prepare_f32.json"
