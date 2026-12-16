@@ -19,26 +19,16 @@
  *
  * TODO: Performance optimizations (correctness is done, these are for throughput):
  *
- *   1. Arena allocator for token strings
- *      - token_list_append() and token_list_merge_at() malloc/free per token string
- *      - Replace with scratch arena (~64KB) on CKTrueBPE struct, reset per encode_chunk()
- *      - Strings only live for one encode call, so arena lifetime matches perfectly
- *
- *   2. Linked list instead of array shift in merge loop
+ *   1. Linked list instead of array shift in merge loop
  *      - token_list_merge_at() shifts entire tail array left by 1: O(n) per merge
  *      - Use doubly-linked list of nodes (allocated from arena): O(1) per merge
  *      - Store only token ID per node, use id_to_token[] for string when needed
  *
- *   3. Priority queue for find_best_merge()
+ *   2. Priority queue for find_best_merge()
  *      - Currently rescans ALL adjacent pairs every iteration: O(n) per merge
  *      - Total merge loop is O(n * m) where m = merges applied
  *      - Use min-heap of candidate merges, pop best, re-insert affected neighbors
  *      - Would reduce to O(n log n) total
- *
- *   4. Eliminate redundant string storage
- *      - CKBPEToken stores both .str (malloc'd) and .id
- *      - After initial char->ID lookup, only IDs needed for merge lookup
- *      - Use id_to_token[merged_id] to get string when constructing merged tokens
  *
  *   Current profile: tokenizer runs 2x per prompt (not per token), so these
  *   matter for batch tokenization / server use / 32K+ context, not for
@@ -92,10 +82,9 @@ typedef struct {
 
 /* A working token during BPE encoding */
 typedef struct {
-    char *str;           /* Token string */
+    const char *str;     /* Borrowed chunk bytes, read only for unknown byte fallback */
     int32_t id;          /* Token ID (-1 if not yet looked up) */
     uint16_t len;        /* String length */
-    bool is_merged;      /* True if this is result of a merge */
 } CKBPEToken;
 
 /* Dynamic token list for BPE processing */
@@ -262,24 +251,8 @@ static CKBPETokenList *token_list_create(size_t initial_capacity) {
 static void token_list_free(CKBPETokenList *list) {
     if (!list) return;
 
-    for (size_t i = 0; i < list->count; i++) {
-        if (list->tokens[i].str) {
-            free(list->tokens[i].str);
-        }
-    }
-
     free(list->tokens);
     free(list);
-}
-
-static void token_list_clear(CKBPETokenList *list) {
-    for (size_t i = 0; i < list->count; i++) {
-        if (list->tokens[i].str) {
-            free(list->tokens[i].str);
-            list->tokens[i].str = NULL;
-        }
-    }
-    list->count = 0;
 }
 
 static int token_list_append(CKBPETokenList *list, const char *str, size_t len, int32_t id) {
@@ -293,47 +266,7 @@ static int token_list_append(CKBPETokenList *list, const char *str, size_t len, 
         memset(list->tokens + list->count, 0, (new_cap - list->count) * sizeof(CKBPEToken));
     }
 
-    CKBPEToken *tok = &list->tokens[list->count];
-    tok->str = (char *)malloc(len + 1);
-    if (!tok->str) return -1;
-
-    memcpy(tok->str, str, len);
-    tok->str[len] = '\0';
-    tok->len = (uint16_t)len;
-    tok->id = id;
-    tok->is_merged = false;
-
-    list->count++;
-    return 0;
-}
-
-/* Merge tokens at positions i and i+1 into a single token */
-static int token_list_merge_at(CKBPETokenList *list, size_t pos, const char *merged_str, size_t merged_len, int32_t merged_id) {
-    if (pos + 1 >= list->count) return -1;
-
-    /* Free old strings */
-    free(list->tokens[pos].str);
-    free(list->tokens[pos + 1].str);
-
-    /* Create merged token */
-    list->tokens[pos].str = (char *)malloc(merged_len + 1);
-    if (!list->tokens[pos].str) return -1;
-
-    memcpy(list->tokens[pos].str, merged_str, merged_len);
-    list->tokens[pos].str[merged_len] = '\0';
-    list->tokens[pos].len = (uint16_t)merged_len;
-    list->tokens[pos].id = merged_id;
-    list->tokens[pos].is_merged = true;
-
-    /* Shift remaining tokens left */
-    for (size_t i = pos + 1; i < list->count - 1; i++) {
-        list->tokens[i] = list->tokens[i + 1];
-    }
-    list->count--;
-
-    /* Clear the now-unused last slot */
-    list->tokens[list->count].str = NULL;
-
+    list->tokens[list->count++] = (CKBPEToken){.str = str, .len = (uint16_t)len, .id = id};
     return 0;
 }
 
@@ -1276,7 +1209,7 @@ static int gpt2_pretokenize(const char *text, int text_len, PretokChunk *chunks,
 
 /* Initialize token list from preprocessed text */
 static int init_tokens_from_text(CKTrueBPE *bpe, CKBPETokenList *list, const char *text, int text_len) {
-    token_list_clear(list);
+    list->count = 0;
 
     CKSpacePrefixStyle style = bpe->config.space_prefix_style;
     if (style == CK_SPACE_PREFIX_AUTO) {
@@ -1299,7 +1232,7 @@ static int init_tokens_from_text(CKTrueBPE *bpe, CKBPETokenList *list, const cha
 
         int32_t id = lookup_token_exact(bpe, char_buf);
 
-        if (token_list_append(list, char_buf, char_len, id) != 0) {
+        if (token_list_append(list, text + pos, char_len, id) != 0) {
             return -1;
         }
 
@@ -1335,7 +1268,6 @@ static int find_best_merge(const CKTrueBPE *bpe, const CKBPETokenList *list,
 
 /* Apply BPE merges until no more possible */
 static int apply_bpe_merges(CKTrueBPE *bpe, CKBPETokenList *list) {
-    char merged_buf[MAX_TOKEN_LEN * 2];
 
     while (list->count > 1) {
         size_t best_pos;
@@ -1345,27 +1277,17 @@ static int apply_bpe_merges(CKTrueBPE *bpe, CKBPETokenList *list) {
             break;  /* No more merges possible */
         }
 
-        /* Get merged token string */
-        const char *merged_str = bpe->id_to_token[best_merge->merged_id];
-        if (!merged_str) {
-            /* Construct from left + right */
-            size_t left_len = list->tokens[best_pos].len;
-            size_t right_len = list->tokens[best_pos + 1].len;
-
-            if (left_len + right_len >= sizeof(merged_buf)) {
-                return -1;  /* Cannot encode this merge completely */
-            }
-
-            memcpy(merged_buf, list->tokens[best_pos].str, left_len);
-            memcpy(merged_buf + left_len, list->tokens[best_pos + 1].str, right_len);
-            merged_buf[left_len + right_len] = '\0';
-            merged_str = merged_buf;
-        }
-
-        /* Apply the merge */
-        if (token_list_merge_at(list, best_pos, merged_str, strlen(merged_str), best_merge->merged_id) != 0) {
-            return -1;
-        }
+        /* Unknown bytes never merge. A merged token needs only its ID and
+         * length, including when an intermediate has no vocabulary string. */
+        const int32_t id = best_merge->merged_id;
+        if (id < 0 || (size_t)id >= bpe->vocab_capacity) return -1;
+        CKBPEToken *left = list->tokens + best_pos;
+        const char *piece = bpe->id_to_token[id];
+        const size_t len = piece ? strlen(piece) : (size_t)left->len + left[1].len;
+        if (!piece && len >= MAX_TOKEN_LEN * 2) return -1;
+        *left = (CKBPEToken){.id = id, .len = (uint16_t)len};
+        memmove(left + 1, left + 2, (list->count - best_pos - 2) * sizeof(*left));
+        list->count--;
     }
 
     return 0;

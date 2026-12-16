@@ -179,3 +179,26 @@ def test_unlimited_svg_added_tokens():
             print(f"{n} tokens, median {statistics.median(samples)*1e6/3:.2f} us per native encode")
     finally:
         lib.ck_true_bpe_free(handle)
+
+
+def test_bpe_chunk_lifetime_across_merges_and_unknown_bytes():
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT,
+                   check=True, capture_output=True)
+    lib = ctypes.CDLL(str(ROOT / "build/libckernel_tokenizer.so"))
+    lib.ck_true_bpe_create.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(lib.ck_true_bpe_create())
+    assert handle.value
+    try:
+        for i, piece in enumerate((b"a", b"b", b"c", b"abc", b"<0x78>", b"<0x79>")):
+            assert lib.ck_true_bpe_add_token(handle, piece, i, ctypes.c_float(0)) == 0
+        # ID 10 has no vocabulary string. The next merge consumes it by ID.
+        assert lib.ck_true_bpe_add_merge(handle, 0, 1, 10, 0) == 0
+        assert lib.ck_true_bpe_add_merge(handle, 10, 2, 3, 1) == 0
+        lib.ck_true_bpe_set_config(handle, ctypes.byref(Config(False, False, True, 3, 0)))
+        data = b"xabcyabcx"
+        out = (ctypes.c_int32 * 5)()
+        assert lib.ck_true_bpe_encode(handle, data, len(data), out, 4) == -1
+        assert lib.ck_true_bpe_encode(handle, data, len(data), out, 5) == 5
+        assert list(out) == [4, 3, 5, 3, 4]
+    finally:
+        lib.ck_true_bpe_free(handle)

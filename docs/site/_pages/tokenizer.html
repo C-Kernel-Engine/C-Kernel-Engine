@@ -22,6 +22,7 @@ bounds each search. Longer matches come first within a byte range. Re-registerin
 a string updates its ID. The index costs 1,028 bytes per tokenizer with 32-bit ints.
 The <a href="https://huggingface.co/blog/tokenizers-v1-release">Tokenizers 1.0 release</a>
 describes a SIMD first-byte filter. CKE uses a portable range lookup.</p>
+<p>Within each chunk, unknown bytes borrow their original input span until byte fallback completes. Merges keep the resulting ID and length, so encoding avoids a separate allocation for each character and merged string.</p>
 <p>To compare native token IDs against the publisher's tokenizer, download
 <code>tokenizer.json</code> and run the following from a v8 development checkout.</p>
 <pre><code>hf download baidu/Unlimited-SVG tokenizer.json --local-dir svg-checkpoint \
