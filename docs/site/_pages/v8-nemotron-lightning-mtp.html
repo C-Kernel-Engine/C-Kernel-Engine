@@ -67,8 +67,29 @@ tokens after the first one, since the final prompt step produces that token.
 Acceptance counts distinct attempted proposals in a single deterministic
 generation. Repeating a prompt does not increase the sample count.
 With <code>--oracle</code>, a separate teacher-forced Transformers pass checks the target
-at every prompt and continuation position and reports the maximum absolute
-hidden-state and logit differences.</p>
+at every prompt and continuation position. The same forced sequence checks
+both verifier rows, including the discarded row when the next supplied token
+differs from the greedy answer. The verifier must commit exactly one or two
+positions. These forced decisions are separate from live acceptance counts.</p>
+<p>The draft oracle pairs each generated target state with the next token,
+using the final greedy answer for the last row. It compares a fresh PyTorch
+prefix with the cached C circuit, including every routed expert ID, attention
+context, hidden row and logit. All floating-point checks require finite values
+and absolute error at most <code>0.0002 + 0.0001 * abs(reference)</code>.
+A change to a losing logit can fail the check even when the text agrees.</p>
+<h2 id="base-checkpoint">Run Lightning Base</h2>
+<p>The pretrained checkpoint uses raw completions. Download all fourteen shards
+for this test. Use a new output directory and the same development environment
+as above. The index hash in the report distinguishes the Base and post-trained
+shard mappings.</p>
+<pre><code>hf download nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16 \
+  --revision 434456c9a6753f29d24e23c95d622aaf17111b3b --local-dir lightning-base
+CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m tests.bench_lightning_decode \
+  --checkpoint lightning-base --output lightning-base-run --tokens 8 --repeats 1 --oracle</code></pre>
+<p>Inspect <code>oracle_status</code> in <code>results.json</code>. Only
+<code>passed</code> records a complete check. A failed row reports its tensor,
+position and column. Each prompt retains its own results. Prompt replay alone
+does not certify long prompts, tools or HTTP serving.</p>
 <h2>Commit rules</h2>
 <ol>
 <li>Pair each target hidden row with the next known token. During prompt
