@@ -99,8 +99,8 @@ def _build(c, rows, capacity, packed, target):
     def norm(name, source, weight):
         g.op(
             name,
-            "rmsnorm_rows_checked",
-            "rmsnorm_rows_checked_f32",
+            "rmsnorm_f32_square_f64_sum_rows_checked",
+            "rmsnorm_f32_square_f64_sum_rows_checked",
             {"input": source},
             h,
             {

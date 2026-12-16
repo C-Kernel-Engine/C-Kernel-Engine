@@ -96,15 +96,26 @@ def check_row(actual, reference, *, name, position):
     return float(error.max())
 
 
-def check_target(model, ids, hidden, logits):
+def check_target(model, ids, hidden, logits, *, residuals=None, trace=None):
     """Teacher-force the ordinary circuit and retain its actual inputs to the draft."""
     if not ids or len(ids) != len(hidden) or len(ids) != len(logits):
         raise ValueError("expected one reference row per target token")
+    if residuals and trace is None:
+        raise ValueError("residual comparison requires a trace")
     states = []
     error = hidden_error = 0.0
     model.reset()
     for i, token in enumerate(ids):
         actual, h = model.step(token)
+        if residuals is not None:
+            for key, rows in residuals.items():
+                observed = model.view(key)[0]
+                if rows.shape != (len(ids), *observed.shape):
+                    raise ValueError(f"residual shape mismatch for {key}")
+                if not np.isfinite(observed).all() or not np.isfinite(rows[i]).all():
+                    raise ValueError(f"nonfinite {key} at row {i}")
+                diff = float(np.abs(observed - rows[i]).max())
+                trace[key] = max(trace.get(key, 0.0), diff)
         if actual != int(logits[i].argmax()):
             raise ValueError(f"target argmax differs from Transformers at row {i}")
         error = max(error, check_row(model.view("draft_logits")[0], logits[i], name="target logits", position=i))
@@ -160,7 +171,7 @@ def check_draft(draft, ids, states, expected):
     return {"matched": len(ids), "max_abs": maxima}
 
 
-def oracle_check(model, root, ids, *, draft=None, draft_weights=None):
+def oracle_check(model, root, ids, *, draft=None, draft_weights=None, trace=None):
     """Compare the target to Transformers and the conditioned draft to PyTorch."""
     from transformers.models.nemotron_h.modeling_nemotron_h import NemotronHConfig
 
@@ -168,8 +179,15 @@ def oracle_check(model, root, ids, *, draft=None, draft_weights=None):
 
     config = NemotronHConfig.from_pretrained(root, local_files_only=True)
     config._attn_implementation = "eager"
-    hidden, logits = capture(config, checkpoint_reader(root), ids)
-    result, states = check_target(model, ids, hidden.numpy(), logits.numpy())
+    residuals = {}
+
+    def observe(layer, kind, rows):
+        suffix = "attn_residual" if kind == "full_attention" else "out"
+        residuals[f"l{layer}__{suffix}"] = rows.numpy().copy()
+
+    hidden, logits = capture(config, checkpoint_reader(root), ids, observe=observe if trace is not None else None)
+    result, states = check_target(model, ids, hidden.numpy(), logits.numpy(),
+                                  residuals=residuals, trace=trace)
     result["pairs"] = check_pairs(model, ids, hidden.numpy(), logits.numpy())
     if draft is not None:
         import torch
@@ -267,8 +285,10 @@ def main():
         failures = []
         for key, result in report["results"].items():
             rows = result["prompt_ids"] + result["output_ids"][:-1]
+            result["residual_max_abs"] = {}
             try:
-                result["oracle"] = oracle_check(target, root, rows, draft=draft, draft_weights=draft_weights)
+                result["oracle"] = oracle_check(target, root, rows, draft=draft, draft_weights=draft_weights,
+                                                trace=result["residual_max_abs"])
             except ValueError as error:
                 failures.append(key)
                 result["oracle"] = {"error": str(error)}

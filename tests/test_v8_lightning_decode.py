@@ -50,10 +50,19 @@ def test_oracle_rejects_nonwinning_logit_and_hidden_drift():
             return 1, np.array([0.5])
 
         def view(self, name):
+            if name == "l0__out":
+                return np.array([[0.75]])
             assert name == "draft_logits"
             return np.array([[0.0, 2.0, 1.0]])
 
     target = Target()
+    args = (target, [1], [[0.5]], np.array([[0.0, 2.0, 1.0]]))
+    trace = {}
+    check_target(*args, residuals={"l0__out": np.array([[0.5]])}, trace=trace)
+    assert trace == {"l0__out": 0.25}
+    for invalid in (np.array([[np.nan]]), np.array([[1, 2]])):
+        with pytest.raises(ValueError, match="l0__out"):
+            check_target(*args, residuals={"l0__out": invalid}, trace={})
     with pytest.raises(ValueError, match="target logits differs at row 0, column 0"):
         check_target(target, [1], [[0.5]], np.array([[0.01, 2.0, 1.0]]))
     for bad in (0.6, np.inf, np.nan):
@@ -144,6 +153,15 @@ def test_cached_draft(tmp_path):
     c = geometry()
     weights = random_weights(build_mtp(c, 3)[2])
     draft = Decoder(tmp_path / "draft", c, 3, draft=True, weights=weights)
+    # Each small square disappears if added sequentially to 1.0 in FP32.
+    probe = np.full(64, 2.0**-13, dtype=np.float32)
+    probe[0] = 1.0
+    draft.step(1, probe)
+    mean = np.float32(np.mean(probe * probe, dtype=np.float64))
+    scale = np.float32(1) / np.sqrt(mean + np.float32(c["layer_norm_epsilon"]))
+    expected_norm = probe * scale * weights["mtp.layers.0.hnorm.weight"]
+    np.testing.assert_array_equal(draft.view("hnorm")[0], expected_norm)
+    draft.reset()
     hidden = np.random.default_rng(42).normal(size=(3, 64)).astype(np.float32)
     folder = tmp_path / "prefix"
     folder.mkdir()
