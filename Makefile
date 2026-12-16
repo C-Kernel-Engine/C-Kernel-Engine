@@ -7257,6 +7257,7 @@ test-kernel-maps:
 		tests/test_v8_packed_question_layout.py \
 		tests/test_v8_bison_backbone_ingress.py \
 		tests/test_v8_bison_generated_layer.py \
+		tests/test_v8_nemotron_decision.py \
 		tests/test_v8_sigma_bf16_block.py \
 		tests/test_v8_sigma_bf16_denoiser_stack.py \
 		tests/test_v8_sigma_native_step.py \
