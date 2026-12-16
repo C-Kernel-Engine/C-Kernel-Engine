@@ -12,9 +12,9 @@ static int run(const ck_mtp_decoder *d, size_t pos, int32_t token, const float *
     return (size_t)*next < d->vocab && *feedback ? 0 : -1;
 }
 
-int ck_mtp_decode(const ck_mtp_decoder *t, const ck_mtp_decoder *d, int conditioned,
+int ck_mtp_decode_batch(const ck_mtp_decoder *t, const ck_mtp_decoder *d, int conditioned,
                   size_t depth, const int32_t *prompt, size_t length,
-                  int32_t *output, size_t count, ck_mtp_stats *stats)
+                  int32_t *output, size_t count, ck_mtp_stats *stats, ck_mtp_verify verify)
 {
     if (!t || !t->step || !t->vocab || t->vocab > INT32_MAX || !t->width ||
         !prompt || !output || !stats || !length || !count || length > t->capacity ||
@@ -34,6 +34,17 @@ int ck_mtp_decode(const ck_mtp_decoder *t, const ck_mtp_decoder *d, int conditio
     int32_t *packet = depth ? malloc(depth * sizeof(*packet)) : NULL;
     if (depth && !packet)
         return -1;
+    int32_t *ids = NULL;
+    float *states = NULL;
+    if (verify && depth) {
+        size_t rows = depth + (depth < count);
+        if (rows > SIZE_MAX / sizeof(*ids) || t->width > SIZE_MAX / sizeof(float) / rows)
+            goto fail;
+        ids = malloc(rows * sizeof(*ids));
+        states = malloc(rows * t->width * sizeof(*states));
+        if (!ids || !states)
+            goto fail;
+    }
     ck_mtp_stats result = {0};
     const float *hidden = NULL, *feedback;
     int32_t anchor = prompt[length - 1], target_id, ignored;
@@ -54,15 +65,28 @@ int ck_mtp_decode(const ck_mtp_decoder *t, const ck_mtp_decoder *d, int conditio
                 goto fail;
             result.proposed++;
         }
-        for (size_t i = 0; i <= n && written < count; ++i) {
+        const size_t rows = n + (n < count - written);
+        if (ids) {
+            if (verify(t->context, pos, anchor, packet, rows, ids, states))
+                goto fail;
+            for (size_t i = 0; i < rows; ++i)
+                if ((size_t)ids[i] >= t->vocab)
+                    goto fail;
+        }
+        for (size_t i = 0; i < rows; ++i) {
             /* Rebuild accepted pairs with authoritative predecessors. On
              * mismatch only the processed prefix survives. Subsequent calls
              * overwrite stale draft rows before those rows can be read. */
             if (i && (conditioned || i == n) &&
                 run(d, pos - shift, anchor, conditioned ? hidden : NULL, &ignored, &feedback))
                 goto fail;
-            if (run(t, pos++, anchor, NULL, &target_id, &hidden))
+            if (ids) {
+                target_id = ids[i];
+                hidden = states + i * t->width;
+            } else if (run(t, pos, anchor, NULL, &target_id, &hidden)) {
                 goto fail;
+            }
+            pos++;
             output[written++] = anchor = target_id;
             if (i == n) {
                 if (n)
@@ -76,9 +100,20 @@ int ck_mtp_decode(const ck_mtp_decoder *t, const ck_mtp_decoder *d, int conditio
         }
     }
     *stats = result;
+    free(states);
+    free(ids);
     free(packet);
     return 0;
 fail:
+    free(states);
+    free(ids);
     free(packet);
     return -1;
+}
+
+int ck_mtp_decode(const ck_mtp_decoder *t, const ck_mtp_decoder *d, int conditioned,
+                  size_t depth, const int32_t *prompt, size_t length,
+                  int32_t *output, size_t count, ck_mtp_stats *stats)
+{
+    return ck_mtp_decode_batch(t, d, conditioned, depth, prompt, length, output, count, stats, NULL);
 }

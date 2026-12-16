@@ -11,6 +11,48 @@ from version.v8.scripts.build_mtp_pair_v8 import checkpoint_reader, compile_entr
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
 
 
+def quantized_reference(c, read):
+    """Simulate representable levels directly, before circuit permutations and packing."""
+    def scale(maximum, levels):
+        return np.maximum((maximum / levels).astype("f2").astype("f4"), 2.**-24)
+
+    def quantized(key, shape):
+        biased = c["attention_bias"] and key.endswith(("q_proj.weight", "k_proj.weight", "v_proj.weight"))
+        if len(shape) != 2 or biased or key.endswith(".mlp.gate.weight"):
+            yield from read(key, shape)
+            return
+        factor = np.float32(1)
+        if key.endswith("q_b_proj.weight") and c.get("rope_scaling"):
+            factor = np.float32((1+.1*np.log(c["rope_scaling"]["factor"]))**2)
+        for part in read(key, shape):
+            if ".mlp.experts." in key and key.endswith(("gate_proj.weight", "up_proj.weight")):
+                x = part.reshape(-1, 8, 32)
+                minimum = np.maximum(-x.min(-1, keepdims=True), 0)
+                step = (np.maximum(x.max(-1, keepdims=True), 0) + minimum)/15
+                def group(values):
+                    d = scale(values.max(1, keepdims=True), 63)
+                    return np.clip(np.round(values / d), 0, 63)*d
+                m, s = group(minimum), group(step)
+                levels = np.clip(np.round((x+m)/np.where(s > 0, s, 1)), 0, 15)
+                yield (levels*s-m).reshape(part.shape)
+            else:
+                # Value heads occupy QK-width slots at the output projection.
+                # Padded columns participate in the 32-wide scale grouping.
+                columns = None
+                if key.endswith(".self_attn.o_proj.weight") and c["model_type"] == "deepseek_v3":
+                    width = c["qk_nope_head_dim"] + c["qk_rope_head_dim"]
+                    head, lane = np.divmod(np.arange(part.shape[1]), c["v_head_dim"])
+                    columns = head*width + lane
+                    expanded = np.zeros((len(part), c["num_attention_heads"]*width), dtype="f4")
+                    expanded[:, columns] = part
+                    part = expanded
+                x = (part*factor).reshape(-1, 32)
+                d = scale(np.max(np.abs(x), axis=1, keepdims=True), 127)
+                decoded = (np.clip(np.round(x/d), -127, 127)*d/factor).reshape(part.shape)
+                yield decoded if columns is None else decoded[:, columns]
+    return quantized
+
+
 def reference(c, read, tokens, previous):
     rows = len(tokens)
     w, h = c["hidden_size"], c["num_attention_heads"]
@@ -24,13 +66,18 @@ def reference(c, read, tokens, previous):
         return np.concatenate(list(read(stem+name, shape)))
 
     def project(x, name, out, bias=False):
-        y = x @ weight(name+".weight", [out, x.shape[-1]]).T
+        # Checked projection contracts accumulate FP32 operands in FP64.
+        # Stream the vocabulary head rather than expanding it all in FP64.
+        y = np.concatenate([np.matmul(x, part.T, dtype=np.float64)
+                            for part in read(stem+name+".weight", [out, x.shape[-1]])], axis=-1)
         if bias:
             y += weight(name+".bias", [out])
-        return y
+        return y.astype("f4")
 
     def norm(x, name):
-        return x / np.sqrt((x*x).mean(-1, keepdims=True) + c["rms_norm_eps"]) * weight(name+".weight", [x.shape[-1]])
+        mean = (x*x).mean(-1, keepdims=True, dtype=np.float64).astype("f4")
+        inv = 1 / np.sqrt(mean + c["rms_norm_eps"])
+        return x * inv * weight(name+".weight", [x.shape[-1]])
 
     def rotate(x, interleaved):
         r = x.shape[-1]
@@ -103,6 +150,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--packed", action="store_true")
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     row, = [s for s in json.loads(SOURCES.read_text()) if s["model_type"] == c["model_type"]]
@@ -116,7 +164,13 @@ if __name__ == "__main__":
     if c["model_type"] == "deepseek_v3":
         from version.v8.scripts.deepseek_mtp_v8 import deepseek_decoder
         build = deepseek_decoder
-    compile_entry(args.output/"draft", "draft", *build(c, 8, draft=True), glm_reader(c, read))
+    graph, config = build(c, 8, draft=True)
+    if args.packed:
+        from version.v8.scripts.mtp_packing_v8 import packed_graph
+        graph = packed_graph(graph)
+    compile_entry(args.output/"draft", "draft", graph, config, glm_reader(c, read))
+    if args.packed:
+        read = quantized_reference(c, read)
     tokens = [1, 2, 3]
     prev = np.random.default_rng(1649).standard_normal((3, c["hidden_size"]), dtype=np.float32)
     expected = reference(c, read, tokens, prev)

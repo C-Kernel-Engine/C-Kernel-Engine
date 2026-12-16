@@ -9,6 +9,8 @@ import subprocess
 
 from version.v8.scripts.compile_checked_bundle_v8 import ROOT, compile_native_graph
 from version.v8.scripts.checked_execution_exports_v8 import load_exports
+from version.v8.scripts.mtp_packing_v8 import packed_graph
+from version.v8.scripts.convert_safetensors_to_bump_v8 import pack_weight_rows, packed_weight_bytes
 from version.v8.scripts.mimo_mtp_v8 import dense_decoder
 
 
@@ -24,9 +26,7 @@ def compile_entry(folder, role, graph, config, reader):
     entries = []
     offset = 0
     for key, (shape, dtype) in graph.weights.items():
-        if dtype != "F32":
-            raise ValueError("expected FP32 graph weights")
-        size = 4 * math.prod(shape)
+        size = packed_weight_bytes(shape, dtype)
         offset = (offset + 63) & ~63
         entries.append(dict(name=key, shape=shape, dtype=dtype, size=size, file_offset=offset))
         offset += size
@@ -65,7 +65,7 @@ def compile_entry(folder, role, graph, config, reader):
                 out.write(struct.pack(f"<{count}i", *range(count)))
         for item in layout["memory"]["weights"]["entries"]:
             key = item["name"]
-            shape, _ = graph.weights[key]
+            shape, dtype = graph.weights[key]
             out.seek(item["abs_offset"])
             rows = 0
             for a in reader(key, shape):
@@ -73,9 +73,9 @@ def compile_entry(folder, role, graph, config, reader):
                         or not 0 < len(a) <= shape[0]-rows
                         or not math.isfinite(a.min()) or not math.isfinite(a.max())):
                     raise ValueError("invalid slice for " + key)
-                a.tofile(out)
+                pack_weight_rows(a, dtype).tofile(out)
                 rows += len(a)
-            if rows != shape[0]:
+            if rows != shape[0] or out.tell() != item["abs_offset"] + packed_weight_bytes(shape, dtype):
                 raise ValueError("short read for " + key)
     args = ", ".join(map(str, [fn, arena, *offsets, width, "NULL"]))
     declaration = (f"int {fn}(uint8_t *, size_t, size_t);\n"
@@ -83,7 +83,7 @@ def compile_entry(folder, role, graph, config, reader):
     return declaration, set(json.loads((folder/"build-identity.json").read_text())["source_sha256"])
 
 
-def package(folder, target, draft, readers):
+def package(folder, target, draft, readers, *, packed=False):
     folder.mkdir(parents=True)
     t, d = target[1], draft[1]
     conditioned = "predecessor" in draft[0].circuit["execution_exports"]["ports"]
@@ -97,14 +97,22 @@ def package(folder, target, draft, readers):
     header = f"#define CAPACITY {capacity}u\n#define VOCAB {vocab}u\n#define CONDITIONED {int(conditioned)}\n"
     sources = set()
     for role, graph, read in zip(("target", "draft"), (target, draft), readers, strict=True):
+        if packed:
+            graph = (packed_graph(graph[0]), graph[1])
         declaration, providers = compile_entry(folder / role, role, *graph, read)
         sources.update(providers)
         header += declaration
     (folder/"pair_layout.h").write_text(header)
+    link_pair(folder, sources, capacity)
+
+
+def link_pair(folder, sources, capacity):
+    from version.v8.scripts.mtp_verify_v8 import emit_verify
+    emit_verify(folder/"target", capacity)
     subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static",
                     "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                     "-I", ROOT/"include", "-I", folder, ROOT/"src/runtime/checked_mtp_cli.c",
-                    ROOT/"src/runtime/checked_mtp_decode.c", folder/"target/generated.c",
+                    ROOT/"src/runtime/checked_mtp_decode.c", folder/"verify.c",
                     folder/"draft/generated.c", *(ROOT/p for p in sorted(sources)), "-lm", "-lpthread",
                     "-o", folder/"decode"], check=True)
     with (folder/"SHA256SUMS").open("w") as manifest:
@@ -118,6 +126,7 @@ if __name__ == "__main__":
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--capacity", type=int, default=128)
+    parser.add_argument("--packed", action="store_true")
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
@@ -133,4 +142,4 @@ if __name__ == "__main__":
     else:
         build = dense_decoder
     package(args.output, build(c, args.capacity, draft=False),
-            build(c, args.capacity, draft=True), (read, read))
+            build(c, args.capacity, draft=True), (read, read), packed=args.packed)
