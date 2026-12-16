@@ -1,0 +1,147 @@
+"""Vision geometry, BF16 checkpoint interpolation and optional CPU image-to-SVG replay."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from xml.etree import ElementTree as ET
+
+import numpy as np
+import pytest
+
+from version.v8.scripts.sam_attention_circuit_v8 import sam_image_encoder_circuit
+from version.v8.scripts.unlimited_ocr_clip_v8 import unlimited_ocr_clip_circuit
+from version.v8.scripts.unlimited_ocr_decoder_v8 import ring_tail_layout
+from version.v8.scripts.unlimited_ocr_reader_v8 import (
+    bits, fp32, resize_positions, resize_relative, svg_document,
+)
+
+
+def test_position_tables():
+    torch = pytest.importorskip("torch")
+    interpolate = torch.nn.functional.interpolate
+    rng = np.random.default_rng(1658)
+    for side, cls in ((16, True), (64, False)):
+        table = bits(rng.standard_normal((side*side+int(cls), 8)))
+        x = torch.from_numpy(fp32(table[int(cls):])).reshape(1, side, side, 8)
+        y = interpolate(x.permute(0, 3, 1, 2).contiguous(), size=(2*side, 2*side),
+                        mode="bicubic", antialias=True, align_corners=False)
+        expected = y.permute(0, 2, 3, 1).reshape(-1, 8).bfloat16().view(torch.uint16).numpy()
+        actual = resize_positions(table, has_class=cls)
+        if cls:
+            np.testing.assert_array_equal(actual[0], table[0])
+        np.testing.assert_array_equal(actual[int(cls):], expected)
+
+    table = bits(rng.standard_normal((127, 64)))
+    x = torch.from_numpy(fp32(table)).T[None]
+    expected = interpolate(x, size=255, mode="linear")[0].T.bfloat16().view(torch.uint16).numpy()
+    np.testing.assert_array_equal(resize_relative(table, 255), expected)
+
+
+def test_global_geometry_and_history():
+    windows = tuple((128, 128) if i in (2, 5, 8, 11) else (14, 14) for i in range(12))
+    sam = sam_image_encoder_circuit(2048, 2048, 16, windows, 12, 64, 3072)
+    clip = unlimited_ocr_clip_circuit(grid=32)
+    assert sam["activation_buffers"]["sam_features"]["shape"] == [1024, 1024]
+    assert clip["activation_buffers"]["clip_with_class"]["shape"] == [1025, 1024]
+    for i in (0, 127, 128, 2046):
+        indices, visible, slot = ring_tail_layout(1060, 2048, i)
+        assert slot == 1060 + i and visible == slot + 1
+        assert indices[:slot] == list(range(slot)) and indices[slot] == 3108
+    with pytest.raises(ValueError):
+        ring_tail_layout(1060, 3037, 0)
+    with pytest.raises(ValueError):
+        sam_image_encoder_circuit(2064, 2048, 16, windows, 12, 64, 3072)
+
+
+def test_svg_requires_complete_xml():
+    doc = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0Z"/></svg>'
+    assert svg_document("prefix " + doc + " suffix") == doc
+    for bad in ("<svg>", "<svg><path></svg>", '<svg xmlns="other"></svg>'):
+        with pytest.raises((ValueError, ET.ParseError)):
+            svg_document(bad)
+
+
+def test_published_svg_favicon(tmp_path):
+    checkpoint = os.getenv("CK_UNLIMITED_SVG_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_SVG_CHECKPOINT to run the published SVG checkpoint")
+    import cairosvg
+
+    root = Path(__file__).resolve().parents[1]
+    source, output = tmp_path/"ck.png", tmp_path/"ck.svg"
+    cairosvg.svg2png(url=str(root/"docs/site/assets/favicon.svg"), write_to=str(source),
+                     output_width=512, output_height=512)
+    command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+               "--checkpoint", str(Path(checkpoint).resolve()), "--work-dir", str(tmp_path),
+               "--audit-edges", "--svg-output", str(output), str(source)]
+    result = subprocess.run(command, cwd=root, text=True, capture_output=True, check=True)
+    report = json.loads(result.stdout)
+    assert report["image_size"] == 2048 and report["prompt_rows"] == 1060
+    assert report["stop"] == "eos" and report["token_ids"][-1] == 1
+    assert len(report["edge_hashes"]) == 49
+    assert output.read_text() == svg_document(report["text"])
+    assert ET.parse(output).findall(".//{http://www.w3.org/2000/svg}path")
+
+
+def test_svg_decoder_shared_prefix(tmp_path):
+    """Independent 12-layer decoder check starting at the generated image bridge."""
+    checkpoint = os.getenv("CK_UNLIMITED_SVG_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_SVG_CHECKPOINT for the SVG decoder oracle")
+    import cairosvg
+    import torch
+    from tests.test_v8_unlimited_ocr_dense_prefill import oracle_block
+    from tests.test_v8_unlimited_ocr_routed_prefill import oracle_moe
+    from version.v8.scripts.unlimited_ocr_reader_v8 import Reader, checkpoint_tensors
+    from version.v8.scripts.unlimited_ocr_weights_v8 import decoder_layer
+
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / "ck.png"
+    cairosvg.svg2png(url=str(root/"docs/site/assets/favicon.svg"), write_to=str(source),
+                     output_width=512, output_height=512)
+    reader = Reader(Path(checkpoint), tmp_path, svg=True, image_size=1024, budget=512)
+    assert reader.prompt_ids == [125430, 28]
+    result = reader.read(source, 512, 0, audit_edges=True)
+    assert result["stop"] == "eos"
+    assert svg_document(result["text"])
+    entries, tensor = checkpoint_tensors(Path(checkpoint), svg=True)
+    prefix = reader.prefill.bf16("hidden").copy()
+    actual = reader.prefill.view("logits").copy()
+    positions = torch.arange(len(prefix), dtype=torch.float32)
+    with torch.inference_mode():
+        x = torch.from_numpy(prefix).view(torch.bfloat16)
+        for i in range(12):
+            weights = decoder_layer(entries, tensor, i)
+            ffn = (lambda hidden: oracle_moe(torch, hidden, weights)[0]) if i else None
+            cache = []
+            x, *_ = oracle_block(torch, x, weights, positions, ffn=ffn, cache=cache)
+            for name, ref in zip(("positioned_k", "v"), cache):
+                key = f"layer_{i}__{name}" if i else name
+                native = fp32(reader.prefill.bf16(key)).reshape(len(prefix), -1)
+                reference = ref.transpose(0, 1).reshape(native.shape).float().numpy()
+                diff = native - reference
+                assert np.isfinite(diff).all()
+                print(f"{key} mismatches={np.count_nonzero(diff)}/{diff.size} "
+                      f"max_abs={abs(diff).max()} rmse={np.sqrt(np.mean(diff**2))}")
+        y = x[-1:].float()
+        norm = torch.from_numpy(tensor("model.norm.weight").copy()).view(torch.bfloat16)
+        head = torch.from_numpy(tensor("lm_head.weight").copy()).view(torch.bfloat16)
+        y = (y * torch.rsqrt(y.square().mean(-1, keepdim=True) + 1e-6)).bfloat16() * norm
+        expected = torch.nn.functional.linear(y, head).float().numpy()
+    delta = actual.astype(np.float64) - expected
+    print(f"shared prefix max_abs={abs(delta).max()}, rmse={np.sqrt(np.mean(delta**2))}, "
+          f"greedy={actual.argmax()}/{expected.argmax()}, tokens={len(result['token_ids'])}")
+    assert actual.shape == expected.shape and np.isfinite(delta).all()
+    assert actual.argmax() == expected.argmax() == result["token_ids"][0]
+
+
+def test_svg_tokenizer_versions():
+    checkpoint = os.getenv("CK_UNLIMITED_SVG_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_SVG_CHECKPOINT for the SVG tokenizer")
+    from version.v8.scripts.unlimited_ocr_reader_v8 import load_tokenizer
+
+    tokenizer = load_tokenizer(Path(checkpoint) / "tokenizer.json")
+    assert tokenizer.encode(" SVG:", add_special_tokens=False).ids == [125430, 28]
+    assert tokenizer.decode([127993]) == "<svg"

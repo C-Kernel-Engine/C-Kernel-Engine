@@ -18,7 +18,7 @@ def unlimited_ocr_routed_prefill_circuit(rows, width=1280, heads=10, inner=896,
 
 def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0, ring=False):
     if (any(type(n) is not int or n < 1 for n in (rows, width, heads, inner))
-            or rows > 512 or width > 1280 or heads > 32 or inner > 6848
+            or rows > 1060 or width > 1280 or heads > 32 or inner > 6848
             or width % heads or (width // heads) % 2):
         raise ValueError("unsupported dense prefill geometry")
     dim = width // heads
@@ -178,7 +178,7 @@ def unlimited_ocr_ring_logits_circuit(prompt_rows, window=128, **geometry):
 def ring_tail_layout(prompt_rows, window, generated):
     """Return physical gather indices, visible rows, and the next tail slot."""
     if (any(type(n) is not int for n in (prompt_rows,window,generated))
-            or prompt_rows < 1 or window < 1 or prompt_rows+window >= 512 or generated < 0):
+            or prompt_rows < 1 or window < 1 or prompt_rows+window > 4096 or generated < 0):
         raise ValueError("unsupported ring cache geometry")
     capacity = prompt_rows+window
     slot = prompt_rows + generated % window

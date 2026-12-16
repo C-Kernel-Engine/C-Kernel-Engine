@@ -60,11 +60,15 @@ static int attend_rows(const struct spatial_attention *a, size_t begin, size_t e
             scores[j] = (float)exp((double)scores[j] - largest);
             denom += scores[j];
         }
+        // Read each value row once while preserving key order per channel.
+        double sums[128] = {0};
+        for (size_t j = 0; j < tokens; ++j) {
+            const uint16_t *v = a->value + base + j * channels;
+            for (size_t c = 0; c < channels; ++c)
+                sums[c] += (double)scores[j] * bf16_to_float(v[c]);
+        }
         for (size_t c = 0; c < channels; ++c) {
-            double sum = 0.0;
-            for (size_t j = 0; j < tokens; ++j)
-                sum += (double)scores[j] * bf16_to_float(a->value[base + j * channels + c]);
-            const uint16_t result = float_to_bf16((float)(sum / denom));
+            const uint16_t result = float_to_bf16((float)(sums[c] / denom));
             if ((result & 0x7f80u) == 0x7f80u)
                 return -3;
             a->staged[row * channels + c] = result;
@@ -94,7 +98,7 @@ int ck_attention_spatial_terms_bf16_checked(
     size_t qkv_elements, size_t term_elements, size_t score_elements,
     size_t planes, size_t height, size_t width, size_t channels)
 {
-    if (!planes || planes > 384 || !height || height > 64 || !width || width > 64 ||
+    if (!planes || planes > 1200 || !height || height > 128 || !width || width > 128 ||
         !channels || channels > 128)
         return -2;
     const size_t tokens = height * width, rows = planes * tokens, axes = height + width;
