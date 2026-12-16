@@ -342,7 +342,7 @@ def main():
     parser.add_argument("--audit-edges", action="store_true",
                         help="verify image prefix and every K/V transfer and report their hashes")
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--max-tokens", type=int, help="defaults to 160 for OCR or 2048 for SVG")
+    parser.add_argument("--max-tokens", type=int, help="defaults to 160 for Free OCR, 1024 for document parsing or 2048 for SVG")
     parser.add_argument("--image-size", type=int, choices=(1024, 2048))
     parser.add_argument("--svg-output", type=Path, action="append", help="one new SVG path per image, in input order")
     parser.add_argument("--document-parsing", action="store_true",
@@ -354,7 +354,7 @@ def main():
     args = parser.parse_args()
     svg = args.svg_output is not None
     if args.max_tokens is None:
-        args.max_tokens = 2048 if svg else 160
+        args.max_tokens = 2048 if svg else (1024 if args.document_parsing else 160)
     if not svg and args.image_size == 2048:
         parser.error("2048 requires --svg-output")
     if svg and args.document_parsing:

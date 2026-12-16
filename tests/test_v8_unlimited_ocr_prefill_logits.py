@@ -459,8 +459,15 @@ def test_ocr_long_page_wraps_history(tmp_path):
     cairosvg.svg2png(bytestring=page.encode(), write_to=str(image))
     command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
                "--checkpoint", str(Path(checkpoint).resolve()), "--work-dir", str(tmp_path),
-               "--audit-edges", "--document-parsing", "--max-tokens", "512", str(image)]
+               "--audit-edges", "--document-parsing", "--max-tokens", "1024", str(image)]
     report = json.loads(subprocess.check_output(command, text=True, cwd=Path(__file__).resolve().parents[1]))
-    assert 256 < report["token_count"] <= 512
+    check_long_page(report)
+
+
+def check_long_page(report):
+    assert report["stop"] == "eos"
+    assert 512 < report["token_count"] <= 1024
+    rows = [line.split("]", 1)[-1].strip() for line in report["text"].splitlines() if line.strip()]
+    assert rows == [f"Record {1000+i} Batch {200+i} Total {3000+7*i}" for i in range(22)]
     assert report["cache_writes_checked"] == 24 * (report["token_count"] - 1)
     assert len(report["cache_write_sha256"]) == 64

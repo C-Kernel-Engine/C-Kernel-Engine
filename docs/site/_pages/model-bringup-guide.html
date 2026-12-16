@@ -1661,9 +1661,9 @@ CK_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_reader_v8 &#92;
     --checkpoint ./unlimited-ocr-checkpoint --work-dir ./ocr-work document.png</code></pre>
   <p>The command writes one JSON line per image with raw decoded text (including layout markup),
   token IDs, token count including EOS when present, and the stop reason. <code>--max-tokens</code>
-  accepts 1–8192 (default 160). The pinned checkpoint retains a 128-token sliding
+  accepts 1–8192 (default 160 for Free OCR and 1024 for document parsing). The pinned checkpoint retains a 128-token sliding
   window alongside the image and prompt. A <code>budget</code> stop can leave a partial answer.
-  For structured documents, try <code>--document-parsing --max-tokens 512</code> to select
+  For structured documents, try <code>--document-parsing --max-tokens 1024</code> to select
   the document parsing prompt. The default prompt remains Free OCR. Each image is
   independent. Adding several paths does not combine them into a multi-page prompt.
   With <code>--audit-edges</code>, both readers check each generated key and value write.
