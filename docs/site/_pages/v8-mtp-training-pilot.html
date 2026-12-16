@@ -1,7 +1,7 @@
 <!-- TITLE: Training a one-token draft for Qwen3.5-4B -->
 <!-- NAV: architecture-links -->
 <h1>Training a one-token draft for Qwen3.5-4B</h1>
-<p>15 December 2026. This CPU pilot tests whether a small learned head can propose
+<p>16 December 2026. This CPU pilot tests whether a small learned head can propose
 one extra token while the target retains authority over every emitted ID.
 The head is experimental. The test set contains only two seven-token continuations.</p>
 
@@ -13,15 +13,20 @@ at t+1 is reserved for scoring. Cached and full-prefix teacher runs agreed on
 <p>The generated C circuit projects the concatenated hidden row and token embedding
 through a rank-32 bottleneck, applies GELU, projects back to 2,560 dimensions and
 adds the original hidden row. A CKE matrix kernel scores all 248,320 tokens.
-The frozen embedding table is widened to FP32 once for the draft, adding about
-2.37 GiB. It has no gradient or AdamW state. The head has 248,352 trainable
-parameters. Python schedules CKE loss, backward kernels and AdamW. PyTorch
-provides the target and independent numerical references.</p>
+The FP32 copy of the embedding table occupies 2.37 GiB. The training runtime
+holds a separate frozen copy and staging and snapshot buffers temporarily add
+memory. The table has no persistent gradient or AdamW state. The head has 248,352 trainable
+parameters. Python gathers the anchor embeddings, packs the batch and calls
+<code>ck_train_step_ex</code> once per update. Generated C runs the forward pass,
+full vocabulary projection, cross-entropy, backward pass and AdamW. The wide
+frozen projection accumulates its input gradient in FP64. During replay the
+host calls the generated head and separate native CKE projection and verification
+kernels. PyTorch supplies the target and independent references.</p>
 
 <h2>What the pilot measured</h2>
 <p>On a shared Intel Core i7-14700T with four configured threads, five full-batch
 updates on 18 examples reduced the pre-update training loss from 10.066 to
-2.715. Two fresh training runs produced byte-identical NPZ files. A small
+2.716. Two fresh training runs produced byte-identical NPZ files. A small
 FP64 reference checks gradients and the first update separately.</p>
 <table><thead><tr><th>Evaluation</th><th>Matching proposals</th></tr></thead><tbody>
 <tr><td>Training, code, documentation and JSON</td><td>10 / 18</td></tr>
@@ -40,15 +45,29 @@ It tests greedy token equality. The JSON prompt does not exercise a tool executo
 of six proposals and corrected five. Each round starts with a committed anchor, so
 these requests exercised six of the twelve possible offline positions.</p>
 <p id="timing">Across 36 paired positions the generic vocabulary projection path took
-559.5 ms per proposal at the median. Selecting the single-row CKE matrix-vector
-path reduced the median to 204.9 ms. The run alternated order, reproduced all
-36 candidate IDs and observed a peak absolute logit difference of 0.0000783
+341.1 ms per proposal at the median. Selecting the single-row CKE matrix-vector
+path reduced the median to 128.7 ms. The run alternated order, reproduced all
+36 candidate IDs and observed a peak absolute logit difference of 0.0000630
 or less. These timings exclude teacher computation and verification. Five
-optimizer steps took 49.6 seconds together in the second run, excluding setup.
+updates took 8.26 and 8.44 seconds across two runs. These totals include
+batch binding and exclude setup, export and replay.
 The host was shared, so absolute timings may vary.</p>
 <p>No serving speedup is established. The next experiment should compare total
 committed tokens per second with a native cached target and measure the cost of
 reading the entire vocabulary. Keep this head disabled for automatic serving.</p>
+
+<h2>How to review the execution boundary</h2>
+<p>Inspect <code>trained/train/forward.json</code>, <code>training.json</code>,
+<code>layout.json</code>, <code>report.json</code> and <code>train.c</code> in
+the same directory. The Qwen run lowered five forward and fourteen backward
+operations with zero skipped operations. Four trainable tensors require
+248,352 gradient values and 496,704 AdamW state values.</p>
+<p>For new draft heads, declare the model operations in the circuit and the
+training objective in the training IR. Use registered gradient rules and
+strict lowering. Keep data preparation, binding, snapshot export and independent
+oracles in the host. Check the compiler report and inject a failed native call
+to establish that the host propagates it. The nightly test also counts native
+calls and compares the optimizer step counter, gradients and updated parameters.</p>
 
 <h2>Reproduction</h2>
 <p>Use a fresh output directory and the complete

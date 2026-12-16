@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.mtp_training_fixture import DraftHead, initialize
+from tests.mtp_training_fixture import DraftHead, Trainer, initialize
 
 ENGINE = Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"
 
@@ -18,6 +18,7 @@ def test_generated_training(tmp_path):
     y = ids + 3
     weights = initialize(16, 8, 42)
     head = DraftHead(tmp_path / "train", 5, table, weights, ENGINE)
+    trainer = Trainer(tmp_path / "generated", 5, table, weights, ENGINE)
     w = {
         k: torch.tensor(v, dtype=torch.double, requires_grad=True)
         for k, v in weights.items()
@@ -31,26 +32,27 @@ def test_generated_training(tmp_path):
     logits = z @ torch.tensor(table, dtype=torch.double).T
     loss = torch.nn.functional.cross_entropy(logits, torch.tensor(y, dtype=torch.long))
     loss.backward()
-    value, grad = head.gradients(x, ids, y)
+    value = trainer.train_step(x, ids, y, 0.01)
+    grad = trainer.snapshot(gradient=True)
     np.testing.assert_allclose(head.predict(x, ids), logits.detach().numpy(), atol=5e-6)
     assert abs(value - loss.item()) < 3e-6
     for k, v in w.items():
         np.testing.assert_allclose(grad[k], v.grad.numpy(), atol=5e-6)
-    head.train_step(x, ids, y, 0.01)
+    updated = trainer.snapshot()
     torch.optim.AdamW(w.values(), lr=0.01, weight_decay=0).step()
     for k, v in w.items():
-        np.testing.assert_allclose(head.weights[k], v.detach().numpy(), atol=5e-6)
+        np.testing.assert_allclose(updated[k], v.detach().numpy(), atol=5e-6)
     for _ in range(80):
-        head.train_step(x, ids, y, 0.02)
-    np.testing.assert_array_equal(head.predict(x, ids).argmax(1), y)
+        trainer.train_step(x, ids, y, 0.02)
+    trained = trainer.snapshot()
     np.testing.assert_array_equal(table, before)
-    np.savez(tmp_path / "draft.npz", **head.weights)
+    np.savez(tmp_path / "draft.npz", **trained)
     with np.load(tmp_path / "draft.npz") as saved:
         replay = DraftHead(tmp_path / "replay", 1, table, dict(saved), ENGINE)
     for i in range(len(y)):
         assert replay.predict(x[i : i + 1], ids[i : i + 1]).argmax() == y[i]
     with pytest.raises(ValueError):
-        head.train_step(x, ids, y + 19, 0.1)
+        trainer.train_step(x, ids, y + 19, 0.1)
 
 
 def test_shift_and_boundaries():
@@ -145,3 +147,34 @@ def test_accepted_pair_reuses_bonus():
     )
     assert tokens == [1, 2, 3, 4, 5] and accepted == attempts == 2
     assert calls == [[0], [0, 1, 2], [0, 1, 2, 3, 4]]
+
+
+def test_training_requires_generated_step(tmp_path, monkeypatch):
+    """Independent of Torch. Reject skipped work and any fallback on native failure."""
+    table = np.eye(16, dtype=np.float32)
+    trainer = Trainer(tmp_path / "training", 2, table, initialize(16, 8, 3), ENGINE)
+    trace = [row["kernel_id"] for row in trainer.report["backward_op_trace"]]
+    assert trace.count("linear_rows_backward_train_f32") == 2
+    assert trace.count("gelu_erf_backward_checked_f32") == 1
+    assert trace.count("softmax_cross_entropy_loss") == 1
+    assert trace.count("add_rows_backward_train_f32") == 1
+    assert trainer.report["forward_ops"] == 5
+    ids = np.arange(2, dtype=np.int32)
+    batch = table[:2], ids, ids + 1, 0.001
+    native = trainer.lib.ck_train_step_ex
+    calls = []
+
+    def invoke(*args):
+        calls.append(1)
+        return native(*args)
+
+    monkeypatch.setattr(trainer.lib, "ck_train_step_ex", invoke)
+    trainer.train_step(*batch)
+    assert len(calls) == trainer.lib.ck_train_get_opt_step() == 1
+    before = trainer.snapshot()
+    monkeypatch.setattr(trainer.lib, "ck_train_step_ex", lambda *args: -1)
+    with pytest.raises(RuntimeError, match="generated training failed"):
+        trainer.train_step(*batch)
+    assert trainer.lib.ck_train_get_opt_step() == 1
+    for k, value in trainer.snapshot().items():
+        np.testing.assert_array_equal(value, before[k])

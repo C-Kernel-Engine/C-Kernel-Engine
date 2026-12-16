@@ -9,7 +9,7 @@ from time import perf_counter
 import numpy as np
 
 from tests.capture_qwen_mtp_teacher import PINNED_HASHES, PROMPTS, REVISION, digest
-from tests.mtp_training_fixture import DraftHead, checked, initialize
+from tests.mtp_training_fixture import DraftHead, Trainer, checked, initialize
 
 
 def rows(ids, hidden, replay, start, eos, vocab, width):
@@ -99,7 +99,7 @@ def main():
     rank = 32
     weights = initialize(width, rank, 42)
     args.out.mkdir(parents=True)
-    head = DraftHead(args.out / "train", len(ids), table, weights, args.engine)
+    head = Trainer(args.out / "train", len(ids), table, weights, args.engine)
     losses = []
     updates = []
     for i in range(args.steps):
@@ -109,7 +109,8 @@ def main():
         updates.append(perf_counter() - start)
         print("update", i + 1, loss, updates[-1], flush=True)
     path = args.out / "head.npz"
-    np.savez(path, **head.weights)
+    np.savez(path, **head.snapshot())
+    head.close()
     with np.load(path) as saved:
         replay = DraftHead(args.out / "replay", 1, table, dict(saved), args.engine)
     report = {
@@ -128,7 +129,7 @@ def main():
         # Reconstruct the authoritative scores from the *next* hidden row.
         # No future row is available to predict().
         scores = np.empty((len(tokens), vocab), np.float32)
-        head.mm(a["hidden"][1:], table, scores, len(tokens), vocab, width, 1)
+        replay.mm(a["hidden"][1:], table, scores, len(tokens), vocab, width, 1)
         bits = scores.view(np.uint32)
         bits[:] = (bits + 0x7FFF + ((bits >> 16) & 1)) & 0xFFFF0000
         if not np.array_equal(scores.argmax(1), labels):

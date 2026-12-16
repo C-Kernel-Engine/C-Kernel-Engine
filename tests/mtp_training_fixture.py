@@ -1,17 +1,14 @@
-"""Train a stateless residual draft with a frozen FP32 target vocabulary.
-
-The forward MLP is a checked generated circuit. Python schedules the reverse
-pass using CKE kernels. The frozen table has no gradient or optimizer slots.
-"""
+"""Offline bindings for checked inference and generated C training."""
 
 import ctypes as C
-import json
+import subprocess
+import weakref
 from pathlib import Path
 
 import numpy as np
 
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-from version.v8.scripts.mtp_head_train_v8 import circuit
+from version.v8.scripts.mtp_head_train_v8 import circuit, generate_training
 
 
 def initialize(width, rank, seed):
@@ -61,20 +58,9 @@ class DraftHead:
         self.run, self.arena, self.view, self.library = compile_checked_weight_graph(
             directory, self.graph.circuit, self.weights, self.graph.weights
         )
-        layout = json.loads((directory / "layout.json").read_text())
-        self.bound = {
-            slot["name"]: np.ndarray(
-                self.weights[slot["name"]].shape,
-                np.float32,
-                buffer=self.arena,
-                offset=slot["abs_offset"],
-            )
-            for slot in layout["memory"]["weights"]["entries"]
-        }
         self.lib = C.CDLL(str(Path(engine).resolve()))
         p = np.ctypeslib.ndpointer(dtype=np.float32, flags=("C_CONTIGUOUS", "ALIGNED"))
         i = C.c_int
-        z = C.c_size_t
 
         def bind(name, args, restype=None):
             fn = getattr(self.lib, name)
@@ -84,26 +70,6 @@ class DraftHead:
 
         self.matvec = bind("gemm_blocked_serial", [p, p, C.c_void_p, p, i, i, i])
         self.mm = bind("gemm_microkernel", [p] * 3 + [i] * 4)
-        self.backward = bind(
-            "gemm_backward_f32_train_parallel_dispatch", [p] * 6 + [i] * 4
-        )
-        self.gelu = bind("ck_gelu_erf_backward_f32", [p, z, z] * 3 + [p, z, z, z], i)
-        self.ce = bind(
-            "softmax_cross_entropy_loss",
-            [
-                p,
-                np.ctypeslib.ndpointer(
-                    dtype=np.int32, flags=("C_CONTIGUOUS", "ALIGNED")
-                ),
-                i,
-                i,
-                p,
-                p,
-            ],
-        )
-        self.adam = bind("adamw_update_f32", [p] * 4 + [z] + [C.c_float] * 5 + [i])
-        self.step = 0
-        self.moments = {}
 
     def predict(self, hidden, tokens, *, generic=False):
         vocab, width = self.table.shape
@@ -123,81 +89,103 @@ class DraftHead:
             self.mm(self.view("result"), self.table, logits, self.rows, vocab, width, 1)
         return checked(logits, logits.shape)
 
-    def gradients(self, hidden, tokens, labels):
-        vocab, width = self.table.shape
-        checked(labels, (self.rows,), np.int32)
-        if labels.min() < 0 or labels.max() >= vocab:
-            raise ValueError("invalid next-token label")
-        logits = self.predict(hidden, tokens)
-        delta = np.empty_like(logits)
-        loss = np.empty(1, np.float32)
-        self.ce(logits, labels, self.rows, vocab, delta, loss)
-        grad = {k: np.zeros_like(v) for k, v in self.weights.items()}
-        output = np.empty_like(hidden)
-        self.mm(delta, self.table, output, self.rows, width, vocab, 0)
 
-        def linear(key, src, dy):
-            x = self.view(src)
-            dx = np.zeros_like(x)
-            self.backward(
-                dy,
-                x,
-                self.bound[key + ".weight"],
-                dx,
-                grad[key + ".weight"],
-                grad[key + ".bias"],
-                self.rows,
-                x.shape[1],
-                dy.shape[1],
-                1,
-            )
-            return dx
+class Trainer:
+    """Bind batches and export snapshots. Each update is one generated entry."""
 
-        dy = linear("up", "active", output)
-        dx = np.empty_like(dy)
-        n, r = dy.size, self.rank
-        if self.gelu(
-            self.view("down"),
-            n,
-            r,
-            dy,
-            n,
-            r,
-            dx,
-            n,
-            r,
-            np.empty_like(dx),
-            n,
-            self.rows,
-            r,
-        ):
-            raise RuntimeError("GELU backward failed")
-        linear("down", "input", dx)
-        if not np.isfinite(loss).all() or not all(
-            np.isfinite(v).all() for v in grad.values()
-        ):
-            raise ValueError("nonfinite MTP loss or gradient")
-        return float(loss[0]), grad
+    def __init__(self, folder, rows, table, weights, engine):
+        self.rows = rows
+        self.table = checked(table, table.shape)
+        self.shapes = {k: v.shape for k, v in weights.items()}
+        for k, v in weights.items():
+            checked(v, self.shapes[k])
+        folder.mkdir(parents=True)
+        self.report = generate_training(
+            folder, rows, table.shape[1], len(weights["down.bias"]), weights, table
+        )
+        root = Path(__file__).resolve().parents[1]
+        engine = Path(engine).resolve()
+        so = folder / "train.so"
+        subprocess.run(
+            [
+                "cc",
+                "-shared",
+                "-O2",
+                "-fPIC",
+                "-Wl,-z,defs",
+                "-I" + str(root / "include"),
+                f"-DCK_NUM_TOKENS={rows}",
+                "-DCK_ADAMW_WEIGHT_DECAY=0.0f",
+                str(folder / "train.c"),
+                str(root / "src/kernels/linear_rows_checked.c"),
+                str(engine),
+                "-Wl,-rpath," + str(engine.parent),
+                "-lm",
+                "-o",
+                str(so),
+            ],
+            check=True,
+        )
+        lib = self.lib = C.CDLL(str(so.resolve()))
+        f = np.ctypeslib.ndpointer(dtype=np.float32, flags=("C_CONTIGUOUS", "ALIGNED"))
+        i = np.ctypeslib.ndpointer(dtype=np.int32, flags=("C_CONTIGUOUS", "ALIGNED"))
+        lib.ck_train_init.argtypes = [f, i, C.c_int]
+        lib.ck_train_set_float_inputs_ex.argtypes = [f, C.c_size_t]
+        lib.ck_train_step_ex.argtypes = [i, i, C.c_int, f, C.c_float]
+        lib.ck_train_export_parameter_gradient_snapshot.argtypes = [f, C.c_int]
+        lib.ck_train_export_weight_snapshot.argtypes = [f, C.c_int]
+        lib.ck_train_free.restype = None
+        self.close = weakref.finalize(self, lib.ck_train_free)
+        params = {**weights, "projection": table}
+        sizes = np.array(self.report["init_weight_numel"], np.int32)
+        packed = np.concatenate(
+            [params[k].ravel() for k in self.report["init_weight_order"]]
+        )
+        if packed.size != sizes.sum() or lib.ck_train_init(
+            packed, sizes, len(sizes)
+        ) != len(sizes):
+            raise RuntimeError("generated training initialization failed")
 
     def train_step(self, hidden, tokens, labels, lr):
-        if not 0 < lr <= 1:
+        vocab, width = self.table.shape
+        checked(hidden, (self.rows, width))
+        for ids in (tokens, labels):
+            checked(ids, (self.rows,), np.int32)
+            if ids.min() < 0 or ids.max() >= vocab:
+                raise ValueError("invalid token")
+        if not 0 < np.float32(lr) <= 1:
             raise ValueError("invalid learning rate")
-        loss, grad = self.gradients(hidden, tokens, labels)
-        self.step += 1
-        for k, w in self.weights.items():
-            if k not in self.moments:
-                self.moments[k] = np.zeros_like(w), np.zeros_like(w)
-            self.adam(
-                grad[k],
-                w,
-                *self.moments[k],
-                w.size,
-                lr,
-                0.9,
-                0.999,
-                1e-8,
-                0.0,
-                self.step,
-            )
-            self.bound[k][:] = checked(w, w.shape)
-        return loss
+        batch = np.concatenate(
+            [np.hstack([hidden, self.table[tokens]]).ravel(), hidden.ravel()]
+        )
+        if self.lib.ck_train_set_float_inputs_ex(batch, batch.size) != batch.size:
+            raise RuntimeError("training input binding failed")
+        loss = np.full(1, np.nan, np.float32)
+        status = self.lib.ck_train_step_ex(tokens, labels, self.rows, loss, lr)
+        if status <= 0 or not np.isfinite(loss[0]):
+            raise RuntimeError(f"generated training failed: {status}")
+        return float(loss[0])
+
+    def snapshot(self, gradient=False):
+        if gradient:
+            names = self.report["parameter_gradient_order"]
+            sizes = self.report["parameter_gradient_numel"]
+            export = self.lib.ck_train_export_parameter_gradient_snapshot
+        else:
+            names = self.report["init_weight_order"]
+            sizes = self.report["init_weight_numel"]
+            export = self.lib.ck_train_export_weight_snapshot
+        packed = np.empty(sum(sizes), np.float32)
+        if export(packed, packed.size) != packed.size:
+            raise RuntimeError("training snapshot failed")
+        result = {}
+        offset = 0
+        for k, size in zip(names, sizes, strict=True):
+            data = packed[offset : offset + size]
+            if k == "projection":
+                if not np.array_equal(data, self.table.ravel()):
+                    raise ValueError("frozen projection changed")
+            else:
+                result[k] = checked(data.reshape(self.shapes[k]), self.shapes[k]).copy()
+            offset += size
+        return result
