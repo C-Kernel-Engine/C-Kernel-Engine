@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from tests.replay_glm_mtp import reference
+from tests.replay_glm_mtp import quantized_reference, reference
 from tests.test_v8_mimo_mtp import check_entry, geometry
 from version.v8.scripts.build_mtp_pair_v8 import package
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
@@ -114,6 +114,11 @@ def test_packed_routed(tmp_path, variant):
     reader = glm_reader(c, read)
     folder = tmp_path/"quant"
     package(folder, t, d, (reader, reader), packed=True)
+    tokens = [3, 1, 2, 4]
+    prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
+    expected = reference(c, quantized_reference(c, read), tokens, prev)
+    check_entry(folder, "draft", tokens, expected, prev)
+
     def run(depth):
         return json.loads(subprocess.check_output(["./decode", str(depth), "9", "3", "1", "2", "4"],
                                                    cwd=folder, env={}))
