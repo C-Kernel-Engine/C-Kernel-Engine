@@ -1,4 +1,4 @@
-"""Qwen NextN ingress using the existing checked compiler and packed projection."""
+"""Checked Qwen NextN ingress, dense draft circuit and native session bindings."""
 
 import math
 from version.v8.scripts.checked_circuit_authoring_v8 import Graph, execution_port
@@ -94,7 +94,15 @@ def load_ingress(source, rows):
     return graph, weights, mapping, epsilon
 
 
-def nextn_block(text, capacity):
+def packed_stride(storage, width):
+    from version.v8.scripts.packed_draft_projection_v8 import TYPES, ggml_row_bytes
+
+    if storage not in ("Q8_0", "Q4_K", "Q5_K") or width % (32 if storage == "Q8_0" else 256):
+        raise ValueError("unsupported NextN packed storage or row alignment")
+    return ggml_row_bytes(TYPES[storage], width)
+
+
+def nextn_block(text, capacity, storage="F32"):
     """Dense, single-layer text NextN. The tied table serves lookup and logits."""
     from version.v8.scripts.checked_circuit_authoring_v8 import linear
 
@@ -127,6 +135,14 @@ def nextn_block(text, capacity):
         g.buffers[name]["shape"] = [rows, width]
 
     def project(name, source, k, n, key):
+        if storage != "F32":
+            provider = f"linear_rows_{storage.lower()}_checked"
+            g.weights[key + ".weight"] = ([n, k], storage)
+            g.op(name, provider, provider + "_f32", {"input": source}, n,
+                 dict(rows=1, width=k, channels=n, input_elements=k, output_elements=n,
+                      weight_bytes=n * packed_stride(storage, k)),
+                 refs={"weight": key + ".weight"}, M=1, K=k, N=n)
+            return
         g.weight(key + ".weight", n, k)
         g.buffers[name] = {"shape": [1, n]}
         node = linear(name, source, name, k, n, 1, key)
@@ -136,11 +152,19 @@ def nextn_block(text, capacity):
 
     block = g.circuit["block_types"]["block"]
     g.ops = block["header"]
-    g.op("embedding", "embedding_lookup_token_major_checked", "audio_text_embedding_token_major_f32",
-         {"ids": "external:token"}, w,
-         dict(id_elements=1, table_elements=vocab*w, vocabulary=vocab, channels=w,
-              table_stride=w, output_elements=w, tokens=1, output_stride=w),
-         refs={"table": g.weight("tied.weight", vocab, w)}, T=1, V=vocab, C=w)
+    if storage != "F32":
+        stride = packed_stride(storage, w)
+        provider = f"embedding_lookup_{storage.lower()}_checked"
+        g.weights["tied.weight"] = ([vocab, w], storage)
+        g.op("embedding", provider, provider + "_f32", {"ids": "external:token"}, w,
+             dict(tokens=1, vocabulary=vocab, width=w, ids_elements=1, table_bytes=vocab * stride,
+                  output_elements=w), refs={"table": "tied.weight"}, T=1, V=vocab, C=w)
+    else:
+        g.op("embedding", "embedding_lookup_token_major_checked", "audio_text_embedding_token_major_f32",
+             {"ids": "external:token"}, w,
+             dict(id_elements=1, table_elements=vocab*w, vocabulary=vocab, channels=w,
+                  table_stride=w, output_elements=w, tokens=1, output_stride=w),
+             refs={"table": g.weight("tied.weight", vocab, w)}, T=1, V=vocab, C=w)
     norm("enorm", "embedding", w, "mtp.pre_fc_norm_embedding")
     norm("hnorm", "external:hidden", w, "mtp.pre_fc_norm_hidden")
     g.op("joined", "concat_feature_rows_checked", "concat_feature_rows_checked_f32",
@@ -215,7 +239,7 @@ def nextn_block(text, capacity):
 
 
 def prepare_nextn_weights(text, graph, tensors, table):
-    """Lift BF16 once. Split query/gate per head and convert zero-centered RMS scales."""
+    """Split query/gate per head without unpacking blocks. Lift BF16 scales and dense weights once."""
     q = "mtp.layers.0.self_attn.q_proj.weight"
     gate = "mtp.layers.0.self_attn.gate_proj.weight"
     if set(tensors) != set(graph.weights) - {"tied.weight", gate}:
@@ -226,6 +250,17 @@ def prepare_nextn_weights(text, graph, tensors, table):
         shape = graph.weights[key][0].copy()
         if key == q:
             shape[0] *= 2
+        storage = graph.weights[key][1]
+        if storage != "F32":
+            stride = packed_stride(storage, shape[1])
+            if raw.dtype != "uint8" or raw.shape != (shape[0] * stride,):
+                raise ValueError(f"wrong packed byte span for {key}")
+            if key == q:
+                heads = raw.reshape(text["num_attention_heads"], 2, text["head_dim"], stride)
+                weights[gate] = heads[:, 1].reshape(-1)
+                raw = heads[:, 0].reshape(-1)
+            weights[key] = raw
+            continue
         if raw.dtype != "uint16" or list(raw.shape) != shape:
             raise ValueError(f"expected BF16 {key} with shape {shape}")
         x = (raw.astype("uint32") << 16).view("float32")
@@ -246,13 +281,13 @@ class NextNSession:
     becomes the next anchor. Only authoritative hidden rows may enter retained KV.
     """
 
-    def __init__(self, directory, text, tensors, table, capacity, steps):
+    def __init__(self, directory, text, tensors, table, capacity, steps, *, storage="F32"):
         from version.v8.scripts.checked_mtp_session_v8 import NativeDraftSession
         from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
         if type(steps) is not int or not 1 <= steps <= capacity:
             raise ValueError("invalid speculation bound")
-        graph, config = nextn_block(text, capacity)
+        graph, config = nextn_block(text, capacity, storage)
         weights = prepare_nextn_weights(text, graph, tensors, table)
         self.width, self.vocab = text["hidden_size"], text["vocab_size"]
         self.capacity, self.steps = capacity, steps
