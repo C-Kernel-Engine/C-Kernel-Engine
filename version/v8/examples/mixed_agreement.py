@@ -5,7 +5,8 @@ import ctypes as ct
 import json
 import subprocess
 from pathlib import Path
-import numpy as np
+import math
+from version.v8.scripts import run_training_certification_v8 as cert
 from version.v8.scripts.mixed_prefix_v8 import declare, initialize, compile_prefix
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -115,7 +116,13 @@ def emit_backward(g, folder):
         else:
             raise ValueError(k)
         code.append(f"{fn}({', '.join(map(str, args))}); // {op['id']}")
-    code += ["return loss;}", "void update(float *a,float *d,float *m,float *v,int step){"]
+    code += [
+        f"for (size_t i = 0; i < {mem['arena']['total_size']} / sizeof(float); ++i) {{",
+        "    if (!isfinite(d[i])) return NAN;",
+        "}",
+        "return loss;}",
+        "void update(float *a,float *d,float *m,float *v,int step){",
+    ]
     for entry in mem["weights"]["entries"]:
         name = entry["name"]
         pointers = ",".join(ptr(b, name) for b in "damv")
@@ -166,34 +173,24 @@ class Model:
         self.graph = declare(BLOCKS, ORDER) if graph is None else graph
         if self.graph != declare(BLOCKS, ORDER):
             raise ValueError("Unsupported tutorial graph")
-        self.emb = np.random.default_rng(2026).normal(size=(23, 16)).astype("f4")
         params = initialize(self.graph)
         if checkpoint:
-            with np.load(checkpoint, allow_pickle=False) as f:
-                if (
-                    set(f.files) != set(params) | {"embedding", "vocabulary"}
-                    or f["vocabulary"].tolist() != VOCAB
-                ):
-                    raise ValueError("checkpoint schema mismatch")
-                self.emb = f["embedding"]
-                if (
-                    self.emb.dtype != np.float32
-                    or self.emb.shape != (23, 16)
-                    or not np.isfinite(self.emb).all()
-                ):
-                    raise ValueError("invalid embeddings")
-                params = {k: f[k] for k in params}
+            params = cert.load_tensor_snapshot(checkpoint, set(params) | {"embedding", "vocabulary"})
+            if params.pop("vocabulary").tolist() != VOCAB:
+                raise ValueError("checkpoint schema mismatch")
+            self.emb = params.pop("embedding")
+            if (self.emb.dtype != "float32" or self.emb.shape != (23, 16)
+                    or not all(map(math.isfinite, self.emb.flat))):
+                raise ValueError("invalid embeddings")
+        else:
+            self.emb = cert.initialize_f32_tensors({"embedding": (23, 16)}, seed=2026, std=1)["embedding"]
         self.folder = folder.resolve()
         self.folder.mkdir(parents=True, exist_ok=True)
         self.fn, self.a, self.view, self.library = compile_prefix(self.folder, self.graph, params)
         mem = json.loads((self.folder / "layout.json").read_text())["memory"]
-        self.weights = {
-            e["name"]: np.ndarray(
-                params[e["name"]].shape, "f4", buffer=self.a, offset=e["abs_offset"]
-            )
-            for e in mem["weights"]["entries"]
-        }
         self.entries = mem["weights"]["entries"]
+        self.shapes = {name: value.shape for name, value in params.items()}
+        self.weights = cert.f32_snapshot_views(self.a, self.entries, self.shapes)
 
     def forward(self, text):
         words = text.split()
@@ -212,53 +209,44 @@ class Model:
         if type(epochs) is not int or epochs < 1:
             raise ValueError("epochs must be positive")
         lib = emit_backward(self.graph, self.folder)
-        d, m, v = [np.zeros(len(self.a) // 4, "f4") for _ in range(3)]
+        d, m, v = [(ct.c_float * (len(self.a) // 4))() for _ in range(3)]
         rows = list(dataset())
         train = [r for r in rows if not r["held_out"]]
         test = [r for r in rows if r["held_out"]]
         front_test = [dict(r, text=front(r["text"])) for r in test]
-        rng = np.random.default_rng(10)
+        orders = cert.epoch_permutations(len(train), epochs, seed=10)
         history = []
         step = 0
         original = {k: w.copy() for k, w in self.weights.items()}
         for epoch in range(epochs + 1):
             losses = []
             if epoch:
-                for index in rng.permutation(len(train)):
+                for index in next(orders):
                     row = train[index]
                     text = row["text"]
                     if varied and (index + epoch) % 2 == 0:
                         text = front(text)
                     scores = self.forward(text)
-                    loss = lib.backward(self.a, d.ctypes.data, row["target"])
-                    if not np.isfinite(loss) or not np.isfinite(d).all():
+                    loss = lib.backward(self.a, d, row["target"])
+                    if not math.isfinite(loss):
                         raise ArithmeticError("nonfinite gradient")
                     losses.append(loss)
                     if step == 0:
-                        grads = {
-                            e["name"]: np.ndarray(
-                                original[e["name"]].shape, "f4", buffer=d, offset=e["abs_offset"]
-                            )
-                            for e in self.entries
-                        }
-                        np.savez(
-                            self.folder / "first.npz",
-                            **original,
-                            embedding=self.view("embeddings"),
-                            label=row["target"],
-                            scores=scores,
-                            loss=loss,
-                        )
-                        np.savez(self.folder / "gradient.npz", **grads)
+                        grads = cert.f32_snapshot_views(d, self.entries, self.shapes)
+                        cert.save_tensor_snapshot(self.folder / "first.npz", dict(
+                            original, embedding=self.view("embeddings"), label=row["target"],
+                            scores=scores, loss=loss,
+                        ))
+                        cert.save_tensor_snapshot(self.folder / "gradient.npz", grads)
                     step += 1
-                    lib.update(self.a, d.ctypes.data, m.ctypes.data, v.ctypes.data, step)
+                    lib.update(self.a, d, m, v, step)
             result = self.evaluate(test)
             second = self.evaluate(front_test)
             metrics = dict(
                 front=sum(r["target"] == r["prediction"] for r in second),
                 epoch=epoch,
                 step=step,
-                online_loss=float(np.mean(losses)) if losses else None,
+                online_loss=math.fsum(losses) / len(losses) if losses else None,
                 train=sum(r["target"] == r["prediction"] for r in self.evaluate(train)),
                 test=sum(r["target"] == r["prediction"] for r in result),
                 conflict=sum(r["conflict"] and r["target"] == r["prediction"] for r in result),
@@ -267,14 +255,14 @@ class Model:
             history.append(metrics)
             (self.folder / f"front-{epoch}.json").write_text(json.dumps(second, indent=2))
             (self.folder / f"test-{epoch}.json").write_text(json.dumps(result, indent=2))
-        np.savez(self.folder / "trained.npz", **self.weights, embedding=self.emb, vocabulary=VOCAB)
-        np.save(self.folder / "expected.npy", np.stack([self.forward(r["text"]) for r in test]))
+        cert.save_tensor_snapshot(self.folder / "trained.npz", dict(self.weights, embedding=self.emb, vocabulary=VOCAB))
+        cert.save_replay_logits(self.folder / "expected.npy", [self.forward(r["text"]) for r in test])
         (self.folder / "metrics.json").write_text(
             json.dumps(
                 dict(
                     history=history,
                     changes={
-                        k: float(np.linalg.norm(w - original[k])) for k, w in self.weights.items()
+                        k: math.dist(w.flat, original[k].flat) for k, w in self.weights.items()
                     },
                 ),
                 indent=2,

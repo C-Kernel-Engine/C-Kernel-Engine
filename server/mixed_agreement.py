@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import tempfile
-import numpy as np
+from version.v8.scripts.run_training_certification_v8 import verify_replay_logits
 from version.v8.examples.mixed_agreement import Model, VOCAB, dataset
 from version.v8.scripts.ck_serve_v8 import create_app
 
@@ -31,9 +31,8 @@ def serve(folder: Path, port: int):
     with tempfile.TemporaryDirectory() as tmp:
         model = Model(Path(tmp), folder / "trained.npz")
         rows = [r for r in dataset() if r["held_out"]]
-        actual = np.stack([model.forward(r["text"]) for r in rows])
-        np.testing.assert_array_equal(actual, np.load(folder / "expected.npy", allow_pickle=False))
-        print(f"Reload matched all {actual.size} logits", flush=True)
+        count = verify_replay_logits(folder / "expected.npy", [model.forward(r["text"]) for r in rows])
+        print(f"Reload matched all {count} logits", flush=True)
         app = create_app(
             Session(model),
             model="mixed-agreement",

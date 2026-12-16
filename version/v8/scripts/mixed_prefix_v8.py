@@ -1,7 +1,8 @@
 """Bounded FP32 prefix inference. Repeated block indices tie parameters, not state."""
 
 from pathlib import Path
-import numpy as np
+import math
+from version.v8.scripts.run_training_certification_v8 import initialize_f32_tensors
 from version.v8.scripts.checked_transformer_authoring_v8 import transformer_stack
 from version.v8.scripts.checked_circuit_authoring_v8 import declared_f32_weight_shapes, linear
 from version.v8.scripts.compile_checked_bundle_v8 import compile_declared_f32_graph
@@ -145,11 +146,9 @@ def declare(blocks, order, *, tokens=7, width=16, heads=4, inner=32, window=3, v
 
 
 def initialize(graph, seed=41):
-    rng = np.random.default_rng(seed)
-    return {
-        k: (np.ones(s, "f4") if "norm.weight" in k else rng.normal(0, 0.1, s).astype("f4"))
-        for k, s in sorted(declared_f32_weight_shapes(graph).items())
-    }
+    shapes = declared_f32_weight_shapes(graph)
+    scales = {key for key in shapes if "norm.weight" in key}
+    return initialize_f32_tensors(shapes, seed=seed, std=0.1, unit_scales=scales)
 
 
 def compile_prefix(folder, graph, weights):
@@ -169,7 +168,7 @@ def compile_prefix(folder, graph, weights):
         raise ValueError("Missing or extra weight tensors")
     for key, shape in shapes.items():
         w = weights[key]
-        if w.dtype != np.float32 or list(w.shape) != shape or not np.isfinite(w).all():
+        if w.dtype != "float32" or list(w.shape) != shape or not all(map(math.isfinite, w.flat)):
             raise ValueError("Invalid weight tensor: " + key)
     t, h, c = cfg["tokens"], cfg["heads"], cfg["width"]
     config = dict(
@@ -190,7 +189,6 @@ def compile_prefix(folder, graph, weights):
         graph,
         weights,
         source_config=config,
-        openmp=True,
         c_standard="gnu11",
         provider_warnings="report",
     )
