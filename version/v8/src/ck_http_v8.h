@@ -12,5 +12,8 @@ int ck_http_asr_v8(void *pair, ck_transcribe_v8 transcribe, int port);
 struct json_object;
 typedef int (*ck_score_v8)(void *, struct json_object *, struct json_object **);
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port);
+typedef int (*ck_decision_entry_v8)(uint8_t *, size_t);
+/* Takes a verified, open package fd. Caller owns the returned library handle. */
+void *ck_load_decision_v8(int fd, const char **identity, ck_decision_entry_v8 *entry);
 int ck_decision_host_v8(const char *dir, const char *request, int port);
 #endif

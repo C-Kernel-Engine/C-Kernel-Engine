@@ -1780,6 +1780,12 @@ static const char *fallback_vocab_id_to_token(ModelAPI *api, int32_t id) {
  * Model Loading
  * ============================================================================ */
 
+static void *open_generated_library(const char *lib_path) {
+    void *handle = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL);
+    if (!handle) fprintf(stderr, "Error: dlopen failed: %s\n", dlerror());
+    return handle;
+}
+
 static bool resolve_symbol(void *handle, const char *name, void **out_ptr, bool required) {
     void *sym = dlsym(handle, name);
     if (!sym && required) {
@@ -1789,6 +1795,24 @@ static bool resolve_symbol(void *handle, const char *name, void **out_ptr, bool 
     if (out_ptr) *out_ptr = sym;
     return true;
 }
+
+#ifdef CK_NATIVE_DECISION
+void *ck_load_decision_v8(int fd, const char **identity, ck_decision_entry_v8 *entry) {
+    /* Load the exact inode hashed by the package reader. */
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/self/fd/%d", fd);
+    void *handle = open_generated_library(path);
+    if (!handle) return NULL;
+    const char *(*build_id)(void) = NULL;
+    if (!resolve_symbol(handle, "ck_checked_bundle_build_identity", (void **)&build_id, true) ||
+        !resolve_symbol(handle, "ck_packed_decision_backbone", (void **)entry, true) ||
+        !(*identity = build_id())) {
+        dlclose(handle);
+        return NULL;
+    }
+    return handle;
+}
+#endif
 
 static bool validate_runtime_descriptor(const CKModelRuntimeDescriptorV8 *descriptor) {
     if (!descriptor) return false;
@@ -1840,11 +1864,8 @@ static bool validate_runtime_descriptor(const CKModelRuntimeDescriptorV8 *descri
 static bool load_model_api(const char *lib_path, ModelAPI *api) {
     if (!lib_path || !api) return false;
     memset(api, 0, sizeof(*api));
-    api->handle = dlopen(lib_path, RTLD_NOW);
-    if (!api->handle) {
-        fprintf(stderr, "Error: dlopen failed: %s\n", dlerror());
-        return false;
-    }
+    api->handle = open_generated_library(lib_path);
+    if (!api->handle) return false;
 
     if (!resolve_symbol(api->handle, "ck_model_init", (void **)&api->init, false)) goto fail;
     resolve_symbol(api->handle, "ck_model_init_with_manifest", (void **)&api->init_with_manifest, false);
@@ -3721,11 +3742,8 @@ static bool parse_profile_subcommand_args(int argc, char **argv, ProfileOptions 
 
 static bool load_train_runtime_api(const char *lib_path, TrainRuntimeAPI *api) {
     memset(api, 0, sizeof(*api));
-    api->handle = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL);
-    if (!api->handle) {
-        fprintf(stderr, "dlopen failed: %s\n", dlerror());
-        return false;
-    }
+    api->handle = open_generated_library(lib_path);
+    if (!api->handle) return false;
     api->ck_train_alloc = (int(*)(void))dlsym(api->handle, "ck_train_alloc");
     api->ck_train_free = (void(*)(void))dlsym(api->handle, "ck_train_free");
     api->ck_train_init = (int(*)(const float*, const int*, int))dlsym(api->handle, "ck_train_init");

@@ -18,7 +18,7 @@ typedef struct {
     int rows, questions, vocab, labels;
     int32_t *tokens, *positions, *ranges, *answers;
     uint16_t *scores;
-    int (*run)(uint8_t *, size_t);
+    ck_decision_entry_v8 run;
 } Decision;
 
 static int integer(json_object *obj, const char *key) {
@@ -55,10 +55,7 @@ static void *region(Decision *d, json_object *offsets, const char *key, size_t b
     return d->arena + offset;
 }
 
-static int bind_plan(Decision *d, json_object *m, void *library) {
-    const char *(*identity)(void) = dlsym(library, "ck_checked_bundle_build_identity");
-    d->run = dlsym(library, "ck_packed_decision_backbone");
-    if (!identity || !d->run || !matches(m, "identity", identity())) return 0;
+static int bind_plan(Decision *d, json_object *m) {
     d->rows = integer(m, "rows");
     d->questions = integer(m, "questions");
     d->vocab = integer(m, "vocab");
@@ -158,9 +155,9 @@ int ck_decision_host_v8(const char *dir, const char *request, int port) {
     if (snprintf(path,sizeof(path),"%s/generated.so",dir)>=(int)sizeof(path)) goto done;
     so=open(path,O_RDONLY);
     if (so<0 || !digest(so,m,"library_sha256")) goto done;
-    snprintf(path,sizeof(path),"/proc/self/fd/%d",so);
-    lib=dlopen(path,RTLD_NOW|RTLD_LOCAL);
-    if (!lib || !bind_plan(&d,m,lib)) goto done;
+    const char *identity = NULL;
+    lib=ck_load_decision_v8(so, &identity, &d.run);
+    if (!lib || !matches(m,"identity",identity) || !bind_plan(&d,m)) goto done;
     if (port) rc=ck_http_decision_v8(&d,score,port);
     else if (request) rc=line_score(&d,request,strlen(request));
     else {

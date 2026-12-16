@@ -1034,7 +1034,7 @@
 The <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16/tree/23d5cfcfa6df559b92b1d4be81c7d980055f829e">pinned BF16 release</a>
 uses a bidirectional Ministral 3 backbone. It returns probabilities without
 decoding any text tokens.</p>
-<h2>Try the invoice example</h2>
+<h2>Offline invoice replay</h2>
 <p>Start from the repository root in a CKE Python environment with Python 3.11+
 and an AVX2 Linux host, a C compiler and an LP64 BLAS library exporting
 <code>dgemm_</code>. Use a trusted library path. Allow 17 GB for the model and at
@@ -1048,7 +1048,7 @@ hf download nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 \
   --local-dir &quot;$CK_NEMOTRON_DECISION&quot;
 export CK_BLAS_LIBRARY=/opt/intel/oneapi/mkl/2026.0/lib/libmkl_rt.so
 export MKL_THREADING_LAYER=GNU MKL_NUM_THREADS=8 CK_NUM_THREADS=8 OMP_NUM_THREADS=8
-python -m version.v8.decision.nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
+python -m tests.replay_nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
   tests/fixtures/nemotron_decision/request.json build/decision-invoice
 </code></pre>
 <p>Use a fresh output directory. Inspect <code>report.json</code> for scores in the input
@@ -1100,13 +1100,15 @@ outputs diverged further. This establishes an early rounding difference
 and leaves the downstream error attribution open.</p>
 <h2>Native token scoring</h2>
 <p>Use a trusted package built on the target machine. The native host needs
-libmicrohttpd, json-c, OpenSSL development files and the LP64 BLAS runtime
-above. Budget another 19 GB for the private arena file and at least
+libmicrohttpd, json-c and OpenSSL development files. The offline packager
+uses Python to prepare the checkpoint. The generated package uses CKE's
+checked BF16 projections and needs neither Python nor BLAS for serving.
+The offline replay timings above apply only to the BLAS configuration. Budget another 19 GB for the private arena file and at least
 two minutes for some CPU requests. The first command packages the graph
 and the entire embedding table. Reuse the resulting directory for subsequent
 requests. The CLI, line-based REPL and loopback HTTP endpoint run in C.</p>
 <pre><code class="language-sh">make ck-host-v8
-python -m version.v8.decision.package_nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
+python -m tests.package_nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
   tests/fixtures/nemotron_decision/request.json build/invoice-package
 build/ck-host-v8 --decision build/invoice-package --request &quot;$(cat build/invoice-package/reads.json)&quot;
 build/ck-host-v8 --decision build/invoice-package &lt;build/invoice-package/reads.json
@@ -1133,13 +1135,13 @@ hf download nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4 \
   --revision ef1a265d1bb1cf78685ef48cf249a9e3e0b28535 \
   --include model.safetensors config.json decision.json decision_template.jinja tokenizer.json \
   --local-dir &quot;$MIXED&quot;
-python -m version.v8.decision.nemotron_decision &quot;$MIXED&quot; \
+python -m tests.replay_nemotron_decision &quot;$MIXED&quot; \
   tests/fixtures/nemotron_decision/request.json build/mixed --expand-modelopt
 make build/libckernel_engine.so
 echo '{&quot;team&quot;:&quot;billing&quot;,&quot;duplicate&quot;:&quot;true&quot;,&quot;urgency&quot;:&quot;1&quot;}' &gt;build/targets.json
-python -m version.v8.decision.train_nemotron_readout &quot;$MIXED&quot; \
+python -m tests.train_nemotron_readout &quot;$MIXED&quot; \
   tests/fixtures/nemotron_decision/request.json build/targets.json build/adapt --expand-modelopt
-python -m version.v8.decision.nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
+python -m tests.replay_nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
   tests/fixtures/nemotron_decision/request.json build/adapted --readout build/adapt/training/readout.npz
 </code></pre>
 <p>The ModelOpt loader expands 139 NVFP4 and 99 FP8 projections into BF16

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from version.v8.decision.nemotron_decision import run
+from tests.replay_nemotron_decision import run
 from version.v8.decision.run_bison_backbone import widen
 from version.v8.decision.train_karpo_readout import ReadoutTrainer
 

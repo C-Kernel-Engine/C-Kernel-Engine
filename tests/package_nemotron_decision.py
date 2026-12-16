@@ -3,8 +3,9 @@ import argparse
 import json
 from pathlib import Path
 
-from version.v8.decision.nemotron_decision import HASHES, Checkpoint, build, load_readout, prepare, yarn
-from version.v8.decision.run_bison_backbone import execute_graph, file_sha256
+from tests.replay_nemotron_decision import HASHES, load_readout, prepare, yarn
+from version.v8.decision.nemotron_decision import build
+from version.v8.decision.run_bison_backbone import Checkpoint, execute_graph, file_sha256
 
 
 def inputs(packed):
@@ -27,6 +28,10 @@ def package(root, request, output, readout=None):
         graph, Checkpoint(root, HASHES), output, {f"rope.full.{dim}": yarn(dim, config["rope_parameters"])},
         packed, None, None, labels, {"full"}, vocab, "model.embed_tokens.weight", 1., "scores",
         keep_arena=True, package=True, readout=load_readout(readout, labels, graph.width))
+    write_manifest(output, packed, labels, vocab, offsets, library, size)
+
+
+def write_manifest(output, packed, labels, vocab, offsets, library, size):
     identity = json.loads((output / "build-identity.json").read_text())["build_identity_sha256"]
     keys = ("token_rows", "positions", "full_ranges", "answer_rows", "scores")
     manifest = dict(identity=identity, arena_bytes=size, rows=len(packed.token_ids),

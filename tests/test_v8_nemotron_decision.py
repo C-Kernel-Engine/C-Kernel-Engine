@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from version.v8.decision.nemotron_decision import build, decode, options, prepare, run
+from tests.replay_nemotron_decision import decode, prepare, run
+from version.v8.decision.nemotron_decision import build, options
 from version.v8.decision.packed_question_layout import PackedQuestionLayout
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
@@ -17,8 +18,9 @@ def test_isolated_reads(tmp_path):
     cfg = dict(hidden_size=16, num_attention_heads=4, num_key_value_heads=2, head_dim=4,
                intermediate_size=24, num_hidden_layers=2, rms_norm_eps=1e-5)
     layout = PackedQuestionLayout((0, 1, 2, 0, 3, 4, 2), (0, 1, 2, 0, 1, 2, 3),
-                                  ((0, 3, 3, 3),)*3 + ((3, 7, 7, 7),)*4, (), ((), ()))
-    graph = build(cfg, layout, 5, 3, blas=False)
+                                  ((0, 3, 3, 3),)*3 + ((3, 7, 7, 7),)*4, (), (("first", 2, ()), ("second", 6, ())))
+    graph = build(cfg, layout, 5, 3)
+    assert not any("blas" in op["kernel"] for op in graph.ops)
     freq = torch.tensor([1., .013])
     table = torch.randn(5, 16).bfloat16()
     weights = {}
@@ -36,6 +38,22 @@ def test_isolated_reads(tmp_path):
     view("answer_rows", np.int32)[:] = [2, 6]
     assert invoke(arena, len(arena)) == 0
     actual = torch.from_numpy(view("scores", np.uint16).copy()).view(torch.bfloat16)
+
+    host = Path(__file__).parents[1] / "build/ck-host-v8"
+    if host.is_file():
+        import subprocess
+
+        from tests.package_nemotron_decision import write_manifest
+
+        # Exercise the actual generated graph through the package loader as well.
+        base = np.frombuffer(arena, dtype=np.uint8).ctypes.data
+        offsets = {k: view(k, np.uint16 if k == "scores" else np.int32).ctypes.data - base
+                   for k in ("token_rows", "positions", "full_ranges", "answer_rows", "scores")}
+        (tmp_path / "arena.bin").write_bytes(bytes(arena))
+        write_manifest(tmp_path, layout, [0, 1, 2], 5, offsets, tmp_path / "generated.so", len(arena))
+        cmd = [host, "--decision", tmp_path, "--request", (tmp_path / "reads.json").read_text().strip()]
+        response = subprocess.check_output(cmd, env={"PATH": ""})
+        assert json.loads(response)["logits"] == actual.float().tolist()
 
     def norm(x, key):
         return torch.nn.functional.rms_norm(x.float(), (16,), eps=1e-5).bfloat16()*weights[key]
@@ -172,7 +190,7 @@ def test_tree64_generated_projection(tmp_path):
 
 def test_modelopt_weight_formats():
     torch = pytest.importorskip("torch")
-    from version.v8.decision.nemotron_mixed_weights import expand
+    from tests.nemotron_mixed_weights import expand
 
     codes = np.arange(256, dtype=np.uint8)
     codes = codes[(codes & 127) != 127]
@@ -193,7 +211,7 @@ def test_modelopt_weight_formats():
 
 def test_readout_gradient(tmp_path):
     torch = pytest.importorskip("torch")
-    from version.v8.decision.train_nemotron_readout import train
+    from tests.train_nemotron_readout import train
     from version.v8.decision.run_bison_backbone import bf16_bits, widen
 
     if not (Path(__file__).parents[1] / "build/libckernel_engine.so").exists():
@@ -216,7 +234,7 @@ def test_readout_gradient(tmp_path):
 
 
 def test_readout_reload(tmp_path):
-    from version.v8.decision.nemotron_decision import load_readout
+    from tests.replay_nemotron_decision import load_readout
 
     path = tmp_path / "readout.npz"
     np.savez(path, tokens=[5, 8], weight=np.ones((2, 16), np.float32))
@@ -295,5 +313,9 @@ int ck_packed_decision_backbone(uint8_t *p, size_t n) {
     finally:
         server.terminate()
         server.wait(timeout=5)
+    for key in ("identity", "library_sha256"):
+        (tmp_path / "decision.json").write_text(json.dumps({**manifest, key: "0"*64}))
+        assert subprocess.run(command+["--request", req], env=env).returncode != 0
+    (tmp_path / "decision.json").write_text(json.dumps(manifest))
     arena.write_bytes(b"x"*128)
     assert subprocess.run(command+["--request", req], env=env).returncode != 0
