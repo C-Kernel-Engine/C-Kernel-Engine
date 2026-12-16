@@ -62,6 +62,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "gqa_relative_sink_checked": "gqa_relative_sink_checked",
     "kv_cache_seed_checked": "kv_cache_seed_checked",
     "attention_decode_append_checked": "attention_decode_append_checked",
+    "deltanet_rows_checked": "deltanet_rows_checked",
     "attention_sliding_bounded": "attention_sliding_bounded",
     "channel_scale_rows_checked": "channel_scale_rows_checked",
     "feature_concat_broadcast_rows": "feature_concat_broadcast_rows",

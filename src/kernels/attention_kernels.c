@@ -5908,7 +5908,9 @@ void attention_forward_full_head_major_gqa_ggml_strided_workspace(
         return;
     }
 
+#ifndef CK_SERIAL_ATTENTION
 #pragma omp parallel for schedule(static) if(num_heads > 1)
+#endif
     for (int h = 0; h < num_heads; ++h) {
         float *score_row = score_rows + (size_t) h * (size_t) token_count;
         float *v_cols = v_columns + (size_t) h * (size_t) head_dim * (size_t) token_count;
@@ -10722,7 +10724,9 @@ void attention_forward_decode_head_major_gqa_regular(const float *q_token,
     #define FLASH_QUERY_IMPL_DECODE attention_flash_query_causal
 #endif
 
+#ifndef CK_SERIAL_ATTENTION
 #pragma omp parallel for schedule(static) if(num_heads > 1)
+#endif
     for (int h = 0; h < num_heads; ++h) {
         int kv_head = (int)((long long)h * (long long)num_kv_heads / (long long)num_heads);
         const float *q_vec = q_token + (size_t)h * (size_t)aligned_head_dim;
