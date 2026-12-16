@@ -88,6 +88,34 @@ def test_published_svg_favicon(tmp_path):
     assert ET.parse(output).findall(".//{http://www.w3.org/2000/svg}path")
 
 
+
+def _check_svg_continuations(torch, tensor, layers, caches, prefix_rows, ids, norm, head):
+    """Teacher-force CKE IDs so an early divergence does not contaminate later inputs."""
+    from tests.test_v8_unlimited_ocr_dense_prefill import oracle_block
+    from tests.test_v8_unlimited_ocr_routed_prefill import oracle_moe
+
+    embeddings = tensor("model.embed_tokens.weight")
+    differences = []
+    with torch.inference_mode():
+        for step, previous in enumerate(ids[:-1]):
+            hidden = torch.from_numpy(embeddings[previous:previous+1].copy()).view(torch.bfloat16)
+            position = torch.tensor([prefix_rows + step], dtype=torch.float32)
+            for layer, weights in enumerate(layers):
+                ffn = (lambda x: oracle_moe(torch, x, weights)[0]) if layer else None
+                hidden, *_ = oracle_block(torch, hidden, weights, position, ffn=ffn,
+                                          cache=caches[layer], ring=(prefix_rows, len(ids), step))
+            y = hidden.float()
+            y = (y * torch.rsqrt(y.square().mean(-1, keepdim=True) + 1e-6)).bfloat16() * norm
+            logits = torch.nn.functional.linear(y, head).float().flatten()
+            assert torch.isfinite(logits).all(), f"nonfinite logits at {step+1}"
+            native, reference = ids[step+1], int(logits.argmax())
+            if native != reference:
+                margin = float(logits[reference] - logits[native])
+                differences.append((step+1, native, reference, margin))
+    print(f"teacher-forced continuation mismatches (index, CKE, torch, margin): {differences}")
+    assert not differences, f"{len(differences)} mismatches in {len(ids)-1} continuations, first {differences[0]}"
+
+
 def test_svg_decoder_shared_prefix(tmp_path):
     """Independent 12-layer decoder check starting at the generated image bridge."""
     checkpoint = os.getenv("CK_UNLIMITED_SVG_CHECKPOINT")
@@ -113,6 +141,10 @@ def test_svg_decoder_shared_prefix(tmp_path):
     prefix = reader.prefill.bf16("hidden").copy()
     actual = reader.prefill.view("logits").copy()
     positions = torch.arange(len(prefix), dtype=torch.float32)
+    steps = os.getenv("CK_UNLIMITED_SVG_ORACLE_STEPS", "1")
+    steps = len(result["token_ids"]) if steps == "all" else int(steps)
+    assert 1 <= steps <= len(result["token_ids"])
+    layers, caches = [], []
     with torch.inference_mode():
         x = torch.from_numpy(prefix).view(torch.bfloat16)
         for i in range(12):
@@ -131,6 +163,9 @@ def test_svg_decoder_shared_prefix(tmp_path):
             ffn = (lambda hidden: oracle_moe(torch, hidden, weights)[0]) if i else None
             cache = []
             x, *_ = oracle_block(torch, x, weights, positions, ffn=ffn, cache=cache)
+            if steps > 1:
+                layers.append(weights)
+                caches.append(cache)
             for name, ref in zip(("positioned_k", "v"), cache):
                 key = f"layer_{i}__{name}" if i else name
                 native = fp32(reader.prefill.bf16(key)).reshape(len(prefix), -1)
@@ -149,6 +184,9 @@ def test_svg_decoder_shared_prefix(tmp_path):
           f"greedy={actual.argmax()}/{expected.argmax()}, tokens={len(result['token_ids'])}")
     assert actual.shape == expected.shape and np.isfinite(delta).all()
     assert actual.argmax() == expected.argmax() == result["token_ids"][0]
+    if steps > 1:
+        _check_svg_continuations(torch, tensor, layers, caches, len(prefix),
+                                 result["token_ids"][:steps], norm, head)
 
 
 def test_svg_tokenizer_versions():
@@ -160,3 +198,98 @@ def test_svg_tokenizer_versions():
     tokenizer = load_tokenizer(Path(checkpoint) / "tokenizer.json")
     assert tokenizer.encode(" SVG:", add_special_tokens=False).ids == [125430, 28]
     assert tokenizer.decode([127993]) == "<svg"
+
+
+def test_audit_catches_stale_slot_after_wrap():
+    from version.v8.scripts.unlimited_ocr_reader_v8 import audit_cache_write
+    from version.v8.scripts.xray_operation_bundle_v8 import BundleError
+
+    class Stage:
+        def __init__(self):
+            self.buffers = {}
+
+        def bf16(self, name):
+            return self.buffers.setdefault(name, np.ones((5, 4), dtype=np.uint16))
+
+    stage = Stage()
+    assert len(dict(audit_cache_write(stage, 128, 3))) == 24
+    stage.bf16("layer_11__past_value")[3, 2] = 0
+    with pytest.raises(BundleError, match=r"decode_128\.11\.value.*index=\(2,\)"):
+        dict(audit_cache_write(stage, 128, 3))
+
+
+def test_svg_batch_preflight(tmp_path, monkeypatch, capsys):
+    import version.v8.scripts.unlimited_ocr_reader_v8 as reader
+
+    image = tmp_path / "source.png"
+    image.touch()
+    first, second = tmp_path / "a.svg", tmp_path / "b.svg"
+    second.write_text("preserve")
+    base = ["reader", "--checkpoint", str(tmp_path), str(image), str(image)]
+
+    def unexpected_build(*args, **kwargs):
+        pytest.fail("invalid paths should fail before checkpoint load")
+
+    monkeypatch.setattr(reader, "Reader", unexpected_build)
+    for paths, error in (((first,), "once per image"), ((first, first), "distinct"),
+                         ((first, second), "new SVG file")):
+        monkeypatch.setattr(sys, "argv", base + [v for p in paths for v in ("--svg-output", str(p))])
+        with pytest.raises(SystemExit) as exc:
+            reader.main()
+        assert exc.value.code == 2 and error in capsys.readouterr().err
+    assert second.read_text() == "preserve" and not first.exists()
+
+
+def test_published_svg_batch_isolation(tmp_path):
+    checkpoint = os.getenv("CK_UNLIMITED_SVG_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_SVG_CHECKPOINT for SVG batch replay")
+    import cairosvg
+
+    root = Path(__file__).resolve().parents[1]
+    icon, diagram = tmp_path/"icon.png", tmp_path/"diagram.png"
+    for asset, target, width in (("favicon", icon, 512), ("ir-dumb-codegen", diagram, 1024)):
+        cairosvg.svg2png(url=str(root/f"docs/site/assets/{asset}.svg"), write_to=str(target),
+                         output_width=width)
+    paths = [tmp_path/f"{index}.svg" for index in range(3)]
+    cmd = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+           "--checkpoint", str(Path(checkpoint).resolve()), "--work-dir", str(tmp_path),
+           "--image-size", "1024", "--audit-edges"]
+    for path in paths:
+        cmd.extend(["--svg-output", str(path)])
+    result = subprocess.run([*cmd, str(icon), str(diagram), str(icon)], cwd=root,
+                            text=True, capture_output=True, check=True)
+    first, other, again = reports = [json.loads(line) for line in result.stdout.splitlines()]
+    for report, path in zip(reports, paths):
+        assert report["stop"] == "eos"
+        assert report["cache_writes_checked"] == 24 * (report["token_count"] - 1)
+        assert path.read_text() == svg_document(report["text"])
+    for key in ("text", "token_ids", "edge_hashes", "cache_write_sha256"):
+        assert first[key] == again[key] and first[key] != other[key]
+    assert other["token_count"] > 1024
+
+
+def test_batch_reports_partial_xml_and_keeps_later_images(tmp_path, monkeypatch, capsys):
+    import version.v8.scripts.unlimited_ocr_reader_v8 as reader
+
+    image = tmp_path / "image.png"
+    image.touch()
+    bad, good = tmp_path / "partial.svg", tmp_path / "complete.svg"
+    document = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'
+
+    class Fixture:
+        def __init__(self, *args, **kwargs):
+            self.outputs = iter(("<svg>", document))
+
+        def read(self, *args, **kwargs):
+            return {"text": next(self.outputs)}
+
+    monkeypatch.setattr(reader, "Reader", Fixture)
+    monkeypatch.setattr(sys, "argv", ["reader", "--checkpoint", str(tmp_path), "--svg-output",
+                                     str(bad), "--svg-output", str(good), str(image), str(image)])
+    with pytest.raises(SystemExit) as exc:
+        reader.main()
+    assert exc.value.code == 1
+    first, second = map(json.loads, capsys.readouterr().out.splitlines())
+    assert "incomplete SVG" in first["svg_error"] and not bad.exists()
+    assert second["svg_output"] == str(good) and good.read_text() == document

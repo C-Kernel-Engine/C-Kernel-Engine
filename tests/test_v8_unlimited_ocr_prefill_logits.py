@@ -236,13 +236,13 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
     if not directory:
         pytest.skip("optional full decoder and receipt prefix not configured")
     import torch
-    from tokenizers import Tokenizer
+    from version.v8.scripts.unlimited_ocr_reader_v8 import load_tokenizer
 
     root = Path(directory)
     tensor,layer = load_decoder(root)
     tokenizer_file = checked(root/"unlimited-ocr-tokenizer-8249d20.json",
                              "a02f8fd5228c90256bb4f6554c34a579d48f909e5beb232dc4afad870b55a8b4")
-    tokenizer = Tokenizer.from_file(str(tokenizer_file))
+    tokenizer = load_tokenizer(tokenizer_file)
     prompt = "\nFree OCR. "
     text_ids = tokenizer.encode(prompt,add_special_tokens=False).ids
     embedding = tensor("model.embed_tokens.weight")
@@ -424,6 +424,10 @@ def test_reader_reuses_loaded_stages_across_documents(tmp_path):
     output = subprocess.check_output(command, text=True, cwd=fixtures.parents[1])
     first, other, again = [json.loads(line) for line in output.splitlines()]
     expected = json.loads((fixtures/"v8/unlimited_ocr_receipt_cke_tokens.json").read_text())
+    assert first["cache_write_sha256"] == again["cache_write_sha256"]
+    assert first["cache_write_sha256"] != other["cache_write_sha256"]
+    for report in (first, other, again):
+        assert report["cache_writes_checked"] == 24 * (report["token_count"] - 1)
     assert first["edge_hashes"] == again["edge_hashes"]
     assert first["edge_hashes"]["bridge_to_prefill"] != other["edge_hashes"]["bridge_to_prefill"]
     assert len(first["edge_hashes"]) == 1 + 2 * 12 * 2
@@ -436,3 +440,27 @@ def test_reader_reuses_loaded_stages_across_documents(tmp_path):
     for field in ("payee", "number", "amount", "date"):
         assert cases["cheque"]["expected"][field] in other["text"]
     assert "NORTH MARKET" not in other["text"]
+
+
+def test_ocr_long_page_wraps_history(tmp_path):
+    checkpoint = os.getenv("CK_UNLIMITED_OCR_READER_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_OCR_READER_CHECKPOINT for long document replay")
+    import subprocess
+    import sys
+    import cairosvg
+
+    lines = "".join(f'<text x="24" y="{40+i*40}">Record {1000+i}   Batch {200+i}   '
+                    f'Total {3000+7*i}</text>' for i in range(22))
+    page = ('<svg xmlns="http://www.w3.org/2000/svg" width="680" height="920">'
+            '<rect width="100%" height="100%" fill="white"/>'
+            f'<g font-family="DejaVu Sans Mono" font-size="26">{lines}</g></svg>')
+    image = tmp_path / "records.png"
+    cairosvg.svg2png(bytestring=page.encode(), write_to=str(image))
+    command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+               "--checkpoint", str(Path(checkpoint).resolve()), "--work-dir", str(tmp_path),
+               "--audit-edges", "--document-parsing", "--max-tokens", "512", str(image)]
+    report = json.loads(subprocess.check_output(command, text=True, cwd=Path(__file__).resolve().parents[1]))
+    assert 256 < report["token_count"] <= 512
+    assert report["cache_writes_checked"] == 24 * (report["token_count"] - 1)
+    assert len(report["cache_write_sha256"]) == 64
