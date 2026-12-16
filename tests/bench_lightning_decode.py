@@ -36,11 +36,6 @@ def generate(target, draft, ids, limit, eos, *, stop=None):
     return continue_decode(target, draft, anchor, hidden, limit, eos, stop=stop, start=start, ready=ready)
 
 
-def below_cutoff(decisions):
-    """Experimental policy. Require six hits in the latest eight verified pairs."""
-    return len(decisions) >= 8 and sum(a == b for a, b in decisions[-8:]) < 6
-
-
 def continue_decode(
     target,
     draft,
@@ -52,7 +47,7 @@ def continue_decode(
     stop=None,
     start=None,
     ready=None,
-    adaptive=False,
+    policy=None,
 ):
     """Resume the same greedy loop from a prefilled prompt."""
     if start is None:
@@ -76,7 +71,7 @@ def continue_decode(
         draft_seconds.append(perf_counter() - t)
         truth, row, bonus = target.verify_pair(anchor, proposal)
         decisions.append([proposal, truth])
-        if adaptive and below_cutoff(decisions):
+        if policy is not None and policy(decisions):
             # The verifier has already committed the authoritative target state.
             # We can abandon this draft, but cannot resume it after skipping KV rows.
             cutoff_after = len(decisions)

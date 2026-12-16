@@ -6,6 +6,7 @@ import pytest
 from tests.lightning_decode import Decoder, compile_draft
 from tests.test_v8_lightning_mtp import geometry
 from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
+from version.v8.scripts.speculative_policy_v8 import AcceptancePolicy, acceptance_graph
 
 
 def hybrid():
@@ -321,7 +322,7 @@ def test_long_cache_keeps_transient_rows_bounded(capacity):
 
 
 @pytest.mark.parametrize("hits", ["00011111", "11111000", "111111000", "00111111"])
-def test_adaptive_boundary(hits):
+def test_adaptive_boundary(hits, tmp_path):
     from tests.bench_lightning_decode import continue_decode
 
     class Target:
@@ -346,9 +347,32 @@ def test_adaptive_boundary(hits):
 
     seen = []
     draft = Draft()
-    result = continue_decode(Target(), draft, 1, 0, 32, 24, stop=seen.append, adaptive=True)
+    result = continue_decode(Target(), draft, 1, 0, 32, 24, stop=seen.append, policy=AcceptancePolicy(tmp_path, 8, 6))
     assert result["tokens"] == seen == list(range(1, 25))
     if hits == "00111111":
         assert result["cutoff_after"] is None and draft.count > 8
     else:
         assert result["cutoff_after"] == draft.count == len(hits)
+
+
+def test_checked_acceptance_policy(tmp_path):
+    from itertools import product
+
+    for window, minimum in [(0, 0), (True, 1), (8, -1), (8, 9), (8, 1.2), (65537, 1)]:
+        with pytest.raises(ValueError):
+            acceptance_graph(window, minimum)
+    policy = AcceptancePolicy(tmp_path, 8, 6)
+    for length in range(10):
+        for bits in product((0, 1), repeat=length):
+            pairs = [(1, bit) for bit in bits]
+            assert policy(pairs) == (length >= 8 and sum(bits[-8:]) < 6)
+    for bad in [[(-1, 0)], [(1, 1), (-1, -1)], [(0, -2)]]:
+        policy.pairs.fill(-1)
+        policy.pairs[-len(bad):] = bad
+        policy.output.fill(42)
+        assert policy.run(policy.arena, len(policy.arena)) != 0
+        assert policy.output[0, 0] == 42
+    for bad in [[(1,)], [(-1, -1)], [(1.0, 1)], [(0, 2**31)], [True]]:
+        with pytest.raises(ValueError, match="int32"):
+            policy(bad)
+    assert not policy([])

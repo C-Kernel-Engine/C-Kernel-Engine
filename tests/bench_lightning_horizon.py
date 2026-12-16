@@ -14,6 +14,7 @@ import numpy as np
 from tests.bench_lightning_decode import continue_decode
 from tests.lightning_decode import Decoder
 from tests.lightning_tasks import ROOT, TASKS, chat, check
+from version.v8.scripts.speculative_policy_v8 import AcceptancePolicy
 from version.v8.scripts.strict_json_v8 import load_unique_json
 
 
@@ -146,11 +147,11 @@ def compare(
     stops,
     reverse,
     filled,
-    adaptive=False,
+    policy=None,
 ):
     closing_tool = tokenizer.token_to_id("</tool_call>")
     modes = [("ordinary", None), ("mtp", draft)]
-    if adaptive:
+    if policy is not None:
         modes.append(("adaptive", draft))
     reports = {}
     for mode, head in reversed(modes) if reverse else modes:
@@ -162,7 +163,7 @@ def compare(
                 hidden,
                 limit,
                 -1,
-                adaptive=mode == "adaptive",
+                policy=policy if mode == "adaptive" else None,
                 stop=lambda token: token in stops or token == closing_tool,
             )
     ordinary, mtp = reports["ordinary"], reports["mtp"]
@@ -185,7 +186,7 @@ def compare(
         "proposal_and_truth": pairs,
         "ordinary_first": not reverse,
     }
-    if adaptive:
+    if policy is not None:
         trial = reports["adaptive"]
         attempted = trial["decisions"]
         if trial["tokens"] != tokens or attempted != pairs[: len(attempted)]:
@@ -238,8 +239,11 @@ def run(args, root, folder, c, tokenizer, target, draft):
         identity.update(f"{shard.name}:{info.st_size}:{info.st_mtime_ns}".encode())
     identity.update(np.asarray(history, dtype="<i4").tobytes())
     identity.update(json.dumps([args.tasks, args.tokens, args.budgets, suffix], sort_keys=True).encode())
+    policy = None
     if args.adaptive:
-        identity.update(b"adaptive-6-of-8-v1")
+        identity.update(b"checked-acceptance-6-of-8-v1")
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            policy = AcceptancePolicy(Path(tmp), 8, 6)
     key = identity.hexdigest()
     checkpoint = folder / "prefix.npz"
     last = restore(checkpoint, key, target, draft)
@@ -295,7 +299,7 @@ def run(args, root, folder, c, tokenizer, target, draft):
                 stops,
                 j % 2 == 1,
                 args.fill,
-                args.adaptive,
+                policy,
             )
             result.update(
                 key=key,
