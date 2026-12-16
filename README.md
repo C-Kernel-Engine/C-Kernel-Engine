@@ -962,3 +962,19 @@ This reset-based compatibility path can be expensive. Compare the exact
 token arrays across runs. Acceptance counts measure proposal agreement,
 not model quality. The `v8_mtp_external` suite uses small ABI fixtures
 and checks rejection of incompatible tables and nonfinite logits.
+
+To verify a complete MiMo pair against the original checkpoint, retain
+the build directory and run this optional PyTorch gate from the repo root.
+
+```sh
+OMP_NUM_THREADS=3 python -m tests.replay_mimo_mtp /path/to/checkpoint build/mimo-pair \
+  --prompt 9707 11 1879 --count 3 --depth 2
+```
+
+The gate checks the local bundle manifest, executes target-only and assisted
+decoding in separate empty environments, then runs an independent full-prefix
+reference. It checks every emitted ID against the target, including corrections,
+and compares cached draft feedback, vocabulary logits and greedy IDs using
+the reference predecessor states. Only the optional oracle requires PyTorch.
+An untrusted manifest cannot establish the origin of a binary. Use a locally
+built or independently authenticated bundle.

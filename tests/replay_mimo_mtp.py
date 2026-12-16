@@ -1,0 +1,93 @@
+"""Full-prefix MiMo reference over the original BF16 checkpoint, outside native execution."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+
+import torch
+from safetensors import safe_open
+from torch.nn import functional as F
+
+from tests.test_v8_mimo_mtp import check_entry
+
+
+@torch.no_grad()
+def reference(folder, tokens):
+    mapping = json.loads((folder/"model.safetensors.index.json").read_text())["weight_map"]
+    c = json.loads((folder/"config.json").read_text())
+
+    def get(name, rows=None):
+        with safe_open(folder/mapping[name], framework="pt") as shard:
+            tensor = shard.get_tensor(name)
+            return (tensor if rows is None else tensor[rows]).float()
+
+    def norm(x, name):
+        return F.rms_norm(x, (x.shape[-1],), get(name+".weight"), c["rms_norm_eps"])
+
+    def proj(x, name):
+        bias = get(name+".bias") if name+".bias" in mapping else None
+        return F.linear(x, get(name+".weight"), bias)
+
+    def layer(x, prefix):
+        z = norm(x, prefix+"input_layernorm")
+        d = c["head_dim"]
+        q, k, v = [proj(z, prefix+"self_attn."+s+"_proj").reshape(len(x), -1, d).transpose(0, 1)
+                   for s in "qkv"]
+        frequencies = c["rope_theta"]**(-torch.arange(0, d, 2).float()/d)
+        t = torch.outer(torch.arange(len(x), dtype=torch.float32), frequencies).repeat(1, 2)
+
+        def rope(a):
+            left, right = a.chunk(2, -1)
+            return a*t.cos() + torch.cat((-right, left), dim=-1)*t.sin()
+
+        a = F.scaled_dot_product_attention(rope(q), rope(k), v, is_causal=True, enable_gqa=True)
+        x = x + proj(a.transpose(0, 1).reshape(len(x), -1), prefix+"self_attn.o_proj")
+        z = norm(x, prefix+"post_attention_layernorm")
+        m = prefix+"mlp."
+        return x + proj(F.silu(proj(z, m+"gate_proj"))*proj(z, m+"up_proj"), m+"down_proj")
+
+    table = get("model.embed_tokens.weight", tokens)
+    x = table
+    for i in range(c["num_hidden_layers"]):
+        x = layer(x, f"model.layers.{i}.")
+    hidden = norm(x, "model.norm")
+    pred = proj(hidden, "lm_head").argmax(-1).tolist()
+    p = "model.mtp_layers.0."
+    draft = proj(torch.cat([norm(hidden[:-1], p+"hidden_layernorm"),
+                            norm(table[1:], p+"token_layernorm")], dim=-1), p+"input_proj")
+    out = norm(layer(draft, p), p+"final_layernorm")
+    return pred, hidden[:-1].numpy(), (out.numpy(), proj(out, "lm_head").numpy())
+
+
+def replay(checkpoint, bundle, prompt, count, depth):
+    if depth <= 0 or count <= 0 or len(prompt) < 2:
+        raise ValueError("need a prompt pair and positive depth and count")
+    subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=bundle, check=True)
+
+    def run(n):
+        return json.loads(subprocess.check_output(
+            ["./decode", str(n), str(count), *map(str, prompt)], cwd=bundle, env={}))
+
+    baseline, assisted = run(0), run(depth)
+    ids = baseline["tokens"]
+    if (len(ids) != count or assisted["tokens"] != ids or not assisted["proposed"]
+            or sum(assisted[k] for k in ("accepted", "corrections", "bonuses")) != count):
+        raise ValueError(f"native disagreement: {baseline} vs {assisted}")
+    # Each output is checked at its causal predecessor, including corrections.
+    tokens = prompt + ids[:-1]
+    pred, previous, expected = reference(checkpoint, tokens)
+    if pred[len(prompt)-1:] != ids:
+        raise ValueError(f"target differs from PyTorch: {pred[len(prompt)-1:]} vs {ids}")
+    check_entry(bundle, "draft", tokens[1:], expected, previous)
+    print(json.dumps(dict(baseline=baseline, assisted=assisted, draft_ids=expected[1].argmax(1).tolist())))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("bundle", type=Path)
+    parser.add_argument("--prompt", nargs="+", type=int, default=[9707, 11, 1879])
+    parser.add_argument("--count", type=int, default=3)
+    parser.add_argument("--depth", type=int, default=2)
+    args = parser.parse_args()
+    replay(args.checkpoint, args.bundle, args.prompt, args.count, args.depth)
