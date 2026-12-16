@@ -29,7 +29,12 @@ typedef struct {
 } measurement;
 static measurement prefix, scoring, proposing;
 
-static uint64_t now_ns(void)
+/* Optional single-process telemetry indexed by target call IR order. */
+static int profile_ops;
+static uint64_t packet_ns[2][CK_PACKET_OPS];
+uint64_t *ck_packet_times;
+
+uint64_t ck_packet_now(void)
 {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts)) abort();
@@ -40,7 +45,7 @@ static void record(binding *b, size_t position, size_t rows, uint64_t start)
 {
     size_t offset = b == &draft ? CONDITIONED : 0;
     measurement *m = position + offset < prompt_rows ? &prefix : b == &draft ? &proposing : &scoring;
-    m->ns += now_ns() - start;
+    m->ns += ck_packet_now() - start;
     m->rows += rows;
     m->calls++;
 }
@@ -68,7 +73,7 @@ static int step(void *opaque, size_t position, int32_t token, const float *previ
                 int32_t *next, const float **hidden)
 {
     binding *b = opaque;
-    uint64_t start = profile ? now_ns() : 0;
+    uint64_t start = profile ? ck_packet_now() : 0;
     memcpy(b->arena + b->anchor, &token, sizeof(token));
     if (previous)
         memmove(b->arena + b->previous, previous, b->width * sizeof(float));
@@ -86,7 +91,8 @@ static int verify(void *opaque, size_t position, int32_t anchor, const int32_t *
                   size_t rows, int32_t *ids, float *states)
 {
     binding *b = opaque;
-    uint64_t start = profile ? now_ns() : 0;
+    uint64_t start = profile ? ck_packet_now() : 0;
+    if (profile_ops) ck_packet_times = packet_ns[position >= prompt_rows];
     int rc = ck_verify_packet(b->arena, b->bytes, position, anchor, packet, rows, ids, states);
     if (profile) record(b, position, rows, start);
     return rc;
@@ -106,7 +112,8 @@ static int number(const char *s, size_t max, size_t *value)
 
 int main(int argc, char **argv)
 {
-    profile = argc > 1 && !strcmp(argv[1], "--profile");
+    profile_ops = argc > 1 && !strcmp(argv[1], "--profile-ops");
+    profile = profile_ops || (argc > 1 && !strcmp(argv[1], "--profile"));
     if (profile) {
         ++argv;
         --argc;
@@ -116,10 +123,11 @@ int main(int argc, char **argv)
         ++argv;
         --argc;
     }
+    if (profile_ops && !batch) return 2;
     size_t depth, count;
     if (argc < 4 || number(argv[1], CAPACITY, &depth) ||
         number(argv[2], CAPACITY, &count) || !count || (size_t)(argc - 3) > CAPACITY) {
-        fprintf(stderr, "Usage from bundle directory: ./decode [--profile] [--batch] DEPTH COUNT TOKEN...\n");
+        fprintf(stderr, "Usage from bundle directory: ./decode [--profile|--profile-ops] [--batch] DEPTH COUNT TOKEN...\n");
         return 2;
     }
     size_t length = (size_t)(argc - 3);
@@ -146,12 +154,21 @@ int main(int argc, char **argv)
            stats.proposed, stats.accepted, stats.corrections, stats.bonuses);
     for (size_t i = 0; i < count; i++)
         printf("%s%d", i ? "," : "", out[i]);
-    if (profile)
+    if (profile) {
         printf("],\"profile\":{\"prefix_ns\":%" PRIu64 ",\"target_ns\":%" PRIu64
                ",\"draft_ns\":%" PRIu64 ",\"target_rows\":%zu,\"target_calls\":%zu,"
-               "\"draft_rows\":%zu}}\n", prefix.ns, scoring.ns, proposing.ns,
+               "\"draft_rows\":%zu", prefix.ns, scoring.ns, proposing.ns,
                scoring.rows, scoring.calls, proposing.rows);
-    else
+        if (profile_ops) {
+            for (int phase = 0; phase < 2; ++phase) {
+                printf(",\"%s_packet_op_ns\":[", phase ? "target" : "prefix");
+                for (size_t i = 0; i < CK_PACKET_OPS; ++i)
+                    printf("%s%" PRIu64, i ? "," : "", packet_ns[phase][i]);
+                putchar(']');
+            }
+        }
+        puts("}}");
+    } else
         puts("]}");
     status = 0;
 done:

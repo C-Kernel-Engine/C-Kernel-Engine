@@ -31,6 +31,16 @@ def emit_verify(folder, capacity):
     anchor, candidate, feedback = (address(ports[key]["buffer"], "row")
                                    for key in ("anchor", "candidate", "feedback"))
     lines = ['#include "target/generated.c"', '#include <stdlib.h>', '#include <string.h>', f"""
+#ifdef CK_PACKET_OPS
+_Static_assert(CK_PACKET_OPS == {len(ops)}, "unexpected packet op count");
+extern uint64_t *ck_packet_times;
+extern uint64_t ck_packet_now(void);
+#define PACKET_BEGIN() do {{ if (ck_packet_times) start = ck_packet_now(); }} while (0)
+#define PACKET_END(i) do {{ if (ck_packet_times) ck_packet_times[i] += ck_packet_now() - start; }} while (0)
+#else
+#define PACKET_BEGIN() ((void)0)
+#define PACKET_END(i) ((void)0)
+#endif
 int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anchor,
                      const int32_t *packet, size_t rows, int32_t *ids, float *states) {{
     if (!arena || (uintptr_t)arena % 64 || bytes < {bindings['arena_bytes']}ul ||
@@ -40,10 +50,13 @@ int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anch
     if (!workspace) return -1;
     CKCheckedArenaModel storage = {{arena}}, *model = &storage;
     int status = 0;
+#ifdef CK_PACKET_OPS
+    uint64_t start = 0;
+#endif
     for (size_t row = 0; row < rows; ++row)
         memcpy({anchor}, row ? packet + row - 1 : &anchor, sizeof(anchor));
 """]
-    for op in ops:
+    for index, op in enumerate(ops):
         # Only providers with the contiguous, ordered row contract can
         # coalesce projections. Attention appends must run in causal order.
         multi = op["function"] in ("linear_rows_checked_f32", "linear_rows_q8_0_checked_f32",
@@ -70,6 +83,7 @@ int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anch
                     raise ValueError("expected one projection row")
                 expr = f"{int(expr)}ul * rows"
             args.append(expr)
+        lines.append("    PACKET_BEGIN();")
         if not multi:
             lines.append("    for (size_t row = 0; row < rows; ++row) {")
         indent = "    " if multi else "        "
@@ -77,6 +91,7 @@ int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anch
         lines.append(indent + "if (status) goto done;")
         if not multi:
             lines.append("    }")
+        lines.append(f"    PACKET_END({index});")
     lines.append(f"""
     for (size_t row = 0; row < rows; ++row) {{
         memcpy(ids + row, {candidate}, sizeof(*ids));
@@ -88,3 +103,4 @@ done:
 }}
 """)
     (folder.parent/"verify.c").write_text("\n".join(lines))
+    return len(ops)
