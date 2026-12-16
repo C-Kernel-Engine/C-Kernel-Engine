@@ -30,6 +30,8 @@ import build_ir_v8  # type: ignore  # noqa: E402
 import parity_test_v8 as parity_test  # type: ignore  # noqa: E402
 from vision_bridge_runtime_v8 import (  # type: ignore  # noqa: E402
     declare_named_activation_api,
+    copy_vision_rows,
+    vision_storage,
     resolve_vision_bridge_contract,
     try_named_activation_view,
 )
@@ -974,6 +976,7 @@ def _resolve_ck_output_contract(
         return contract
 
     contract = {
+        "storage_dtype": vision_storage(offsets.get(requested) or {}),
         "named_activation": requested,
         "fallback_buffer_name": requested if requested in offsets else "",
         "used_nbytes": int(_buffer_nbytes(offsets.get(requested)) if requested in offsets else 0),
@@ -1089,11 +1092,7 @@ def _run_generated_encoder(
             output_ptr = base_ptr + _activation_runtime_offset(layout, output_buf)
             output_nbytes = int(bridge["used_nbytes"])
 
-        output_len = output_nbytes // ctypes.sizeof(ctypes.c_float)
-        if output_ptr == 0 or output_len <= 0:
-            raise RuntimeError(f"failed to resolve CK encoder output {bridge.get('resolved_output') or bridge.get('fallback_buffer_name')}")
-        output_arr = (ctypes.c_float * output_len).from_address(output_ptr)
-        return array("f", output_arr)
+        return copy_vision_rows(output_ptr, output_nbytes, bridge)
     finally:
         lib.ck_model_free()
         for key, prior in restore_env.items():
