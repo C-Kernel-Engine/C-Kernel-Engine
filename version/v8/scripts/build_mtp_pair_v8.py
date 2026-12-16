@@ -6,8 +6,6 @@ import math
 from pathlib import Path
 import subprocess
 
-import numpy as np
-
 from version.v8.scripts.compile_checked_bundle_v8 import ROOT, compile_native_graph
 from version.v8.scripts.checked_execution_exports_v8 import load_exports
 from version.v8.scripts.mimo_mtp_v8 import dense_decoder
@@ -15,25 +13,8 @@ from version.v8.scripts.mimo_mtp_v8 import dense_decoder
 
 def checkpoint_reader(folder):
     """Use the converter's validated directory and stream BF16 rows without torch."""
-    from version.v8.scripts.convert_safetensors_to_bump_v8 import _load_safetensors_headers
-    headers = _load_safetensors_headers(folder)
-    shards = {}
-    for path in {item.shard for item in headers.values()}:
-        with path.open("rb") as f:
-            length = int.from_bytes(f.read(8), "little")
-            shards[path] = (8 + length, json.loads(f.read(length)))
-
-    def read(key, shape):
-        item = headers[key]
-        base, tensors = shards[item.shard]
-        start, end = tensors[key]["data_offsets"]
-        if item.shape != shape or item.dtype != "BF16" or end-start != 2*math.prod(shape):
-            raise ValueError(f"unexpected BF16 layout for {key}")
-        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype="<u2", shape=tuple(shape))
-        for i in range(0, len(raw), 1024):
-            yield (raw[i:i+1024].astype("<u4") << 16).view("<f4")
-
-    return read
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import bf16_row_reader
+    return bf16_row_reader(folder)
 
 
 def compile_entry(folder, role, graph, config, reader):
@@ -79,8 +60,9 @@ def compile_entry(folder, role, graph, config, reader):
             out.seek(item["abs_offset"])
             rows = 0
             for a in reader(key, shape):
-                if (a.dtype != np.dtype("<f4") or a.ndim != len(shape) or list(a.shape[1:]) != shape[1:]
-                        or not 0 < len(a) <= shape[0]-rows or not np.isfinite(a).all()):
+                if (a.dtype != "<f4" or a.ndim != len(shape) or list(a.shape[1:]) != shape[1:]
+                        or not 0 < len(a) <= shape[0]-rows
+                        or not math.isfinite(a.min()) or not math.isfinite(a.max())):
                     raise ValueError("invalid slice for " + key)
                 a.tofile(out)
                 rows += len(a)
