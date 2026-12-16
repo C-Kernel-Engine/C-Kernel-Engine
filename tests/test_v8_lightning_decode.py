@@ -376,3 +376,38 @@ def test_checked_acceptance_policy(tmp_path):
         with pytest.raises(ValueError, match="int32"):
             policy(bad)
     assert not policy([])
+
+
+def test_adaptive_requires_native_decision(tmp_path, monkeypatch):
+    """Make the native result disagree with a host-side acceptance calculation."""
+    from tests.bench_lightning_decode import continue_decode
+
+    class AlwaysHit:
+        def step(self, token, hidden=None):
+            return token + 1, token
+
+        sync = step
+
+        def verify_pair(self, token, proposal):
+            assert proposal == token + 1
+            return proposal, token, self.step(proposal)
+
+    policy = AcceptancePolicy(tmp_path, 8, 6)
+    calls = []
+
+    def force_stop(arena, size):
+        assert arena is policy.arena and size == len(arena)
+        calls.append(tuple(policy.pairs[-1]))
+        policy.output[0, 0] = 1
+        return 0
+
+    args = AlwaysHit(), AlwaysHit(), 1, 0, 24, 99
+    monkeypatch.setattr(policy, "run", force_stop)
+    result = continue_decode(*args, policy=policy)
+    assert calls == [(2, 2)]
+    assert result["cutoff_after"] == 1
+    assert result["tokens"] == list(range(1, 25))
+
+    monkeypatch.setattr(policy, "run", lambda *args: -2)
+    with pytest.raises(ValueError, match="generated acceptance policy failed"):
+        continue_decode(*args, policy=policy)
