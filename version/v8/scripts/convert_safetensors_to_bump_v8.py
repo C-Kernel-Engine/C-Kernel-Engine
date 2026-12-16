@@ -846,6 +846,13 @@ def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = (), expand
     return read
 
 
+def pad_projection_channels(matrix, axis, width):
+    """Zero-fill a checkpoint projection along the requested per-head axis."""
+    padding = [(0, 0)] * matrix.ndim
+    padding[axis] = (0, width - matrix.shape[axis])
+    return np.pad(matrix, padding)
+
+
 def collect_checkpoint_matrix(read, key, shape):
     """Join one streamed projection before splitting heads or packing an expert bank."""
     matrix = np.concatenate(list(read(key, shape)))

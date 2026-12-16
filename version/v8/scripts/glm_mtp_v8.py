@@ -127,8 +127,8 @@ def routed_decoder(c, capacity, draft, compressed):
 
 def glm_reader(config, read):
     """Split packed projections and permute interleaved rotary pairs to split halves."""
-    import numpy as np
-    from version.v8.scripts.convert_safetensors_to_bump_v8 import collect_checkpoint_matrix
+    import math
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import collect_checkpoint_matrix, pad_projection_channels
 
     def load(key, shape):
         if ".mlp.bank." in key:
@@ -142,7 +142,7 @@ def glm_reader(config, read):
             if role == "o_proj" and config["v_head_dim"] < config["qk_nope_head_dim"]+config["qk_rope_head_dim"]:
                 h, d = config["num_attention_heads"], config["v_head_dim"]
                 for part in read(key, [shape[0], h*d]):
-                    yield np.pad(part.reshape(-1, h, d), ((0,0),(0,0),(0,shape[1]//h-d))).reshape(len(part), -1)
+                    yield pad_projection_channels(part.reshape(-1, h, d), 2, shape[1]//h).reshape(len(part), -1)
                 return
             if role in ("ka", "k_rot", "q_rot", "q_plain", "value", "k_plain"):
                 h, a, r = config["num_attention_heads"], config["qk_nope_head_dim"], config["qk_rope_head_dim"]
@@ -161,10 +161,10 @@ def glm_reader(config, read):
                 if role.endswith("_rot"):
                     x = x.reshape(heads, r//2, 2, -1).transpose(0, 2, 1, 3)
                 if role == "value" and d < a+r:
-                    x = np.pad(x, ((0,0),(0,a+r-d),(0,0)))
+                    x = pad_projection_channels(x, 1, a+r)
                 if role in ("q_plain", "q_rot") and config.get("rope_scaling"):
                     # Fold the constant attention temperature into Q before rotation.
-                    x = x * np.float32((1+0.1*np.log(config["rope_scaling"]["factor"]))**2)
+                    x = x * x.dtype.type((1 + 0.1 * math.log(config["rope_scaling"]["factor"]))**2)
                 yield x.reshape(shape).copy(order="C")
                 return
         yield from read(key, shape)
