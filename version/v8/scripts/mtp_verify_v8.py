@@ -20,6 +20,7 @@ def emit_verify(folder, capacity):
     offsets = {}
     stride = 0
     for key in sorted(private):
+        stride = (stride + 63) & ~63
         offsets[key] = stride
         stride += buffers[key]["size"]
     stride = (stride + 63) & ~63
@@ -45,7 +46,8 @@ int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anch
     for op in ops:
         # Only providers with the contiguous, ordered row contract can
         # coalesce projections. Attention appends must run in causal order.
-        multi = op["function"] in ("linear_rows_checked_f32", "linear_rows_q8_0_checked_f32")
+        multi = op["function"] in ("linear_rows_checked_f32", "linear_rows_q8_0_checked_f32",
+                                   "linear_rows_q8_0_checked_q8_activation")
         args = []
         for arg in op["args"]:
             expr, key = arg["expr"], arg.get("buffer_ref")
@@ -53,13 +55,17 @@ int ck_verify_packet(uint8_t *arena, size_t bytes, size_t position, int32_t anch
                 original = f"(model->bump + {buffers[key]['define']})"
                 if not expr.endswith(original):
                     raise ValueError("unsupported activation view for " + key)
-                if multi and buffers[key]["size"] != 4 * int(next(
+                if multi and arg["source"] == "scratch:activation":
+                    needed = int(next(a["expr"] for a in op["args"] if a["name"] == "activation_bytes"))
+                    if buffers[key]["size"] < needed:
+                        raise ValueError("undersized packed activation workspace")
+                elif multi and buffers[key]["size"] != 4 * int(next(
                         a["expr"] for a in op["args"] if a["name"] == arg["name"] + "_elements")):
                     raise ValueError("projection buffer must be one contiguous row")
                 expr = expr[:-len(original)] + address(key, "0" if multi else "row")
             elif expr == "position":
                 expr = "position + row"
-            elif multi and arg["name"] in ("rows", "input_elements", "output_elements"):
+            elif multi and arg["name"] in ("rows", "input_elements", "output_elements", "activation_bytes"):
                 if arg["name"] == "rows" and expr != "1":
                     raise ValueError("expected one projection row")
                 expr = f"{int(expr)}ul * rows"

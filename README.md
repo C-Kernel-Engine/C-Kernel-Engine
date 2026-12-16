@@ -888,6 +888,16 @@ The original full-precision path remains the default. Compare greedy IDs
 within each precision, since repacking can change predictions. DeepSeek
 repacking from decoded FP8 weights does not simulate FP8 activations.
 
+Add `--packed --q8-activations` at build time to use nearest-even Q8_0
+activation packing for checked Q8_0 projections. This changes the numerical
+contract. Biased projections, attention, routing and mixed expert inputs
+retain their existing precision. The optional MiMo replay accepts the
+same flags. It checks target IDs with PyTorch and uses an independent
+ordered block reduction for the draft because a rounding boundary can
+change subsequent quantized activations. Four-row AVX2/FMA/F16C tiles
+reuse weight blocks on eligible projections. Other CPUs retain the scalar
+or existing dispatched path.
+
 The optional `--batch` decoder switch verifies an anchor and its draft
 suffix in one native packet. The generated target groups contiguous linear
 projections across positions and appends attention rows in causal order.
