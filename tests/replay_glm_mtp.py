@@ -1,5 +1,6 @@
 """Independent, full-prefix GLM oracle over publisher tensors before packing."""
 import argparse
+import ctypes
 import json
 import subprocess
 from pathlib import Path
@@ -95,10 +96,19 @@ def reference(c, read, tokens, previous=None, *, trace=None):
         cos, sin = np.cos(t).astype("f4"), np.sin(t).astype("f4")
         return np.concatenate((a*cos-b*sin, a*sin+b*cos), axis=-1)
 
+    # The declared SiLU and router contracts use scalar expf. Vectorized
+    # NumPy exp can differ by an ULP and compound across routed blocks.
+    expf = ctypes.CDLL(None).expf
+    expf.argtypes, expf.restype = [ctypes.c_float], ctypes.c_float
+
+    def sigmoid_denominator(values):
+        exponent = np.fromiter(map(expf, (-values).flat), dtype="f4", count=values.size)
+        return 1 + exponent.reshape(values.shape)
+
     def expert(t, key, width):
         g = project(t, key+"gate_proj", width)
         u = project(t, key+"up_proj", width)
-        return project(g/(1+np.exp(-g))*u, key+"down_proj", w)
+        return project(g/sigmoid_denominator(g)*u, key+"down_proj", w)
 
     def block(x, routed, layer):
         z = norm(x, "input_layernorm")
@@ -134,7 +144,7 @@ def reference(c, read, tokens, previous=None, *, trace=None):
         z = norm(x, "post_attention_layernorm")
         if not routed:
             return x + expert(z, "mlp.", c["intermediate_size"])
-        gate = 1/(1+np.exp(-project(z, "mlp.gate", e)))
+        gate = 1/sigmoid_denominator(project(z, "mlp.gate", e))
         choices = gate + weight("mlp.gate.e_score_correction_bias", [e])
         if deepseek:
             groups = choices.reshape(rows, c["n_group"], -1)
