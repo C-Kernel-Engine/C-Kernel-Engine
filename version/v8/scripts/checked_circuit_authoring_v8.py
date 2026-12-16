@@ -289,3 +289,74 @@ def _select_contiguous_f32_linear(op, provider):
     for role in ("input", "weight", "output"):
         del constants[f"linear_{role}_stride"]
     constants["stage_elements"] = constants["linear_output_elements"]
+
+
+def normalized_pair(g, width, epsilon, norm_keys):
+    """Start a draft graph with independent RMS norms and an embedding-first join."""
+    import math
+
+    if type(epsilon) not in (int, float) or not math.isfinite(epsilon) or epsilon <= 0:
+        raise ValueError("invalid normalization epsilon")
+    rows = g.rows
+    del g.buffers["input"]
+    elements = rows * width
+    for source, role in (("embedding", "enorm"), ("hidden", "hnorm")):
+        g.buffers[source] = {"shape": [rows, width]}
+        g.op(
+            role,
+            "rmsnorm_rows_checked",
+            "rmsnorm_rows_checked_f32",
+            {"input": "external:" + source},
+            width,
+            {
+                "input_elements": elements,
+                "input_stride": width,
+                "gamma_elements": width,
+                "output_elements": elements,
+                "output_stride": width,
+                "rows": rows,
+                "width": width,
+            },
+            refs={"gamma": g.weight(norm_keys[role], width)},
+            R=rows,
+            C=width,
+            eps=epsilon,
+        )
+    g.op(
+        "joined",
+        "concat_feature_rows_checked",
+        "concat_feature_rows_checked_f32",
+        {"left": "enorm", "right": "hnorm"},
+        2 * width,
+        {
+            "left_elements": elements,
+            "right_elements": elements,
+            "output_elements": 2 * elements,
+            "rows": rows,
+            "left_width": width,
+            "right_width": width,
+            "width": 2 * width,
+        },
+        R=rows,
+        L=width,
+        C=width,
+        J=2 * width,
+    )
+
+
+def nextn_f32_ingress(rows, width, epsilon, prefix):
+    """Consume selected, position-masked embeddings and previous hidden rows."""
+    if type(rows) is not int or rows < 1 or type(width) is not int or width < 1:
+        raise ValueError("invalid draft dimensions")
+    g = Graph("nextn_f32_ingress", rows, width, 1, 2 * width)
+    block = g.circuit["block_types"]["block"]
+    g.ops = block["header"]
+    normalized_pair(g, width, epsilon, {k: prefix + k + ".weight" for k in ("enorm", "hnorm")})
+    g.ops = block["body"]["ops"]
+    g.buffers["projected"] = {"shape": [rows, width]}
+    op = linear("projected", "joined", "projected", 2 * width, width, rows, "eh_proj")
+    op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+              weight_refs={"weight": g.weight(prefix + "eh_proj.weight", width, 2 * width)})
+    del op["params"]["call_constants"]["linear_bias_elements"]
+    g.ops.append(op)
+    return g.finish()
