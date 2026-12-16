@@ -5368,6 +5368,8 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s --tts DIR --prompt TEXT --output WAV  Native speech synthesis\n", prog);
     fprintf(stderr, "  %s --tts DIR --output-dir DIR           Speech REPL\n", prog);
 #endif
+    fprintf(stderr, "  %s --video DIR --prompt TEXT --output FILE.png  Trusted native package\n", prog);
+    fprintf(stderr, "  %s --video DIR --output-dir DIR          Video REPL\n", prog);
     fprintf(stderr, "  %s --asr DIR [--audio WAV]              Encoder/decoder pair or WAV REPL\n", prog);
     fprintf(stderr, "  %s --bundle DIR [--prompt TEXT]          Compiled text model or REPL\n", prog);
     fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
@@ -7271,6 +7273,62 @@ static int print_ir_report(const char *dir) {
     return failed ? 1 : 0;
 }
 
+/* A video package owns its native entry and fixed graph bindings. Launch it
+ * directly, with no shell interpolation or model-specific CLI selection. */
+static int video_package(int argc, char **argv) {
+    char executable[4096];
+    if (argc < 3 || !argv[2][0] ||
+        snprintf(executable, sizeof(executable), "%s/ck-video", argv[2]) >= (int)sizeof(executable))
+        return 1;
+    if (access(executable, X_OK)) {
+        perror(executable);
+        return 1;
+    }
+    if (argc == 7 && !strcmp(argv[3], "--prompt") && !strcmp(argv[5], "--output")) {
+        if (!strcmp(argv[4], "--tokens")) return 1;
+        execl(executable, executable, argv[4], argv[6], (char *)NULL);
+        perror(executable);
+        return 1;
+    }
+    if (argc != 5 || strcmp(argv[3], "--output-dir") || !argv[4][0]) {
+        fprintf(stderr, "Expected --video DIR --prompt TEXT --output FILE.png or --video DIR --output-dir DIR\n");
+        return 1;
+    }
+    char *line = NULL;
+    size_t capacity = 0;
+    int failed = 0;
+    unsigned index = 0;
+    for (;;) {
+        if (isatty(STDIN_FILENO)) {
+            fprintf(stderr, "video> ");
+            fflush(stderr);
+        }
+        if (getline(&line, &capacity, stdin) < 0) break;
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strcmp(line, "/exit") || !strcmp(line, "/quit")) break;
+        if (!strcmp(line, "--tokens")) { failed = 1; continue; }
+        if (!line[0]) continue;
+        char output[4096];
+        if (snprintf(output, sizeof(output), "%s/clip-%04u.png", argv[4], ++index) >= (int)sizeof(output)) {
+            failed = 1;
+            break;
+        }
+        pid_t child = fork();
+        if (child < 0) { failed = 1; break; }
+        if (!child) {
+            execl(executable, executable, line, output, (char *)NULL);
+            _exit(127);
+        }
+        int status;
+        pid_t result;
+        do { result = waitpid(child, &status, 0); } while (result < 0 && errno == EINTR);
+        if (result < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) failed = 1;
+        else fprintf(stderr, "Saved %s\n", output);
+    }
+    free(line);
+    return failed || ferror(stdin);
+}
+
 int main(int argc, char **argv) {
     /* C requires setvbuf before any operation on the stream. Keeping this at
      * process entry also makes captured and interactive token output agree. */
@@ -7280,6 +7338,7 @@ int main(int argc, char **argv) {
 
     if (argc >= 2) {
         const char *sub = argv[1];
+        if (!strcmp(sub, "--video")) return video_package(argc, argv);
         if (!strcmp(sub, "train")) {
             return cmd_train_subcommand(argc, argv);
         }
