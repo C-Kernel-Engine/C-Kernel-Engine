@@ -55,3 +55,30 @@ def test_generated_pair(tmp_path, lite):
 def test_unsupported(change):
     with pytest.raises(ValueError):
         glm_decoder(config(True) | change, 8, draft=True)
+
+
+def test_mixed_checkpoint_rows(tmp_path):
+    from version.v8.scripts.build_mtp_pair_v8 import checkpoint_reader
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import bf16_row_reader
+
+    key = "model.layers.0.mlp.gate.e_score_correction_bias"
+    correction = np.array([0.000123456, -0.654321], dtype="<f4")
+    rows = np.arange(2050, dtype="<u2").reshape(1025, 2) + 0x3F00
+    payload = rows.tobytes() + correction.tobytes() * 2
+    n = rows.nbytes
+    header = json.dumps({
+        "matrix": {"dtype": "BF16", "shape": [1025, 2], "data_offsets": [0, n]},
+        key: {"dtype": "F32", "shape": [2], "data_offsets": [n, n + 8]},
+        "other": {"dtype": "F32", "shape": [2], "data_offsets": [n + 8, n + 16]},
+    }).encode()
+    header += b" " * (-len(header) % 8)
+    (tmp_path / "model.safetensors").write_bytes(len(header).to_bytes(8, "little") + header + payload)
+    read = checkpoint_reader(tmp_path)
+    np.testing.assert_array_equal(next(read(key, [2])), correction)
+    chunks = list(read("matrix", [1025, 2]))
+    assert [len(chunk) for chunk in chunks] == [1024, 1]
+    np.testing.assert_array_equal(np.concatenate(chunks).view("<u4"), rows.astype("<u4") << 16)
+    with pytest.raises(ValueError, match="BF16"):
+        next(read("other", [2]))
+    with pytest.raises(ValueError, match="BF16"):
+        next(bf16_row_reader(tmp_path)(key, [2]))

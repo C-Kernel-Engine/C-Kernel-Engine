@@ -55,20 +55,11 @@ def deepseek_decoder(config, capacity, *, draft):
 
 def expand_e4m3(raw, scales):
     """Convert E4M3FN bytes once, preserving the two independent 128 axes."""
-    import numpy as np
+    from version.v8.scripts.fp8_storage_v8 import expand_block_scaled_e4m3fn
 
-    if (raw.ndim != 2 or raw.dtype != np.uint8 or scales.dtype != np.float32
-            or scales.shape != tuple((n+127)//128 for n in raw.shape)
-            or not np.isfinite(scales).all() or (scales <= 0).any()):
+    if (raw.ndim != 2 or not raw.size or scales.shape != tuple((n+127)//128 for n in raw.shape)
+            or (scales <= 0).any()):
         raise ValueError("invalid E4M3 block scales")
-    bits = np.arange(256)
-    exponent, mantissa = (bits >> 3) & 15, bits & 7
-    value = np.ldexp(np.where(exponent, 8+mantissa, mantissa).astype("f4"),
-                     np.maximum(exponent, 1)-10)
-    table = np.where(bits & 128, -value, value)
-    table[[127, 255]] = np.nan
     for i in range(0, raw.shape[0], 128):
-        scaled = table[raw[i:i+128]] * scales[i//128].repeat(128)[:raw.shape[1]]
-        if not np.isfinite(scaled).all():
-            raise ValueError("nonfinite E4M3 matrix")
-        yield scaled
+        yield expand_block_scaled_e4m3fn(raw[i:i+128], scales[i//128:i//128+1],
+                                         row_block=128, column_block=128)

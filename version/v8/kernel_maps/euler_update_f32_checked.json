@@ -1,0 +1,205 @@
+{
+  "id": "euler_update_f32_checked",
+  "op": "euler_update_f32_checked",
+  "operation_interface": "tensor.euler_update_f32_checked.v1",
+  "variant": "contiguous_fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "velocity",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "step",
+      "dtype": "fp32",
+      "shape": [
+        "ONE"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N",
+    "ONE"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_euler_update_f32_checked",
+    "c_declaration": "int ck_euler_update_f32_checked(const float *input, size_t input_elements, const float *velocity, size_t velocity_elements, const float *step, size_t step_elements, float *output, size_t output_elements, size_t n, size_t one);",
+    "sources": [
+      "src/kernels/video_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "velocity",
+        "source": "activation:velocity",
+        "cast": "const float*",
+        "ports": [
+          "input:velocity"
+        ]
+      },
+      {
+        "name": "velocity_elements",
+        "source": "runtime:velocity_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "step",
+        "source": "activation:step",
+        "cast": "const float*",
+        "ports": [
+          "input:step"
+        ]
+      },
+      {
+        "name": "step_elements",
+        "source": "runtime:step_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      },
+      {
+        "name": "one",
+        "source": "runtime:one",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "N": "n",
+      "ONE": "one"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "velocity",
+        "elements": "velocity_elements",
+        "rows": 1,
+        "width": "velocity_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "step",
+        "elements": "step_elements",
+        "rows": 1,
+        "width": "step_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "one"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "n"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_mochi.py"
+    ]
+  }
+}

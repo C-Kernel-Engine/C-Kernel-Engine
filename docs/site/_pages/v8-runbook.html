@@ -772,6 +772,23 @@ python3 -m http.server 7021 --bind 127.0.0.1 --directory "$RUN"</pre>
     </div>
 </div>
 
+<h2 id="mixed-agreement">Training a mixed prefix on a CPU</h2>
+<p>From a Linux checkout use the v8 development Python environment, a GNU C compiler and Make. The serving example also needs FastAPI and Uvicorn. The example generates its own 23-word vocabulary, data, fixed embeddings and initial weights. The checked forward graph uses the default serial build. The Python host uses the existing v8 NumPy dependency for deterministic fixtures, snapshots and replay checks.</p>
+<pre><code class="language-bash">python -m version.v8.examples.mixed_agreement base
+python -m version.v8.examples.mixed_agreement varied --varied
+python tests/mixed_agreement_reference.py varied
+python -m version.v8.examples.mixed_agreement varied --serve 18397</code></pre>
+<p>Use another terminal in the same environment for the HTTP check.</p>
+<pre><code class="language-bash">curl -sS http://127.0.0.1:18397/v1/chat/completions -H 'Content-Type: application/json' -d '{"model":"mixed-agreement","messages":[{"role":"user","content":"the dogs near the small cat now"}],"temperature":0,"max_tokens":1}'
+python -m tests.check_mixed_http varied</code></pre>
+<p>The expected answer is <strong>run</strong>. Substitute <strong>dog</strong> for <strong>dogs</strong> and expect <strong>runs</strong>. The session handles one seven-word prompt and returns the greedy next word. The server rebuilds the forward library once at startup from the known graph, loads trained.npz and compares its scores with expected.npy. Keep both files. Repeated requests reuse the loaded function, recomputing the full prefix each time. The saved checkpoint contains inference weights only. Optimizer resume is outside this example.</p>
+<h3>What the notebook compiles</h3>
+<p>Open version/v8/notebooks/06_train_mixed_prefix.ipynb in the v8 environment. The forward compiler writes circuit.json, layout.json, call.json and generated.c. A separate recipe emits backward.c for precisely this bounded graph. It checks for the supported topology before generating derivatives. Its reverse calls use the forward arena offsets. The repeated last block contributes twice to one gradient per parameter. AdamW visits the unique weights once per example. The final token alone contributes cross entropy. The DeltaNet adjoint recomputes seven recurrent states and propagates their cotangents in reverse, including query/key normalization and the decay projection.</p>
+<p>The five visits use GQA, DeltaNet, a three-token window, full causal attention and the same full causal block again. Each has a SwiGLU MLP. The 10,831 FP32 trainable scalars exclude the fixed 23 × 16 embedding table. The recurrence is a reduced mixer without convolution or persistent decode state. The forward registry entry remains inference-only. The companion backward generator is specific to this example.</p>
+<h3>What the scores mean</h3>
+<p>On Ryzen 9 9950X3D, the original order scored 144/144 on withheld noun pairs. Moving the prepositional phrase to the front reduced that to 72/144. Switching the order of half the examples on each epoch gave 144/144 on both orders at the same 2,880-update budget. The follow-up reuses the test pairs after seeing the baseline. This measures agreement in two synthetic templates. A position-aware rule can also solve this task. There is no evidence that the architecture was necessary.</p>
+<p>Inspect metrics.json, test-5.json, front-5.json and http.json. The optional PyTorch oracle reads first.npz and gradient.npz in a separate process. It compares the initial supervised step only. Generated C executes the gradients and optimizer updates.</p>
+
 <h2 id="packed-lora">Frozen packed projections in generated training</h2>
 <p>Use <code>attach_packed_lora</code> on a unique, biasless projection of a fixed training
 graph. Pass the original GGML weight bytes in output-major order, without a
@@ -3380,6 +3397,153 @@ vtune -collect hotspots -result-dir build/vtune-v8-native -- \
         <li>Native product parity: <code>ck-cli-v8</code> performs generated chat formatting, C tokenization, model execution, generated stop policy, and C detokenization without Python in the request path.</li>
     </ol>
 </div>
+
+<h2 id="mochi-video">Mochi 1 preview on a CPU</h2>
+<p>This is a bounded text-to-video inference path for the Diffusers conversion
+of <a href="https://www.genmo.ai/blog/mochi-1-a-new-sota-in-open-text-to-video">Genmo Mochi 1</a>.
+Start with a short numerical check. Four flow steps and a 48 by 32 frame
+exercise the model cheaply relative to the advertised video resolution.
+These settings are too small to judge visual quality.</p>
+<p>The offline replay loads the Diffusers checkpoint and calls generated entries.
+By default the circuit uses native checked FP32 projections. The optional
+LP64 replay below selects SGEMM for projections through the existing DSL
+selector. The full trajectory measurements apply only to the listed MKL
+configuration. Omit <code>CK_BLAS_LIBRARY</code> to test native projections separately.</p>
+<h3>Run a clip</h3>
+<p>Run from the CKE repository root on 64-bit Linux. Use a C compiler, Python
+3.12 or newer, and for the accelerated replay an LP64 CBLAS implementation exporting <code>cblas_sgemm</code>.
+The commands below use Debian's pthread OpenBLAS package on x86-64.
+Set <code>CK_BLAS_LIBRARY</code> to your installation if different.
+Allow 40 GB for the checkpoint and at least 45 GB of additional free
+space for the temporary FP32 weight arena on the output filesystem.
+Use a host with substantial RAM. A slower disk can dominate execution.</p>
+<pre><code class="language-sh">python3 -m venv .mochi
+. .mochi/bin/activate
+python -m pip install numpy safetensors ml_dtypes sentencepiece Pillow jsonschema jinja2 huggingface_hub
+export CK_BLAS_LIBRARY=/usr/lib/x86_64-linux-gnu/libopenblas.so.0
+export OPENBLAS_NUM_THREADS=6 OMP_NUM_THREADS=6
+hf download feizhengcong/mochi-1-preview-diffusers \
+  --revision f04b59fd8600940b5f6259d4cf41fa45a1d8ffee \
+  --include 'model_index.json' 'text_encoder/*' 'tokenizer/*' 'transformer/*' 'scheduler/*' 'vae/*' \
+  --local-dir checkpoints/mochi1
+python -m tests.replay_mochi_v8 checkpoints/mochi1 build/mochi-clip \
+  --prompt 'A red ball rolls.' --frames 7 --height 32 --width 48 --steps 4 --guidance 4.5 --seed 27
+</code></pre>
+<p>The checkpoint is a <a href="https://huggingface.co/feizhengcong/mochi-1-preview-diffusers/tree/f04b59fd8600940b5f6259d4cf41fa45a1d8ffee">community conversion</a>.
+The include list excludes the duplicate ZIP. Only load weights and BLAS
+libraries you trust. Pick a new output directory for every run.</p>
+<p>Open <code>build/mochi-clip/clip.png</code> in an animated PNG viewer. The harness
+also saves the unclipped RGB tensor, exact input noise, tokenizer IDs,
+text features, each Euler result, and stage timings including compilation.
+Each compiled entry has its own <code>circuit.json</code>, <code>layout.json</code>, <code>call.json</code>,
+<code>generated.c</code> and shared library. The libraries expect populated arenas.
+The temporary weights are released between stages.</p>
+<h3>Verify the result</h3>
+<p>Use a separate CPU PyTorch environment with Transformers, SentencePiece,
+Safetensors, NumPy, Pillow and Diffusers 0.35.2. Set TMPDIR to a large writable
+disk for the memory-mapped reference weights.</p>
+<pre><code class="language-sh">python -m tests.verify_mochi_v8 checkpoints/mochi1 build/mochi-clip
+python scripts/nightly_runner.py --tests mochi_video --json build/mochi-nightly.json
+python scripts/audit_kernel_oracles.py --report build/mochi-nightly.json --out build/mochi-oracles.json
+</code></pre>
+<p>The reference re-tokenizes the prompt and starts its own trajectory from
+noise regenerated from the request seed. It checks the saved animation against
+the quantized RGB frames. It compares token IDs exactly, then checks all text
+features, latent elements at every step and pre-clipping RGB values against
+an absolute error limit of 0.001. See <code>parity.json</code>. The small nightly uses
+synthetic numerical examples for individual providers and their generated
+calls. To run the asset-backed test too, use the reference environment
+with BLAS configured and temporary disk space on the same scale as for generation.</p>
+<pre><code class="language-sh">CK_MOCHI_CHECKPOINT=&quot;$PWD/checkpoints/mochi1&quot; python -m pytest -q -s \
+  tests/test_v8_mochi.py::test_guided_checkpoint_trajectory
+</code></pre>
+<h3>Measured trajectory</h3>
+<p>On an Intel Core i7-14700T, the command above produced a seven-frame APNG
+with the following maximum absolute differences from the independent CPU
+trajectory. The prompt and empty prompt were unpadded. Every comparison
+used the same seed and the verifier generated its own text and latent states.</p>
+<table class="table">
+<thead>
+<tr>
+<th>Compared values</th>
+<th style="text-align:right">Maximum absolute difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Both token sequences and initial noise</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>Prompt and empty T5 features</td>
+<td style="text-align:right">4.18e-7</td>
+</tr>
+<tr>
+<td>Euler step 1</td>
+<td style="text-align:right">4.34e-6</td>
+</tr>
+<tr>
+<td>Euler step 2</td>
+<td style="text-align:right">5.49e-6</td>
+</tr>
+<tr>
+<td>Euler step 3</td>
+<td style="text-align:right">9.94e-5</td>
+</tr>
+<tr>
+<td>Euler step 4</td>
+<td style="text-align:right">7.44e-4</td>
+</tr>
+<tr>
+<td>All 32,256 decoded RGB values</td>
+<td style="text-align:right">8.59e-4</td>
+</tr>
+</tbody>
+</table>
+<p>Values are rounded up. The first attempt exceeded the 0.001 limit on
+the final latent and RGB. Two changes brought this example within bounds.
+The rotary grid uses FP32 endpoints with symmetric stepping. RMSNorm
+uses the existing provider that sums FP32 squares in FP64. Grid correction
+alone still exceeded the limit. Neither change alters the oracle.</p>
+<p>For numerical reproduction the measured host used the following environment
+in place of the OpenBLAS example. Inference used Python 3.14 and NumPy
+2.5.5. Verification used NumPy 2.5.1, PyTorch 2.12.1+cpu, Transformers
+5.13.0 and Diffusers 0.35.2.
+Other BLAS implementations and input sizes require separate verification.</p>
+<pre><code class="language-sh">export CK_BLAS_LIBRARY=/opt/intel/oneapi/mkl/2026.0/lib/libmkl_rt.so
+export MKL_THREADING_LAYER=GNU MKL_NUM_THREADS=6 OMP_NUM_THREADS=6
+</code></pre>
+<p>One shared-host run took 295.37 seconds including compilation and loading.
+Text took 50.37 seconds, flow 237.98 and decoding with file output 7.02.
+The short sample looks abstract. This test measures numerical execution
+and cannot establish prompt fidelity, production resolution or throughput.</p>
+<h3>Execution boundary</h3>
+<p>SentencePiece tokenization, preparation of position and timestep constants,
+checkpoint conversion, the host iteration loop and file output run in
+Python. The inference command does not import PyTorch or Diffusers.
+The v8 compiler emits C for the following entries.</p>
+<ol>
+<li>The 24-layer T5 encoder looks up tokens and relative attention biases.
+Unpadded inputs are limited to 256 tokens including EOS.</li>
+<li>The 48-block asymmetric transformer joins text and video attention,
+applies learned rotary positions to video, and stops updating the text
+stream in the last block. Guidance above one uses an additional empty
+prompt and shared weight arenas. Generated C applies guidance and the
+Euler update.</li>
+<li>The causal decoder expands temporal and spatial dimensions, discards
+the five leading warm-up frames and emits time-major RGB floats.</li>
+</ol>
+<p>The frame count must equal 6n + 1. Both pixel dimensions must be
+multiples of 16. The initial latent grid is bounded to 4,096 positions.
+Convolution columns and attention grow rapidly. Start small. The model
+uses FP32 arithmetic with expanded BF16 weights. Training, quantization,
+HTTP serving and real-time performance are outside this validation.</p>
+<p><a href="https://www.genmo.ai/blog/mochi2/mochi2.pdf">Genmo's Mochi 2 paper</a>
+describes a sparse 45B model with attention causal across chunks, multiple
+views, cached context and an inverse-dynamics action head. Reuse the video
+layout, normalization, attention testing and flow infrastructure where the
+contracts agree. The new architecture needs its own checkpoint mapping and
+numerical evidence.</p>
 
 <h2>What Success Looks Like</h2>
 
