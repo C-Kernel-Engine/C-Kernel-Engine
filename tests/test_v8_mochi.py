@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from version.v8.scripts.build_mochi_v8 import decoder, denoiser, text_encoder
-from version.v8.scripts.run_mochi_v8 import buckets, schedule, time_features
+from tests.replay_mochi_v8 import buckets, schedule, time_features
 
 
 @pytest.fixture(scope="module")
@@ -194,13 +194,37 @@ def test_generated_projection_workspace(tmp_path, monkeypatch):
     from ctypes.util import find_library
 
     from version.v8.scripts.build_mochi_v8 import Circuit
-    from version.v8.scripts.compile_checked_bundle_v8 import (
-        compile_checked_weight_graph,
-    )
+    from version.v8.scripts.checked_circuit_authoring_v8 import select_contiguous_sgemm
+    from version.v8.scripts.compile_checked_bundle_v8 import SharedWeightArena
+    from version.v8.scripts.run_mochi_v8 import Entry
 
     blas = os.environ.get("CK_BLAS_LIBRARY") or find_library("blas")
     if not blas or not hasattr(ct.CDLL(blas), "cblas_sgemm"):
-        pytest.skip("LP64 CBLAS unavailable")
+        # Exercise the real generated staging allocation and LP64 call even
+        # when the runner has no system BLAS. Never use this outside the test.
+        blas = str(tmp_path / "reference.so")
+        subprocess.run(
+            ["cc", "-shared", "-fPIC", "-O2", "-x", "c", "-", "-o", blas],
+            input="""
+            #include <stdlib.h>
+            void cblas_sgemm(int layout, int ta, int tb, int m, int n, int k,
+                float alpha, const float *a, int lda, const float *b, int ldb,
+                float beta, float *c, int ldc) {
+                if (layout != 101 || ta != 111 || tb != 112 ||
+                    alpha != 1 || beta != 0 || lda != k || ldb != k || ldc != n)
+                    abort();
+                for (int i = 0; i < m; ++i)
+                    for (int j = 0; j < n; ++j) {
+                        float sum = 0;
+                        for (int l = 0; l < k; ++l)
+                            sum += a[i*lda+l] * b[j*ldb+l];
+                        c[i*ldc+j] = sum;
+                    }
+            }
+            """,
+            text=True,
+            check=True,
+        )
     monkeypatch.setenv("CK_BLAS_LIBRARY", blas)
     # A video expansion can exceed the default transformer scratch reservation.
     graph = Circuit("wide_projection", 4, 1, 4, 1)
@@ -211,16 +235,25 @@ def test_generated_projection_workspace(tmp_path, monkeypatch):
         k: rng.normal(size=shape).astype(np.float32)
         for k, (shape, _) in graph.weights.items()
     }
-    run, arena, view, _ = compile_checked_weight_graph(
-        tmp_path, graph.graph, values, graph.weights, source_config=graph.config()
-    )
     pixels = rng.normal(size=(512, 4)).astype(np.float32)
-    view("pixels")[:] = pixels.ravel()
-    assert run(arena, len(arena)) == 0
     expected = pixels @ values["expand.weight"].T + values["expand.bias"]
-    np.testing.assert_allclose(
-        view(graph.output), expected.ravel(), rtol=2e-6, atol=2e-6
-    )
+
+    class Weights:
+        def tensor(self, key, shape):
+            assert list(values[key].shape) == shape
+            return values[key]
+
+    for mode in ("native", "sgemm"):
+        if mode == "sgemm":
+            select_contiguous_sgemm(graph.ops[0])
+        entry = Entry(tmp_path / mode, graph, Weights(), SharedWeightArena(directory=tmp_path))
+        with pytest.raises(ValueError, match="wrong dtype"):
+            entry(pixels=pixels.astype(np.float64))
+        with pytest.raises(ValueError, match="wrong length"):
+            entry(pixels=pixels[:-1])
+        np.testing.assert_allclose(
+            entry(pixels=pixels), expected.ravel(), rtol=2e-6, atol=2e-6
+        )
 
 
 def test_guided_checkpoint_trajectory(tmp_path):
@@ -238,7 +271,7 @@ def test_guided_checkpoint_trajectory(tmp_path):
         [
             sys.executable,
             "-m",
-            "version.v8.scripts.run_mochi_v8",
+            "tests.replay_mochi_v8",
             checkpoint,
             str(out),
             "--prompt",
@@ -262,7 +295,7 @@ def test_guided_checkpoint_trajectory(tmp_path):
         [
             sys.executable,
             "-m",
-            "version.v8.scripts.verify_mochi_v8",
+            "tests.verify_mochi_v8",
             checkpoint,
             str(out),
         ],
@@ -272,7 +305,7 @@ def test_guided_checkpoint_trajectory(tmp_path):
 
 def test_rectangular_rotary_grid():
     """Exercise the one-ULP edge difference on a non-square patch grid."""
-    from version.v8.scripts.run_mochi_v8 import rope
+    from tests.replay_mochi_v8 import rope
 
     # Unit frequency per axis isolates coordinates from dot-product rounding.
     table = rope(np.eye(3, dtype=np.float32), 2, 4, 6)

@@ -189,7 +189,7 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 | **Zyphra ZAYA1.5-8B-Diffusion** | Experimental [single-forward CPU diffusion and multi-token prediction (MTP)](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html) in generated C. The [v8 REPL and HTTP server](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html#resident) use resident BF16 weights. Two short Ryzen prompts passed eight full target rows. AVX2 parity and speedup remain open. |
 | **Nemotron Sigma-3B BF16** | Native seeded text diffusion and a resident REPL with cancellation recovery. Short DDPM prompts ran; DDIM trajectory parity and broader answer quality remain open. [REPL and numerical limits](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
 | **Black Forest Labs FLUX 3 Action** | Generated C replayed the four-step joint video/action UniPC sampler on supplied velocities against the pinned publisher implementation. The checkpoint is gated; native denoiser and observation-to-action execution are not verified. [Sampler replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1459) |
-| **Mochi 1 preview** | Generated FP32 T5, asymmetric video transformer, guided flow steps and causal video decoding on CPU with a Python host. [Run a small clip and compare to Diffusers](docs/MOCHI_VIDEO.md) · [Kernel oracles](tests/test_v8_mochi.py) |
+| **Mochi 1 preview** | Generated FP32 T5, asymmetric video transformer, guided flow steps and causal video decoding on CPU with a Python host. [Run a small clip and compare to Diffusers](docs/site/v8-runbook.html#mochi-video) · [Kernel oracles](tests/test_v8_mochi.py) |
 | **Wan video VAE** | Generated BF16 encoding goes from normalized frames through the down blocks, middle attention and latent mean/log-variance projection. This is encoder evidence, not video generation or a connected policy parity result. [Encoder test](tests/test_v8_wan_video_ingress.py) · [Execution scope](docs/site/_pages/v8-model-execution-ownership.html) |
 
 ### Pending model work
@@ -288,6 +288,18 @@ with the command and evidence. A successful replay proves only the exercised pat
    Run `python scripts/nightly_runner.py --tests v8_mtp_sources --require-executed`
    for the offline regression cases.
 
+   Check the GLM-4.7-Flash and GLM-4.5-Air draft input stages with
+   `OMP_NUM_THREADS=2 python -m tests.replay_glm_nextn --fetch`. Omit
+   `--fetch` for offline replay. The initial run downloads metadata and
+   about 80 MiB of SHA-256 pinned BF16 slices into `build/mtp-sources`.
+   Each case uses four embedding rows (position zero masked by the caller)
+   and seeded synthetic predecessor states. Generated C and PyTorch both
+   use FP32 for the two RMS norms, embedding-first join and bias-free
+   projection. Replay checks each intermediate with atol and rtol of 1e-5.
+   The draft attention, experts, logits and target verification remain untested.
+   Run `python scripts/nightly_runner.py --tests v8_nextn_f32_ingress v8_qwen35_nextn_ingress --require-executed`
+   for the small offline arithmetic and transaction tests.
+
    To compare the single dense Qwen3.5-4B NextN block with the Transformers
    decoder layer, use the complete local checkpoint, tokenizer.json, and
    the companion exported above. Choose a fresh output directory.
@@ -307,7 +319,11 @@ with the command and evidence. A successful replay proves only the exercised pat
 
    The replay uses raw text and checks that the companion matches the target
    shards. The generated draft expands BF16 weights to FP32 once and reuses
-   the tied embedding table for the vocabulary projection. Transformers
+   the tied embedding table for the 4B vocabulary projection. For a dense
+   single-layer draft with `tie_word_embeddings=false`, the replay requires
+   a separate BF16 `lm_head.weight` with the embedding table's shape. Both
+   matrices follow the selected draft storage format. Synthetic full-sequence
+   tests cover untied projections across all four storage options. Transformers
    supplies BF16 target hidden states and scores. The generated greedy
    verifier is shared with ZAYA. The draft session retains only the consumed
    prefix and restores accepted inputs with authoritative target states.
@@ -318,7 +334,17 @@ with the command and evidence. A successful replay proves only the exercised pat
    Target checkpointing and HTTP serving require separate validation.
    See `rows.json` for per-position errors and `summary.json` for acceptance
    and continuation. This offline check does not certify native target cache
-   rollback, packed draft precision, serving latency or throughput.
+   rollback, serving latency or throughput.
+
+   To check packed storage, add `--storage Q4_K`, `--storage Q5_K` or
+   `--storage Q8_0` and `--ggml /path/to/libggml-base.so` from the pinned
+   llama.cpp build. The replay uses ggml only to pack and independently
+   decode the matrices. Generated C uses CKE providers for lookup
+   and all projections. The target stays BF16. Compare predictions against
+   the same storage oracle first, then compare with F32 for quantization drift.
+   Add `--trials 5` to measure repeated one-token proposals at a fixed cache
+   position after warmup. Timing includes the host call and excludes packing,
+   compilation, target verification, commit and cancellation.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
@@ -838,3 +864,41 @@ To contribute hardware, remote lab access, components, or funding, see [Support 
 - Planned work is labeled as planned.
 
 The cover image was generated with Google Gemini.
+
+### Native greedy draft replay
+
+`ck_mtp_decode` in `include/ck_mtp_decode.h` coordinates a target and
+either a hidden-conditioned draft or an independent decoder sharing the
+target tokenizer. A conditioned draft starts with the second prompt token
+and the preceding target state. Depth zero runs the target alone. The
+driver compares exact greedy IDs, replays accepted input pairs with target
+states, and overwrites rejected append-only KV suffixes on the next step.
+It runs one target call per output token. This is a correctness baseline
+for fixed token counts, without sampling, EOS handling or batched speedup.
+Run `python scripts/nightly_runner.py --tests v8_mtp_decode --require-executed`
+to force prefix mismatches, bonus tokens, bounds failures and callback errors.
+
+### Build a standalone MiMo replay
+
+Use the complete BF16 [MiMo-7B-Base checkpoint](https://huggingface.co/XiaomiMiMo/MiMo-7B-Base/tree/c47ff18753ada0c9e0c8c0dfe73233d75c4f77aa).
+The build requires the v8 Python environment, Safetensors, NumPy and a
+Linux compiler with static libc. Allow about 37 GB for the expanded FP32
+arenas in addition to the checkpoint. Choose a new output directory.
+
+```sh
+python -m version.v8.scripts.build_mtp_pair_v8 /path/to/checkpoint build/mimo-pair --capacity 128
+cd build/mimo-pair
+sha256sum -c SHA256SUMS
+./decode 0 4 9707 11 1879
+./decode 2 4 9707 11 1879
+```
+
+The executable uses only the two local arena files. Verify their hashes
+before use. The arguments are proposal depth, output count and prompt IDs.
+The prompt and output together can use at most capacity plus one IDs.
+Use at least two prompt IDs for conditioned decoding. Both runs must emit
+the same IDs. The draft joins normalized predecessor first and embedding
+second, as in the [publisher layer](https://huggingface.co/XiaomiMiMo/MiMo-7B-Base/blob/c47ff18753ada0c9e0c8c0dfe73233d75c4f77aa/modeling_mimo.py).
+Draft positions start at zero for the second input token, a uniform shift
+under relative RoPE. The offline `v8_mimo_mtp` suite uses small deterministic
+weights and an independent full-prefix NumPy oracle for both graphs.

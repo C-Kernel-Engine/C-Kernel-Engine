@@ -8,6 +8,7 @@ import json
 from functools import cache
 from pathlib import Path
 
+from version.v8.scripts.checked_circuit_authoring_v8 import linear
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
@@ -107,27 +108,20 @@ class Circuit:
         )
 
     def linear(self, x, key, rows, out, bias=True):
+        if rows <= 0 or out <= 0 or self.sizes[x] % rows:
+            raise ValueError("invalid projection shape")
         k = self.sizes[x] // rows
-        return self.emit(
-            "linear_rows_sgemm_checked_f32",
-            {"input": x},
-            rows * out,
-            {"M": rows, "K": k, "N": out},
-            {
-                "linear_rows": rows,
-                "linear_input_channels": k,
-                "linear_output_channels": out,
-                "linear_input_elements": rows * k,
-                "linear_weight_elements": k * out,
-                "linear_bias_elements": out,
-                "linear_output_elements": rows * out,
-                "stage_elements": rows * out,
-            },
-            {
-                "weight": self.weight(key + ".weight", out, k),
-                "bias": self.weight(key + ".bias" if bias else f"zeros_{out}", out),
-            },
+        name = f"row_{len(self.ops)}"
+        op = linear(name, x, name, k, out, rows, key)
+        self.weight(key + ".weight", out, k)
+        op["weight_refs"]["bias"] = self.weight(
+            key + ".bias" if bias else f"zeros_{out}", out
         )
+        self.buffers[x.removeprefix("external:")]["shape"] = [rows, k]
+        self.buffers[name] = {"shape": [rows, out]}
+        self.sizes[name] = rows * out
+        self.ops.append(op)
+        return name
 
     def pair(self, kernel, inputs):
         (n,) = {self.sizes[x] for x in inputs.values()}

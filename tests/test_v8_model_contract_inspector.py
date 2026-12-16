@@ -264,7 +264,7 @@ class ModelContractInspectorTests(unittest.TestCase):
             "tiktoken_tokenizer",
         ):
             self.assertIn(op, report["required_ops"])
-        self.assertEqual(report["missing_ops"], ["moonvit_bridge_contract"])
+        self.assertEqual(report["missing_ops"], ["moonvit_bridge_contract", "image_to_answer_validation"])
         missing_kernel_ops = {
             row["op"] for row in report["kernel_registry"]["missing_kernel_ops"]
         }

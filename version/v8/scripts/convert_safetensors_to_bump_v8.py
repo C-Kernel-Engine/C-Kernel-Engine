@@ -812,6 +812,28 @@ def _scaled_fp8_moe_refs(
     return result
 
 
+def bf16_row_reader(folder: Path):
+    """Return a bounded FP32 row reader for validated BF16 safetensors shards."""
+    headers = _load_safetensors_headers(folder)
+    shards = {}
+    for path in {item.shard for item in headers.values()}:
+        with path.open("rb") as f:
+            length = int.from_bytes(f.read(8), "little")
+            shards[path] = (8 + length, json.loads(f.read(length)))
+
+    def read(key, shape):
+        item = headers[key]
+        base, tensors = shards[item.shard]
+        start, end = tensors[key]["data_offsets"]
+        if item.shape != shape or item.dtype != "BF16" or end-start != 2*math.prod(shape):
+            raise ValueError(f"unexpected BF16 layout for {key}")
+        raw = np.memmap(item.shard, mode="r", offset=base+start, dtype="<u2", shape=tuple(shape))
+        for i in range(0, len(raw), 1024):
+            yield (raw[i:i+1024].astype("<u4") << 16).view("<f4")
+
+    return read
+
+
 def _validate_tied_safetensors(first: HeaderTensor, second: HeaderTensor) -> None:
     """Some tied checkpoints serialize both names with identical payloads."""
     def span(stream, tensor):
