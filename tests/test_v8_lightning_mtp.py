@@ -127,3 +127,14 @@ def test_draft_adapter_preserves_frozen_output(tmp_path):
         delta = x.astype("f8") @ weights["down.weight"].T @ weights["delta.weight"].T
         np.testing.assert_allclose(view("draft"), base + delta, atol=2e-6, rtol=1e-6)
         np.testing.assert_array_equal(view("frozen"), base)
+
+
+def test_solospec_pending_and_draft_rows():
+    from tests.replay_lightning_solospec import draft_width
+
+    schedule = dict(litetree_enabled=True, litetree_num_drafts=7,
+                    moe_shared_row_weights=[0, 10, 8, 7, 6, 5, 4, 3], block_size=32)
+    assert draft_width(schedule) == 8
+    for change in ({"litetree_num_drafts": 8}, {"block_size": 7}, {"litetree_enabled": False}):
+        with pytest.raises(ValueError, match="draft width"):
+            draft_width(dict(schedule, **change))

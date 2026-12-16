@@ -20,6 +20,16 @@ DIGESTS = {
 }
 
 
+def draft_width(schedule):
+    """One pending token plus the proposed tree nodes in NVIDIA's eager reference."""
+    count = schedule["litetree_num_drafts"]
+    if (schedule["litetree_enabled"] is not True or type(count) is not int or count <= 0
+            or count + 1 != len(schedule["moe_shared_row_weights"])
+            or count + 1 > schedule["block_size"]):
+        raise ValueError("inconsistent SoloSpec draft width")
+    return count + 1
+
+
 def replay(root, output):
     for name, sha in DIGESTS.items():
         with (root / name).open("rb") as stream:
@@ -27,7 +37,7 @@ def replay(root, output):
                 raise ValueError(f"unexpected SoloSpec input {name}")
     config = json.loads((root / "adapter_config.json").read_text())
     schedule = json.loads((root / "solospec_config.json").read_text())
-    rows, rank = schedule["block_size"], config["r"]
+    rows, rank = draft_width(schedule), config["r"]
     scale = config["lora_alpha"] / rank
     rng = np.random.default_rng(17)
     checks, compiled = {}, {}
@@ -70,7 +80,10 @@ def replay(root, output):
                 torch.testing.assert_close(actual, ref.float(), rtol=tol, atol=tol)
                 errors[name] = float((actual - ref.float()).abs().max())
             checks[prefix] = errors
+    skipped = set(schedule["skip_layers"])
+    active = [p for p in checks if ".".join(p.split(".")[2:5]) not in skipped]
     report = dict(revision=REVISION, rows=rows, rank=rank, scale=scale, checks=checks,
+                  active_adapter_pairs=len(active), skipped_adapter_pairs=len(checks) - len(active),
                   scope="all isolated adapters including skipped layers, synthetic frozen outputs")
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(len(checks), max(max(v.values()) for v in checks.values()))
