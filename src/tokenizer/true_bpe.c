@@ -132,7 +132,9 @@ struct CKTrueBPE {
     int32_t eos_id;
     int32_t pad_id;
 
-    /* Special tokens to match before BPE (sorted by length, longest first) */
+    /* Sorted by initial byte, then longest first. Offsets delimit half-open
+     * ranges and stay valid across reallocations of special_tokens. */
+    int special_offsets[257];
     CKSpecialToken *special_tokens;
     int num_special_tokens;
     size_t special_tokens_capacity;
@@ -586,11 +588,14 @@ static int reserve_special_tokens(CKTrueBPE *bpe, size_t needed) {
 int ck_true_bpe_add_special_token(CKTrueBPE *bpe, const char *token, int32_t id) {
     if (!bpe || !token || id < 0) return -1;
 
-    int token_len = (int)strlen(token);
-    if (token_len == 0) return -1;
+    size_t length = strlen(token);
+    if (!length || length > INT_MAX) return -1;
+    int token_len = (int)length;
+    unsigned first = (unsigned char)token[0];
+    int begin = bpe->special_offsets[first], end = bpe->special_offsets[first + 1];
 
     /* Check if already exists */
-    for (int i = 0; i < bpe->num_special_tokens; i++) {
+    for (int i = begin; i < end; i++) {
         if (bpe->special_tokens[i].token &&
             strcmp(bpe->special_tokens[i].token, token) == 0) {
             /* Update ID for existing token */
@@ -604,8 +609,8 @@ int ck_true_bpe_add_special_token(CKTrueBPE *bpe, const char *token, int32_t id)
     if (!copy) return -1;
 
     /* Find insertion point (keep sorted by length, longest first) */
-    int insert_idx = bpe->num_special_tokens;
-    for (int i = 0; i < bpe->num_special_tokens; i++) {
+    int insert_idx = end;
+    for (int i = begin; i < end; i++) {
         if (token_len > bpe->special_tokens[i].len) {
             insert_idx = i;
             break;
@@ -622,6 +627,7 @@ int ck_true_bpe_add_special_token(CKTrueBPE *bpe, const char *token, int32_t id)
     bpe->special_tokens[insert_idx].id = id;
     bpe->special_tokens[insert_idx].len = token_len;
     bpe->num_special_tokens++;
+    for (unsigned i = first + 1; i <= 256; ++i) bpe->special_offsets[i]++;
 
     return 0;
 }
@@ -1545,8 +1551,10 @@ static int match_special_token(const CKTrueBPE *bpe, const char *text, int text_
     int remaining = text_len - pos;
     const char *cur = text + pos;
 
-    /* Special tokens are sorted longest first, so first match is best */
-    for (int i = 0; i < bpe->num_special_tokens; i++) {
+    if (remaining <= 0) return -1;
+    unsigned first = (unsigned char)cur[0];
+    int end = bpe->special_offsets[first + 1];
+    for (int i = bpe->special_offsets[first]; i < end; i++) {
         int tok_len = bpe->special_tokens[i].len;
         if (tok_len <= remaining &&
             memcmp(cur, bpe->special_tokens[i].token, tok_len) == 0) {
