@@ -11,7 +11,7 @@ import pytest
 
 from version.v8.scripts.sam_attention_circuit_v8 import sam_image_encoder_circuit
 from version.v8.scripts.unlimited_ocr_clip_v8 import unlimited_ocr_clip_circuit
-from version.v8.scripts.unlimited_ocr_decoder_v8 import ring_tail_layout
+from version.v8.scripts.unlimited_ocr_decoder_v8 import unlimited_ocr_cached_logits_circuit
 from version.v8.scripts.unlimited_ocr_reader_v8 import (
     bits, fp32, resize_positions, resize_relative, svg_document,
 )
@@ -44,12 +44,11 @@ def test_global_geometry_and_history():
     clip = unlimited_ocr_clip_circuit(grid=32)
     assert sam["activation_buffers"]["sam_features"]["shape"] == [1024, 1024]
     assert clip["activation_buffers"]["clip_with_class"]["shape"] == [1025, 1024]
-    for i in (0, 127, 128, 2046):
-        indices, visible, slot = ring_tail_layout(1060, 2048, i)
-        assert slot == 1060 + i and visible == slot + 1
-        assert indices[:slot] == list(range(slot)) and indices[slot] == 3108
+    cached = unlimited_ocr_cached_logits_circuit(1060 + 8192)
+    assert cached["activation_buffers"]["past_key"]["shape"] == [9252, 1280]
+    assert "cache_indices" not in cached["activation_buffers"]
     with pytest.raises(ValueError):
-        ring_tail_layout(1060, 3037, 0)
+        unlimited_ocr_cached_logits_circuit(32768)
     with pytest.raises(ValueError):
         sam_image_encoder_circuit(2064, 2048, 16, windows, 12, 64, 3072)
 
@@ -74,9 +73,14 @@ def test_published_svg_favicon(tmp_path):
                      output_width=512, output_height=512)
     command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
                "--checkpoint", str(Path(checkpoint).resolve()), "--work-dir", str(tmp_path),
-               "--audit-edges", "--svg-output", str(output), str(source)]
+               "--ir-dir", str(tmp_path/"ir"), "--audit-edges", "--svg-output", str(output), str(source)]
     result = subprocess.run(command, cwd=root, text=True, capture_output=True, check=True)
     report = json.loads(result.stdout)
+    for name in ("sam", "clip", "bridge", "prefill", "step"):
+        stage = tmp_path / "ir" / name
+        assert (stage / "generated.c").is_file()
+        assert (stage / "ir_report.html").stat().st_size > 10000
+        assert json.loads((stage / "lowered_prefill_call.json").read_text())["operations"]
     assert report["image_size"] == 2048 and report["prompt_rows"] == 1060
     assert report["stop"] == "eos" and report["token_ids"][-1] == 1
     assert len(report["edge_hashes"]) == 49
@@ -113,6 +117,17 @@ def test_svg_decoder_shared_prefix(tmp_path):
         x = torch.from_numpy(prefix).view(torch.bfloat16)
         for i in range(12):
             weights = decoder_layer(entries, tensor, i)
+            if i == 0:
+                # Separate the projection contract from the framework's default
+                # accumulator. Keep the independent BF16 trajectory below.
+                gamma = torch.from_numpy(weights["input_layernorm.weight"].copy()).view(torch.bfloat16)
+                values = x.float()
+                norm = (values * torch.rsqrt(values.square().mean(-1, keepdim=True) + 1e-6)).bfloat16() * gamma
+                np.testing.assert_array_equal(reader.prefill.bf16("input_layernorm"), norm.view(torch.uint16).numpy())
+                for role in ("q", "k", "v"):
+                    matrix = torch.from_numpy(weights[f"self_attn.{role}_proj.weight"].copy()).view(torch.bfloat16)
+                    projected = torch.nn.functional.linear(norm.double(), matrix.double()).float().bfloat16()
+                    np.testing.assert_array_equal(reader.prefill.bf16(role), projected.view(torch.uint16).numpy())
             ffn = (lambda hidden: oracle_moe(torch, hidden, weights)[0]) if i else None
             cache = []
             x, *_ = oracle_block(torch, x, weights, positions, ffn=ffn, cache=cache)

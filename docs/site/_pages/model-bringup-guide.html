@@ -1613,12 +1613,19 @@ PYCODE</code></pre>
   <pre class="mb-code"><code>hf download baidu/Unlimited-SVG model-00001-of-000001.safetensors tokenizer.json &#92;
     --revision 63a509cb38ff64917dbc76662bf2fdf4856e47b2 --local-dir svg-checkpoint
 CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_reader_v8 &#92;
-    --checkpoint svg-checkpoint --work-dir . --svg-output drawing.svg --audit-edges drawing.png &gt; drawing.json</code></pre>
+    --checkpoint svg-checkpoint --work-dir . --svg-output drawing.svg --ir-dir svg-ir --audit-edges drawing.png &gt; drawing.json</code></pre>
   <p>Choose a new output filename. Inspect the SVG alongside the input. The JSON records
   token IDs, stop reason, stage timings and transfer hashes. Python prepares one global
   view and drives generated C for SAM, CLIP, projection, prefill and decoding.
   The default 2048-pixel view can take several minutes on CPU. Add <code>--image-size 1024</code>
-  for a smaller trial. The token budget defaults to 1024 and supports up to 2048.
+  for a smaller trial. The token budget defaults to 2048 and supports up to 8192.
+  Larger budgets reserve more cache memory and can slow every step. The 8192-row budget
+  was exercised with a miniature decoder and a padded cache. The rasterized
+  <code>ir-dumb-codegen.svg</code> example reached EOS at 1025 tokens with eight of
+  twelve labels exact. Check mathematical symbols and text against the source.
+  Open <code>svg-ir/sam/ir_report.html</code> or the corresponding report in
+  <code>clip</code>, <code>bridge</code>, <code>prefill</code> and <code>step</code>.
+  Omit <code>--ir-dir</code> to discard generated artifacts after the run.
   Incomplete XML fails without writing an SVG. XML parsing does not sanitize generated
   content. Review and sanitize files before embedding them in a website.</p>
   <p>The rasterized CKE favicon produced vector paths at both sizes. Colors and text

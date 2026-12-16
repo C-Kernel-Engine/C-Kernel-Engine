@@ -1,6 +1,8 @@
 """Run pinned Baidu single-view image-to-text checkpoints through generated BF16 circuits."""
 
 import argparse
+import contextlib
+import sys
 import hashlib
 import json
 from pathlib import Path
@@ -11,7 +13,7 @@ from time import perf_counter
 import numpy as np
 
 from version.v8.scripts.xray_operation_bundle_v8 import verify_edge
-from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph, export_checked_ir
 from version.v8.scripts.sam_attention_circuit_v8 import (
     prepare_sam_base_rgb, sam_activation_dtypes, sam_image_encoder_circuit,
 )
@@ -21,7 +23,7 @@ from version.v8.scripts.unlimited_ocr_weights_v8 import (
 from version.v8.scripts.unlimited_ocr_clip_v8 import clip_activation_dtypes, unlimited_ocr_clip_circuit
 from version.v8.scripts.unlimited_ocr_bridge_v8 import unlimited_ocr_bridge_circuit
 from version.v8.scripts.unlimited_ocr_decoder_v8 import (
-    prefill_logits_dtypes, ring_tail_layout, unlimited_ocr_prefill_logits_circuit,
+    prefill_logits_dtypes, ring_tail_layout, unlimited_ocr_cached_logits_circuit, unlimited_ocr_prefill_logits_circuit,
     unlimited_ocr_ring_logits_circuit,
 )
 
@@ -135,7 +137,7 @@ class Reader:
             raise ValueError("unsupported image size")
         self.image_size = image_size
         patches, grid = image_size // 16, image_size // 64
-        if svg and not 1 <= budget <= 2048:
+        if svg and not 1 <= budget <= 8192:
             raise ValueError("invalid SVG token budget")
         self.svg = svg
         self.window = budget if svg else 128
@@ -184,7 +186,8 @@ class Reader:
         weights.update({"norm.weight": tensor("model.norm.weight"), "lm_head.weight": tensor("lm_head.weight")})
         graph = unlimited_ocr_prefill_logits_circuit(self.rows, retain_kv=True)
         self.prefill = Stage(work/"prefill", graph, weights, 1280, 10, 6848, self.rows, prefill_logits_dtypes(graph))
-        graph = unlimited_ocr_ring_logits_circuit(self.rows, self.window)
+        graph = (unlimited_ocr_cached_logits_circuit(self.rows + self.window) if svg else
+                 unlimited_ocr_ring_logits_circuit(self.rows, self.window))
         self.step = Stage(work/"step", graph, weights, 1280, 10, 6848, 1, prefill_logits_dtypes(graph))
 
     def read(self, image_path, budget, border, *, audit_edges=False):
@@ -261,9 +264,17 @@ class Reader:
             step.bf16("hidden")[:] = self.embedding[ids[-1]]
             step.bf16("cosine")[:] = cos[rows+n]
             step.bf16("sine")[:] = sin[rows+n]
-            indices, visible, slot = ring_tail_layout(rows, self.window, n)
-            step.view("cache_indices", np.int32)[:] = indices
-            step.view("ranges", np.int32)[:] = [[0, visible, rows+self.window, rows+self.window]]
+            capacity = rows + self.window
+            if self.svg:
+                # Cached attention appends the current row after the reserved history.
+                # Skip the unused gap without gathering every past row at each layer.
+                slot = rows + n
+                spans = (0, slot, capacity, capacity + 1)
+            else:
+                indices, visible, slot = ring_tail_layout(rows, self.window, n)
+                step.view("cache_indices", np.int32)[:] = indices
+                spans = (0, visible, capacity, capacity)
+            step.view("ranges", np.int32)[:] = spans
             step.run()
             for history, fresh in cache:
                 history[slot] = fresh[0]
@@ -304,20 +315,21 @@ def main():
     parser.add_argument("--audit-edges", action="store_true",
                         help="verify the image prefix and first K/V transfers and report their hashes")
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--max-tokens", type=int, help="defaults to 160 for OCR or 1024 for SVG")
+    parser.add_argument("--max-tokens", type=int, help="defaults to 160 for OCR or 2048 for SVG")
     parser.add_argument("--image-size", type=int, choices=(1024, 2048))
     parser.add_argument("--svg-output", type=Path, help="use Unlimited-SVG on one image and write complete SVG XML")
     parser.add_argument("--vertical-border", type=int, choices=(0, 128), default=0)
+    parser.add_argument("--ir-dir", type=Path, help="new directory for stage IR reports and generated C")
     parser.add_argument("--work-dir", type=Path, help="parent directory for temporary file-backed arenas")
     parser.add_argument("images", type=Path, nargs="+")
     args = parser.parse_args()
     svg = args.svg_output is not None
     if args.max_tokens is None:
-        args.max_tokens = 1024 if svg else 160
+        args.max_tokens = 2048 if svg else 160
     if not svg and args.image_size == 2048:
         parser.error("2048 requires --svg-output")
-    if svg and (len(args.images) != 1 or args.vertical_border or not 1 <= args.max_tokens <= 2048):
-        parser.error("--svg-output requires one image, no vertical border and 1–2048 tokens")
+    if svg and (len(args.images) != 1 or args.vertical_border or not 1 <= args.max_tokens <= 8192):
+        parser.error("--svg-output requires one image, no vertical border and 1–8192 tokens")
     if svg and args.svg_output.exists():
         parser.error("choose a new SVG output path")
     if not svg and not 1 <= args.max_tokens <= 160:
@@ -325,9 +337,16 @@ def main():
     for image in args.images:
         if not image.is_file():
             parser.error(f"image file does not exist: {image}")
+    if args.ir_dir is not None and args.ir_dir.exists():
+        parser.error("choose a new IR directory")
     with tempfile.TemporaryDirectory(dir=args.work_dir) as tmp:
         reader = Reader(args.checkpoint, Path(tmp), svg=svg, budget=args.max_tokens,
                         image_size=args.image_size or (2048 if svg else 1024))
+        if args.ir_dir is not None:
+            args.ir_dir.mkdir(parents=True)
+            with contextlib.redirect_stdout(sys.stderr):
+                for stage in ("sam", "clip", "bridge", "prefill", "step"):
+                    export_checked_ir(Path(tmp) / stage, args.ir_dir / stage)
         for image in args.images:
             result = reader.read(image, args.max_tokens, args.vertical_border, audit_edges=args.audit_edges)
             print(json.dumps(result, ensure_ascii=False), flush=True)

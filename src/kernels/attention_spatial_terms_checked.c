@@ -1,4 +1,5 @@
 #include "bf16_utils.h"
+#include "attention_bf16_ordered.h"
 #include "checked_parallel.h"
 
 #include <float.h>
@@ -37,17 +38,35 @@ static int attend_rows(const struct spatial_attention *a, size_t begin, size_t e
     const size_t height = a->height, width = a->width, channels = a->channels;
     const size_t tokens = height * width, axes = height + width;
     const float scale = 1.0f / sqrtf((float)channels);
+#ifdef CK_ATTENTION_BF16_AVX2
+    const int vector = channels >= 16 && __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+#endif
     for (size_t row = begin; row < end; ++row) {
         const size_t base = row / tokens * tokens * channels;
         const uint16_t *q = a->query + row * channels;
         const uint16_t *t = a->terms + row * axes;
+#ifdef CK_ATTENTION_BF16_AVX2
+        size_t group_end = 0;
+        double grouped[4];
+#endif
         float largest = -INFINITY;
         for (size_t y = 0, j = 0; y < height; ++y) {
             const float h = bf16_to_float(t[y]);
             for (size_t x = 0; x < width; ++x, ++j) {
                 // The reference adds the two stored BF16 terms before the FP32 score.
                 const float bias = bf16_to_float(float_to_bf16(h + bf16_to_float(t[height + x])));
-                const double score = dot(q, a->key + base + j * channels, channels) * scale + bias;
+                double product;
+#ifdef CK_ATTENTION_BF16_AVX2
+                if (vector && j >= group_end && tokens - j >= 4) {
+                    attention_scores4_bf16_avx2(q, a->key + base + j * channels, channels, channels, grouped);
+                    group_end = j + 4;
+                }
+                if (j < group_end)
+                    product = grouped[j - (group_end - 4)];
+                else
+#endif
+                    product = dot(q, a->key + base + j * channels, channels);
+                const double score = product * scale + bias;
                 if (!isfinite(score) || fabs(score) > FLT_MAX)
                     return -3;
                 scores[j] = (float)score;
@@ -60,6 +79,17 @@ static int attend_rows(const struct spatial_attention *a, size_t begin, size_t e
             scores[j] = (float)exp((double)scores[j] - largest);
             denom += scores[j];
         }
+#ifdef CK_ATTENTION_BF16_AVX2
+        if (vector && channels % 16 == 0) {
+            const int32_t ranges[4] = {0, (int32_t)tokens, 0, 0};
+            float out[128];
+            if (!attention_values_bf16_avx2(a->value + base, channels, ranges, scores, channels, denom, out))
+                return -3;
+            for (size_t c = 0; c < channels; ++c)
+                a->staged[row * channels + c] = float_to_bf16(out[c]);
+            continue;
+        }
+#endif
         // Read each value row once while preserving key order per channel.
         double sums[128] = {0};
         for (size_t j = 0; j < tokens; ++j) {

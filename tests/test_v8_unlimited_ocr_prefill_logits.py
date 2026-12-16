@@ -163,6 +163,24 @@ def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
     assert fn(arena,len(arena)) == 0
     assert not np.array_equal(view("logits",np.float32),expected)
 
+    # Keep the fresh token at the end of a long allocation and deliberately
+    # poison the invisible, finite gap. Only live rows may affect attention.
+    capacity = 1060 + 8192
+    padded_dir = tmp_path / "padded"
+    padded_dir.mkdir()
+    graph = unlimited_ocr_cached_logits_circuit(capacity, *geometry)
+    fn, arena, view, _ = build(padded_dir, graph, weights, 1, width, heads, dense_inner)
+    padded = pad_cache(cache, capacity - (rows - 1))
+    for planes in padded:
+        for plane in planes:
+            plane[rows-1:] = bits([32.0])[0]
+    cached_inputs(view, padded, hidden[-1:], cos[-1:], sin[-1:])
+    view("ranges", np.int32)[:] = [[0, rows-1, capacity, capacity+1]]
+    assert fn(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("logits", np.float32), expected)
+    for new, item in zip(sum(read_cache(view, layers), []), full_cache[0]+full_cache[1]):
+        np.testing.assert_array_equal(new, item[-1:])
+
     prompt,window = rows-1,2
     ring_dir = tmp_path/"ring"
     ring_dir.mkdir()

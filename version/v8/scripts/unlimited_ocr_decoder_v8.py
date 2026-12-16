@@ -158,8 +158,8 @@ def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner
 
 def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_inner=6848,
                                         inner=896, experts=64, top_k=6, layers=12, vocab=129280):
-    """Consume explicit fixed-length BF16 K/V for one warmup token; no ring mutation."""
-    if type(past_rows) is not int or not 1 <= past_rows < 512:
+    """Consume explicit fixed-length BF16 K/V for one token. Ranges select live history and the appended row."""
+    if type(past_rows) is not int or not 1 <= past_rows < 32768:
         raise ValueError("unsupported past K/V extent")
     return _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
                            retain_kv=True,past_rows=past_rows)
