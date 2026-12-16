@@ -5775,20 +5775,20 @@ ck-host-v8: $(BUILD_DIR)/ck-host-v8
 
 CK_HOST_CFLAGS ?= $(shell pkg-config --cflags libmicrohttpd json-c)
 CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(CK_HOST_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
 # v8 Native CLI
-$(BUILD_DIR)/ck-cli-v8: $(CK_CLI_V8) version/v8/tts/ck_lexicon_host_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-cli-v8: $(CK_CLI_V8) version/v8/tts/ck_lexicon_host_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
 		-Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		-ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
-$(BUILD_DIR)/libck_session_v8.so: $(CK_CLI_V8) $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/libck_session_v8.so: $(CK_CLI_V8) $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -fPIC -shared -DCK_CLI_V8_NO_MAIN=1 -Wl,-soname,libck_session_v8.so \
 		-o $@ $(CK_CLI_V8) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
