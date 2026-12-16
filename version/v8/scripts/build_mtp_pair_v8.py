@@ -9,7 +9,8 @@ import subprocess
 
 from version.v8.scripts.compile_checked_bundle_v8 import ROOT, compile_native_graph
 from version.v8.scripts.checked_execution_exports_v8 import load_exports
-from version.v8.scripts.mtp_packing_v8 import pack, packed_graph, storage_bytes
+from version.v8.scripts.mtp_packing_v8 import packed_graph
+from version.v8.scripts.convert_safetensors_to_bump_v8 import pack_weight_rows, packed_weight_bytes
 from version.v8.scripts.mimo_mtp_v8 import dense_decoder
 
 
@@ -25,7 +26,7 @@ def compile_entry(folder, role, graph, config, reader):
     entries = []
     offset = 0
     for key, (shape, dtype) in graph.weights.items():
-        size = storage_bytes(shape, dtype)
+        size = packed_weight_bytes(shape, dtype)
         offset = (offset + 63) & ~63
         entries.append(dict(name=key, shape=shape, dtype=dtype, size=size, file_offset=offset))
         offset += size
@@ -72,9 +73,9 @@ def compile_entry(folder, role, graph, config, reader):
                         or not 0 < len(a) <= shape[0]-rows
                         or not math.isfinite(a.min()) or not math.isfinite(a.max())):
                     raise ValueError("invalid slice for " + key)
-                pack(a, dtype).tofile(out)
+                pack_weight_rows(a, dtype).tofile(out)
                 rows += len(a)
-            if rows != shape[0] or out.tell() != item["abs_offset"] + storage_bytes(shape, dtype):
+            if rows != shape[0] or out.tell() != item["abs_offset"] + packed_weight_bytes(shape, dtype):
                 raise ValueError("short read for " + key)
     args = ", ".join(map(str, [fn, arena, *offsets, width, "NULL"]))
     declaration = (f"int {fn}(uint8_t *, size_t, size_t);\n"
