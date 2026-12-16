@@ -4464,7 +4464,38 @@ text features, each Euler result, and stage timings including compilation.
 Each compiled entry has its own <code>circuit.json</code>, <code>layout.json</code>, <code>call.json</code>,
 <code>generated.c</code> and shared library. The libraries expect populated arenas.
 The temporary weights are released between stages.</p>
-<h3>Verify the result</h3>
+<h3>Compile a native video package</h3>
+<p>Use a trusted local checkpoint and a fresh output directory on Linux x86-64.
+Install OpenSSL and zlib development headers and allow an additional 42 GB
+for this small package. The package contains model parameters covered by
+the checkpoint's distribution terms.</p>
+<pre><code class="language-sh">make ck-cli-v8
+python -m tests.package_mochi_v8 checkpoints/mochi1 build/ball \
+  --prompt 'A red ball rolls.' --frames 7 --height 32 --width 48 \
+  --steps 4 --guidance 4.5 --seed 27
+build/ck-cli-v8 --video build/ball --prompt 'A red ball rolls.' --output red.png
+mkdir clips
+build/ck-cli-v8 --video build/ball --output-dir clips
+</code></pre>
+<p>The CLI runs the package's executable directly. Only run packages you trust.
+Each request starts a new process and checks the asset hashes. The generated
+C stages link into the executable. Compact transformer projections expand
+BF16 weights in planner scratch and use CKE's checked FP32 linear kernel.
+The executable needs neither Python nor BLAS. The offline replay harness
+also supports <code>--compact</code> and optional <code>--fast-attention</code>
+for LP64 CBLAS comparisons.</p>
+<pre><code class="language-sh">build/ball/ck-video --tokens 'A red ball rolls.'
+build/ball/ck-video 'A red ball rolls.' clip.png clip.rgb
+</code></pre>
+<p>The second command retains unclipped FP32 RGB. Packaging checks the
+prompt against SentencePiece. Other prompts must have the same token count
+including EOS. Arbitrary Unicode tokenization remains unverified. Rebuild
+for a different length, geometry, seed, schedule or guidance above one.</p>
+<p>The trajectory measurements below apply to the offline replay. The native
+compact package still needs full checkpoint validation. An earlier BLAS
+experiment at 320 × 192 with seven frames and 24 steps exceeded the 0.001
+absolute error limit at update 20 and reached 0.006584 maximum RGB error.</p>
+<h3>Verify the offline replay</h3>
 <p>Use a separate CPU PyTorch environment with Transformers, SentencePiece,
 Safetensors, NumPy, Pillow and Diffusers 0.35.2. Set TMPDIR to a large writable
 disk for the memory-mapped reference weights.</p>
