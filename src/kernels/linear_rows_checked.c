@@ -496,3 +496,34 @@ int linear_rows_checked_f32(
                 input_channels, bias ? bias[o] : 0.0f);
     return 0;
 }
+
+/* Eight FP32 lanes with adjacent pairs followed by half-width reductions.
+ * Two passes keep publication transactional even on intermediate overflow. */
+int linear_rows_checked_lanes8_f32(
+    const float *input, size_t input_elements, size_t input_stride,
+    const float *weight, size_t weight_elements, size_t weight_stride,
+    const float *bias, size_t bias_elements,
+    float *output, size_t output_elements, size_t output_stride,
+    size_t rows, size_t input_channels, size_t output_channels)
+{
+    if (!input || !weight || !output || bias || bias_elements ||
+        !span_fits(rows, input_stride, input_channels, input_elements) ||
+        !span_fits(output_channels, weight_stride, input_channels, weight_elements) ||
+        !span_fits(rows, output_stride, output_channels, output_elements))
+        return -1;
+
+    for (int publish = 0; publish <= 1; ++publish) {
+        for (size_t r = 0; r < rows; ++r) {
+            for (size_t o = 0; o < output_channels; ++o) {
+                float a[8] = {0};
+                for (size_t i = 0; i < input_channels; ++i) {
+                    a[i % 8] = fmaf(input[r*input_stride+i], weight[o*weight_stride+i], a[i % 8]);
+                }
+                const float sum = ((a[0]+a[1])+(a[4]+a[5])) + ((a[2]+a[3])+(a[6]+a[7]));
+                if (!isfinite(sum)) return -1;
+                if (publish) output[r*output_stride+o] = sum;
+            }
+        }
+    }
+    return 0;
+}

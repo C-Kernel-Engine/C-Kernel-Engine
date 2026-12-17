@@ -150,7 +150,7 @@ def rotation_tables(rows, budget):
 
 
 class Reader:
-    def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False):
+    def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False, tree64_decode=False):
         if image_size not in (1024, 2048) or (not svg and image_size != 1024):
             raise ValueError("unsupported image size")
         self.image_size = image_size
@@ -159,6 +159,8 @@ class Reader:
             raise ValueError("invalid token budget")
         if svg and document_parsing:
             raise ValueError("incompatible image tasks")
+        if tree64_decode and not svg:
+            raise ValueError("tree64 decode requires append-only SVG history")
         self.svg = svg
         self.window = budget if svg else 128
         digest = ("1c48b414abc79b697aeda45882188988393557ac349850e684fa1cd5c47304ad" if svg else
@@ -208,7 +210,7 @@ class Reader:
         weights.update({"norm.weight": tensor("model.norm.weight"), "lm_head.weight": tensor("lm_head.weight")})
         graph = unlimited_ocr_prefill_logits_circuit(self.rows, retain_kv=True)
         self.prefill = Stage(work/"prefill", graph, weights, 1280, 10, 6848, self.rows, prefill_logits_dtypes(graph))
-        graph = (unlimited_ocr_cached_logits_circuit(self.rows + self.window) if svg else
+        graph = (unlimited_ocr_cached_logits_circuit(self.rows + self.window, tree64=tree64_decode) if svg else
                  unlimited_ocr_ring_logits_circuit(self.rows, self.window))
         self.step = Stage(work/"step", graph, weights, 1280, 10, 6848, 1, prefill_logits_dtypes(graph))
 
@@ -353,12 +355,15 @@ def main():
                         help="use the publisher document parsing prompt instead of Free OCR")
     parser.add_argument("--vertical-border", type=int, choices=(0, 128), default=0)
     parser.add_argument("--ir-dir", type=Path, help="new directory for stage IR reports and generated C")
+    parser.add_argument("--tree64-decode", action="store_true", help="experimental single-token SVG reductions")
     parser.add_argument("--work-dir", type=Path, help="parent directory for temporary file-backed arenas")
     parser.add_argument("images", type=Path, nargs="+")
     args = parser.parse_args()
     svg = args.svg_output is not None
     if args.max_tokens is None:
         args.max_tokens = 2048 if svg else (1024 if args.document_parsing else 160)
+    if args.tree64_decode and not svg:
+        parser.error("--tree64-decode requires --svg-output")
     if not svg and args.image_size == 2048:
         parser.error("2048 requires --svg-output")
     if svg and args.document_parsing:
@@ -384,7 +389,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.work_dir) as tmp:
         reader = Reader(args.checkpoint, Path(tmp), svg=svg, budget=args.max_tokens,
                         image_size=args.image_size or (2048 if svg else 1024),
-                        document_parsing=args.document_parsing)
+                        document_parsing=args.document_parsing, tree64_decode=args.tree64_decode)
         if args.ir_dir is not None:
             args.ir_dir.mkdir(parents=True)
             with contextlib.redirect_stdout(sys.stderr):

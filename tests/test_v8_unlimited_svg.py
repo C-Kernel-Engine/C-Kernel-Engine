@@ -17,6 +17,16 @@ from version.v8.scripts.unlimited_ocr_reader_v8 import (
 )
 
 
+def test_tree64_requires_svg_output(tmp_path):
+    run = subprocess.run(
+        [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+         "--checkpoint", str(tmp_path), "--tree64-decode", "image.png"],
+        capture_output=True, text=True,
+    )
+    assert run.returncode == 2
+    assert "--tree64-decode requires --svg-output" in run.stderr
+
+
 def test_position_tables():
     torch = pytest.importorskip("torch")
     interpolate = torch.nn.functional.interpolate
@@ -170,7 +180,8 @@ def test_svg_decoder_shared_prefix(tmp_path):
     source = tmp_path / "ck.png"
     cairosvg.svg2png(url=str(root/"docs/site/assets/favicon.svg"), write_to=str(source),
                      output_width=512, output_height=512)
-    reader = Reader(Path(checkpoint), tmp_path, svg=True, image_size=1024, budget=512)
+    reader = Reader(Path(checkpoint), tmp_path, svg=True, image_size=1024, budget=512,
+                    tree64_decode=os.getenv("CK_UNLIMITED_SVG_TREE64") == "1")
     assert reader.prompt_ids == [125430, 28]
     result = reader.read(source, 512, 0, audit_edges=True)
     assert result["stop"] == "eos"
