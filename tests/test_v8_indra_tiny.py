@@ -73,3 +73,44 @@ def test_publisher_pages(tmp_path):
             for s in ("NORTH MARKET", "OAT MILK", "13.39", "<table>")
         )
     assert "MIRA CHEN" in got["pages"][3]["markdown"]
+
+
+def test_cache_only_publishes_verified_assets(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    import urllib.request
+    from version.v8.scripts import run_indra_tiny_v8 as runner
+
+    cache = tmp_path / "cache"
+    models = tmp_path / "models"
+    models.mkdir()
+    digest = hashlib.sha256(b"complete").hexdigest()
+    monkeypatch.setattr(runner, "DIGESTS", {"det.onnx": digest})
+    replies = iter([b"partial", b"complete"])
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: io.BytesIO(next(replies)))
+    with pytest.raises(FileNotFoundError, match="--download"):
+        stage(cache, models, False)
+    with pytest.raises(ValueError, match="det.onnx"):
+        stage(cache, models, True)
+    assert not (cache / "det.onnx").exists()
+    stage(cache, models, True)
+    assert (cache / "det.onnx").read_bytes() == b"complete"
+    stage(cache, models, False)
+    assert (models / "det.onnx").read_bytes() == b"complete"
+
+
+@pytest.mark.parametrize("args", [["--threads", "0"], ["--verify", "--backend", "onnx"], []])
+def test_cli_rejects_invalid_requests_before_download(tmp_path, args):
+    import subprocess
+    import sys
+
+    cache = tmp_path / "assets"
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "version/v8/scripts/run_indra_tiny_v8.py"),
+         "--download", "--assets", str(cache), *args, str(tmp_path)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert not result.stdout and not cache.exists()
+    assert "Traceback" not in result.stderr
+    assert ("positive threads" if args else "local image or PDF") in result.stderr

@@ -22,6 +22,7 @@ DIGESTS = {
     "tsr_rel.onnx": "587225948bd8dd39be9cdb41d932084dd35a33f16258cba2cc2609059899a0a1",
     "tsr_split.onnx": "644528ba4c613967dad4ad2b3d7c71e59b7a193b7f785b23858d14bff9425371",
 }
+MAX_ASSET_BYTES = 2_000_000
 TILE = 32
 WIDTH = 56
 CLASSES = 1698
@@ -31,19 +32,29 @@ def stage(folder, destination, download):
     """Expose only pinned files. Extra optional models can change Indra's routing."""
     for name, expected in DIGESTS.items():
         path = folder / name
-        if not path.exists() and download:
+        missing = not path.exists()
+        if missing:
+            if not download:
+                raise FileNotFoundError(f"missing asset {path}, use --download to fetch it")
             import urllib.request
 
             url = f"https://huggingface.co/datalab-to/indra-tiny/resolve/{REVISION}/{name}"
             with urllib.request.urlopen(url, timeout=60) as response:
-                data = response.read(2_000_000)
+                data = response.read(MAX_ASSET_BYTES + 1)
         else:
-            data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() != expected:
+            if not path.is_file():
+                raise ValueError(f"expected an asset file at {path}")
+            with path.open("rb") as stream:
+                data = stream.read(MAX_ASSET_BYTES + 1)
+        if len(data) > MAX_ASSET_BYTES or hashlib.sha256(data).hexdigest() != expected:
             raise ValueError(f"wrong Indra Tiny asset: {name}")
-        if download and not path.exists():
+        if missing:
             folder.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+            # Concurrent readers must never see an incomplete cache entry.
+            with tempfile.TemporaryDirectory(dir=folder) as scratch:
+                pending = Path(scratch) / name
+                pending.write_bytes(data)
+                pending.replace(path)
         (destination / name).write_bytes(data)
 
 
@@ -182,7 +193,11 @@ class Recognizer:
         if names != ["ids", "lengths", "logits"]:
             raise ValueError(f"unexpected recognition outputs {names}")
         features, lengths = self.prefix.run(None, feed)
+        if features.ndim != 3 or features.shape[1] != WIDTH:
+            raise ValueError(f"unexpected recognition features {features.shape}")
         batch, _, steps = features.shape
+        if lengths.shape != (batch,) or np.any((lengths < 0) | (lengths > steps)):
+            raise ValueError("invalid recognition lengths")
         frames = features.transpose(0, 2, 1).reshape(-1, WIDTH)
         logits = np.empty((len(frames), CLASSES), np.float32)
         ids = np.empty(len(frames), np.int64)
@@ -209,6 +224,12 @@ class Recognizer:
 def convert(
     assets, inputs, threads, work, *, backend="cke", verify=False, download=False
 ):
+    if threads < 1 or backend not in ("cke", "onnx") or (verify and backend != "cke"):
+        raise ValueError("use positive threads and --backend cke for verification")
+    for path in inputs:
+        if not path.is_file():
+            raise ValueError(f"expected a local image or PDF file at {path}")
+
     import indra_ocr
 
     models = work / "models"
@@ -227,8 +248,6 @@ def convert(
             models / "rec.onnx", work / "footer", converter.ocr.rec, threads, verify
         )
         converter.ocr.rec = rec
-    elif backend != "onnx" or verify:
-        raise ValueError("verification requires the CKE footer")
     pages = []
     for path in inputs:
         count = 0
@@ -280,19 +299,22 @@ def main():
         help="include provenance and verification metrics",
     )
     args = parser.parse_args()
-    if args.threads < 1 or (args.verify and args.backend != "cke"):
-        parser.error("use positive threads and --backend cke for verification")
     os.environ["CK_NUM_THREADS"] = str(args.threads)
-    with tempfile.TemporaryDirectory() as folder:
-        result = convert(
-            args.assets,
-            args.inputs,
-            args.threads,
-            Path(folder),
-            backend=args.backend,
-            verify=args.verify,
-            download=args.download,
-        )
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            result = convert(
+                args.assets,
+                args.inputs,
+                args.threads,
+                Path(folder),
+                backend=args.backend,
+                verify=args.verify,
+                download=args.download,
+            )
+    except ImportError as exc:
+        parser.error(f"{exc}. Install the Indra Tiny OCR dependencies from README.md")
+    except (OSError, ValueError, RuntimeError, AssertionError) as exc:
+        parser.exit(1, f"{parser.prog}: {exc}\n")
     print(
         json.dumps(result, ensure_ascii=False)
         if args.json

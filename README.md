@@ -1187,9 +1187,10 @@ python version/v8/scripts/run_indra_tiny_v8.py --download --verify --json \
 python version/v8/scripts/run_indra_tiny_v8.py scan.pdf > scan.md
 ```
 
-Only the first command downloads weights. Omit `--download` to require local
+The runner checks all input paths before fetching weights. Omit `--download` to require local
 assets. Use `--assets DIR` to select another folder containing all eight
-pinned files. The runner verifies SHA-256 before loading. It builds one
+pinned files. The runner verifies SHA-256 before loading each file and publishes
+verified downloads atomically. It builds one
 temporary CKE footer per invocation and reuses it across input files.
 Use `--backend onnx` for the unmodified reference. With the CKE backend,
 `--verify` checks frame IDs, lengths and logits against the original
