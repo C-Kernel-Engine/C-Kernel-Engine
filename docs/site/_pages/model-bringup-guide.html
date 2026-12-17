@@ -1647,7 +1647,10 @@ CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_re
   The default checks the first greedy token. The extended check gives PyTorch the same
   generated image prefix and each preceding CKE token. It reports differing choices
   and fails on any mismatch. The favicon has known coordinate differences.
-  This comparison starts after the vision bridge.</p>
+  This comparison starts after the vision bridge. Each mismatch is also replayed
+  with a copy of CKE’s incoming keys and values up to, but excluding, the current
+  position. A disagreement on replay can arise within one decoder step. An agreement
+  points to sensitivity to prior cache differences. Neither result changes the strict gate.</p>
 
   <h3 id="unlimited-ocr-reader">Read a document with Unlimited-OCR</h3>
   <p>From the repository root on Linux, use the v8 Python environment with Pillow, tokenizers
