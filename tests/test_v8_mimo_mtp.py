@@ -168,6 +168,19 @@ def test_standalone(tmp_path, packed, q8):
         if depth:
             assert result["proposed"] > 0
             assert result["accepted"] + result["bonuses"] + result["corrections"] == 13
+    if q8:
+        from tests.sweep_mtp_pair import sweep
+        records = list(sweep(folder, tokens*3, [4, 9], [1, 3], 8, 2, 2, serial=True))
+        assert len(records) == 24
+        for row in records:
+            assert row["prefix_ns"] + row["target_ns"] + row["draft_ns"] <= row["wall_ns"]
+            if not row["depth"]:
+                assert row["draft_ns"] == 0
+                assert row["target_rows"] == row["target_calls"] == 8
+            else:
+                assert row["draft_ns"] > 0
+        with pytest.raises(ValueError, match="bounds"):
+            list(sweep(folder, tokens, [5], [1], 2, 1, 1))
     for args in ("3 14 1 2 3 4", "1 1 1", "1 1 2 64", "-1 1 1 2"):
         assert subprocess.run(["./decode", *args.split()], cwd=folder).returncode
     original = (folder/"target"/"execution-bindings.json").read_bytes()

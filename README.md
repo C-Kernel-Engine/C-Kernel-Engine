@@ -918,7 +918,10 @@ change subsequent quantized activations. Four-row AVX2/FMA/F16C tiles
 reuse weight blocks on eligible projections. Other CPUs retain the scalar
 or existing dispatched path.
 
-The optional `--batch` decoder switch verifies an anchor and its draft
+The optional `--batch` decoder switch processes the prompt before its last
+token in packets of up to 16 target rows, including at depth zero. Draft
+prefill uses the preceding authoritative target state. The final prompt
+token anchors decoding. The same switch verifies an anchor and its draft
 suffix in one native packet. The generated target groups contiguous linear
 projections across positions and appends attention rows in causal order.
 On rejection only the processed prefix survives. Later appends overwrite
@@ -1025,3 +1028,27 @@ and compares cached draft feedback, vocabulary logits and greedy IDs using
 the reference predecessor states. Only the optional oracle requires PyTorch.
 An untrusted manifest cannot establish the origin of a binary. Use a locally
 built or independently authenticated bundle.
+
+
+### Native MTP context and depth gate
+
+Use a trusted local pair built with the current CLI. The sweep takes raw
+token IDs from one vocabulary and runs each requested prefix against
+serial target-only decoding. Supply enough IDs for the longest prefix.
+
+```sh
+python -m tests.sweep_mtp_pair build/mimo-pair --contexts 4 8 --depths 1 3 7 \
+  --count 16 --threads 6 --trials 3 --serial --prompt 9707 11 1879 0 358 2776 13 198
+```
+
+The gate verifies the three file hashes and checks every output ID and
+transaction count. It always includes serial and batched depth zero.
+`--serial` also checks each assisted depth with serial verification.
+`./decode --profile --batch DEPTH COUNT TOKEN...` exposes the same native
+counters. Prefix time includes both graphs before the anchor. Target and
+draft time cover their remaining calls, including corrections. Wall time
+includes process startup. Compare target rows with the output count to
+measure rejected work. Each JSON line identifies the manifest, raw input,
+requested threads, counters and timings. A failed invocation invalidates
+the sweep even if earlier records passed. Use matched hardware and multiple
+trials for performance comparisons.
