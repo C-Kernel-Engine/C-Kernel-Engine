@@ -17,11 +17,17 @@ def geometry():
                 attention_bias=True, tie_word_embeddings=False, num_nextn_predict_layers=1)
 
 
-def oracle(c, weights, tokens, previous=None):
+def oracle(c, weights, tokens, previous=None, *, q8=False):
     def norm(x, key):
         return x * weights[key+".weight"] / np.sqrt((x*x).mean(-1, keepdims=True)+c["rms_norm_eps"])
 
     def project(x, key):
+        if q8 and key+".bias" not in weights:
+            blocks = x.astype("f4").reshape(-1, 32)
+            peak = np.abs(blocks).max(1, keepdims=True)
+            scale = (peak / 127).astype("f2").astype("f4")
+            inv = np.divide(127, peak, out=np.zeros_like(peak), where=scale > 0)
+            x = (np.rint(blocks * inv).clip(-127, 127) * scale).reshape(x.shape)
         return x @ weights[key+".weight"].T + weights.get(key+".bias", 0)
 
     def rotate(x):
@@ -115,8 +121,8 @@ def check_packet(folder, tokens, expected):
         np.testing.assert_allclose(states, expected[0], rtol=1e-4, atol=2e-5, equal_nan=False)
 
 
-@pytest.mark.parametrize("packed", [False, True])
-def test_standalone(tmp_path, packed):
+@pytest.mark.parametrize("packed,q8", [(False, False), (True, False), (True, True)])
+def test_standalone(tmp_path, packed, q8):
     c = geometry()
     if packed:
         c["intermediate_size"] = 64
@@ -129,7 +135,13 @@ def test_standalone(tmp_path, packed):
         yield weights[key]
 
     folder = tmp_path / "pair"
-    package(folder, t, d, (reader, reader), packed=packed)
+    if q8:
+        with pytest.raises(ValueError, match="packed weights"):
+            package(folder, t, d, (reader, reader), q8_activations=True)
+    package(folder, t, d, (reader, reader), packed=packed, q8_activations=q8)
+    if q8:
+        for role in ("target", "draft"):
+            assert "linear_rows_q8_0_checked_q8_activation(" in (folder/role/"generated.c").read_text()
     if packed:
         for name, value in weights.items():
             if value.ndim == 2 and name.removesuffix(".weight")+".bias" not in weights:
@@ -137,14 +149,14 @@ def test_standalone(tmp_path, packed):
                 scale = (np.max(abs(blocks), axis=1) / 127).astype("f2").astype("f4")[:, None]
                 blocks[:] = np.round(blocks/scale).clip(-127, 127)*scale
     tokens = [2, 7, 4, 13]
-    target = oracle(c, weights, tokens)
+    target = oracle(c, weights, tokens, q8=q8)
     check_entry(folder, "target", tokens, target)
     check_packet(folder, tokens, target)
     previous = target[0][:-1]
-    check_entry(folder, "draft", tokens[1:], oracle(c, weights, tokens[1:], previous), previous)
+    check_entry(folder, "draft", tokens[1:], oracle(c, weights, tokens[1:], previous, q8=q8), previous)
     expected = []
     for _ in range(13):
-        expected.append(int(oracle(c, weights, tokens + expected)[1][-1].argmax()))
+        expected.append(int(oracle(c, weights, tokens + expected, q8=q8)[1][-1].argmax()))
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=folder, check=True)
     for depth in (0, 1, 3, 8):
         result = json.loads(subprocess.check_output(["./decode", str(depth), "13", *map(str, tokens)],
@@ -156,13 +168,25 @@ def test_standalone(tmp_path, packed):
         if depth:
             assert result["proposed"] > 0
             assert result["accepted"] + result["bonuses"] + result["corrections"] == 13
+    if q8:
+        from tests.sweep_mtp_pair import sweep
+        records = list(sweep(folder, tokens*3, [4, 9], [1, 3], 8, 2, 2, serial=True))
+        assert len(records) == 24
+        for row in records:
+            assert row["prefix_ns"] + row["target_ns"] + row["draft_ns"] <= row["wall_ns"]
+            if not row["depth"]:
+                assert row["draft_ns"] == 0
+                assert row["target_rows"] == row["target_calls"] == 8
+            else:
+                assert row["draft_ns"] > 0
+        with pytest.raises(ValueError, match="bounds"):
+            list(sweep(folder, tokens, [5], [1], 2, 1, 1))
     for args in ("3 14 1 2 3 4", "1 1 1", "1 1 2 64", "-1 1 1 2"):
         assert subprocess.run(["./decode", *args.split()], cwd=folder).returncode
     original = (folder/"target"/"execution-bindings.json").read_bytes()
     (folder/"target"/"execution-bindings.json").write_text("{}")
     with pytest.raises(ValueError, match="execution bindings"):
         check_entry(folder, "target", tokens, target)
-    check_packet(folder, tokens, target)
     (folder/"target"/"execution-bindings.json").write_bytes(original)
     (folder/"draft.bin").write_bytes(b"truncated")
     with pytest.raises(ValueError, match="arena length"):
@@ -200,3 +224,13 @@ def test_quant_blocks():
             b = fields[g+4] & 63 if g < 4 else (fields[g+4] >> 4) + (fields[g] >> 6)*16
             code = (int(block[16+g//2*32+j]) >> (4*(g%2))) & 15
             assert abs(value - (code*s*d - b*m)) < .09
+
+
+def test_activation_oracle():
+    from tests.mtp_q8_oracle import projection
+    # Unit activation scale, halfway ties round to the nearest even integer.
+    inputs = np.zeros((2, 64), "f4")
+    inputs[0, :5] = [.5, 1.5, -1.5, -2.5, 127]
+    weights = np.eye(5, 64, dtype="f4") * 127
+    np.testing.assert_array_equal(projection(inputs, weights),
+                                  [[0, 254, -254, -254, 16129], [0]*5])

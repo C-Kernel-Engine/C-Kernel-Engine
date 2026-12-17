@@ -83,7 +83,9 @@ def compile_entry(folder, role, graph, config, reader):
     return declaration, set(json.loads((folder/"build-identity.json").read_text())["source_sha256"])
 
 
-def package(folder, target, draft, readers, *, packed=False):
+def package(folder, target, draft, readers, *, packed=False, q8_activations=False):
+    if q8_activations and not packed:
+        raise ValueError("Q8 activations require packed weights")
     folder.mkdir(parents=True)
     t, d = target[1], draft[1]
     conditioned = "predecessor" in draft[0].circuit["execution_exports"]["ports"]
@@ -98,7 +100,7 @@ def package(folder, target, draft, readers, *, packed=False):
     sources = set()
     for role, graph, read in zip(("target", "draft"), (target, draft), readers, strict=True):
         if packed:
-            graph = (packed_graph(graph[0]), graph[1])
+            graph = (packed_graph(graph[0], q8_activations=q8_activations), graph[1])
         declaration, providers = compile_entry(folder / role, role, *graph, read)
         sources.update(providers)
         header += declaration
@@ -127,6 +129,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--capacity", type=int, default=128)
     parser.add_argument("--packed", action="store_true")
+    parser.add_argument("--q8-activations", action="store_true", help="use Q8 inputs to packed linear projections")
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
@@ -142,4 +145,5 @@ if __name__ == "__main__":
     else:
         build = dense_decoder
     package(args.output, build(c, args.capacity, draft=False),
-            build(c, args.capacity, draft=True), (read, read), packed=args.packed)
+            build(c, args.capacity, draft=True), (read, read), packed=args.packed,
+            q8_activations=args.q8_activations)

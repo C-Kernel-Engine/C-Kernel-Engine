@@ -5,7 +5,7 @@
 typedef struct {
     int draft, mismatch, fail, conditioned;
     float row;
-    int32_t cache[16];
+    int32_t cache[64];
 } toy;
 
 static int step(void *context, size_t pos, int32_t input, const float *previous,
@@ -14,7 +14,7 @@ static int step(void *context, size_t pos, int32_t input, const float *previous,
     toy *s = context;
     if ((int)pos == s->fail)
         return -1;
-    assert(pos < 16);
+    assert(pos < 64);
     int shift = s->draft && s->conditioned;
     assert(!!previous == shift);
     if (shift)
@@ -30,7 +30,7 @@ static int verify(void *context, size_t pos, int32_t anchor, const int32_t *pack
                   size_t rows, int32_t *ids, float *states)
 {
     toy *t = context;
-    assert(rows > 0 && rows <= 6 && rows <= 16 - pos);
+    assert(rows > 0 && rows <= 16 && rows <= 64 - pos);
     for (size_t i = 0; i < rows; ++i) {
         const float *hidden;
         if (step(t, pos + i, i ? packet[i-1] : anchor, NULL, ids+i, &hidden))
@@ -97,6 +97,19 @@ int main(void)
     t.width = SIZE_MAX;
     assert(ck_mtp_decode_batch(&t, &d, 0, 3, prompt, 3, out, 14, &stats, verify));
     t.width = 4;
+    target.fail = -1;
+    t.capacity = d.capacity = 64;
+    d.width = t.width;
+    draft.conditioned = 1;
+    int32_t long_prompt[35];
+    for (int i = 0; i < 35; i++) long_prompt[i] = (i+6)%19;
+    for (size_t len = 15; len <= 35; ++len) {
+        for (size_t depth = 0; depth <= 4; depth++) {
+            assert(!ck_mtp_decode(&t, &d, 1, depth, long_prompt, len, oracle, 14, &stats));
+            assert(!ck_mtp_decode_batch(&t, &d, 1, depth, long_prompt, len, out, 14, &stats, verify));
+            assert(!memcmp(oracle, out, sizeof(out)));
+        }
+    }
     prompt[0] = -1;
     assert(ck_mtp_decode(&t, &d, 0, 3, prompt, 3, out, 1, &stats));
 }
