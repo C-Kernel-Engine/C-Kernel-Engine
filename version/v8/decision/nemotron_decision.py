@@ -40,6 +40,10 @@ def build(config, packed, table_size, labels, *, tree64=False, blas=False):
     graph = MinistralDecision(rows, table_size, config["hidden_size"], config["num_attention_heads"],
                               config["intermediate_size"], config["rms_norm_eps"], blas=blas and not tree64,
                               projection="linear_rows_bf16_tree64_checked" if tree64 else None)
+    if tree64:
+        if dim % 64 or graph.inner % 64:
+            raise ValueError("tree64 requires head and FFN widths divisible by 64")
+        graph.attention_provider = "attention_ranges_checked_bf16_tree64"
     graph.graph["name"] = "ministral_decision"
     hidden = "input"
     for i in range(config["num_hidden_layers"]):
