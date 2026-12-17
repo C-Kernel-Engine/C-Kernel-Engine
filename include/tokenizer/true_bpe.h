@@ -54,7 +54,8 @@ typedef enum {
     CK_BPE_PRETOKENIZER_GPT2 = 0,
     CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED = 1,
     /* Byte-level regex without GPT-2's punctuation/newline attachment. */
-    CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE = 2
+    CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE = 2,
+    CK_BPE_PRETOKENIZER_DIGIT_TRIPLES = 3
 } CKBPEPretokenizer;
 
 /* True BPE configuration */

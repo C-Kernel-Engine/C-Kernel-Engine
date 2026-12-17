@@ -1090,6 +1090,8 @@ def _gguf_pretokenizer_profile(meta: dict) -> Optional[str]:
     tag = str(meta.get(_GGUF_PRETOKENIZER_KEY) or "").strip().lower()
     # This GGUF tag declares the byte-level regex without GPT-2's newline
     # attachment. Keep the mapping at the tokenizer-asset boundary.
+    if tag == "llama-bpe":
+        return "digit_triples"
     if tag == "command-r":
         return "bytelevel_simple"
     return None
@@ -1607,6 +1609,19 @@ class TensorInfo:
     @property
     def ne1(self) -> int:
         return int(self.dims[1]) if len(self.dims) > 1 else 1
+
+
+def split_projection_rows(packed: TensorInfo, width: int, rows: Sequence[int]) -> list[TensorInfo]:
+    """Create contiguous GGUF row views without requantizing packed projections."""
+    if packed.dims != (width, sum(rows)) or any(n <= 0 for n in rows):
+        raise GGUFError(f"invalid packed projection shape for {packed.name}: {packed.dims}")
+    stride = ggml_row_bytes(packed.ggml_type, width)
+    offset = packed.offset
+    views = []
+    for count in rows:
+        views.append(TensorInfo(packed.name, (width, count), packed.ggml_type, offset))
+        offset += count * stride
+    return views
 
 
 def _layer_tensor_suffixes(tensors: Dict[str, "TensorInfo"], layer: int) -> set[str]:
@@ -7736,13 +7751,20 @@ def main() -> None:
             wq = tensors.get(f"blk.{layer}.attn_q.weight")
             wk = tensors.get(f"blk.{layer}.attn_k.weight")
             wv = tensors.get(f"blk.{layer}.attn_v.weight")
+            if artifact_contract.get("fused_qkv"):
+                packed = tensors.get(f"blk.{layer}." + artifact_contract["fused_qkv"])
+                if packed is None or any(x is not None for x in (wq, wk, wv)):
+                    raise GGUFError(f"expected a single fused QKV tensor at layer {layer}")
+                wq, wk, wv = split_projection_rows(
+                    packed, embed_dim, (layer_q_dim, layer_k_dim, layer_v_dim))
             wo = tensors.get(f"blk.{layer}.attn_output.weight")
             gate = tensors.get(f"blk.{layer}.ffn_gate.weight")
             up = tensors.get(f"blk.{layer}.ffn_up.weight")
             down = tensors.get(f"blk.{layer}.ffn_down.weight")
             fused_gate_up = False
-            if arch == "glm4" and gate is None and up is not None:
-                # GLM4 GGUF stores the SwiGLU gate/up projection as a single
+            combined = arch == "glm4" or artifact_contract.get("fused_gate_up") == "ffn_up.weight"
+            if combined and gate is None and up is not None:
+                # Some GGUF exports store the SwiGLU gate/up projection as a single
                 # concatenated ffn_up tensor. CK's runtime contract is already
                 # w1 = gate || up, so preserve the tensor verbatim.
                 if up.ne0 == embed_dim and up.ne1 == 2 * intermediate:
@@ -8294,6 +8316,22 @@ def main() -> None:
                     "rms_eps": float(rms_eps) if rms_eps else 1e-5,
                     "tie_word_embeddings": bool(tie_word_embeddings),
                 }, arch)
+                factor_key = artifact_contract.get("short_rope_factors")
+                if factor_key and factor_key in tensors:
+                    original = meta_int(contract_key("rope_original_context_length"))
+                    if not original or original <= 0:
+                        raise GGUFError("missing short RoPE context bound")
+                    config["rope_factor_context_limit"] = original
+                else:
+                    factor_key = artifact_contract.get("rope_factors")
+                if factor_key and factor_key in tensors:
+                    factors = tensors[factor_key]
+                    if factors.ne0 != rotary_dim // 2:
+                        raise GGUFError(f"{factor_key} must have rotary_dim/2 entries")
+                    values = read_vector_f32(f, data_start, factors).tolist()
+                    if len(values) != factors.ne0 or not all(math.isfinite(x) and x > 0 for x in values):
+                        raise GGUFError("invalid RoPE frequency divisors")
+                    config["rope_freq_factors"] = values
                 layer_kinds = gguf_ck_layer_kinds_from_map(arch, num_layers)
                 if layer_kinds:
                     config["layer_kinds"] = layer_kinds
@@ -8383,6 +8421,8 @@ def main() -> None:
                 chat_contract = _extract_chat_contract(template_data, meta)
                 if chat_contract:
                     config["chat_contract"] = chat_contract
+                    special_tokens = _resolve_chat_stop_ids(
+                        special_tokens, chat_contract, vocab_offsets, vocab_strings)
                 if tokenizer_contract:
                     config["tokenizer_contract"] = tokenizer_contract
 

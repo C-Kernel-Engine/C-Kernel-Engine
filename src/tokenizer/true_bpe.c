@@ -1085,8 +1085,9 @@ static int gpt2_pretokenize(const char *text, int text_len, PretokChunk *chunks,
         /* Pattern 3: \p{N} - Single digit */
         if (is_bpe_digit(text + pos, char_len)) {
             pos += char_len;
-            /* The isolated Split regex groups up to three digits; GPT-2 does not. */
-            if (pretokenizer == CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED) {
+            /* Group numeric runs independently of contraction policy. */
+            if (pretokenizer == CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED ||
+                pretokenizer == CK_BPE_PRETOKENIZER_DIGIT_TRIPLES) {
                 for (int digits = 1; digits < 3 && pos < text_len; ++digits) {
                     int next_len = utf8_char_len((unsigned char)text[pos]);
                     if (pos + next_len > text_len ||

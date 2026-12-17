@@ -1,10 +1,10 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>e85ab0f0cca8d60685e0aa99d515e7af5fe8f2a6473379e0e9257f0f66371a39</code>; provider maps: 793.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>ec57c5b6badc801caf8fbbf934ab59fd2ac696c045b21998544cba08bbbfb325</code>; provider maps: 794.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>449</td><td>396</td><td>33</td><td>53</td><td>0</td><td>408</td></tr>
+<tr><td>fp32-tagged</td><td>450</td><td>397</td><td>33</td><td>53</td><td>0</td><td>409</td></tr>
 <tr><td>bf16-tagged</td><td>195</td><td>190</td><td>2</td><td>5</td><td>0</td><td>173</td></tr>
 <tr><td>quantized</td><td>122</td><td>121</td><td>1</td><td>1</td><td>0</td><td>102</td></tr>
 <tr><td>unspecified</td><td>27</td><td>27</td><td>1</td><td>0</td><td>0</td><td>21</td></tr>
@@ -362,7 +362,7 @@
 <tr><td>fp32-tagged</td><td>rmsnorm_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope</td><td>14</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope_backward</td><td>2</td><td>rope_backward_qk_f32, rope_backward_qk_pairwise_f32</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>rope_init</td><td>3</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>rope_init</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope_pairwise_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope_qk_bounded</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope_split_partial_position_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -487,7 +487,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 793 provider maps</summary>
+<details><summary>All 794 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_f32.json">version/v8/kernel_maps/adamw_update_f32.json</a></td><td>adamw_update_f32</td><td>optimizer</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json">version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json</a></td><td>adaptive_residual_rows_f32_checked</td><td>adaptive_residual_rows_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -1142,6 +1142,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_interleaved_partial_bf16_checked.json">version/v8/kernel_maps/rope_interleaved_partial_bf16_checked.json</a></td><td>rope_interleaved_partial_bf16_checked</td><td>rope_interleaved_partial_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_pairwise_rows_f32_checked.json">version/v8/kernel_maps/rope_pairwise_rows_f32_checked.json</a></td><td>rope_pairwise_rows_f32_checked</td><td>rope_pairwise_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_precompute_cache.json">version/v8/kernel_maps/rope_precompute_cache.json</a></td><td>rope_precompute_cache</td><td>rope_init</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_precompute_cache_factored.json">version/v8/kernel_maps/rope_precompute_cache_factored.json</a></td><td>rope_precompute_cache_factored</td><td>rope_init</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_precompute_cache_llama_cpu.json">version/v8/kernel_maps/rope_precompute_cache_llama_cpu.json</a></td><td>rope_precompute_cache_llama_cpu</td><td>rope_init</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_precompute_cache_split.json">version/v8/kernel_maps/rope_precompute_cache_split.json</a></td><td>rope_precompute_cache_split</td><td>rope_init</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_qk_split_bounded_f32.json">version/v8/kernel_maps/rope_qk_split_bounded_f32.json</a></td><td>rope_qk_split_bounded_f32</td><td>rope_qk_bounded</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>

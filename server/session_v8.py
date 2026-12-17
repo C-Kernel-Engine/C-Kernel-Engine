@@ -254,6 +254,10 @@ def _configure_abi(lib: Any, name: str) -> None:
     if name == "ck_session_v8_open":
         fn.restype = ctypes.c_int
         fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    elif name == "ck_session_v8_format_chat":
+        fn.restype = ctypes.c_int
+        fn.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p,
+                       ctypes.POINTER(ctypes.c_char), ctypes.c_int32]
     elif name in ("ck_session_v8_encode", "ck_session_v8_encode_prompt_ids"):
         fn.restype = ctypes.c_int
         fn.argtypes = [
@@ -335,6 +339,8 @@ def _configure_lib(lib: Any) -> None:
         "ck_session_v8_last_error",
     ):
         _configure_abi(lib, name)
+    if hasattr(lib, "ck_session_v8_format_chat"):
+        _configure_abi(lib, "ck_session_v8_format_chat")
     if hasattr(lib, "ck_session_v8_encode_prompt_ids"):
         _configure_abi(lib, "ck_session_v8_encode_prompt_ids")
 
@@ -803,6 +809,25 @@ class SessionV8:
             if written > capacity:
                 raise SessionError(-7, "native tokenizer exceeded the prompt buffer")
             return output[:written]
+
+    def format_chat(self, system: str | None, user: str) -> str:
+        """Render with the same generated model formatter used by native generation."""
+        with self._lock:
+            if self.session is None:
+                raise SessionError(-6, "session is closed")
+            render = getattr(self.lib, "ck_session_v8_format_chat", None)
+            if render is None:
+                raise SessionError(-5, "native chat formatting unavailable")
+            inputs = ((system or "").encode(), user.encode())
+            if any(b"\0" in value for value in inputs):
+                raise ValueError("embedded NUL in chat message")
+            count = render(self.session, *inputs, None, 0)
+            if count < 0:
+                _raise_native_error(self.lib, self.session, "ck_session_v8_format_chat", count)
+            output = ctypes.create_string_buffer(count + 1)
+            if render(self.session, *inputs, output, len(output)) != count:
+                raise SessionError(-7, "native chat format length changed")
+            return output.value.decode()
 
     def encode_ids(self, text: str) -> list[int]:
         """Return exact native token IDs for a fully rendered prompt."""

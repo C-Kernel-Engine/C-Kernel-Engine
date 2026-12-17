@@ -1,0 +1,77 @@
+"""Publisher protocol, fused GGUF row views and generated RoPE init regressions."""
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+sys.path.insert(0, str(ROOT / "version/v8"))
+
+import convert_gguf_to_bump_v8 as gguf
+from dsl_compiler.initialization import generate_init_ops, _generate_tokenizer_c_code, _resolve_tokenizer_contract
+from dsl_compiler.ir_lower_3 import generate_init_ir_lower_3
+from scripts.chat_contract import resolve_declared_chat_contract
+from server.session_http import complete
+
+
+def test_digest_scoped_contract():
+    template = "{%- set text = 'hello' %}"
+    digest = hashlib.sha256(template.encode()).hexdigest()
+    policy = {"name": "inst", "turn_prefix": "[INST] ", "assistant_generation_prefix": " [/INST]",
+              "template_markers": ["[INST]", "[/INST]"], "default_system_variable": "text"}
+    declarations = {"chat_contract_by_template_sha256": {digest: policy}}
+    assert resolve_declared_chat_contract(declarations, template + " ") is None
+    contract = resolve_declared_chat_contract(declarations, template)
+    assert contract["default_system_prompt"] == "hello"
+    code = _generate_tokenizer_c_code("sentencepiece", 32, 0, chat_contract=contract)
+    assert '"[INST]",' in code["init"] and '"[/INST]",' in code["init"]
+    del policy["turn_prefix"]
+    with pytest.raises(ValueError, match="incomplete"):
+        resolve_declared_chat_contract(declarations, template)
+
+
+def test_tokenizer_alternatives_must_be_declared():
+    template = json.loads((ROOT / "version/v8/circuits/llama.json").read_text())
+    manifest = {"tokenizer_contract": {"tokenizer_type": "bpe"}}
+    assert _resolve_tokenizer_contract(template, {}, manifest)["tokenizer_type"] == "bpe"
+    del template["contract"]["tokenizer_contract"]["accepted_tokenizer_types"]
+    with pytest.raises(ValueError, match="mismatch"):
+        _resolve_tokenizer_contract(template, {}, manifest)
+
+
+def test_packed_projection_offsets():
+    packed = gguf.TensorInfo("qkv", (256, 12), gguf.GGML_TYPE_Q4_K, 32)
+    q, k, v = gguf.split_projection_rows(packed, 256, (8, 2, 2))
+    assert [w.offset for w in (q, k, v)] == [32, 32 + 8 * 144, 32 + 10 * 144]
+    assert [w.ne1 for w in (q, k, v)] == [8, 2, 2]
+    with pytest.raises(gguf.GGUFError):
+        gguf.split_projection_rows(packed, 256, (8, 2, 1))
+
+
+def test_generated_factored_rope(tmp_path):
+    manifest = {"template": json.loads((ROOT / "version/v8/circuits/llama.json").read_text())}
+    config = dict(rope_theta=10000.0, rotary_dim=4, head_dim=4, context_length=3,
+                  rope_scaling_type="none", rope_scaling_factor=1.0, rope_freq_factors=[2., 4.])
+    from version.v8.scripts.replay_rope_init_v8 import replay
+    values = replay(tmp_path, manifest, config)
+    ops = generate_init_ops(manifest, config)
+    ir = {"ops": ops, "config": config}
+    assert ops[0]["kernel"] == "rope_precompute_cache_factored"
+    expected = [fn(t * freq) for fn in (math.cos, math.sin) for t in range(3) for freq in (.5, .0025)]
+    assert values == pytest.approx(expected, abs=1e-6)
+    with pytest.raises(ValueError, match="long RoPE"):
+        generate_init_ops(manifest, dict(config, rope_factor_context_limit=2))
+    for invalid in ([1.], [1., 0.], [1., math.nan]):
+        ops[0]["params"]["freq_factors"]["value"] = invalid
+        with pytest.raises(ValueError, match="divisors"):
+            generate_init_ir_lower_3(ir, {})
+
+
+@pytest.mark.parametrize("extra", [{"stream": True}, {"tools": []}, {"max_tokens": -1}, {"messages": []}])
+def test_http_rejects_unsupported_requests_before_generation(extra):
+    with pytest.raises(ValueError):
+        complete(None, "test", {"messages": [{"role": "user", "content": "hello"}], **extra})

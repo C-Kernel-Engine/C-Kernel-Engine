@@ -2,6 +2,36 @@
   "version": 1,
   "description": "Declarative GGUF-to-CK model contract map. Keep model file tensor names here; keep kernel_maps focused on CK op-to-C-kernel bindings.",
   "architectures": {
+    "llama": {
+      "template": "llama",
+      "family": "llama",
+      "rope_factors": "rope_freqs.weight"
+    },
+    "phi3": {
+      "template": "phi3",
+      "family": "phi3",
+      "metadata_map": {
+        "attention_head_count": "phi3.attention.head_count",
+        "attention_head_count_kv": "phi3.attention.head_count_kv",
+        "attention_key_length": "phi3.attention.key_length",
+        "attention_layer_norm_epsilon": "phi3.attention.layer_norm_epsilon",
+        "attention_layer_norm_rms_epsilon": "phi3.attention.layer_norm_rms_epsilon",
+        "attention_sliding_window": "phi3.attention.sliding_window",
+        "attention_value_length": "phi3.attention.value_length",
+        "block_count": "phi3.block_count",
+        "context_length": "phi3.context_length",
+        "embedding_length": "phi3.embedding_length",
+        "feed_forward_length": "phi3.feed_forward_length",
+        "logit_scale": "phi3.logit_scale",
+        "rope_dimension_count": "phi3.rope.dimension_count",
+        "rope_freq_base": "phi3.rope.freq_base",
+        "tie_word_embeddings": "phi3.tie_word_embeddings",
+        "rope_original_context_length": "phi3.rope.scaling.original_context_length"
+      },
+      "fused_qkv": "attn_qkv.weight",
+      "fused_gate_up": "ffn_up.weight",
+      "short_rope_factors": "rope_factors_short.weight"
+    },
     "inkling2_loop": {
       "template": "inkling2_loop",
       "family": "inkling2_loop",

@@ -4947,6 +4947,16 @@ void rope_precompute_cache(float *cos_cache,
                            const char *scaling_type,
                            float scaling_factor);
 
+void rope_precompute_cache_factored(float *cos_cache,
+                           float *sin_cache,
+                           int max_seq_len,
+                           int head_dim,
+                           float base,
+                           int rotary_dim,
+                           const char *scaling_type,
+                           float scaling_factor,
+                           const float *freq_factors);
+
 /* Parameterized YaRN cache with explicit positions. The BF16 variant stores
  * the exact RNE BF16 cos/sin values consumed by PyTorch BF16 RoPE. */
 void yarn_rope_cache_explicit_positions_f32(float *cos_cache,

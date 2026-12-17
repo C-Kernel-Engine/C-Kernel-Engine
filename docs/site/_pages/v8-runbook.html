@@ -142,6 +142,16 @@
     </div>
 </div>
 
+<h2>Replaying a dense chat checkpoint</h2>
+<p>Use the exact Instruct GGUF and a fresh bundle directory. The circuit selects a chat protocol by the SHA-256 of the embedded template. A different export can require a different protocol. The Llama header fixture uses the publisher template’s fixed date fallback.</p>
+<pre><code>make ck-cli-v8 ck-session-v8
+python version/v8/scripts/ck_run_v8.py run ./Mistral-7B-Instruct-v0.3-Q4_K_M.gguf --run ./build/mistral --context-len 2048 --generate-only
+build/ck-cli-v8 --bundle ./build/mistral --temperature 0
+python -S -m server.session_acceptance ./build/mistral server/tests/fixtures/mistral_v03.json
+python -S -m server.session_http ./build/mistral --port 8080</code></pre>
+<p>The acceptance command compares generated prompt bytes, CKE token IDs, greedy output and stopping across the CLI, REPL, native session and loopback HTTP. The HTTP adapter uses the Python standard library to transport an optional system message and a single user message to the native session. POST JSON to <code>/v1/chat/completions</code> with <code>messages</code>, <code>temperature</code> set to zero and an optional <code>max_tokens</code>. Streaming, tools, conversation history and media are unsupported on this endpoint. Use it for local validation only.</p>
+<p>For the Q4_K_M releases of Llama 3.2 1B and 3B Instruct and Llama 3.1 8B Instruct use <code>llama_header.json</code>. For Devstral Small 2507 use <code>devstral_2507.json</code> with the short system prompt in the fixture. For Phi-3 Mini 4K, Phi-4 Mini and Phi-4 use <code>phi3_mini.json</code>, <code>phi4_mini.json</code> and <code>phi4.json</code> respectively. Phi-4 Mini currently requires the short-context frequency table and rejects windows beyond 4096. The fixtures test one short turn at a 2048-token runtime window. Recheck numerical parity, long contexts and each quantization independently before deployment.</p>
+
 <div class="v8-runbook-hero">
     <div class="v8-runbook-card">
         <h2>What This Runbook Covers</h2>
