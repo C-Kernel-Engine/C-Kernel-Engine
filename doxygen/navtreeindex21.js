@@ -1,5 +1,6 @@
 var NAVTREEINDEX21 =
 {
+"muon__kernels_8c_source.html":[2,0,1,1,164],
 "murmurhash3_8c.html":[2,0,1,3,2],
 "murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7":[2,0,1,3,2,2],
 "murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4":[2,0,1,3,2,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX21 =
 "recurrent__norm__kernels_8c.html":[2,0,1,1,184],
 "recurrent__norm__kernels_8c.html#a1f3ed08a1c84e576dfaf9b1d80a61567":[2,0,1,1,184,4],
 "recurrent__norm__kernels_8c.html#a328ec4c46eb24655b76a45e5370fd9ae":[2,0,1,1,184,0],
-"recurrent__norm__kernels_8c.html#a6f6f541d6771c72b4e9f00d48e43bb25":[2,0,1,1,184,5],
-"recurrent__norm__kernels_8c.html#aad079560beb20153fff9425727c2cf16":[2,0,1,1,184,6]
+"recurrent__norm__kernels_8c.html#a6f6f541d6771c72b4e9f00d48e43bb25":[2,0,1,1,184,5]
 };

@@ -1,5 +1,6 @@
 var NAVTREEINDEX18 =
 {
+"gemm__kernels__q8__0__q8__0__contract_8c.html#aeb957672a1aa94abab5a5aac111742d3":[2,0,1,1,109,31],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#aec4a7eb5a008e4e96463b156bcc636a3":[2,0,1,1,109,20],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#aed3c4bd54098ddb7d345cc239ef7938b":[2,0,1,1,109,15],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#af6a6b1326f1a106a805aa9e0b8f381c6":[2,0,1,1,109,24],
@@ -248,6 +249,5 @@ var NAVTREEINDEX18 =
 "grouped__weighted__rows_8c.html":[2,0,1,1,119],
 "grouped__weighted__rows_8c.html#a43a2bce256149887d9ed75bace12e37b":[2,0,1,1,119,2],
 "grouped__weighted__rows_8c.html#a663979e0a1a16cab1d8740fef930c64f":[2,0,1,1,119,3],
-"grouped__weighted__rows_8c.html#ab7af94539e0c32290ebe2af99ea46563":[2,0,1,1,119,0],
-"grouped__weighted__rows_8c.html#af631d9adecaa7a17a56d45de860345e1":[2,0,1,1,119,1]
+"grouped__weighted__rows_8c.html#ab7af94539e0c32290ebe2af99ea46563":[2,0,1,1,119,0]
 };

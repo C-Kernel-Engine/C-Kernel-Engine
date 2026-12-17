@@ -1,5 +1,6 @@
 var NAVTREEINDEX14 =
 {
+"decision__scoring__backward_8c_source.html":[2,0,1,1,56],
 "decision__tensor__ops_8c.html":[2,0,1,1,57],
 "decision__tensor__ops_8c.html#a03a1e4c3e3f3a2177f99a8bc53107423":[2,0,1,1,57,3],
 "decision__tensor__ops_8c.html#a3b0f37e61a34f1e54a900bdf137a0484":[2,0,1,1,57,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX14 =
 "fp16__convert_8c.html#a12577269c5f3d0e090c2f0190966d306":[2,0,1,1,74,8],
 "fp16__convert_8c.html#a2f7c2536c526cc2a4cc3773133814002":[2,0,1,1,74,1],
 "fp16__convert_8c.html#a46d1de9776d12042ae9491264f297264":[2,0,1,1,74,4],
-"fp16__convert_8c.html#a96dabb7c81bd8038c26f047e9b41d545":[2,0,1,1,74,0],
-"fp16__convert_8c.html#a98a2231fa755660dcd687dc30b32af6f":[2,0,1,1,74,5]
+"fp16__convert_8c.html#a96dabb7c81bd8038c26f047e9b41d545":[2,0,1,1,74,0]
 };

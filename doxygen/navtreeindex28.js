@@ -1,5 +1,6 @@
 var NAVTREEINDEX28 =
 {
+"structQWEN2__0__5B__DECODELayerOffsets.html#a1740d677a1cb121cb0f7b9a48a69662e":[1,0,119,12],
 "structQWEN2__0__5B__DECODELayerOffsets.html#a1f43dcc0be32c72eec901965b81dcbb2":[1,0,119,6],
 "structQWEN2__0__5B__DECODELayerOffsets.html#a25548f3c3f249dc5f79a4a700f4efde4":[1,0,119,0],
 "structQWEN2__0__5B__DECODELayerOffsets.html#a32095f0f14ecbb9080a841f8bb6c55ad":[1,0,119,15],
@@ -248,6 +249,5 @@ var NAVTREEINDEX28 =
 "structck__diffusion__block__request.html":[1,0,30],
 "structck__diffusion__block__request.html#a08162c9bbad9109e66470a2afcd1bb8f":[1,0,30,8],
 "structck__diffusion__block__request.html#a41baea82b939030bfcb3eb2489537836":[1,0,30,10],
-"structck__diffusion__block__request.html#a539b17e1d2ebde3fd9c5cd867b6705f2":[1,0,30,4],
-"structck__diffusion__block__request.html#a781fea21b3e3709c2154444564ea4d1e":[1,0,30,5]
+"structck__diffusion__block__request.html#a539b17e1d2ebde3fd9c5cd867b6705f2":[1,0,30,4]
 };

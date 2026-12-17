@@ -1,5 +1,6 @@
 var NAVTREEINDEX32 =
 {
+"v6_85_2test__generated_2generic__api__test_8c.html#ad06e647ebaa7ddf119a84b3372883422":[2,0,1,7,0,2,8],
 "v6_85_2test__generated_2generic__api__test_8c.html#ad6b9507a08b19cc75f96fad91006c0ed":[2,0,1,7,0,2,23],
 "v6_85_2test__generated_2generic__api__test_8c.html#ad83349574ff3de9af3a4a1472024e10a":[2,0,1,7,0,2,7],
 "v6_85_2test__generated_2generic__api__test_8c.html#adbe6709e5df039baccfa634eb6ac050b":[2,0,1,7,0,2,33],
@@ -248,6 +249,5 @@ var NAVTREEINDEX32 =
 "v6_86_2generated_2ck-kernel-inference_8c.html#a5afc869eed344be9cbe243da013e412e":[2,0,1,8,0,0,27],
 "v6_86_2generated_2ck-kernel-inference_8c.html#a603e2dd5bd6b367a59a0d877038b6acd":[2,0,1,8,0,0,28],
 "v6_86_2generated_2ck-kernel-inference_8c.html#a606a63ce7973b73a0a5ccad95e710bd0":[2,0,1,8,0,0,3],
-"v6_86_2generated_2ck-kernel-inference_8c.html#a72ca7233113b8ab2acbadc710514f3cc":[2,0,1,8,0,0,23],
-"v6_86_2generated_2ck-kernel-inference_8c.html#a83526729f733fbd311a503bf661132b6":[2,0,1,8,0,0,6]
+"v6_86_2generated_2ck-kernel-inference_8c.html#a72ca7233113b8ab2acbadc710514f3cc":[2,0,1,8,0,0,23]
 };
