@@ -350,6 +350,8 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
             offset += size
             continue
         w = weights[name]
+        if isinstance(w, memoryview):
+            w = np.asarray(w)
         if dtype in {"F32", "BF16", "I8", "I32"}:
             storage_dtype = {"F32": np.float32, "BF16": np.uint16, "I8": np.int8, "I32": np.int32}[dtype]
             valid = list(w.shape) == shape and w.dtype == storage_dtype

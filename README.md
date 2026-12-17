@@ -122,6 +122,7 @@ limitations, vision/audio inputs, and long-context operation.
 | **Baidu Unlimited-SVG** | Raster image → SVG file | Reconstructed the rasterized CKE favicon at 1024 and 2048 input sizes using five generated BF16 C stages and a Python host. Multiple images per process, one view per image, up to 8,192 output tokens. Repeating the favicon after a diagram reproduced identical SVG bytes. Review reconstructed text before use. [Setup and command](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#unlimited-svg) |
 | **Baidu Unlimited-OCR** | Image file → decoded text and layout markup | One process read a receipt, a cheque, and the receipt again. Both receipt token sequences matched through EOS. Raw output included an extra year on the receipt and an extra date on the cheque. Python prepares images and drives five generated C stages. [Setup and command](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#unlimited-ocr-reader) |
 | **IBM Granite Docling V2 500M** | PNG/JPEG page → structured DocLang | The local reader reuses a loaded plan for pages of the same geometry. A receipt still produced the same token sequence after a rejected file and a cheque. Coarse and fine tile routes are selectable; difficult cheque fields can be omitted. [Checkpoint, command and page results](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1433) |
+| **Indra Tiny** | Printed Latin images and scanned PDFs → Markdown with HTML tables | All six networks run in generated C with Python page processing. [Run and verify](#indra-tiny-ocr) |
 | **OCRia Nano 1.0.0** | Upright Latin text in an image → detected and recognized text | Generated C runs the detector and Latin recognizer. The image runner handles geometry and assembles the text. Coverage is limited to upright Latin images. [Image command and CPU results](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html) |
 
 ### Native image REPL and HTTP
@@ -1203,3 +1204,50 @@ measure rejected work. Each JSON line identifies the manifest, raw input,
 requested threads, counters and timings. A failed invocation invalidates
 the sweep even if earlier records passed. Use matched hardware and multiple
 trials for performance comparisons.
+
+### Indra Tiny OCR
+
+Use [Datalab's Apache-2.0 Tiny checkpoint](https://huggingface.co/datalab-to/indra-tiny)
+for printed Latin text. The six ONNX models weigh 975,039 bytes in total.
+CKE reads the pinned `.onnx` files as data. Neither the ONNX Python package
+nor ONNX Runtime is needed for import, compilation, inference or verification.
+CKE generates C for orientation, detection, recognition, reading order and
+both table networks. Python still handles image and PDF preparation, text
+decoding and Markdown assembly.
+
+Use a dedicated Python 3.12 environment on Linux with a C compiler. The
+publisher wheel declares ONNX Runtime for its own inference entry point.
+Install just its page helpers and their dependencies as shown below. In
+this environment `pip check` will flag the unused publisher requirement.
+Avoid installing this configuration over a regular Indra installation.
+
+```sh
+python3.12 -m venv .venv-indra
+. .venv-indra/bin/activate
+python -m pip install numpy opencv-python-headless pypdfium2 huggingface_hub jsonschema
+python -m pip install --no-deps indra-ocr==1.3.1
+python version/v8/scripts/run_indra_tiny_v8.py --download --verify --json \
+  tests/fixtures/nano_vl_ocr/receipt.png
+python version/v8/scripts/run_indra_tiny_v8.py scan.pdf > scan.md
+```
+
+Expect `backbone=cke-generated-c`, a per-network call count and a NORTH
+MARKET table with a 13.39 total. The first use of each new input shape
+compiles a checked circuit, so processing a document with many line widths
+can take minutes. Pass multiple paths together to reuse compiled shapes.
+Omit `--download` to require local assets. Use `--assets DIR` to select a
+folder containing all eight files. Each file is checked against its SHA-256
+before use.
+
+The external backend has been removed. `--verify` compares the generated
+recognizer’s frame IDs and logits against a separately folded CKE projection
+on the same features. The page regression checks the complete Markdown
+against nine frozen publisher outputs. These checks measure agreement with
+the reference, including any OCR mistakes.
+
+For the optional published-model test, install pytest and Pillow, then run
+
+```sh
+CKE_INDRA_TINY=build/indra-tiny/3ad0f39b22b21028792139f257a80986b51ea51b \
+  python scripts/nightly_runner.py --tests v8_indra_tiny --require-executed
+```
