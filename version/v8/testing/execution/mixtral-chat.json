@@ -1,0 +1,16 @@
+{
+  "model": "Mixtral 8x7B Instruct v0.1",
+  "capability": "Generate text with indexed Q4_K expert banks",
+  "stages": [
+    "format",
+    "tokenize",
+    "initialize",
+    "prefill",
+    "routed-experts",
+    "decode",
+    "stop",
+    "deliver"
+  ],
+  "status": "partial",
+  "remaining": "Compare full 32-layer execution and token delivery with an independent oracle and verify the router and selected experts. Record independent kernel call counts, native failure propagation and recovery for all stages."
+}
