@@ -366,6 +366,15 @@ def test_checked_acceptance_policy(tmp_path):
         for bits in product((0, 1), repeat=length):
             pairs = [(1, bit) for bit in bits]
             assert policy(pairs) == (length >= 8 and sum(bits[-8:]) < 6)
+    # Count matches on real IDs, including the largest signed int32 token.
+    rng = np.random.default_rng(1663)
+    pairs = rng.integers(0, 2**31, size=(24, 2), dtype=np.int32)
+    pairs[0] = 2147483647
+    pairs[2:8, 1] = pairs[2:8, 0]
+    for end in range(8, len(pairs) + 1):
+        history = pairs[:end]
+        hits = np.count_nonzero(history[-8:, 0] == history[-8:, 1])
+        assert policy(history.tolist()) == (hits < 6)
     for bad in [[(-1, 0)], [(1, 1), (-1, -1)], [(0, -2)]]:
         policy.pairs.fill(-1)
         policy.pairs[-len(bad):] = bad

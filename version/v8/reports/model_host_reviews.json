@@ -77,9 +77,17 @@
       "path": "version/v8/decision/run_bison_backbone.py",
       "symbol": "run",
       "kind": "Python preparation",
-      "stage": "The backbone is invoked as a compiled entry. Python deduplicates tokens and scales selected embedding rows before invocation.",
+      "stage": "Python packs the questions, deduplicates token rows and maps option scores to labels.",
       "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
-      "source_sha256": "575bf71e6b3e509315c3e765e9513cf0f4fe5d89b4060695f1d915b26fa0568f"
+      "source_sha256": "c8ababe2dcddf6243d6dbc35cd104e272108718f71b14b65b74ee3939c0fd057"
+    },
+    {
+      "path": "version/v8/decision/run_bison_backbone.py",
+      "symbol": "execute_graph",
+      "kind": "Python preparation",
+      "stage": "Python loads checkpoint rows, applies the embedding multiplier and binds the arena before invoking the compiled backbone and option readout.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "0d06590f43e7ae6e204adac29c7f7ac47ce166c4416483969d480b8877c24048"
     }
   ],
   "Groundhog": [
@@ -87,9 +95,17 @@
       "path": "version/v8/decision/run_bison_backbone.py",
       "symbol": "run",
       "kind": "Python preparation",
-      "stage": "The backbone is invoked as a compiled entry. Python deduplicates tokens and scales selected embedding rows before invocation.",
+      "stage": "Python packs the questions, deduplicates token rows and maps option scores to labels.",
       "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
-      "source_sha256": "575bf71e6b3e509315c3e765e9513cf0f4fe5d89b4060695f1d915b26fa0568f"
+      "source_sha256": "c8ababe2dcddf6243d6dbc35cd104e272108718f71b14b65b74ee3939c0fd057"
+    },
+    {
+      "path": "version/v8/decision/run_bison_backbone.py",
+      "symbol": "execute_graph",
+      "kind": "Python preparation",
+      "stage": "Python loads checkpoint rows, applies the embedding multiplier and binds the arena before invoking the compiled backbone and option readout.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "0d06590f43e7ae6e204adac29c7f7ac47ce166c4416483969d480b8877c24048"
     }
   ],
   "Clef": [
@@ -338,6 +354,32 @@
       "stage": "Generated C projects the prepared VLM prefix K/V cache and runs grouped expert cross-attention on prepared query rows.",
       "next": "Generate prefix cache, expert query and RoPE, connect the residual and MLP, then certify the full mixed expert stack.",
       "source_sha256": "38a69b23b99fd0e9c69b404132da4429d6e2a1925578b599931e0608aa1f32a6"
+    }
+  ],
+  "Nemotron 3.5 Decision": [
+    {
+      "path": "tests/replay_nemotron_decision.py",
+      "symbol": "prepare",
+      "kind": "Python preparation",
+      "stage": "Python renders one copy of the state per question and constructs disjoint attention ranges.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "12a75a8f4d9c5ab723545f2548098b2ddc2d15ecb387e8488ec0bf19e9f4ab5c"
+    },
+    {
+      "path": "version/v8/decision/run_bison_backbone.py",
+      "symbol": "execute_graph",
+      "kind": "Python preparation",
+      "stage": "Python loads checkpoint rows, applies the embedding multiplier and binds the arena before invoking the compiled backbone and option readout.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "0d06590f43e7ae6e204adac29c7f7ac47ce166c4416483969d480b8877c24048"
+    },
+    {
+      "path": "tests/replay_nemotron_decision.py",
+      "symbol": "decode",
+      "kind": "Python arithmetic",
+      "stage": "Python turns generated option scores into probabilities, confidence and structured answers.",
+      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "source_sha256": "4375cac62db222133550921a8d5402317a10a42b1a877f54ff825376b4cc2977"
     }
   ]
 }

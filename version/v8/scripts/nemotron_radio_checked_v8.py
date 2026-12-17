@@ -1,4 +1,4 @@
-"""Generated single-tile RADIO v2.5-H encoder for Nemotron Nano 12B v2 VL.
+"""Generated single-tile RADIO encoders for Nemotron Nano v2 VL and Super-VL.
 
 This is the FP32 execution lane: imported BF16 weights are widened exactly,
 but intermediate activations are not rounded to BF16 between providers.
@@ -8,9 +8,16 @@ from pathlib import Path
 
 import numpy as np
 
-from version.v8.scripts.instella_vl_checked_v8 import CompiledClipStage, Graph, patch_projection
-from version.v8.scripts.nemotron_vl_checked_v8 import CHANNELS, GRID, validate_publisher_config
-
+from version.v8.scripts.instella_vl_checked_v8 import (
+    CompiledClipStage,
+    Graph,
+    patch_projection,
+)
+from version.v8.scripts.nemotron_vl_checked_v8 import (
+    CHANNELS,
+    GRID,
+    validate_publisher_config,
+)
 
 REGISTERS = 16
 LAYERS = 32
@@ -108,20 +115,23 @@ class CompiledRadioEncoder:
                 or args.get("cpe_max_size") != 2048
                 or "feature_normalizer_config" not in vision or vision["feature_normalizer_config"] is not None):
             raise ValueError("unsupported RADIO block or final normalization")
+        self._compile(directory, read_weight, mean, std, REGISTERS, import_positions)
+
+    def _compile(self, directory, read_weight, mean, std, registers, position_fn):
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=False)
         self.read_weight = read_weight
         self.mean, self.std = np.asarray(mean).copy(), np.asarray(std).copy()
-        self.positions = import_positions(read_weight(RADIO + "patch_generator.pos_embed"))
+        self.positions = position_fn(read_weight(RADIO + "patch_generator.pos_embed"))
         self.registers = widen(read_weight(RADIO + "patch_generator.cls_token.token"))
-        if self.registers.shape != (REGISTERS, CHANNELS):
+        if self.registers.shape != (registers, CHANNELS):
             raise ValueError("unexpected RADIO register extent")
         self.patch = CompiledClipStage(
             directory / "patch", patch_projection(GRID**2, 3 * PATCH**2, CHANNELS),
             {"patch.weight": widen(read_weight(RADIO + "patch_generator.embedder.weight"))},
         )
         self.position = CompiledClipStage(directory / "position", positioned_patches(), {})
-        graph = radio_block(GRID**2 + REGISTERS, CHANNELS, 16, 4 * CHANNELS)
+        graph = radio_block(GRID**2 + registers, CHANNELS, 16, 4 * CHANNELS)
         self.block = CompiledClipStage(directory / "block", graph, self._weights(0, graph.weights))
 
     def _weights(self, layer, keys):
@@ -145,4 +155,59 @@ class CompiledRadioEncoder:
             hidden = self.block(hidden)
             if checkpoint is not None:
                 checkpoint(layer, hidden)
-        return bf16_bits(hidden[REGISTERS:])
+        return bf16_bits(hidden[len(self.registers):])
+
+
+def super_positions(stored):
+    """Bilinear 128 to 32 with half-pixel centers, unlike the Nano aligned corners."""
+    if stored.shape != (1, 128**2, CHANNELS):
+        raise ValueError("unexpected Super-VL position grid")
+    grid = widen(stored).reshape(128, 128, CHANNELS)
+    # Output i samples the mean of source indices 4*i+1 and 4*i+2 on each axis.
+    horizontal = (grid[:, 1::4] + grid[:, 2::4]) * 0.5
+    return ((horizontal[1::4] + horizontal[2::4]) * 0.5).reshape(-1, CHANNELS)
+
+
+class CompiledSuperRadioEncoder(CompiledRadioEncoder):
+    """FP32 RADIO from a fixed RGB tile. The Super-VL projector owns the final norm."""
+
+    def __init__(self, directory, config, read_weight):
+        from version.v8.scripts.nemotron_vl_checked_v8 import validate_super_config
+
+        validate_super_config(config)
+        vision = config["vision_config"]
+        expected = {
+            "num_cls_tokens": 3, "num_registers": 7, "num_hidden_layers": LAYERS,
+            "num_attention_heads": 16, "max_img_size": 2048, "num_channels": 3,
+            "mlp_ratio": 4.0, "qkv_bias": True, "use_swiglu_ffn": False,
+            "layerscale_value": 1.0, "hidden_act": "gelu",
+        }
+        if any(type(vision.get(k)) is not type(v) or vision[k] != v for k,v in expected.items()):
+            raise ValueError("unsupported Super-VL RADIO topology")
+        self._compile(directory, read_weight, vision["norm_mean"], vision["norm_std"],
+                      10, super_positions)
+
+
+class CompiledSuperVisionPrefix:
+    """One 512 x 512 RGB tile to 256 decoder rows, with host orchestration.
+
+    read_weight(name) supplies unmodified BF16 bits from the publisher shards.
+    It never needs to load the language model or MTP head.
+    """
+
+    def __init__(self, directory, config, read_weight):
+        from version.v8.scripts.nemotron_vl_checked_v8 import (
+            FINAL_NORM,
+            CompiledSuperProjector,
+        )
+
+        directory = Path(directory)
+        self.encoder = CompiledSuperRadioEncoder(directory / "radio", config, read_weight)
+        names = (FINAL_NORM + ".weight", FINAL_NORM + ".bias",
+                 "mlp1.0.weight", "mlp1.1.weight", "mlp1.3.weight")
+        self.projector = CompiledSuperProjector(
+            directory / "projection", config, {key: read_weight(key) for key in names}
+        )
+
+    def __call__(self, rgb, *, checkpoint=None):
+        return self.projector(self.encoder(rgb, checkpoint=checkpoint))

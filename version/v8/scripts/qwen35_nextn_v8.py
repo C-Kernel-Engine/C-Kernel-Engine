@@ -8,53 +8,11 @@ def nextn_ingress(rows, width, epsilon):
     """Consume selected token embeddings and post-final-norm target hidden states."""
     if type(rows) is not int or rows < 1 or type(width) is not int or width < 1 or width % 16:
         raise ValueError("Q8_0 needs positive rows and a joined width divisible by 32")
-    if type(epsilon) not in (int, float) or not math.isfinite(epsilon) or epsilon <= 0:
-        raise ValueError("invalid normalization epsilon")
+    from version.v8.scripts.checked_circuit_authoring_v8 import normalized_pair
+
     g = Graph("qwen35_nextn_ingress", rows, width, 1, 2 * width)
-    del g.buffers["input"]
+    normalized_pair(g, width, epsilon, {"enorm": "nextn.enorm", "hnorm": "nextn.hnorm"})
     elements = rows * width
-    for source, role in (("embedding", "enorm"), ("hidden", "hnorm")):
-        g.buffers[source] = {"shape": [rows, width]}
-        g.op(
-            role,
-            "rmsnorm_rows_checked",
-            "rmsnorm_rows_checked_f32",
-            {"input": "external:" + source},
-            width,
-            {
-                "input_elements": elements,
-                "input_stride": width,
-                "gamma_elements": width,
-                "output_elements": elements,
-                "output_stride": width,
-                "rows": rows,
-                "width": width,
-            },
-            refs={"gamma": g.weight("nextn." + role, width)},
-            R=rows,
-            C=width,
-            eps=epsilon,
-        )
-    g.op(
-        "joined",
-        "concat_feature_rows_checked",
-        "concat_feature_rows_checked_f32",
-        {"left": "enorm", "right": "hnorm"},
-        2 * width,
-        {
-            "left_elements": elements,
-            "right_elements": elements,
-            "output_elements": 2 * elements,
-            "rows": rows,
-            "left_width": width,
-            "right_width": width,
-            "width": 2 * width,
-        },
-        R=rows,
-        L=width,
-        C=width,
-        J=2 * width,
-    )
     g.weights["nextn.eh_proj"] = ([width, 2 * width], "Q8_0")
     g.op(
         "projected",
@@ -145,7 +103,7 @@ def packed_stride(storage, width):
 
 
 def nextn_block(text, capacity, storage="F32"):
-    """Dense, single-layer text NextN. The tied table serves lookup and logits."""
+    """Dense, single-layer text NextN. Share lookup and logits only for tied checkpoints."""
     from version.v8.scripts.checked_circuit_authoring_v8 import linear
 
     w, inner, vocab = text["hidden_size"], text["intermediate_size"], text["vocab_size"]
@@ -161,7 +119,7 @@ def nextn_block(text, capacity, storage="F32"):
             or text["model_type"] != "qwen3_5_text"
             or type(text["mtp_num_hidden_layers"]) is not int or text["mtp_num_hidden_layers"] != 1
             or text["attention_bias"] is not False or text["attn_output_gate"] is not True
-            or text["tie_word_embeddings"] is not True or text["mtp_use_dedicated_embeddings"] is not False):
+            or type(text.get("tie_word_embeddings")) is not bool or text["mtp_use_dedicated_embeddings"] is not False):
         raise ValueError("unsupported dense NextN geometry or configuration")
     rd = int(d * fraction)
     g = Graph("qwen35_nextn", 1, w, h, inner)
@@ -194,19 +152,20 @@ def nextn_block(text, capacity, storage="F32"):
 
     block = g.circuit["block_types"]["block"]
     g.ops = block["header"]
+    embedding = "tied.weight" if text["tie_word_embeddings"] else "embed_tokens.weight"
     if storage != "F32":
         stride = packed_stride(storage, w)
         provider = f"embedding_lookup_{storage.lower()}_checked"
-        g.weights["tied.weight"] = ([vocab, w], storage)
+        g.weights[embedding] = ([vocab, w], storage)
         g.op("embedding", provider, provider + "_f32", {"ids": "external:token"}, w,
              dict(tokens=1, vocabulary=vocab, width=w, ids_elements=1, table_bytes=vocab * stride,
-                  output_elements=w), refs={"table": "tied.weight"}, T=1, V=vocab, C=w)
+                  output_elements=w), refs={"table": embedding}, T=1, V=vocab, C=w)
     else:
         g.op("embedding", "embedding_lookup_token_major_checked", "audio_text_embedding_token_major_f32",
              {"ids": "external:token"}, w,
              dict(id_elements=1, table_elements=vocab*w, vocabulary=vocab, channels=w,
                   table_stride=w, output_elements=w, tokens=1, output_stride=w),
-             refs={"table": g.weight("tied.weight", vocab, w)}, T=1, V=vocab, C=w)
+             refs={"table": g.weight(embedding, vocab, w)}, T=1, V=vocab, C=w)
     norm("enorm", "embedding", w, "mtp.pre_fc_norm_embedding")
     norm("hnorm", "external:hidden", w, "mtp.pre_fc_norm_hidden")
     g.op("joined", "concat_feature_rows_checked", "concat_feature_rows_checked_f32",
@@ -258,7 +217,7 @@ def nextn_block(text, capacity, storage="F32"):
 
     g.ops = block["footer"]
     norm("draft_hidden", "ffn_residual", w, "mtp.norm")
-    project("draft_logits", "draft_hidden", w, vocab, "tied")
+    project("draft_logits", "draft_hidden", w, vocab, "tied" if text["tie_word_embeddings"] else "lm_head")
     g.op("proposal", "argmax_last_row_checked", "audio_argmax_last_row_checked_f32",
          {"values": "draft_logits"}, 1,
          dict(values_elements=vocab, rows=1, channels=vocab, row_stride=vocab, selected_elements=1),
@@ -275,18 +234,22 @@ def nextn_block(text, capacity, storage="F32"):
         )},
     }
     config = dict(num_layers=1, embed_dim=w, intermediate_size=inner, num_heads=h, num_kv_heads=kv,
-                  head_dim=d, context_length=capacity, max_seq_len=capacity, vocab_size=vocab,
+                  head_dim=d, context_length=capacity, max_seq_len=capacity, vocab_size=vocab, prefill_chunk_length=1,
                   activation_buffer_dtypes={k: "i32" if k in ("token", "proposal") else "fp32" for k in g.buffers})
     return g.finish(), config
 
 
-def prepare_nextn_weights(text, graph, tensors, table):
+def prepare_nextn_weights(text, graph, tensors, table, *, lm_head=None):
     """Split query/gate per head without unpacking blocks. Lift BF16 scales and dense weights once."""
     q = "mtp.layers.0.self_attn.q_proj.weight"
     gate = "mtp.layers.0.self_attn.gate_proj.weight"
-    if set(tensors) != set(graph.weights) - {"tied.weight", gate}:
+    if text["tie_word_embeddings"] is not (lm_head is None):
+        raise ValueError("untied NextN requires a separate LM head, tied NextN forbids one")
+    tables = ({"tied.weight": table} if lm_head is None else
+              {"embed_tokens.weight": table, "lm_head.weight": lm_head})
+    if not set(tables).issubset(graph.weights) or set(tensors) != set(graph.weights) - set(tables) - {gate}:
         raise ValueError("incomplete or unexpected draft tensors")
-    arrays = {**tensors, "tied.weight": table}
+    arrays = {**tensors, **tables}
     weights = {}
     for key, raw in arrays.items():
         shape = graph.weights[key][0].copy()
@@ -323,14 +286,14 @@ class NextNSession:
     becomes the next anchor. Only authoritative hidden rows may enter retained KV.
     """
 
-    def __init__(self, directory, text, tensors, table, capacity, steps, *, storage="F32"):
+    def __init__(self, directory, text, tensors, table, capacity, steps, *, storage="F32", lm_head=None):
         from version.v8.scripts.checked_mtp_session_v8 import NativeDraftSession
         from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
         if type(steps) is not int or not 1 <= steps <= capacity:
             raise ValueError("invalid speculation bound")
         graph, config = nextn_block(text, capacity, storage)
-        weights = prepare_nextn_weights(text, graph, tensors, table)
+        weights = prepare_nextn_weights(text, graph, tensors, table, lm_head=lm_head)
         self.width, self.vocab = text["hidden_size"], text["vocab_size"]
         self.capacity, self.steps = capacity, steps
         block = directory / "block"
