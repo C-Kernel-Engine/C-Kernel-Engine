@@ -38,6 +38,7 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 
 from gguf_tokenizer import GGUFTokenizer  # type: ignore  # noqa: E402
 from vision_bridge_runtime_v8 import (  # type: ignore  # noqa: E402
+    copy_vision_rows,
     declare_named_activation_api,
     resolve_vision_bridge_contract,
     try_named_activation_view,
@@ -3266,7 +3267,7 @@ def _planned_encoder_prefix_shape(runtime: dict[str, Any]) -> tuple[int, int]:
     )
     embed_dim = int(bridge.get("embed_dim", 0) or 0)
     output_nbytes = int(bridge.get("used_nbytes", 0) or 0)
-    row_nbytes = embed_dim * ctypes.sizeof(ctypes.c_float)
+    row_nbytes = embed_dim * int(bridge.get("itemsize", 4))
     if embed_dim <= 0 or output_nbytes <= 0 or output_nbytes % row_nbytes:
         raise RuntimeError(
             "invalid planned encoder bridge output: "
@@ -3701,10 +3702,8 @@ def _run_encoder(
             output_ptr = base_ptr + _activation_runtime_offset(layout, output_buf)
             output_nbytes = int(bridge["used_nbytes"])
 
-        output_len = output_nbytes // ctypes.sizeof(ctypes.c_float)
-        if output_ptr == 0 or output_len <= 0 or output_len % embed_dim != 0:
-            raise RuntimeError(f"invalid encoder bridge output: output_len={output_len} embed_dim={embed_dim}")
-        prefix_tokens = output_len // embed_dim
+        embeddings = copy_vision_rows(output_ptr, output_nbytes, bridge)
+        prefix_tokens = len(embeddings) // embed_dim
         prefix_grid_x = int(merged_grid_x or max(1, int(layout_cfg.get("vision_grid_w", 0) or 0) // max(1, merge_size)))
         prefix_grid_y = int(merged_grid_y or max(1, int(layout_cfg.get("vision_grid_h", 0) or 0) // max(1, merge_size)))
         local_prefix_text_pos = _local_prefix_text_pos_for_policy(
@@ -3713,8 +3712,6 @@ def _run_encoder(
             prefix_grid_x,
             prefix_grid_y,
         )
-        embeddings = array("f")
-        embeddings.frombytes(ctypes.string_at(output_ptr, output_nbytes))
         output_copy_ms = (time.perf_counter() - output_copy_t0) * 1000.0
         memory_evidence["after_output_copy"] = _memory_snapshot()
         # The copied prefix is the encoder's only cross-stage payload.  Drop

@@ -218,7 +218,7 @@ def test_unsupported_geometry(change):
 
 
 def test_quant_blocks():
-    from version.v8.scripts.mtp_packing_v8 import pack
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import pack_weight_rows as pack
     with pytest.raises(ValueError, match="complete"):
         pack(np.zeros((2, 16), "f4"), "Q8_0")
     with pytest.raises(ValueError, match="scale"):

@@ -139,6 +139,8 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         for variant in provider["impl"].get("variants", []):
             provider_defines.update(CHECKED_PROVIDER_DEFINES.intersection(variant.get("compile_flags", [])))
         selected[provider['id']] = hashlib.sha256(json.dumps(provider, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if not policy["openmp"] and "src/kernels/attention_kernels.c" in sources:
+        provider_defines.add("-DCK_SERIAL_ATTENTION")
     if provider_defines:
         policy = {**policy, "provider_defines": sorted(provider_defines)}
     # Generated code remains ISO C checked. Legacy dependencies include POSIX
@@ -262,9 +264,16 @@ def compile_declared_f32_graph(folder,graph,weights, *, source_config=None, **bu
 class SharedWeightArena:
     """Serial checked variants with identical weight layouts and overlapping scratch space."""
 
-    def __init__(self, *, directory=None):
+    def __init__(self, *, directory=None, backing_path=None):
         # Large models use a reclaimable temporary file. Secondary variants
         # map it copy-on-write so that scratch writes cannot corrupt live state.
+        if backing_path is not None:
+            if directory is not None:
+                raise ValueError("choose either temporary or persistent storage")
+            self.backing = open(backing_path, "x+b")
+            self.private_variants = True
+            self.layout = None
+            return
         self.private_variants = directory is not None
         self.backing = (tempfile.TemporaryFile(dir=directory) if self.private_variants
                         else os.fdopen(os.memfd_create("cke-weights"), "w+b"))
