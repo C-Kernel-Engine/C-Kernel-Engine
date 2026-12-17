@@ -5781,6 +5781,13 @@ CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c
 CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
+.PHONY: ck-reader-v8
+ck-reader-v8: $(BUILD_DIR)/reader.so
+
+$(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
+
 $(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
@@ -7256,6 +7263,7 @@ test-kernel-maps:
 		tests/test_v8_unlimited_ocr_dense_prefill.py \
 		tests/test_v8_unlimited_ocr_routed_prefill.py \
 		tests/test_v8_unlimited_ocr_prefill_logits.py \
+		tests/test_v8_unlimited_svg.py \
 		tests/test_v8_granite_docling_decoder.py \
 		tests/test_v8_granite_docling_text_logits.py \
 		tests/test_v8_granite_docling_receipt.py \
