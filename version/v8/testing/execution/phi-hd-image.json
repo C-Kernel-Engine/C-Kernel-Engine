@@ -1,0 +1,19 @@
+{
+  "model": "Phi-3.5 Vision Instruct",
+  "capability": "Generate a single-crop image answer through the class-token encoder",
+  "stages": [
+    "format",
+    "tokenize",
+    "initialize",
+    "rgb-normalization",
+    "encoder",
+    "projector",
+    "visual-prefix",
+    "prefill",
+    "decode",
+    "stop",
+    "deliver"
+  ],
+  "status": "partial",
+  "remaining": "Compare projected rows and generated answers through all four interfaces on both CPUs. Verify decoder state after failures. Record independent kernel call counts, native failure propagation and recovery for all stages."
+}
