@@ -1701,6 +1701,29 @@ CK_UNLIMITED_SVG_TREE64=1 CK_UNLIMITED_SVG_ORACLE_STEPS=all python -m pytest -qs
   every choice. The first prefill logits already differ, so the isolated result
   does not certify end-to-end parity.</p>
 
+  <h4>Isolate prefill projection differences with X-Ray</h4>
+  <p>When the input to a BF16 projection agrees with the reference, replay the
+  captured operands before investigating downstream attention or cache writes.
+  For a checked BF16 projection packet with a feature width divisible by 64, run</p>
+  <pre><code>python -m version.v8.scripts.replay_bf16_projection_bundle_v8 packet/bundle.json replay-output --tree64</code></pre>
+  <p>Use a new output directory. Check <code>capture_reproduced</code> in
+  <code>replay.json</code> first. If true, compare <code>oracle_exact_count</code>
+  with the count under <code>tree64_candidate</code>. The default projection
+  accumulates in FP64 and rounds through FP32 to BF16. The alternative reduces
+  64 FP32 lanes in a tree. Even with identical inputs and BF16 outputs, the
+  sums can fall on opposite sides of a rounding midpoint. Exit code 3 still
+  reports a failed original comparison even if the candidate matches.</p>
+
+  <h4 id="unlimited-svg-prefill-todo">Unlimited-SVG prefill TODO</h4>
+  <ul>
+    <li>Trace the remaining differences after layer-zero Q, K and V through
+    attention, expert routing and cache writes using identical inputs.</li>
+    <li>Resolve independent prefill drift and rerun the strict favicon comparison
+    above without seeding CKE with reference history. Track the initial maximum
+    absolute logit error (0.84375) and the 21 differing token choices in 387
+    positions from the P3 tree64 decode run. Keep the existing tolerances.</li>
+  </ul>
+
   <h3 id="unlimited-ocr-reader">Read a document with Unlimited-OCR</h3>
   <p>From the repository root on Linux, use the v8 Python environment with Pillow, tokenizers
   and a C compiler. Download the two pinned publisher files once. Set the work directory to a
