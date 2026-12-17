@@ -1,5 +1,8 @@
 var NAVTREEINDEX26 =
 {
+"structCKLayerOptimizerOffsets.html#aa94d07c14ed486b3784ca75ec9b1de27":[1,0,71,22],
+"structCKLayerOptimizerOffsets.html#aaed37ef9a87c641294a6598ba1166f7f":[1,0,71,31],
+"structCKLayerOptimizerOffsets.html#abb647ae7c60c93c7ee61deeabc9d8562":[1,0,71,25],
 "structCKLayerOptimizerOffsets.html#abeb389a924018bda89771dc56a70c2c0":[1,0,71,33],
 "structCKLayerOptimizerOffsets.html#ac4940fcc8708472a83f4622f033ebbb6":[1,0,71,18],
 "structCKLayerOptimizerOffsets.html#acc3a91921a8d0090974ece0cffbd375c":[1,0,71,17],
@@ -246,8 +249,5 @@ var NAVTREEINDEX26 =
 "structCKTokenDecoderV8.html#ad32acc9e4d9c1543b254dfcf45324435":[1,0,94,3],
 "structCKTokenDecoderV8.html#aff9e9844ab3a53751c4079c5b6fec45b":[1,0,94,6],
 "structCKTokenizer.html":[1,0,95],
-"structCKTokenizer.html#a0e16f753888edda5716eefba903d6001":[1,0,95,2],
-"structCKTokenizer.html#a0eb8ddbada16659161f4c11444a5ef34":[1,0,95,22],
-"structCKTokenizer.html#a121603ec2a9e2cbd377932d783dde05d":[1,0,95,25],
-"structCKTokenizer.html#a1ef21faeef58ae6154e1f03fe76e3377":[1,0,95,14]
+"structCKTokenizer.html#a0e16f753888edda5716eefba903d6001":[1,0,95,2]
 };

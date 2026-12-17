@@ -48,7 +48,7 @@ var searchData=
   ['levels_45',['levels',['../structCacheTopology.html#a312d10896e318962d7a948eb04aaddd0',1,'CacheTopology']]],
   ['line_5fsize_5fbytes_46',['line_size_bytes',['../structCacheInfo.html#a6998f8578822bdc01a41f3a9d695e7ac',1,'CacheInfo']]],
   ['linear_5fargs_47',['LINEAR_ARGS',['../linear__rows__packed__k__checked_8c.html#a0d9c588b2a76ce9caa83da835e818ea8',1,'linear_rows_packed_k_checked.c']]],
-  ['linear_5frows_5fbf16_5fchecked_48',['linear_rows_bf16_checked',['../linear__rows__bf16__checked_8c.html#a6bee813dd5d2f63ab93dee0b8a3daff9',1,'linear_rows_bf16_checked.c']]],
+  ['linear_5frows_5fbf16_5fchecked_48',['linear_rows_bf16_checked',['../linear__rows__bf16__checked_8c.html#a59fff6856de71913879ab645e6b12239',1,'linear_rows_bf16_checked.c']]],
   ['linear_5frows_5fbf16_5fchecked_2ec_49',['linear_rows_bf16_checked.c',['../linear__rows__bf16__checked_8c.html',1,'']]],
   ['linear_5frows_5fbf16_5finterleaved64_5fchecked_2ec_50',['linear_rows_bf16_interleaved64_checked.c',['../linear__rows__bf16__interleaved64__checked_8c.html',1,'']]],
   ['linear_5frows_5fbf16_5flanes_5fchecked_2ec_51',['linear_rows_bf16_lanes_checked.c',['../linear__rows__bf16__lanes__checked_8c.html',1,'']]],
