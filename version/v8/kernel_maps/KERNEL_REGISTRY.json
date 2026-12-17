@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 811,
+      "total": 812,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -108,6 +108,7 @@
         "bias_rows_bf16_checked": 1,
         "broadcast_add_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
+        "calibrated_prefix_softmax_rows_checked": 1,
         "cast_bf16_f32_checked": 1,
         "cast_f32_bf16_checked": 1,
         "causal_depthwise_residual_checked": 2,
@@ -48048,6 +48049,204 @@
       "notes": "FP32 add of each row and a shared channel vector. Inference only; no backward provider claimed.",
       "name": "broadcast_add_rows_checked_f32",
       "_source_file": "broadcast_add_rows_checked_f32.json"
+    },
+    {
+      "id": "calibrated_prefix_softmax_rows_checked_f32",
+      "op": "calibrated_prefix_softmax_rows_checked",
+      "variant": "contiguous_fp32_stable",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "counts",
+          "dtype": "i32",
+          "shape": [
+            "R"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "temperatures",
+          "dtype": "fp32",
+          "shape": [
+            "R"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "R",
+        "C"
+      ],
+      "impl": {
+        "function": "ck_calibrated_prefix_softmax_rows_f32",
+        "c_declaration": "int ck_calibrated_prefix_softmax_rows_f32(const float *logits, size_t logits_elements, const int32_t *counts, size_t count_elements, const float *temperatures, size_t temperature_elements, float *output, size_t output_elements, size_t rows, size_t columns);",
+        "sources": [
+          "src/kernels/decision_tensor_ops.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "source": "activation:logits",
+            "cast": "const float*",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "logits_elements",
+            "source": "runtime:logits_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "counts",
+            "source": "activation:counts",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:counts"
+            ]
+          },
+          {
+            "name": "count_elements",
+            "source": "runtime:count_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "temperatures",
+            "source": "activation:temperatures",
+            "cast": "const float*",
+            "ports": [
+              "input:temperatures"
+            ]
+          },
+          {
+            "name": "temperature_elements",
+            "source": "runtime:temperature_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "columns",
+            "source": "runtime:columns",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "notes": "Validate every active prefix before writing. Subtract the finite row maximum, store FP32 exponential terms, sum in FP64, normalize and zero the inactive suffix. Apply positive FP32 per-row temperatures to log probabilities with max subtraction and ascending FP64 normalization. Preserve exact zeros.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "C": "columns"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "logits",
+            "elements": "logits_elements",
+            "rows": "rows",
+            "width": "columns",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "counts",
+            "elements": "count_elements",
+            "rows": "rows",
+            "width": 1,
+            "element_bytes": 4,
+            "storage_dtype": "i32"
+          },
+          {
+            "pointer": "temperatures",
+            "elements": "temperature_elements",
+            "rows": "rows",
+            "width": 1,
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "columns",
+            "element_bytes": 4,
+            "storage_dtype": "fp32"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sage_decision.py"
+        ],
+        "oracle": "Independent masked softmax and publisher probability calibration."
+      },
+      "operation_interface": "softmax.calibrated_prefix_rows.fp32.v1",
+      "name": "calibrated_prefix_softmax_rows_checked_f32",
+      "_source_file": "calibrated_prefix_softmax_rows_checked_f32.json"
     },
     {
       "id": "cast_bf16_f32_checked",

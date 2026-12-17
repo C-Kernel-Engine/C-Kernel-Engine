@@ -10,58 +10,78 @@ from pathlib import Path
 
 import numpy as np
 
-from version.v8.decision.run_sage_decision import REPO, REVISION, readout
-
-HASHES = {
-    "chat_template.jinja": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
-    "config.json": "db02e813706061667dd9a68b11dbbd2baa0acac165b3637ba62e76683dfad521",
-    "inference.py": "c8cf07d4e8532a6a3e40becd48189dace70980b67f51248fce304118fd1961b3",
-    "merges.txt": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
-    "model-language-0001-save_rank0.safetensors": "3028ea7e8073dcee511b4b8a269768217721089bca7f613dd43c6c7ce0f5436a",
-    "model-projector-0001-save_rank0.safetensors": "52e764804f04eaa35576d21e9b815567314402b86371d54a5bfb27b43e710d8f",
-    "model-vision-0001-save_rank0.safetensors": "bf8e03e3be40018e51037b46bb8ebe0471e2aceb394ad988632cce2c87d2e177",
-    "model.safetensors.index.json": "f71a08fca77f74382c1b358bbf958bdbc9f82008c1bd7e9a842fc412eeec3ba9",
-    "preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
-    "tokenizer.json": "43d60aa08045cab4d8165c8d104ea2badefa956be2750be0dcb0daa86dc9786e",
-    "tokenizer_config.json": "5ce7343f1e37a556bd0839385c2a1447292a77bb11229d7d17fd1dc26ffa5d5c",
-    "video_preprocessor_config.json": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
-    "vocab.json": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
-}
+from version.v8.decision.run_sage_decision import (
+    CHECKPOINTS,
+    GEOMETRY,
+    REPO,
+    REVISION,
+    readout,
+)
 
 
-def publisher(folder):
-    for name, expected in HASHES.items():
+def publisher(folder, *, frontend_only=False):
+    config = folder / "config.json"
+    digest = (
+        hashlib.sha256(config.read_bytes()).hexdigest() if config.is_file() else None
+    )
+    size = next(
+        (k for k, v in CHECKPOINTS.items() if v["hashes"]["config.json"] == digest),
+        None,
+    )
+    if size is None:
+        raise ValueError("unexpected checkpoint config")
+    pin = CHECKPOINTS[size]
+    for name, expected in pin["hashes"].items():
         with (folder / name).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                 raise ValueError(f"unexpected checkpoint file: {name}")
     cfg = json.loads((folder / "config.json").read_text())
     policy = cfg["sage_decision_attention"]
     kinds = cfg["text_config"]["layer_types"]
-    if (
-        policy["mode"] != "noncausal_full_attention"
-        or kinds.count("full_attention") != 6
-        or kinds.count("linear_attention") != 18
-    ):
+    if policy["mode"] != "noncausal_full_attention" or kinds != (
+        ["linear_attention"] * 3 + ["full_attention"]
+    ) * (GEOMETRY[size][1] // 4):
         raise ValueError("Sage hybrid attention policy mismatch")
     # Load the reviewed publisher harness only from the pinned source bytes.
     source = (folder / "inference.py").read_bytes()
-    if hashlib.sha256(source).hexdigest() != HASHES["inference.py"]:
+    if hashlib.sha256(source).hexdigest() != pin["hashes"]["inference.py"]:
         raise ValueError("publisher source mismatch")
+    if frontend_only:
+        # Use only the reviewed pure request compiler. The heavy imports and
+        # model implementation are reserved for the independent oracle.
+        source = (
+            source.split(b"import torch", 1)[0]
+            + b"MODEL_NAME ="
+            + source.split(b"MODEL_NAME =", 1)[1].split(
+                b"def validate_temperature(", 1
+            )[0]
+        )
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "inference.py"
         path.write_bytes(source)
-        spec = importlib.util.spec_from_file_location("sage_15_reference", path)
+        spec = importlib.util.spec_from_file_location(
+            "sage_15_frontend" if frontend_only else "sage_15_reference", path
+        )
         api = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = api
         spec.loader.exec_module(api)
+    api.revision = pin["revision"]
+    api.size = size
     return api
 
 
 def export_inputs(directory, hidden, weights, positions, counts):
     directory.mkdir()
-    data = {"model": REPO, "revision": REVISION, "format": "sage-bf16-v1",
-            "rows": len(hidden), "labels": len(weights), "positions": positions,
-            "counts": counts, "sha256": {}}
+    data = {
+        "model": REPO,
+        "revision": REVISION,
+        "format": "sage-bf16-v1",
+        "rows": len(hidden),
+        "labels": len(weights),
+        "positions": positions,
+        "counts": counts,
+        "sha256": {},
+    }
     for name, tensor in (("hidden.bf16", hidden), ("weights.bf16", weights)):
         blob = tensor.astype("<u2", copy=False).tobytes()
         (directory / name).write_bytes(blob)
@@ -72,10 +92,12 @@ def export_inputs(directory, hidden, weights, positions, counts):
 def predict(api, engine, request, folder, verify, *, export=None):
     import torch
 
+    if export is not None and api.size != "0.8B":
+        raise ValueError("only 0.8B packets can be exported")
     backend = engine.backend
     if (
         backend.attention_mode != "noncausal_full_attention"
-        or backend.noncausal_layers != 6
+        or backend.noncausal_layers != GEOMETRY[api.size][1] // 4
     ):
         raise ValueError("noncausal full attention required")
     row = api.validate_request(request, capacity=len(backend.symbols))
@@ -128,8 +150,8 @@ def predict(api, engine, request, folder, verify, *, export=None):
     for answer in result["answers"].values():
         answer["decision"] = api.argmax(answer["probabilities"])
     result.update(
-        model=REPO,
-        revision=REVISION,
+        model="internlm/" + api.MODEL_NAME,
+        revision=api.revision,
         backend="publisher-bf16+cke-readout",
         input_tokens=len(hidden),
         positions=positions.tolist(),
@@ -159,8 +181,13 @@ def predict(api, engine, request, folder, verify, *, export=None):
             "max_probability_error": max(errors),
         }
     if export is not None:
-        export_inputs(export, hidden.view(torch.uint16).numpy(), weights.view(torch.uint16).numpy(),
-                      positions.tolist(), counts)
+        export_inputs(
+            export,
+            hidden.view(torch.uint16).numpy(),
+            weights.view(torch.uint16).numpy(),
+            positions.tolist(),
+            counts,
+        )
     return result
 
 
@@ -169,16 +196,25 @@ def main():
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("requests", type=Path, nargs="+")
     parser.add_argument("--verify", action="store_true")
-    parser.add_argument("--export", type=Path, help="new folder for one CKE readout packet")
+    parser.add_argument(
+        "--export", type=Path, help="new folder for one CKE readout packet"
+    )
     args = parser.parse_args()
-    if args.export and (len(args.requests) != 1 or args.export.exists() or not args.verify):
+    if args.export and (
+        len(args.requests) != 1 or args.export.exists() or not args.verify
+    ):
         parser.error("--export requires --verify, one request and a new directory")
     api = publisher(args.checkpoint)
     engine = api.DecisionEngine(checkpoint=args.checkpoint, device="cpu")
     for path in args.requests:
         with tempfile.TemporaryDirectory() as folder:
             result = predict(
-                api, engine, json.loads(path.read_text()), Path(folder), args.verify, export=args.export
+                api,
+                engine,
+                json.loads(path.read_text()),
+                Path(folder),
+                args.verify,
+                export=args.export,
             )
             print(json.dumps(result, allow_nan=False), flush=True)
 

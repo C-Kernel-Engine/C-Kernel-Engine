@@ -143,6 +143,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "gelu_erf_backward_checked": "gelu_erf_backward_checked",
     "grouped_weighted_rows_backward_checked": "grouped_weighted_rows_backward_checked",
     "grouped_softmax_weighted_rows_checked": "grouped_softmax_weighted_rows_checked",
+    "calibrated_prefix_softmax_rows_checked": "calibrated_prefix_softmax_rows_checked",
     "prefix_softmax_rows_checked": "prefix_softmax_rows_checked",
     "token_span_mean_checked": "token_span_mean_checked",
     "last_valid_row_checked": "last_valid_row_checked",

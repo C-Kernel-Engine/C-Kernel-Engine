@@ -18,7 +18,7 @@ REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
 EXPECTED_GOVERNED_MAP_COUNT = 345
-EXPECTED_MAP_OWNED_ABI_COUNT = 684
+EXPECTED_MAP_OWNED_ABI_COUNT = 685
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -258,6 +258,7 @@ class V8KernelCallABITests(unittest.TestCase):
         ):
             self.assertIn(provider, call_abis)
         self.assertIn("grouped_sigmoid_router_checked_f32", call_abis)
+        self.assertIn("calibrated_prefix_softmax_rows_checked_f32", call_abis)
         self.assertIn("rope_split_yarn_position_f32_checked", call_abis)
         self.assertIn("diffusion_unit_guidance_checked", call_abis)
         self.assertIn("linear_rows_iq2_xs_q8_k_checked_f32", call_abis)

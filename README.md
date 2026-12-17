@@ -894,6 +894,67 @@ python version/v8/decision/run_sage_decision.py build/sage-support
 This measures readout parity for the 0.8B checkpoint. Accuracy on independent
 decision benchmarks and other checkpoint sizes remains unverified.
 
+#### Experimental generated backbone
+
+The `tests.replay_sage_native` diagnostic runs generated BF16 vision, positioned
+feature prefill and candidate scoring. Python prepares requests, binds arrays,
+formats answers and builds the shape-specific readout. C computes the
+temperature-adjusted probabilities. This is a diagnostic path. On Ryzen the
+portable tiled attention provider diverges from the publisher CPU SDPA
+result. Use `tests.replay_sage_decision` for verified scores.
+
+Use the pinned environment above on the **same CPU** for conversion and
+verification. The exponential of the recurrent decay parameters can differ
+by one FP32 step across builds. Verification checks those parameters before
+execution. Use a CKE engine built for AVX-512 with OpenMP oneDNN and MKL
+vision RoPE support. Set `CK_MKL_LIBRARY` and `CK_SLEEF_LIBRARY` to libraries
+exporting the required math functions. The measured run used oneDNN 3.7.1
+and the pinned CPU libtorch math exports. A SYCL-only oneDNN build is
+incompatible. Only use locally generated libraries from a trusted build.
+
+```bash
+mkdir -p build/sage/{text,vision}
+for kind in text vision; do
+  arch=qwen35
+  if [ "$kind" = vision ]; then arch=qwen3_vl_vision; fi
+  dir=build/sage/$kind
+  python version/v8/scripts/convert_safetensors_to_bump_v8.py \
+    --checkpoint "$CKE_SAGE_08B" --arch "$arch" --output "$dir/weights.bump" \
+    --manifest-out "$dir/weights_manifest.json" --config-out "$dir/config.json"
+done
+python -m version.v8.decision.build_sage_backbone \
+  build/sage/text/weights_manifest.json build/sage/native --context 1024 \
+  --vision build/sage/vision --image tests/fixtures/nano_vl_ocr/receipt.png
+python -m tests.replay_sage_native "$CKE_SAGE_08B" \
+  build/sage/text build/sage/native --vision build/sage/vision --verify --repeat 3 \
+  tests/fixtures/sage_decision/support.json tests/fixtures/sage_decision/receipt.json
+```
+
+Use a separate directory per checkpoint and vision geometry. One still image
+is supported. Omit both vision build arguments and the runtime vision option
+for text. The JSON separates decision agreement, hidden errors, exact logits
+and probability error. Verification returns nonzero after the sweep if any
+active logit differs, any winner changes or probability error exceeds 1e-6.
+A repeat count above one adds one warmup. Compare text backbone timings
+only. Native timings omit vision encoding and readout compilation. The
+publisher image timing includes vision.
+
+To isolate packed candidate arithmetic, run the following with the
+`libggml-base.so` built from the repository's pinned llama.cpp checkout.
+
+```bash
+python -m tests.check_sage_precision "$CKE_SAGE_08B" \
+  "$GGML_BASE_SO" tests/fixtures/sage_decision/{support,receipt}.json
+```
+
+The replay holds publisher features fixed. It checks Q4_K, Q5_K, Q6_K
+and Q8_0 generated projections against ggml-dequantized weights with an
+independent FP64 dot product and BF16 output rounding. It reports the
+difference from BF16 separately. Full quantized backbones remain unverified.
+[Checkpoint pins](version/v8/decision/sage_checkpoints.json) include the
+2B, 4B and 9B assets. The 9B output table is untied. Asset registration
+alone does not establish execution or parity.
+
 ## Licensing
 
 CKE does not currently publish a root software licence. Public source access

@@ -3,5 +3,5 @@
   "capability": "Score structured text and image questions over field-specific answer choices",
   "stages": ["request_encoding", "vision", "recurrent_layers", "noncausal_attention", "marker_gather", "candidate_projection", "prefix_softmax", "calibration", "typed_answers"],
   "status": "partial",
-  "remaining": "Generated C handles marker gathering, candidate projection, BF16 conversion and prefix softmax. Request preparation, the text and vision backbone, temperature calibration and typed answers still require the publisher reference harness. Verify independently generated inputs and calibrated output before claiming full parity."
+  "remaining": "Generated C scores prepared BF16 inputs. Experimental generated vision, text prefill and calibration match the observed decisions but still differ from the publisher on candidate logits. Resolve full attention drift and verify exact active logits and calibrated probabilities across requests. Request preparation and typed answers still use the publisher harness."
 }

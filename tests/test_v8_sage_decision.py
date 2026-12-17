@@ -68,7 +68,20 @@ def test_published_requests(tmp_path, monkeypatch):
             },
         }
     )
+    from tests.replay_sage_native import Frontend
+
+    front = Frontend(checkpoint)
     for i, row in enumerate(requests):
+        _, batch, expected = engine.backend.encode(api.validate_request(row))
+        _, ids, pos, markers, _ = front.prepare(
+            row, (16, 16) if row.get("images") else None
+        )
+        np.testing.assert_array_equal(ids, batch.input_ids[0].numpy())
+        np.testing.assert_array_equal(markers, expected.numpy())
+        np.testing.assert_array_equal(front.codes, engine.backend.code_ids)
+        if row.get("images"):
+            expected_positions, _ = engine.backend.model.model.get_rope_index(**batch)
+            np.testing.assert_array_equal(pos[:3], expected_positions[:, 0].numpy())
         folder = tmp_path / str(i)
         folder.mkdir()
         packet = tmp_path / f"packet-{i}"
@@ -98,15 +111,96 @@ def test_offline_readout_cli(tmp_path):
     packet = tmp_path / "packet"
     export_inputs(packet, hidden, weights, [0, 2], [2, 3])
     run = subprocess.run(
-        [sys.executable, str(ROOT / "version/v8/decision/run_sage_decision.py"), str(packet)],
-        cwd=tmp_path, text=True, capture_output=True, check=True,
+        [
+            sys.executable,
+            str(ROOT / "version/v8/decision/run_sage_decision.py"),
+            str(packet),
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        check=True,
     )
     data = json.loads(run.stdout)
     assert data["calibrated"] is False
     assert [f["logits"] for f in data["fields"]] == [[1, 0], [0, 1, 2]]
     for f in data["fields"]:
         expected = np.exp(f["logits"])
-        np.testing.assert_allclose(f["probabilities"], expected / expected.sum(), atol=1e-7)
+        np.testing.assert_allclose(
+            f["probabilities"], expected / expected.sum(), atol=1e-7
+        )
     (packet / "weights.bf16").write_bytes(bytes(weights.nbytes))
     with pytest.raises(ValueError, match="weights.bf16"):
         load_inputs(packet)
+
+
+def test_generated_calibration(tmp_path):
+    hidden = np.array([[0x3F80], [0], [0x3F80], [0]], np.uint16)
+    weights = np.array([[0], [0x4000], [0xC37A], [0x42C8]], np.uint16)
+    _, p = readout(tmp_path, hidden, weights, [0, 2], [3, 1], temperature=2)
+    np.testing.assert_allclose(
+        p, [[1 / (1 + np.e), np.e / (1 + np.e), 0, 0], [1, 0, 0, 0]], atol=1e-7
+    )
+
+
+def test_sage_positions():
+    from tests.replay_sage_native import IMAGE, positions
+
+    tokens = np.array([1] + [IMAGE] * 6 + [2, 3])
+    np.testing.assert_array_equal(
+        positions(tokens, (2, 3)),
+        [
+            [0, 1, 1, 1, 1, 1, 1, 4, 5],
+            [0, 1, 1, 1, 2, 2, 2, 4, 5],
+            [0, 1, 2, 3, 1, 2, 3, 4, 5],
+            [0] * 9,
+        ],
+    )
+    for grid in (None, (2, 4)):
+        with pytest.raises(ValueError):
+            positions(tokens, grid)
+    with pytest.raises(ValueError):
+        positions(np.array([IMAGE, 1, IMAGE]), (1, 2))
+
+
+def test_sage_profile_preserves_recurrence():
+    from version.v8.decision.build_sage_backbone import prefill_manifest
+
+    template = json.loads((ROOT / "version/v8/circuits/qwen35.json").read_text())
+    cfg = {
+        "embed_dim": 1024,
+        "num_layers": 24,
+        "recurrent_qkv_weight_dtype": "bf16",
+        "hybrid_block_pattern": (["recurrent"] * 3 + ["full_attention"]) * 6,
+    }
+    result = prefill_manifest({"config": cfg, "template": template})["template"]
+    assert result["contract"]["attention_contract"]["causal"] is False
+    assert (
+        result["required_numerical_contracts"]
+        == template["required_numerical_contracts"]
+    )
+    assert "prefill" in template["required_contracts"]["decoder.attention"]["phases"]
+    assert "prefill" not in result["required_contracts"]["decoder.attention"]["phases"]
+    cfg["hybrid_block_pattern"].reverse()
+    with pytest.raises(ValueError):
+        prefill_manifest({"config": cfg, "template": template})
+
+
+def test_reject_conversion_drift(tmp_path):
+    from types import SimpleNamespace as NS
+
+    from tests.replay_sage_native import verify_decay_parameters
+
+    torch = pytest.importorskip("torch")
+    layer = NS(linear_attn=NS(A_log=torch.zeros(2)))
+    model = NS(language_model=NS(layers=[layer]))
+    oracle = NS(backend=NS(model=NS(model=model)))
+    entries = [{"name": "layer.0.ssm_a", "shape": [2], "file_offset": 0}]
+    bump = tmp_path / "weights.bump"
+    values = -np.ones(2, np.float32)
+    values.tofile(bump)
+    verify_decay_parameters(entries, bump, oracle)
+    values[1] = np.nextafter(values[1], np.float32(0))
+    values.tofile(bump)
+    with pytest.raises(ValueError, match="layer 0 decay conversion"):
+        verify_decay_parameters(entries, bump, oracle)
