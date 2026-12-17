@@ -6,6 +6,7 @@ import re
 from version.v8.scripts.checked_circuit_authoring_v8 import linear
 
 SOURCE_REVISION = "ed40e7da625f594fc9c4990f5f66be24873c22d7"
+BASE_REVISION = "b733a3f3232b24bf3f8015d80ca16705d972d40a"
 TRANSFORMERS_REVISION = "046bdb8cc2cee29d233964bb77fe6fd37cfe4aa3"
 LAYER = "model.llm.layers.6."
 MAX_CONTEXT_CAPACITY = 131072
@@ -567,3 +568,55 @@ def sliding_attention_replay(prefill_tokens=8, width=2304, kv_width=1024, taps=4
         "layer-6 sliding attention from supplied normalized Q/K/V rows through gated output"
     )
     return graph
+
+def vision_patch(tokens=4, patch=20, width=1024):
+    """Flattened RGB patches in merger order, before position and class embeddings."""
+    channels = 3 * patch**2
+    op = _project("embedded", "external:pixels", channels, width, tokens,
+                  "backbone.embeddings.patch_embedding.weight", weight_prefix="model.visual.")
+    return _graph("patch", tokens, channels,
+                  {"pixels": [tokens, channels], "embedded": [tokens, width]}, [op],
+                  layer="vision", scope="RGB patch projection only")
+
+
+def vision_merger(tokens=1, width=1024, merge=2, inner=4096, hidden=2304):
+    """One row per group of spatially adjacent vision states, class tokens removed."""
+    channels = merge**2 * width
+    count = tokens * inner
+    ops = [
+        _project("projected", "external:features", channels, inner, tokens,
+                 "proj_in.weight", weight_prefix="model.visual."),
+        {"id": "activated", "op": "gelu", "kernel": "gelu_rows_erf_checked_f32",
+         "returns_status": True,
+         "graph_slots": {"inputs": {"input": "projected"}, "outputs": {"output": "activated"}},
+         "params": {"M": tokens, "C": inner, "Q": count, "call_constants": {
+             "gelu_input_elements": count, "gelu_input_stride": inner,
+             "gelu_output_elements": count, "gelu_output_stride": inner,
+             "gelu_scratch_elements": count, "gelu_rows": tokens, "gelu_channels": inner}}},
+        _project("text_rows", "activated", inner, hidden, tokens,
+                 "proj_out.weight", weight_prefix="model.visual."),
+    ]
+    return _graph("merger", tokens, channels, {"features": [tokens, channels],
+                  "projected": [tokens, inner], "activated": [tokens, inner],
+                  "text_rows": [tokens, hidden]}, ops, layer="vision",
+                  scope="supplied grouped vision features through the image-to-text projector")
+
+
+def draft_projections(tokens=8, width=2304, query=3072, kv=1024, rank=256):
+    """Separate draft and context streams plus the two Markov projections."""
+    shapes, ops = {}, []
+    for name, source, channels in (
+        ("q_proj", "draft", query), ("k_proj", "draft", kv), ("v_proj", "draft", kv),
+        ("k_proj_ctx", "context", kv), ("v_proj_ctx", "context", kv),
+    ):
+        shapes[source] = [tokens, width]
+        shapes[name] = [tokens, channels]
+        ops.append(_project(name, "external:" + source, width, channels, tokens,
+                            name + ".weight", weight_prefix="layers.0.self_attn."))
+    for name, source, n, out in (("rnn_proj", "joined", 2 * (width + rank), 3 * rank),
+                                 ("hidden_out", "state", rank, width)):
+        shapes[source] = [tokens, n]
+        shapes[name] = [tokens, out]
+        ops.append(linear(name, "external:" + source, name, n, out, tokens, "markov_head." + name))
+    return _graph("projections", tokens, width, shapes, ops, layer="draft",
+                  scope="isolated draft attention and Markov linear maps on supplied rows")

@@ -6,6 +6,7 @@ import pytest
 from tests.lightning_decode import Decoder, compile_draft
 from tests.test_v8_lightning_mtp import geometry
 from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
+from version.v8.scripts.speculative_policy_v8 import AcceptancePolicy, acceptance_graph
 
 
 def hybrid():
@@ -271,16 +272,28 @@ def test_horizon_resume(tmp_path):
     for name in ["config.json", "model.safetensors.index.json", "tokenizer.json"]:
         (tmp_path / name).write_text("{}")
     (tmp_path / "chat_template.jinja").write_text("{{messages[1].content}}")
-    args = SimpleNamespace(tasks=["summary", "documentation"], budgets=[128, 192], fill=True, tokens=10)
+    args = SimpleNamespace(
+        tasks=["summary", "documentation"],
+        budgets=[128, 192],
+        fill=True,
+        tokens=16,
+        adaptive=True,
+    )
     run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     path = tmp_path / "192-documentation.json"
     expected = load_unique_json(path)
-    assert 160 < expected["prompt_tokens"] <= 182
+    assert 160 < expected["prompt_tokens"] <= 176
     path.unlink()
     target.reset()
     draft.reset()
     run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     result = load_unique_json(path)
+    assert result["adaptive"]["cutoff_after"] == 8
+    assert result["adaptive"]["proposed"] < result["proposed"]
+    assert result["adaptive"]["seconds"] > 0
+    args.adaptive = False
+    with pytest.raises(ValueError, match="identity mismatch"):
+        run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     assert expected["output_ids"] == result["output_ids"]
     assert expected["proposal_and_truth"] == result["proposal_and_truth"]
 
@@ -306,3 +319,104 @@ def test_long_cache_keeps_transient_rows_bounded(capacity):
         graph, cfg, _ = build_target(hybrid(), capacity, verify=pair)
         assert cfg["prefill_chunk_length"] == 1 + int(pair)
         assert graph["activation_buffers"]["l2__cache_k"]["shape"] == [2, capacity, 16]
+
+
+@pytest.mark.parametrize("hits", ["00011111", "11111000", "111111000", "00111111"])
+def test_adaptive_boundary(hits, tmp_path):
+    from tests.bench_lightning_decode import continue_decode
+
+    class Target:
+        def step(self, token):
+            return token + 1, token
+
+        def verify_pair(self, anchor, proposal):
+            truth, row = self.step(anchor)
+            return truth, row, self.step(truth) if truth == proposal else None
+
+    class Draft:
+        count = 0
+
+        def step(self, anchor, hidden):
+            assert hidden == anchor - 1
+            self.count += 1
+            return anchor + int(self.count > len(hits) or hits[self.count - 1] == "1"), None
+
+        def sync(self, token, hidden):
+            assert token == hidden + 1
+            assert self.count < len(hits) or hits == "00111111"
+
+    seen = []
+    draft = Draft()
+    result = continue_decode(Target(), draft, 1, 0, 32, 24, stop=seen.append, policy=AcceptancePolicy(tmp_path, 8, 6))
+    assert result["tokens"] == seen == list(range(1, 25))
+    if hits == "00111111":
+        assert result["cutoff_after"] is None and draft.count > 8
+    else:
+        assert result["cutoff_after"] == draft.count == len(hits)
+
+
+def test_checked_acceptance_policy(tmp_path):
+    from itertools import product
+
+    for window, minimum in [(0, 0), (True, 1), (8, -1), (8, 9), (8, 1.2), (65537, 1)]:
+        with pytest.raises(ValueError):
+            acceptance_graph(window, minimum)
+    policy = AcceptancePolicy(tmp_path, 8, 6)
+    for length in range(10):
+        for bits in product((0, 1), repeat=length):
+            pairs = [(1, bit) for bit in bits]
+            assert policy(pairs) == (length >= 8 and sum(bits[-8:]) < 6)
+    # Count matches on real IDs, including the largest signed int32 token.
+    rng = np.random.default_rng(1663)
+    pairs = rng.integers(0, 2**31, size=(24, 2), dtype=np.int32)
+    pairs[0] = 2147483647
+    pairs[2:8, 1] = pairs[2:8, 0]
+    for end in range(8, len(pairs) + 1):
+        history = pairs[:end]
+        hits = np.count_nonzero(history[-8:, 0] == history[-8:, 1])
+        assert policy(history.tolist()) == (hits < 6)
+    for bad in [[(-1, 0)], [(1, 1), (-1, -1)], [(0, -2)]]:
+        policy.pairs.fill(-1)
+        policy.pairs[-len(bad):] = bad
+        policy.output.fill(42)
+        assert policy.run(policy.arena, len(policy.arena)) != 0
+        assert policy.output[0, 0] == 42
+    for bad in [[(1,)], [(-1, -1)], [(1.0, 1)], [(0, 2**31)], [True]]:
+        with pytest.raises(ValueError, match="int32"):
+            policy(bad)
+    assert not policy([])
+
+
+def test_adaptive_requires_native_decision(tmp_path, monkeypatch):
+    """Make the native result disagree with a host-side acceptance calculation."""
+    from tests.bench_lightning_decode import continue_decode
+
+    class AlwaysHit:
+        def step(self, token, hidden=None):
+            return token + 1, token
+
+        sync = step
+
+        def verify_pair(self, token, proposal):
+            assert proposal == token + 1
+            return proposal, token, self.step(proposal)
+
+    policy = AcceptancePolicy(tmp_path, 8, 6)
+    calls = []
+
+    def force_stop(arena, size):
+        assert arena is policy.arena and size == len(arena)
+        calls.append(tuple(policy.pairs[-1]))
+        policy.output[0, 0] = 1
+        return 0
+
+    args = AlwaysHit(), AlwaysHit(), 1, 0, 24, 99
+    monkeypatch.setattr(policy, "run", force_stop)
+    result = continue_decode(*args, policy=policy)
+    assert calls == [(2, 2)]
+    assert result["cutoff_after"] == 1
+    assert result["tokens"] == list(range(1, 25))
+
+    monkeypatch.setattr(policy, "run", lambda *args: -2)
+    with pytest.raises(ValueError, match="generated acceptance policy failed"):
+        continue_decode(*args, policy=policy)
