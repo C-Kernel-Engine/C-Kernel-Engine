@@ -8207,6 +8207,7 @@ v7-visualizer-generated-e2e:
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
 
 v8-visualizer-health:
+	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py
 	@echo "Running visualizer health checks..."
 	@$(PYTHON) version/v8/scripts/test_visualizer_health_v8.py --source --json-out $(V8_REPORT_DIR)/visualizer_health_latest.json
 	@echo "Running visualizer JS unit tests..."

@@ -1834,12 +1834,13 @@
             <th>Smoke</th>
             <th>Coherence</th>
             <th>Contract</th>
+            <th>IR visualizer</th>
             <th>1stTok</th>
             <th>Note</th>
           </tr>
         </thead>
         <tbody id="regression-fast-tbody">
-          <tr><td colspan="8" class="updated-time">No regression-fast data published in this report.</td></tr>
+          <tr><td colspan="9" class="updated-time">No regression-fast data published in this report.</td></tr>
         </tbody>
       </table>
     </div>
@@ -2952,7 +2953,7 @@ function buildFailureReport() {
       lines.push('## Regression-fast failing families');
       badFamilies.forEach(row => {
         let line = '- ' + (row.label || row.family_id || '?');
-        const stages = ['build_status', 'smoke_status', 'coherence_status', 'contract_status', 'first_token_status']
+        const stages = ['build_status', 'smoke_status', 'coherence_status', 'contract_status', 'visualizer_status', 'first_token_status']
           .filter(k => String(row[k] || '').toUpperCase() === 'FAIL')
           .map(k => k.replace('_status', ''));
         if (stages.length) line += ' — failed stages: ' + stages.join(', ');
@@ -3099,7 +3100,7 @@ function renderRegressionFast(data) {
     passedEl.textContent = '0';
     failedEl.textContent = '0';
     totalEl.textContent = '0';
-    tbody.innerHTML = '<tr><td colspan="8" class="updated-time">No regression-fast data published in this report.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="updated-time">No regression-fast data published in this report.</td></tr>';
     return;
   }
 
@@ -3116,7 +3117,7 @@ function renderRegressionFast(data) {
   totalEl.textContent = String(familiesTotal);
 
   if (rows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="updated-time">No family rows were published for regression-fast.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="updated-time">No family rows were published for regression-fast.</td></tr>';
     return;
   }
 
@@ -3132,6 +3133,7 @@ function renderRegressionFast(data) {
       <td>${row.smoke_status || '-'}</td>
       <td>${row.coherence_status || '-'}</td>
       <td>${row.contract_status || '-'}</td>
+      <td>${contractBadge(row.visualizer_status)}</td>
       <td>${row.first_token_status || '-'}</td>
       <td class="regression-family-note">${row.failure_detail || row.failure_reason || ''}</td>
     `;

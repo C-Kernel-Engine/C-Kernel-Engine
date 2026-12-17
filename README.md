@@ -208,6 +208,42 @@ deployment checks for the model directory, circuit and regression inventories,
 model maps, MTP sources and vision releases. These lists overlap. A listed
 source is a test target, not a claim of working inference.
 
+### Inspect inference and training with the IR visualizer
+
+Set `BUILD` to a generated v8 model directory and `RUN` to a training run.
+Use either input alone or both together. Choose a new output directory.
+
+```bash
+version/v8/scripts/cks-v8-run discover ir --inference "$BUILD" --training "$RUN" --output build/ir-review
+version/v8/scripts/cks-v8-run discover ir --inference "$BUILD" --training "$RUN" --output build/ir-review --verify-only
+```
+
+Open `inference/ir_report.html` or `training/ir_report.html` under the output
+directory in an offline browser. Python prepares the reports on the build host.
+The reports embed data that may include private paths, tokenizer samples and
+training batches. Review them before sharing.
+
+* **Inference** — choose Graph View in Kernel Flow to follow prefill and decode, compare the selected
+  kernels and buffers with Memory Layout, then inspect Data & Tokenizer and X-Ray.
+* **Training** — open How Does the Graph Flow? to trace the forward and backward
+  graphs against the execution plan. Inspect tensor slots, gradients, optimizer
+  state and step timings when the run captured them.
+* **Profile** — distinguish measured kernel timings from estimated roofline points.
+  Missing profiles or counters mean no measurement was supplied.
+
+`ir-evidence.json` records graph counts and SHA-256 hashes. Recheck it against
+the original run before releasing a bundle. The [family report](docs/site/v8-model-execution-ownership.html)
+tracks inference and training examples separately. Custom circuits without these
+IR files still need their own evidence. An offline report shows what was compiled.
+Numerical parity and execution on the target CPU require separate tests.
+
+The nightly fast regression table shows **IR visualizer** for each inference
+build. PASS requires a fresh report verified against that build. N/R means no
+result was recorded, including older runs and custom circuits. The visualizer
+health and vision artifact jobs test the UI and fixtures separately.
+
+### Run a model regression
+
 For a disposable validation checkout, run
 `python3 scripts/agent_worktree.py --ref origin/main -- python3 -m pytest -q tests/test_v8_prefill_codegen.py`.
 Use a foreground command and keep checkpoints outside the checkout. Write reports
