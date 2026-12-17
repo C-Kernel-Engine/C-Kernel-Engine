@@ -7,6 +7,34 @@
       "family": "llama",
       "rope_factors": "rope_freqs.weight"
     },
+    "mistral3": {
+      "template": "ministral3",
+      "family": "ministral3",
+      "metadata_map": {
+        "attention_head_count": "mistral3.attention.head_count",
+        "attention_head_count_kv": "mistral3.attention.head_count_kv",
+        "attention_key_length": "mistral3.attention.key_length",
+        "attention_layer_norm_epsilon": "mistral3.attention.layer_norm_epsilon",
+        "attention_layer_norm_rms_epsilon": "mistral3.attention.layer_norm_rms_epsilon",
+        "attention_sliding_window": "mistral3.attention.sliding_window",
+        "attention_value_length": "mistral3.attention.value_length",
+        "block_count": "mistral3.block_count",
+        "context_length": "mistral3.context_length",
+        "embedding_length": "mistral3.embedding_length",
+        "feed_forward_length": "mistral3.feed_forward_length",
+        "logit_scale": "mistral3.logit_scale",
+        "rope_dimension_count": "mistral3.rope.dimension_count",
+        "rope_freq_base": "mistral3.rope.freq_base",
+        "tie_word_embeddings": "mistral3.tie_word_embeddings",
+        "rope_original_context_length": "mistral3.rope.scaling.original_context_length",
+        "rope_scaling_type": "mistral3.rope.scaling.type",
+        "rope_scaling_factor": "mistral3.rope.scaling.factor",
+        "rope_beta_fast": "mistral3.rope.scaling.yarn_beta_fast",
+        "rope_beta_slow": "mistral3.rope.scaling.yarn_beta_slow",
+        "temperature_scale": "mistral3.attention.temperature_scale"
+      },
+      "required_rope_scaling": "yarn"
+    },
     "phi3": {
       "template": "phi3",
       "family": "phi3",

@@ -853,6 +853,9 @@ def generate_init_ops(manifest: Dict, config: Dict) -> List[Dict]:
         head_dim = max(int(config["head_dim"]), rotary_dim)
         max_seq_len = config["context_length"]
 
+        if max_seq_len > config.get("attention_temperature_context_limit", max_seq_len):
+            raise ValueError("context requires position-dependent attention temperature scaling")
+
         # RoPE scaling (for extended context models like Llama 3.1)
         rope_scaling_type = config["rope_scaling_type"]
         rope_scaling_factor = config["rope_scaling_factor"]

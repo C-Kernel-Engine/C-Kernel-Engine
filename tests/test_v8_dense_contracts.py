@@ -86,3 +86,20 @@ def test_both_conversation_and_document_stops_are_bound():
     result = gguf._resolve_chat_stop_ids({"eos_token_id": 2}, policy,
                                          [vocab.index(piece) for piece in tokens], vocab)
     assert result["stop_token_ids"] == [0, 2]
+
+
+def test_generated_yarn_context_boundary(tmp_path):
+    from version.v8.scripts.replay_rope_init_v8 import replay
+    template = gguf.load_template_for_arch("mistral3")
+    manifest = {"template": template}
+    config = dict(rope_theta=1_000_000., rotary_dim=128, head_dim=128, context_length=3,
+                  rope_scaling_type="yarn", rope_scaling_factor=16., rope_beta_fast=32.,
+                  rope_beta_slow=1., rope_original_context_length=16384,
+                  attention_temperature_context_limit=16384)
+    values = replay(tmp_path, manifest, config)
+    for pos in range(3):
+        assert values[64 * pos] == pytest.approx(math.cos(pos), abs=1e-6)
+        assert values[192 + 64 * pos + 63] == pytest.approx(
+            math.sin(pos / (16 * 1_000_000 ** (126 / 128))), abs=1e-10)
+    with pytest.raises(ValueError, match="temperature"):
+        generate_init_ops(manifest, dict(config, context_length=16385))
