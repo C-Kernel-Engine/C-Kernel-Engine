@@ -2704,9 +2704,17 @@ CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_re
   position. A disagreement on replay can arise within one decoder step. An agreement
   points to sensitivity to prior cache differences. Neither result changes the strict gate.</p>
 
-  <h4>Check single-token BF16 reductions on CPU</h4>
-  <p>The SVG reader accepts <code>--tree64-decode</code> to select an experimental
-  reduction order for cached queries. Prefill and the default reader are unchanged.
+  <h4>Choose the BF16 projection reduction before generating C</h4>
+  <p>Add <code>--prefill-reduction fp64</code> (the default) or
+  <code>--prefill-reduction tree64</code> to the OCR or SVG reader command above.
+  The compiler selects the dense and routed projection kernel maps for decoder
+  prefill, including the vocabulary projection. Both paths keep BF16 weights
+  and outputs. The default accumulates in FP64 and rounds through FP32. The
+  alternative sums 64 FP32 lanes in a tree and requires projection input
+  widths divisible by 64. The generated C calls the selected functions directly.
+  Inspect the prefill circuit and generated source with <code>--ir-dir</code>.</p>
+  <p>Attention and FP32 routing are unchanged by this option. The separate SVG
+  flag <code>--tree64-decode</code> selects experimental cached-query reductions.
   Use the checkpoint above, PyTorch 2.12.1 CPU and CairoSVG. Allow about 20 GiB of temporary
   disk space and point <code>TMPDIR</code> at that filesystem.</p>
   <pre><code>export CK_UNLIMITED_SVG_CHECKPOINT="$PWD/svg-checkpoint"
@@ -2728,6 +2736,13 @@ CK_UNLIMITED_SVG_TREE64=1 CK_UNLIMITED_SVG_ORACLE_STEPS=all python -m pytest -qs
   positions. Replaying those positions with identical incoming history resolved
   every choice. The first prefill logits already differ, so the isolated result
   does not certify end-to-end parity.</p>
+
+  <p>Repeat the second command with <code>CK_UNLIMITED_SVG_PREFILL_REDUCTION=tree64</code>
+  to change only prefill projections. On the same favicon, all first-layer Q, K
+  and V elements matched the CPU BF16 reference. The initial logit RMSE fell
+  from 0.225385 to 0.080781. The strict test still failed at 16 of 386 positions
+  on a different generated sequence. Compare initial logits on the same input
+  before drawing conclusions from different token trajectories.</p>
 
   <h4>Isolate prefill projection differences with X-Ray</h4>
   <p>When the input to a BF16 projection agrees with the reference, replay the
