@@ -105,6 +105,7 @@ class Decoder:
         folder.mkdir(parents=True, exist_ok=False)
         if verifier and (draft or capacity < 2):
             raise ValueError("pair verification needs a target with two free rows")
+        self._uses_position = any(p["name"] == "position" for p in graph["native_entry"]["params"])
         self._pair = None
         with ExitStack() as stack:
             shared = SharedWeightArena(directory=folder) if verifier or draft else None
@@ -224,7 +225,8 @@ class Decoder:
         if self.draft:
             self.view("hidden")[0] = hidden
         self.view("draft_ids", np.int32)[0] = token
-        code = self.run(self.arena, len(self.arena), self.position)
+        args = (self.position,) if self._uses_position else ()
+        code = self.run(self.arena, len(self.arena), *args)
         if code:
             self.failed = True
             raise RuntimeError(f"generated decode failed at {self.position}: {code}")
@@ -248,7 +250,8 @@ class Decoder:
         for cache, branch in self._kv:
             branch[:, :start] = cache[:, :start]
         view("draft_ids", np.int32)[:] = [anchor, candidate]
-        code = run(arena, len(arena), start)
+        args = (start,) if self._uses_position else ()
+        code = run(arena, len(arena), *args)
         if code:
             raise RuntimeError(f"generated verifier failed at {start}: {code}")
         truth = int(view("verified", np.int32)[0])

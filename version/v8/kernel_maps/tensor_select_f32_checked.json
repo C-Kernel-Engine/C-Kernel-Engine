@@ -1,0 +1,141 @@
+{
+  "id": "tensor_select_f32_checked",
+  "op": "tensor_select",
+  "operation_interface": "tensor.select.fp32.v1",
+  "variant": "checked_contiguous",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "A_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "b",
+      "dtype": "fp32",
+      "shape": [
+        "B_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "c",
+      "dtype": "fp32",
+      "shape": [
+        "C_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "OUTPUT_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "a_n",
+    "b_n",
+    "c_n",
+    "output_n"
+  ],
+  "impl": {
+    "function": "tensor_select_f32_checked",
+    "c_declaration": "int tensor_select_f32_checked(const float* a, const float* b, const float* c, float* output, size_t a_n, size_t b_n, size_t c_n, size_t output_n);",
+    "sources": [
+      "src/kernels/tensor_ops_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "b",
+        "source": "activation:b",
+        "cast": "const float*",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "c",
+        "source": "activation:c",
+        "cast": "const float*",
+        "ports": [
+          "input:c"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "a_n",
+        "source": "dim:a_n"
+      },
+      {
+        "name": "b_n",
+        "source": "dim:b_n"
+      },
+      {
+        "name": "c_n",
+        "source": "dim:c_n"
+      },
+      {
+        "name": "output_n",
+        "source": "dim:output_n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_indra_tiny.py"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "model": "internlm/Sage-Decision-1.5-0.8B",
+  "capability": "Score structured text and image questions over field-specific answer choices",
+  "stages": ["request_encoding", "vision", "recurrent_layers", "noncausal_attention", "marker_gather", "candidate_projection", "prefix_softmax", "calibration", "typed_answers"],
+  "status": "partial",
+  "remaining": "Generated C scores prepared BF16 inputs. Experimental generated vision, text prefill and calibration match the observed decisions but still differ from the publisher on candidate logits. Resolve full attention drift and verify exact active logits and calibrated probabilities across requests. Request preparation and typed answers still use the publisher harness."
+}
