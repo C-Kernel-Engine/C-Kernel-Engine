@@ -75,3 +75,14 @@ def test_generated_factored_rope(tmp_path):
 def test_http_rejects_unsupported_requests_before_generation(extra):
     with pytest.raises(ValueError):
         complete(None, "test", {"messages": [{"role": "user", "content": "hello"}], **extra})
+
+
+def test_both_conversation_and_document_stops_are_bound():
+    circuit = json.loads((ROOT / "version/v8/circuits/phi3.json").read_text())
+    protocols = circuit["contract"]["chat_contract_by_template_sha256"].values()
+    policy = next(row for row in protocols if row["name"] == "im_sep")
+    tokens = [b"<|endoftext|>", b"<|im_start|>", b"<|im_end|>", b"<|im_sep|>"]
+    vocab = b"".join(piece + b"\0" for piece in tokens)
+    result = gguf._resolve_chat_stop_ids({"eos_token_id": 2}, policy,
+                                         [vocab.index(piece) for piece in tokens], vocab)
+    assert result["stop_token_ids"] == [0, 2]

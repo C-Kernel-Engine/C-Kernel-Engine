@@ -15,8 +15,11 @@ from .session_v8 import SessionV8, stop_reason_name
 
 def check(bundle, fixture):
     prompt = fixture["prompt"]
+    limit = fixture.get("max_tokens", 16)
+    reason = fixture.get("stop_reason", "eos")
+    finish = {"eos": "stop", "token_limit": "length"}[reason]
     cli = Path(__file__).resolve().parents[1] / "build/ck-cli-v8"
-    command = [str(cli), "--bundle", str(bundle), "--temperature", "0", "--max-tokens", "16"]
+    command = [str(cli), "--bundle", str(bundle), "--temperature", "0", "--max-tokens", str(limit)]
     system = fixture.get("system")
     messages = [{"role": "user", "content": prompt}]
     if system:
@@ -34,7 +37,7 @@ def check(bundle, fixture):
                 raise ValueError(f"{mode} answer or template mismatch: {run.stdout[-500:]}")
             info = json.loads(trace.read_text())
             trace.unlink()
-            if (info["prompt_tokens"] != len(fixture["ids"]) or info["stop_reason"] != "eos"
+            if (info["prompt_tokens"] != len(fixture["ids"]) or info["stop_reason"] != reason
                     or info["token_ids"] != fixture["output"]):
                 raise ValueError(f"{mode} trace mismatch: {info}")
     with closing(SessionV8.open(bundle)) as session:
@@ -45,9 +48,9 @@ def check(bundle, fixture):
         if ids != fixture["ids"]:
             raise ValueError(f"tokenizer mismatch: {ids}")
         tokens = []
-        result = session.generate(system, prompt, temperature=0, top_p=1, max_tokens=16,
+        result = session.generate(system, prompt, temperature=0, top_p=1, max_tokens=limit,
                                   on_token=lambda token, piece: tokens.append(token))
-        if (tokens != fixture["output"] or stop_reason_name(result["stop_reason"]) != "eos"
+        if (tokens != fixture["output"] or stop_reason_name(result["stop_reason"]) != reason
                 or result["prompt_tokens"] != len(ids)):
             raise ValueError(f"session mismatch: {result}, {tokens}")
         with SessionServer(session, bundle.name) as server:
@@ -56,14 +59,14 @@ def check(bundle, fixture):
             thread.start()
             request = Request(f"http://127.0.0.1:{server.server_port}/v1/chat/completions",
                               json.dumps({"messages": messages,
-                                          "max_tokens": 16}).encode(),
+                                          "max_tokens": limit}).encode(),
                               {"Content-Type": "application/json"})
             with urlopen(request, timeout=600) as response:
                 body = json.load(response)
             thread.join()
             choice = body["choices"][0]
             if (choice["message"]["content"].strip() != fixture["answer"]
-                    or choice["finish_reason"] != "stop" or body["usage"]["prompt_tokens"] != len(ids)
+                    or choice["finish_reason"] != finish or body["usage"]["prompt_tokens"] != len(ids)
                     or body["usage"]["completion_tokens"] != len(tokens)):
                 raise ValueError(f"HTTP mismatch: {body}")
     print(json.dumps({"bundle": str(bundle), "status": "passed", **result}))
