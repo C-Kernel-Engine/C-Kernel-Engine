@@ -1,5 +1,7 @@
 var NAVTREEINDEX23 =
 {
+"rope__kernels__bf16_8c.html#adb1b1464a7e234c8743347c430044623":[2,0,1,1,199,4],
+"rope__kernels__bf16_8c.html#ae4433c52cd7bdc8e4900e0a738fb9baf":[2,0,1,1,199,5],
 "rope__kernels__bf16_8c_source.html":[2,0,1,1,199],
 "rope__pairwise__rows__checked_8c.html":[2,0,1,1,200],
 "rope__pairwise__rows__checked_8c.html#a5e1596c7513a13e8f5a85b50c038f920":[2,0,1,1,200,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX23 =
 "softmax__kernels__bf16_8c_source.html":[2,0,1,1,212],
 "softmax__top1__router__bf16__checked_8c.html":[2,0,1,1,213],
 "softmax__top1__router__bf16__checked_8c.html#a1a1880105aee6e5cb87878196af74a18":[2,0,1,1,213,2],
-"softmax__top1__router__bf16__checked_8c.html#a2e1b2d3a2d931e48cee84b3ead04b739":[2,0,1,1,213,1],
-"softmax__top1__router__bf16__checked_8c.html#ad4f19638e67ef84d08552540b1089a10":[2,0,1,1,213,0],
-"softmax__top1__router__bf16__checked_8c_source.html":[2,0,1,1,213]
+"softmax__top1__router__bf16__checked_8c.html#a2e1b2d3a2d931e48cee84b3ead04b739":[2,0,1,1,213,1]
 };

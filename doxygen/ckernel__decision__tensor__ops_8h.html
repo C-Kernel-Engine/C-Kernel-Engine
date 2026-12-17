@@ -134,6 +134,7 @@ $(function(){initNavTree('ckernel__decision__tensor__ops_8h.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:acef7afdc810e552b8db9b72376d47f65" id="r_acef7afdc810e552b8db9b72376d47f65"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acef7afdc810e552b8db9b72376d47f65">ck_broadcast_add_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t rows, size_t channels)</td></tr>
+<tr class="memitem:af010631390a5555806d81e64cb699841" id="r_af010631390a5555806d81e64cb699841"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af010631390a5555806d81e64cb699841">ck_calibrated_prefix_softmax_rows_f32</a> (const float *logits, size_t logits_elements, const int32_t *counts, size_t count_elements, const float *temperatures, size_t temperature_elements, float *output, size_t output_elements, size_t rows, size_t columns)</td></tr>
 <tr class="memitem:a03a1e4c3e3f3a2177f99a8bc53107423" id="r_a03a1e4c3e3f3a2177f99a8bc53107423"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03a1e4c3e3f3a2177f99a8bc53107423">ck_decision_slot_lm_bf16_f32</a> (const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, int capacity, float *logits, float *probabilities)</td></tr>
 <tr class="memitem:a673293001b30ba095a5acc905f894e0d" id="r_a673293001b30ba095a5acc905f894e0d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a673293001b30ba095a5acc905f894e0d">ck_indexed_cosine_rows_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels, float epsilon)</td></tr>
 <tr class="memitem:ad54110afe68eb87625181e28f5028121" id="r_ad54110afe68eb87625181e28f5028121"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad54110afe68eb87625181e28f5028121">ck_indexed_pair_features_f32</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, const int32_t *indices, size_t indices_elements, float *output, size_t output_elements, float *scratch, size_t scratch_elements, size_t groups, size_t rows, size_t channels)</td></tr>
@@ -221,6 +222,99 @@ Functions</h2></td></tr>
 <div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00141">true_bpe.h:141</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="decision__tensor__ops_8c_source.html#l00030">all_finite()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00020">buffers()</a>, <a class="el" href="true__bpe_8h_source.html#l00140">left</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00015">product()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00034">publish()</a>, and <a class="el" href="true__bpe_8h_source.html#l00141">right</a>.</p>
+
+</div>
+</div>
+<a id="af010631390a5555806d81e64cb699841" name="af010631390a5555806d81e64cb699841"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af010631390a5555806d81e64cb699841">&#9670;&#160;</a></span>ck_calibrated_prefix_softmax_rows_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_calibrated_prefix_softmax_rows_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>counts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>count_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>temperatures</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>temperature_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>columns</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="decision__tensor__ops_8c_source.html#l00225">225</a> of file <a class="el" href="decision__tensor__ops_8c_source.html">decision_tensor_ops.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  228</span>                                 {</div>
+<div class="line"><span class="lineno">  229</span>    <span class="keywordflow">if</span> (temperature_elements &lt; rows || !<a class="code hl_function" href="decision__tensor__ops_8c.html#a958ae5ec70dedb28b7f30716bd875a9e">region</a>(temperatures, temperature_elements) ||</div>
+<div class="line"><span class="lineno">  230</span>        !<a class="code hl_function" href="decision__tensor__ops_8c.html#a958ae5ec70dedb28b7f30716bd875a9e">region</a>(output, output_elements) ||</div>
+<div class="line"><span class="lineno">  231</span>        <a class="code hl_function" href="decision__tensor__ops_8c.html#a455abd42d7d4b5a968634525610bdb7b">overlap</a>(output, output_elements, temperatures, temperature_elements)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  232</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r)</div>
+<div class="line"><span class="lineno">  233</span>        <span class="keywordflow">if</span> (!isfinite(temperatures[r]) || temperatures[r] &lt;= 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  234</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="decision__tensor__ops_8c.html#a59f9aa13d71ceace58a948de0aa27cf4">ck_prefix_softmax_rows_f32</a>(logits, logits_elements, counts, count_elements,</div>
+<div class="line"><span class="lineno">  235</span>                                    output, output_elements, rows, columns)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  236</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  237</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> temperature = temperatures[r];</div>
+<div class="line"><span class="lineno">  238</span>        <span class="keywordflow">if</span> (temperature == 1.0) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  239</span>        <span class="keywordtype">float</span> *p = output + r * columns;</div>
+<div class="line"><span class="lineno">  240</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> n = (size_t)counts[r];</div>
+<div class="line"><span class="lineno">  241</span>        <span class="keywordtype">double</span> peak = 0;</div>
+<div class="line"><span class="lineno">  242</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; n; ++j)</div>
+<div class="line"><span class="lineno">  243</span>            <span class="keywordflow">if</span> (p[j] &gt; peak) peak = p[j];</div>
+<div class="line"><span class="lineno">  244</span>        <span class="keyword">const</span> <span class="keywordtype">double</span> offset = log(peak);</div>
+<div class="line"><span class="lineno">  245</span>        <span class="keywordtype">double</span> total = 0;</div>
+<div class="line"><span class="lineno">  246</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; n; ++j)</div>
+<div class="line"><span class="lineno">  247</span>            <span class="keywordflow">if</span> (p[j]) total += exp((log(p[j]) - offset) / temperature);</div>
+<div class="line"><span class="lineno">  248</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; n; ++j)</div>
+<div class="line"><span class="lineno">  249</span>            <span class="keywordflow">if</span> (p[j]) p[j] = (float)(exp((log(p[j]) - offset) / temperature) / total);</div>
+<div class="line"><span class="lineno">  250</span>    }</div>
+<div class="line"><span class="lineno">  251</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  252</span>}</div>
+<div class="ttc" id="adecision__tensor__ops_8c_html_a455abd42d7d4b5a968634525610bdb7b"><div class="ttname"><a href="decision__tensor__ops_8c.html#a455abd42d7d4b5a968634525610bdb7b">overlap</a></div><div class="ttdeci">static int overlap(const void *a, size_t n, const void *b, size_t m)</div><div class="ttdef"><b>Definition</b> <a href="decision__tensor__ops_8c_source.html#l00011">decision_tensor_ops.c:11</a></div></div>
+<div class="ttc" id="adecision__tensor__ops_8c_html_a59f9aa13d71ceace58a948de0aa27cf4"><div class="ttname"><a href="decision__tensor__ops_8c.html#a59f9aa13d71ceace58a948de0aa27cf4">ck_prefix_softmax_rows_f32</a></div><div class="ttdeci">int ck_prefix_softmax_rows_f32(const float *logits, size_t logits_elements, const int32_t *counts, size_t count_elements, float *output, size_t output_elements, size_t rows, size_t columns)</div><div class="ttdef"><b>Definition</b> <a href="decision__tensor__ops_8c_source.html#l00150">decision_tensor_ops.c:150</a></div></div>
+<div class="ttc" id="adecision__tensor__ops_8c_html_a958ae5ec70dedb28b7f30716bd875a9e"><div class="ttname"><a href="decision__tensor__ops_8c.html#a958ae5ec70dedb28b7f30716bd875a9e">region</a></div><div class="ttdeci">static int region(const void *p, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="decision__tensor__ops_8c_source.html#l00007">decision_tensor_ops.c:7</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="decision__tensor__ops_8c_source.html#l00150">ck_prefix_softmax_rows_f32()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00011">overlap()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00007">region()</a>.</p>
 
 </div>
 </div>
@@ -704,10 +798,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  182</span>    }</div>
 <div class="line"><span class="lineno">  183</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  184</span>}</div>
-<div class="ttc" id="adecision__tensor__ops_8c_html_a455abd42d7d4b5a968634525610bdb7b"><div class="ttname"><a href="decision__tensor__ops_8c.html#a455abd42d7d4b5a968634525610bdb7b">overlap</a></div><div class="ttdeci">static int overlap(const void *a, size_t n, const void *b, size_t m)</div><div class="ttdef"><b>Definition</b> <a href="decision__tensor__ops_8c_source.html#l00011">decision_tensor_ops.c:11</a></div></div>
-<div class="ttc" id="adecision__tensor__ops_8c_html_a958ae5ec70dedb28b7f30716bd875a9e"><div class="ttname"><a href="decision__tensor__ops_8c.html#a958ae5ec70dedb28b7f30716bd875a9e">region</a></div><div class="ttdeci">static int region(const void *p, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="decision__tensor__ops_8c_source.html#l00007">decision_tensor_ops.c:7</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="decision__tensor__ops_8c_source.html#l00030">all_finite()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00011">overlap()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00015">product()</a>, and <a class="el" href="decision__tensor__ops_8c_source.html#l00007">region()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="decision__tensor__ops_8c_source.html#l00225">ck_calibrated_prefix_softmax_rows_f32()</a>.</p>
 
 </div>
 </div>
