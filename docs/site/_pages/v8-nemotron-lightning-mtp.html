@@ -136,6 +136,25 @@ python -m tests.bench_lightning_horizon --checkpoint &quot;$CKPT&quot; \
   --output build/filled --fill --budgets 16384 32768 65536 131072 262144 \
   --tokens 512 --tasks kernel summary documentation svg tool
 </code></pre>
+<p>Add <code>--adaptive</code> with a fresh output directory to time a third
+continuation from the same prefix. After each verified proposal, the benchmark
+switches to ordinary decoding for the rest of the answer if fewer than six of
+the last eight proposals matched. It checks every output ID against ordinary
+decoding and every attempted proposal against fixed MTP. The JSON field
+<code>adaptive.cutoff_after</code> counts proposals through the switch and is
+null when drafting stays enabled. All speed ratios use ordinary decode time
+as the numerator and exclude shared prefill.</p>
+<p>This experimental threshold can discard later hits after a brief run of
+misses. Compare elapsed time against both baselines before choosing a policy.
+The flag affects the benchmark only.</p>
+<p>The model-independent <code>acceptance_graph(window, minimum_hits)</code>
+circuit in <code>version/v8/scripts/speculative_policy_v8.py</code> lowers
+<code>speculative_acceptance_window</code> through the checked compiler.
+Its generated C entry reads an int32 matrix of verified proposal and target
+IDs, with one pair per row. Leading rows of <code>(-1, -1)</code> indicate
+warmup. The output is a single stop-drafting flag. The host binds the history,
+retires the draft on that flag and continues delivering authoritative tokens.
+The policy cannot accept a token or change the target cache.</p>
 <p>The practical suite supplies 160 source tokens plus the chat template and
 task. The sweep fills the prompt with progressively longer excerpts from
 the quantization guide, kernel documentation and C sources, reserving

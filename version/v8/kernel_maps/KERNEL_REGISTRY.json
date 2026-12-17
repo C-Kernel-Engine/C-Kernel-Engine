@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 792,
+      "total": 793,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -371,6 +371,7 @@
         "spatial_merge": 3,
         "spatial_window_layout_bf16_checked": 1,
         "spatial_window_layout_f32_checked": 1,
+        "speculative_acceptance_window": 1,
         "speculative_commit_or_reject": 1,
         "speculative_prefix_bf16_checked": 1,
         "speculative_verify_greedy": 1,
@@ -166931,6 +166932,138 @@
       "notes": "unpack=0 maps [H,W,heads,channels] to [windows_y,windows_x,heads,window_h,window_w,channels], with bottom/right padding set to positive zero. unpack=1 inverts the layout and drops padded positions. FP32 storage bits are preserved. Invalid capacities, geometry or overlap reject before writes.",
       "name": "spatial_window_layout_f32_checked",
       "_source_file": "spatial_window_layout_f32_checked.json"
+    },
+    {
+      "id": "speculative_acceptance_window_i32_checked",
+      "op": "speculative_acceptance_window",
+      "operation_interface": "speculative.acceptance.window.i32.checked.v1",
+      "variant": "minimum_hits",
+      "quant": {
+        "weight": "none",
+        "activation": "i32",
+        "output": "i32"
+      },
+      "inputs": [
+        {
+          "name": "pairs",
+          "dtype": "i32",
+          "shape": [
+            "W",
+            2
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "i32",
+          "shape": [
+            1,
+            1
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "W"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Stop drafting if a full window of verified draft and target ID pairs has fewer than minimum_hits matches. Only leading (-1,-1) padding is valid."
+      },
+      "impl": {
+        "function": "ck_speculative_acceptance_window_i32_checked",
+        "c_declaration": "int ck_speculative_acceptance_window_i32_checked(const int32_t* pairs, int32_t* output, size_t window, size_t minimum_hits, size_t pair_elements, size_t output_elements);",
+        "sources": [
+          "src/kernels/speculative_policy.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "pairs",
+            "source": "activation:pairs",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:pairs"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "int32_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "window",
+            "source": "runtime:window",
+            "value_type": "size_t"
+          },
+          {
+            "name": "minimum_hits",
+            "source": "runtime:minimum_hits",
+            "value_type": "size_t"
+          },
+          {
+            "name": "pair_elements",
+            "source": "runtime:pair_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_lightning_decode.py"
+        ],
+        "oracle": "Exhaustive integer pair matches with leading padding and invalid histories."
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "W": "window"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "pairs",
+            "elements": "pair_elements",
+            "rows": "window",
+            "width": 2,
+            "element_bytes": 4,
+            "storage_dtype": "i32"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": 1,
+            "element_bytes": 4,
+            "storage_dtype": "i32"
+          }
+        ]
+      },
+      "name": "speculative_acceptance_window_i32_checked",
+      "_source_file": "speculative_acceptance_window_i32_checked.json"
     },
     {
       "id": "speculative_commit_one_i32",
