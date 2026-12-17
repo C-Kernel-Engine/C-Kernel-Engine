@@ -14,7 +14,7 @@ def literal(value):
     return '"' + ''.join(f'\\{b:03o}' for b in value) + '"'
 
 
-def compile_text(tokenizer, output, *, plan=None):
+def compile_text(tokenizer, output, *, plan=None, static=False):
     data = tokenizer.read_bytes()
     if hashlib.sha256(data).hexdigest() != NEMOTRON_TOKENIZER_SHA256:
         raise ValueError("unverified tokenizer")
@@ -66,6 +66,22 @@ def compile_text(tokenizer, output, *, plan=None):
         subprocess.run(cc + ['-shared', '-Wl,-Bsymbolic', *objects, '-o', lib], check=True)
         manifest['text_sha256'] = hashlib.sha256(lib.read_bytes()).hexdigest()
     subprocess.run(cc + [src/'ck_text_main_v8.c', *objects, '-ldl', '-lm', '-o', output/'ck-text'], check=True)
+    if static:
+        extra = []
+        if plan:
+            record = json.loads((output/'build-identity.json').read_text())
+            obj = output/'generated.o'
+            if (record.get("embedded_runtime_build_identity") != "VERIFIED" or
+                    record.get("build_identity_sha256") != manifest["identity"] or
+                    record.get("object_sha256") != hashlib.sha256(obj.read_bytes()).hexdigest()):
+                raise ValueError("unverified model object")
+            extra = [obj]
+        from version.v8.scripts.certify_independent_deployment_v8 import STATIC_LINK_FLAGS, check_static
+        binary = output/'ck-text-static'
+        subprocess.run(cc + [*STATIC_LINK_FLAGS, '-DCK_STATIC_MODEL',
+                             src/'ck_text_main_v8.c', *objects, *extra, '-pthread', '-lm',
+                             '-o', binary], check=True)
+        check_static(binary)
     (output/'text.o').unlink()
 
 
@@ -74,5 +90,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('tokenizer', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument("--static", action="store_true")
     args = parser.parse_args()
-    compile_text(args.tokenizer, args.output)
+    compile_text(args.tokenizer, args.output, static=args.static)

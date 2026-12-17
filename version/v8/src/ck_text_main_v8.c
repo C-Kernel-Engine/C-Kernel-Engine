@@ -53,6 +53,13 @@ static uint8_t *arena;
 static int (*run)(uint8_t *, size_t);
 
 static int load_model(void) {
+#ifdef CK_STATIC_MODEL
+    extern const char *ck_checked_bundle_build_identity(void);
+    extern int ck_packed_decision_backbone(uint8_t *, size_t);
+    const char *id = ck_checked_bundle_build_identity();
+    if (!id || strcmp(id,identity)) return -1;
+    run = ck_packed_decision_backbone;
+#else
     int so = verified("generated.so",library_sha256,0);
     if (so < 0) return -1;
     char path[64];
@@ -63,6 +70,7 @@ static int load_model(void) {
     const char *(*id)(void) = dlsym(lib,"ck_checked_bundle_build_identity");
     run = dlsym(lib,"ck_packed_decision_backbone");
     if (!id || !run || !id() || strcmp(id(),identity)) return -1;
+#endif
     int fd = verified("arena.bin",arena_sha256,PLAN_arena_bytes);
     if (fd < 0) return -1;
     arena = mmap(NULL,PLAN_arena_bytes,PROT_READ|PROT_WRITE,MAP_PRIVATE,fd,0);

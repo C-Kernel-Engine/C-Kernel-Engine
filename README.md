@@ -203,6 +203,11 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 ## Discovery
 
 Run `version/v8/scripts/cks-v8-run discover` from a checkout to print this guide.
+Run `version/v8/scripts/cks-v8-run discover deployment` to list independent
+deployment checks for the model directory, circuit and regression inventories,
+model maps, MTP sources and vision releases. These lists overlap. A listed
+source is a test target, not a claim of working inference.
+
 For a disposable validation checkout, run
 `python3 scripts/agent_worktree.py --ref origin/main -- python3 -m pytest -q tests/test_v8_prefill_codegen.py`.
 Use a foreground command and keep checkpoints outside the checkout. Write reports
@@ -374,6 +379,25 @@ with the command and evidence. A successful replay proves only the exercised pat
    request isolation and context overflow. Reuse `server/live.py` for HTTP
    policy. Register regressions in `scripts/nightly_runner.py`. Report warm
    latency and sustained throughput separately from compilation and loading.
+
+9. **Compile once, deploy independently.** Before marking any model family
+   independently deployable, [run the isolated Linux gate](version/v8/CONTRACT_POLICY.md#independent-deployment)
+   for that exact checkpoint, precision and interface. Publish the report
+   with the reference input, expected output and build identity. Record
+   untested combinations as unverified. This applies to text, ASR, TTS,
+   vision, OCR, video, decision and robotics models, including quantized,
+   speculative and training paths. With a trusted `packages/ID/run`,
+   optional `packages/ID/assets/` and independent `references/ID/stdin` and
+   `references/ID/stdout`, run
+
+   ```sh
+   version/v8/scripts/cks-v8-run discover deployment --model family-nemotron-3-5-decision \
+     --verify packages references --json
+   ```
+
+   Repeat `--model` to select more entries. Omit it to require all entries.
+   No code runs during inventory listing. Verification runs trusted programs
+   twice in isolated Linux environments with only the declared data files.
 
 ### Native text host preview
 

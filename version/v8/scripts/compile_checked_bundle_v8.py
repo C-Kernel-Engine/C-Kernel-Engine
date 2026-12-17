@@ -25,7 +25,7 @@ from checked_bundle_evidence_v8 import (
 def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill", *,
                          runtime_sources=(), openmp=False, fp_contract="off",
                          provider_warnings="error", c_standard="c11", target_isa="portable",
-                         preserve_activations=None):
+                         preserve_activations=None, emit_object=False):
     """Compile resolved providers, with explicit native-shell support and policy.
 
     Neural sources come exclusively from resolved maps. Extra sources are limited
@@ -34,10 +34,14 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     Passing preserve_activations opts into reuse and names intermediates that
     callers still need to inspect. Reused intermediates must be initialized
     by their producer over the extent their consumers read.
+    With emit_object, retain the relocatable code linked into the checked
+    library so a static frontend can reuse the same compiled providers.
     """
     root = Path(root)
     if type(openmp) is not bool or fp_contract not in ("off", "fast") or provider_warnings not in ("error", "report") or c_standard not in ("c11", "gnu11"):
         raise ValueError("invalid native build policy")
+    if type(emit_object) is not bool or (emit_object and openmp):
+        raise ValueError("relocatable output requires a serial build policy")
     if preserve_activations is not None and (
             not isinstance(preserve_activations, (tuple, list))
             or any(not isinstance(name, str) or not name for name in preserve_activations)):
@@ -89,6 +93,8 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
         raise RuntimeError('native graph generation failed:\n' + codegen.stdout + codegen.stderr)
     policy = {"openmp": openmp, "fp_contract": fp_contract, "provider_warnings": provider_warnings,
               "c_standard": c_standard, "target_isa": target_isa}
+    if emit_object:
+        policy["emit_object"] = True
     return _compile_checked_plan(
         root, source, circuit, layout, call_ir, providers, exported, support, generated, policy,
     )
@@ -179,15 +185,32 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     staged_library = Path(staged_name)
     openmp, fp_contract, provider_warnings = (
         policy["openmp"], policy["fp_contract"], policy["provider_warnings"])
+    obj = root / 'generated.o'
+    object_build = None
     try:
-        result = subprocess.run([
+        compile_flags = [
             'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags, *sorted(provider_defines),
-            *(['-Werror'] if provider_warnings == 'error' else []), '-shared', '-fPIC',
+            *(['-Werror'] if provider_warnings == 'error' else []), '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
-            '-Wl,--gc-sections', '-Wl,--no-undefined', '-Wl,--version-script=' + str(exports),
-            str(generated), str(identity_source), *[str(ROOT / name) for name in sorted(sources | support)],
-            '-I', str(ROOT / 'include'), '-lm', '-lpthread', '-ldl', '-o', str(staged_library),
+        ]
+        inputs = [str(generated), str(identity_source), *[str(ROOT / name) for name in sorted(sources | support)],
+                  '-I', str(ROOT / 'include')]
+        if policy.get("emit_object"):
+            # Link both executable and verified shared library from these exact objects.
+            object_build = subprocess.run(
+                [*compile_flags, '-r', '-nostdlib', *inputs, '-o', str(obj)],
+                capture_output=True, text=True, env=compiler_env)
+            if object_build.returncode:
+                raise RuntimeError('native object compilation failed:\n' + object_build.stderr)
+            inputs = [str(obj)]
+        result = subprocess.run([
+            *compile_flags, '-shared', '-Wl,--gc-sections', '-Wl,--no-undefined',
+            '-Wl,--version-script=' + str(exports), *inputs,
+            '-lm', '-lpthread', '-ldl', '-o', str(staged_library),
         ], capture_output=True, text=True, env=compiler_env)
+        if object_build:
+            result.stderr = object_build.stderr + result.stderr
+            result.stdout = object_build.stdout + result.stdout
     except BaseException:
         staged_library.unlink(missing_ok=True)
         raise
@@ -219,6 +242,9 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         'library_sha256': hashlib.sha256(library.read_bytes()).hexdigest(),
         'embedded_runtime_build_identity': 'NOT_VERIFIED',
     }
+    if object_build:
+        identity['object_sha256'] = hashlib.sha256(obj.read_bytes()).hexdigest()
+        identity['object_command'] = object_build.args
     (root / 'build-identity.json').write_text(json.dumps(identity, indent=2))
     loaded = load_verified_checked_bundle(library, root / 'build-identity.json',
         hashlib.sha256((root / 'build-identity.json').read_bytes()).hexdigest())
