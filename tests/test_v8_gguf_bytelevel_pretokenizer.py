@@ -61,7 +61,7 @@ def test_native_newline_boundaries_differ_from_gpt2() -> None:
         ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int,
         ctypes.POINTER(ctypes.c_int32), ctypes.c_int,
     ]
-    vocab = ["A", "B", "Ċ", "ĊĊ", "ĉ", "Ċĉ", "Ġ", "ĠĠ", "1"]
+    vocab = ["A", "B", "Ċ", "ĊĊ", "ĉ", "Ċĉ", "Ġ", "ĠĠ", "1", "11", "111", "1111"]
     blob = b"".join(token.encode() + b"\0" for token in vocab)
     offsets = []
     next_offset = 0
@@ -73,10 +73,10 @@ def test_native_newline_boundaries_differ_from_gpt2() -> None:
         handle = lib.ck_true_bpe_create()
         assert handle
         try:
-            merges = (ctypes.c_int32 * 9)(2, 2, 3, 2, 4, 5, 6, 6, 7)
+            merges = (ctypes.c_int32 * 18)(2, 2, 3, 2, 4, 5, 6, 6, 7, 8, 8, 9, 9, 8, 10, 9, 9, 11)
             assert lib.ck_true_bpe_load_binary(
                 handle, len(vocab), (ctypes.c_int32 * len(vocab))(*offsets),
-                blob, 3, merges,
+                blob, 6, merges,
             ) == 0
             lib.ck_true_bpe_set_config(handle, ctypes.byref(Config(False, False, True, 1, profile)))
             prompt_bytes = prompt.encode()
@@ -92,6 +92,9 @@ def test_native_newline_boundaries_differ_from_gpt2() -> None:
     assert encode(2, "A\n\n\nB") == [0, 3, 2, 1]
     assert encode(2, "A\n\t B") == [0, 5, 6, 1]
     assert encode(2, "A  1") == [0, 7, 8]
+    assert encode(3, " 1111") == [6, 10, 8]
+    assert encode(3, "1111") == [10, 8]
+    assert encode(0, "1111") == [8, 8, 8, 8]
 
 
 def test_added_tokens_preserve_longest_match_and_updates_after_growth():
