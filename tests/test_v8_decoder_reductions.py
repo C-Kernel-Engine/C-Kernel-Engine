@@ -233,3 +233,58 @@ def test_favicon_continuations_from_one_reference_cache(tmp_path, request):
             assert np.isfinite(logits).all()
             np.testing.assert_array_equal(stage.view("logits").reshape(logits.shape), logits,
                                           err_msg=f"continuation {index+1}")
+
+
+def test_prefill_projection_selection():
+    from version.v8.scripts.unlimited_ocr_decoder_v8 import unlimited_ocr_prefill_logits_circuit as prefill
+
+    default = prefill(3)
+    assert prefill(3, projection_reduction="fp64") == default
+    with pytest.raises(ValueError, match="unsupported BF16"):
+        prefill(3, projection_reduction="auto")
+    with pytest.raises(ValueError, match="multiples of 64"):
+        prefill(3, inner=65, projection_reduction="tree64")
+
+    tree = prefill(3, projection_reduction="tree64")
+    for op in default["block_types"]["block"]["body"]["ops"]:
+        if op["kernel"] == "linear_rows_bf16_checked":
+            op["kernel"] = "linear_rows_bf16_tree64_checked"
+        elif op["kernel"] == "routed_swiglu_fp32_route_sum_bf16_checked":
+            op["kernel"] = "routed_swiglu_tree64_fp32_route_sum_bf16_checked"
+    # Attention, FP32 routing, weights, cache bindings and shapes stay identical.
+    assert tree == default
+
+
+@pytest.mark.parametrize("reduction,expected", [("fp64", 1 + 2**-7), ("tree64", 1)])
+def test_generated_prefill_projection_rounding(tmp_path, reduction, expected):
+    from tests.test_v8_unlimited_ocr_routed_prefill import set_inputs
+    from version.v8.scripts.unlimited_ocr_decoder_v8 import unlimited_ocr_prefill_logits_circuit
+
+    rows, width, inner = 2, 256, 64
+    graph = unlimited_ocr_prefill_logits_circuit(
+        rows, width, 2, 128, inner, 2, 1, 2, 8, retain_kv=True, projection_reduction=reduction)
+    weights = {"norm.weight": bits(np.ones(width)), "lm_head.weight": bits(np.zeros((8, width)))}
+    for i in range(2):
+        prefix = f"layers.{i}."
+        for norm in ("input_layernorm", "post_attention_layernorm"):
+            weights[prefix + norm + ".weight"] = bits(np.ones(width))
+        for role in "qkvo":
+            weights[prefix + f"self_attn.{role}_proj.weight"] = bits(np.zeros((width, width)))
+        stem = prefix + ("mlp.shared_experts." if i else "mlp.")
+        for role in ("gate", "up", "down"):
+            shape = (width, 128) if role == "down" else (128, width)
+            weights[stem + role + "_proj.weight"] = bits(np.zeros(shape))
+    weights["layers.1.mlp.gate.weight"] = np.zeros((2, width), np.float32)
+    weights["layers.1.mlp.experts.gate_up"] = bits(np.zeros((2, 2*inner, width)))
+    weights["layers.1.mlp.experts.down"] = bits(np.zeros((2, width, inner)))
+    # The two half-ULPs disappear separately in one FP32 lane. FP64 keeps
+    # both, lifting the sum above the midpoint between adjacent BF16 values.
+    weights["layers.0.self_attn.v_proj.weight"][0, [0, 64, 128, 192]] = bits([1, 2**-24, 2**-24, 2**-8])
+    fn, arena, view, _ = build(tmp_path, graph, weights, rows, width, 2, 128)
+    set_inputs(view, bits(np.ones((rows, width))), bits(np.ones((rows, 64))), bits(np.zeros((rows, 64))))
+    assert fn(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("v", np.uint16)[:, 0], bits([expected]*rows))
+    source = (tmp_path / "generated.c").read_text()
+    suffix = "_tree64" if reduction == "tree64" else ""
+    assert f"ck_linear_rows_bf16{suffix}_checked(" in source
+    assert f"ck_routed_swiglu{suffix}_fp32_route_sum_bf16_checked(" in source
