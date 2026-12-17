@@ -20,8 +20,8 @@ ENTRIES = ("format_chat", "encode_text", "forward", "decode")
 
 def exercise(bundle, fixture):
     expected = fixture["output"]
-    if len(expected) < 2:
-        raise ValueError("use a fixture with at least two generated tokens")
+    if not expected or fixture.get("max_tokens", 16) < 2:
+        raise ValueError("use a nonempty fixture with a budget for at least two tokens")
     with closing(SessionV8.open(bundle)) as session:
         for entry in (*ENTRIES, "recovery"):
             tokens = []

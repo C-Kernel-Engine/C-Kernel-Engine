@@ -17,16 +17,21 @@ from .session_v8 import SessionV8, stop_reason_name
 
 
 def check(decoder, encoder, fixture):
-    prompt, system = fixture["prompt"], fixture.get("system")
+    system = fixture.get("system")
     width, height = fixture.get("width", 56), fixture.get("height", 56)
     prompt_tokens = fixture.get("prompt_tokens", 25)
 
     def pixels(case):
-        return f"P6\n{width} {height}\n255\n".encode() + bytes(case["rgb"]) * (width * height)
+        columns = case["columns"] if "columns" in case else [case["rgb"]]
+        if not columns or width % len(columns) or any(len(rgb) != 3 for rgb in columns):
+            raise ValueError("expected equal-width RGB columns")
+        row = b"".join(bytes(rgb) * (width // len(columns)) for rgb in columns)
+        return f"P6\n{width} {height}\n255\n".encode() + row * height
 
     with TemporaryDirectory() as folder:
         path = Path(folder) / "input.ppm"
         for case in fixture["cases"]:
+            prompt = case.get("prompt") or fixture["prompt"]
             path.write_bytes(pixels(case))
             command = [
                 sys.executable,
@@ -54,6 +59,7 @@ def check(decoder, encoder, fixture):
             thread.start()
             try:
                 for case in fixture["cases"]:
+                    prompt = case.get("prompt") or fixture["prompt"]
                     image = pixels(case)
                     emitted = []
                     result = enc.generate(
