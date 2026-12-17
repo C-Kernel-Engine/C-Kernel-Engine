@@ -89,30 +89,68 @@ def test_published_svg_favicon(tmp_path):
 
 
 
-def _check_svg_continuations(torch, tensor, layers, caches, prefix_rows, ids, norm, head):
-    """Teacher-force CKE IDs so an early divergence does not contaminate later inputs."""
+def _svg_history(torch, stage, count, layer_count):
+    """Snapshot only the incoming rows of the append-only SVG cache."""
+    result = []
+    for layer in range(layer_count):
+        scope = f"layer_{layer}__" if layer else ""
+        pair = []
+        for role in ("past_key", "past_value"):
+            bits = stage.bf16(scope + role)[:count].copy().reshape(count, 10, 128)
+            pair.append(torch.from_numpy(bits).view(torch.bfloat16).transpose(0, 1))
+        result.append(pair)
+    return result
+
+
+def test_svg_history_excludes_current_and_future_rows():
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+
+    storage = {scope + role: np.full((5, 1280), i, np.uint16)
+               for i, (scope, role) in enumerate((("", "past_key"), ("", "past_value"),
+                                                  ("layer_1__", "past_key"), ("layer_1__", "past_value")))}
+    storage["past_key"][2:, :] = 65535
+    snapshot = _svg_history(torch, SimpleNamespace(bf16=storage.__getitem__), 2, 2)
+    storage["past_key"][:] = 42
+    for i, item in enumerate(snapshot[0] + snapshot[1]):
+        assert item.shape == (10, 2, 128)
+        assert (item.view(torch.uint16) == i).all()
+
+
+def _check_svg_continuations(torch, tensor, layers, caches, prefix_rows, ids, norm, head, stage):
+    """Keep the independent trajectory strict. Replay disagreements with shared incoming K/V."""
     from tests.test_v8_unlimited_ocr_dense_prefill import oracle_block
     from tests.test_v8_unlimited_ocr_routed_prefill import oracle_moe
 
     embeddings = tensor("model.embed_tokens.weight")
+
+    def predict(step, history):
+        previous = ids[step]
+        hidden = torch.from_numpy(embeddings[previous:previous+1].copy()).view(torch.bfloat16)
+        position = torch.tensor([prefix_rows + step], dtype=torch.float32)
+        for layer, weights in enumerate(layers):
+            ffn = (lambda x: oracle_moe(torch, x, weights)[0]) if layer else None
+            hidden, *_ = oracle_block(torch, hidden, weights, position, ffn=ffn,
+                                      cache=history[layer], ring=(prefix_rows, len(ids), step))
+        y = hidden.float()
+        y = (y * torch.rsqrt(y.square().mean(-1, keepdim=True) + 1e-6)).bfloat16() * norm
+        logits = torch.nn.functional.linear(y, head).float().flatten()
+        assert torch.isfinite(logits).all(), f"nonfinite logits at {step+1}"
+        best = int(logits.argmax())
+        return best, float(logits[best] - logits[ids[step+1]])
+
     differences = []
     with torch.inference_mode():
-        for step, previous in enumerate(ids[:-1]):
-            hidden = torch.from_numpy(embeddings[previous:previous+1].copy()).view(torch.bfloat16)
-            position = torch.tensor([prefix_rows + step], dtype=torch.float32)
-            for layer, weights in enumerate(layers):
-                ffn = (lambda x: oracle_moe(torch, x, weights)[0]) if layer else None
-                hidden, *_ = oracle_block(torch, hidden, weights, position, ffn=ffn,
-                                          cache=caches[layer], ring=(prefix_rows, len(ids), step))
-            y = hidden.float()
-            y = (y * torch.rsqrt(y.square().mean(-1, keepdim=True) + 1e-6)).bfloat16() * norm
-            logits = torch.nn.functional.linear(y, head).float().flatten()
-            assert torch.isfinite(logits).all(), f"nonfinite logits at {step+1}"
-            native, reference = ids[step+1], int(logits.argmax())
+        for step, native in enumerate(ids[1:]):
+            reference, margin = predict(step, caches)
             if native != reference:
-                margin = float(logits[reference] - logits[native])
-                differences.append((step+1, native, reference, margin))
-    print(f"teacher-forced continuation mismatches (index, CKE, torch, margin): {differences}")
+                # SVG appends without wrapping. After generation, earlier rows
+                # still contain exactly what this decode call consumed.
+                incoming = _svg_history(torch, stage, prefix_rows + step, len(layers))
+                isolated, local_margin = predict(step, incoming)
+                differences.append((step+1, native, reference, margin, isolated, local_margin))
+    print("teacher-forced mismatches (index, CKE, torch, margin, torch with CKE history, margin):",
+          differences)
     assert not differences, f"{len(differences)} mismatches in {len(ids)-1} continuations, first {differences[0]}"
 
 
@@ -186,7 +224,7 @@ def test_svg_decoder_shared_prefix(tmp_path):
     assert actual.argmax() == expected.argmax() == result["token_ids"][0]
     if steps > 1:
         _check_svg_continuations(torch, tensor, layers, caches, len(prefix),
-                                 result["token_ids"][:steps], norm, head)
+                                 result["token_ids"][:steps], norm, head, reader.step)
 
 
 def test_svg_tokenizer_versions():
