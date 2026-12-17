@@ -35,11 +35,11 @@ def sam_attention_circuit(height, width, window_h, window_w, heads, channels):
     values = (height, width, window_h, window_w, heads, channels)
     if any(type(n) is not int or n < 1 for n in values):
         raise ValueError("attention geometry must be positive integer extents")
-    if max(values[:4]) > 64 or heads > 32 or channels > 128 or heads * channels > 1024:
+    if max(values[:4]) > 128 or heads > 32 or channels > 128 or heads * channels > 1024:
         raise ValueError("unsupported attention geometry")
     windows = ((height + window_h - 1) // window_h) * ((width + window_w - 1) // window_w)
     tokens, planes = window_h * window_w, windows * heads
-    if planes > 384 or planes * tokens > 64 * 64 * 64:
+    if windows > 384 or planes > 1200 or planes * tokens > 64 * 64 * 64:
         raise ValueError("unsupported attention plane extent")
     width_model = heads * channels
     raster, padded, rows = height * width, windows * tokens, planes * tokens
@@ -164,7 +164,7 @@ def sam_block_circuit(height, width, window_h, window_w, heads, channels, inner)
 
 def sam_image_block_circuit(height, width, patch, window_h, window_w, heads, channels, inner):
     if (any(type(x) is not int or x < 1 for x in (height,width,patch)) or
-            max(height,width) > 1024 or patch > 32 or height % patch or width % patch):
+            max(height,width) > 2048 or patch > 32 or height % patch or width % patch):
         raise ValueError("invalid image patch geometry")
     ph, pw = height // patch, width // patch
     graph = sam_block_circuit(ph, pw, window_h, window_w, heads, channels, inner)
@@ -295,7 +295,7 @@ def sam_image_encoder_circuit(height, width, patch, windows, heads, channels, in
 def sam_neck_circuit(height, width, channels, neck_channels=256):
     """Stand-alone checked neck entry for exact-input diagnosis."""
     if any(type(v) is not int for v in (height,width,channels)) or not (
-            1 <= height <= 64 and 1 <= width <= 64 and 1 <= channels <= 1024):
+            1 <= height <= 128 and 1 <= width <= 128 and 1 <= channels <= 1024):
         raise ValueError("unsupported SAM neck input")
     graph = {
         "version": 3, "name": "sam_neck", "family": "bounded_graph",

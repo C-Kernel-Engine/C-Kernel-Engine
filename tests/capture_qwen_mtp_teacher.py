@@ -39,6 +39,15 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def agreement(cached, replay):
+    if len(cached) != len(replay):
+        raise ValueError("inconsistent teacher replay length")
+    for index, (a, b) in enumerate(zip(cached, replay, strict=True)):
+        if a != b:
+            return index
+    return len(cached)
+
+
 def main():
     import torch
     from safetensors.torch import load_file
@@ -50,7 +59,20 @@ def main():
     for key in ("checkpoint", "companion", "out"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--tokens", type=int, default=7)
+    parser.add_argument(
+        "--domains", action="store_true", help="use fixed domain transfer splits"
+    )
+    parser.add_argument(
+        "--diagnose-prefix",
+        action="store_true",
+        help="report and stop before the first disputed held-out ID",
+    )
     args = parser.parse_args()
+    if args.diagnose_prefix and not args.domains:
+        parser.error("prefix diagnostics require --domains")
+    prompts = PROMPTS
+    if args.domains:
+        from tests.mtp_domain_prompts import PROMPTS as prompts
     if not 2 <= args.tokens <= 64:
         parser.error("use 2 to 64 tokens")
     folder = args.checkpoint
@@ -84,7 +106,7 @@ def main():
             raise ValueError("expected BF16")
         np.save(args.out / "table.npy", table.view(torch.uint16).numpy())
         meta["table_sha256"] = digest(args.out / "table.npy")
-        for split, group, prompt in PROMPTS:
+        for split, group, prompt in prompts:
             ids = tokenizer.encode(prompt).ids
             start = len(ids)
             times = []
@@ -110,6 +132,15 @@ def main():
                 input_ids=torch.tensor([ids[:-1]]), use_cache=False
             ).last_hidden_state[0]
             replay = (full[start - 1 :] @ table.T).argmax(-1).tolist()
+            dispute = None
+            if args.diagnose_prefix and split == "test" and replay != ids[start:]:
+                matched = agreement(ids[start:], replay)
+                dispute = {"index": matched, "cached": ids[start:], "full": replay}
+                print("teacher divergence", group, dispute, flush=True)
+                ids = ids[: start + matched]
+                replay = replay[:matched]
+                states = states[:matched]
+                times = times[:matched]
             if replay != ids[start:] or len(states) < 2:
                 raise ValueError(
                     f"teacher replay disagrees for {group}: {replay} vs {ids[start:]}"
@@ -131,6 +162,8 @@ def main():
                 "prefill_s": times[0],
                 "decode_s": times[1:],
             }
+            if dispute is not None:
+                row["divergence"] = dispute
             meta["requests"].append(row)
             print(group, ids[start:], flush=True)
     (args.out / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n")

@@ -1453,6 +1453,10 @@ TEST_SUITES = {
         "Checked Decision Tensor Operations", "kernels",
         ROOT / "tests" / "test_v8_decision_tensor_ops.py",
     ),
+    "decision_sage_readout": TestSuite(
+        "Sage-Decision 1.5 candidate readout and optional publisher verification", "inference",
+        ROOT / "tests" / "test_v8_sage_decision.py", pytest=True, timeout_sec=600,
+    ),
     "decision_karpo_readout": TestSuite(
         "Karpo Generated Marker Readout and Unequal Option Counts", "inference",
         ROOT / "tests" / "test_v8_karpo_readout.py", pytest=True,
@@ -2869,6 +2873,10 @@ TEST_SUITES = {
         "Vision Encoder Accuracy Contract",
         "parity",
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
+    ),
+    "v8_indra_tiny": TestSuite(
+        "Indra Tiny checked tensor providers and optional six-network page parity",
+        "inference", ROOT / "tests" / "test_v8_indra_tiny.py", timeout_sec=600, pytest=True,
     ),
     "v8_image_plane_ops_checked": TestSuite(
         "Checked Image Plane Providers",

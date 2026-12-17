@@ -40,6 +40,52 @@ def random_weights(schema):
     return weights
 
 
+def test_oracle_rejects_nonwinning_logit_and_hidden_drift():
+    from tests.bench_lightning_decode import check_target
+
+    class Target:
+        def reset(self):
+            pass
+
+        def step(self, token):
+            return 1, np.array([0.5])
+
+        def view(self, name):
+            if name == "l0__out":
+                return np.array([[0.75]])
+            assert name == "draft_logits"
+            return np.array([[0.0, 2.0, 1.0]])
+
+    target = Target()
+    args = (target, [1], [[0.5]], np.array([[0.0, 2.0, 1.0]]))
+    trace = {}
+    check_target(*args, residuals={"l0__out": np.array([[0.5]])}, trace=trace)
+    assert trace == {"l0__out": 0.25}
+    for invalid in (np.array([[np.nan]]), np.array([[1, 2]])):
+        with pytest.raises(ValueError, match="l0__out"):
+            check_target(*args, residuals={"l0__out": invalid}, trace={})
+    with pytest.raises(ValueError, match="target logits differs at row 0, column 0"):
+        check_target(target, [1], [[0.5]], np.array([[0.01, 2.0, 1.0]]))
+    for bad in (0.6, np.inf, np.nan):
+        with pytest.raises(ValueError, match="target hidden"):
+            check_target(target, [1], [[bad]], np.array([[0.0, 2.0, 1.0]]))
+
+
+def test_recurrent_prefix_without_kv_position(tmp_path):
+    c = dict(hybrid(), layers_block_type=["mamba", "moe"], num_hidden_layers=2)
+    graph, _, schema = build_target(c, 3)
+    assert [p["name"] for p in graph["native_entry"]["params"]] == ["arena", "arena_bytes"]
+    model = Decoder(tmp_path / "prefix", c, 3, weights=random_weights(schema), verifier=True)
+    truth, first = model.step(1)
+    bonus, second = model.step(truth)
+    model.reset()
+    actual, hidden, extra = model.verify_pair(1, truth)
+    assert actual == truth and extra[0] == bonus
+    np.testing.assert_array_equal(hidden, first)
+    np.testing.assert_array_equal(extra[1], second)
+    assert model.position == 2
+
+
 def test_generated_target(tmp_path):
     torch = pytest.importorskip("torch")
     c = hybrid()
@@ -108,6 +154,15 @@ def test_cached_draft(tmp_path):
     c = geometry()
     weights = random_weights(build_mtp(c, 3)[2])
     draft = Decoder(tmp_path / "draft", c, 3, draft=True, weights=weights)
+    # Each small square disappears if added sequentially to 1.0 in FP32.
+    probe = np.full(64, 2.0**-13, dtype=np.float32)
+    probe[0] = 1.0
+    draft.step(1, probe)
+    mean = np.float32(np.mean(probe * probe, dtype=np.float64))
+    scale = np.float32(1) / np.sqrt(mean + np.float32(c["layer_norm_epsilon"]))
+    expected_norm = probe * scale * weights["mtp.layers.0.hnorm.weight"]
+    np.testing.assert_array_equal(draft.view("hnorm")[0], expected_norm)
+    draft.reset()
     hidden = np.random.default_rng(42).normal(size=(3, 64)).astype(np.float32)
     folder = tmp_path / "prefix"
     folder.mkdir()
@@ -123,6 +178,15 @@ def test_cached_draft(tmp_path):
         np.testing.assert_allclose(row, view("draft_hidden")[i], atol=1e-5)
         np.testing.assert_allclose(draft.view("draft_logits")[0], view("draft_logits")[i], atol=1e-5)
     assert actual == proposal
+    from tests.bench_lightning_decode import check_draft
+    from tests.replay_lightning_mtp import reference
+    import torch
+
+    expected = {k: v.numpy() for k, v in reference(c, weights, ids, torch.from_numpy(hidden)).items()}
+    assert check_draft(draft, ids, hidden, expected)["matched"] == 3
+    expected["indices"][2, 0] = -1
+    with pytest.raises(ValueError, match="expert selection differs at row 2"):
+        check_draft(draft, ids, hidden, expected)
     draft.reset()
     for i in range(2):
         draft.sync(ids[i], hidden[i])
@@ -147,6 +211,20 @@ def test_verification_frontier(tmp_path):
     c = hybrid()
     weights = random_weights(build_target(c, 6)[2])
     model = Decoder(tmp_path / "model", c, 6, verifier=True, loader=lambda name: [weights[name]])
+    from tests.bench_lightning_decode import check_pairs
+
+    first, h = model.step(1)
+    ids = [1, (first + 1) % c["vocab_size"]]
+    states, scores = [h], [model.view("draft_logits")[0].copy()]
+    for i in (1, 2):
+        token, h = model.step(ids[i])
+        states.append(h)
+        scores.append(model.view("draft_logits")[0].copy())
+        if i == 1:
+            ids.append(token)
+    result = check_pairs(model, ids, states, scores)
+    assert result["accepted"] == result["rejected"] == 1
+    model.reset()
     model.step(1)
     # Fail at attention, after the verifier has already run Mamba and MoE.
     # A failed private branch must leave the live recurrent state untouched.
@@ -283,6 +361,8 @@ def test_horizon_resume(tmp_path):
     path = tmp_path / "192-documentation.json"
     expected = load_unique_json(path)
     assert 160 < expected["prompt_tokens"] <= 176
+    assert len(expected["prompt_sha256"]) == 64
+    assert expected["source_segments"][0]["offset"] == expected["prefix_tokens"]
     path.unlink()
     target.reset()
     draft.reset()
@@ -420,3 +500,31 @@ def test_adaptive_requires_native_decision(tmp_path, monkeypatch):
     monkeypatch.setattr(policy, "run", lambda *args: -2)
     with pytest.raises(ValueError, match="generated acceptance policy failed"):
         continue_decode(*args, policy=policy)
+
+
+def test_lightning_grade_stages():
+    from tests.lightning_tasks import grade
+
+    assert grade("kernel", '// "quoted"\nvoid unpack() {}', stopped=True) == "source_filter"
+    assert grade("kernel", "void unpack(", stopped=False) == "incomplete"
+    assert grade("svg", "<svg>", stopped=True) == "task_check"
+
+
+def test_lightning_wasm_failure_stages():
+    import shutil
+    from tests.lightning_tasks import grade
+
+    if not all(shutil.which(name) for name in ("clang", "wasm-ld", "node")):
+        pytest.skip("requires clang, wasm-ld and node")
+    assert grade("kernel", "void unpack(", stopped=True) == "compile"
+    wrong = "void unpack(const unsigned char *x, float d, float *y) { y[0]=0; }"
+    assert grade("kernel", wrong, stopped=True) == "wasm_check"
+
+
+def test_prompt_digest_rejected_before_runtime(tmp_path):
+    from version.v8.scripts.true_bpe_v8 import nemotron_tokenizer
+
+    path = tmp_path / "tokenizer.json"
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="unverified"):
+        nemotron_tokenizer(path)

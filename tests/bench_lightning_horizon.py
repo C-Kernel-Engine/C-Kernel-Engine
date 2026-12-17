@@ -13,7 +13,7 @@ import numpy as np
 
 from tests.bench_lightning_decode import continue_decode
 from tests.lightning_decode import Decoder
-from tests.lightning_tasks import ROOT, TASKS, chat, check
+from tests.lightning_tasks import ROOT, TASKS, chat, grade
 from version.v8.scripts.speculative_policy_v8 import AcceptancePolicy
 from version.v8.scripts.strict_json_v8 import load_unique_json
 
@@ -172,12 +172,14 @@ def compare(
     tokens = ordinary["tokens"]
     stopped = tokens[-1] in stops or tokens[-1] == closing_tool
     answer = tokenizer.decode(tokens[:-1] if tokens[-1] in stops else tokens, skip_special_tokens=False)
+    verdict = grade(task, answer, stopped=stopped, filled=filled)
     pairs = mtp["decisions"]
     result = {
         "answer": answer,
         "output_ids": tokens,
         "stopped": stopped,
-        "check_passed": stopped and check(task, answer, filled=filled),
+        "check_passed": verdict == "passed",
+        "check_stage": verdict,
         "ordinary_seconds": ordinary["decode_seconds"],
         "mtp_seconds": mtp["decode_seconds"],
         "decode_speedup": ordinary["decode_seconds"] / mtp["decode_seconds"],
@@ -222,15 +224,19 @@ def run(args, root, folder, c, tokenizer, target, draft):
     wanted = max(args.budgets) - reserve if args.fill else args.source_tokens + len(prefix)
     if wanted <= len(prefix) or wanted + reserve > max(args.budgets):
         raise ValueError("insufficient budget")
-    source = []
+    source, segments = [], []
     for piece in material():
-        source.extend(encode(piece))
+        ids = encode(piece)
+        segments.append(dict(offset=len(prefix) + len(source), tokens=len(ids),
+                             text_sha256=hashlib.sha256(piece.encode()).hexdigest(),
+                             ids_sha256=hashlib.sha256(np.asarray(ids, dtype="<i4").tobytes()).hexdigest()))
+        source.extend(ids)
         if len(prefix) + len(source) >= wanted:
             break
     history = (prefix + source)[:wanted]
     if len(history) != wanted:
         raise ValueError("source corpus too short")
-    identity = hashlib.sha256()
+    identity = hashlib.sha256(b"lightning-native-bpe-grade-v2")
     for name in ["config.json", "model.safetensors.index.json", "chat_template.jinja", "tokenizer.json"]:
         identity.update((root / name).read_bytes())
     # Prevent resuming with replaced weights even when the index did not change.
@@ -306,6 +312,9 @@ def run(args, root, folder, c, tokenizer, target, draft):
                 task=task,
                 budget=budget,
                 prompt_tokens=prompt_length,
+                prompt_sha256=hashlib.sha256(np.asarray(history[:n] + after, dtype="<i4").tobytes()).hexdigest(),
+                source_segments=[s for s in segments if s["offset"] < n],
+                prefix_tokens=len(prefix), suffix_tokens=len(after),
                 max_new_tokens=args.tokens,
                 threads=os.environ.get("CK_NUM_THREADS"),
             )
@@ -316,7 +325,7 @@ def run(args, root, folder, c, tokenizer, target, draft):
 
 
 def main():
-    from tokenizers import Tokenizer
+    from version.v8.scripts.true_bpe_v8 import nemotron_tokenizer
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, required=True)
@@ -338,7 +347,7 @@ def main():
         parser.error("use --fill to sweep multiple budgets")
     root = args.checkpoint
     c = load_unique_json(root / "config.json")
-    tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
+    tokenizer = nemotron_tokenizer(root / "tokenizer.json")
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         capacity = max(args.budgets)
