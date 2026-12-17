@@ -65,6 +65,7 @@ def test_publisher_pages(tmp_path):
         (tmp_path / mode).mkdir()
     ref = convert(assets, paths, 2, tmp_path / "onnx", backend="onnx")
     got = convert(assets, paths, 2, tmp_path / "cke", verify=True)
+    assert ref["footer"] == "onnx" and got["footer"] == "cke"
     assert got["pages"] == ref["pages"]
     assert len(got["pages"]) == len(paths)
     for page in got["pages"][:3]:
@@ -114,3 +115,26 @@ def test_cli_rejects_invalid_requests_before_download(tmp_path, args):
     assert not result.stdout and not cache.exists()
     assert "Traceback" not in result.stderr
     assert ("positive threads" if args else "local image or PDF") in result.stderr
+
+
+@pytest.mark.skipif(
+    "CKE_INDRA_TINY" not in os.environ, reason="local Indra Tiny assets required"
+)
+def test_default_cli_reports_runtime_without_verification(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    receipt = ROOT / "tests/fixtures/nano_vl_ocr/receipt.png"
+    assets = Path(os.environ["CKE_INDRA_TINY"]).resolve()
+    reference = convert(assets, [receipt], 2, tmp_path, backend="onnx")
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "version/v8/scripts/run_indra_tiny_v8.py"),
+         "--assets", str(assets), "--threads", "2", "--json", str(receipt)],
+        check=True, capture_output=True, text=True,
+    )
+    default = json.loads(result.stdout)
+    assert default["pages"] == reference["pages"]
+    assert default["backbone"] == reference["backbone"] == "onnxruntime-cpu"
+    assert default["footer"] == "cke" and default["frames"] > 0
+    assert default["max_logit_error"] is None

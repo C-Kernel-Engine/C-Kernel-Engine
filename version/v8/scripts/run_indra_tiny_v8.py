@@ -1,4 +1,7 @@
-"""Pinned Indra Tiny CPU OCR with a generated CKE recognizer footer."""
+"""Experimental Indra Tiny CPU OCR. Both backends require ONNX Runtime and
+NumPy for inference, including when verification is off. The backend selects
+the recognizer footer only.
+"""
 
 import argparse
 import hashlib
@@ -286,7 +289,8 @@ def main():
     )
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument(
-        "--backend", choices=["cke", "onnx"], default="cke", help="recognizer footer"
+        "--backend", choices=["cke", "onnx"], default="cke",
+        help="use generated C for the footer (cke) or the original recognizer (onnx)"
     )
     parser.add_argument(
         "--verify",

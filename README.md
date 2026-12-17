@@ -1172,11 +1172,17 @@ trials for performance comparisons.
 
 Use [Datalab's Apache-2.0 Tiny checkpoint](https://huggingface.co/datalab-to/indra-tiny)
 for printed Latin text. The six ONNX models weigh 975,039 bytes in total.
-The runtime, compiler and working memory are additional. This hybrid runner
+The runtime, compiler and working memory are additional. This experimental hybrid runner
 uses the publisher's page processing and ONNX Runtime CPU backbone. CKE
 generates C for the recognizer's final projection, vocabulary mapping and
 frame selection. The publisher assembles lines and tables. PyTorch and a
 GPU are unnecessary.
+
+Both `--backend cke` and `--backend onnx` require NumPy and ONNX Runtime
+during inference. Omitting `--verify` removes the extra reference comparison.
+Check the `backbone` and `footer` fields in `--json` output separately.
+Comparing these commands measures two hybrid configurations. A native
+end-to-end baseline is still needed for [production dependency review](docs/site/external-runtime-evidence.html).
 
 From the repository root with Python 3.12 and a C compiler installed, run
 
