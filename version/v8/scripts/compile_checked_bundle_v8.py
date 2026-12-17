@@ -264,9 +264,16 @@ def compile_declared_f32_graph(folder,graph,weights, *, source_config=None, **bu
 class SharedWeightArena:
     """Serial checked variants with identical weight layouts and overlapping scratch space."""
 
-    def __init__(self, *, directory=None):
+    def __init__(self, *, directory=None, backing_path=None):
         # Large models use a reclaimable temporary file. Secondary variants
         # map it copy-on-write so that scratch writes cannot corrupt live state.
+        if backing_path is not None:
+            if directory is not None:
+                raise ValueError("choose either temporary or persistent storage")
+            self.backing = open(backing_path, "x+b")
+            self.private_variants = True
+            self.layout = None
+            return
         self.private_variants = directory is not None
         self.backing = (tempfile.TemporaryFile(dir=directory) if self.private_variants
                         else os.fdopen(os.memfd_create("cke-weights"), "w+b"))

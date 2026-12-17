@@ -156,7 +156,7 @@ static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
         atomic_init(&task.failed, 0);
 #ifdef CK_Q8_X86_SIMD
         /* Complete tiles keep the small and uneven calls on their existing path. */
-        if (rows >= 64 && rows % Q8_TOKEN_TILE == 0 && out >= 8192 && ck_q8_activation_has_f16c()) {
+        if (rows >= Q8_TOKEN_TILE && rows % Q8_TOKEN_TILE == 0 && out >= 8192 && ck_q8_activation_has_f16c()) {
             const size_t tiles = rows / Q8_TOKEN_TILE;
             ck_checked_parallel_for(tiles * channels, 64, q8_projection_tiles, &task);
         } else

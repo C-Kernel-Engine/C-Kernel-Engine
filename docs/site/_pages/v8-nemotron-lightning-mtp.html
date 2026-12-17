@@ -2,6 +2,7 @@
 <!-- NAV: contributing -->
 
 <h1>Nemotron 3.5 Lightning CPU decode and MTP verification</h1>
+<p>See <a href="v8-lightning-inkling-variants.html">Base BF16, SoloSpec and Inkling checkpoint tests</a> for separate variant results.</p>
 <p>CKE generates four CPU entries for this BF16 checkpoint. They run a 52-layer
 target step, verify a pair of tokens, propose one draft token and advance the
 draft cache through a known token. A Python benchmark controls greedy token
@@ -49,6 +50,25 @@ once for both rows. The router uses FP32 weights. Use <code>--fp32-dense</code> 
 replay command to compare with the original dense projection provider.
 The PyTorch draft oracle requires identical expert and draft IDs, and compares
 every logit with absolute tolerance 0.0002 and relative tolerance 0.0001.</p>
+<h2 id="modelopt-rows">Check packed ModelOpt projections on CPU</h2>
+<p>From a CKE development environment with NumPy and CPU PyTorch supporting
+<code>float8_e4m3fn</code>, run the following command with a fresh output directory.
+It downloads about 35 MB of pinned byte ranges and configuration, checks SHA-256
+digests and keeps the source data for offline reruns.</p>
+<pre><code>python -m tests.replay_lightning_modelopt lightning-weights lightning-packed</code></pre>
+<p>The first test uses the real 10,304 by 2,688 Mamba input projection.
+It applies a static E4M3FN activation scale with saturation and nearest-even
+rounding. The second uses the first layer-one expert, rounding its inputs to
+BF16 before each packed NVFP4 projection. Each row holds E2M1 pairs followed
+by a scale byte per 16 values. The expert circuit connects the up projection,
+squared ReLU and down projection. Both providers accumulate in double precision
+and write FP32 results. The generated code reads packed weights directly.
+The independent PyTorch reference expands the weights for comparison.</p>
+<p>On two synthetic input rows all four checked outputs matched exactly.
+The packed Mamba matrix and scales used 27,697,160 bytes. The expert matrices
+and scales used 5,612,552 bytes. This check covers selected projections.
+Full routed execution, FP8 KV storage, end-to-end logits, throughput and
+training still require separate tests.</p>
 <h2>Run the complete model</h2>
 <p>Allow about 70 GB of temporary space in addition to the checkpoint. The
 compiler streams one expert at a time into a temporary file. The ordinary
@@ -183,6 +203,25 @@ python -m tests.bench_lightning_horizon --checkpoint &quot;$CKPT&quot; \
   --output build/filled --fill --budgets 16384 32768 65536 131072 262144 \
   --tokens 512 --tasks kernel summary documentation svg tool
 </code></pre>
+<p>Add <code>--adaptive</code> with a fresh output directory to time a third
+continuation from the same prefix. After each verified proposal, the benchmark
+switches to ordinary decoding for the rest of the answer if fewer than six of
+the last eight proposals matched. It checks every output ID against ordinary
+decoding and every attempted proposal against fixed MTP. The JSON field
+<code>adaptive.cutoff_after</code> counts proposals through the switch and is
+null when drafting stays enabled. All speed ratios use ordinary decode time
+as the numerator and exclude shared prefill.</p>
+<p>This experimental threshold can discard later hits after a brief run of
+misses. Compare elapsed time against both baselines before choosing a policy.
+The flag affects the benchmark only.</p>
+<p>The model-independent <code>acceptance_graph(window, minimum_hits)</code>
+circuit in <code>version/v8/scripts/speculative_policy_v8.py</code> lowers
+<code>speculative_acceptance_window</code> through the checked compiler.
+Its generated C entry reads an int32 matrix of verified proposal and target
+IDs, with one pair per row. Leading rows of <code>(-1, -1)</code> indicate
+warmup. The output is a single stop-drafting flag. The host binds the history,
+retires the draft on that flag and continues delivering authoritative tokens.
+The policy cannot accept a token or change the target cache.</p>
 <p>The practical suite supplies 160 source tokens plus the chat template and
 task. The sweep fills the prompt with progressively longer excerpts from
 the quantization guide, kernel documentation and C sources, reserving
