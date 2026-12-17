@@ -1,5 +1,8 @@
 var NAVTREEINDEX27 =
 {
+"structCKSessionVisualInputV8.html#a4dbe9cceed09174181b4865e1779f7fe":[1,0,93,2],
+"structCKSessionVisualInputV8.html#a54ca1456b6c9dd8754eedfe246196682":[1,0,93,7],
+"structCKSessionVisualInputV8.html#a62eb4476bb85ad2907e1176833d142b7":[1,0,93,4],
 "structCKSessionVisualInputV8.html#a7da776862f20af50a057ce002d12eef3":[1,0,93,6],
 "structCKSessionVisualInputV8.html#a8042c847ffa54c6a1259679215c48d27":[1,0,93,10],
 "structCKSessionVisualInputV8.html#a8bb4ed4da70b9290938baf054a319031":[1,0,93,12],
@@ -246,8 +249,5 @@ var NAVTREEINDEX27 =
 "structQWEN2__0__5B__DECODECanary.html":[1,0,115],
 "structQWEN2__0__5B__DECODECanary.html#a18aabfa5f115473f97230e403dd86333":[1,0,115,0],
 "structQWEN2__0__5B__DECODECanary.html#aef48257f4afe7c0a5e13668d907fcc89":[1,0,115,1],
-"structQWEN2__0__5B__DECODEFooterOffsets.html":[1,0,116],
-"structQWEN2__0__5B__DECODEFooterOffsets.html#aa7f30858b9156e6490e32a352acc1e94":[1,0,116,3],
-"structQWEN2__0__5B__DECODEFooterOffsets.html#ac589598a0405dd5321d3605f104c52af":[1,0,116,1],
-"structQWEN2__0__5B__DECODEFooterOffsets.html#ac6811e11a982eaed8ba5bab63e4d7289":[1,0,116,2]
+"structQWEN2__0__5B__DECODEFooterOffsets.html":[1,0,116]
 };

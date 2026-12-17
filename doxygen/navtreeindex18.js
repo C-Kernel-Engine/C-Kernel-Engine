@@ -1,5 +1,6 @@
 var NAVTREEINDEX18 =
 {
+"gemm__kernels__q8__0__q8__0__contract_8c.html#ad714da1097f9f5e5350822940e6e4c9c":[2,0,1,1,109,13],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#add423511874de78a3bdc671bdaac6464":[2,0,1,1,109,17],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#adfe1cc82f46a53d96fcee312b2368f36":[2,0,1,1,109,33],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#ae652b58c404faf0f62f6b794572f367c":[2,0,1,1,109,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX18 =
 "grouped__cross__entropy_8c.html#a48163d090223ebf153ff61d31820c2e8":[2,0,1,1,118,0],
 "grouped__cross__entropy_8c.html#a74328015a807674412b593aec9f33d8f":[2,0,1,1,118,1],
 "grouped__cross__entropy_8c.html#ae9b2407a6a6035e3dba09148af48cad7":[2,0,1,1,118,2],
-"grouped__cross__entropy_8c_source.html":[2,0,1,1,118],
-"grouped__weighted__rows_8c.html":[2,0,1,1,119]
+"grouped__cross__entropy_8c_source.html":[2,0,1,1,118]
 };

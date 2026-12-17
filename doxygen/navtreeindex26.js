@@ -1,5 +1,8 @@
 var NAVTREEINDEX26 =
 {
+"structCKLayerOptimizerOffsets.html#a1bea81a97d9e230388a11aa88fcfaab8":[1,0,71,20],
+"structCKLayerOptimizerOffsets.html#a1ff16b8b06509ebee3c34fbe6602a12f":[1,0,71,3],
+"structCKLayerOptimizerOffsets.html#a205ea40a57d44759dce23b92ce8a853f":[1,0,71,26],
 "structCKLayerOptimizerOffsets.html#a2b7d74bd97a70cc3ef67619b1090f5f1":[1,0,71,30],
 "structCKLayerOptimizerOffsets.html#a335d764b0992ead6630474f6b1c0f171":[1,0,71,34],
 "structCKLayerOptimizerOffsets.html#a33e61c51c31c2fa53bbf9f4a42a6acb4":[1,0,71,4],
@@ -246,8 +249,5 @@ var NAVTREEINDEX26 =
 "structCKSessionProgressV8.html#af0dc9b2ca6ecee7c19038c9ad54aa289":[1,0,92,2],
 "structCKSessionVisualInputV8.html":[1,0,93],
 "structCKSessionVisualInputV8.html#a08272d3bee1be6f422cc97212c65406c":[1,0,93,0],
-"structCKSessionVisualInputV8.html#a497d2f82439ad5f675b430118c7e9bb3":[1,0,93,1],
-"structCKSessionVisualInputV8.html#a4dbe9cceed09174181b4865e1779f7fe":[1,0,93,2],
-"structCKSessionVisualInputV8.html#a54ca1456b6c9dd8754eedfe246196682":[1,0,93,7],
-"structCKSessionVisualInputV8.html#a62eb4476bb85ad2907e1176833d142b7":[1,0,93,4]
+"structCKSessionVisualInputV8.html#a497d2f82439ad5f675b430118c7e9bb3":[1,0,93,1]
 };

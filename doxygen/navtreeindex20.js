@@ -1,5 +1,6 @@
 var NAVTREEINDEX20 =
 {
+"linear__rows__bf16__lanes__checked_8c.html#a4a58392bec45ad7394247eaca8553f6c":[2,0,1,1,144,0],
 "linear__rows__bf16__lanes__checked_8c.html#af9667cec8cd18dc6e776279c33453756":[2,0,1,1,144,1],
 "linear__rows__bf16__lanes__checked_8c_source.html":[2,0,1,1,144],
 "linear__rows__bf16__rne__checked_8c.html":[2,0,1,1,145],
@@ -248,6 +249,5 @@ var NAVTREEINDEX20 =
 "mlp__kernels_8c.html":[2,0,1,1,163],
 "mlp__kernels_8c.html#a5b4ac7df82788956de18c6e1b4f37609":[2,0,1,1,163,2],
 "mlp__kernels_8c.html#a73e088d0e2388c78920e8fc99b0c3846":[2,0,1,1,163,0],
-"mlp__kernels_8c.html#a8037bdad390d9b4f5c2e8b8ad0cff5a8":[2,0,1,1,163,3],
-"mlp__kernels_8c.html#a89a29fc853aae0baf9f6094fee52562a":[2,0,1,1,163,1]
+"mlp__kernels_8c.html#a8037bdad390d9b4f5c2e8b8ad0cff5a8":[2,0,1,1,163,3]
 };

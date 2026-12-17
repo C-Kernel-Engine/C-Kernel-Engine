@@ -50,6 +50,8 @@ var routed__softcapped__experts__checked_8c =
     [ "project_expert_pair", "routed__softcapped__experts__checked_8c.html#ac52e1de52b7341003cc36339cbc36ea4", null ],
     [ "project_expert_pair_jobs", "routed__softcapped__experts__checked_8c.html#aefac42ce46b600f8ef2c21f1e5059b16", null ],
     [ "project_grouped_experts", "routed__softcapped__experts__checked_8c.html#aa8aa0c52f48132137b36b925fec67c68", null ],
+    [ "project_ordered_packet", "routed__softcapped__experts__checked_8c.html#a6ed7331ca4217431ee066fc2cde1d604", null ],
+    [ "project_route_tiles", "routed__softcapped__experts__checked_8c.html#a999778de6acad3e4c2f83a8a964fc89d", null ],
     [ "project_routes", "routed__softcapped__experts__checked_8c.html#ad1b9d8835e377d7cc3e1241a76c25aac", null ],
     [ "project_rows", "routed__softcapped__experts__checked_8c.html#aa52ec7035d71f3bd85608915aa1984aa", null ],
     [ "q3_k_expert_matvec", "routed__softcapped__experts__checked_8c.html#a1a7aa6eefd200719031c0270debd3149", null ],
