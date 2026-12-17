@@ -1196,8 +1196,13 @@ python -S -m server.session_http "$DECODER" --encoder ./build/rgb --port 8080</c
 <h3>Phi-3.5 Vision single-crop encoder</h3>
 <p>The <code>abetlen/Phi-3.5-vision-instruct-gguf</code> F16 export uses a 336 × 336 CLIP input. Its single native-size crop and global view have identical pixels. The circuit selects the penultimate hidden state and inserts learned separators before projecting 313 rows. Multi-crop inputs are unsupported. Conversion widens FP16 text projections to FP32, so allow about 15 GB for decoder weights alone.</p>
 <pre><code>python -m version.v8.scripts.build_clip_hd_v8 "$PHI_MMPROJ" "$PHI_DECODER" ./build/hd --target-isa avx2_fma
-python -m pytest -q tests/test_v8_clip_grid.py</code></pre>
+python -m pytest -q tests/test_v8_clip_grid.py
+python -S -m server.session_image_acceptance "$PHI_DECODER" ./build/hd server/tests/fixtures/phi35_hd_rgb.json</code></pre>
 <p>For the portable build, omit the ISA option. The checked graph test independently computes attention, QuickGELU and the local and global row order. The encoder check alone does not establish end-to-end visual accuracy.</p>
+<p>The Phi replay uses three 336 × 336 solid colors. It checks 329 input tokens, the exact leading space on each color name, and EOS. Use the fixture as a regression check. The expected token IDs were recorded on P3.</p>
+<h4>Test native failures and recovery</h4>
+<p>For a text fixture with at least two generated tokens, Linux GDB can inject errors into the loaded library. This optional test requires GDB only on the validation machine. It checks that formatting, prompt encoding and prefill errors commit no tokens, that the first decode error preserves just the first committed token and that the next request succeeds in the same session.</p>
+<pre><code>python -S -m server.session_failure_acceptance "$MINISTRAL_3B" server/tests/fixtures/ministral3.json</code></pre>
 <p>Each fixture checks a single turn. Recheck numerical parity, long contexts and each quantization independently before deployment.</p>
 
 <div class="v8-runbook-hero">
