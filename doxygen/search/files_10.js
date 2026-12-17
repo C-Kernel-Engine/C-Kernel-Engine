@@ -10,12 +10,13 @@ var searchData=
   ['softmax_5ftop1_5frouter_5fbf16_5fchecked_2ec_7',['softmax_top1_router_bf16_checked.c',['../softmax__top1__router__bf16__checked_8c.html',1,'']]],
   ['spatial_5fneck_5fbf16_5fchecked_2ec_8',['spatial_neck_bf16_checked.c',['../spatial__neck__bf16__checked_8c.html',1,'']]],
   ['spatial_5fwindow_5flayout_5fchecked_2ec_9',['spatial_window_layout_checked.c',['../spatial__window__layout__checked_8c.html',1,'']]],
-  ['src_2fdata_5fstructures_2ftries_2ftrie_2eh_10',['trie.h',['../src_2data__structures_2tries_2trie_8h.html',1,'']]],
-  ['ssm_5fkernels_2ec_11',['ssm_kernels.c',['../ssm__kernels_8c.html',1,'']]],
-  ['standardize_5fvector_5ff32_5fchecked_2ec_12',['standardize_vector_f32_checked.c',['../standardize__vector__f32__checked_8c.html',1,'']]],
-  ['strided_5funary_5fchecked_2ec_13',['strided_unary_checked.c',['../strided__unary__checked_8c.html',1,'']]],
-  ['swiglu_5fkernels_2ec_14',['swiglu_kernels.c',['../swiglu__kernels_8c.html',1,'']]],
-  ['swiglu_5fkernels_5fbf16_2ec_15',['swiglu_kernels_bf16.c',['../swiglu__kernels__bf16_8c.html',1,'']]],
-  ['system_5ftopology_2ec_16',['system_topology.c',['../system__topology_8c.html',1,'']]],
-  ['system_5ftopology_2eh_17',['system_topology.h',['../system__topology_8h.html',1,'']]]
+  ['speculative_5fpolicy_2ec_10',['speculative_policy.c',['../speculative__policy_8c.html',1,'']]],
+  ['src_2fdata_5fstructures_2ftries_2ftrie_2eh_11',['trie.h',['../src_2data__structures_2tries_2trie_8h.html',1,'']]],
+  ['ssm_5fkernels_2ec_12',['ssm_kernels.c',['../ssm__kernels_8c.html',1,'']]],
+  ['standardize_5fvector_5ff32_5fchecked_2ec_13',['standardize_vector_f32_checked.c',['../standardize__vector__f32__checked_8c.html',1,'']]],
+  ['strided_5funary_5fchecked_2ec_14',['strided_unary_checked.c',['../strided__unary__checked_8c.html',1,'']]],
+  ['swiglu_5fkernels_2ec_15',['swiglu_kernels.c',['../swiglu__kernels_8c.html',1,'']]],
+  ['swiglu_5fkernels_5fbf16_2ec_16',['swiglu_kernels_bf16.c',['../swiglu__kernels__bf16_8c.html',1,'']]],
+  ['system_5ftopology_2ec_17',['system_topology.c',['../system__topology_8c.html',1,'']]],
+  ['system_5ftopology_2eh_18',['system_topology.h',['../system__topology_8h.html',1,'']]]
 ];

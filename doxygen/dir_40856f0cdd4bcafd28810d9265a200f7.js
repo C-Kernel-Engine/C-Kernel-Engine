@@ -215,6 +215,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "softmax_top1_router_bf16_checked.c", "softmax__top1__router__bf16__checked_8c.html", "softmax__top1__router__bf16__checked_8c" ],
     [ "spatial_neck_bf16_checked.c", "spatial__neck__bf16__checked_8c.html", "spatial__neck__bf16__checked_8c" ],
     [ "spatial_window_layout_checked.c", "spatial__window__layout__checked_8c.html", "spatial__window__layout__checked_8c" ],
+    [ "speculative_policy.c", "speculative__policy_8c.html", "speculative__policy_8c" ],
     [ "ssm_kernels.c", "ssm__kernels_8c.html", "ssm__kernels_8c" ],
     [ "standardize_vector_f32_checked.c", "standardize__vector__f32__checked_8c.html", "standardize__vector__f32__checked_8c" ],
     [ "strided_unary_checked.c", "strided__unary__checked_8c.html", "strided__unary__checked_8c" ],
