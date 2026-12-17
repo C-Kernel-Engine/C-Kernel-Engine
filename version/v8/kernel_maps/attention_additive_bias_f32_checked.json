@@ -1,0 +1,258 @@
+{
+  "id": "attention_additive_bias_f32_checked",
+  "op": "attention_additive_bias_f32_checked",
+  "operation_interface": "tensor.attention_additive_bias_f32_checked.v1",
+  "variant": "contiguous_fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "query",
+      "dtype": "fp32",
+      "shape": [
+        "R*H*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "key",
+      "dtype": "fp32",
+      "shape": [
+        "R*H*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "value",
+      "dtype": "fp32",
+      "shape": [
+        "R*H*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "R*R*H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R*H*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "H",
+    "D"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_attention_additive_bias_f32_checked",
+    "c_declaration": "int ck_attention_additive_bias_f32_checked(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, size_t r, size_t h, size_t d);",
+    "sources": [
+      "src/kernels/video_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "query",
+        "source": "activation:query",
+        "cast": "const float*",
+        "ports": [
+          "input:query"
+        ]
+      },
+      {
+        "name": "query_elements",
+        "source": "runtime:query_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "key",
+        "source": "activation:key",
+        "cast": "const float*",
+        "ports": [
+          "input:key"
+        ]
+      },
+      {
+        "name": "key_elements",
+        "source": "runtime:key_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "value",
+        "source": "activation:value",
+        "cast": "const float*",
+        "ports": [
+          "input:value"
+        ]
+      },
+      {
+        "name": "value_elements",
+        "source": "runtime:value_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bias",
+        "source": "activation:bias",
+        "cast": "const float*",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "bias_elements",
+        "source": "runtime:bias_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r",
+        "source": "runtime:r",
+        "value_type": "size_t"
+      },
+      {
+        "name": "h",
+        "source": "runtime:h",
+        "value_type": "size_t"
+      },
+      {
+        "name": "d",
+        "source": "runtime:d",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r",
+      "H": "h",
+      "D": "d"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "query",
+        "elements": "query_elements",
+        "rows": 1,
+        "width": "query_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "h",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "key",
+        "elements": "key_elements",
+        "rows": 1,
+        "width": "key_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "h",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "value",
+        "elements": "value_elements",
+        "rows": 1,
+        "width": "value_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "h",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "bias",
+        "elements": "bias_elements",
+        "rows": 1,
+        "width": "bias_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "r",
+          "h"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "r",
+          "h",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_mochi.py"
+    ]
+  }
+}

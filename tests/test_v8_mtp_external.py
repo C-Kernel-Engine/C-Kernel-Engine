@@ -11,6 +11,11 @@ static int position, sum;
 static float scores[8];
 static int32_t offsets[8] = {0,1,2,3,4,5,6,7};
 int ck_model_init(const char *path) { return !path; }
+int ck_model_embed_tokens(const int32_t *tokens, int count) { return 0; }
+int ck_model_forward(float *out) { return 0; }
+#if MODE == 4
+uint32_t ck_model_get_abi_version(void) { return 1; }
+#endif
 void ck_model_free(void) {}
 int ck_model_get_active_tokens(void) { return position; }
 int ck_model_get_context_window(void) { return 16; }
@@ -35,10 +40,14 @@ int ck_model_decode(int32_t token, float *ignored) {
 def test_external_abi(tmp_path):
     root = Path(__file__).resolve().parents[1]
     host = tmp_path/"external"
+    loader = tmp_path/"loader.o"
+    subprocess.run(["cc", "-std=c11", "-O2", "-Iinclude", "-DCK_CLI_V8_NO_MAIN",
+                    "-ffunction-sections", "-fdata-sections", "-c", "version/v8/src/ck_cli_v8.c",
+                    "-o", loader], cwd=root, check=True)
     subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-Iinclude",
                     "src/runtime/checked_mtp_external.c", "src/runtime/checked_mtp_decode.c",
-                    "-ldl", "-lm", "-o", host], cwd=root, check=True)
-    for mode, name in enumerate(("target", "assistant", "bad_ids", "nan")):
+                    loader, "-Wl,--gc-sections", "-ldl", "-lm", "-o", host], cwd=root, check=True)
+    for mode, name in enumerate(("target", "assistant", "bad_ids", "nan", "partial_abi")):
         folder = tmp_path/name
         folder.mkdir()
         subprocess.run(["cc", "-shared", "-fPIC", "-x", "c", "-", f"-DMODE={mode}",
@@ -58,5 +67,5 @@ def test_external_abi(tmp_path):
         assert actual["tokens"] == baseline["tokens"]
         assert actual["corrections"] > 0
         assert run("lookup", depth)["tokens"] == baseline["tokens"]
-    for bad in ("target", "bad_ids", "nan", "missing"):
+    for bad in ("target", "bad_ids", "nan", "partial_abi", "missing"):
         run(bad, 3, False)

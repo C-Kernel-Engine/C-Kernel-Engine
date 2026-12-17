@@ -1,4 +1,16 @@
 {
+  "tests/test_mixed_prefix_v8.py::MixedPrefix::test_mixed": [
+    "attention_sliding_head_major_bounded_f32.json",
+    "audio_scaled_sum_strided_f32_checked.json",
+    "deltanet_rows_checked_f32.json",
+    "layout_head_to_token_checked_f32.json",
+    "layout_token_to_head_checked_f32.json",
+    "linear_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "rmsnorm_rows_checked_f32.json",
+    "rope_qk_split_bounded_f32.json",
+    "silu_mul_rows_checked_f32.json"
+  ],
   "tests/test_v8_attention_ranges_checked.py::test_generated_bf16_fp32_value_reduction": [
     "attention_ranges_checked_bf16.json",
     "attention_ranges_checked_bf16_pv_f32.json"
@@ -179,6 +191,12 @@
     "hyper_stream_inject_backward_f32.json",
     "hyper_stream_inject_train_f32.json"
   ],
+  "tests/test_v8_inkling2_mini_projections.py::InklingGeneratedProjectionTests::test_distinct_query_key_value_inputs_and_gate_branches": [
+    "gelu_rows_erf_checked_f32.json",
+    "linear_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "tanh_strided_f32_checked.json"
+  ],
   "tests/test_v8_inkling2_q3_selected_expert.py::test_generated_expert_applies_both_checkpoint_scales": [
     "linear_rows_iq2_xs_q8_k_checked_f32.json",
     "linear_rows_nvfp4_q8_0_checked_f32.json",
@@ -188,6 +206,9 @@
   "tests/test_v8_intellect3_router.py::test_generated_intellect3_router[synthetic]": [
     "linear_rows_checked_no_bias_f32.json",
     "sigmoid_topk_router_weight_bias_checked_f32.json"
+  ],
+  "tests/test_v8_lightning_decode.py::test_checked_acceptance_policy": [
+    "speculative_acceptance_window_i32_checked.json"
   ],
   "tests/test_v8_lightning_decode.py::test_verification_frontier": [
     "add_rows_checked_f32.json",
@@ -203,6 +224,10 @@
     "routed_relu2_experts_checked_bf16.json",
     "sigmoid_topk_router_weight_bias_checked_f32.json",
     "widen_bf16_checked.json"
+  ],
+  "tests/test_v8_lightning_mtp.py::test_draft_adapter_preserves_frozen_output": [
+    "add_rows_checked_f32.json",
+    "linear_rows_checked_no_bias_f32.json"
   ],
   "tests/test_v8_lightning_mtp.py::test_full_draft": [
     "add_rows_checked_f32.json",
@@ -274,6 +299,37 @@
     "rope_split_partial_position_f32_checked.json",
     "silu_mul_rows_checked_f32.json"
   ],
+  "tests/test_v8_mochi.py::test_compact_projection": [
+    "linear_rows_bf16_weight_checked_f32.json",
+    "linear_rows_checked_f32.json"
+  ],
+  "tests/test_v8_mochi.py::test_generated_projection_workspace": [
+    "linear_rows_checked_f32.json",
+    "linear_rows_sgemm_checked_f32.json"
+  ],
+  "tests/test_v8_mochi.py::test_generated_video_providers": [
+    "adaptive_residual_rows_f32_checked.json",
+    "adaptive_scale_rows_f32_checked.json",
+    "attention_additive_bias_f32_checked.json",
+    "causal_replicate_volume_columns_f32_checked.json",
+    "column_slice_f32_checked.json",
+    "concat_flat_f32_checked.json",
+    "euler_update_f32_checked.json",
+    "frame_group_norm_f32_checked.json",
+    "gelu_tanh_mul_f32_checked.json",
+    "mean_rows_f32_checked.json",
+    "rotary_pairs_f32_checked.json",
+    "scale_shift_rows_f32_checked.json",
+    "silu_flat_f32_checked.json",
+    "video_depth_to_space_f32_checked.json",
+    "video_space_to_depth_f32_checked.json"
+  ],
+  "tests/test_v8_mochi.py::test_video_sgemm_attention": [
+    "attention_cross_sgemm_checked_f32.json"
+  ],
+  "tests/test_v8_mochi.py::test_wide_rms_preserves_small_squares": [
+    "rmsnorm_f32_square_f64_sum_rows_checked.json"
+  ],
   "tests/test_v8_muon_training.py::test_generated_hybrid": [
     "muon_prepare_f32.json"
   ],
@@ -287,6 +343,18 @@
   ],
   "tests/test_v8_nemotron35_raw_mel.py::test_generated_raw_mel_left_window": [
     "audio_raw_log_mel_left_checked_f32.json"
+  ],
+  "tests/test_v8_nemotron_decision.py::test_isolated_reads": [
+    "add_bf16_checked.json",
+    "attention_ranges_checked_bf16.json",
+    "gather_rows_bf16_checked.json",
+    "linear_rows_bf16_checked.json",
+    "rmsnorm_rows_bf16_checked.json",
+    "rope_split_positions_bf16_checked.json",
+    "swiglu_bf16_checked.json"
+  ],
+  "tests/test_v8_nemotron_decision.py::test_tree64_generated_projection": [
+    "linear_rows_bf16_tree64_checked.json"
   ],
   "tests/test_v8_nemotron_iq4_moe_block.py::test_generated_nemotron_iq4_moe_block[2]": [
     "add_rows_checked_f32.json",

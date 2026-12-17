@@ -514,3 +514,24 @@ def _mamba(g, c, prefix, project, rows):
     )
     project("mix", "scan", prefix + "mixer.out_proj.weight", inner, h)
     g.add("out", "stream", "mix", h)
+
+
+def adapter_projection(rows, width, rank, channels):
+    """Draft projection with a supplied frozen result and alpha/r folded into B."""
+    from version.v8.scripts.checked_circuit_authoring_v8 import linear
+
+    if any(type(n) is not int or not 1 <= n <= limit
+           for n, limit in zip((rows, width, rank, channels), (32, 8192, 1024, 16384))):
+        raise ValueError("unsupported adapter dimensions")
+    g = Graph("draft_adapter", rows, width, 1, rank)
+    for name, source, k, n in (("down", "external:input", width, rank),
+                               ("delta", "down", rank, channels)):
+        op = linear(name, source, name, k, n, rows, name)
+        op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+                  weight_refs={"weight": g.weight(name + ".weight", n, k)})
+        del op["params"]["call_constants"]["linear_bias_elements"]
+        g.buffers[name] = {"shape": [rows, n]}
+        g.ops.append(op)
+    g.buffers["frozen"] = {"shape": [rows, channels]}
+    g.add("draft", "external:frozen", "delta", channels)
+    return g.finish()
