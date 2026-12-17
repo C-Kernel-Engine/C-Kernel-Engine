@@ -29,6 +29,14 @@ jobs:
           python3 scripts/validate_change_metadata.py pr --body-file "$RUNNER_TEMP/pr-body.md"
           python3 scripts/validate_change_metadata.py commits --base "$BASE_SHA" --head "$HEAD_SHA"
 
+      - name: Check generated C execution boundary
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -m unittest tests.test_execution_boundary
+          python3 scripts/check_execution_boundary.py "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/pr-body.md"
+
       - name: Test metadata validator
         run: python3 -m unittest tests.test_change_metadata
 
