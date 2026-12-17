@@ -39,4 +39,22 @@ typedef int (*ck_mtp_verify)(void *context, size_t position, int32_t anchor,
 int ck_mtp_decode_batch(const ck_mtp_decoder *target, const ck_mtp_decoder *draft,
                         int conditioned, size_t depth, const int32_t *prompt, size_t length,
                         int32_t *output, size_t count, ck_mtp_stats *stats, ck_mtp_verify verify);
+
+/* Optional per-request controls for greedy continuation. Stop IDs apply to
+ * committed target IDs only. A nonzero target_ns_per_token enables a cost
+ * comparison over windows of at least eight committed tokens, excluding
+ * prefill. The caller supplies a monotonic clock and a matching baseline.
+ * emitted includes the stop ID. Output fields are valid only on success. */
+typedef struct {
+    const int32_t *stop_ids;
+    size_t stop_count;
+    uint64_t target_ns_per_token;
+    uint64_t (*clock_ns)(void);
+    size_t emitted, final_depth, fallback_tokens;
+} ck_mtp_control;
+
+int ck_mtp_decode_controlled(const ck_mtp_decoder *target, const ck_mtp_decoder *draft,
+                             int conditioned, size_t depth, const int32_t *prompt, size_t length,
+                             int32_t *output, size_t count, ck_mtp_stats *stats,
+                             ck_mtp_verify verify, ck_mtp_control *control);
 #endif
