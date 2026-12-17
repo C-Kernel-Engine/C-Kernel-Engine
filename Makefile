@@ -941,7 +941,7 @@ ck-v2: $(IR_V2_DEMO)
 ck_V2: ck-v2
 
 # Tokenizer library
-$(LIB_TOKENIZER): $(SRCS_TOKENIZER)
+$(LIB_TOKENIZER): $(SRCS_TOKENIZER) src/tokenizer/bpe_unicode.inc include/tokenizer/true_bpe.h
 	@mkdir -p $(BUILD_DIR)
 	# Bind tokenizer-internal symbol references locally to avoid collisions with
 	# legacy tokenizer symbols that may also be exported by libckernel_engine.so.

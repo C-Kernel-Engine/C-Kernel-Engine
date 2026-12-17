@@ -361,7 +361,7 @@
       "path": "tests/replay_nemotron_decision.py",
       "symbol": "prepare",
       "kind": "Python preparation",
-      "stage": "Python renders one state per question, selects Unicode spans for CKE byte BPE and constructs disjoint attention ranges.",
+      "stage": "Offline Python prepares the schema. The packaged string input renders fresh states, splits Unicode, runs byte BPE and constructs disjoint attention ranges in C.",
       "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
       "source_sha256": "c0b1dcb1d335ef182daa246ff93b4bacc935ffb420e2d632fd0ff7e6c6d68884"
     },
