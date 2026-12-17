@@ -144,7 +144,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a216e94b7cc4499f2199a523bb2621022" id="r_a216e94b7cc4499f2199a523bb2621022"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a216e94b7cc4499f2199a523bb2621022">ck_load_weights_manifest_v4</a> (void *base, const char *weights_path, const char *manifest_path)</td></tr>
 <tr class="memdesc:a216e94b7cc4499f2199a523bb2621022"><td class="mdescLeft">&#160;</td><td class="mdescRight">Load BUMPWGT4 weights into a v4 model buffer using a manifest map.  <br /></td></tr>
 <tr class="memitem:a44cc26d37aa57ab8f15f876824ae2f09" id="r_a44cc26d37aa57ab8f15f876824ae2f09"><td class="memItemLeft" align="right" valign="top">static unsigned long long&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a44cc26d37aa57ab8f15f876824ae2f09">parse_u64</a> (const char *s)</td></tr>
-<tr class="memitem:a55469391e7680b876a48cdc0d3d24632" id="r_a55469391e7680b876a48cdc0d3d24632"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a55469391e7680b876a48cdc0d3d24632">starts_with</a> (const char *s, const char *prefix)</td></tr>
+<tr class="memitem:a55469391e7680b876a48cdc0d3d24632" id="r_a55469391e7680b876a48cdc0d3d24632"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a55469391e7680b876a48cdc0d3d24632">starts_with</a> (const char *s, const char *<a class="el" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a>)</td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
 <a id="a67e84fc401bf37b246b7e4a1501ccdf6" name="a67e84fc401bf37b246b7e4a1501ccdf6"></a>
@@ -387,9 +387,12 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ckernel__model__load__v4_8c_source.html#l00015">15</a> of file <a class="el" href="ckernel__model__load__v4_8c_source.html">ckernel_model_load_v4.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   15</span>                                                          {</div>
-<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">return</span> strncmp(s, prefix, strlen(prefix)) == 0;</div>
+<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">return</span> strncmp(s, <a class="code hl_variable" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a>, strlen(<a class="code hl_variable" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a>)) == 0;</div>
 <div class="line"><span class="lineno">   17</span>}</div>
+<div class="ttc" id="achecked__mtp__cli_8c_html_ae1e9a866f601f295c328e567377e21c3"><div class="ttname"><a href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a></div><div class="ttdeci">static measurement prefix</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__cli_8c_source.html#l00030">checked_mtp_cli.c:30</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__mtp__cli_8c_source.html#l00030">prefix</a>.</p>
+
 </div>
 </div>
 </div><!-- contents -->

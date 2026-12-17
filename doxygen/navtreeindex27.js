@@ -1,5 +1,12 @@
 var NAVTREEINDEX27 =
 {
+"structCKTokenDecoderV8.html#a2a7ca3603de237cbf7817359ad653f30":[1,0,94,2],
+"structCKTokenDecoderV8.html#a56dbbb74276e741b77badbec56fb1864":[1,0,94,0],
+"structCKTokenDecoderV8.html#ac4a1d03d7e1a382288641868216da2cc":[1,0,94,4],
+"structCKTokenDecoderV8.html#ac6808c90015f8f30dbde5125e71c75a8":[1,0,94,5],
+"structCKTokenDecoderV8.html#ac81211e9293e3200268cefa8e8ee9ce4":[1,0,94,9],
+"structCKTokenDecoderV8.html#acd641b86a8f5afd75e289b8c73d10b73":[1,0,94,10],
+"structCKTokenDecoderV8.html#ad32acc9e4d9c1543b254dfcf45324435":[1,0,94,3],
 "structCKTokenDecoderV8.html#aff9e9844ab3a53751c4079c5b6fec45b":[1,0,94,6],
 "structCKTokenizer.html":[1,0,95],
 "structCKTokenizer.html#a0e16f753888edda5716eefba903d6001":[1,0,95,2],
@@ -242,12 +249,5 @@ var NAVTREEINDEX27 =
 "structQWEN2__0__5B__DECODEHeaderOffsets.html#a92c86736f04c96df7c5d506b32f1336a":[1,0,118,0],
 "structQWEN2__0__5B__DECODEHeaderOffsets.html#af69dcfddc1e9cf638b4ff5bd8399c865":[1,0,118,2],
 "structQWEN2__0__5B__DECODELayerOffsets.html":[1,0,119],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a1740d677a1cb121cb0f7b9a48a69662e":[1,0,119,12],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a1f43dcc0be32c72eec901965b81dcbb2":[1,0,119,6],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a25548f3c3f249dc5f79a4a700f4efde4":[1,0,119,0],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a32095f0f14ecbb9080a841f8bb6c55ad":[1,0,119,15],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a346ac8ddf3a96db669d95275d9d9636b":[1,0,119,11],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a3726e8bfaef388f143dc9c53433551f6":[1,0,119,5],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a3b2f762d6b9a75547053ba44f72dbd24":[1,0,119,8],
-"structQWEN2__0__5B__DECODELayerOffsets.html#a3b6311eaaa8fe59a25b213d0c6a0273c":[1,0,119,3]
+"structQWEN2__0__5B__DECODELayerOffsets.html#a1740d677a1cb121cb0f7b9a48a69662e":[1,0,119,12]
 };

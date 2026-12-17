@@ -237,14 +237,15 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   17</span>    <span class="comment">/* CK_PROFILE is already used for timing/profiling instrumentation.</span></div>
 <div class="line"><span class="lineno">   18</span><span class="comment">     * Keep speed policy separate so OCR tuning can coexist with CK_PROFILE=1.</span></div>
 <div class="line"><span class="lineno">   19</span><span class="comment">     */</span></div>
-<div class="line"><span class="lineno">   20</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *profile = getenv(<span class="stringliteral">&quot;CK_SPEED_PROFILE&quot;</span>);</div>
-<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">if</span> (!profile || !profile[0]) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   22</span>    <span class="keywordflow">return</span> strcmp(profile, <span class="stringliteral">&quot;qwen3vl_ocr_xeon_avx512&quot;</span>) == 0 ||</div>
-<div class="line"><span class="lineno">   23</span>           strcmp(profile, <span class="stringliteral">&quot;qwen3vl_ocr_fast&quot;</span>) == 0 ||</div>
-<div class="line"><span class="lineno">   24</span>           strcmp(profile, <span class="stringliteral">&quot;qwen3vl_ocr&quot;</span>) == 0;</div>
+<div class="line"><span class="lineno">   20</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *<a class="code hl_variable" href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a> = getenv(<span class="stringliteral">&quot;CK_SPEED_PROFILE&quot;</span>);</div>
+<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a> || !<a class="code hl_variable" href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a>[0]) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   22</span>    <span class="keywordflow">return</span> strcmp(<a class="code hl_variable" href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a>, <span class="stringliteral">&quot;qwen3vl_ocr_xeon_avx512&quot;</span>) == 0 ||</div>
+<div class="line"><span class="lineno">   23</span>           strcmp(<a class="code hl_variable" href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a>, <span class="stringliteral">&quot;qwen3vl_ocr_fast&quot;</span>) == 0 ||</div>
+<div class="line"><span class="lineno">   24</span>           strcmp(<a class="code hl_variable" href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a>, <span class="stringliteral">&quot;qwen3vl_ocr&quot;</span>) == 0;</div>
 <div class="line"><span class="lineno">   25</span>}</div>
+<div class="ttc" id="achecked__mtp__cli_8c_html_a41cdb4a229a3d71837d607124f8a07a4"><div class="ttname"><a href="checked__mtp__cli_8c.html#a41cdb4a229a3d71837d607124f8a07a4">profile</a></div><div class="ttdeci">static int profile</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__cli_8c_source.html#l00024">checked_mtp_cli.c:24</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__speed__profiles_8h_source.html#l00007">ck_env_value_truthy()</a>.</p>
+<p class="reference">References <a class="el" href="ck__speed__profiles_8h_source.html#l00007">ck_env_value_truthy()</a>, and <a class="el" href="checked__mtp__cli_8c_source.html#l00024">profile</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ck__speed__profiles_8h_source.html#l00027">ck_env_truthy_or_qwen3vl_ocr_profile()</a>.</p>
 

@@ -581,16 +581,17 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="audio__lstm__scan_8c_source.html#l00020">20</a> of file <a class="el" href="audio__lstm__scan_8c_source.html">audio_lstm_scan.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   22</span>{</div>
-<div class="line"><span class="lineno">   23</span>    <span class="keywordtype">size_t</span> prefix;</div>
-<div class="line"><span class="lineno">   24</span>    <span class="keywordflow">if</span> (rows == 0u || !<a class="code hl_function" href="#a138a344a49aa4ebd426cba75bcc939db">checked_product</a>(rows - 1u, stride, &amp;prefix) ||</div>
-<div class="line"><span class="lineno">   25</span>        prefix &gt; SIZE_MAX - width) {</div>
+<div class="line"><span class="lineno">   23</span>    <span class="keywordtype">size_t</span> <a class="code hl_variable" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a>;</div>
+<div class="line"><span class="lineno">   24</span>    <span class="keywordflow">if</span> (rows == 0u || !<a class="code hl_function" href="#a138a344a49aa4ebd426cba75bcc939db">checked_product</a>(rows - 1u, stride, &amp;<a class="code hl_variable" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a>) ||</div>
+<div class="line"><span class="lineno">   25</span>        <a class="code hl_variable" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a> &gt; SIZE_MAX - width) {</div>
 <div class="line"><span class="lineno">   26</span>        <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   27</span>    }</div>
-<div class="line"><span class="lineno">   28</span>    *result = prefix + width;</div>
+<div class="line"><span class="lineno">   28</span>    *result = <a class="code hl_variable" href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a> + width;</div>
 <div class="line"><span class="lineno">   29</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   30</span>}</div>
+<div class="ttc" id="achecked__mtp__cli_8c_html_ae1e9a866f601f295c328e567377e21c3"><div class="ttname"><a href="checked__mtp__cli_8c.html#ae1e9a866f601f295c328e567377e21c3">prefix</a></div><div class="ttdeci">static measurement prefix</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__cli_8c_source.html#l00030">checked_mtp_cli.c:30</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="audio__lstm__scan_8c_source.html#l00011">checked_product()</a>.</p>
+<p class="reference">References <a class="el" href="audio__lstm__scan_8c_source.html#l00011">checked_product()</a>, and <a class="el" href="checked__mtp__cli_8c_source.html#l00030">prefix</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="audio__lstm__scan_8c_source.html#l00118">audio_lstm_bidirectional_scan_f32()</a>.</p>
 

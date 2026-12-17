@@ -287,7 +287,7 @@ $(function(){initNavTree('linear__rows__q8__0__checked_8c_source.html','',''); }
 <div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span>        atomic_init(&amp;task.failed, 0);</div>
 <div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span><span class="preprocessor">#ifdef CK_Q8_X86_SIMD</span></div>
 <div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span>        <span class="comment">/* Complete tiles keep the small and uneven calls on their existing path. */</span></div>
-<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span>        <span class="keywordflow">if</span> (rows &gt;= 64 &amp;&amp; rows % Q8_TOKEN_TILE == 0 &amp;&amp; out &gt;= 8192 &amp;&amp; ck_q8_activation_has_f16c()) {</div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span>        <span class="keywordflow">if</span> (rows &gt;= Q8_TOKEN_TILE &amp;&amp; rows % Q8_TOKEN_TILE == 0 &amp;&amp; out &gt;= 8192 &amp;&amp; ck_q8_activation_has_f16c()) {</div>
 <div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> tiles = rows / Q8_TOKEN_TILE;</div>
 <div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>            <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(tiles * channels, 64, q8_projection_tiles, &amp;task);</div>
 <div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span>        } <span class="keywordflow">else</span></div>
