@@ -1,0 +1,33 @@
+<!-- TITLE: Lightning and Inkling CPU checkpoint comparisons -->
+<!-- NAV: contributing -->
+<div class="container">
+<h1>Lightning and Inkling CPU checkpoint comparisons</h1>
+<p>These are generated C component tests. Run from the repository root with the CKE development environment, C compiler, NumPy, PyTorch and safetensors installed. Use fresh output directories. The Inkling commands fetch bounded byte ranges. The Lightning commands use the Hugging Face CLI to download about 12 GB in total. Each run keeps its generated code and numerical report.</p>
+<h2>Lightning Base BF16</h2>
+<pre><code>hf download nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16 \
+  --revision 434456c9a6753f29d24e23c95d622aaf17111b3b --local-dir lightning-base \
+  config.json model.safetensors.index.json model-00001-of-00014.safetensors \
+  model-00013-of-00014.safetensors model-00014-of-00014.safetensors
+python -m tests.replay_lightning_mtp --checkpoint lightning-base --output base-draft</code></pre>
+<p>The <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16">pretrained model</a> and <a href="v8-nemotron-lightning-mtp.html">post-trained BF16 model</a> both have 270 MTP tensors in a 6,513-entry index. The existing one-step circuit accepted the Base checkpoint unchanged. With three seeded synthetic hidden rows, every routed index matched PyTorch, maximum logit error was 8.11e-6 and both paths proposed token 1071. The other eleven shards are needed to run the full Base target. A matching draft on supplied states does not measure acceptance.</p>
+<h2>SoloSpec on Lightning</h2>
+<pre><code>hf download nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-SoloSpec \
+  --revision 8f01660ad4665bd330d83f98b753b968b716b4a3 --local-dir solo \
+  adapter_model.safetensors adapter_config.json solospec_config.json
+python -m tests.replay_lightning_solospec solo solo-replay</code></pre>
+<p><a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-SoloSpec">SoloSpec</a> targets NVFP4. The replay checks publisher file hashes, then runs every rank-512 pair with eight synthetic rows and a supplied frozen projection. The <a href="https://github.com/NVlabs/SoloSpec/blob/da016f3991ee90392d6876de5abee8eaa7bd7219/serving/nemotron_lightning/drafter.py">NVIDIA eager drafter</a> uses one pending token plus seven draft positions. The configuration block size of 32 is a separate quantity. It folds alpha/r = 2 into B. All 46 Mamba and 24 attention pairs passed against independent double-precision products rounded to FP32. Maximum absolute error was 1.91e-6. The published schedule uses 62 adapter pairs and skips eight across its 12 omitted layers. Frozen inputs were unchanged. This includes weights for skipped layers to check the entire inventory. Actual drafting must apply the skip schedule, shared routing, masked state and LiteTree, then disable adapters for causal verification. DFlash and DSpark require independent draft implementations.</p>
+<h2>Inkling 2 Mini and Mini Base</h2>
+<pre><code>model=thinkingmachines/Inkling-2-Mini-Base
+python -m version.v8.scripts.audit_inkling2_mini_v8 base-meta --fetch --model "$model" \
+  --revision b733a3f3232b24bf3f8015d80ca16705d972d40a
+python -m version.v8.scripts.replay_inkling2_mini_projections --model "$model" \
+  --header base-meta/safetensors-header.json --output base-components
+python -m version.v8.scripts.audit_inkling2_mini_v8 mini-meta --fetch \
+  --revision ed40e7da625f594fc9c4990f5f66be24873c22d7
+python -m version.v8.scripts.replay_inkling2_mini_projections \
+  --header mini-meta/safetensors-header.json --output mini-components
+python -m version.v8.scripts.replay_inkling2_mini_projections --draft --output mini-draft</code></pre>
+<p><a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base">Base</a> declares EOS 199999 and a 524,288 token ceiling. <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini">Mini</a> declares EOS 200006 and 1,048,576 tokens. These are configuration limits. Both have 24 physical layers and 48 execution slots, including 44 NVFP4 and four MXFP8 expert applications. Their main headers have identical hashes. Specify the model when fetching and replaying Base so the recorded revision and weight ranges identify the correct checkpoint.</p>
+<p>Each variant passed one and eight row checks for RGB patch projection, the two-layer GELU image merger, layer-six attention projections and controller gates. Maximum errors were 2.09e-7 for Base and 2.39e-7 for Mini. These tests widen real BF16 weights to FP32 and use synthetic inputs at each boundary. The 23 vision layers, image insertion and connected mixed-precision decoding remain to be verified.</p>
+<p>Mini ships a separate 54-tensor MTP file. Seven projections passed on one and eight rows with maximum error 1.20e-6. Draft and context K/V use separate inputs. The Markov projections use supplied joined rows and supplied recurrent state. Next connect the three draft layers, recurrence and target verification. Base has no published draft in the checked revision. No CLI chat, HTTP, speed or long-context claims follow from these checks.</p>
+</div>

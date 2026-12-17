@@ -812,6 +812,56 @@ def _scaled_fp8_moe_refs(
     return result
 
 
+def packed_weight_bytes(shape, dtype):
+    block, size = {"F32": (1, 4), "Q8_0": (32, 34), "Q4_K": (256, 144)}[dtype]
+    if shape[-1] % block:
+        raise ValueError(f"{dtype} requires complete {block}-element rows")
+    return math.prod(shape) // block * size
+
+
+def _packed_half_scale(x):
+    with np.errstate(over="ignore"):
+        s = x.astype("<f2")
+    s[(s == 0) & (x > 0)] = np.finfo(np.float16).smallest_subnormal
+    if not np.isfinite(s).all():
+        raise ValueError("unrepresentable packed scale")
+    return s
+
+
+def pack_weight_rows(a, dtype):
+    """Encode complete rows for checked F32, Q8_0 and Q4_K weight slots."""
+    if dtype == "F32":
+        return a
+    size = packed_weight_bytes(a.shape, dtype)
+    if dtype == "Q8_0":
+        x = a.reshape(-1, 32)
+        scale = _packed_half_scale(np.abs(x).max(axis=1, keepdims=True)/127)
+        out = np.empty((size//34, 34), "u1")
+        out[:, :2] = scale.view("u1")
+        out[:, 2:] = np.rint(x / np.where(scale == 0, 1, scale)).clip(-127, 127).astype("i1")
+        return out
+    # Eight affine groups per K block. Pack the upper two scale bits into the
+    # first eight bytes, with the low nibbles of groups 4..7 sharing a byte.
+    x = a.reshape(-1, 8, 32)
+    lo = np.maximum(-x.min(axis=2), 0)
+    scales = (np.maximum(x.max(axis=2), 0) + lo)/15
+    out = np.empty((size//144, 144), "u1")
+
+    def encode(values, offset):
+        d = _packed_half_scale(values.max(axis=1, keepdims=True)/63)
+        out[:, offset:offset+2] = d.view("u1")
+        codes = np.rint(values/np.where(d == 0, 1, d)).clip(0, 63).astype("u1")
+        out[:, 4+offset*2:8+offset*2] = codes[:, :4] | ((codes[:, 4:] >> 4) << 6)
+        return codes, (codes*d.astype("f4"))[:, :, None]
+
+    s, step = encode(scales, 0)
+    m, bias = encode(lo, 2)
+    out[:, 12:16] = (s[:, 4:] & 15) | (m[:, 4:] << 4)
+    q = np.rint((x+bias)/np.where(step == 0, 1, step)).clip(0, 15).astype("u1")
+    out[:, 16:] = (q[:, ::2] | (q[:, 1::2] << 4)).reshape(-1, 128)
+    return out
+
+
 def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = (), expand_e4m3=None):
     """Stream BF16 rows with optional FP32 exceptions and block-scaled E4M3 expansion."""
     headers = _load_safetensors_headers(folder)

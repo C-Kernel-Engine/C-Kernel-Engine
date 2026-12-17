@@ -190,7 +190,7 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 | **Zyphra ZAYA1.5-8B-Diffusion** | Experimental [single-forward CPU diffusion and multi-token prediction (MTP)](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html) in generated C. The [v8 REPL and HTTP server](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html#resident) use resident BF16 weights. Two short Ryzen prompts passed eight full target rows. AVX2 parity and speedup remain open. |
 | **Nemotron Sigma-3B BF16** | Native seeded text diffusion and a resident REPL with cancellation recovery. Short DDPM prompts ran; DDIM trajectory parity and broader answer quality remain open. [REPL and numerical limits](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
 | **Black Forest Labs FLUX 3 Action** | Generated C replayed the four-step joint video/action UniPC sampler on supplied velocities against the pinned publisher implementation. The checkpoint is gated; native denoiser and observation-to-action execution are not verified. [Sampler replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1459) |
-| **Mochi 1 preview** | Generated FP32 T5, asymmetric video transformer, guided flow steps and causal video decoding on CPU with a Python host. [Run a small clip and compare to Diffusers](docs/site/v8-runbook.html#mochi-video) · [Kernel oracles](tests/test_v8_mochi.py) |
+| **Mochi 1 preview** | Generated FP32 T5, asymmetric video transformer, guided flow steps and causal video decoding on CPU. The compact BF16 weight package runs with a native C terminal or CLI after compilation. [Run a small clip and compare to Diffusers](docs/site/v8-runbook.html#mochi-video) · [Kernel oracles](tests/test_v8_mochi.py) |
 | **Wan video VAE** | Generated BF16 encoding goes from normalized frames through the down blocks, middle attention and latent mean/log-variance projection. This is encoder evidence, not video generation or a connected policy parity result. [Encoder test](tests/test_v8_wan_video_ingress.py) · [Execution scope](docs/site/_pages/v8-model-execution-ownership.html) |
 
 ### Pending model work
@@ -268,6 +268,11 @@ with the command and evidence. A successful replay proves only the exercised pat
    `detected`, `missing` or `incompatible`. Execution stays `unverified`
    until tested separately. For Qwen GGUF use the converter's standalone
    `--mtp-manifest-out` inspection instead.
+
+   The [Qwen3.5-4B training pilot](docs/site/_pages/v8-mtp-training-pilot.html)
+   shows how to capture teacher rows, train a small draft through CKE,
+   export it and verify the generated head against the live greedy target.
+   This offline experiment leaves serving defaults unchanged.
 
    To inspect a local Safetensors checkpoint and preserve only the validated
    draft tensors, run the following from the repository root.
@@ -892,7 +897,25 @@ cd build/mimo-pair
 sha256sum -c SHA256SUMS
 ./decode 0 4 9707 11 1879
 ./decode 2 4 9707 11 1879
+./decode --batch 2 4 9707 11 1879
 ```
+
+For weight-only quantization add `--packed` to the builder and the optional
+MiMo oracle below. This packs embeddings and unbiased projections in Q8_0,
+with FP32 biases, biased projections, router logits and activations. Routed
+gate/up banks use Q4_K and down banks use Q8_0. The builder converts each
+checkpoint slice before writing it. Incomplete quantization blocks fail.
+The original full-precision path remains the default. Compare greedy IDs
+within each precision, since repacking can change predictions. DeepSeek
+repacking from decoded FP8 weights does not simulate FP8 activations.
+
+The optional `--batch` decoder switch verifies an anchor and its draft
+suffix in one native packet. The generated target groups contiguous linear
+projections across positions and appends attention rows in causal order.
+On rejection only the processed prefix survives. Later appends overwrite
+speculative rows. This requires append-only caches with position-bounded
+reads. The verifier allocates private activation storage proportional to
+the packet length. Rejected suffixes still consume compute.
 
 The executable uses only the two local arena files. Verify their hashes
 before use. The arguments are proposal depth, output count and prompt IDs.
@@ -916,9 +939,18 @@ Flash expands compressed keys and values before caching. Air uses biased
 GQA projections with partial RoPE. Each draft starts with the second token
 paired with the first target state. There is no dummy position-zero row.
 
+Add `--packed` to the replay command for a mixed Q8_0 and Q4_K draft.
+The independent NumPy reference reconstructs representable weights from
+the original checkpoint rows before the builder's layout transforms. It
+uses FP64 dot products and FP64 sums of FP32 squares. Both precision
+paths check the same feedback and logit tolerances and exact greedy IDs
+against their own reference. The packed draft arenas at capacity eight
+are about 1.16 GB for Flash, 3.28 GB for Air and 10.63 GB for DeepSeek-V3.
+These figures exclude source checkpoints and conversion workspace.
+
 The `v8_glm_mtp` suite checks both architectures on small synthetic weights.
 The standalone builder also accepts complete GLM checkpoints. A paired
-build expands model weights to FP32 and can require hundreds of GB. Draft
+build defaults to FP32 expansion and can require hundreds of GB. Draft
 parity alone does not establish full target parity or speedup.
 
 ### DeepSeek-V3 NextN replay
@@ -971,6 +1003,11 @@ the build directory and run this optional PyTorch gate from the repo root.
 OMP_NUM_THREADS=3 python -m tests.replay_mimo_mtp /path/to/checkpoint build/mimo-pair \
   --prompt 9707 11 1879 --count 3 --depth 2
 ```
+
+Add `--batch --trials 3` to the replay command to rotate the order of the
+three modes, check deterministic token IDs and acceptance statistics, and
+record process wall time including prompt processing. Use `--packed` for
+a packed bundle. These timings include startup and page faults.
 
 The gate checks the local bundle manifest, executes target-only and assisted
 decoding in separate empty environments, then runs an independent full-prefix

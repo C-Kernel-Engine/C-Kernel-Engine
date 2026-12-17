@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from tests.replay_glm_mtp import reference
+from tests.replay_glm_mtp import quantized_reference, reference
 from tests.test_v8_mimo_mtp import check_entry, geometry
 from version.v8.scripts.build_mtp_pair_v8 import package
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
@@ -42,6 +42,9 @@ def test_generated_pair(tmp_path, lite):
     for depth in (0, 1, 3):
         result = json.loads(subprocess.check_output(["./decode", str(depth), "8", *map(str, tokens)],
                                                     cwd=folder, env={}))
+        batched = json.loads(subprocess.check_output(["./decode", "--batch", str(depth), "8", *map(str, tokens)],
+                                                    cwd=folder, env={}))
+        assert batched == result
         if not depth:
             baseline = result["tokens"]
         else:
@@ -82,3 +85,44 @@ def test_mixed_checkpoint_rows(tmp_path):
         next(read("other", [2]))
     with pytest.raises(ValueError, match="BF16"):
         next(bf16_row_reader(tmp_path)(key, [2]))
+
+
+@pytest.mark.parametrize("variant", ["air", "flash", "yarn"])
+def test_packed_routed(tmp_path, variant):
+    from version.v8.scripts.mtp_packing_v8 import packed_graph
+    if variant == "yarn":
+        from tests.test_v8_deepseek_mtp import geometry as deepseek_geometry
+        from version.v8.scripts.deepseek_mtp_v8 import deepseek_decoder as decoder
+        c = deepseek_geometry()
+    else:
+        c = config(variant == "flash")
+        decoder = glm_decoder
+    c.update(hidden_size=256, intermediate_size=256, moe_intermediate_size=64,
+             num_attention_heads=8, q_lora_rank=32, kv_lora_rank=32)
+    rng = np.random.default_rng(1649)
+    weights = {}
+
+    def read(name, shape):
+        if name not in weights:
+            weights[name] = (rng.normal(scale=.025, size=shape) + int("norm" in name)).astype("f4")
+        yield weights[name]
+
+    t, d = (decoder(c, 12, draft=b) for b in (False, True))
+    g = packed_graph(d[0])
+    assert {dtype for _, dtype in g.weights.values()} == {"F32", "Q4_K", "Q8_0"}
+    assert all(dtype == "F32" for k, (_, dtype) in g.weights.items() if k.endswith("mlp.gate.weight"))
+    reader = glm_reader(c, read)
+    folder = tmp_path/"quant"
+    package(folder, t, d, (reader, reader), packed=True)
+    tokens = [3, 1, 2, 4]
+    prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
+    expected = reference(c, quantized_reference(c, read), tokens, prev)
+    check_entry(folder, "draft", tokens, expected, prev)
+
+    def run(depth):
+        return json.loads(subprocess.check_output(["./decode", str(depth), "9", "3", "1", "2", "4"],
+                                                   cwd=folder, env={}))
+    serial = run(3)
+    assert serial["tokens"] == run(0)["tokens"]
+    assert json.loads(subprocess.check_output(
+        ["./decode", "--batch", "3", "9", "3", "1", "2", "4"], cwd=folder, env={})) == serial
