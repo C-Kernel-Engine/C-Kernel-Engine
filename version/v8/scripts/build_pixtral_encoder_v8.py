@@ -291,7 +291,7 @@ def patch_encoder(height, width, patch, channels, heads, inner, layers, output, 
     return g.finish()
 
 
-def compile_encoder(folder, path, height, width):
+def compile_encoder(folder, path, height, width, *, rope_theta=None):
     """Convert a dense Pixtral projector GGUF and compile the checked native entry."""
     import math
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
@@ -332,7 +332,11 @@ def compile_encoder(folder, path, height, width):
     )
     # The input transform is a fixed three-channel affine projection.
     mean, std = cfg["image_mean"], cfg["image_std"]
-    theta = meta["clip.rope.freq_base"]
+    theta = meta.get("clip.rope.freq_base", rope_theta)
+    if theta is None:
+        raise ValueError("missing rotary base, specify --rope-theta from the vision configuration")
+    if rope_theta is not None and rope_theta != theta:
+        raise ValueError("rotary base conflicts with the projector metadata")
     if (
         len(mean) != 3
         or len(std) != 3
@@ -374,7 +378,7 @@ def compile_encoder(folder, path, height, width):
     return compile_checked_weight_graph(folder, g.circuit, None, g.weights, weight_loader=load)
 
 
-def export_encoder(folder, projector, decoder, height, width):
+def export_encoder(folder, projector, decoder, height, width, *, rope_theta=None):
     """Persist a fresh arena for the stdlib session host, with the decoder identity."""
     import hashlib
     import json
@@ -383,7 +387,7 @@ def export_encoder(folder, projector, decoder, height, width):
     config = json.loads((decoder / "config.json").read_text())
     if config.get("model_type") != "mistral3":
         raise ValueError("expected a mistral3 decoder")
-    _, arena, view, _ = compile_encoder(folder, projector, height, width)
+    _, arena, view, _ = compile_encoder(folder, projector, height, width, rope_theta=rope_theta)
     if view("output").shape[1] != config["hidden_size"]:
         raise ValueError("incompatible decoder embedding width")
     with (folder / "arena.bin").open("wb") as stream:
@@ -409,5 +413,6 @@ if __name__ == "__main__":
         parser.add_argument(key, type=Path)
     for key in ("height", "width"):
         parser.add_argument("--" + key, type=int, required=True)
+    parser.add_argument("--rope-theta", type=float, help="vision rotary base for exports missing this field")
     args = parser.parse_args()
-    export_encoder(args.folder, args.projector, args.decoder, args.height, args.width)
+    export_encoder(args.folder, args.projector, args.decoder, args.height, args.width, rope_theta=args.rope_theta)
