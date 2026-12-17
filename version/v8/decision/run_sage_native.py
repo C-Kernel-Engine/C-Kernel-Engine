@@ -39,11 +39,11 @@ def positions(ids, grid):
 
 
 class Frontend:
-    def __init__(self, checkpoint):
+    def __init__(self, checkpoint, *, with_oracle=False):
         from jinja2.sandbox import ImmutableSandboxedEnvironment
         from tokenizers import Tokenizer
 
-        self.api = publisher(checkpoint, frontend_only=True)
+        self.api = publisher(checkpoint, frontend_only=not with_oracle)
         self.tokenizer = Tokenizer.from_file(str(checkpoint / "tokenizer.json"))
         self.symbols, self.codes = self.api.build_codebook(self)
         self.marker = self.tokenizer.token_to_id(self.api.DECISION_TOKEN)
@@ -387,11 +387,9 @@ def main():
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("--repeat must be positive")
-    front = Frontend(args.checkpoint)
+    front = Frontend(args.checkpoint, with_oracle=args.verify)
     oracle = (
-        publisher(args.checkpoint).DecisionEngine(
-            checkpoint=args.checkpoint, device="cpu"
-        )
+        front.api.DecisionEngine(checkpoint=args.checkpoint, device="cpu")
         if args.verify
         else None
     )
