@@ -1,0 +1,228 @@
+{
+  "id": "frame_group_norm_f32_checked",
+  "op": "frame_group_norm_f32_checked",
+  "operation_interface": "tensor.frame_group_norm_f32_checked.v1",
+  "variant": "contiguous_fp32",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "T*S*G*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "G*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "G*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T*S*G*D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "T",
+    "S",
+    "G",
+    "D"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_frame_group_norm_f32_checked",
+    "c_declaration": "int ck_frame_group_norm_f32_checked(const float *input, size_t input_elements, const float *gamma, size_t gamma_elements, const float *beta, size_t beta_elements, float *output, size_t output_elements, size_t t, size_t s, size_t g, size_t d);",
+    "sources": [
+      "src/kernels/video_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "gamma",
+        "source": "weight:gamma",
+        "cast": "const float*",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "gamma_elements",
+        "source": "runtime:gamma_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "beta",
+        "source": "weight:beta",
+        "cast": "const float*",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "beta_elements",
+        "source": "runtime:beta_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "t",
+        "source": "runtime:t",
+        "value_type": "size_t"
+      },
+      {
+        "name": "s",
+        "source": "runtime:s",
+        "value_type": "size_t"
+      },
+      {
+        "name": "g",
+        "source": "runtime:g",
+        "value_type": "size_t"
+      },
+      {
+        "name": "d",
+        "source": "runtime:d",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "T": "t",
+      "S": "s",
+      "G": "g",
+      "D": "d"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": 1,
+        "width": "input_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "t",
+          "s",
+          "g",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "gamma",
+        "elements": "gamma_elements",
+        "rows": 1,
+        "width": "gamma_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "g",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "beta",
+        "elements": "beta_elements",
+        "rows": 1,
+        "width": "beta_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "g",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4,
+        "exact_elements_product": [
+          "t",
+          "s",
+          "g",
+          "d"
+        ],
+        "storage_dtype": "fp32"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_mochi.py"
+    ]
+  }
+}
