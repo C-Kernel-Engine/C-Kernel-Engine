@@ -2610,6 +2610,21 @@ def _prepare_encoder_runtime(
     profile: bool = False,
 ) -> dict[str, Any]:
     manifest, manifest_path, bump_path, config_path = _run_converter(gguf_path, output_dir)
+    return _compile_encoder_runtime(
+        gguf_path, output_dir, manifest, manifest_path, bump_path, config_path, image_path,
+        activation_overrides=activation_overrides, image_min_tokens=image_min_tokens,
+        image_max_tokens=image_max_tokens, profile=profile,
+    )
+
+
+def _compile_encoder_runtime(
+    gguf_path: Path | None, output_dir: Path, manifest: dict[str, Any],
+    manifest_path: Path, bump_path: Path, config_path: Path, image_path: Path | None,
+    *, activation_overrides: dict[str, str] | None = None,
+    image_min_tokens: int | None = None, image_max_tokens: int | None = None,
+    profile: bool = False,
+) -> dict[str, Any]:
+    """Compile a converted encoder, including standalone safetensors conversions."""
     config = dict(manifest.get("config", {}) or {})
     encoder_model = str(config.get("model", config.get("arch", ""))).lower()
     if encoder_model == "qwen3_vl_vision":
@@ -2665,7 +2680,7 @@ def _prepare_encoder_runtime(
         _compile_generated_model(c_path, so_path, profile=profile)
         layout = _load_layout(layout_path)
         return {
-            "gguf": str(gguf_path),
+            "gguf": str(gguf_path) if gguf_path else None,
             "manifest": manifest,
             "weights_bump": bump_path,
             "manifest_map": manifest_map,
@@ -2720,7 +2735,7 @@ def _prepare_encoder_runtime(
     _json_write(runtime_stamp, runtime_fingerprint)
     layout = _load_layout(layout_path)
     return {
-        "gguf": str(gguf_path),
+        "gguf": str(gguf_path) if gguf_path else None,
         "manifest": manifest,
         "weights_bump": bump_path,
         "manifest_map": manifest_map,

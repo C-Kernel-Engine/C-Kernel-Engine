@@ -62,9 +62,13 @@ def chat(root, task, source, *, offer_tool=False, filled=False):
     )
 
 
+def _filtered(source):
+    return len(source) > 8192 or bool(re.search(r"[^a-zA-Z0-9_+*/%=;,.(){}&|<>\[\]\s-]", source))
+
+
 def check_kernel(source):
     """Compile freestanding text to Wasm. No native execution or guest imports."""
-    if re.search(r"[^a-zA-Z0-9_+*/%=;,.(){}&|<>\[\]\s-]", source) or len(source) > 8192:
+    if _filtered(source):
         return False
     script = """
 const wasm=require('fs').readFileSync(process.argv[1]);
@@ -111,12 +115,35 @@ for(let n=0;n<16;n++) {
     return True
 
 
-def check(task, answer, *, filled=False):
-    """Task-specific checks. A structural pass is not a factual quality judgement."""
+def _unfence(answer):
     answer = answer.strip()
     fence = re.fullmatch(r"```(?:c|svg|xml)?\s*\n(.*)\n```", answer, re.DOTALL)
-    if fence:
-        answer = fence[1]
+    return fence[1] if fence else answer
+
+
+def grade(task, answer, *, stopped, filled=False):
+    """Explain the original verdict. Never modify a submission to make it pass."""
+    if not stopped:
+        return "incomplete"
+    if task != "kernel":
+        return "passed" if _check_task(task, _unfence(answer), filled) else "task_check"
+    source = _unfence(answer)
+    try:
+        return "passed" if check_kernel(source) else "source_filter"
+    except subprocess.TimeoutExpired:
+        return "timeout"
+    except subprocess.CalledProcessError as error:
+        return "compile" if error.cmd[0] == "clang" else "wasm_check"
+    except OSError:
+        return "toolchain"
+
+
+def check(task, answer, *, filled=False):
+    """Task-specific checks. A structural pass is not a factual quality judgement."""
+    return grade(task, answer, stopped=True, filled=filled) == "passed"
+
+
+def _check_task(task, answer, filled):
     if task == "tool":
         if not re.fullmatch(
             r"<tool_call>\s*<function=read_guide>\s*<parameter=section>\s*quantization\s*</parameter>\s*</function>\s*</tool_call>",
@@ -125,11 +152,6 @@ def check(task, answer, *, filled=False):
             return False
         # Execute only the one allowed local fixture, never a model-supplied path.
         return (ROOT / "docs/QUANTIZATION_GUIDE.md").read_text().startswith("# Quantization Guide")
-    if task == "kernel":
-        try:
-            return check_kernel(answer)
-        except (subprocess.SubprocessError, OSError):
-            return False
     if task == "svg":
         if "<!" in answer or "<?" in answer:
             return False
