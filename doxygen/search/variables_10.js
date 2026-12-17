@@ -27,5 +27,6 @@ var searchData=
   ['rope_5ftheta_24',['rope_theta',['../structCKModelConfig.html#ae7ab37061b5249887af28ef7eb481377',1,'CKModelConfig']]],
   ['rotary_5fdim_25',['rotary_dim',['../structCKModelConfig.html#a4ee532eb7546fdf393220affe68d6e64',1,'CKModelConfig']]],
   ['row_5foffset_26',['row_offset',['../structCKModelBatchDecodeRowV8.html#aa397806519d5d2b71e64924e4be667c0',1,'CKModelBatchDecodeRowV8']]],
-  ['run_5fid_27',['run_id',['../structCKMetricsContext.html#a8bfcc20a51c505a5c520dc804a689977',1,'CKMetricsContext']]]
+  ['rstrip_5fspecial_5ftokens_27',['rstrip_special_tokens',['../structCKTokenizer.html#af4f71161bc02ee3187cf167196902cc8',1,'CKTokenizer']]],
+  ['run_5fid_28',['run_id',['../structCKMetricsContext.html#a8bfcc20a51c505a5c520dc804a689977',1,'CKMetricsContext']]]
 ];

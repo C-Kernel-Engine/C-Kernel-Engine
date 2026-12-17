@@ -75,6 +75,7 @@ var rope__kernels_8c =
     [ "rope_forward_strided_with_rotary_dim", "rope__kernels_8c.html#a3e09e39adf83d1ca84b875e4c8a179d8", null ],
     [ "rope_forward_with_rotary_dim", "rope__kernels_8c.html#ab7badc49679f0bc8ee9fb2ea436278da", null ],
     [ "rope_precompute_cache", "rope__kernels_8c.html#aa713ca6f388550450fef31ab56918886", null ],
+    [ "rope_precompute_cache_factored", "rope__kernels_8c.html#aaa5c2fb60181c187be13c6ec69b28af4", null ],
     [ "rope_precompute_cache_llama_cpu", "rope__kernels_8c.html#a4ddd6e3d631adc6053c270ac1679063a", null ],
     [ "rope_precompute_cache_split", "rope__kernels_8c.html#af1322827f68cd6c75b62d81706da554b", null ],
     [ "text_mrope_apply_head", "rope__kernels_8c.html#a36ba8b67927d38c0b201c033fef3d51c", null ],

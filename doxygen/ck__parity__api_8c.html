@@ -2462,9 +2462,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  665</span>    free(sin_cache);</div>
 <div class="line"><span class="lineno">  666</span>}</div>
 <div class="ttc" id="ack__parity__api_8c_html_aa713ca6f388550450fef31ab56918886"><div class="ttname"><a href="#aa713ca6f388550450fef31ab56918886">rope_precompute_cache</a></div><div class="ttdeci">void rope_precompute_cache(float *cos_cache, float *sin_cache, int max_seq_len, int head_dim, float base, int rotary_dim, const char *scaling_type, float scaling_factor)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l00384">rope_kernels.c:384</a></div></div>
-<div class="ttc" id="ack__parity__api_8c_html_ab18869516e9a6ab5998038716ac8a179"><div class="ttname"><a href="#ab18869516e9a6ab5998038716ac8a179">rope_forward_qk</a></div><div class="ttdeci">void rope_forward_qk(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l01094">rope_kernels.c:1094</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_ab18869516e9a6ab5998038716ac8a179"><div class="ttname"><a href="#ab18869516e9a6ab5998038716ac8a179">rope_forward_qk</a></div><div class="ttdeci">void rope_forward_qk(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l01111">rope_kernels.c:1111</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rope__kernels_8c_source.html#l01094">rope_forward_qk()</a>, and <a class="el" href="rope__kernels_8c_source.html#l00384">rope_precompute_cache()</a>.</p>
+<p class="reference">References <a class="el" href="rope__kernels_8c_source.html#l01111">rope_forward_qk()</a>, and <a class="el" href="rope__kernels_8c_source.html#l00384">rope_precompute_cache()</a>.</p>
 
 </div>
 </div>
@@ -4578,7 +4578,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="ahead__backward_8c_html_ae6a8e3a1b9707894c2f132dbaf465a99"><div class="ttname"><a href="head__backward_8c.html#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a></div><div class="ttdeci">static int mul(size_t a, size_t b, size_t *out)</div><div class="ttdef"><b>Definition</b> <a href="head__backward_8c_source.html#l00007">head_backward.c:7</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html_a0bc77a0a0101bc89b05749157bf1514e"><div class="ttname"><a href="structblock__q8__0.html#a0bc77a0a0101bc89b05749157bf1514e">block_q8_0::d</a></div><div class="ttdeci">ck_half d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00105">ckernel_quant.h:105</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html_ac6f2ca6c9108456b6630b7f1bf874488"><div class="ttname"><a href="structblock__q8__0.html#ac6f2ca6c9108456b6630b7f1bf874488">block_q8_0::qs</a></div><div class="ttdeci">int8_t qs[32]</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00106">ckernel_quant.h:106</a></div></div>
-<div class="ttc" id="atokenizer_8h_html_a2708c0bbb6f926149707c2c61fe43c3e"><div class="ttname"><a href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a></div><div class="ttdeci">int32_t id</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00317">tokenizer.h:317</a></div></div>
+<div class="ttc" id="atokenizer_8h_html_a2708c0bbb6f926149707c2c61fe43c3e"><div class="ttname"><a href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a></div><div class="ttdeci">int32_t id</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00320">tokenizer.h:320</a></div></div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00548">ck_test_gemm_q5_0()</a>, <a class="el" href="ck__parity__api_8c_source.html#l00515">ck_test_gemm_q8_0()</a>, <a class="el" href="ck__parity__api_8c_source.html#l00278">ck_test_gemv_q5_0()</a>, <a class="el" href="ck__parity__api_8c_source.html#l00334">ck_test_gemv_q5_0_q8_0()</a>, <a class="el" href="ck__parity__api_8c_source.html#l00306">ck_test_gemv_q8_0()</a>, and <a class="el" href="ck__parity__api_8c_source.html#l00360">ck_test_gemv_q8_0_q8_0()</a>.</p>
 
@@ -5397,12 +5397,12 @@ Functions</h2></td></tr>
 <p>Combined RoPE forward for both Q and K in one call. q: [num_heads, num_tokens, head_dim] k: [num_kv_heads, num_tokens, head_dim]</p>
 <p>After changes: make test &amp;&amp; make llamacpp-parity-full </p>
 
-<p class="definition">Definition at line <a class="el" href="rope__kernels_8c_source.html#l01094">1094</a> of file <a class="el" href="rope__kernels_8c_source.html">rope_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1104</span>{</div>
-<div class="line"><span class="lineno"> 1105</span>    <a class="code hl_function" href="rope__kernels_8c.html#ad16d38cd049be55296b1fef5ca5fee8c">rope_forward_qk_with_rotary_dim</a>(q, k, cos_cache, sin_cache, num_heads, num_kv_heads,</div>
-<div class="line"><span class="lineno"> 1106</span>                                    num_tokens, head_dim, aligned_head_dim, pos_offset, head_dim);</div>
-<div class="line"><span class="lineno"> 1107</span>}</div>
-<div class="ttc" id="arope__kernels_8c_html_ad16d38cd049be55296b1fef5ca5fee8c"><div class="ttname"><a href="rope__kernels_8c.html#ad16d38cd049be55296b1fef5ca5fee8c">rope_forward_qk_with_rotary_dim</a></div><div class="ttdeci">void rope_forward_qk_with_rotary_dim(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l01109">rope_kernels.c:1109</a></div></div>
+<p class="definition">Definition at line <a class="el" href="rope__kernels_8c_source.html#l01111">1111</a> of file <a class="el" href="rope__kernels_8c_source.html">rope_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1121</span>{</div>
+<div class="line"><span class="lineno"> 1122</span>    <a class="code hl_function" href="rope__kernels_8c.html#ad16d38cd049be55296b1fef5ca5fee8c">rope_forward_qk_with_rotary_dim</a>(q, k, cos_cache, sin_cache, num_heads, num_kv_heads,</div>
+<div class="line"><span class="lineno"> 1123</span>                                    num_tokens, head_dim, aligned_head_dim, pos_offset, head_dim);</div>
+<div class="line"><span class="lineno"> 1124</span>}</div>
+<div class="ttc" id="arope__kernels_8c_html_ad16d38cd049be55296b1fef5ca5fee8c"><div class="ttname"><a href="rope__kernels_8c.html#ad16d38cd049be55296b1fef5ca5fee8c">rope_forward_qk_with_rotary_dim</a></div><div class="ttdeci">void rope_forward_qk_with_rotary_dim(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l01126">rope_kernels.c:1126</a></div></div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00590">ck_test_rope()</a>.</p>
 
@@ -5491,38 +5491,10 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="rope__kernels_8c_source.html#l00384">384</a> of file <a class="el" href="rope__kernels_8c_source.html">rope_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  392</span>{</div>
-<div class="line"><span class="lineno">  393</span>    <span class="comment">// Use rotary_dim = head_dim if not specified</span></div>
-<div class="line"><span class="lineno">  394</span>    <span class="keywordflow">if</span> (rotary_dim &lt;= 0 || rotary_dim &gt; head_dim) {</div>
-<div class="line"><span class="lineno">  395</span>        rotary_dim = head_dim;</div>
-<div class="line"><span class="lineno">  396</span>    }</div>
-<div class="line"><span class="lineno">  397</span> </div>
-<div class="line"><span class="lineno">  398</span>    <span class="comment">// Use no scaling if not specified</span></div>
-<div class="line"><span class="lineno">  399</span>    <span class="keywordtype">int</span> is_linear_scaling = 0;</div>
-<div class="line"><span class="lineno">  400</span>    <span class="keywordflow">if</span> (scaling_type != NULL &amp;&amp; strcmp(scaling_type, <span class="stringliteral">&quot;linear&quot;</span>) == 0 &amp;&amp; scaling_factor &gt; 0.0f &amp;&amp; scaling_factor != 1.0f) {</div>
-<div class="line"><span class="lineno">  401</span>        is_linear_scaling = 1;</div>
-<div class="line"><span class="lineno">  402</span>    }</div>
-<div class="line"><span class="lineno">  403</span> </div>
-<div class="line"><span class="lineno">  404</span>    <span class="keywordtype">int</span> rotary_half = rotary_dim / 2;</div>
-<div class="line"><span class="lineno">  405</span> </div>
-<div class="line"><span class="lineno">  406</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> pos = 0; pos &lt; max_seq_len; ++pos) {</div>
-<div class="line"><span class="lineno">  407</span>        <span class="comment">// Apply linear scaling to position if needed</span></div>
-<div class="line"><span class="lineno">  408</span>        <span class="keywordtype">float</span> effective_pos = (float)pos;</div>
-<div class="line"><span class="lineno">  409</span>        <span class="keywordflow">if</span> (is_linear_scaling) {</div>
-<div class="line"><span class="lineno">  410</span>            effective_pos = (float)pos / scaling_factor;</div>
-<div class="line"><span class="lineno">  411</span>        }</div>
-<div class="line"><span class="lineno">  412</span> </div>
-<div class="line"><span class="lineno">  413</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; rotary_half; ++i) {</div>
-<div class="line"><span class="lineno">  414</span>            <span class="comment">// Match the FP32 reference contract directly. Computing this via</span></div>
-<div class="line"><span class="lineno">  415</span>            <span class="comment">// long-double log/exp makes the final float depend on the host</span></div>
-<div class="line"><span class="lineno">  416</span>            <span class="comment">// libm and long-double ABI.</span></div>
-<div class="line"><span class="lineno">  417</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> exponent = ((float)(2 * i)) / (<span class="keywordtype">float</span>)rotary_dim;</div>
-<div class="line"><span class="lineno">  418</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> freq_f = 1.0f / powf(base, exponent);</div>
-<div class="line"><span class="lineno">  419</span>            <span class="keywordtype">float</span> angle_f = effective_pos * freq_f;</div>
-<div class="line"><span class="lineno">  420</span>            cos_cache[pos * rotary_half + i] = cosf(angle_f);</div>
-<div class="line"><span class="lineno">  421</span>            sin_cache[pos * rotary_half + i] = sinf(angle_f);</div>
-<div class="line"><span class="lineno">  422</span>        }</div>
-<div class="line"><span class="lineno">  423</span>    }</div>
-<div class="line"><span class="lineno">  424</span>}</div>
+<div class="line"><span class="lineno">  393</span>    <a class="code hl_function" href="rope__kernels_8c.html#aaa5c2fb60181c187be13c6ec69b28af4">rope_precompute_cache_factored</a>(cos_cache, sin_cache, max_seq_len, head_dim,</div>
+<div class="line"><span class="lineno">  394</span>                                   base, rotary_dim, scaling_type, scaling_factor, NULL);</div>
+<div class="line"><span class="lineno">  395</span>}</div>
+<div class="ttc" id="arope__kernels_8c_html_aaa5c2fb60181c187be13c6ec69b28af4"><div class="ttname"><a href="rope__kernels_8c.html#aaa5c2fb60181c187be13c6ec69b28af4">rope_precompute_cache_factored</a></div><div class="ttdeci">void rope_precompute_cache_factored(float *cos_cache, float *sin_cache, int max_seq_len, int head_dim, float base, int rotary_dim, const char *scaling_type, float scaling_factor, const float *freq_factors)</div><div class="ttdef"><b>Definition</b> <a href="rope__kernels_8c_source.html#l00397">rope_kernels.c:397</a></div></div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00590">ck_test_rope()</a>.</p>
 

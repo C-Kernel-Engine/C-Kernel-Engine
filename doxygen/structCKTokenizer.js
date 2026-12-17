@@ -22,6 +22,7 @@ var structCKTokenizer =
     [ "pad_id", "structCKTokenizer.html#af683cca99ab7ca70c6b680c4a276277b", null ],
     [ "pool", "structCKTokenizer.html#a32688c8d51853200d766b68f9e27b3e4", null ],
     [ "pool", "structCKTokenizer.html#a3020b1dc0fb08152293a842448998ca5", null ],
+    [ "rstrip_special_tokens", "structCKTokenizer.html#af4f71161bc02ee3187cf167196902cc8", null ],
     [ "scores", "structCKTokenizer.html#a0eb8ddbada16659161f4c11444a5ef34", null ],
     [ "scores_size", "structCKTokenizer.html#ac756f9a6eba28aad50d097b126b456d5", null ],
     [ "types", "structCKTokenizer.html#abb547a25be3e435baaaa4eb1047b5d56", null ],

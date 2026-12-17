@@ -655,6 +655,7 @@ var ckernel__engine_8h =
     [ "rope_forward_strided_with_rotary_dim", "ckernel__engine_8h.html#a3e09e39adf83d1ca84b875e4c8a179d8", null ],
     [ "rope_forward_with_rotary_dim", "ckernel__engine_8h.html#ab7badc49679f0bc8ee9fb2ea436278da", null ],
     [ "rope_precompute_cache", "ckernel__engine_8h.html#aa713ca6f388550450fef31ab56918886", null ],
+    [ "rope_precompute_cache_factored", "ckernel__engine_8h.html#aaa5c2fb60181c187be13c6ec69b28af4", null ],
     [ "rope_precompute_cache_llama_cpu", "ckernel__engine_8h.html#a4ddd6e3d631adc6053c270ac1679063a", null ],
     [ "rope_precompute_cache_split", "ckernel__engine_8h.html#af1322827f68cd6c75b62d81706da554b", null ],
     [ "rowwise_bias_add", "ckernel__engine_8h.html#ae9b2c5016959bd797ba2729965604e64", null ],
