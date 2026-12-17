@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from version.v8.decision.run_sage_decision import ROOT, predict, publisher, readout
+from tests.replay_sage_decision import export_inputs, predict, publisher
+from version.v8.decision.run_sage_decision import ROOT, load_inputs, readout
 
 
 def test_candidate_boundaries(tmp_path):
@@ -70,7 +71,12 @@ def test_published_requests(tmp_path, monkeypatch):
     for i, row in enumerate(requests):
         folder = tmp_path / str(i)
         folder.mkdir()
-        result = predict(api, engine, row, folder, True)
+        packet = tmp_path / f"packet-{i}"
+        result = predict(api, engine, row, folder, True, export=packet)
+        hidden, weights, positions, counts = load_inputs(packet)
+        assert hidden.shape == (result["input_tokens"], 1024)
+        assert weights.shape == (max(counts), 1024)
+        assert positions == result["positions"]
         assert list(result["answers"]) == list(row["questions"])
         assert result["verification"]["exact_candidate_logits"]
         assert result["verification"]["max_probability_error"] <= 1e-6
@@ -79,3 +85,28 @@ def test_published_requests(tmp_path, monkeypatch):
     engine.backend.noncausal_layers = 0
     with pytest.raises(ValueError, match="noncausal"):
         predict(api, engine, requests[0], tmp_path, False)
+
+
+def test_offline_readout_cli(tmp_path):
+    import subprocess
+    import sys
+
+    hidden = np.zeros((4, 1024), np.uint16)
+    weights = np.zeros((3, 1024), np.uint16)
+    hidden[0, 0] = hidden[2, 1] = 0x3F80
+    weights[:, :2] = [[0x3F80, 0], [0, 0x3F80], [0x42C8, 0x4000]]
+    packet = tmp_path / "packet"
+    export_inputs(packet, hidden, weights, [0, 2], [2, 3])
+    run = subprocess.run(
+        [sys.executable, str(ROOT / "version/v8/decision/run_sage_decision.py"), str(packet)],
+        cwd=tmp_path, text=True, capture_output=True, check=True,
+    )
+    data = json.loads(run.stdout)
+    assert data["calibrated"] is False
+    assert [f["logits"] for f in data["fields"]] == [[1, 0], [0, 1, 2]]
+    for f in data["fields"]:
+        expected = np.exp(f["logits"])
+        np.testing.assert_allclose(f["probabilities"], expected / expected.sum(), atol=1e-7)
+    (packet / "weights.bf16").write_bytes(bytes(weights.nbytes))
+    with pytest.raises(ValueError, match="weights.bf16"):
+        load_inputs(packet)

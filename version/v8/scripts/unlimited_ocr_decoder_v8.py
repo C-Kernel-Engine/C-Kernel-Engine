@@ -18,7 +18,7 @@ def unlimited_ocr_routed_prefill_circuit(rows, width=1280, heads=10, inner=896,
 
 def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0, ring=False):
     if (any(type(n) is not int or n < 1 for n in (rows, width, heads, inner))
-            or rows > 512 or width > 1280 or heads > 32 or inner > 6848
+            or rows > 1060 or width > 1280 or heads > 32 or inner > 6848
             or width % heads or (width // heads) % 2):
         raise ValueError("unsupported dense prefill geometry")
     dim = width // heads
@@ -157,12 +157,26 @@ def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner
 
 
 def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_inner=6848,
-                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280):
-    """Consume explicit fixed-length BF16 K/V for one warmup token; no ring mutation."""
-    if type(past_rows) is not int or not 1 <= past_rows < 512:
+                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280, *, tree64=False):
+    """Consume explicit fixed-length BF16 K/V for one token. Ranges select live history and the appended row."""
+    if type(past_rows) is not int or not 1 <= past_rows < 32768:
         raise ValueError("unsupported past K/V extent")
-    return _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
+    graph = _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
                            retain_kv=True,past_rows=past_rows)
+    if tree64:
+        if any(n % 64 for n in (width // heads, dense_inner, inner)):
+            raise ValueError("tree64 requires multiples of 64 for heads and projections")
+        providers = {
+            "linear_rows_bf16_checked": "linear_rows_bf16_tree64_checked",
+            "attention_ranges_checked_bf16": "attention_ranges_checked_bf16_tree64",
+            "linear_rows_checked_no_bias_f32": "linear_rows_checked_no_bias_lanes8_f32",
+            "full_softmax_topk_unrenormalized_f32_checked": "full_softmax_topk_unrenormalized_lanes8_f32_checked",
+            "routed_swiglu_fp32_route_sum_bf16_checked": "routed_swiglu_tree64_fp32_route_sum_bf16_checked",
+        }
+        for op in graph["block_types"]["block"]["body"]["ops"]:
+            if op["kernel"] in providers:
+                op["kernel"] = providers[op["kernel"]]
+    return graph
 
 
 def unlimited_ocr_ring_logits_circuit(prompt_rows, window=128, **geometry):
@@ -178,7 +192,7 @@ def unlimited_ocr_ring_logits_circuit(prompt_rows, window=128, **geometry):
 def ring_tail_layout(prompt_rows, window, generated):
     """Return physical gather indices, visible rows, and the next tail slot."""
     if (any(type(n) is not int for n in (prompt_rows,window,generated))
-            or prompt_rows < 1 or window < 1 or prompt_rows+window >= 512 or generated < 0):
+            or prompt_rows < 1 or window < 1 or prompt_rows+window > 4096 or generated < 0):
         raise ValueError("unsupported ring cache geometry")
     capacity = prompt_rows+window
     slot = prompt_rows + generated % window
