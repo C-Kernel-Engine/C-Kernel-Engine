@@ -28,7 +28,9 @@ def _experts(g, p, stem, x, *, config):
     g.buffers[p+"expert_output"] = {"shape": [k, w]}
     refs = {key: g.weight(stem+"bank."+key, e, *dims) for key, dims in
             (("gate", (inner, w)), ("up", (inner, w)), ("down", (w, inner)))}
-    work = (k+1)*w + 3*inner
+    # Each selected expert needs independent gate, up and activation rows.
+    # A single scratch row forces serial projection even with a full pool.
+    work = (k+1)*w + k*3*inner
     g.op(p+"mixture", "routed_swiglu_experts_checked", "routed_swiglu_experts_checked_f32",
          dict(hidden=x, ids=p+"indices", route_weights=p+"route_weights", expert_slots="external:expert_slots"),
          w, dict(rows=1, hidden_dim=w, inner=inner, experts=e, slots=e, top_k=k,

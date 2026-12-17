@@ -939,6 +939,48 @@ Draft positions start at zero for the second input token, a uniform shift
 under relative RoPE. The offline `v8_mimo_mtp` suite uses small deterministic
 weights and an independent full-prefix NumPy oracle for both graphs.
 
+### Finding slow MTP packet operations
+
+Build a fresh native pair. From the repository root, run the following with
+a matching vocabulary and a CPU list inside the current affinity mask.
+
+```sh
+lscpu -e=CPU,CORE,CACHE,MAXMHZ
+taskset -pc $$
+PAIR=build/mimo-pair
+CPUS=0,2,4,6
+(cd "$PAIR" && CK_NUM_THREADS=4 taskset -c "$CPUS" ./decode --profile-ops --batch 3 6 9190 5612 551 419) > packet.json
+python benchmarks/report_mtp_packet.py "$PAIR/target/call.json" packet.json
+cc -std=c11 -O3 -march=native -fopenmp -Iinclude benchmarks/bench_projection_geometry.c -o build/geometry
+OMP_NUM_THREADS=4 OMP_PROC_BIND=true taskset -c "$CPUS" build/geometry 4096 4096
+```
+
+Use the same build's call IR. The two packet timing arrays index its
+operations in execution order. They sum elapsed nanoseconds across prefix
+and verification packets separately. Serial steps, draft calls, packet
+setup and cleanup are outside the arrays. Depth zero uses serial target
+steps after the prefix. Use ordinary `--profile` for speed comparisons
+to exclude per-operation clock reads. Check IDs and transaction counts
+before comparing times.
+
+The report groups projections by provider and shape. Logical weight GB/s
+counts the matrix once per evaluated target row, including rejected rows.
+For routed projections it counts selected experts only. Cache hits and
+packet reuse can raise this rate above physical memory bandwidth. Validation
+passes and repeated reads can also increase traffic. The calibration reads
+512 MiB with a standalone OpenMP benchmark and reports the median of seven
+warm runs. The time to stream a matrix once is a reference for that CPU
+set. It excludes math, unpacking, activations and synchronization. FP8
+payload excludes scale metadata. Formats with incomplete blocks are marked
+unaligned. The native pair itself uses CKE's pool.
+
+Compare masks spanning one cache domain, all physical cores, then SMT.
+Repeat with the same token IDs and reverse the trial order. Use
+`perf stat -e task-clock,cycles,instructions,cache-misses,cpu-migrations`
+around the native command, and `top -H -p PID` for worker occupancy.
+High occupancy can include spin waits. Check elapsed time and completed
+rows alongside CPU use.
+
 ### GLM draft replay
 
 Use `OPENBLAS_NUM_THREADS=4 python -m tests.replay_glm_mtp CHECKPOINT FRESH_OUTPUT`

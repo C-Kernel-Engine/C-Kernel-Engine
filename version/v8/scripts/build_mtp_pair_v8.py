@@ -110,8 +110,8 @@ def package(folder, target, draft, readers, *, packed=False, q8_activations=Fals
 
 def link_pair(folder, sources, capacity):
     from version.v8.scripts.mtp_verify_v8 import emit_verify
-    emit_verify(folder/"target", capacity)
-    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static",
+    count = emit_verify(folder/"target", capacity)
+    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static", f"-DCK_PACKET_OPS={count}",
                     "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                     "-I", ROOT/"include", "-I", folder, ROOT/"src/runtime/checked_mtp_cli.c",
                     ROOT/"src/runtime/checked_mtp_decode.c", folder/"verify.c",

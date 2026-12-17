@@ -136,6 +136,14 @@ def _check_packed(tmp_path, variant, q8):
         yield weights[name]
 
     t, d = (decoder(c, 12, draft=b) for b in (False, True))
+    for graph, _ in (t, d):
+        body = graph.circuit["block_types"]["block"]["body"]["ops"]
+        routes = [op for op in body if op["kernel"] == "routed_swiglu_experts_checked_f32"]
+        assert routes
+        for op in routes:
+            args = op["params"]["call_constants"]
+            k = args["top_k"]
+            assert args["work_elements"] >= (k+1)*args["hidden_dim"] + 3*k*args["inner"]
     g = packed_graph(d[0])
     assert {dtype for _, dtype in g.weights.values()} == {"F32", "Q4_K", "Q8_0"}
     assert all(dtype == "F32" for k, (_, dtype) in g.weights.items() if k.endswith("mlp.gate.weight"))
@@ -153,6 +161,15 @@ def _check_packed(tmp_path, variant, q8):
         return json.loads(subprocess.check_output(["./decode", str(depth), "9", "3", "1", "2", "4"],
                                                    cwd=folder, env={}))
     serial = run(3)
+    timed = json.loads(subprocess.check_output(
+        ["./decode", "--profile-ops", "--batch", "3", "9", "3", "1", "2", "4"],
+        cwd=folder, env={"CK_NUM_THREADS": "4"}))
+    profile = timed.pop("profile")
+    assert timed == serial
+    ops = json.loads((folder/"target/call.json").read_text())["operations"]
+    for phase in ("prefix", "target"):
+        ns = profile[phase+"_packet_op_ns"]
+        assert len(ns) == len(ops) and 0 < sum(ns) <= profile[phase+"_ns"]
     assert serial["tokens"] == run(0)["tokens"]
     assert json.loads(subprocess.check_output(
         ["./decode", "--batch", "3", "9", "3", "1", "2", "4"], cwd=folder, env={})) == serial
