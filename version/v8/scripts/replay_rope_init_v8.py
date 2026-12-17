@@ -20,7 +20,8 @@ def replay(tmp_path, manifest, config):
     abi = load_kernel_call_abis(legacy_bindings={})[name]
     path = ROOT / "version/v8/kernel_maps" / abi["source_file"]
     provider = json.loads(path.read_text())
-    if (provider["op"] != "rope_init" or op["function"] != provider["impl"]["function"]
+    if (provider["op"] not in ("rope_init", "yarn_rope_init") or op["op"] != provider["op"]
+            or op["function"] != provider["impl"]["function"]
             or provider["id"] != name or not op["function"].isidentifier()
             or [a["name"] for a in op["args"]] != [a["name"] for a in provider["call_abi"]["params"]]):
         raise ValueError("RoPE call disagrees with kernel map")

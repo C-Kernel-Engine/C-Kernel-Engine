@@ -153,6 +153,7 @@ python -S -m server.session_http ./build/mistral --port 8080</code></pre>
 <p>Choose a fixture under <code>server/tests/fixtures/</code> for the corresponding Q4_K_M export. The runtime window in these checks is 2048 tokens.</p>
 <ul>
   <li>Mistral 7B Instruct v0.3 uses <code>mistral_v03.json</code>. Devstral Small 2507 uses <code>devstral_2507.json</code> with an explicit short system message.</li>
+  <li>Ministral 3 Instruct 2512 uses <code>ministral3.json</code> with an explicit system message. This checks text only. The circuit applies YaRN and limits the runtime window to the original context until position-dependent attention temperature scaling is available.</li>
   <li>Llama 3.2 1B and 3B Instruct and Llama 3.1 8B Instruct use <code>llama_header.json</code>. The two Llama 3.2 checkpoints also have 32-token replays in <code>llama32_1b_quant.json</code> and <code>llama32_3b_quant.json</code>.</li>
   <li>Phi-3 Mini 4K and Phi-4 Mini use <code>phi3_mini.json</code> and <code>phi4_mini.json</code>. Phi-4 Mini currently requires the short-context frequency table and rejects windows beyond 4096 tokens.</li>
   <li>Run both <code>phi4.json</code> and <code>phi4_eot.json</code> on Phi-4 14B. These exercise end-of-message and end-of-text stops separately.</li>

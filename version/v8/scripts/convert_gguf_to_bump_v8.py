@@ -5760,6 +5760,7 @@ def main() -> None:
             "llama.rope.scaling",
             "rope.scaling",
             "rope_scaling",
+            contract_key("rope_scaling_type"),
             "llama.rope.scaling.type",
             "rope.scaling.type",
             "rope_scaling_type",
@@ -5768,6 +5769,7 @@ def main() -> None:
                 _maybe_set_rope_scaling(meta[key])
 
         for key in [
+            contract_key("rope_scaling_factor"),
             "llama.rope.scaling.factor",
             "rope.scaling.factor",
             "rope_scaling_factor",
@@ -5789,6 +5791,7 @@ def main() -> None:
             "rope_layout",
         )
         rope_original_context_length_meta = meta_int(
+            contract_key("rope_original_context_length"),
             "llama.rope.scaling.original_max_length",
             "rope.scaling.original_max_length",
             "rope_original_context_length",
@@ -5796,11 +5799,13 @@ def main() -> None:
             "llama.rope.original_context_length",
         )
         rope_beta_fast_meta = meta_float(
+            contract_key("rope_beta_fast"),
             "llama.rope.scaling.beta_fast",
             "rope.scaling.beta_fast",
             "rope_beta_fast",
         )
         rope_beta_slow_meta = meta_float(
+            contract_key("rope_beta_slow"),
             "llama.rope.scaling.beta_slow",
             "rope.scaling.beta_slow",
             "rope_beta_slow",
@@ -5868,7 +5873,10 @@ def main() -> None:
         # Validate RoPE config (optional strict mode)
         rope_scaling_type = str(rope_scaling_type).lower() if isinstance(rope_scaling_type, str) else rope_scaling_type
         supported_scaling = {"none", "linear", "dynamic", "yarn"}
-        if args.strict_rope:
+        required_scaling = artifact_contract.get("required_rope_scaling")
+        if required_scaling and (rope_scaling_type != required_scaling or not rope_original_context_length_meta):
+            raise GGUFError(f"expected {required_scaling} scaling with original context length")
+        if args.strict_rope or required_scaling:
             if rope_scaling_type not in supported_scaling:
                 raise GGUFError(f"Unsupported rope_scaling_type '{rope_scaling_type}' (strict mode)")
             if rope_scaling_type != "none":
@@ -8316,6 +8324,8 @@ def main() -> None:
                     "rms_eps": float(rms_eps) if rms_eps else 1e-5,
                     "tie_word_embeddings": bool(tie_word_embeddings),
                 }, arch)
+                if meta_float(contract_key("temperature_scale")):
+                    config["attention_temperature_context_limit"] = rope_original_context_length
                 factor_key = artifact_contract.get("short_rope_factors")
                 if factor_key and factor_key in tensors:
                     original = meta_int(contract_key("rope_original_context_length"))
