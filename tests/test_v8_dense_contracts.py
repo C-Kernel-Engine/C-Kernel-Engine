@@ -103,3 +103,36 @@ def test_generated_yarn_context_boundary(tmp_path):
             math.sin(pos / (16 * 1_000_000 ** (126 / 128))), abs=1e-10)
     with pytest.raises(ValueError, match="temperature"):
         generate_init_ops(manifest, dict(config, context_length=16385))
+
+
+def test_indexed_expert_variant_and_bank_order():
+    metadata = {"llama.expert_count": 8, "llama.expert_used_count": 2,
+                "llama.feed_forward_length": 14336, "llama.embedding_length": 4096}
+    artifact = gguf.gguf_ck_artifact_contract("llama", metadata)
+    assert artifact["template"] == "mixtral"
+    assert gguf.gguf_ck_artifact_contract("llama", {})["template"] == "llama"
+    assert gguf.gguf_ck_artifact_contract("llama", {**metadata, "llama.expert_count": 16})["template"] == "llama"
+    mapping = artifact["indexed_experts"]
+    prefix = "blk.3."
+    router = prefix + mapping["router"]
+    tensors = {router: gguf.TensorInfo(router, (4096, 8), gguf.GGML_TYPE_F16, 0)}
+    for role in ("gate", "up", "down"):
+        dims = (14336, 4096) if role == "down" else (4096, 14336)
+        for expert in reversed(range(8)):
+            name = prefix + mapping[role].format(expert=expert)
+            tensors[name] = gguf.TensorInfo(name, dims, gguf.GGML_TYPE_Q4_K, expert)
+
+    def bank(tensors):
+        return gguf.indexed_expert_bank(tensors, 3, mapping, 8, 4096, 14336)
+
+    assert [t.offset for t in bank(tensors)["gate"]] == list(range(8))
+    key = "blk.3.ffn_down.1.weight"
+    for invalid in (
+        {k: v for k, v in tensors.items() if k != key},
+        {**tensors, "blk.3.ffn_gate.8.weight": tensors[key]},
+        {**tensors, key: gguf.TensorInfo(key, (4096, 14336), gguf.GGML_TYPE_Q4_K, 1)},
+        {**tensors, key: gguf.TensorInfo(key, (14336, 4096), gguf.GGML_TYPE_Q6_K, 1)},
+        {**tensors, router: gguf.TensorInfo(router, (8, 4096), gguf.GGML_TYPE_F16, 0)},
+    ):
+        with pytest.raises(gguf.GGUFError):
+            bank(invalid)
