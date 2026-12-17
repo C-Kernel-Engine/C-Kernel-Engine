@@ -159,6 +159,21 @@ python -S -m server.session_http ./build/mistral --port 8080</code></pre>
   <li>Phi-3 Mini 4K and Phi-4 Mini use <code>phi3_mini.json</code> and <code>phi4_mini.json</code>. Phi-4 Mini currently requires the short-context frequency table and rejects windows beyond 4096 tokens.</li>
   <li>Run both <code>phi4.json</code> and <code>phi4_eot.json</code> on Phi-4 14B. These exercise end-of-message and end-of-text stops separately.</li>
 </ul>
+<h3>Inspecting and changing a checked image encoder</h3>
+<p>The JSON files in <code>version/v8/circuits/vision/</code> define the Pixtral and Phi-3.5 Vision operation order, edges and weight references. From the repository root, inspect the declarations or expand a concrete v3 graph without loading weights.</p>
+<pre><code>inspect=version/v8/scripts/export_diagnostic_circuit_v8.py
+python "$inspect" --name vision/pixtral
+python "$inspect" --name vision/clip_hd
+python "$inspect" --builder scripts.build_clip_hd_v8:single_crop
+python "$inspect" --builder scripts.build_pixtral_encoder_v8:patch_encoder \
+  --kwargs '{"height":56,"width":56,"patch":14,"channels":1024,"heads":16,"inner":4096,"layers":24,"output":3072,"merge":2,"epsilon":0.00001}'</code></pre>
+<ul>
+  <li>The header runs once. The body repeats for each layer. <code>{i}</code> selects the layer index. <code>$state</code> starts at <code>initial</code> and takes the activation named by <code>carry</code> after each layer. The footer exports <code>output</code>.</li>
+  <li>Each node binds a registered kernel and its named ports. A single output defaults to the node ID. A <code>view</code> reshapes a flat buffer without changing its element count. The optional <code>aligned</code> rule selects a provider when a dimension is divisible by the declared multiple.</li>
+  <li>Python checks checkpoint geometry and supplies dimensions. The binder derives physical weight shapes, strides and buffer spans from the selected kernel maps. The standard checked compiler lowers the expanded graph to C. Inference does not interpret JSON.</li>
+</ul>
+<p>Pixtral uses two rotary axes and omits the final row separator. Phi uses a class token, learned positions and the hidden state before the final CLIP block. Its local and global pixels coincide only for the supported single native-size crop.</p>
+<p>Run <code>make test-v8-dense-vision-contracts</code> after editing either circuit. Review changes to the expanded graph and ordered weight layouts and rerun the independent numerical checks before updating a pinned hash.</p>
 <h3>Single-image replay with Ministral 3 Instruct 3B 2512</h3>
 <p>Build the decoder from the Q4_K_M text export as above. Use the corresponding F16 Pixtral projector. The compiler converts its weights to FP32, binds the generated encoder to this decoder and saves an arena. For Ministral 3 Instruct 8B and 14B 2512 projectors without a rotary base, pass <code>--rope-theta 10000</code> from the publisher vision configuration. The builder rejects conflicting values. Build separately on each CPU. Load only trusted local bundles.</p>
 <pre><code>python -m version.v8.scripts.build_pixtral_encoder_v8 "$MMPROJ" "$DECODER" ./build/rgb --height 56 --width 56
