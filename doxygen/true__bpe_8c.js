@@ -60,9 +60,7 @@ var true__bpe_8c =
     [ "preprocess_text", "true__bpe_8c.html#a782d1c06da75ca70c98690a59eeede43", null ],
     [ "reserve_special_tokens", "true__bpe_8c.html#ab0b078f835dd4804caa171823ad7b9b9", null ],
     [ "token_list_append", "true__bpe_8c.html#a8686fc27c2c25e81c582041e5c335e0d", null ],
-    [ "token_list_clear", "true__bpe_8c.html#a72a2743792c98b19ab360f088f0ab746", null ],
     [ "token_list_create", "true__bpe_8c.html#a4bf023684e0005d5c3656bb7f3abe679", null ],
     [ "token_list_free", "true__bpe_8c.html#a7642beb8f8967804ec0ef16c0b595f59", null ],
-    [ "token_list_merge_at", "true__bpe_8c.html#ae746bce99e22b210138991c81124d884", null ],
     [ "utf8_char_len", "true__bpe_8c.html#a75cb6719be3c165611a4b97047856b6b", null ]
 ];
