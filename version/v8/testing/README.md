@@ -35,3 +35,49 @@ Python authoring source. The oracle applies only to the named operation.
 provides no independent numerical comparison. These cases cover components,
 including synthetic fixtures, and cannot certify a released checkpoint,
 complete pipeline, serving harness or throughput.
+
+## Generated C completion
+
+Case results identify exactly what ran in a suite. A workstream record in
+`execution/` describes the larger capability being claimed. Keep it partial
+until the entire real request reaches the declared output. Include all
+required stages up front. For example, an ASR pipeline may require feature
+extraction, encoding, decoding and alignment. Training requires the loss,
+reverse pass and optimizer as well as the forward pass. Verify export and
+reload wherever the resulting model will be used.
+
+Use the host for I/O, batch binding, scheduling generated entries and delivery
+of committed results. Put model math and decisions in circuits with registered
+operations. Run the reference independently. In particular, a reference
+supplying logits or activations to the candidate during a full request makes
+the claim partial. Test disagreement, native failure and state recovery
+alongside successful comparisons.
+
+For completion, commit the executable changes, run that revision, then commit
+the record with `status` set to `generated-e2e`. Keep the original model,
+capability and stages. Replace `remaining` with an `evidence` object.
+
+| Field | Required evidence |
+| --- | --- |
+| `source_commit` | Full Git SHA of the tested source. Only the record and documentation can change afterward. |
+| `artifact_kind`, `artifact_sha256`, `precision` | `real_model`, SHA-256 of the actual weights or their digest manifest, and tested precision |
+| `oracle`, `oracle_only`, `output_boundary` | Independent reference and tolerance, true, and the final compared output |
+| `compared`, `parity_passed` | Positive comparison count and true |
+| `host_math`, `fallbacks`, `skipped_ops` | Three empty arrays |
+| `reproduce` | Command to reproduce the run and capture its traces |
+| `execution` | One object per declared stage, keyed by stage name |
+
+Each stage records the native `entry`, `generated_c_sha256`, positive `calls`
+and `failure_propagated` set to true after a forced error reaches the caller.
+Include `planned` and `observed` maps from registry kernel IDs to positive
+call counts for the exercised path. Derive the plan from lowered operations
+and actual input lengths. Collect observed counts independently at runtime.
+Copying planned counts into the observation invalidates the evidence.
+For checked bundles also retain the loaded build identity and the output of
+`version/v8/scripts/audit_checked_entry_v8.py` where applicable.
+
+Link raw trace and oracle artifacts in the PR. The metadata check compares
+the submitted records, Git revisions and provider registry. Reviewers must
+check the stream selection, full stage list, trace provenance and oracle
+independence. CI does not execute commands from a PR body or evidence record.
+A passing metadata check alone cannot certify hardware execution.

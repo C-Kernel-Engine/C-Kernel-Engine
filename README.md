@@ -189,6 +189,7 @@ These results use recorded observations, prepared inputs, or individual checkpoi
 | **Zyphra ZAYA1.5-8B-Diffusion** | Experimental [single-forward CPU diffusion and multi-token prediction (MTP)](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html) in generated C. The [v8 REPL and HTTP server](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-zaya-parity-replay.html#resident) use resident BF16 weights. Two short Ryzen prompts passed eight full target rows. AVX2 parity and speedup remain open. |
 | **Nemotron Sigma-3B BF16** | Native seeded text diffusion and a resident REPL with cancellation recovery. Short DDPM prompts ran; DDIM trajectory parity and broader answer quality remain open. [REPL and numerical limits](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1226) |
 | **Black Forest Labs FLUX 3 Action** | Generated C replayed the four-step joint video/action UniPC sampler on supplied velocities against the pinned publisher implementation. The checkpoint is gated; native denoiser and observation-to-action execution are not verified. [Sampler replay](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1459) |
+| **Mochi 1 preview** | Generated FP32 T5, asymmetric video transformer, guided flow steps and causal video decoding on CPU. The compact BF16 weight package runs with a native C terminal or CLI after compilation. [Run a small clip and compare to Diffusers](docs/site/v8-runbook.html#mochi-video) · [Kernel oracles](tests/test_v8_mochi.py) |
 | **Wan video VAE** | Generated BF16 encoding goes from normalized frames through the down blocks, middle attention and latent mean/log-variance projection. This is encoder evidence, not video generation or a connected policy parity result. [Encoder test](tests/test_v8_wan_video_ingress.py) · [Execution scope](docs/site/_pages/v8-model-execution-ownership.html) |
 
 ### Pending model work
@@ -267,6 +268,11 @@ with the command and evidence. A successful replay proves only the exercised pat
    until tested separately. For Qwen GGUF use the converter's standalone
    `--mtp-manifest-out` inspection instead.
 
+   The [Qwen3.5-4B training pilot](docs/site/_pages/v8-mtp-training-pilot.html)
+   shows how to capture teacher rows, train a small draft through CKE,
+   export it and verify the generated head against the live greedy target.
+   This offline experiment leaves serving defaults unchanged.
+
    To inspect a local Safetensors checkpoint and preserve only the validated
    draft tensors, run the following from the repository root.
 
@@ -318,7 +324,11 @@ with the command and evidence. A successful replay proves only the exercised pat
 
    The replay uses raw text and checks that the companion matches the target
    shards. The generated draft expands BF16 weights to FP32 once and reuses
-   the tied embedding table for the vocabulary projection. Transformers
+   the tied embedding table for the 4B vocabulary projection. For a dense
+   single-layer draft with `tie_word_embeddings=false`, the replay requires
+   a separate BF16 `lm_head.weight` with the embedding table's shape. Both
+   matrices follow the selected draft storage format. Synthetic full-sequence
+   tests cover untied projections across all four storage options. Transformers
    supplies BF16 target hidden states and scores. The generated greedy
    verifier is shared with ZAYA. The draft session retains only the consumed
    prefix and restores accepted inputs with authoritative target states.
@@ -329,7 +339,17 @@ with the command and evidence. A successful replay proves only the exercised pat
    Target checkpointing and HTTP serving require separate validation.
    See `rows.json` for per-position errors and `summary.json` for acceptance
    and continuation. This offline check does not certify native target cache
-   rollback, packed draft precision, serving latency or throughput.
+   rollback, serving latency or throughput.
+
+   To check packed storage, add `--storage Q4_K`, `--storage Q5_K` or
+   `--storage Q8_0` and `--ggml /path/to/libggml-base.so` from the pinned
+   llama.cpp build. The replay uses ggml only to pack and independently
+   decode the matrices. Generated C uses CKE providers for lookup
+   and all projections. The target stays BF16. Compare predictions against
+   the same storage oracle first, then compare with F32 for quantization drift.
+   Add `--trials 5` to measure repeated one-token proposals at a fixed cache
+   position after warmup. Timing includes the host call and excludes packing,
+   compilation, target verification, commit and cancellation.
 6. **Locate the first divergence with X-Ray.** Compare matching intermediate
    tensors in execution order. Follow the first failing tensor to its producer,
    operands, kernel and allocation. See `version/v8/scripts/xray_operation_bundle_v8.py`
@@ -1004,10 +1024,60 @@ weights, final feedback and logits. The conditioned draft consumes reference
 target states. The first failed trace identifies a position and buffer.
 For GLM Flash and Air, add `--q8-activations` to **both** commands to
 check packed projections with quantized inputs. This reference simulates
-eight-lane FMA reduction from original tensors. Expert banks retain their
-mixed weight-only arithmetic and router inputs remain FP32. The DeepSeek
+eight-lane FMA reduction from original tensors. By default, expert banks use
+mixed weight-only arithmetic. Add `--q8-experts` to both the packed build
+and pair replay to select the separate routed SwiGLU contract. This packs
+hidden rows to Q8_K for the Q4_K gate and up projections and the SiLU
+products to Q8_0 for the Q8_0 down projection. Router inputs stay FP32.
+The activation oracle targets the x86 AVX2/FMA/F16C reduction order.
+Compare each pair against its own reference before measuring speed. The DeepSeek
 pair oracle covers FP32 and weight-only packing. Use the native sweep
 separately for same-precision token comparisons across depths.
+
+### Practical long-context MTP replay
+
+Use a matching raw tokenizer and a pair with room for the prompt and
+generation. For example, a capacity of 4352 allows 4096 prompt IDs and
+256 generated IDs. Choose a supported capacity when building the pair.
+
+```sh
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/summary-4096 \
+  --task summary --prompt-tokens 4096 --count 96 --threads 16 --depths 1 --profile-ops
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/code-8192 \
+  --task code --prompt-tokens 8192 --count 256 --threads 16 --depths 1 3 --trials 3
+```
+
+The summary embeds three release notes in real project material. The
+`code` and `docs` cases ask for a C test or a developer guide using the
+native MTP header. The task request stays at the end of the input.
+`--prompt-tokens` is the input length alone. A 32K model window cannot
+fit a 32K input plus a multi-token continuation. Use a compatible larger
+window for 32768 or 65536 input IDs. The Linux driver records the CPU
+mask. Use `--placement physical` for one logical CPU per allowed core or
+`--placement largest-l3` for the largest visible group sharing an L3.
+Omit `--threads` to match the selected CPU count. Use taskset to compare
+other groups. These choices constrain scheduling without ranking cores.
+
+For work completion measurements, pass the checkpoint's complete list
+of stop IDs, e.g. `--eos 151643` for MiMo-7B-Base. Only committed target
+tokens stop generation. The ID remains in the parity trace and is excluded
+from decoded content and its rate. Without stop IDs this is a fixed-budget
+runtime test and can count tokens after end of text.
+
+Add `--adaptive` to compare each fixed depth with native cost control.
+Each trial first measures target-only decode nanoseconds per emitted ID.
+After at least eight new committed tokens the native loop halves depth
+if its elapsed time per token exceeds that budget. Depth zero retires
+the draft for this request. This cannot recover draft prefill cost.
+Rebuild the standalone binary before using the new options.
+
+The offline driver uses the tokenizers package. The native executable
+processes bounded token budgets without chat wrapping, stop-string handling
+or a server. The run saves the exact IDs, decoded text, timings, transaction
+counts and hashes. Each depth must match batched target-only IDs. Only
+trust a run with the `complete` marker. Compare end-to-end time separately
+from generation throughput because draft prefill has a cost. The driver
+never executes generated C text. Review answer quality separately.
 
 ### DeepSeek-V3 NextN replay
 
@@ -1028,11 +1098,14 @@ for reduced geometries, direct provider checks and cross-family replay.
 
 Build a native host for trusted local v8 model directories. Each directory
 must contain its generated `libmodel.so`, matching CKE runtime libraries,
-weights and manifest. This host uses the generated decoder ABI and has no
+weights and manifest. The host uses the native v8 CLI loader to validate the decoder ABI and has no
 Python or inference-server dependency. It accepts raw token IDs.
 
 ```sh
-cc -std=c11 -O2 -Iinclude src/runtime/checked_mtp_external.c \
+mkdir -p build
+cc -std=c11 -O2 -Iinclude -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections \
+  -c version/v8/src/ck_cli_v8.c -o build/mtp-loader.o
+cc -std=c11 -O2 -Iinclude build/mtp-loader.o -Wl,--gc-sections src/runtime/checked_mtp_external.c \
   src/runtime/checked_mtp_decode.c -ldl -lm -o build/mtp-external
 build/mtp-external TARGET_DIR lookup 0 6 1 42 32 42 32
 build/mtp-external TARGET_DIR lookup 3 6 1 42 32 42 32

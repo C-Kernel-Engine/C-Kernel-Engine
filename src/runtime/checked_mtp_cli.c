@@ -124,10 +124,22 @@ int main(int argc, char **argv)
         --argc;
     }
     if (profile_ops && !batch) return 2;
+    size_t budget = 0, stop_count = 0;
+    int32_t stops[32];
+    while (argc > 2 && (!strcmp(argv[1], "--eos") || !strcmp(argv[1], "--budget-ns"))) {
+        if (!strcmp(argv[1], "--eos")) {
+            size_t id;
+            if (stop_count == 32 || number(argv[2], VOCAB - 1, &id)) return 2;
+            stops[stop_count++] = (int32_t)id;
+        } else if (!profile || !batch || budget || number(argv[2], SIZE_MAX, &budget) || !budget)
+            return 2;
+        argc -= 2;
+        argv += 2;
+    }
     size_t depth, count;
     if (argc < 4 || number(argv[1], CAPACITY, &depth) ||
         number(argv[2], CAPACITY, &count) || !count || (size_t)(argc - 3) > CAPACITY) {
-        fprintf(stderr, "Usage from bundle directory: ./decode [--profile|--profile-ops] [--batch] DEPTH COUNT TOKEN...\n");
+        fprintf(stderr, "Usage from bundle directory: ./decode [--profile|--profile-ops] [--batch] [--eos ID]... [--budget-ns N] DEPTH COUNT TOKEN...\n");
         return 2;
     }
     size_t length = (size_t)(argc - 3);
@@ -147,9 +159,14 @@ int main(int argc, char **argv)
     ck_mtp_decoder d = {step, &draft, CAPACITY, VOCAB, draft.width};
     ck_mtp_stats stats;
     prompt_rows = length - 1;
-    if (ck_mtp_decode_batch(&t, &d, CONDITIONED, depth, prompt, length, out, count, &stats,
-                            batch ? verify : NULL))
+    ck_mtp_control control = {
+        .stop_ids = stops, .stop_count = stop_count,
+        .target_ns_per_token = budget, .clock_ns = ck_packet_now,
+    };
+    if (ck_mtp_decode_controlled(&t, &d, CONDITIONED, depth, prompt, length, out, count,
+                                 &stats, batch ? verify : NULL, &control))
         goto done;
+    count = control.emitted;
     printf("{\"proposed\":%zu,\"accepted\":%zu,\"corrections\":%zu,\"bonuses\":%zu,\"tokens\":[",
            stats.proposed, stats.accepted, stats.corrections, stats.bonuses);
     for (size_t i = 0; i < count; i++)
@@ -159,6 +176,9 @@ int main(int argc, char **argv)
                ",\"draft_ns\":%" PRIu64 ",\"target_rows\":%zu,\"target_calls\":%zu,"
                "\"draft_rows\":%zu", prefix.ns, scoring.ns, proposing.ns,
                scoring.rows, scoring.calls, proposing.rows);
+        if (budget)
+            printf(",\"budget_ns\":%zu,\"final_depth\":%zu,\"fallback_tokens\":%zu",
+                   budget, control.final_depth, control.fallback_tokens);
         if (profile_ops) {
             for (int phase = 0; phase < 2; ++phase) {
                 printf(",\"%s_packet_op_ns\":[", phase ? "target" : "prefix");

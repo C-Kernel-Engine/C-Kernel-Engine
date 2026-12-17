@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from tests.replay_glm_mtp import mix_experts, quantized_reference, reference, verify_pair
-from tests.test_v8_mimo_mtp import check_entry, geometry
+from tests.test_v8_mimo_mtp import check_entry, check_packet, geometry
 from version.v8.scripts.build_mtp_pair_v8 import package
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
 
@@ -79,6 +79,33 @@ def test_unsupported(change):
         glm_decoder(config(True) | change, 8, draft=True)
 
 
+def test_mixed_checkpoint_rows(tmp_path):
+    from version.v8.scripts.build_mtp_pair_v8 import checkpoint_reader
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import bf16_row_reader
+
+    key = "model.layers.0.mlp.gate.e_score_correction_bias"
+    correction = np.array([0.000123456, -0.654321], dtype="<f4")
+    rows = np.arange(2050, dtype="<u2").reshape(1025, 2) + 0x3F00
+    payload = rows.tobytes() + correction.tobytes() * 2
+    n = rows.nbytes
+    header = json.dumps({
+        "matrix": {"dtype": "BF16", "shape": [1025, 2], "data_offsets": [0, n]},
+        key: {"dtype": "F32", "shape": [2], "data_offsets": [n, n + 8]},
+        "other": {"dtype": "F32", "shape": [2], "data_offsets": [n + 8, n + 16]},
+    }).encode()
+    header += b" " * (-len(header) % 8)
+    (tmp_path / "model.safetensors").write_bytes(len(header).to_bytes(8, "little") + header + payload)
+    read = checkpoint_reader(tmp_path)
+    np.testing.assert_array_equal(next(read(key, [2])), correction)
+    chunks = list(read("matrix", [1025, 2]))
+    assert [len(chunk) for chunk in chunks] == [1024, 1]
+    np.testing.assert_array_equal(np.concatenate(chunks).view("<u4"), rows.astype("<u4") << 16)
+    with pytest.raises(ValueError, match="BF16"):
+        next(read("other", [2]))
+    with pytest.raises(ValueError, match="BF16"):
+        next(bf16_row_reader(tmp_path)(key, [2]))
+
+
 @pytest.mark.parametrize("variant", ["air", "flash", "yarn"])
 def test_packed_routed(tmp_path, variant):
     _check_packed(tmp_path, variant, False)
@@ -89,7 +116,12 @@ def test_q8_activation_pair(tmp_path, variant):
     _check_packed(tmp_path, variant, True)
 
 
-def _check_packed(tmp_path, variant, q8):
+@pytest.mark.parametrize("variant", ["air", "flash"])
+def test_quantized_experts(tmp_path, variant):
+    _check_packed(tmp_path, variant, True, True)
+
+
+def _check_packed(tmp_path, variant, q8, experts=False):
     from version.v8.scripts.mtp_packing_v8 import packed_graph
     if variant == "yarn":
         from tests.test_v8_deepseek_mtp import geometry as deepseek_geometry
@@ -98,7 +130,7 @@ def _check_packed(tmp_path, variant, q8):
     else:
         c = config(variant == "flash")
         decoder = glm_decoder
-    c.update(hidden_size=256, intermediate_size=256, moe_intermediate_size=64,
+    c.update(hidden_size=256, intermediate_size=256, moe_intermediate_size=256,
              num_attention_heads=8, q_lora_rank=32, kv_lora_rank=32)
     rng = np.random.default_rng(1649)
     weights = {}
@@ -122,12 +154,16 @@ def _check_packed(tmp_path, variant, q8):
     assert all(dtype == "F32" for k, (_, dtype) in g.weights.items() if k.endswith("mlp.gate.weight"))
     reader = glm_reader(c, read)
     folder = tmp_path/"quant"
-    package(folder, t, d, (reader, reader), packed=True, q8_activations=q8)
+    package(folder, t, d, (reader, reader), packed=True, q8_activations=q8, q8_experts=experts)
     tokens = [3, 1, 2, 4]
     prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
-    source = read if q8 else None
-    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2, activation_source=source)
-    expected = reference(c, quantized_reference(c, read), tokens, prev, activation_source=source)
+    sources = dict(activation_source=read if q8 else None, expert_source=read if experts else None)
+    if variant == "flash" and q8:
+        # Inspect every packet row, including rows that a correction discards.
+        packet = reference(c, quantized_reference(c, read), tokens, **sources)
+        check_packet(folder, tokens, packet)
+    verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2, **sources)
+    expected = reference(c, quantized_reference(c, read), tokens, prev, **sources)
     check_entry(folder, "draft", tokens, expected, prev)
 
     def run(depth):

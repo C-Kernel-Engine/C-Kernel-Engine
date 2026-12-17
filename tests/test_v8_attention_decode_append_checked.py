@@ -105,6 +105,42 @@ class CheckedDecodeAttentionTest(unittest.TestCase):
         self.assertEqual(self.invoke_seed(k, v, kc, vc, tokens, capacity), 0)
         np.testing.assert_array_equal(kc[:, :tokens], k)
 
+    def test_parallel_prefix_and_lane_tail(self):
+        lib = Path(self.temp.name) / "parallel.so"
+        subprocess.run([
+            "cc", "-std=c11", "-O2", "-ffp-contract=off", "-shared", "-fPIC",
+            str(ROOT / "src/kernels/attention_decode_append_checked.c"),
+            str(ROOT / "src/ck_threadpool.c"), str(ROOT / "src/ckernel_strict.c"),
+            "-I", str(ROOT / "include"), "-lm", "-lpthread", "-ldl", "-o", str(lib),
+        ], check=True)
+        runtime = ctypes.CDLL(str(lib))
+        runtime.ck_set_num_threads(4)
+        fn = runtime.ck_attention_decode_append_checked_f32
+        fn.argtypes = self.decode.argtypes
+        rng = np.random.default_rng(1670)
+        try:
+            for capacity, dim in ((64, 257), (4096, 128), (8192, 64), (32768, 16), (65536, 16)):
+                def data(*shape):
+                    return rng.standard_normal(shape, dtype=np.float32)
+                q, kn, vn = data(4, dim), data(2, dim), data(2, dim)
+                kc, vc = data(2, capacity, dim), data(2, capacity, dim)
+                scores, staged, expected = data(4, capacity), data(4, dim), data(4, dim)
+                args = q, kn, vn, kc, vc, scores, staged
+                self.assertEqual(self.invoke_decode(*args, expected, capacity-1), 0)
+                self.decode = fn
+                actual = np.zeros_like(expected)
+                self.assertEqual(self.invoke_decode(*args, actual, capacity-1), 0)
+                np.testing.assert_array_equal(actual.view("u4"), expected.view("u4"))
+                kc[:, -1] = vc[:, -1] = -17
+                vc[-1, -2, -1] = np.nan
+                actual.fill(-17)
+                self.assertEqual(self.invoke_decode(*args, actual, capacity-1), -2)
+                self.assertTrue(np.all(actual == -17))
+                self.assertTrue(np.all(kc[:, -1] == -17) and np.all(vc[:, -1] == -17))
+                del self.decode
+        finally:
+            runtime.ck_threadpool_global_destroy()
+
     def test_rejection_preserves_output_and_cache(self):
         q = np.ones((2, 2), np.float32)
         kn = np.ones((1, 2), np.float32)

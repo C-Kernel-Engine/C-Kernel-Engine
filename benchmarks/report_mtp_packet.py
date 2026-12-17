@@ -13,7 +13,8 @@ def geometry(op):
         return (a["width"], a["channels"]), a["weight_bytes"]
     if fn == "linear_rows_checked_f32":
         return (a["input_channels"], a["output_channels"]), 4*a["input_channels"]*a["output_channels"]
-    if fn in ("routed_swiglu_experts_checked_f32", "routed_swiglu_experts_checked_q4_k_q8_0"):
+    if fn in ("routed_swiglu_experts_checked_f32", "routed_swiglu_experts_checked_q4_k_q8_0",
+              "routed_swiglu_experts_checked_q4_k_q8_0_q8_activation"):
         bank = 2*a["matrix_bytes"] + a.get("down_matrix_bytes", a["matrix_bytes"])
         return (a["hidden_dim"], a["inner"], a["top_k"]), bank//a["slots"]*a["top_k"]
     return (), None

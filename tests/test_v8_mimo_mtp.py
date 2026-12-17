@@ -188,6 +188,15 @@ def test_standalone(tmp_path, packed, q8):
         from tests.sweep_mtp_pair import sweep
         records = list(sweep(folder, tokens*3, [4, 9], [1, 3], 8, 2, 2, serial=True))
         assert len(records) == 24
+        controlled = list(sweep(folder, tokens*3, [4], [1], 10, 2, 1,
+                                packet_only=True, adaptive=True))
+        assert [r["adaptive"] for r in controlled] == [False, False, True]
+        assert controlled[-1]["budget_ns"] == controlled[0]["target_ns"] // 10
+        stop = controlled[0]["tokens"][0]
+        stopped = list(sweep(folder, tokens*3, [4], [3], 10, 2, 1,
+                             packet_only=True, adaptive=True, eos=[stop]))
+        assert len(stopped) == 3
+        assert all(r["stopped"] and r["tokens"] == [stop] for r in stopped)
         for row in records:
             assert row["prefix_ns"] + row["target_ns"] + row["draft_ns"] <= row["wall_ns"]
             if not row["depth"]:
@@ -218,7 +227,7 @@ def test_unsupported_geometry(change):
 
 
 def test_quant_blocks():
-    from version.v8.scripts.mtp_packing_v8 import pack
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import pack_weight_rows as pack
     with pytest.raises(ValueError, match="complete"):
         pack(np.zeros((2, 16), "f4"), "Q8_0")
     with pytest.raises(ValueError, match="scale"):

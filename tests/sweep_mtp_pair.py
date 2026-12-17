@@ -8,7 +8,12 @@ import subprocess
 import time
 
 
-def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False):
+def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False, *,
+          packet_only=False, profile_ops=False, eos=(), adaptive=False):
+    if adaptive and not packet_only:
+        raise ValueError("adaptive comparison requires packet-only replay")
+    if (profile_ops and not packet_only) or (packet_only and serial):
+        raise ValueError("operation timing requires packet-only replay")
     if (not contexts or not depths or min(contexts) < 2 or max(contexts) > len(prompt)
             or min(depths) < 1 or max(depths) > count or min(count, threads, trials) <= 0
             or len(set(depths)) != len(depths) or len(set(contexts)) != len(contexts)):
@@ -22,12 +27,24 @@ def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False
         expected = None
         transactions = {}
         modes = [(False, 0), (True, 0)] + [(True, d) for d in depths]
+        if packet_only:
+            modes = modes[1:]
         if serial:
             modes.extend((False, d) for d in depths)
         for trial in range(trials):
             shift = trial % len(modes)
-            for batch, depth in modes[shift:] + modes[:shift]:
-                args = ["./decode", "--profile"] + (["--batch"] if batch else [])
+            order = modes[shift:] + modes[:shift]
+            runs = [(batch, depth, False) for batch, depth in order]
+            if adaptive:
+                # Calibrate against this actual target, prefix and CPU mask.
+                runs = [(True, 0, False)] + [(True, d, a) for d in depths
+                                              for a in ((True, False) if trial % 2 else (False, True))]
+            for batch, depth, adjust in runs:
+                args = ["./decode", "--profile-ops" if profile_ops else "--profile"] + (["--batch"] if batch else [])
+                for stop in eos:
+                    args.extend(["--eos", str(stop)])
+                if adjust:
+                    args.extend(["--budget-ns", str(budget)])
                 args.extend(map(str, [depth, count, *prompt[:length]]))
                 start = time.perf_counter_ns()
                 result = json.loads(subprocess.check_output(
@@ -39,21 +56,32 @@ def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False
                 proposed, accepted, corrections, bonuses = stats
                 if expected is None:
                     expected = tokens
-                if len(tokens) != count or tokens != expected:
+                emitted = len(tokens)
+                if (not 0 < emitted <= count or (emitted < count and tokens[-1] not in eos)
+                        or any(t in eos for t in tokens[:-1]) or tokens != expected):
                     raise ValueError(f"token divergence at length={length}, depth={depth}: {expected} vs {tokens}")
+                if adaptive and not depth:
+                    budget = max(1, metrics["target_ns"] // emitted)
+                fallback = 0
+                if adjust:
+                    fallback = metrics["fallback_tokens"]
+                    if (metrics["budget_ns"] != budget or not 0 <= metrics["final_depth"] <= depth
+                            or not 0 <= fallback < emitted or (fallback and metrics["final_depth"])):
+                        raise ValueError("inconsistent adaptive counters")
                 if (any(type(v) is not int or v < 0 for v in stats)
                         or (not depth and any(stats))
-                        or (depth and (not proposed or accepted+corrections+bonuses != count
+                        or (depth and (not proposed or accepted+corrections+bonuses+fallback != emitted
                                        or proposed < accepted+corrections))
-                        or transactions.setdefault(depth, stats) != stats):
+                        or (not adjust and transactions.setdefault(depth, stats) != stats)):
                     raise ValueError(f"inconsistent transaction at length={length}, depth={depth}: {stats}")
-                if (metrics["target_rows"] < count or not 1 <= metrics["target_calls"] <= count
-                        or (not batch and metrics["target_calls"] != count)
+                if (metrics["target_rows"] < emitted or not 1 <= metrics["target_calls"] <= emitted
+                        or (not batch and metrics["target_calls"] != emitted)
                         or metrics["draft_rows"] < proposed or (not depth and metrics["draft_rows"])
                         or metrics["target_ns"] <= 0 or metrics["prefix_ns"] <= 0):
                     raise ValueError(f"inconsistent profile: {metrics}")
                 yield dict(manifest=identity, machine=platform.machine(), threads=threads,
                            prompt=prompt[:length], trial=trial, batch=batch, depth=depth, count=count,
+                           adaptive=adjust, emitted=emitted, stopped=tokens[-1] in eos,
                            wall_ns=elapsed, **metrics, **result)
 
 
