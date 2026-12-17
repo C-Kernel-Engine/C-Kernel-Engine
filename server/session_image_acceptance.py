@@ -17,11 +17,17 @@ from .session_v8 import SessionV8, stop_reason_name
 
 
 def check(decoder, encoder, fixture):
-    prompt, system = fixture["prompt"], fixture["system"]
+    prompt, system = fixture["prompt"], fixture.get("system")
+    width, height = fixture.get("width", 56), fixture.get("height", 56)
+    prompt_tokens = fixture.get("prompt_tokens", 25)
+
+    def pixels(case):
+        return f"P6\n{width} {height}\n255\n".encode() + bytes(case["rgb"]) * (width * height)
+
     with TemporaryDirectory() as folder:
         path = Path(folder) / "input.ppm"
         for case in fixture["cases"]:
-            path.write_bytes(b"P6\n56 56\n255\n" + bytes(case["rgb"]) * 3136)
+            path.write_bytes(pixels(case))
             command = [
                 sys.executable,
                 "-S",
@@ -30,11 +36,11 @@ def check(decoder, encoder, fixture):
                 str(decoder),
                 str(encoder),
                 str(path),
-                "--system",
-                system,
                 "--max-tokens",
                 "8",
             ]
+            if system is not None:
+                command.extend(["--system", system])
             for mode in ("cli", "repl"):
                 args = command + (["--prompt", prompt] if mode == "cli" else [])
                 result = subprocess.run(
@@ -48,7 +54,7 @@ def check(decoder, encoder, fixture):
             thread.start()
             try:
                 for case in fixture["cases"]:
-                    image = b"P6\n56 56\n255\n" + bytes(case["rgb"]) * 3136
+                    image = pixels(case)
                     emitted = []
                     result = enc.generate(
                         session, system, prompt, image, 8, lambda token, piece: emitted.append((token, piece))
@@ -56,7 +62,7 @@ def check(decoder, encoder, fixture):
                     if (
                         [t for t, _ in emitted] != case["ids"]
                         or "".join(piece for _, piece in emitted) != case["answer"]
-                        or result["prompt_tokens"] != 25
+                        or result["prompt_tokens"] != prompt_tokens
                         or stop_reason_name(result["stop_reason"]) != "eos"
                     ):
                         raise ValueError(f"unexpected session result: {result} {emitted}")
@@ -67,12 +73,13 @@ def check(decoder, encoder, fixture):
                     ]
                     body = {
                         "messages": [
-                            {"role": "system", "content": system},
                             {"role": "user", "content": parts},
                         ],
                         "temperature": 0,
                         "max_tokens": 8,
                     }
+                    if system is not None:
+                        body["messages"].insert(0, {"role": "system", "content": system})
                     req = Request(
                         f"http://127.0.0.1:{server.server_port}/v1/chat/completions",
                         json.dumps(body).encode(),
@@ -84,7 +91,7 @@ def check(decoder, encoder, fixture):
                     if (
                         choice["message"]["content"] != case["answer"]
                         or choice["finish_reason"] != "stop"
-                        or answer["usage"]["prompt_tokens"] != 25
+                        or answer["usage"]["prompt_tokens"] != prompt_tokens
                     ):
                         raise ValueError(f"unexpected HTTP answer: {answer}")
                     print(json.dumps({"status": "passed", "answer": case["answer"], "tokens": case["ids"]}))
