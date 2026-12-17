@@ -1381,6 +1381,38 @@ static int encode_chunk(CKTrueBPE *bpe, const char *chunk, int chunk_len,
 /*
  * Helper: Encode a segment of text (no special tokens) using BPE
  */
+int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text, int text_len,
+                                  const int32_t *ends, int count, int32_t *ids, int max_ids) {
+    if (!bpe || bpe->config.space_prefix_style != CK_SPACE_PREFIX_GPT2 ||
+        !text || !ends || !ids || text_len <= 0 || text_len > (INT_MAX - 4) / 3 ||
+        count <= 0 || count > text_len || max_ids <= 0 || ends[count-1] != text_len)
+        return -1;
+    int longest = 0, previous = 0;
+    for (int i = 0; i < count; ++i) {
+        if (ends[i] <= previous || ends[i] > text_len) return -1;
+        if (ends[i] < text_len && ((unsigned char)text[ends[i]] & 0xc0) == 0x80) return -1;
+        if (ends[i] - previous > longest) longest = ends[i] - previous;
+        previous = ends[i];
+    }
+    char *mapped = malloc((size_t)longest * 3 + 1);
+    if (!mapped) return -1;
+    CKBPETokenList *list = token_list_create(INITIAL_TOKEN_CAPACITY);
+    if (!list) { free(mapped); return -1; }
+    int used = 0, start = 0;
+    for (int i = 0; i < count; ++i) {
+        int len = preprocess_text(bpe, text + start, ends[i] - start, mapped, longest * 3);
+        if (len <= 0 || used == max_ids) { used = -1; break; }
+        mapped[len] = '\0';
+        int n = encode_chunk(bpe, mapped, len, ids + used, max_ids - used, list);
+        if (n <= 0) { used = -1; break; }
+        used += n;
+        start = ends[i];
+    }
+    token_list_free(list);
+    free(mapped);
+    return used;
+}
+
 static int encode_text_segment(CKTrueBPE *bpe, const char *text, int text_len,
                                 int32_t *ids, int max_ids) {
     if (text_len <= 0) return 0;

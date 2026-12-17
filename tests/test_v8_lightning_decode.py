@@ -361,6 +361,8 @@ def test_horizon_resume(tmp_path):
     path = tmp_path / "192-documentation.json"
     expected = load_unique_json(path)
     assert 160 < expected["prompt_tokens"] <= 176
+    assert len(expected["prompt_sha256"]) == 64
+    assert expected["source_segments"][0]["offset"] == expected["prefix_tokens"]
     path.unlink()
     target.reset()
     draft.reset()
@@ -498,3 +500,31 @@ def test_adaptive_requires_native_decision(tmp_path, monkeypatch):
     monkeypatch.setattr(policy, "run", lambda *args: -2)
     with pytest.raises(ValueError, match="generated acceptance policy failed"):
         continue_decode(*args, policy=policy)
+
+
+def test_lightning_grade_stages():
+    from tests.lightning_tasks import grade
+
+    assert grade("kernel", '// "quoted"\nvoid unpack() {}', stopped=True) == "source_filter"
+    assert grade("kernel", "void unpack(", stopped=False) == "incomplete"
+    assert grade("svg", "<svg>", stopped=True) == "task_check"
+
+
+def test_lightning_wasm_failure_stages():
+    import shutil
+    from tests.lightning_tasks import grade
+
+    if not all(shutil.which(name) for name in ("clang", "wasm-ld", "node")):
+        pytest.skip("requires clang, wasm-ld and node")
+    assert grade("kernel", "void unpack(", stopped=True) == "compile"
+    wrong = "void unpack(const unsigned char *x, float d, float *y) { y[0]=0; }"
+    assert grade("kernel", wrong, stopped=True) == "wasm_check"
+
+
+def test_prompt_digest_rejected_before_runtime(tmp_path):
+    from version.v8.scripts.true_bpe_v8 import nemotron_tokenizer
+
+    path = tmp_path / "tokenizer.json"
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="unverified"):
+        nemotron_tokenizer(path)

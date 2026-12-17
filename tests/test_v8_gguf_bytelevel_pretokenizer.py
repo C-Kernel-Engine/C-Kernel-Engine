@@ -202,3 +202,34 @@ def test_bpe_chunk_lifetime_across_merges_and_unknown_bytes():
         assert list(out) == [4, 3, 5, 3, 4]
     finally:
         lib.ck_true_bpe_free(handle)
+
+
+def test_byte_spans_before_mapping_and_guarded_capacity():
+    """Publisher splits belong to the original UTF-8, before byte expansion."""
+    from version.v8.scripts.true_bpe_v8 import _Config, _library
+
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT, check=True)
+    lib = _library()
+    handle = lib.ck_true_bpe_create()
+    assert handle
+    try:
+        lib.ck_true_bpe_set_config(handle, ctypes.byref(_Config(False, False, True, 1, 0)))
+        for i, token in enumerate(["Ã", "ľ", "b", "Ãľ", "Ãľb"]):
+            assert lib.ck_true_bpe_add_token(handle, token.encode(), i, 0) == 0
+        assert lib.ck_true_bpe_add_merge(handle, 0, 1, 3, 0) == 0
+        assert lib.ck_true_bpe_add_merge(handle, 3, 2, 4, 1) == 0
+
+        def run(ends, limit=3):
+            ids = (ctypes.c_int32 * 3)()
+            n = lib.ck_true_bpe_encode_byte_spans(
+                handle, "Üb".encode(), 3, (ctypes.c_int32 * len(ends))(*ends),
+                len(ends), ids, limit)
+            return n if n < 0 else list(ids[:n])
+
+        assert run([3]) == [4]
+        assert run([2, 3]) == [3, 2]
+        assert run([2, 3], 1) == -1
+        for ends in ([], [1, 3], [2], [2, 2, 3], [4, 3], [-1, 3]):
+            assert run(ends) == -1
+    finally:
+        lib.ck_true_bpe_free(handle)

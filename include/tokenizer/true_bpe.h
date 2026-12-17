@@ -288,6 +288,14 @@ CK_TRUE_BPE_API int ck_true_bpe_encode(CKTrueBPE *bpe,
                                         int32_t *ids,
                                         int max_ids);
 
+/** Encode a nonempty UTF-8 segment split before byte mapping. Ends are
+ * strictly increasing exclusive byte offsets covering the entire input.
+ * Requires GPT2 byte mapping. Caller handles added tokens and BOS/EOS.
+ * On failure returns -1 and the caller must discard any partial output. */
+CK_TRUE_BPE_API int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text,
+                                                 int text_len, const int32_t *ends,
+                                                 int count, int32_t *ids, int max_ids);
+
 /**
  * Decode token IDs to text.
  *
