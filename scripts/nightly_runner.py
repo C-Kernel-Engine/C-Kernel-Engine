@@ -2606,6 +2606,12 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_instella_onednn_generated_replay.py",
         timeout_sec=660,
     ),
+    "v8_static_chat": TestSuite(
+        "Generated v8 Static Chat Relocation and Link Policy",
+        "inference",
+        ROOT / "tests" / "test_v8_static_chat.py",
+        timeout_sec=1200, pytest=True,
+    ),
     "v8_xray_operation_bundle": TestSuite(
         "X-Ray Operation Replay Packet Integrity",
         "parity",
