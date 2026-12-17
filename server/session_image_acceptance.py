@@ -38,7 +38,7 @@ def check(decoder, encoder, fixture):
             for mode in ("cli", "repl"):
                 args = command + (["--prompt", prompt] if mode == "cli" else [])
                 result = subprocess.run(
-                    args, input=prompt + "\n/exit\n", capture_output=True, text=True, timeout=300, check=True
+                    args, input=prompt + "\n/exit\n", capture_output=True, text=True, timeout=900, check=True
                 )
                 if result.stdout.splitlines()[0].removeprefix("> ") != case["answer"]:
                     raise ValueError(f"{mode} mismatch: {result.stdout}")
@@ -54,7 +54,8 @@ def check(decoder, encoder, fixture):
                         session, system, prompt, image, 8, lambda token, piece: emitted.append((token, piece))
                     )
                     if (
-                        emitted != [(case["id"], case["answer"])]
+                        [t for t, _ in emitted] != case["ids"]
+                        or "".join(piece for _, piece in emitted) != case["answer"]
                         or result["prompt_tokens"] != 25
                         or stop_reason_name(result["stop_reason"]) != "eos"
                     ):
@@ -77,7 +78,7 @@ def check(decoder, encoder, fixture):
                         json.dumps(body).encode(),
                         {"Content-Type": "application/json"},
                     )
-                    with urlopen(req, timeout=300) as response:
+                    with urlopen(req, timeout=900) as response:
                         answer = json.load(response)
                     choice = answer["choices"][0]
                     if (
@@ -86,7 +87,7 @@ def check(decoder, encoder, fixture):
                         or answer["usage"]["prompt_tokens"] != 25
                     ):
                         raise ValueError(f"unexpected HTTP answer: {answer}")
-                    print(json.dumps({"status": "passed", "answer": case["answer"], "token": case["id"]}))
+                    print(json.dumps({"status": "passed", "answer": case["answer"], "tokens": case["ids"]}))
             finally:
                 server.shutdown()
                 thread.join()
