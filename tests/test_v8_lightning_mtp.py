@@ -106,3 +106,35 @@ def test_full_draft(tmp_path):
     path.write_text(json.dumps({"weight_map": index}))
     with pytest.raises(ValueError, match="incomplete"):
         load_weights(tmp_path, schema)
+
+
+def test_draft_adapter_preserves_frozen_output(tmp_path):
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+    from version.v8.scripts.lightning_mtp_v8 import adapter_projection
+
+    with pytest.raises(ValueError, match="adapter dimensions"):
+        adapter_projection(33, 8, 3, 5)
+    rng = np.random.default_rng(88)
+    graph = adapter_projection(3, 8, 3, 5)
+    weights = {k: rng.normal(size=shape).astype("f4") for k, (shape, _) in graph.weights.items()}
+    fn, arena, view, _ = compile_checked_weight_graph(tmp_path, graph.circuit, weights, graph.weights)
+    base = rng.normal(size=(3, 5)).astype("f4")
+    view("frozen")[:] = base
+    for value in (1, 0):
+        x = rng.normal(size=(3, 8)).astype("f4") * value
+        view("input")[:] = x
+        assert fn(arena, len(arena)) == 0
+        delta = x.astype("f8") @ weights["down.weight"].T @ weights["delta.weight"].T
+        np.testing.assert_allclose(view("draft"), base + delta, atol=2e-6, rtol=1e-6)
+        np.testing.assert_array_equal(view("frozen"), base)
+
+
+def test_solospec_pending_and_draft_rows():
+    from tests.replay_lightning_solospec import draft_width
+
+    schedule = dict(litetree_enabled=True, litetree_num_drafts=7,
+                    moe_shared_row_weights=[0, 10, 8, 7, 6, 5, 4, 3], block_size=32)
+    assert draft_width(schedule) == 8
+    for change in ({"litetree_num_drafts": 8}, {"block_size": 7}, {"litetree_enabled": False}):
+        with pytest.raises(ValueError, match="draft width"):
+            draft_width(dict(schedule, **change))
