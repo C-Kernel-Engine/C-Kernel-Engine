@@ -5,38 +5,21 @@ import math
 import numpy as np
 import pytest
 
+from tests.vision_checkpoint_xray import certify, checkpoint_fixture
+
 from version.v8.scripts.build_clip_hd_v8 import single_crop
-from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph, dense_f32_loader
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
 def test_clip_grid(tmp_path):
     graph = single_crop(8, 2, 32, 4, 64, 1, 32)
     rng = np.random.default_rng(1289)
-    weights = {}
-    sources = {}
-    constants = {}
-    path = tmp_path / "panels"
-    with path.open("wb") as out:
-        for key, (shape, _) in graph.weights.items():
-            if len(shape) == 4:
-                n, halves, inputs, lanes = shape
-                values = rng.normal(0, 0.09, (n * halves * lanes, inputs)).astype("<f2")
-                sources[key] = (out.tell(), "<f2", (n, halves, lanes, inputs), (0, 1, 3, 2))
-                out.write(values.tobytes())
-            else:
-                values = rng.normal(0, 0.15, shape).astype("f")
-                if key == "quick_gelu.scale":
-                    values.fill(1.702)
-                constants[key] = values
-            weights[key] = values.astype("d")
+    reference, loader = checkpoint_fixture(tmp_path, graph, "clip_hd", rng, dict(C=32, M=2, P=2, D=8, T=17, W=4))
+    weights = {key: value.astype("d") for key, value in reference.items()}
     fn, arena, view, loaded = compile_checked_weight_graph(
-        tmp_path,
-        graph.circuit,
-        None,
-        graph.weights,
-        weight_loader=dense_f32_loader(path, graph.weights, constants, sources),
+        tmp_path, graph.circuit, None, graph.weights, weight_loader=loader,
     )
-    x = rng.normal(size=(64, 3)).astype("f")
+    x = rng.integers(0, 256, size=(64, 3)).astype("f")
     view("input")[:] = x
     assert fn(arena, len(arena)) == 0
     assert loaded is not None
@@ -70,6 +53,12 @@ def test_clip_grid(tmp_path):
     combined = np.vstack((local, weights["v.glb_gn"], local))
     h = proj(combined, "mm.0")
     expected = proj(h * (1 + np.vectorize(math.erf)(h / math.sqrt(2))) * 0.5, "mm.2")
+    certify(tmp_path, loaded, view, {
+        "pixels": pixels.reshape(64, 3), "patches": patches,
+        "position": tokens + weights["v.position_embd.weight"].reshape(17, 32),
+        "pre": pre, "layer0_context": context, "layer0_sum": features,
+        "combined": combined, "output": expected,
+    }, 1e-5)
     np.testing.assert_allclose(view("output"), expected, atol=1e-5, rtol=1e-5)
 
 

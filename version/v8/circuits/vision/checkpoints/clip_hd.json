@@ -1,0 +1,24 @@
+{
+  "schema": "cke.vision.checkpoint.v1",
+  "circuit": "clip_hd",
+  "required": {
+    "clip.projector_type": "mlp", "clip.use_gelu": false,
+    "clip.vision.image_size": 336, "clip.vision.patch_size": 14,
+    "clip.vision.embedding_length": 1024, "clip.vision.block_count": 24,
+    "clip.vision.feed_forward_length": 4096, "clip.vision.attention.head_count": 16,
+    "clip.vision.attention.layer_norm_epsilon": 0.00001
+  },
+  "grid": {"size": "fixed", "merge": 2, "skip_last_layers": 1,
+           "output_width": 3072, "layout": "local_global"},
+  "rgb": {"mean": "image_mean", "std": "image_std", "scale": 255, "weight": "rgb.weight", "bias": "rgb.bias"},
+  "position": {"type": "learned", "weight": "v.position_embd.weight", "prefix_tokens": 1},
+  "fill": {"quick_gelu.scale": 1.702},
+  "layouts": {
+    "v.patch_embd.weight": {"source": ["C", 3, "P", "P"], "axes": [0, 2, 3, 1]},
+    "v.sub_gn": {"source": [1, 1, 1, "C*M*M"]},
+    "v.glb_gn": {"source": [1, 1, "C*M*M"]}
+  },
+  "panel32": {"source": ["A*B*D", "K"], "reshape": ["A", "B", "D", "K"], "axes": [0, 1, 3, 2]},
+  "aliases": {"attn_norm": "ln1", "ffn_norm": "ln2"},
+  "extra_tensors": "allow"
+}

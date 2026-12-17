@@ -1200,6 +1200,14 @@ python "$inspect" --builder scripts.build_pixtral_encoder_v8:patch_encoder \
   <li>Each node binds a registered kernel and its named ports. A single output defaults to the node ID. A <code>view</code> reshapes a flat buffer without changing its element count. The optional <code>aligned</code> rule selects a provider when a dimension is divisible by the declared multiple.</li>
   <li>Python checks checkpoint geometry and supplies dimensions. The binder derives physical weight shapes, strides and buffer spans from the selected kernel maps. The standard checked compiler lowers the expanded graph to C. Inference does not interpret JSON.</li>
 </ul>
+<h4>Checkpoint conversion and numerical checks</h4>
+<p>Each graph has a matching declaration in <code>version/v8/circuits/vision/checkpoints/</code>. The grid selects the input size, merge factor, output width and number of trailing blocks to omit. The position contract selects a learned table or two rotary axes. A supplied rotary base must agree with the GGUF metadata.</p>
+<p>Layout rules check the source shape in row-major order, optionally reshape it, then permute axes before the native arena is populated. C denotes embedding width, P patch size, M merge factor and T token count. The panel32 rule maps a dense matrix to the physical dimensions A, B, K and D of the selected kernel. Only dense F16 and F32 sources are accepted.</p>
+<p>Run the small independent NumPy comparisons and keep the generated libraries, manifests and X-Ray reports in a fresh directory.</p>
+<pre><code>dest=$(mktemp -d)
+python -m pytest -q tests/test_v8_vision_checkpoint.py tests/test_v8_grid_encoder.py tests/test_v8_clip_grid.py --basetemp="$dest/capture"
+find "$dest/capture" -name xray.json</code></pre>
+<p>Each report covers eight checkpoints in a single-layer fixture. Inspect <code>first_divergence</code> for the first failure and <code>first_failing_call</code> for its provider. Full checkpoint image answers are a separate acceptance test.</p>
 <p>Pixtral uses two rotary axes and omits the final row separator. Phi uses a class token, learned positions and the hidden state before the final CLIP block. Its local and global pixels coincide only for the supported single native-size crop.</p>
 <p>Run <code>make test-v8-dense-vision-contracts</code> after editing either circuit. Review changes to the expanded graph and ordered weight layouts and rerun the independent numerical checks before updating a pinned hash.</p>
 <h3>Single-image replay with Ministral 3 Instruct 3B 2512</h3>
