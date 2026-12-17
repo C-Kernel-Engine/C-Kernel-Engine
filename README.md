@@ -965,6 +965,28 @@ The standalone builder also accepts complete GLM checkpoints. A paired
 build defaults to FP32 expansion and can require hundreds of GB. Draft
 parity alone does not establish full target parity or speedup.
 
+To validate a complete weight-only pair, use a full publisher checkpoint
+with its original index and all shards. The output must contain the matching
+target and draft bundles, static CLI, weight arenas and hash manifest.
+
+```sh
+python -m version.v8.scripts.build_mtp_pair_v8 CHECKPOINT PAIR --packed --capacity 160
+OPENBLAS_NUM_THREADS=4 python -m tests.replay_glm_mtp CHECKPOINT PAIR --packed \
+  --verify-pair --prompt 1 2 3 --count 3 --depth 2
+```
+
+This checks serial, target-only and batched greedy IDs, then evaluates
+full causal prefixes from the original checkpoint. The reference inspects
+each block's attention residual and output, routed expert indices and
+weights, final feedback and logits. The conditioned draft consumes reference
+target states. The first failed trace identifies a position and buffer.
+For GLM Flash and Air, add `--q8-activations` to **both** commands to
+check packed projections with quantized inputs. This reference simulates
+eight-lane FMA reduction from original tensors. Expert banks retain their
+mixed weight-only arithmetic and router inputs remain FP32. The DeepSeek
+pair oracle covers FP32 and weight-only packing. Use the native sweep
+separately for same-precision token comparisons across depths.
+
 ### DeepSeek-V3 NextN replay
 
 The same `python -m tests.replay_glm_mtp CHECKPOINT FRESH_OUTPUT` command

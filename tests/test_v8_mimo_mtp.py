@@ -59,7 +59,7 @@ def oracle(c, weights, tokens, previous=None, *, q8=False):
     return x, project(x, "lm_head")
 
 
-def check_entry(folder, role, tokens, expected, inputs=None):
+def check_entry(folder, role, tokens, expected, inputs=None, *, trace=None):
     path = folder / role
     from version.v8.scripts.checked_bundle_evidence_v8 import load_verified_checked_bundle
     from version.v8.scripts.checked_execution_exports_v8 import digest_file, load_exports
@@ -69,6 +69,9 @@ def check_entry(folder, role, tokens, expected, inputs=None):
     exports = load_exports(path, lib)
     if (folder/(role+".bin")).stat().st_size != exports["arena_bytes"]:
         raise ValueError("wrong arena length")
+    if trace:
+        calls = path/"call.json"
+        buffers = {b["name"]: b for b in json.loads(calls.read_text())["memory"]["activations"]["buffers"]}
     entry = getattr(lib, exports["entries"][role])
     entry.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t]
     with (folder/(role+".bin")).open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY) as arena:
@@ -82,6 +85,19 @@ def check_entry(folder, role, tokens, expected, inputs=None):
                 port("predecessor")[:] = inputs[i]
             if entry(ctypes.addressof(ctypes.c_char.from_buffer(arena)), len(arena), i):
                 raise ValueError(f"{role} rejected position {i}")
+            for name, ref in (trace or {}).items():
+                b = buffers[name]
+                dtype = {"i32": "i4", "fp32": "f4"}[b["dtype"]]
+                if b["size"] != ref[i].size * 4 or ref[i].dtype != np.dtype(dtype):
+                    raise ValueError(f"incompatible trace slot {name}")
+                value = np.ndarray(ref[i].shape, dtype, arena, b["abs_offset"])
+                label = f"{role} {name} at position {i}"
+                if dtype == "i4":
+                    np.testing.assert_array_equal(value, ref[i], err_msg=label)
+                else:
+                    if not np.isfinite(value).all() or not np.isfinite(ref[i]).all():
+                        raise ValueError("nonfinite " + label)
+                    np.testing.assert_allclose(value, ref[i], rtol=1e-4, atol=2e-5, err_msg=label)
             for key, ref in zip(("feedback", "logits"), expected):
                 if not np.isfinite(port(key)).all() or not np.isfinite(ref[i]).all():
                     raise ValueError(f"nonfinite {role} {key} at position {i}")
