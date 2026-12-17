@@ -380,28 +380,16 @@ def compile_encoder(folder, path, height, width, *, rope_theta=None):
 
 def export_encoder(folder, projector, decoder, height, width, *, rope_theta=None):
     """Persist a fresh arena for the stdlib session host, with the decoder identity."""
-    import hashlib
     import json
-    from server.vision_bundle import sha
+    from version.v8.scripts.compile_checked_bundle_v8 import export_image_arena
 
     config = json.loads((decoder / "config.json").read_text())
     if config.get("model_type") != "mistral3":
         raise ValueError("expected a mistral3 decoder")
     _, arena, view, _ = compile_encoder(folder, projector, height, width, rope_theta=rope_theta)
-    if view("output").shape[1] != config["hidden_size"]:
-        raise ValueError("incompatible decoder embedding width")
-    with (folder / "arena.bin").open("wb") as stream:
-        stream.write(arena)
-    profile = {
-        "arena": hashlib.sha256(arena).hexdigest(),
-        "decoder": {file: sha(decoder / file) for file in ("config.json", "libmodel.so", "weights.bump")},
-        "identity": sha(folder / "build-identity.json"),
-        "placeholder": "[IMG]",
-        "end": "[IMG_END]",
-        "placeholder_id": 10,
-        "end_id": 13,
-    }
-    (folder / "image.json").write_text(json.dumps(profile, indent=2) + "\n")
+    export_image_arena(folder, decoder, config["hidden_size"], arena, view, {
+        "placeholder": "[IMG]", "end": "[IMG_END]", "placeholder_id": 10, "end_id": 13,
+    })
 
 
 if __name__ == "__main__":

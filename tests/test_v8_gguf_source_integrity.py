@@ -68,19 +68,25 @@ class GGUFSourceIntegrityTests(unittest.TestCase):
 
 
     def test_dense_bf16_weights_keep_their_storage_dtype(self):
+        return self._check_dense_storage(30, "bf16")
+
+    def test_dense_f16_weights_are_widened_to_match_the_manifest(self):
+        return self._check_dense_storage(1, "fp32")
+
+    def _check_dense_storage(self, source_type, runtime_type):
         tensors = [
-            ("token_embd.weight", (8, 8), 30),
-            ("output.weight", (8, 8), 30),
+            ("token_embd.weight", (8, 8), source_type),
+            ("output.weight", (8, 8), source_type),
             ("output_norm.weight", (8,), 0),
             ("blk.0.attn_norm.weight", (8,), 0),
             ("blk.0.ffn_norm.weight", (8,), 0),
-            ("blk.0.attn_q.weight", (8, 8), 30),
-            ("blk.0.attn_k.weight", (8, 8), 30),
-            ("blk.0.attn_v.weight", (8, 8), 30),
-            ("blk.0.attn_output.weight", (8, 8), 30),
-            ("blk.0.ffn_gate.weight", (8, 16), 30),
-            ("blk.0.ffn_up.weight", (8, 16), 30),
-            ("blk.0.ffn_down.weight", (16, 8), 30),
+            ("blk.0.attn_q.weight", (8, 8), source_type),
+            ("blk.0.attn_k.weight", (8, 8), source_type),
+            ("blk.0.attn_v.weight", (8, 8), source_type),
+            ("blk.0.attn_output.weight", (8, 8), source_type),
+            ("blk.0.ffn_gate.weight", (8, 16), source_type),
+            ("blk.0.ffn_up.weight", (8, 16), source_type),
+            ("blk.0.ffn_down.weight", (16, 8), source_type),
         ]
         offsets = [(tensor, dims, dtype, i * 256)
                    for i, (tensor, dims, dtype) in enumerate(tensors)]
@@ -103,9 +109,13 @@ class GGUFSourceIntegrityTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             dtypes = {entry["name"]: entry["dtype"].lower()
                       for entry in json.loads(manifest.read_text())["entries"]}
-            self.assertEqual(dtypes["token_emb"], "bf16")
-            self.assertEqual(dtypes["output.weight"], "bf16")
-            self.assertEqual(dtypes["layer.0.wq"], "bf16")
+            for key in ("token_emb", "output.weight", "layer.0.wq", "layer.0.wk", "layer.0.wv",
+                        "layer.0.wo", "layer.0.w1", "layer.0.w2"):
+                self.assertEqual(dtypes[key], runtime_type, key)
+            summary = json.loads(manifest.read_text())["quant_summary"]
+            self.assertEqual(summary["token_emb"], runtime_type)
+            self.assertEqual(summary["lm_head"], runtime_type)
+            self.assertEqual(set(summary["layer.0"].values()), {runtime_type})
             self.assertEqual(dtypes["layer.0.ln1_gamma"], "fp32")
 
     def test_bf16_widening_preserves_the_fp32_bit_pattern(self):
