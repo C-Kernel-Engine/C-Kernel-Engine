@@ -157,12 +157,26 @@ def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner
 
 
 def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_inner=6848,
-                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280):
+                                        inner=896, experts=64, top_k=6, layers=12, vocab=129280, *, tree64=False):
     """Consume explicit fixed-length BF16 K/V for one token. Ranges select live history and the appended row."""
     if type(past_rows) is not int or not 1 <= past_rows < 32768:
         raise ValueError("unsupported past K/V extent")
-    return _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
+    graph = _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
                            retain_kv=True,past_rows=past_rows)
+    if tree64:
+        if any(n % 64 for n in (width // heads, dense_inner, inner)):
+            raise ValueError("tree64 requires multiples of 64 for heads and projections")
+        providers = {
+            "linear_rows_bf16_checked": "linear_rows_bf16_tree64_checked",
+            "attention_ranges_checked_bf16": "attention_ranges_checked_bf16_tree64",
+            "linear_rows_checked_no_bias_f32": "linear_rows_checked_no_bias_lanes8_f32",
+            "full_softmax_topk_unrenormalized_f32_checked": "full_softmax_topk_unrenormalized_lanes8_f32_checked",
+            "routed_swiglu_fp32_route_sum_bf16_checked": "routed_swiglu_tree64_fp32_route_sum_bf16_checked",
+        }
+        for op in graph["block_types"]["block"]["body"]["ops"]:
+            if op["kernel"] in providers:
+                op["kernel"] = providers[op["kernel"]]
+    return graph
 
 
 def unlimited_ocr_ring_logits_circuit(prompt_rows, window=128, **geometry):

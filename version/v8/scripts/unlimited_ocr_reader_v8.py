@@ -143,8 +143,14 @@ def audit_cache_write(step, position, slot):
             yield name, digest
 
 
+def rotation_tables(rows, budget):
+    phase = np.arange(rows + budget, dtype=np.float32)[:, None] * np.power(
+        10000.0, -np.arange(0, 128, 2, dtype=np.float32)/128)[None, :]
+    return bits(np.cos(phase)), bits(np.sin(phase))
+
+
 class Reader:
-    def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False):
+    def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False, tree64_decode=False):
         if image_size not in (1024, 2048) or (not svg and image_size != 1024):
             raise ValueError("unsupported image size")
         self.image_size = image_size
@@ -153,6 +159,8 @@ class Reader:
             raise ValueError("invalid token budget")
         if svg and document_parsing:
             raise ValueError("incompatible image tasks")
+        if tree64_decode and not svg:
+            raise ValueError("tree64 decode requires append-only SVG history")
         self.svg = svg
         self.window = budget if svg else 128
         digest = ("1c48b414abc79b697aeda45882188988393557ac349850e684fa1cd5c47304ad" if svg else
@@ -202,7 +210,7 @@ class Reader:
         weights.update({"norm.weight": tensor("model.norm.weight"), "lm_head.weight": tensor("lm_head.weight")})
         graph = unlimited_ocr_prefill_logits_circuit(self.rows, retain_kv=True)
         self.prefill = Stage(work/"prefill", graph, weights, 1280, 10, 6848, self.rows, prefill_logits_dtypes(graph))
-        graph = (unlimited_ocr_cached_logits_circuit(self.rows + self.window) if svg else
+        graph = (unlimited_ocr_cached_logits_circuit(self.rows + self.window, tree64=tree64_decode) if svg else
                  unlimited_ocr_ring_logits_circuit(self.rows, self.window))
         self.step = Stage(work/"step", graph, weights, 1280, 10, 6848, 1, prefill_logits_dtypes(graph))
 
@@ -242,9 +250,7 @@ class Reader:
         bridged = perf_counter()
 
         rows = self.rows
-        phase = np.arange(rows + budget, dtype=np.float32)[:, None] * np.power(
-            10000.0, -np.arange(0, 128, 2, dtype=np.float32)/128)[None, :]
-        cos, sin = bits(np.cos(phase)), bits(np.sin(phase))
+        cos, sin = rotation_tables(rows, budget)
         pre = self.prefill
         pre.bf16("hidden")[:] = np.concatenate((self.embedding[:1], self.bridge.bf16("prefix"),
                                                 self.embedding[self.prompt_ids]))
@@ -349,6 +355,7 @@ def main():
                         help="use the publisher document parsing prompt instead of Free OCR")
     parser.add_argument("--vertical-border", type=int, choices=(0, 128), default=0)
     parser.add_argument("--ir-dir", type=Path, help="new directory for stage IR reports and generated C")
+    parser.add_argument("--tree64-decode", action="store_true", help="experimental single-token SVG reductions")
     parser.add_argument("--work-dir", type=Path, help="parent directory for temporary file-backed arenas")
     parser.add_argument("images", type=Path, nargs="+")
     args = parser.parse_args()
@@ -380,7 +387,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.work_dir) as tmp:
         reader = Reader(args.checkpoint, Path(tmp), svg=svg, budget=args.max_tokens,
                         image_size=args.image_size or (2048 if svg else 1024),
-                        document_parsing=args.document_parsing)
+                        document_parsing=args.document_parsing, tree64_decode=args.tree64_decode)
         if args.ir_dir is not None:
             args.ir_dir.mkdir(parents=True)
             with contextlib.redirect_stdout(sys.stderr):
