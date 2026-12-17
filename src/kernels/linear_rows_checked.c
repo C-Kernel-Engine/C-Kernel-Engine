@@ -289,7 +289,34 @@ static void compute_narrow_k_panel(const float *input, size_t input_stride,
 #endif
 
 #if defined(__ELF__)
-enum { projection_tile_channels = 32 };
+enum { projection_tile_channels = 32, validation_parts = 64 };
+
+static int can_tile_large_matrix(size_t width, size_t channels)
+{
+    /* A short packet can still visit a multi-MiB matrix twice. */
+    return channels >= 128 && width >= 16 && width > ((1u << 20) - 1) / channels &&
+           ck_get_num_threads && ck_threadpool_global && ck_threadpool_in_dispatch &&
+           ck_threadpool_n_threads && ck_threadpool_parallel_for_n;
+}
+
+struct validation_tiles {
+    const float *weight, *bias;
+    size_t stride, width, channels, tile;
+    struct { double l1, bias; int invalid; } bounds[validation_parts];
+};
+
+static void validate_tiles(size_t begin, size_t end, void *opaque)
+{
+    struct validation_tiles *p = opaque;
+    for (size_t i = begin; i < end; ++i) {
+        size_t first = i * p->tile, count = p->channels - first;
+        p->bounds[i].invalid = validate_weight_rows(
+            p->weight + first * p->stride, p->stride, p->bias ? p->bias + first : NULL,
+            p->width, count < p->tile ? count : p->tile,
+            &p->bounds[i].l1, &p->bounds[i].bias);
+    }
+}
+
 
 typedef void (*projection_compute_fn)(const float *, size_t, const float *, size_t,
                                       const float *, float *, size_t, size_t, size_t, size_t);
@@ -365,6 +392,24 @@ int linear_rows_checked_f32(
         }
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
     if (output_channels >= 4 && __builtin_cpu_supports("avx2")) {
+#if defined(__ELF__)
+        if (can_tile_large_matrix(input_channels, output_channels)) {
+            /* Preserve four-channel validation groups. Join all checks before
+             * allowing a single output write, including on late NaN failures. */
+            size_t tile = 4 * (1 + (output_channels - 1) / (4 * validation_parts));
+            size_t parts = 1 + (output_channels - 1) / tile;
+            struct validation_tiles work = {
+                .weight = weight, .bias = bias, .stride = weight_stride,
+                .width = input_channels, .channels = output_channels, .tile = tile,
+            };
+            ck_checked_parallel_for(parts, 1, validate_tiles, &work);
+            for (size_t i = 0; i < parts; ++i) {
+                if (work.bounds[i].invalid) return -1;
+                if (work.bounds[i].l1 > max_weight_l1) max_weight_l1 = work.bounds[i].l1;
+                if (work.bounds[i].bias > max_bias) max_bias = work.bounds[i].bias;
+            }
+        } else
+#endif
         if (validate_weight_rows(weight, weight_stride, bias, input_channels,
                                  output_channels, &max_weight_l1, &max_bias))
             return -1;
@@ -395,9 +440,10 @@ int linear_rows_checked_f32(
             disjoint(output, output_elements, bias, bias_elements)) {
 #if defined(__ELF__)
             const int narrow = output_channels < 128 && output_channels >= 16 && input_channels >= 256;
-            if (rows >= 16 && input_channels >= 16 && (output_channels >= 128 || narrow) &&
-                ck_get_num_threads && ck_threadpool_global && ck_threadpool_in_dispatch &&
-                ck_threadpool_n_threads && ck_threadpool_parallel_for_n) {
+            if (can_tile_large_matrix(input_channels, output_channels) ||
+                (rows >= 16 && input_channels >= 16 && (output_channels >= 128 || narrow) &&
+                 ck_get_num_threads && ck_threadpool_global && ck_threadpool_in_dispatch &&
+                 ck_threadpool_n_threads && ck_threadpool_parallel_for_n)) {
                 projection_compute_fn compute = compute_independent_lanes;
                 size_t row_tile = narrow ? 4 : rows;
                 size_t channel_tile = projection_tile_channels;

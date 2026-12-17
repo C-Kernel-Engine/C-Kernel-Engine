@@ -369,6 +369,8 @@ def main():
     svg = args.svg_output is not None
     if args.max_tokens is None:
         args.max_tokens = 2048 if svg else (1024 if args.document_parsing else 160)
+    if args.tree64_decode and not svg:
+        parser.error("--tree64-decode requires --svg-output")
     if not svg and args.image_size == 2048:
         parser.error("2048 requires --svg-output")
     if svg and args.document_parsing:
