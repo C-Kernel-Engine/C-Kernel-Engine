@@ -1072,7 +1072,7 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="attention__ranges__checked_8c_source.html#l00378">378</a> of file <a class="el" href="attention__ranges__checked_8c_source.html">attention_ranges_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  383</span>{</div>
-<div class="line"><span class="lineno">  384</span>    <span class="keywordflow">if</span> (query_tokens != 1 || head_dim % 64) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  384</span>    <span class="keywordflow">if</span> (head_dim % 64) <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">  385</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#abe0630ef28fd9b927caf42975e0c2902">attention_ranges_checked</a>(query, query_elements, key, key_elements, value, value_elements,</div>
 <div class="line"><span class="lineno">  386</span>        ranges, range_elements, output, output_elements, scratch, scratch_elements,</div>
 <div class="line"><span class="lineno">  387</span>        query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, <a class="code hl_enumvalue" href="#a456b1c4ea6c65652ee0cd83072aad6f0a59a533ff5a265dbe0e180618dd15204f">ATTENTION_BF16_TREE64</a>, NULL);</div>
