@@ -8,7 +8,18 @@ from version.v8.scripts.build_xray_checkpoint_manifest_v8 import capture_runtime
 from version.v8.scripts.xray_numerical_parity_v8 import compare_manifests, sha256_file
 
 
-def certify(folder, loaded, view, expected, tolerance):
+def certify(
+    folder,
+    loaded,
+    view,
+    expected,
+    tolerance,
+    *,
+    rmse=None,
+    relative=1e-4,
+    mixed=None,
+    source="seeded dense image fixture",
+):
     calls = json.loads((folder / "call.json").read_text())
     model = calls["config"]["model"]
     operations = {op["template_op_id"]: op for op in calls["operations"]}
@@ -30,8 +41,8 @@ def certify(folder, loaded, view, expected, tolerance):
         "dtype_thresholds": {
             "fp32": {
                 "cosine_min": 0.99999,
-                "rmse_max": tolerance,
-                "relative_rmse_max": 1e-4,
+                "rmse_max": tolerance if rmse is None else rmse,
+                "relative_rmse_max": relative,
                 "max_abs_max": tolerance,
                 "finite_required": True,
             }
@@ -41,12 +52,15 @@ def certify(folder, loaded, view, expected, tolerance):
         "backend_mappings": {},
     }
 
+    if mixed is not None:
+        profile["dtype_thresholds"]["fp32"].update(elementwise_atol=mixed[0], elementwise_rtol=mixed[1])
+
     def save(name, data):
         (folder / (name + ".json")).write_text(json.dumps(data, indent=2) + "\n")
 
     def manifest(backend):
         native = backend == "ck"
-        run = {"model": model, "phase": "prefill", "source": "seeded dense image fixture"}
+        run = {"model": model, "phase": "prefill", "source": source}
         if native:
             run["artifact_library"] = {"path": str(library), "sha256": sha256_file(library)}
             run["runtime_library"] = capture_runtime_library_identity(loaded, calls["entry"]["function"])
@@ -90,7 +104,8 @@ def certify(folder, loaded, view, expected, tolerance):
     save("profile", profile)
     report = compare_manifests(manifest("ck"), manifest("numpy"), profile)
     save("xray", report)
-    assert report["status"] == "pass", report["first_divergence"]
+    if report["status"] != "pass":
+        raise AssertionError(report["first_divergence"])
 
 
 def checkpoint_fixture(folder, graph, name, rng, dims):
@@ -139,3 +154,31 @@ def checkpoint_fixture(folder, graph, name, rng, dims):
         contract(name), graph, cfg, {"clip.rope.freq_base": 10000}, tensors, 0, dims
     )
     return weights, dense_f32_loader(path, graph.weights, constants, sources)
+
+
+def check_fault(folder, checkpoint, function):
+    """Corrupt a copy, re-sign the capture and require numerical localization, then replay clean."""
+
+    def read(name):
+        return json.loads((folder / f"{name}.json").read_text())
+
+    subject = read("ck.manifest")
+    oracle = read("numpy.manifest")
+    profile = read("profile")
+    entry = next(row for row in subject["checkpoints"] if row["checkpoint_id"] == checkpoint)
+    path = folder / f"fault.{checkpoint}.f32"
+    values = np.fromfile(entry["tensor_path"], dtype=np.float32)
+    values[0] += 0.01
+    values.tofile(path)
+    entry.update(tensor_path=str(path), sha256=sha256_file(path))
+    report = compare_manifests(subject, oracle, profile)
+    (folder / "fault.json").write_text(json.dumps(report, indent=2) + "\n")
+    assert report["status"] == "fail"
+    first = report["first_divergence"]
+    assert first["classification"] == "KERNEL_IMPLEMENTATION_DIVERGENCE"
+    assert first["checkpoint_id"] == checkpoint
+    call = report["first_failing_call"]
+    assert call["function"] == function
+    assert call["kernel_id"] == entry["kernel_id"]
+    assert call["call_idx"] == entry["call_idx"]
+    assert compare_manifests(read("ck.manifest"), oracle, profile)["status"] == "pass"

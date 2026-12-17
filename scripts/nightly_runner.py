@@ -3270,7 +3270,8 @@ MAKE_TARGETS = {
         "name": "v8 Dense Chat and Generated Image Encoder Contracts",
         "category": "inference",
         "target": "test-v8-dense-vision-contracts",
-        "timeout_sec": 600,
+        # Two full Pixtral inputs and a Phi crop on provisioned CPU workers.
+        "timeout_sec": 1800,
     },
     "v8_qwen38_dense_contracts": {
         "name": "Qwen3.6/3.8 Dense Metadata and Chat Contracts",

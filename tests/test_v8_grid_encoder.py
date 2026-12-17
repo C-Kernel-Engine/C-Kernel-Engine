@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from tests.vision_checkpoint_xray import certify, checkpoint_fixture
+from tests.vision_checkpoint_xray import certify, check_fault, checkpoint_fixture
 
 from version.v8.scripts.build_pixtral_encoder_v8 import patch_encoder
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
@@ -64,6 +64,7 @@ def test_grid_encoder(tmp_path):
         "post": post, "projected": out, "output": expected,
     }, 2e-5)
     np.testing.assert_allclose(view("output"), expected, atol=2e-5, rtol=2e-5)
+    check_fault(tmp_path, "block0_q_rot", "rope_pairwise_rows_f32_checked")
     assert loaded is not None
     assert json.loads((tmp_path / "execution-bindings.json").read_text())["ports"]["output"]["shape"] == [
         7,

@@ -214,7 +214,7 @@ def _aliases(stream, aliases, tensors, base, channels, layers):
                     raise ValueError(f"conflicting norm alias {name}")
 
 
-def compile_checkpoint(name, folder, path, *, size=None, theta=None, target_isa="portable"):
+def compile_checkpoint(name, folder, path, *, size=None, theta=None, target_isa="portable", composition=None):
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
         GGUFReader,
         read_gguf_directory,
@@ -279,6 +279,8 @@ def compile_checkpoint(name, folder, path, *, size=None, theta=None, target_isa=
         _aliases(stream, spec["aliases"], tensors, base, channels, depth)
     dims = dict(C=channels, P=patch, M=merge, T=graph.rows, D=channels // heads, W=width // patch)
     constants, sources = bind_sources(spec, graph, cfg, meta, tensors, base, dims, theta)
+    if composition is not None:
+        graph.circuit["execution_exports"]["properties"]["visual_prefix"] = composition
     load = dense_f32_loader(path, graph.weights, constants, sources)
     folder.mkdir(parents=True, exist_ok=True)
     return compile_checked_weight_graph(

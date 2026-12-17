@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from tests.vision_checkpoint_xray import certify, checkpoint_fixture
+from tests.vision_checkpoint_xray import certify, check_fault, checkpoint_fixture
 
 from version.v8.scripts.build_clip_hd_v8 import single_crop
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
@@ -60,6 +60,7 @@ def test_clip_grid(tmp_path):
         "combined": combined, "output": expected,
     }, 1e-5)
     np.testing.assert_allclose(view("output"), expected, atol=1e-5, rtol=1e-5)
+    check_fault(tmp_path, "pre", "layernorm_rows_checked_f32")
 
 
 def test_clip_grid_reject_partial_crop():

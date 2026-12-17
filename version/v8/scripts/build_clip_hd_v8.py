@@ -12,26 +12,9 @@ def compile_hd(folder, path, *, target_isa="portable"):
 
 
 def export_encoder(folder, projector, decoder, target_isa):
-    import json
-    from version.v8.scripts.compile_checked_bundle_v8 import export_image_arena
+    from version.v8.scripts.visual_prefix_v8 import export_visual_prefix
 
-    cfg = json.loads((decoder / "config.json").read_text())
-    if cfg.get("model_type") != "phi3" or cfg.get("hidden_size") != 3072:
-        raise ValueError("expected the 3072-channel HD decoder")
-    placeholder = "<|placeholder1|>"
-    chat = cfg.get("chat_contract")
-    markers = chat.get("template_markers") if isinstance(chat, dict) else None
-    if not isinstance(markers, list) or markers.count(placeholder) != 1:
-        raise ValueError("decoder chat contract must declare the HD image placeholder")
-    _, arena, view, _ = compile_hd(folder, projector, target_isa=target_isa)
-    export_image_arena(
-        folder,
-        decoder,
-        3072,
-        arena,
-        view,
-        {"placeholder": placeholder, "placeholder_id": 32002, "end": "", "end_id": None},
-    )
+    export_visual_prefix("clip_hd", folder, projector, decoder, target_isa)
 
 
 if __name__ == "__main__":

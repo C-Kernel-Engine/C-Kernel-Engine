@@ -16,16 +16,9 @@ def compile_encoder(folder, path, height, width, *, rope_theta=None, target_isa=
 
 def export_encoder(folder, projector, decoder, height, width, *, rope_theta=None, target_isa="portable"):
     """Persist a fresh arena for the stdlib session host, with the decoder identity."""
-    import json
-    from version.v8.scripts.compile_checked_bundle_v8 import export_image_arena
+    from version.v8.scripts.visual_prefix_v8 import export_visual_prefix
 
-    config = json.loads((decoder / "config.json").read_text())
-    if config.get("model_type") != "mistral3":
-        raise ValueError("expected a mistral3 decoder")
-    _, arena, view, _ = compile_encoder(folder, projector, height, width, rope_theta=rope_theta, target_isa=target_isa)
-    export_image_arena(folder, decoder, config["hidden_size"], arena, view, {
-        "placeholder": "[IMG]", "end": "[IMG_END]", "placeholder_id": 10, "end_id": 13,
-    })
+    export_visual_prefix("pixtral", folder, projector, decoder, target_isa, size=(height, width), theta=rope_theta)
 
 
 if __name__ == "__main__":

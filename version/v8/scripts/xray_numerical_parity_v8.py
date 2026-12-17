@@ -479,6 +479,14 @@ def compare_manifests(
                     ),
                 )
                 status, failed_metrics = _metric_status(metrics, threshold)
+                if "elementwise_atol" in threshold and metrics["finite"]:
+                    # Optional mixed bound supplements the hard peak and RMS caps.
+                    delta = np.abs(got.astype(np.float64) - ref)
+                    bound = threshold["elementwise_atol"] + threshold["elementwise_rtol"] * np.abs(ref.astype(np.float64))
+                    metrics["elementwise_violations"] = int(np.count_nonzero(delta > bound))
+                    if metrics["elementwise_violations"]:
+                        failed_metrics.append("elementwise")
+                        status = "fail"
                 classification = "NONFINITE_OUTPUT" if "nonfinite" in failed_metrics else ("KERNEL_IMPLEMENTATION_DIVERGENCE" if status == "fail" else "MATCH")
                 row = {
                     "checkpoint_id": checkpoint_id,

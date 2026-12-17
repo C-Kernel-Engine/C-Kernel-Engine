@@ -14,11 +14,12 @@ from version.v8.scripts.build_pixtral_encoder_v8 import patch_encoder
 
 @pytest.mark.parametrize("build,args,digest", [
     (patch_encoder, (56, 56, 14, 1024, 16, 4096, 24, 3072, 2, 1e-5),
-     "0a84921360932c0e68303e63011caeb13764c4595dc76508a421d95a8fd8097b"),
+     "1f40d688a3a61a764ab43ba87d602635bf3dfdd72533e8ee6ce525a443c140f4"),
     (single_crop, (), "b19fa224f9a9e9cd9aebbe230ff1624ad35af194ab262647e5e512b24a3c78bb"),
 ])
 def test_published_graph_and_weight_order(build, args, digest):
-    # Captured before migration on 1fc9dd17f. Include weight inventory order,
+    # Phi baseline from 1fc9dd17f. Pixtral changes only the 50 RMSNorm providers
+    # to accumulate FP32 squares in FP64. Include weight inventory order,
     # shapes, call constants, graph edges, execution exports and provider IDs.
     graph = build(*args)
     data = json.dumps([graph.circuit, list(graph.weights.items())], sort_keys=True, separators=(",", ":"))
