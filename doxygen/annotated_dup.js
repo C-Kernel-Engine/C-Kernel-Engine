@@ -40,6 +40,7 @@ var annotated_dup =
     [ "ck_flow_model", "structck__flow__model.html", "structck__flow__model" ],
     [ "ck_flow_update", "structck__flow__update.html", "structck__flow__update" ],
     [ "ck_guided_flow_request", "structck__guided__flow__request.html", "structck__guided__flow__request" ],
+    [ "ck_mtp_control", "structck__mtp__control.html", "structck__mtp__control" ],
     [ "ck_mtp_decoder", "structck__mtp__decoder.html", "structck__mtp__decoder" ],
     [ "ck_mtp_session_v1", "structck__mtp__session__v1.html", "structck__mtp__session__v1" ],
     [ "ck_mtp_stats", "structck__mtp__stats.html", "structck__mtp__stats" ],
