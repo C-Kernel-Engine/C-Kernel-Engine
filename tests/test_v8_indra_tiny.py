@@ -304,3 +304,55 @@ def test_tensor_provider(tensor_lib, name):
         bias = np.array([0.25, -0.1])
         expected = (batch * x).sum((-1, -2)) + bias
         run([batch, w, bias], expected, 2, 2, 3, 4, 2, 3, 4, 1, 1, 0, 0, 2)
+
+
+def test_generated_indra_tensor_chain(tmp_path):
+    """Exercise the image-to-scores path without downloading the checkpoint."""
+    import numpy as np
+
+    from version.v8.scripts.indra_tiny_graph_v8 import Plan
+    from version.v8.scripts.indra_tiny_import_v8 import Tensor
+
+    image = np.arange(-12, 12, dtype=np.float32).reshape(1, 1, 4, 6)
+    weights = np.arange(-9, 9, dtype=np.float32).reshape(6, 3) / 32
+    constants = {
+        "filter": Tensor((1, 1, 1, 1), [-0.5]),
+        "bias": Tensor((1,), [1.0]),
+        "weights": Tensor(weights.shape, weights.ravel()),
+        "offset": Tensor((3,), [0.25, -0.5, 0.75]),
+        "indices": Tensor((2,), [2, 1], dtype=7),
+    }
+    nodes = [
+        (
+            "Conv",
+            ["image", "filter", "bias"],
+            ["features"],
+            {"strides": [1, 1], "pads": [0, 0, 0, 0], "group": 1},
+        ),
+        ("Relu", ["features"], ["positive"], {}),
+        ("MaxPool", ["positive"], ["pooled"], {"kernel_shape": [2, 2]}),
+        ("Flatten", ["pooled"], ["flat"], {"axis": 1}),
+        ("MatMul", ["flat", "weights"], ["scores"], {}),
+        ("Add", ["scores", "offset"], ["shifted"], {}),
+        ("Where", ["mask", "shifted", "scores"], ["selected"], {}),
+        ("Gather", ["selected", "indices"], ["picked"], {"axis": 1}),
+        ("Concat", ["picked", "scores"], ["joined"], {"axis": 1}),
+        ("Softmax", ["joined"], ["probabilities"], {"axis": 1}),
+    ]
+    plan = Plan({"image": image.shape, "mask": (1, 3)})
+    plan.build((constants, nodes), ["pooled", "joined", "probabilities"])
+    run = plan.compile(tmp_path, "indra_tiny_tensor_chain")
+    for pixels in (image, -image):
+        mask = np.array([[True, False, True]])
+        result = run({"image": pixels, "mask": mask})
+        positive = np.maximum(1 - 0.5 * pixels, 0)
+        pooled = positive.reshape(1, 1, 2, 2, 3, 2).max(axis=(3, 5))
+        scores = pooled.reshape(1, 6) @ weights
+        selected = np.where(mask, scores + [0.25, -0.5, 0.75], scores)
+        joined = np.concatenate([selected[:, [2, 1]], scores], axis=1)
+        probs = np.exp(joined - joined.max(axis=1, keepdims=True))
+        np.testing.assert_array_equal(result["pooled"], pooled)
+        np.testing.assert_array_equal(result["joined"], joined)
+        np.testing.assert_allclose(
+            result["probabilities"], probs / probs.sum(axis=1, keepdims=True), rtol=1e-6
+        )
