@@ -12,13 +12,14 @@ var searchData=
   ['linear_5frows_5fbf16_5fweight_5fchecked_2ec_9',['linear_rows_bf16_weight_checked.c',['../linear__rows__bf16__weight__checked_8c.html',1,'']]],
   ['linear_5frows_5fbias_5fbf16_5favx2_5fpanel_5fchecked_2ec_10',['linear_rows_bias_bf16_avx2_panel_checked.c',['../linear__rows__bias__bf16__avx2__panel__checked_8c.html',1,'']]],
   ['linear_5frows_5fchecked_2ec_11',['linear_rows_checked.c',['../linear__rows__checked_8c.html',1,'']]],
-  ['linear_5frows_5fnvfp4_5fchecked_2ec_12',['linear_rows_nvfp4_checked.c',['../linear__rows__nvfp4__checked_8c.html',1,'']]],
-  ['linear_5frows_5fpacked_5fk_5fchecked_2ec_13',['linear_rows_packed_k_checked.c',['../linear__rows__packed__k__checked_8c.html',1,'']]],
-  ['linear_5frows_5fpanel32_5fchecked_2ec_14',['linear_rows_panel32_checked.c',['../linear__rows__panel32__checked_8c.html',1,'']]],
-  ['linear_5frows_5fq8_5f0_5fchecked_2ec_15',['linear_rows_q8_0_checked.c',['../linear__rows__q8__0__checked_8c.html',1,'']]],
-  ['linear_5frows_5fsgemm_5fchecked_2ec_16',['linear_rows_sgemm_checked.c',['../linear__rows__sgemm__checked_8c.html',1,'']]],
-  ['log_5fposition_5fscale_5frows_5fchecked_2ec_17',['log_position_scale_rows_checked.c',['../log__position__scale__rows__checked_8c.html',1,'']]],
-  ['logit_5fkernels_2ec_18',['logit_kernels.c',['../logit__kernels_8c.html',1,'']]],
-  ['loss_5fkernels_2ec_19',['loss_kernels.c',['../loss__kernels_8c.html',1,'']]],
-  ['loss_5fkernels_5fbf16_2ec_20',['loss_kernels_bf16.c',['../loss__kernels__bf16_8c.html',1,'']]]
+  ['linear_5frows_5fmodelopt_5fchecked_2ec_12',['linear_rows_modelopt_checked.c',['../linear__rows__modelopt__checked_8c.html',1,'']]],
+  ['linear_5frows_5fnvfp4_5fchecked_2ec_13',['linear_rows_nvfp4_checked.c',['../linear__rows__nvfp4__checked_8c.html',1,'']]],
+  ['linear_5frows_5fpacked_5fk_5fchecked_2ec_14',['linear_rows_packed_k_checked.c',['../linear__rows__packed__k__checked_8c.html',1,'']]],
+  ['linear_5frows_5fpanel32_5fchecked_2ec_15',['linear_rows_panel32_checked.c',['../linear__rows__panel32__checked_8c.html',1,'']]],
+  ['linear_5frows_5fq8_5f0_5fchecked_2ec_16',['linear_rows_q8_0_checked.c',['../linear__rows__q8__0__checked_8c.html',1,'']]],
+  ['linear_5frows_5fsgemm_5fchecked_2ec_17',['linear_rows_sgemm_checked.c',['../linear__rows__sgemm__checked_8c.html',1,'']]],
+  ['log_5fposition_5fscale_5frows_5fchecked_2ec_18',['log_position_scale_rows_checked.c',['../log__position__scale__rows__checked_8c.html',1,'']]],
+  ['logit_5fkernels_2ec_19',['logit_kernels.c',['../logit__kernels_8c.html',1,'']]],
+  ['loss_5fkernels_2ec_20',['loss_kernels.c',['../loss__kernels_8c.html',1,'']]],
+  ['loss_5fkernels_5fbf16_2ec_21',['loss_kernels_bf16.c',['../loss__kernels__bf16_8c.html',1,'']]]
 ];

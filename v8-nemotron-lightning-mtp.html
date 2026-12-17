@@ -1078,6 +1078,25 @@ once for both rows. The router uses FP32 weights. Use <code>--fp32-dense</code> 
 replay command to compare with the original dense projection provider.
 The PyTorch draft oracle requires identical expert and draft IDs, and compares
 every logit with absolute tolerance 0.0002 and relative tolerance 0.0001.</p>
+<h2 id="modelopt-rows">Check packed ModelOpt projections on CPU</h2>
+<p>From a CKE development environment with NumPy and CPU PyTorch supporting
+<code>float8_e4m3fn</code>, run the following command with a fresh output directory.
+It downloads about 35 MB of pinned byte ranges and configuration, checks SHA-256
+digests and keeps the source data for offline reruns.</p>
+<pre><code>python -m tests.replay_lightning_modelopt lightning-weights lightning-packed</code></pre>
+<p>The first test uses the real 10,304 by 2,688 Mamba input projection.
+It applies a static E4M3FN activation scale with saturation and nearest-even
+rounding. The second uses the first layer-one expert, rounding its inputs to
+BF16 before each packed NVFP4 projection. Each row holds E2M1 pairs followed
+by a scale byte per 16 values. The expert circuit connects the up projection,
+squared ReLU and down projection. Both providers accumulate in double precision
+and write FP32 results. The generated code reads packed weights directly.
+The independent PyTorch reference expands the weights for comparison.</p>
+<p>On two synthetic input rows all four checked outputs matched exactly.
+The packed Mamba matrix and scales used 27,697,160 bytes. The expert matrices
+and scales used 5,612,552 bytes. This check covers selected projections.
+Full routed execution, FP8 KV storage, end-to-end logits, throughput and
+training still require separate tests.</p>
 <h2>Run the complete model</h2>
 <p>Allow about 70 GB of temporary space in addition to the checkpoint. The
 compiler streams one expert at a time into a temporary file. The ordinary
