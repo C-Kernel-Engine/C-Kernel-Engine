@@ -1,7 +1,8 @@
-"""Raw fixed-budget CKE workload replay. No generated text is executed."""
+"""Raw bounded CKE workload replay. No generated text is executed."""
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from tests.sweep_mtp_pair import sweep
@@ -49,6 +50,29 @@ def workload(tokenizer, task, length):
     return prefix + context[:budget//2] + middle + context[budget//2:budget] + suffix
 
 
+def placement(policy, allowed, root=Path("/sys/devices/system/cpu")):
+    """Choose only CPUs allowed by the caller. Keep one sibling per core."""
+    if policy == "inherit":
+        return sorted(allowed)
+    domains = {}
+    seen = set()
+    for cpu in sorted(allowed):
+        base = root / f"cpu{cpu}"
+        core = (base/"topology/thread_siblings_list").read_text().strip()
+        if core in seen:
+            continue
+        seen.add(core)
+        domain = "all"
+        if policy == "largest-l3":
+            caches = [path for path in (base/"cache").glob("index*")
+                      if (path/"level").read_text().strip() == "3"]
+            if len(caches) != 1:
+                raise ValueError(f"cannot identify L3 for CPU {cpu}")
+            domain = (caches[0]/"shared_cpu_list").read_text().strip()
+        domains.setdefault(domain, []).append(cpu)
+    return max(domains.values(), key=len)
+
+
 def main():
     from tokenizers import Tokenizer
     parser = argparse.ArgumentParser(description=__doc__)
@@ -59,10 +83,19 @@ def main():
     parser.add_argument("--prompt-tokens", type=int, required=True)
     parser.add_argument("--count", type=int, default=128)
     parser.add_argument("--depths", type=int, nargs="+", default=[1])
-    parser.add_argument("--threads", type=int, required=True)
+    parser.add_argument("--threads", type=int)
+    parser.add_argument("--placement", choices=("inherit", "physical", "largest-l3"), default="inherit")
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--profile-ops", action="store_true")
+    parser.add_argument("--eos", type=int, nargs="+", default=[], help="checkpoint stop IDs")
+    parser.add_argument("--adaptive", action="store_true", help="also compare native cost-based depth control")
     args = parser.parse_args()
+    mask = placement(args.placement, os.sched_getaffinity(0))
+    if args.threads is None:
+        args.threads = len(mask)
+    if not 1 <= args.threads <= len(mask):
+        parser.error(f"choose 1 to {len(mask)} threads for this CPU mask")
+    os.sched_setaffinity(0, mask)
     ir = json.loads((args.bundle/"target/call.json").read_text())
     capacity = ir["config"]["context_length"]
     if args.prompt_tokens + args.count - 1 > capacity:
@@ -77,12 +110,15 @@ def main():
     fingerprint = hashlib.sha256(args.tokenizer.read_bytes()).hexdigest()
     with (args.output/"runs.jsonl").open("x") as out:
         for row in sweep(args.bundle, tokens, [len(tokens)], args.depths, args.count,
-                         args.threads, args.trials, packet_only=True, profile_ops=args.profile_ops):
-            row.update(task=args.task, tokenizer_sha256=fingerprint, mode="raw_fixed_tokens",
-                       completion=tokenizer.decode(row["tokens"], skip_special_tokens=False),
-                       decode_tokens_s=args.count*1e9/(row["target_ns"] + row["draft_ns"]))
+                         args.threads, args.trials, packet_only=True, profile_ops=args.profile_ops,
+                         eos=args.eos, adaptive=args.adaptive):
+            visible = row["tokens"][:-1] if row["stopped"] else row["tokens"]
+            row.update(task=args.task, cpu_mask=mask, placement=args.placement, tokenizer_sha256=fingerprint, mode="raw_eos" if args.eos else "raw_fixed_tokens",
+                       stop_ids=args.eos, content_tokens=len(visible),
+                       completion=tokenizer.decode(visible, skip_special_tokens=False),
+                       decode_tokens_s=len(visible)*1e9/(row["target_ns"] + row["draft_ns"]))
             print(json.dumps(row), file=out, flush=True)
-            print(f'{args.task} depth={row["depth"]} wall={row["wall_ns"]/1e9:.2f}s '
+            print(f'{args.task} depth={row["depth"]} adaptive={row["adaptive"]} wall={row["wall_ns"]/1e9:.2f}s '
                   f'decode={row["decode_tokens_s"]:.2f} tokens/s', flush=True)
     (args.output/"complete").touch()
 
