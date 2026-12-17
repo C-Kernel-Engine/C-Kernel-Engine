@@ -76,3 +76,14 @@ def test_clip_grid(tmp_path):
 def test_clip_grid_reject_partial_crop():
     with pytest.raises(ValueError):
         single_crop(337)
+
+
+@pytest.mark.parametrize("markers", [None, ["<|user|>"], "<|placeholder1|>", ["<|placeholder1|>"] * 2])
+def test_hd_rejects_incompatible_chat_before_loading_projector(tmp_path, markers):
+    import json
+    from version.v8.scripts.build_clip_hd_v8 import export_encoder
+
+    cfg = {"model_type": "phi3", "hidden_size": 3072, "chat_contract": {"template_markers": markers}}
+    (tmp_path / "config.json").write_text(json.dumps(cfg))
+    with pytest.raises(ValueError, match="HD image placeholder"):
+        export_encoder(tmp_path / "enc", tmp_path / "absent.gguf", tmp_path, "portable")
