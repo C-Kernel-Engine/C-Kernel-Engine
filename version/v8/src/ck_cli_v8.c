@@ -46,6 +46,7 @@
 #include "tokenizer/true_bpe.h"
 #include "ck_features.h"
 #include "ck_model_abi_v8.h"
+#include "ck_token_decoder_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
 #ifdef CK_NATIVE_HTTP
@@ -1779,6 +1780,12 @@ static const char *fallback_vocab_id_to_token(ModelAPI *api, int32_t id) {
  * Model Loading
  * ============================================================================ */
 
+static void *open_generated_library(const char *lib_path) {
+    void *handle = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL);
+    if (!handle) fprintf(stderr, "Error: dlopen failed: %s\n", dlerror());
+    return handle;
+}
+
 static bool resolve_symbol(void *handle, const char *name, void **out_ptr, bool required) {
     void *sym = dlsym(handle, name);
     if (!sym && required) {
@@ -1788,6 +1795,24 @@ static bool resolve_symbol(void *handle, const char *name, void **out_ptr, bool 
     if (out_ptr) *out_ptr = sym;
     return true;
 }
+
+#ifdef CK_NATIVE_DECISION
+void *ck_load_decision_v8(int fd, const char **identity, ck_decision_entry_v8 *entry) {
+    /* Load the exact inode hashed by the package reader. */
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/self/fd/%d", fd);
+    void *handle = open_generated_library(path);
+    if (!handle) return NULL;
+    const char *(*build_id)(void) = NULL;
+    if (!resolve_symbol(handle, "ck_checked_bundle_build_identity", (void **)&build_id, true) ||
+        !resolve_symbol(handle, "ck_packed_decision_backbone", (void **)entry, true) ||
+        !(*identity = build_id())) {
+        dlclose(handle);
+        return NULL;
+    }
+    return handle;
+}
+#endif
 
 static bool validate_runtime_descriptor(const CKModelRuntimeDescriptorV8 *descriptor) {
     if (!descriptor) return false;
@@ -1839,11 +1864,8 @@ static bool validate_runtime_descriptor(const CKModelRuntimeDescriptorV8 *descri
 static bool load_model_api(const char *lib_path, ModelAPI *api) {
     if (!lib_path || !api) return false;
     memset(api, 0, sizeof(*api));
-    api->handle = dlopen(lib_path, RTLD_NOW);
-    if (!api->handle) {
-        fprintf(stderr, "Error: dlopen failed: %s\n", dlerror());
-        return false;
-    }
+    api->handle = open_generated_library(lib_path);
+    if (!api->handle) return false;
 
     if (!resolve_symbol(api->handle, "ck_model_init", (void **)&api->init, false)) goto fail;
     resolve_symbol(api->handle, "ck_model_init_with_manifest", (void **)&api->init_with_manifest, false);
@@ -2019,6 +2041,39 @@ fail:
     if (api->handle) dlclose(api->handle);
     memset(api, 0, sizeof(*api));
     return false;
+}
+
+void ck_token_decoder_close_v8(CKTokenDecoderV8 *decoder) {
+    if (!decoder || !decoder->handle) return;
+    decoder->release();
+    dlclose(decoder->handle);
+    memset(decoder, 0, sizeof(*decoder));
+}
+
+int ck_token_decoder_open_v8(CKTokenDecoderV8 *out, const char *library,
+                             const char *weights, const CKTokenDecoderV8 *exclude) {
+    ModelAPI api;
+    if (!out || out->handle || !weights || !load_model_api(library, &api)) return -1;
+    if ((exclude && exclude->handle == api.handle) ||
+        (api.has_descriptor && !(api.descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE)) ||
+        !api.init || !api.free_fn || !api.decode || !api.kv_reset || !api.get_logits ||
+        !api.get_active_tokens || !api.get_vocab_offsets || !api.get_vocab_strings ||
+        !api.get_vocab_strings_size || !api.get_vocab_size || !api.get_context || api.init(weights)) {
+        dlclose(api.handle);
+        return -1;
+    }
+    *out = (CKTokenDecoderV8){
+        .handle = api.handle, .decode = api.decode, .reset = api.kv_reset,
+        .release = api.free_fn, .logits = api.get_logits, .position = api.get_active_tokens,
+        .offsets = api.get_vocab_offsets, .strings = api.get_vocab_strings,
+        .bytes = api.get_vocab_strings_size, .vocab = api.get_vocab_size(),
+        .capacity = api.get_context()
+    };
+    if (out->capacity <= 0 || out->vocab <= 0) {
+        ck_token_decoder_close_v8(out);
+        return -1;
+    }
+    return 0;
 }
 
 /* ============================================================================
@@ -3687,11 +3742,8 @@ static bool parse_profile_subcommand_args(int argc, char **argv, ProfileOptions 
 
 static bool load_train_runtime_api(const char *lib_path, TrainRuntimeAPI *api) {
     memset(api, 0, sizeof(*api));
-    api->handle = dlopen(lib_path, RTLD_NOW | RTLD_LOCAL);
-    if (!api->handle) {
-        fprintf(stderr, "dlopen failed: %s\n", dlerror());
-        return false;
-    }
+    api->handle = open_generated_library(lib_path);
+    if (!api->handle) return false;
     api->ck_train_alloc = (int(*)(void))dlsym(api->handle, "ck_train_alloc");
     api->ck_train_free = (void(*)(void))dlsym(api->handle, "ck_train_free");
     api->ck_train_init = (int(*)(const float*, const int*, int))dlsym(api->handle, "ck_train_init");
@@ -5334,11 +5386,16 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s --tts DIR --prompt TEXT --output WAV  Native speech synthesis\n", prog);
     fprintf(stderr, "  %s --tts DIR --output-dir DIR           Speech REPL\n", prog);
 #endif
+    fprintf(stderr, "  %s --video DIR --prompt TEXT --output FILE.png  Trusted native package\n", prog);
+    fprintf(stderr, "  %s --video DIR --output-dir DIR          Video REPL\n", prog);
     fprintf(stderr, "  %s --asr DIR [--audio WAV]              Encoder/decoder pair or WAV REPL\n", prog);
     fprintf(stderr, "  %s --bundle DIR [--prompt TEXT]          Compiled text model or REPL\n", prog);
     fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
 #ifdef CK_NATIVE_HTTP
     fprintf(stderr, "  %s --asr|--tts DIR --server [--port PORT] Loopback audio\n", prog);
+#ifdef CK_NATIVE_DECISION
+    fprintf(stderr, "  %s --decision DIR [--request JSON | --server [--port PORT]]  Token scores or REPL\n", prog);
+#endif
     fprintf(stderr, "  %s --server DIR [--port PORT]            Loopback text server\n", prog);
 #endif
     fprintf(stderr, "Quick start:\n");
@@ -7237,6 +7294,62 @@ static int print_ir_report(const char *dir) {
     return failed ? 1 : 0;
 }
 
+/* A video package owns its native entry and fixed graph bindings. Launch it
+ * directly, with no shell interpolation or model-specific CLI selection. */
+static int video_package(int argc, char **argv) {
+    char executable[4096];
+    if (argc < 3 || !argv[2][0] ||
+        snprintf(executable, sizeof(executable), "%s/ck-video", argv[2]) >= (int)sizeof(executable))
+        return 1;
+    if (access(executable, X_OK)) {
+        perror(executable);
+        return 1;
+    }
+    if (argc == 7 && !strcmp(argv[3], "--prompt") && !strcmp(argv[5], "--output")) {
+        if (!strcmp(argv[4], "--tokens")) return 1;
+        execl(executable, executable, argv[4], argv[6], (char *)NULL);
+        perror(executable);
+        return 1;
+    }
+    if (argc != 5 || strcmp(argv[3], "--output-dir") || !argv[4][0]) {
+        fprintf(stderr, "Expected --video DIR --prompt TEXT --output FILE.png or --video DIR --output-dir DIR\n");
+        return 1;
+    }
+    char *line = NULL;
+    size_t capacity = 0;
+    int failed = 0;
+    unsigned index = 0;
+    for (;;) {
+        if (isatty(STDIN_FILENO)) {
+            fprintf(stderr, "video> ");
+            fflush(stderr);
+        }
+        if (getline(&line, &capacity, stdin) < 0) break;
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strcmp(line, "/exit") || !strcmp(line, "/quit")) break;
+        if (!strcmp(line, "--tokens")) { failed = 1; continue; }
+        if (!line[0]) continue;
+        char output[4096];
+        if (snprintf(output, sizeof(output), "%s/clip-%04u.png", argv[4], ++index) >= (int)sizeof(output)) {
+            failed = 1;
+            break;
+        }
+        pid_t child = fork();
+        if (child < 0) { failed = 1; break; }
+        if (!child) {
+            execl(executable, executable, line, output, (char *)NULL);
+            _exit(127);
+        }
+        int status;
+        pid_t result;
+        do { result = waitpid(child, &status, 0); } while (result < 0 && errno == EINTR);
+        if (result < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) failed = 1;
+        else fprintf(stderr, "Saved %s\n", output);
+    }
+    free(line);
+    return failed || ferror(stdin);
+}
+
 int main(int argc, char **argv) {
     /* C requires setvbuf before any operation on the stream. Keeping this at
      * process entry also makes captured and interactive token output agree. */
@@ -7246,6 +7359,7 @@ int main(int argc, char **argv) {
 
     if (argc >= 2) {
         const char *sub = argv[1];
+        if (!strcmp(sub, "--video")) return video_package(argc, argv);
         if (!strcmp(sub, "train")) {
             return cmd_train_subcommand(argc, argv);
         }
@@ -7260,6 +7374,23 @@ int main(int argc, char **argv) {
     if (argc >= 2 && !strcmp(argv[1], "--viz"))
         return argc == 3 ? print_ir_report(argv[2]) : 1;
 
+#ifdef CK_NATIVE_DECISION
+    if (argc >= 3 && !strcmp(argv[1], "--decision")) {
+        if (argc == 3) return ck_decision_host_v8(argv[2], NULL, 0);
+        if (argc == 5 && !strcmp(argv[3], "--request"))
+            return ck_decision_host_v8(argv[2], argv[4], 0);
+        if (!strcmp(argv[3], "--server")) {
+            if (argc == 4) return ck_decision_host_v8(argv[2], NULL, 8080);
+            if (argc == 6 && !strcmp(argv[4], "--port")) {
+                char *end;
+                long port = strtol(argv[5], &end, 10);
+                if (!*end && port > 0 && port <= 65535)
+                    return ck_decision_host_v8(argv[2], NULL, (int)port);
+            }
+        }
+        return 1;
+    }
+#endif
     const bool speech = argc >= 2 && !strcmp(argv[1], "--tts");
     const bool audio_server = argc >= 4 && !strcmp(argv[3], "--server") &&
         (speech || !strcmp(argv[1], "--asr"));

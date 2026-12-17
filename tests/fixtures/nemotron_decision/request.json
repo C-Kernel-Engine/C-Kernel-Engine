@@ -1,0 +1,26 @@
+{
+    "state": "The customer reports two charges for the same invoice.",
+    "questions": {
+        "team": {
+            "type": "choice",
+            "instructions": "Which team should handle this ticket?",
+            "criteria": {
+                "billing": "Payments and invoices",
+                "technical": "Software problems"
+            }
+        },
+        "duplicate": {
+            "type": "noul",
+            "instructions": "Does the customer report a duplicate charge?"
+        },
+        "urgency": {
+            "type": "score",
+            "instructions": "Rate the urgency.",
+            "criteria": [
+                "No action needed",
+                "Requires follow-up",
+                "Critical outage"
+            ]
+        }
+    }
+}
