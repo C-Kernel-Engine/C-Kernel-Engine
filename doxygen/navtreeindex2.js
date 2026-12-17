@@ -1,5 +1,8 @@
 var NAVTREEINDEX2 =
 {
+"audio__istft__complex__window__checked_8c.html#aff90cdd45e9959391fb630313e417b5e":[2,0,1,1,31,0],
+"audio__istft__complex__window__checked_8c_source.html":[2,0,1,1,31],
+"audio__istft__mag__phase_8c.html":[2,0,1,1,32],
 "audio__istft__mag__phase_8c.html#a4c7380c2b59352b52e4769687a32a888":[2,0,1,1,32,1],
 "audio__istft__mag__phase_8c.html#a5d20ffbb3739001f22b58f8e23526d50":[2,0,1,1,32,2],
 "audio__istft__mag__phase_8c.html#a62744cb16c5879fb4d183b0e3bfe966f":[2,0,1,1,32,3],
@@ -246,8 +249,5 @@ var NAVTREEINDEX2 =
 "axpy__kernels_8c.html#aee1c5553b28c1a4a10fddaa5ea8c86b4":[2,0,1,1,46,62],
 "axpy__kernels_8c.html#af001f1cf09be2443aa6fae6f3b17e79c":[2,0,1,1,46,119],
 "axpy__kernels_8c.html#af0c37ca3fa60082134fef0c005ed4589":[2,0,1,1,46,102],
-"axpy__kernels_8c.html#af118c6c8c7c9d2be2b9ddf542898c581":[2,0,1,1,46,76],
-"axpy__kernels_8c.html#af1ca7dc4b928c22698187e9f580ec2ae":[2,0,1,1,46,73],
-"axpy__kernels_8c.html#af20a5cdd58ffb7daf41e1adc3ffb5a40":[2,0,1,1,46,21],
-"axpy__kernels_8c.html#af2207a9647f681433b2bce7081c376f7":[2,0,1,1,46,1]
+"axpy__kernels_8c.html#af118c6c8c7c9d2be2b9ddf542898c581":[2,0,1,1,46,76]
 };

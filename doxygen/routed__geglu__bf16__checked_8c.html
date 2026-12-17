@@ -132,28 +132,35 @@ $(function(){initNavTree('routed__geglu__bf16__checked_8c.html','',''); });
 <code>#include &lt;stdint.h&gt;</code><br />
 <code>#include &lt;string.h&gt;</code><br />
 <code>#include &quot;<a class="el" href="bf16__utils_8h_source.html">bf16_utils.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="checked__softmax__fp32_8h_source.html">checked_softmax_fp32.h</a>&quot;</code><br />
 </div>
 <p><a href="routed__geglu__bf16__checked_8c_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:acdaad34786714775718b69bd0ab0320c" id="r_acdaad34786714775718b69bd0ab0320c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acdaad34786714775718b69bd0ab0320c">ck_full_softmax_topk_unrenormalized_f32_checked</a> (const float *logits, int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, float *scores, float *work, size_t rows, size_t experts, size_t top_k, size_t logits_elements, size_t route_elements)</td></tr>
+<tr class="memitem:aa265b8d1f6f6c251f72ee59b969e0ddf" id="r_aa265b8d1f6f6c251f72ee59b969e0ddf"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa265b8d1f6f6c251f72ee59b969e0ddf">ck_full_softmax_topk_unrenormalized_lanes8_f32_checked</a> (const float *logits, int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, float *scores, float *work, size_t rows, size_t experts, size_t top_k, size_t logits_elements, size_t route_elements)</td></tr>
 <tr class="memitem:ad247f82b0a5b23793d966f0b4908157f" id="r_ad247f82b0a5b23793d966f0b4908157f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad247f82b0a5b23793d966f0b4908157f">ck_geglu_tanh_bf16_checked</a> (const uint16_t *, const uint16_t *, uint16_t *, float *, size_t)</td></tr>
 <tr class="memitem:aebeef1f53e73d9272b4857842f637050" id="r_aebeef1f53e73d9272b4857842f637050"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aebeef1f53e73d9272b4857842f637050">ck_linear_rows_bf16_blas_checked</a> (const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, double *, size_t, size_t, size_t, size_t)</td></tr>
 <tr class="memitem:ac4d0f07bda11307c193e70c5cfb04c69" id="r_ac4d0f07bda11307c193e70c5cfb04c69"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac4d0f07bda11307c193e70c5cfb04c69">ck_linear_rows_bf16_cblas_checked</a> (const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, float *, size_t, size_t, size_t, size_t)</td></tr>
 <tr class="memitem:ac87421f9c9f5d33ba57368bbe7768753" id="r_ac87421f9c9f5d33ba57368bbe7768753"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac87421f9c9f5d33ba57368bbe7768753">ck_linear_rows_bf16_checked</a> (const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t)</td></tr>
 <tr class="memitem:aa8b242f69ef347024a31a4cff7422f9c" id="r_aa8b242f69ef347024a31a4cff7422f9c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa8b242f69ef347024a31a4cff7422f9c">ck_linear_rows_bf16_packed_checked</a> (const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t, size_t)</td></tr>
+<tr class="memitem:a72c7962027b89e9c0eda74cb25e4720b" id="r_a72c7962027b89e9c0eda74cb25e4720b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a72c7962027b89e9c0eda74cb25e4720b">ck_linear_rows_bf16_tree64_checked</a> (const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t)</td></tr>
 <tr class="memitem:ae781dad30a9a5c976b89b3f8619ff5b0" id="r_ae781dad30a9a5c976b89b3f8619ff5b0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae781dad30a9a5c976b89b3f8619ff5b0">ck_routed_geglu_bf16_cblas_checked</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</td></tr>
 <tr class="memitem:aae52c181e529d5bf0700d38e6d1132dd" id="r_aae52c181e529d5bf0700d38e6d1132dd"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae52c181e529d5bf0700d38e6d1132dd">ck_routed_geglu_bf16_checked</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, int use_blas, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</td></tr>
 <tr class="memitem:a7aca71e6a692a7c5839ddb0de9d860c7" id="r_a7aca71e6a692a7c5839ddb0de9d860c7"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7aca71e6a692a7c5839ddb0de9d860c7">ck_routed_softcapped_experts_checked_bf16</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, float gate_cap, float up_cap, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</td></tr>
 <tr class="memitem:ae879743f9fd0972af92ff604570a0503" id="r_ae879743f9fd0972af92ff604570a0503"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae879743f9fd0972af92ff604570a0503">ck_routed_swiglu_fp32_route_sum_bf16_checked</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</td></tr>
 <tr class="memitem:a473c2e9c5877d83a220b4435e119ab8a" id="r_a473c2e9c5877d83a220b4435e119ab8a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a473c2e9c5877d83a220b4435e119ab8a">ck_routed_swiglu_packed_bf16_checked</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements, size_t single_row_pairs, size_t multi_row_pairs)</td></tr>
+<tr class="memitem:aa2da09a0bbf01440060244a0cf520a6f" id="r_aa2da09a0bbf01440060244a0cf520a6f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa2da09a0bbf01440060244a0cf520a6f">ck_routed_swiglu_tree64_fp32_route_sum_bf16_checked</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</td></tr>
 <tr class="memitem:ab8d1023b270ccba832fb6e334874aa8c" id="r_ab8d1023b270ccba832fb6e334874aa8c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab8d1023b270ccba832fb6e334874aa8c">ck_swiglu_bf16_checked</a> (const uint16_t *, const uint16_t *, uint16_t *, float *, size_t)</td></tr>
+<tr class="memitem:acb10d145bebfbb37aa779339d442e2be" id="r_acb10d145bebfbb37aa779339d442e2be"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acb10d145bebfbb37aa779339d442e2be">full_softmax_topk</a> (const float *logits, int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, float *scores, float *work, size_t rows, size_t experts, size_t top_k, size_t logits_elements, size_t route_elements, int lanes8)</td></tr>
 <tr class="memitem:a690108a0cfdde800dba1c9448d2e2909" id="r_a690108a0cfdde800dba1c9448d2e2909"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a> (const void *a, size_t a_bytes, const void *b, size_t b_bytes)</td></tr>
+<tr class="memitem:ae1e713e6e46c7dc9a703f18e2a13e333" id="r_ae1e713e6e46c7dc9a703f18e2a13e333"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae1e713e6e46c7dc9a703f18e2a13e333">partition_routes</a> (const float *prob, int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, float *scores, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t k)</td></tr>
 <tr class="memitem:aae60c8c746510dfd7b8c467359b8bc64" id="r_aae60c8c746510dfd7b8c467359b8bc64"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae60c8c746510dfd7b8c467359b8bc64">project</a> (const uint16_t *input, const uint16_t *weight, uint16_t *out, size_t rows, size_t in_width, size_t out_width, projection_workspace work)</td></tr>
 <tr class="memitem:ac0c429592b112f57c9f18cf21e2a8ee4" id="r_ac0c429592b112f57c9f18cf21e2a8ee4"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a> (const uint16_t *input, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, expert_arithmetic math, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</td></tr>
 <tr class="memitem:a8b3f248dc1b737afe2cff332fa5d2793" id="r_a8b3f248dc1b737afe2cff332fa5d2793"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8b3f248dc1b737afe2cff332fa5d2793">softcapped_swiglu</a> (const uint16_t *gate, const uint16_t *up, uint16_t *output, size_t inner, expert_arithmetic math)</td></tr>
 <tr class="memitem:a759430e867cf2c27f23e26e058c5da81" id="r_a759430e867cf2c27f23e26e058c5da81"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a759430e867cf2c27f23e26e058c5da81">span</a> (const void *ptr, size_t bytes, size_t alignment)</td></tr>
+<tr class="memitem:a9bf41b9e85aa6f6b84eff73f63076239" id="r_a9bf41b9e85aa6f6b84eff73f63076239"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9bf41b9e85aa6f6b84eff73f63076239">swap_slot</a> (int32_t *a, int32_t *b)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="acdaad34786714775718b69bd0ab0320c" name="acdaad34786714775718b69bd0ab0320c"></a>
@@ -210,50 +217,79 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00320">320</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  324</span>{</div>
-<div class="line"><span class="lineno">  325</span>    <span class="keywordflow">if</span> (!rows || !experts || !top_k || top_k &gt; experts || experts &gt; INT32_MAX ||</div>
-<div class="line"><span class="lineno">  326</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / experts ||</div>
-<div class="line"><span class="lineno">  327</span>        logits_elements != rows * experts || route_elements != rows * top_k)</div>
-<div class="line"><span class="lineno">  328</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  329</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *ptr[] = {logits, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, work};</div>
-<div class="line"><span class="lineno">  330</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes[] = {logits_elements * 4, route_elements * 4, route_elements * 4, experts * 4};</div>
-<div class="line"><span class="lineno">  331</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 4; ++i) {</div>
-<div class="line"><span class="lineno">  332</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(ptr[i], bytes[i], 4)) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  333</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; i; ++j)</div>
-<div class="line"><span class="lineno">  334</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(ptr[i], bytes[i], ptr[j], bytes[j])) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  335</span>    }</div>
-<div class="line"><span class="lineno">  336</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; logits_elements; ++i)</div>
-<div class="line"><span class="lineno">  337</span>        <span class="keywordflow">if</span> (!isfinite(logits[i])) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno">  339</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = logits + row * experts;</div>
-<div class="line"><span class="lineno">  340</span>        <span class="keywordtype">float</span> largest = x[0];</div>
-<div class="line"><span class="lineno">  341</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 1; i &lt; experts; ++i)</div>
-<div class="line"><span class="lineno">  342</span>            <span class="keywordflow">if</span> (x[i] &gt; largest) largest = x[i];</div>
-<div class="line"><span class="lineno">  343</span>        <span class="keywordtype">double</span> total = 0;</div>
-<div class="line"><span class="lineno">  344</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; experts; ++i) {</div>
-<div class="line"><span class="lineno">  345</span>            work[i] = expf(x[i] - largest);</div>
-<div class="line"><span class="lineno">  346</span>            total += work[i];</div>
-<div class="line"><span class="lineno">  347</span>        }</div>
-<div class="line"><span class="lineno">  348</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; experts; ++i)</div>
-<div class="line"><span class="lineno">  349</span>            work[i] = (<span class="keywordtype">float</span>)(work[i] / total);</div>
-<div class="line"><span class="lineno">  350</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
-<div class="line"><span class="lineno">  351</span>            <span class="keywordtype">size_t</span> best = 0;</div>
-<div class="line"><span class="lineno">  352</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 1; i &lt; experts; ++i)</div>
-<div class="line"><span class="lineno">  353</span>                <span class="keywordflow">if</span> (work[i] &gt; work[best]) best = i;</div>
-<div class="line"><span class="lineno">  354</span>            <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[row * top_k + <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>] = (int32_t)best;</div>
-<div class="line"><span class="lineno">  355</span>            scores[row * top_k + <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>] = work[best];</div>
-<div class="line"><span class="lineno">  356</span>            work[best] = -1.0f;</div>
-<div class="line"><span class="lineno">  357</span>        }</div>
-<div class="line"><span class="lineno">  358</span>    }</div>
-<div class="line"><span class="lineno">  359</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  360</span>}</div>
-<div class="ttc" id="achecked__diffusion__session_8c_html_a4310a963c396fc8bf9937910594646cc"><div class="ttname"><a href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a></div><div class="ttdeci">static int slot(const ck_diffusion_session *s, span *out, size_t offset, size_t count, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="checked__diffusion__session_8c_source.html#l00034">checked_diffusion_session.c:34</a></div></div>
-<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a690108a0cfdde800dba1c9448d2e2909"><div class="ttname"><a href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a></div><div class="ttdeci">static int overlaps(const void *a, size_t a_bytes, const void *b, size_t b_bytes)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00059">routed_geglu_bf16_checked.c:59</a></div></div>
-<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a759430e867cf2c27f23e26e058c5da81"><div class="ttname"><a href="#a759430e867cf2c27f23e26e058c5da81">span</a></div><div class="ttdeci">static int span(const void *ptr, size_t bytes, size_t alignment)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00054">routed_geglu_bf16_checked.c:54</a></div></div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00436">436</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  440</span>{</div>
+<div class="line"><span class="lineno">  441</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#acb10d145bebfbb37aa779339d442e2be">full_softmax_topk</a>(logits, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, work, rows, experts, top_k,</div>
+<div class="line"><span class="lineno">  442</span>                             logits_elements, route_elements, 0);</div>
+<div class="line"><span class="lineno">  443</span>}</div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_acb10d145bebfbb37aa779339d442e2be"><div class="ttname"><a href="#acb10d145bebfbb37aa779339d442e2be">full_softmax_topk</a></div><div class="ttdeci">static int full_softmax_topk(const float *logits, int32_t *ids, float *scores, float *work, size_t rows, size_t experts, size_t top_k, size_t logits_elements, size_t route_elements, int lanes8)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00382">routed_geglu_bf16_checked.c:382</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a115bba665e9d8c38fea5507a93c4749c"><div class="ttname"><a href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a></div><div class="ttdeci">const int32_t * ids</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00447">tokenizer.h:447</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00059">overlaps()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00054">span()</a>.</p>
+<p class="reference">References <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00382">full_softmax_topk()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
+
+</div>
+</div>
+<a id="aa265b8d1f6f6c251f72ee59b969e0ddf" name="aa265b8d1f6f6c251f72ee59b969e0ddf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa265b8d1f6f6c251f72ee59b969e0ddf">&#9670;&#160;</a></span>ck_full_softmax_topk_unrenormalized_lanes8_f32_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_full_softmax_topk_unrenormalized_lanes8_f32_checked </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scores</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>work</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>experts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>top_k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>route_elements</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00445">445</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  449</span>{</div>
+<div class="line"><span class="lineno">  450</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#acb10d145bebfbb37aa779339d442e2be">full_softmax_topk</a>(logits, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, work, rows, experts, top_k,</div>
+<div class="line"><span class="lineno">  451</span>                             logits_elements, route_elements, 1);</div>
+<div class="line"><span class="lineno">  452</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00382">full_softmax_topk()</a>, and <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>.</p>
 
 </div>
 </div>
@@ -300,7 +336,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00135">gated_bf16()</a>, and <a class="el" href="gelu__kernels_8c_source.html#l00611">gelu_pytorch_tanh_bf16_storage()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -440,7 +476,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00589">bind_dgemm()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00587">dgemm</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00586">dgemm_once</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00030">overlap()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00023">region_valid()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">project()</a>.</p>
 
 </div>
 </div>
@@ -550,7 +586,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00660">bf16_gemm</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00659">bf16_gemm_once</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00662">bind_bf16_gemm()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00030">overlap()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00023">region_valid()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">project()</a>.</p>
 
 </div>
 </div>
@@ -628,7 +664,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00472">linear_rows_bf16_checked()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">project()</a>.</p>
 
 </div>
 </div>
@@ -710,7 +746,84 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00774">linear_rows_bf16_packed_checked()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">project()</a>.</p>
+
+</div>
+</div>
+<a id="a72c7962027b89e9c0eda74cb25e4720b" name="a72c7962027b89e9c0eda74cb25e4720b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a72c7962027b89e9c0eda74cb25e4720b">&#9670;&#160;</a></span>ck_linear_rows_bf16_tree64_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_linear_rows_bf16_tree64_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>staged</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>staged_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_width</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00544">544</a> of file <a class="el" href="linear__rows__bf16__checked_8c_source.html">linear_rows_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  550</span>{</div>
+<div class="line"><span class="lineno">  551</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="linear__rows__bf16__checked_8c.html#a59fff6856de71913879ab645e6b12239">linear_rows_bf16_checked</a>(input, input_elements, weight, weight_elements,</div>
+<div class="line"><span class="lineno">  552</span>                                    NULL, 0, output, output_elements, staged, staged_elements,</div>
+<div class="line"><span class="lineno">  553</span>                                    rows, input_width, output_width, 1);</div>
+<div class="line"><span class="lineno">  554</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00472">linear_rows_bf16_checked()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">project()</a>.</p>
 
 </div>
 </div>
@@ -818,15 +931,15 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00256">256</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  263</span>{</div>
-<div class="line"><span class="lineno">  264</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
-<div class="line"><span class="lineno">  265</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.projection_mode = 2},</div>
-<div class="line"><span class="lineno">  266</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
-<div class="line"><span class="lineno">  267</span>}</div>
-<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ac0c429592b112f57c9f18cf21e2a8ee4"><div class="ttname"><a href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a></div><div class="ttdeci">static int routed_experts_bf16_checked(const uint16_t *input, const int32_t *ids, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, expert_arithmetic math, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_geglu_bf16_checked.c:87</a></div></div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00263">263</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  270</span>{</div>
+<div class="line"><span class="lineno">  271</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
+<div class="line"><span class="lineno">  272</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.projection_mode = 2},</div>
+<div class="line"><span class="lineno">  273</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
+<div class="line"><span class="lineno">  274</span>}</div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ac0c429592b112f57c9f18cf21e2a8ee4"><div class="ttname"><a href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a></div><div class="ttdeci">static int routed_experts_bf16_checked(const uint16_t *input, const int32_t *ids, const float *scores, const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes, void *workspace, size_t workspace_bytes, size_t rows, size_t width, size_t inner, size_t experts, size_t top_k, expert_arithmetic math, size_t hidden_elements, size_t selected_elements, size_t route_elements, size_t gate_elements, size_t down_elements)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_geglu_bf16_checked.c:94</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -939,16 +1052,16 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00241">241</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  248</span>{</div>
-<div class="line"><span class="lineno">  249</span>    <span class="keywordflow">if</span> (use_blas != 0 &amp;&amp; use_blas != 1)</div>
-<div class="line"><span class="lineno">  250</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  251</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
-<div class="line"><span class="lineno">  252</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.projection_mode = use_blas},</div>
-<div class="line"><span class="lineno">  253</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
-<div class="line"><span class="lineno">  254</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00248">248</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  255</span>{</div>
+<div class="line"><span class="lineno">  256</span>    <span class="keywordflow">if</span> (use_blas != 0 &amp;&amp; use_blas != 1)</div>
+<div class="line"><span class="lineno">  257</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  258</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
+<div class="line"><span class="lineno">  259</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.projection_mode = use_blas},</div>
+<div class="line"><span class="lineno">  260</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
+<div class="line"><span class="lineno">  261</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1066,16 +1179,16 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00269">269</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  276</span>{</div>
-<div class="line"><span class="lineno">  277</span>    <span class="keywordflow">if</span> (!isfinite(gate_cap) || gate_cap &lt;= 0 || !isfinite(1.0f / gate_cap) ||</div>
-<div class="line"><span class="lineno">  278</span>        !isfinite(up_cap) || up_cap &lt;= 0 || !isfinite(1.0f / up_cap)) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  279</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
-<div class="line"><span class="lineno">  280</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.gate_cap = gate_cap, .up_cap = up_cap},</div>
-<div class="line"><span class="lineno">  281</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
-<div class="line"><span class="lineno">  282</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00276">276</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  283</span>{</div>
+<div class="line"><span class="lineno">  284</span>    <span class="keywordflow">if</span> (!isfinite(gate_cap) || gate_cap &lt;= 0 || !isfinite(1.0f / gate_cap) ||</div>
+<div class="line"><span class="lineno">  285</span>        !isfinite(up_cap) || up_cap &lt;= 0 || !isfinite(1.0f / up_cap)) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  286</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
+<div class="line"><span class="lineno">  287</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.gate_cap = gate_cap, .up_cap = up_cap},</div>
+<div class="line"><span class="lineno">  288</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
+<div class="line"><span class="lineno">  289</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1183,14 +1296,14 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00284">284</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  291</span>{</div>
-<div class="line"><span class="lineno">  292</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
-<div class="line"><span class="lineno">  293</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.staged_swiglu = 1},</div>
-<div class="line"><span class="lineno">  294</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
-<div class="line"><span class="lineno">  295</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00291">291</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  298</span>{</div>
+<div class="line"><span class="lineno">  299</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
+<div class="line"><span class="lineno">  300</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.staged_swiglu = 1},</div>
+<div class="line"><span class="lineno">  301</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
+<div class="line"><span class="lineno">  302</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1308,22 +1421,137 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00299">299</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  306</span>{</div>
-<div class="line"><span class="lineno">  307</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> pairs = (width &lt; inner ? width : inner) / 2;</div>
-<div class="line"><span class="lineno">  308</span>    <span class="keywordflow">if</span> (width % 16 || inner % 8 || !single_row_pairs || single_row_pairs &gt; pairs ||</div>
-<div class="line"><span class="lineno">  309</span>        !multi_row_pairs || multi_row_pairs &gt; pairs)</div>
-<div class="line"><span class="lineno">  310</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  311</span>    <span class="keyword">const</span> expert_arithmetic math = {</div>
-<div class="line"><span class="lineno">  312</span>        .projection_mode = 3, .staged_swiglu = 1,</div>
-<div class="line"><span class="lineno">  313</span>        .single_row_pairs = single_row_pairs, .multi_row_pairs = multi_row_pairs</div>
-<div class="line"><span class="lineno">  314</span>    };</div>
-<div class="line"><span class="lineno">  315</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
-<div class="line"><span class="lineno">  316</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, math,</div>
-<div class="line"><span class="lineno">  317</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
-<div class="line"><span class="lineno">  318</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00319">319</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  326</span>{</div>
+<div class="line"><span class="lineno">  327</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> pairs = (width &lt; inner ? width : inner) / 2;</div>
+<div class="line"><span class="lineno">  328</span>    <span class="keywordflow">if</span> (width % 16 || inner % 8 || !single_row_pairs || single_row_pairs &gt; pairs ||</div>
+<div class="line"><span class="lineno">  329</span>        !multi_row_pairs || multi_row_pairs &gt; pairs)</div>
+<div class="line"><span class="lineno">  330</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  331</span>    <span class="keyword">const</span> expert_arithmetic math = {</div>
+<div class="line"><span class="lineno">  332</span>        .projection_mode = 3, .staged_swiglu = 1,</div>
+<div class="line"><span class="lineno">  333</span>        .single_row_pairs = single_row_pairs, .multi_row_pairs = multi_row_pairs</div>
+<div class="line"><span class="lineno">  334</span>    };</div>
+<div class="line"><span class="lineno">  335</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
+<div class="line"><span class="lineno">  336</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, math,</div>
+<div class="line"><span class="lineno">  337</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
+<div class="line"><span class="lineno">  338</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
+
+</div>
+</div>
+<a id="aa2da09a0bbf01440060244a0cf520a6f" name="aa2da09a0bbf01440060244a0cf520a6f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa2da09a0bbf01440060244a0cf520a6f">&#9670;&#160;</a></span>ck_routed_swiglu_tree64_fp32_route_sum_bf16_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_routed_swiglu_tree64_fp32_route_sum_bf16_checked </td>
+          <td>(</td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>scores</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>gate_up</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>down</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t *</td>          <td class="paramname"><span class="paramname"><em>routes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>workspace_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>inner</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>experts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>top_k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>hidden_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>selected_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>route_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>gate_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>down_elements</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00304">304</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  311</span>{</div>
+<div class="line"><span class="lineno">  312</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac0c429592b112f57c9f18cf21e2a8ee4">routed_experts_bf16_checked</a>(input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down, out, routes,</div>
+<div class="line"><span class="lineno">  313</span>        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.staged_swiglu = 1, .projection_mode = 4},</div>
+<div class="line"><span class="lineno">  314</span>        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);</div>
+<div class="line"><span class="lineno">  315</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1369,7 +1597,136 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00135">gated_bf16()</a>, and <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00167">silu_bf16_storage()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
+
+</div>
+</div>
+<a id="acb10d145bebfbb37aa779339d442e2be" name="acb10d145bebfbb37aa779339d442e2be"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acb10d145bebfbb37aa779339d442e2be">&#9670;&#160;</a></span>full_softmax_topk()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int full_softmax_topk </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scores</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>work</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>experts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>top_k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>route_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>lanes8</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00382">382</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  386</span>{</div>
+<div class="line"><span class="lineno">  387</span>    <span class="keywordflow">if</span> (!rows || !experts || !top_k || top_k &gt; experts || experts &gt; INT32_MAX || (lanes8 &amp;&amp; experts &gt; 64) ||</div>
+<div class="line"><span class="lineno">  388</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / experts ||</div>
+<div class="line"><span class="lineno">  389</span>        logits_elements != rows * experts || route_elements != rows * top_k)</div>
+<div class="line"><span class="lineno">  390</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  391</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *ptr[] = {logits, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, work};</div>
+<div class="line"><span class="lineno">  392</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes[] = {logits_elements * 4, route_elements * 4, route_elements * 4, experts * 4};</div>
+<div class="line"><span class="lineno">  393</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 4; ++i) {</div>
+<div class="line"><span class="lineno">  394</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(ptr[i], bytes[i], 4)) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  395</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; i; ++j)</div>
+<div class="line"><span class="lineno">  396</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(ptr[i], bytes[i], ptr[j], bytes[j])) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  397</span>    }</div>
+<div class="line"><span class="lineno">  398</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; logits_elements; ++i)</div>
+<div class="line"><span class="lineno">  399</span>        <span class="keywordflow">if</span> (!isfinite(logits[i])) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  400</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  401</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = logits + row * experts;</div>
+<div class="line"><span class="lineno">  402</span>        <span class="keywordtype">float</span> largest = x[0];</div>
+<div class="line"><span class="lineno">  403</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 1; i &lt; experts; ++i)</div>
+<div class="line"><span class="lineno">  404</span>            <span class="keywordflow">if</span> (x[i] &gt; largest) largest = x[i];</div>
+<div class="line"><span class="lineno">  405</span>        <span class="keywordtype">double</span> total = 0;</div>
+<div class="line"><span class="lineno">  406</span>        <span class="keywordtype">float</span> sums[8] = {0};</div>
+<div class="line"><span class="lineno">  407</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; experts; ++i) {</div>
+<div class="line"><span class="lineno">  408</span>            work[i] = lanes8 ? <a class="code hl_function" href="checked__softmax__fp32_8h.html#a81fbc1ae7758fb649071afa157098cb0">ck_softmax_exp_fp32</a>(x[i] - largest) : expf(x[i] - largest);</div>
+<div class="line"><span class="lineno">  409</span>            <span class="keywordflow">if</span> (lanes8) sums[i % 8] += work[i];</div>
+<div class="line"><span class="lineno">  410</span>            <span class="keywordflow">else</span> total += work[i];</div>
+<div class="line"><span class="lineno">  411</span>        }</div>
+<div class="line"><span class="lineno">  412</span>        <span class="keywordflow">if</span> (lanes8) {</div>
+<div class="line"><span class="lineno">  413</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> stride = 4; stride; stride /= 2)</div>
+<div class="line"><span class="lineno">  414</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; stride; ++i) sums[i] += sums[i+stride];</div>
+<div class="line"><span class="lineno">  415</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> inv = 1.0f / sums[0];</div>
+<div class="line"><span class="lineno">  416</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; experts; ++i) work[i] *= inv;</div>
+<div class="line"><span class="lineno">  417</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  418</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; experts; ++i) work[i] = (<span class="keywordtype">float</span>)(work[i] / total);</div>
+<div class="line"><span class="lineno">  419</span>        }</div>
+<div class="line"><span class="lineno">  420</span>        <span class="keywordflow">if</span> (lanes8) {</div>
+<div class="line"><span class="lineno">  421</span>            <a class="code hl_function" href="#ae1e713e6e46c7dc9a703f18e2a13e333">partition_routes</a>(work, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>+row*top_k, scores+row*top_k, experts, top_k);</div>
+<div class="line"><span class="lineno">  422</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  423</span>        }</div>
+<div class="line"><span class="lineno">  424</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
+<div class="line"><span class="lineno">  425</span>            <span class="keywordtype">size_t</span> best = 0;</div>
+<div class="line"><span class="lineno">  426</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 1; i &lt; experts; ++i)</div>
+<div class="line"><span class="lineno">  427</span>                <span class="keywordflow">if</span> (work[i] &gt; work[best]) best = i;</div>
+<div class="line"><span class="lineno">  428</span>            <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[row * top_k + <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>] = (int32_t)best;</div>
+<div class="line"><span class="lineno">  429</span>            scores[row * top_k + <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>] = work[best];</div>
+<div class="line"><span class="lineno">  430</span>            work[best] = -1.0f;</div>
+<div class="line"><span class="lineno">  431</span>        }</div>
+<div class="line"><span class="lineno">  432</span>    }</div>
+<div class="line"><span class="lineno">  433</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  434</span>}</div>
+<div class="ttc" id="achecked__diffusion__session_8c_html_a4310a963c396fc8bf9937910594646cc"><div class="ttname"><a href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a></div><div class="ttdeci">static int slot(const ck_diffusion_session *s, span *out, size_t offset, size_t count, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="checked__diffusion__session_8c_source.html#l00034">checked_diffusion_session.c:34</a></div></div>
+<div class="ttc" id="achecked__softmax__fp32_8h_html_a81fbc1ae7758fb649071afa157098cb0"><div class="ttname"><a href="checked__softmax__fp32_8h.html#a81fbc1ae7758fb649071afa157098cb0">ck_softmax_exp_fp32</a></div><div class="ttdeci">static float ck_softmax_exp_fp32(float x)</div><div class="ttdef"><b>Definition</b> <a href="checked__softmax__fp32_8h_source.html#l00008">checked_softmax_fp32.h:8</a></div></div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a690108a0cfdde800dba1c9448d2e2909"><div class="ttname"><a href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a></div><div class="ttdeci">static int overlaps(const void *a, size_t a_bytes, const void *b, size_t b_bytes)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00066">routed_geglu_bf16_checked.c:66</a></div></div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a759430e867cf2c27f23e26e058c5da81"><div class="ttname"><a href="#a759430e867cf2c27f23e26e058c5da81">span</a></div><div class="ttdeci">static int span(const void *ptr, size_t bytes, size_t alignment)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00061">routed_geglu_bf16_checked.c:61</a></div></div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ae1e713e6e46c7dc9a703f18e2a13e333"><div class="ttname"><a href="#ae1e713e6e46c7dc9a703f18e2a13e333">partition_routes</a></div><div class="ttdeci">static void partition_routes(const float *prob, int32_t *ids, float *scores, size_t count, size_t k)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00349">routed_geglu_bf16_checked.c:349</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__softmax__fp32_8h_source.html#l00008">ck_softmax_exp_fp32()</a>, <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00066">overlaps()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00349">partition_routes()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00061">span()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00436">ck_full_softmax_topk_unrenormalized_f32_checked()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00445">ck_full_softmax_topk_unrenormalized_lanes8_f32_checked()</a>.</p>
 
 </div>
 </div>
@@ -1410,12 +1767,97 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00059">59</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   60</span>{</div>
-<div class="line"><span class="lineno">   61</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b + b_bytes &amp;&amp; (uintptr_t)b &lt; (uintptr_t)a + a_bytes;</div>
-<div class="line"><span class="lineno">   62</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00066">66</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   67</span>{</div>
+<div class="line"><span class="lineno">   68</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b + b_bytes &amp;&amp; (uintptr_t)b &lt; (uintptr_t)a + a_bytes;</div>
+<div class="line"><span class="lineno">   69</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00320">ck_full_softmax_topk_unrenormalized_f32_checked()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00382">full_softmax_topk()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
+
+</div>
+</div>
+<a id="ae1e713e6e46c7dc9a703f18e2a13e333" name="ae1e713e6e46c7dc9a703f18e2a13e333"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae1e713e6e46c7dc9a703f18e2a13e333">&#9670;&#160;</a></span>partition_routes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void partition_routes </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>prob</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>ids</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>scores</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>count</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>k</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00349">349</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  351</span>{</div>
+<div class="line"><span class="lineno">  352</span>    int32_t slots[64];</div>
+<div class="line"><span class="lineno">  353</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) slots[i] = (int32_t)i;</div>
+<div class="line"><span class="lineno">  354</span>    <span class="keywordtype">size_t</span> begin = 0, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  355</span>    <span class="keywordflow">while</span> (<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin &gt; 3) {</div>
+<div class="line"><span class="lineno">  356</span>        <span class="keywordtype">size_t</span> a = begin+1, b = begin+(<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>-begin)/2, c = <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>-1;</div>
+<div class="line"><span class="lineno">  357</span>        <span class="keywordtype">float</span> x = prob[slots[a]], y = prob[slots[b]], z = prob[slots[c]];</div>
+<div class="line"><span class="lineno">  358</span>        <span class="keywordtype">size_t</span> median = x &gt; y ? (y &gt; z ? b : x &gt; z ? c : a)</div>
+<div class="line"><span class="lineno">  359</span>                              : (x &gt; z ? a : y &gt; z ? c : b);</div>
+<div class="line"><span class="lineno">  360</span>        <a class="code hl_function" href="#a9bf41b9e85aa6f6b84eff73f63076239">swap_slot</a>(&amp;slots[begin], &amp;slots[median]);</div>
+<div class="line"><span class="lineno">  361</span>        <span class="keywordtype">float</span> pivot = prob[slots[begin]];</div>
+<div class="line"><span class="lineno">  362</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> = begin+1, <a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a> = <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>;</div>
+<div class="line"><span class="lineno">  363</span>        <span class="keywordflow">for</span> (;;) {</div>
+<div class="line"><span class="lineno">  364</span>            <span class="keywordflow">while</span> (<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> &amp;&amp; prob[slots[<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>]] &gt; pivot) ++<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>;</div>
+<div class="line"><span class="lineno">  365</span>            <span class="keywordflow">do</span> { --<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>; } <span class="keywordflow">while</span> (<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a> &gt; begin &amp;&amp; prob[slots[<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>]] &lt; pivot);</div>
+<div class="line"><span class="lineno">  366</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> &gt;= <a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>) <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  367</span>            <a class="code hl_function" href="#a9bf41b9e85aa6f6b84eff73f63076239">swap_slot</a>(&amp;slots[<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>++], &amp;slots[<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>]);</div>
+<div class="line"><span class="lineno">  368</span>        }</div>
+<div class="line"><span class="lineno">  369</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> &gt;= <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  370</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> &lt; k) begin = <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>;</div>
+<div class="line"><span class="lineno">  371</span>        <span class="keywordflow">else</span> <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>;</div>
+<div class="line"><span class="lineno">  372</span>    }</div>
+<div class="line"><span class="lineno">  373</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = begin+1; i &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++i)</div>
+<div class="line"><span class="lineno">  374</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = i; j &gt; begin &amp;&amp; prob[slots[j]] &gt; prob[slots[j-1]]; --j)</div>
+<div class="line"><span class="lineno">  375</span>            <a class="code hl_function" href="#a9bf41b9e85aa6f6b84eff73f63076239">swap_slot</a>(&amp;slots[j], &amp;slots[j-1]);</div>
+<div class="line"><span class="lineno">  376</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; k; ++i) {</div>
+<div class="line"><span class="lineno">  377</span>        <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[i] = slots[i];</div>
+<div class="line"><span class="lineno">  378</span>        scores[i] = prob[slots[i]];</div>
+<div class="line"><span class="lineno">  379</span>    }</div>
+<div class="line"><span class="lineno">  380</span>}</div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a9bf41b9e85aa6f6b84eff73f63076239"><div class="ttname"><a href="#a9bf41b9e85aa6f6b84eff73f63076239">swap_slot</a></div><div class="ttdeci">static void swap_slot(int32_t *a, int32_t *b)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00342">routed_geglu_bf16_checked.c:342</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_abf33d3f8e74eb48d5a4394c67ac4f1cd"><div class="ttname"><a href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a></div><div class="ttdeci">const char * left</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00140">true_bpe.h:140</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00141">true_bpe.h:141</a></div></div>
+<div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="true__bpe_8h_source.html#l00140">left</a>, <a class="el" href="true__bpe_8h_source.html#l00141">right</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00342">swap_slot()</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00382">full_softmax_topk()</a>.</p>
 
 </div>
 </div>
@@ -1471,35 +1913,40 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">31</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   33</span>{</div>
-<div class="line"><span class="lineno">   34</span>    <span class="keywordflow">if</span> (work.projection_mode == 3) {</div>
-<div class="line"><span class="lineno">   35</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> pairs = rows == 1 ? work.single_row_pairs : work.multi_row_pairs;</div>
-<div class="line"><span class="lineno">   36</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#aa8b242f69ef347024a31a4cff7422f9c">ck_linear_rows_bf16_packed_checked</a>(</div>
-<div class="line"><span class="lineno">   37</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
-<div class="line"><span class="lineno">   38</span>            rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width, pairs);</div>
-<div class="line"><span class="lineno">   39</span>    }</div>
-<div class="line"><span class="lineno">   40</span>    <span class="keywordflow">if</span> (work.projection_mode == 2)</div>
-<div class="line"><span class="lineno">   41</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#ac4d0f07bda11307c193e70c5cfb04c69">ck_linear_rows_bf16_cblas_checked</a>(</div>
-<div class="line"><span class="lineno">   42</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
-<div class="line"><span class="lineno">   43</span>            rows * out_width, (<span class="keywordtype">float</span> *)work.blas, work.blas_elements, rows, in_width, out_width);</div>
-<div class="line"><span class="lineno">   44</span>    <span class="keywordflow">if</span> (work.projection_mode == 1)</div>
-<div class="line"><span class="lineno">   45</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#aebeef1f53e73d9272b4857842f637050">ck_linear_rows_bf16_blas_checked</a>(</div>
-<div class="line"><span class="lineno">   46</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
-<div class="line"><span class="lineno">   47</span>            rows * out_width, work.stage, work.stage_elements, work.blas,</div>
-<div class="line"><span class="lineno">   48</span>            work.blas_elements, rows, in_width, out_width);</div>
-<div class="line"><span class="lineno">   49</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac87421f9c9f5d33ba57368bbe7768753">ck_linear_rows_bf16_checked</a>(</div>
-<div class="line"><span class="lineno">   50</span>        input, rows * in_width, weight, in_width * out_width, out,</div>
-<div class="line"><span class="lineno">   51</span>        rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width);</div>
-<div class="line"><span class="lineno">   52</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">34</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   36</span>{</div>
+<div class="line"><span class="lineno">   37</span>    <span class="keywordflow">if</span> (work.projection_mode == 4)</div>
+<div class="line"><span class="lineno">   38</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#a72c7962027b89e9c0eda74cb25e4720b">ck_linear_rows_bf16_tree64_checked</a>(</div>
+<div class="line"><span class="lineno">   39</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
+<div class="line"><span class="lineno">   40</span>            rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width);</div>
+<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">if</span> (work.projection_mode == 3) {</div>
+<div class="line"><span class="lineno">   42</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> pairs = rows == 1 ? work.single_row_pairs : work.multi_row_pairs;</div>
+<div class="line"><span class="lineno">   43</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#aa8b242f69ef347024a31a4cff7422f9c">ck_linear_rows_bf16_packed_checked</a>(</div>
+<div class="line"><span class="lineno">   44</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
+<div class="line"><span class="lineno">   45</span>            rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width, pairs);</div>
+<div class="line"><span class="lineno">   46</span>    }</div>
+<div class="line"><span class="lineno">   47</span>    <span class="keywordflow">if</span> (work.projection_mode == 2)</div>
+<div class="line"><span class="lineno">   48</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#ac4d0f07bda11307c193e70c5cfb04c69">ck_linear_rows_bf16_cblas_checked</a>(</div>
+<div class="line"><span class="lineno">   49</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
+<div class="line"><span class="lineno">   50</span>            rows * out_width, (<span class="keywordtype">float</span> *)work.blas, work.blas_elements, rows, in_width, out_width);</div>
+<div class="line"><span class="lineno">   51</span>    <span class="keywordflow">if</span> (work.projection_mode == 1)</div>
+<div class="line"><span class="lineno">   52</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#aebeef1f53e73d9272b4857842f637050">ck_linear_rows_bf16_blas_checked</a>(</div>
+<div class="line"><span class="lineno">   53</span>            input, rows * in_width, weight, in_width * out_width, out,</div>
+<div class="line"><span class="lineno">   54</span>            rows * out_width, work.stage, work.stage_elements, work.blas,</div>
+<div class="line"><span class="lineno">   55</span>            work.blas_elements, rows, in_width, out_width);</div>
+<div class="line"><span class="lineno">   56</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac87421f9c9f5d33ba57368bbe7768753">ck_linear_rows_bf16_checked</a>(</div>
+<div class="line"><span class="lineno">   57</span>        input, rows * in_width, weight, in_width * out_width, out,</div>
+<div class="line"><span class="lineno">   58</span>        rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width);</div>
+<div class="line"><span class="lineno">   59</span>}</div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a72c7962027b89e9c0eda74cb25e4720b"><div class="ttname"><a href="#a72c7962027b89e9c0eda74cb25e4720b">ck_linear_rows_bf16_tree64_checked</a></div><div class="ttdeci">int ck_linear_rows_bf16_tree64_checked(const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00544">linear_rows_bf16_checked.c:544</a></div></div>
 <div class="ttc" id="arouted__geglu__bf16__checked_8c_html_aa8b242f69ef347024a31a4cff7422f9c"><div class="ttname"><a href="#aa8b242f69ef347024a31a4cff7422f9c">ck_linear_rows_bf16_packed_checked</a></div><div class="ttdeci">int ck_linear_rows_bf16_packed_checked(const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t, size_t)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00822">linear_rows_bf16_checked.c:822</a></div></div>
 <div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ac4d0f07bda11307c193e70c5cfb04c69"><div class="ttname"><a href="#ac4d0f07bda11307c193e70c5cfb04c69">ck_linear_rows_bf16_cblas_checked</a></div><div class="ttdeci">int ck_linear_rows_bf16_cblas_checked(const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, float *, size_t, size_t, size_t, size_t)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00673">linear_rows_bf16_checked.c:673</a></div></div>
 <div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ac87421f9c9f5d33ba57368bbe7768753"><div class="ttname"><a href="#ac87421f9c9f5d33ba57368bbe7768753">ck_linear_rows_bf16_checked</a></div><div class="ttdeci">int ck_linear_rows_bf16_checked(const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00556">linear_rows_bf16_checked.c:556</a></div></div>
 <div class="ttc" id="arouted__geglu__bf16__checked_8c_html_aebeef1f53e73d9272b4857842f637050"><div class="ttname"><a href="#aebeef1f53e73d9272b4857842f637050">ck_linear_rows_bf16_blas_checked</a></div><div class="ttdeci">int ck_linear_rows_bf16_blas_checked(const uint16_t *, size_t, const uint16_t *, size_t, uint16_t *, size_t, uint16_t *, size_t, double *, size_t, size_t, size_t, size_t)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__bf16__checked_8c_source.html#l00600">linear_rows_bf16_checked.c:600</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00600">ck_linear_rows_bf16_blas_checked()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00673">ck_linear_rows_bf16_cblas_checked()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00556">ck_linear_rows_bf16_checked()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00822">ck_linear_rows_bf16_packed_checked()</a>.</p>
+<p class="reference">References <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00600">ck_linear_rows_bf16_blas_checked()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00673">ck_linear_rows_bf16_cblas_checked()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00556">ck_linear_rows_bf16_checked()</a>, <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00822">ck_linear_rows_bf16_packed_checked()</a>, and <a class="el" href="linear__rows__bf16__checked_8c_source.html#l00544">ck_linear_rows_bf16_tree64_checked()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1620,161 +2067,160 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">87</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   94</span>{</div>
-<div class="line"><span class="lineno">   95</span>    <span class="comment">// Each sized domain fits a signed 32-bit BLAS extent. Cap products before</span></div>
-<div class="line"><span class="lineno">   96</span>    <span class="comment">// multiplying so all subsequent byte calculations also fit size_t.</span></div>
-<div class="line"><span class="lineno">   97</span>    <span class="keywordflow">if</span> (!rows || !width || !inner || !experts || !top_k || top_k &gt; experts ||</div>
-<div class="line"><span class="lineno">   98</span>        rows &gt; INT_MAX || width &gt; INT_MAX || inner &gt; INT_MAX / 2 || experts &gt; INT32_MAX ||</div>
-<div class="line"><span class="lineno">   99</span>        width &gt; SIZE_MAX / 64 || inner &gt; SIZE_MAX / 64 || rows &gt; SIZE_MAX / (64 * (width + inner)) ||</div>
-<div class="line"><span class="lineno">  100</span>        experts &gt; SIZE_MAX / (64 * width) / inner || top_k &gt; SIZE_MAX / (64 * rows) / width)</div>
-<div class="line"><span class="lineno">  101</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> softcapped = math.gate_cap &gt; 0.0f;</div>
-<div class="line"><span class="lineno">  103</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> staged_swiglu = math.staged_swiglu;</div>
-<div class="line"><span class="lineno">  104</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> projection_mode = math.projection_mode;</div>
-<div class="line"><span class="lineno">  105</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> rh = rows * width, ri = rows * inner;</div>
-<div class="line"><span class="lineno">  106</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> rk = rows * top_k, routed = rk * width;</div>
-<div class="line"><span class="lineno">  107</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> hi = width * inner;</div>
-<div class="line"><span class="lineno">  108</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blas_elements = softcapped || staged_swiglu ? 0 : rh + 2 * ri + (projection_mode == 2 ? 0 : 2 * hi);</div>
-<div class="line"><span class="lineno">  109</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blas_bytes = blas_elements * (projection_mode == 2 ? <span class="keyword">sizeof</span>(float) : <span class="keyword">sizeof</span>(double));</div>
-<div class="line"><span class="lineno">  110</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> float_elements = softcapped ? rh : inner;</div>
-<div class="line"><span class="lineno">  111</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> work_bytes = blas_bytes + 4 * float_elements + 2 * (4 * rh + 5 * ri + routed);</div>
-<div class="line"><span class="lineno">  112</span>    <span class="keywordflow">if</span> (workspace_bytes &lt; work_bytes ||</div>
-<div class="line"><span class="lineno">  113</span>        hidden_elements != rh || selected_elements != rk || route_elements != routed ||</div>
-<div class="line"><span class="lineno">  114</span>        gate_elements != experts * 2 * hi || down_elements != experts * hi)</div>
-<div class="line"><span class="lineno">  115</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  116</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *inputs[] = {input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down};</div>
-<div class="line"><span class="lineno">  117</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {rh * 2, rk * 4, rk * 4, experts * hi * 4, experts * hi * 2};</div>
-<div class="line"><span class="lineno">  118</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> aligns[] = {2, 4, 4, 2, 2};</div>
-<div class="line"><span class="lineno">  119</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(out, rh * 2, 2) || !<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(routes, routed * 2, 2) ||</div>
-<div class="line"><span class="lineno">  120</span>        !<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(workspace, work_bytes, _Alignof(<span class="keywordtype">double</span>)) ||</div>
-<div class="line"><span class="lineno">  121</span>        <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(out, rh * 2, routes, routed * 2) ||</div>
-<div class="line"><span class="lineno">  122</span>        <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(out, rh * 2, workspace, work_bytes) ||</div>
-<div class="line"><span class="lineno">  123</span>        <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(routes, routed * 2, workspace, work_bytes))</div>
-<div class="line"><span class="lineno">  124</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  125</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <span class="keyword">sizeof</span>(inputs) / <span class="keyword">sizeof</span>(inputs[0]); ++i)</div>
-<div class="line"><span class="lineno">  126</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(inputs[i], sizes[i], aligns[i]) ||</div>
-<div class="line"><span class="lineno">  127</span>            <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(inputs[i], sizes[i], out, rh * 2) ||</div>
-<div class="line"><span class="lineno">  128</span>            <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(inputs[i], sizes[i], routes, routed * 2) ||</div>
-<div class="line"><span class="lineno">  129</span>            <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(inputs[i], sizes[i], workspace, work_bytes))</div>
-<div class="line"><span class="lineno">  130</span>            <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  131</span> </div>
-<div class="line"><span class="lineno">  132</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno">  133</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; top_k; ++k) {</div>
-<div class="line"><span class="lineno">  134</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> index = row * top_k + k;</div>
-<div class="line"><span class="lineno">  135</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] &lt; 0 || (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] &gt;= experts || !isfinite(scores[index]))</div>
-<div class="line"><span class="lineno">  136</span>                <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  137</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> previous = 0; previous &lt; k; ++previous)</div>
-<div class="line"><span class="lineno">  138</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] == <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[row * top_k + previous])</div>
-<div class="line"><span class="lineno">  139</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  140</span>        }</div>
-<div class="line"><span class="lineno">  141</span>    }</div>
-<div class="line"><span class="lineno">  142</span> </div>
-<div class="line"><span class="lineno">  143</span>    <span class="keywordtype">double</span> *blas = workspace;</div>
-<div class="line"><span class="lineno">  144</span>    <span class="keywordtype">float</span> *float_work = (<span class="keywordtype">float</span> *)((uint8_t *)workspace + blas_bytes);</div>
-<div class="line"><span class="lineno">  145</span>    uint16_t *gathered = (uint16_t *)(float_work + float_elements);</div>
-<div class="line"><span class="lineno">  146</span>    uint16_t *gate = gathered + rh;</div>
-<div class="line"><span class="lineno">  147</span>    uint16_t *active = gate + 2 * ri;</div>
-<div class="line"><span class="lineno">  148</span>    uint16_t *projected = active + ri;</div>
-<div class="line"><span class="lineno">  149</span>    uint16_t *stage = projected + rh;</div>
-<div class="line"><span class="lineno">  150</span>    uint16_t *accum = stage + rh + 2 * ri;</div>
-<div class="line"><span class="lineno">  151</span>    uint16_t *route_stage = accum + rh;</div>
-<div class="line"><span class="lineno">  152</span>    <span class="keywordflow">if</span> (softcapped) memset(float_work, 0, rh * <span class="keyword">sizeof</span>(*float_work));</div>
-<div class="line"><span class="lineno">  153</span>    <span class="keywordflow">else</span> <span class="keywordflow">if</span> (!staged_swiglu) memset(accum, 0, rh * <span class="keyword">sizeof</span>(*accum));</div>
-<div class="line"><span class="lineno">  154</span>    <span class="keyword">const</span> projection_workspace projection = {</div>
-<div class="line"><span class="lineno">  155</span>        blas, blas_elements, stage, rh + 2 * ri, projection_mode, math.single_row_pairs, math.multi_row_pairs</div>
-<div class="line"><span class="lineno">  156</span>    };</div>
-<div class="line"><span class="lineno">  157</span> </div>
-<div class="line"><span class="lineno">  158</span>    <span class="comment">// Match expert-major index_add order. The route slot is used only to</span></div>
-<div class="line"><span class="lineno">  159</span>    <span class="comment">// associate the input row and scaled probability with this expert.</span></div>
-<div class="line"><span class="lineno">  160</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> expert = 0; expert &lt; experts; ++expert) {</div>
-<div class="line"><span class="lineno">  161</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = 0;</div>
-<div class="line"><span class="lineno">  162</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; rk; ++index)</div>
-<div class="line"><span class="lineno">  163</span>            <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] == expert) {</div>
-<div class="line"><span class="lineno">  164</span>                memcpy(gathered + <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * width, input + (index / top_k) * width, width * 2);</div>
-<div class="line"><span class="lineno">  165</span>                ++<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
-<div class="line"><span class="lineno">  166</span>            }</div>
-<div class="line"><span class="lineno">  167</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</div>
-<div class="line"><span class="lineno">  168</span>            <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  169</span>        <span class="keywordtype">int</span> status = <a class="code hl_function" href="#aae60c8c746510dfd7b8c467359b8bc64">project</a>(gathered, gate_up + expert * 2 * hi, gate, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, width, 2 * inner, projection);</div>
-<div class="line"><span class="lineno">  170</span>        <span class="keywordflow">if</span> (status)</div>
-<div class="line"><span class="lineno">  171</span>            <span class="keywordflow">return</span> status;</div>
-<div class="line"><span class="lineno">  172</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++row) {</div>
-<div class="line"><span class="lineno">  173</span>            <span class="keyword">const</span> uint16_t *gate_row = gate + row * 2 * inner;</div>
-<div class="line"><span class="lineno">  174</span>            uint16_t *active_row = active + row * inner;</div>
-<div class="line"><span class="lineno">  175</span>            <span class="keywordflow">if</span> (softcapped)</div>
-<div class="line"><span class="lineno">  176</span>                status = <a class="code hl_function" href="#a8b3f248dc1b737afe2cff332fa5d2793">softcapped_swiglu</a>(gate_row, gate_row + inner, active_row, inner, math);</div>
-<div class="line"><span class="lineno">  177</span>            <span class="keywordflow">else</span> <span class="keywordflow">if</span> (staged_swiglu)</div>
-<div class="line"><span class="lineno">  178</span>                status = <a class="code hl_function" href="#ab8d1023b270ccba832fb6e334874aa8c">ck_swiglu_bf16_checked</a>(gate_row, gate_row + inner, active_row, float_work, inner);</div>
-<div class="line"><span class="lineno">  179</span>            <span class="keywordflow">else</span></div>
-<div class="line"><span class="lineno">  180</span>                status = <a class="code hl_function" href="#ad247f82b0a5b23793d966f0b4908157f">ck_geglu_tanh_bf16_checked</a>(gate_row, gate_row + inner, active_row, float_work, inner);</div>
-<div class="line"><span class="lineno">  181</span>            <span class="keywordflow">if</span> (status)</div>
-<div class="line"><span class="lineno">  182</span>                <span class="keywordflow">return</span> status;</div>
-<div class="line"><span class="lineno">  183</span>        }</div>
-<div class="line"><span class="lineno">  184</span>        status = <a class="code hl_function" href="#aae60c8c746510dfd7b8c467359b8bc64">project</a>(active, down + expert * hi, projected, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, inner, width, projection);</div>
-<div class="line"><span class="lineno">  185</span>        <span class="keywordflow">if</span> (status)</div>
-<div class="line"><span class="lineno">  186</span>            <span class="keywordflow">return</span> status;</div>
-<div class="line"><span class="lineno">  187</span>        <span class="keywordtype">size_t</span> row = 0;</div>
-<div class="line"><span class="lineno">  188</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; rk; ++index) {</div>
-<div class="line"><span class="lineno">  189</span>            <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] != expert)</div>
-<div class="line"><span class="lineno">  190</span>                <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  191</span>            uint16_t *destination = accum + (index / top_k) * width;</div>
-<div class="line"><span class="lineno">  192</span>            <span class="keyword">const</span> uint16_t *unweighted = projected + row * width;</div>
-<div class="line"><span class="lineno">  193</span>            memcpy(route_stage + index * width, unweighted, width * 2);</div>
-<div class="line"><span class="lineno">  194</span>            <span class="keywordflow">if</span> (staged_swiglu) {</div>
-<div class="line"><span class="lineno">  195</span>                ++row;</div>
-<div class="line"><span class="lineno">  196</span>                <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  197</span>            }</div>
-<div class="line"><span class="lineno">  198</span>            <span class="keywordflow">if</span> (softcapped) {</div>
-<div class="line"><span class="lineno">  199</span>                <span class="keywordtype">float</span> *sum = float_work + (index / top_k) * width;</div>
-<div class="line"><span class="lineno">  200</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = 0; col &lt; width; ++col) {</div>
-<div class="line"><span class="lineno">  201</span>                    <span class="keyword">volatile</span> <span class="keywordtype">float</span> scaled = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unweighted[col]) * scores[index];</div>
-<div class="line"><span class="lineno">  202</span>                    sum[col] += scaled;</div>
-<div class="line"><span class="lineno">  203</span>                }</div>
-<div class="line"><span class="lineno">  204</span>                ++row;</div>
-<div class="line"><span class="lineno">  205</span>                <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  206</span>            }</div>
-<div class="line"><span class="lineno">  207</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = 0; col &lt; width; ++col) {</div>
-<div class="line"><span class="lineno">  208</span>                <span class="keyword">const</span> uint16_t scaled = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unweighted[col]) * scores[index]);</div>
-<div class="line"><span class="lineno">  209</span>                <span class="keyword">const</span> uint16_t sum = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(destination[col]) + <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scaled));</div>
-<div class="line"><span class="lineno">  210</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(sum)))</div>
-<div class="line"><span class="lineno">  211</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  212</span>                destination[col] = sum;</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">94</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  101</span>{</div>
+<div class="line"><span class="lineno">  102</span>    <span class="comment">// Each sized domain fits a signed 32-bit BLAS extent. Cap products before</span></div>
+<div class="line"><span class="lineno">  103</span>    <span class="comment">// multiplying so all subsequent byte calculations also fit size_t.</span></div>
+<div class="line"><span class="lineno">  104</span>    <span class="keywordflow">if</span> (!rows || !width || !inner || !experts || !top_k || top_k &gt; experts ||</div>
+<div class="line"><span class="lineno">  105</span>        rows &gt; INT_MAX || width &gt; INT_MAX || inner &gt; INT_MAX / 2 || experts &gt; INT32_MAX ||</div>
+<div class="line"><span class="lineno">  106</span>        width &gt; SIZE_MAX / 64 || inner &gt; SIZE_MAX / 64 || rows &gt; SIZE_MAX / (64 * (width + inner)) ||</div>
+<div class="line"><span class="lineno">  107</span>        experts &gt; SIZE_MAX / (64 * width) / inner || top_k &gt; SIZE_MAX / (64 * rows) / width)</div>
+<div class="line"><span class="lineno">  108</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  109</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> softcapped = math.gate_cap &gt; 0.0f;</div>
+<div class="line"><span class="lineno">  110</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> staged_swiglu = math.staged_swiglu;</div>
+<div class="line"><span class="lineno">  111</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> projection_mode = math.projection_mode;</div>
+<div class="line"><span class="lineno">  112</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> rh = rows * width, ri = rows * inner;</div>
+<div class="line"><span class="lineno">  113</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> rk = rows * top_k, routed = rk * width;</div>
+<div class="line"><span class="lineno">  114</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> hi = width * inner;</div>
+<div class="line"><span class="lineno">  115</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blas_elements = softcapped || staged_swiglu ? 0 : rh + 2 * ri + (projection_mode == 2 ? 0 : 2 * hi);</div>
+<div class="line"><span class="lineno">  116</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blas_bytes = blas_elements * (projection_mode == 2 ? <span class="keyword">sizeof</span>(float) : <span class="keyword">sizeof</span>(double));</div>
+<div class="line"><span class="lineno">  117</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> float_elements = softcapped ? rh : inner;</div>
+<div class="line"><span class="lineno">  118</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> work_bytes = blas_bytes + 4 * float_elements + 2 * (4 * rh + 5 * ri + routed);</div>
+<div class="line"><span class="lineno">  119</span>    <span class="keywordflow">if</span> (workspace_bytes &lt; work_bytes ||</div>
+<div class="line"><span class="lineno">  120</span>        hidden_elements != rh || selected_elements != rk || route_elements != routed ||</div>
+<div class="line"><span class="lineno">  121</span>        gate_elements != experts * 2 * hi || down_elements != experts * hi)</div>
+<div class="line"><span class="lineno">  122</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  123</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *inputs[] = {input, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, scores, gate_up, down};</div>
+<div class="line"><span class="lineno">  124</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {rh * 2, rk * 4, rk * 4, experts * hi * 4, experts * hi * 2};</div>
+<div class="line"><span class="lineno">  125</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> aligns[] = {2, 4, 4, 2, 2};</div>
+<div class="line"><span class="lineno">  126</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(out, rh * 2, 2) || !<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(routes, routed * 2, 2) ||</div>
+<div class="line"><span class="lineno">  127</span>        !<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(workspace, work_bytes, _Alignof(<span class="keywordtype">double</span>)) ||</div>
+<div class="line"><span class="lineno">  128</span>        <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(out, rh * 2, routes, routed * 2) ||</div>
+<div class="line"><span class="lineno">  129</span>        <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(out, rh * 2, workspace, work_bytes) ||</div>
+<div class="line"><span class="lineno">  130</span>        <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(routes, routed * 2, workspace, work_bytes))</div>
+<div class="line"><span class="lineno">  131</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  132</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <span class="keyword">sizeof</span>(inputs) / <span class="keyword">sizeof</span>(inputs[0]); ++i)</div>
+<div class="line"><span class="lineno">  133</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a759430e867cf2c27f23e26e058c5da81">span</a>(inputs[i], sizes[i], aligns[i]) ||</div>
+<div class="line"><span class="lineno">  134</span>            <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(inputs[i], sizes[i], out, rh * 2) ||</div>
+<div class="line"><span class="lineno">  135</span>            <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(inputs[i], sizes[i], routes, routed * 2) ||</div>
+<div class="line"><span class="lineno">  136</span>            <a class="code hl_function" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a>(inputs[i], sizes[i], workspace, work_bytes))</div>
+<div class="line"><span class="lineno">  137</span>            <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  138</span> </div>
+<div class="line"><span class="lineno">  139</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  140</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; top_k; ++k) {</div>
+<div class="line"><span class="lineno">  141</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> index = row * top_k + k;</div>
+<div class="line"><span class="lineno">  142</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] &lt; 0 || (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] &gt;= experts || !isfinite(scores[index]))</div>
+<div class="line"><span class="lineno">  143</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  144</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> previous = 0; previous &lt; k; ++previous)</div>
+<div class="line"><span class="lineno">  145</span>                <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] == <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[row * top_k + previous])</div>
+<div class="line"><span class="lineno">  146</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  147</span>        }</div>
+<div class="line"><span class="lineno">  148</span>    }</div>
+<div class="line"><span class="lineno">  149</span> </div>
+<div class="line"><span class="lineno">  150</span>    <span class="keywordtype">double</span> *blas = workspace;</div>
+<div class="line"><span class="lineno">  151</span>    <span class="keywordtype">float</span> *float_work = (<span class="keywordtype">float</span> *)((uint8_t *)workspace + blas_bytes);</div>
+<div class="line"><span class="lineno">  152</span>    uint16_t *gathered = (uint16_t *)(float_work + float_elements);</div>
+<div class="line"><span class="lineno">  153</span>    uint16_t *gate = gathered + rh;</div>
+<div class="line"><span class="lineno">  154</span>    uint16_t *active = gate + 2 * ri;</div>
+<div class="line"><span class="lineno">  155</span>    uint16_t *projected = active + ri;</div>
+<div class="line"><span class="lineno">  156</span>    uint16_t *stage = projected + rh;</div>
+<div class="line"><span class="lineno">  157</span>    uint16_t *accum = stage + rh + 2 * ri;</div>
+<div class="line"><span class="lineno">  158</span>    uint16_t *route_stage = accum + rh;</div>
+<div class="line"><span class="lineno">  159</span>    <span class="keywordflow">if</span> (softcapped) memset(float_work, 0, rh * <span class="keyword">sizeof</span>(*float_work));</div>
+<div class="line"><span class="lineno">  160</span>    <span class="keywordflow">else</span> <span class="keywordflow">if</span> (!staged_swiglu) memset(accum, 0, rh * <span class="keyword">sizeof</span>(*accum));</div>
+<div class="line"><span class="lineno">  161</span>    <span class="keyword">const</span> projection_workspace projection = {</div>
+<div class="line"><span class="lineno">  162</span>        blas, blas_elements, stage, rh + 2 * ri, projection_mode, math.single_row_pairs, math.multi_row_pairs</div>
+<div class="line"><span class="lineno">  163</span>    };</div>
+<div class="line"><span class="lineno">  164</span> </div>
+<div class="line"><span class="lineno">  165</span>    <span class="comment">// Match expert-major index_add order. The route slot is used only to</span></div>
+<div class="line"><span class="lineno">  166</span>    <span class="comment">// associate the input row and scaled probability with this expert.</span></div>
+<div class="line"><span class="lineno">  167</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> expert = 0; expert &lt; experts; ++expert) {</div>
+<div class="line"><span class="lineno">  168</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = 0;</div>
+<div class="line"><span class="lineno">  169</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; rk; ++index)</div>
+<div class="line"><span class="lineno">  170</span>            <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] == expert) {</div>
+<div class="line"><span class="lineno">  171</span>                memcpy(gathered + <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * width, input + (index / top_k) * width, width * 2);</div>
+<div class="line"><span class="lineno">  172</span>                ++<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  173</span>            }</div>
+<div class="line"><span class="lineno">  174</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</div>
+<div class="line"><span class="lineno">  175</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  176</span>        <span class="keywordtype">int</span> status = <a class="code hl_function" href="#aae60c8c746510dfd7b8c467359b8bc64">project</a>(gathered, gate_up + expert * 2 * hi, gate, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, width, 2 * inner, projection);</div>
+<div class="line"><span class="lineno">  177</span>        <span class="keywordflow">if</span> (status)</div>
+<div class="line"><span class="lineno">  178</span>            <span class="keywordflow">return</span> status;</div>
+<div class="line"><span class="lineno">  179</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++row) {</div>
+<div class="line"><span class="lineno">  180</span>            <span class="keyword">const</span> uint16_t *gate_row = gate + row * 2 * inner;</div>
+<div class="line"><span class="lineno">  181</span>            uint16_t *active_row = active + row * inner;</div>
+<div class="line"><span class="lineno">  182</span>            <span class="keywordflow">if</span> (softcapped)</div>
+<div class="line"><span class="lineno">  183</span>                status = <a class="code hl_function" href="#a8b3f248dc1b737afe2cff332fa5d2793">softcapped_swiglu</a>(gate_row, gate_row + inner, active_row, inner, math);</div>
+<div class="line"><span class="lineno">  184</span>            <span class="keywordflow">else</span> <span class="keywordflow">if</span> (staged_swiglu)</div>
+<div class="line"><span class="lineno">  185</span>                status = <a class="code hl_function" href="#ab8d1023b270ccba832fb6e334874aa8c">ck_swiglu_bf16_checked</a>(gate_row, gate_row + inner, active_row, float_work, inner);</div>
+<div class="line"><span class="lineno">  186</span>            <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">  187</span>                status = <a class="code hl_function" href="#ad247f82b0a5b23793d966f0b4908157f">ck_geglu_tanh_bf16_checked</a>(gate_row, gate_row + inner, active_row, float_work, inner);</div>
+<div class="line"><span class="lineno">  188</span>            <span class="keywordflow">if</span> (status)</div>
+<div class="line"><span class="lineno">  189</span>                <span class="keywordflow">return</span> status;</div>
+<div class="line"><span class="lineno">  190</span>        }</div>
+<div class="line"><span class="lineno">  191</span>        status = <a class="code hl_function" href="#aae60c8c746510dfd7b8c467359b8bc64">project</a>(active, down + expert * hi, projected, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, inner, width, projection);</div>
+<div class="line"><span class="lineno">  192</span>        <span class="keywordflow">if</span> (status)</div>
+<div class="line"><span class="lineno">  193</span>            <span class="keywordflow">return</span> status;</div>
+<div class="line"><span class="lineno">  194</span>        <span class="keywordtype">size_t</span> row = 0;</div>
+<div class="line"><span class="lineno">  195</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> index = 0; index &lt; rk; ++index) {</div>
+<div class="line"><span class="lineno">  196</span>            <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[index] != expert)</div>
+<div class="line"><span class="lineno">  197</span>                <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  198</span>            uint16_t *destination = accum + (index / top_k) * width;</div>
+<div class="line"><span class="lineno">  199</span>            <span class="keyword">const</span> uint16_t *unweighted = projected + row * width;</div>
+<div class="line"><span class="lineno">  200</span>            memcpy(route_stage + index * width, unweighted, width * 2);</div>
+<div class="line"><span class="lineno">  201</span>            <span class="keywordflow">if</span> (staged_swiglu) {</div>
+<div class="line"><span class="lineno">  202</span>                ++row;</div>
+<div class="line"><span class="lineno">  203</span>                <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  204</span>            }</div>
+<div class="line"><span class="lineno">  205</span>            <span class="keywordflow">if</span> (softcapped) {</div>
+<div class="line"><span class="lineno">  206</span>                <span class="keywordtype">float</span> *sum = float_work + (index / top_k) * width;</div>
+<div class="line"><span class="lineno">  207</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = 0; col &lt; width; ++col) {</div>
+<div class="line"><span class="lineno">  208</span>                    <span class="keyword">volatile</span> <span class="keywordtype">float</span> scaled = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unweighted[col]) * scores[index];</div>
+<div class="line"><span class="lineno">  209</span>                    sum[col] += scaled;</div>
+<div class="line"><span class="lineno">  210</span>                }</div>
+<div class="line"><span class="lineno">  211</span>                ++row;</div>
+<div class="line"><span class="lineno">  212</span>                <span class="keywordflow">continue</span>;</div>
 <div class="line"><span class="lineno">  213</span>            }</div>
-<div class="line"><span class="lineno">  214</span>            ++row;</div>
-<div class="line"><span class="lineno">  215</span>        }</div>
-<div class="line"><span class="lineno">  216</span>    }</div>
-<div class="line"><span class="lineno">  217</span>    <span class="keywordflow">if</span> (staged_swiglu) {</div>
-<div class="line"><span class="lineno">  218</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row)</div>
-<div class="line"><span class="lineno">  219</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = 0; col &lt; width; ++col) {</div>
-<div class="line"><span class="lineno">  220</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno">  221</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
-<div class="line"><span class="lineno">  222</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> index = row * top_k + <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
-<div class="line"><span class="lineno">  223</span>                    <span class="keyword">volatile</span> <span class="keywordtype">float</span> scaled = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(route_stage[index * width + col]) * scores[index];</div>
-<div class="line"><span class="lineno">  224</span>                    sum += scaled;</div>
-<div class="line"><span class="lineno">  225</span>                }</div>
-<div class="line"><span class="lineno">  226</span>                accum[row * width + col] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(sum);</div>
-<div class="line"><span class="lineno">  227</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(accum[row * width + col])))</div>
-<div class="line"><span class="lineno">  228</span>                    <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  229</span>            }</div>
-<div class="line"><span class="lineno">  230</span>    } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (softcapped)</div>
-<div class="line"><span class="lineno">  231</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; rh; ++i) {</div>
-<div class="line"><span class="lineno">  232</span>            accum[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(float_work[i]);</div>
-<div class="line"><span class="lineno">  233</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(accum[i]))) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  234</span>        }</div>
-<div class="line"><span class="lineno">  235</span>    memcpy(out, accum, rh * 2);</div>
-<div class="line"><span class="lineno">  236</span>    memcpy(routes, route_stage, routed * 2);</div>
-<div class="line"><span class="lineno">  237</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  238</span>}</div>
-<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a8b3f248dc1b737afe2cff332fa5d2793"><div class="ttname"><a href="#a8b3f248dc1b737afe2cff332fa5d2793">softcapped_swiglu</a></div><div class="ttdeci">static int softcapped_swiglu(const uint16_t *gate, const uint16_t *up, uint16_t *output, size_t inner, expert_arithmetic math)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00071">routed_geglu_bf16_checked.c:71</a></div></div>
-<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_aae60c8c746510dfd7b8c467359b8bc64"><div class="ttname"><a href="#aae60c8c746510dfd7b8c467359b8bc64">project</a></div><div class="ttdeci">static int project(const uint16_t *input, const uint16_t *weight, uint16_t *out, size_t rows, size_t in_width, size_t out_width, projection_workspace work)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00031">routed_geglu_bf16_checked.c:31</a></div></div>
+<div class="line"><span class="lineno">  214</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = 0; col &lt; width; ++col) {</div>
+<div class="line"><span class="lineno">  215</span>                <span class="keyword">const</span> uint16_t scaled = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(unweighted[col]) * scores[index]);</div>
+<div class="line"><span class="lineno">  216</span>                <span class="keyword">const</span> uint16_t sum = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(destination[col]) + <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(scaled));</div>
+<div class="line"><span class="lineno">  217</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(sum)))</div>
+<div class="line"><span class="lineno">  218</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  219</span>                destination[col] = sum;</div>
+<div class="line"><span class="lineno">  220</span>            }</div>
+<div class="line"><span class="lineno">  221</span>            ++row;</div>
+<div class="line"><span class="lineno">  222</span>        }</div>
+<div class="line"><span class="lineno">  223</span>    }</div>
+<div class="line"><span class="lineno">  224</span>    <span class="keywordflow">if</span> (staged_swiglu) {</div>
+<div class="line"><span class="lineno">  225</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row)</div>
+<div class="line"><span class="lineno">  226</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> col = 0; col &lt; width; ++col) {</div>
+<div class="line"><span class="lineno">  227</span>                <span class="keywordtype">float</span> sum = 0.0f;</div>
+<div class="line"><span class="lineno">  228</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
+<div class="line"><span class="lineno">  229</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> index = row * top_k + <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
+<div class="line"><span class="lineno">  230</span>                    <span class="keyword">volatile</span> <span class="keywordtype">float</span> scaled = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(route_stage[index * width + col]) * scores[index];</div>
+<div class="line"><span class="lineno">  231</span>                    sum += scaled;</div>
+<div class="line"><span class="lineno">  232</span>                }</div>
+<div class="line"><span class="lineno">  233</span>                accum[row * width + col] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(sum);</div>
+<div class="line"><span class="lineno">  234</span>                <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(accum[row * width + col])))</div>
+<div class="line"><span class="lineno">  235</span>                    <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  236</span>            }</div>
+<div class="line"><span class="lineno">  237</span>    } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (softcapped)</div>
+<div class="line"><span class="lineno">  238</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; rh; ++i) {</div>
+<div class="line"><span class="lineno">  239</span>            accum[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(float_work[i]);</div>
+<div class="line"><span class="lineno">  240</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(accum[i]))) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  241</span>        }</div>
+<div class="line"><span class="lineno">  242</span>    memcpy(out, accum, rh * 2);</div>
+<div class="line"><span class="lineno">  243</span>    memcpy(routes, route_stage, routed * 2);</div>
+<div class="line"><span class="lineno">  244</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  245</span>}</div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_a8b3f248dc1b737afe2cff332fa5d2793"><div class="ttname"><a href="#a8b3f248dc1b737afe2cff332fa5d2793">softcapped_swiglu</a></div><div class="ttdeci">static int softcapped_swiglu(const uint16_t *gate, const uint16_t *up, uint16_t *output, size_t inner, expert_arithmetic math)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00078">routed_geglu_bf16_checked.c:78</a></div></div>
+<div class="ttc" id="arouted__geglu__bf16__checked_8c_html_aae60c8c746510dfd7b8c467359b8bc64"><div class="ttname"><a href="#aae60c8c746510dfd7b8c467359b8bc64">project</a></div><div class="ttdeci">static int project(const uint16_t *input, const uint16_t *weight, uint16_t *out, size_t rows, size_t in_width, size_t out_width, projection_workspace work)</div><div class="ttdef"><b>Definition</b> <a href="routed__geglu__bf16__checked_8c_source.html#l00034">routed_geglu_bf16_checked.c:34</a></div></div>
 <div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ab8d1023b270ccba832fb6e334874aa8c"><div class="ttname"><a href="#ab8d1023b270ccba832fb6e334874aa8c">ck_swiglu_bf16_checked</a></div><div class="ttdeci">int ck_swiglu_bf16_checked(const uint16_t *, const uint16_t *, uint16_t *, float *, size_t)</div><div class="ttdef"><b>Definition</b> <a href="bf16__checked__tensor__ops_8c_source.html#l00175">bf16_checked_tensor_ops.c:175</a></div></div>
 <div class="ttc" id="arouted__geglu__bf16__checked_8c_html_ad247f82b0a5b23793d966f0b4908157f"><div class="ttname"><a href="#ad247f82b0a5b23793d966f0b4908157f">ck_geglu_tanh_bf16_checked</a></div><div class="ttdeci">int ck_geglu_tanh_bf16_checked(const uint16_t *, const uint16_t *, uint16_t *, float *, size_t)</div><div class="ttdef"><b>Definition</b> <a href="bf16__checked__tensor__ops_8c_source.html#l00161">bf16_checked_tensor_ops.c:161</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00161">ck_geglu_tanh_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00175">ck_swiglu_bf16_checked()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00059">overlaps()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00031">project()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00071">softcapped_swiglu()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00054">span()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00161">ck_geglu_tanh_bf16_checked()</a>, <a class="el" href="bf16__checked__tensor__ops_8c_source.html#l00175">ck_swiglu_bf16_checked()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="tokenizer_8h_source.html#l00447">ids</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00066">overlaps()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00034">project()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00078">softcapped_swiglu()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00061">span()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00256">ck_routed_geglu_bf16_cblas_checked()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00241">ck_routed_geglu_bf16_checked()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00269">ck_routed_softcapped_experts_checked_bf16()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00284">ck_routed_swiglu_fp32_route_sum_bf16_checked()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00299">ck_routed_swiglu_packed_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00263">ck_routed_geglu_bf16_cblas_checked()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00248">ck_routed_geglu_bf16_checked()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00276">ck_routed_softcapped_experts_checked_bf16()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00291">ck_routed_swiglu_fp32_route_sum_bf16_checked()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00319">ck_routed_swiglu_packed_bf16_checked()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00304">ck_routed_swiglu_tree64_fp32_route_sum_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1820,24 +2266,24 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00071">71</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   73</span>{</div>
-<div class="line"><span class="lineno">   74</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> gate_scale = 1.0f / math.gate_cap, up_scale = 1.0f / math.up_cap;</div>
-<div class="line"><span class="lineno">   75</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; inner; ++i) {</div>
-<div class="line"><span class="lineno">   76</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> g = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(gate[i]), u = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(up[i]);</div>
-<div class="line"><span class="lineno">   77</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bounded_gate = tanhf(g * gate_scale) * math.gate_cap;</div>
-<div class="line"><span class="lineno">   78</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bounded_up = tanhf(u * up_scale) * math.up_cap;</div>
-<div class="line"><span class="lineno">   79</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> sigmoid = 1.0f / (1.0f + expf(-g));</div>
-<div class="line"><span class="lineno">   80</span>        <span class="keyword">const</span> uint16_t value = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>((bounded_gate * sigmoid) * bounded_up);</div>
-<div class="line"><span class="lineno">   81</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(value))) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   82</span>        output[i] = value;</div>
-<div class="line"><span class="lineno">   83</span>    }</div>
-<div class="line"><span class="lineno">   84</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   85</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00078">78</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   80</span>{</div>
+<div class="line"><span class="lineno">   81</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> gate_scale = 1.0f / math.gate_cap, up_scale = 1.0f / math.up_cap;</div>
+<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; inner; ++i) {</div>
+<div class="line"><span class="lineno">   83</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> g = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(gate[i]), u = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(up[i]);</div>
+<div class="line"><span class="lineno">   84</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bounded_gate = tanhf(g * gate_scale) * math.gate_cap;</div>
+<div class="line"><span class="lineno">   85</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bounded_up = tanhf(u * up_scale) * math.up_cap;</div>
+<div class="line"><span class="lineno">   86</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> sigmoid = 1.0f / (1.0f + expf(-g));</div>
+<div class="line"><span class="lineno">   87</span>        <span class="keyword">const</span> uint16_t value = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>((bounded_gate * sigmoid) * bounded_up);</div>
+<div class="line"><span class="lineno">   88</span>        <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(value))) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">   89</span>        output[i] = value;</div>
+<div class="line"><span class="lineno">   90</span>    }</div>
+<div class="line"><span class="lineno">   91</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   92</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
 
 </div>
 </div>
@@ -1873,12 +2319,50 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00054">54</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   55</span>{</div>
-<div class="line"><span class="lineno">   56</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % alignment == 0 &amp;&amp; bytes &lt;= UINTPTR_MAX - (uintptr_t)ptr;</div>
-<div class="line"><span class="lineno">   57</span>}</div>
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00061">61</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   62</span>{</div>
+<div class="line"><span class="lineno">   63</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % alignment == 0 &amp;&amp; bytes &lt;= UINTPTR_MAX - (uintptr_t)ptr;</div>
+<div class="line"><span class="lineno">   64</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00320">ck_full_softmax_topk_unrenormalized_f32_checked()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00087">routed_experts_bf16_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00382">full_softmax_topk()</a>, and <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00094">routed_experts_bf16_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a9bf41b9e85aa6f6b84eff73f63076239" name="a9bf41b9e85aa6f6b84eff73f63076239"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9bf41b9e85aa6f6b84eff73f63076239">&#9670;&#160;</a></span>swap_slot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void swap_slot </td>
+          <td>(</td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>a</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>b</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00342">342</a> of file <a class="el" href="routed__geglu__bf16__checked_8c_source.html">routed_geglu_bf16_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  343</span>{</div>
+<div class="line"><span class="lineno">  344</span>    int32_t tmp = *a;</div>
+<div class="line"><span class="lineno">  345</span>    *a = *b;</div>
+<div class="line"><span class="lineno">  346</span>    *b = tmp;</div>
+<div class="line"><span class="lineno">  347</span>}</div>
+</div><!-- fragment -->
+<p class="reference">Referenced by <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00349">partition_routes()</a>.</p>
 
 </div>
 </div>

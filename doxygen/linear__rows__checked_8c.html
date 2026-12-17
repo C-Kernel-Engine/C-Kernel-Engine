@@ -137,6 +137,7 @@ $(function(){initNavTree('linear__rows__checked_8c.html','',''); });
 Functions</h2></td></tr>
 <tr class="memitem:ae7816c3478a9999aad8dddcdce467cc7" id="r_ae7816c3478a9999aad8dddcdce467cc7"><td class="memItemLeft" align="right" valign="top">static double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae7816c3478a9999aad8dddcdce467cc7">dot_bias</a> (const float *input, const float *weight, size_t width, float bias)</td></tr>
 <tr class="memitem:a469b317a12f3fcd24df8ecc6ef2784b7" id="r_a469b317a12f3fcd24df8ecc6ef2784b7"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a469b317a12f3fcd24df8ecc6ef2784b7">linear_rows_checked_f32</a> (const float *input, size_t input_elements, size_t input_stride, const float *weight, size_t weight_elements, size_t weight_stride, const float *bias, size_t bias_elements, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t input_channels, size_t output_channels)</td></tr>
+<tr class="memitem:a46e87c0356a29cf82b03a1dfec546310" id="r_a46e87c0356a29cf82b03a1dfec546310"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a46e87c0356a29cf82b03a1dfec546310">linear_rows_checked_lanes8_f32</a> (const float *input, size_t input_elements, size_t input_stride, const float *weight, size_t weight_elements, size_t weight_stride, const float *bias, size_t bias_elements, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t input_channels, size_t output_channels)</td></tr>
 <tr class="memitem:a43a2bce256149887d9ed75bace12e37b" id="r_a43a2bce256149887d9ed75bace12e37b"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a> (size_t rows, size_t stride, size_t width, size_t elements)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -425,6 +426,114 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a46e87c0356a29cf82b03a1dfec546310" name="a46e87c0356a29cf82b03a1dfec546310"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46e87c0356a29cf82b03a1dfec546310">&#9670;&#160;</a></span>linear_rows_checked_lanes8_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_checked_lanes8_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>bias</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>bias_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_stride</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_channels</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__checked_8c_source.html#l00502">502</a> of file <a class="el" href="linear__rows__checked_8c_source.html">linear_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  508</span>{</div>
+<div class="line"><span class="lineno">  509</span>    <span class="keywordflow">if</span> (!input || !weight || !output || bias || bias_elements ||</div>
+<div class="line"><span class="lineno">  510</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(rows, input_stride, input_channels, input_elements) ||</div>
+<div class="line"><span class="lineno">  511</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(output_channels, weight_stride, input_channels, weight_elements) ||</div>
+<div class="line"><span class="lineno">  512</span>        !<a class="code hl_function" href="#a43a2bce256149887d9ed75bace12e37b">span_fits</a>(rows, output_stride, output_channels, output_elements))</div>
+<div class="line"><span class="lineno">  513</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  514</span> </div>
+<div class="line"><span class="lineno">  515</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a> = 0; <a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a> &lt;= 1; ++<a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a>) {</div>
+<div class="line"><span class="lineno">  516</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  517</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; output_channels; ++o) {</div>
+<div class="line"><span class="lineno">  518</span>                <span class="keywordtype">float</span> a[8] = {0};</div>
+<div class="line"><span class="lineno">  519</span>                <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; input_channels; ++i) {</div>
+<div class="line"><span class="lineno">  520</span>                    a[i % 8] = fmaf(input[r*input_stride+i], weight[o*weight_stride+i], a[i % 8]);</div>
+<div class="line"><span class="lineno">  521</span>                }</div>
+<div class="line"><span class="lineno">  522</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> sum = ((a[0]+a[1])+(a[4]+a[5])) + ((a[2]+a[3])+(a[6]+a[7]));</div>
+<div class="line"><span class="lineno">  523</span>                <span class="keywordflow">if</span> (!isfinite(sum)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  524</span>                <span class="keywordflow">if</span> (<a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a>) output[r*output_stride+o] = sum;</div>
+<div class="line"><span class="lineno">  525</span>            }</div>
+<div class="line"><span class="lineno">  526</span>        }</div>
+<div class="line"><span class="lineno">  527</span>    }</div>
+<div class="line"><span class="lineno">  528</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  529</span>}</div>
+<div class="ttc" id="adecision__scoring__backward_8c_html_a9c0c6890d6e4f11c644bfa025e272610"><div class="ttname"><a href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a></div><div class="ttdeci">static int publish(const int32_t *indices, float *dl, float *dr, float *scratch, size_t groups, size_t rows, size_t channels, size_t nl, size_t nr)</div><div class="ttdef"><b>Definition</b> <a href="decision__scoring__backward_8c_source.html#l00036">decision_scoring_backward.c:36</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="decision__scoring__backward_8c_source.html#l00036">publish()</a>, and <a class="el" href="linear__rows__checked_8c_source.html#l00007">span_fits()</a>.</p>
+
+</div>
+</div>
 <a id="a43a2bce256149887d9ed75bace12e37b" name="a43a2bce256149887d9ed75bace12e37b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a43a2bce256149887d9ed75bace12e37b">&#9670;&#160;</a></span>span_fits()</h2>
 
@@ -469,7 +578,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   11</span>           (rows - 1) * stride + width &lt;= elements;</div>
 <div class="line"><span class="lineno">   12</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="linear__rows__checked_8c_source.html#l00358">linear_rows_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__checked_8c_source.html#l00358">linear_rows_checked_f32()</a>, and <a class="el" href="linear__rows__checked_8c_source.html#l00502">linear_rows_checked_lanes8_f32()</a>.</p>
 
 </div>
 </div>

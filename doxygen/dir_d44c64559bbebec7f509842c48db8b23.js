@@ -7,6 +7,7 @@ var dir_d44c64559bbebec7f509842c48db8b23 =
     [ "checked_bf16_dot.h", "checked__bf16__dot_8h.html", "checked__bf16__dot_8h" ],
     [ "checked_parallel.h", "checked__parallel_8h.html", "checked__parallel_8h" ],
     [ "checked_q4_k_activation.h", "checked__q4__k__activation_8h.html", "checked__q4__k__activation_8h" ],
+    [ "checked_softmax_fp32.h", "checked__softmax__fp32_8h.html", "checked__softmax__fp32_8h" ],
     [ "ck_decoder_features.h", "ck__decoder__features_8h.html", "ck__decoder__features_8h" ],
     [ "ck_exp_reduced.h", "ck__exp__reduced_8h.html", null ],
     [ "ck_features.h", "ck__features_8h.html", "ck__features_8h" ],
