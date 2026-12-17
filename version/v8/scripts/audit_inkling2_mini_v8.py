@@ -12,6 +12,7 @@ import struct
 from urllib.request import Request, urlopen
 
 MODEL_ID = "thinkingmachines/Inkling-2-Mini"
+BASE_ID = MODEL_ID + "-Base"
 _FILENAMES = ("config.json", "model.safetensors.index.json", "safetensors-header.json", "hf_quant_config.json")
 _MAX_METADATA = 2 * 1024 * 1024
 _LAYER = "model.llm.layers."
@@ -147,7 +148,23 @@ def audit(config, index, header, quant):
                                 ("forget", [hidden, rank])):
                 tensor(f"{weight_prefix}{controller}.{name}_weight", "BF16", shape)
 
+    vision = config.get("vision_config")
+    if vision is not None:
+        width, patch, merge, inner_width = (vision[k] for k in (
+            "hidden_size", "native_patch_size", "adapter_merge_size", "projection_hidden_dim"))
+        if (vision["text_hidden_size"] != hidden or vision["projector_bias"] is not False
+                or any(type(x) is not int or x <= 0 for x in (width, patch, merge, inner_width))):
+            raise ValueError("unsupported vision bridge geometry")
+        tensor("model.visual.backbone.embeddings.patch_embedding.weight", "BF16", [width, 3 * patch**2])
+        tensor("model.visual.proj_in.weight", "BF16", [inner_width, width * merge**2])
+        tensor("model.visual.proj_out.weight", "BF16", [hidden, inner_width])
+
     return {
+        "eos_token_id": config.get("eos_token_id"),
+        "model_max_length": text.get("model_max_length"),
+        "vision_configured": vision is not None,
+        "mtp_configured": config.get("mtp_config") is not None,
+        "main_shard_mtp_tensors": sum("mtp" in name.split(".") for name in header),
         "schema": "cke.inkling2_mini.import_audit.v1",
         "status": "METADATA_VALIDATED",
         "source_payload_bytes": payload_bytes,
@@ -175,9 +192,11 @@ def _unique_object(pairs):
     return obj
 
 
-def fetch_metadata(revision):
+def fetch_metadata(revision, model=MODEL_ID):
     """Fetch publisher metadata and only the header bytes of the main shard."""
-    base = f"https://huggingface.co/{MODEL_ID}/resolve/{revision}/"
+    if model not in (MODEL_ID, BASE_ID) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("expected a known Inkling model and a pinned revision")
+    base = f"https://huggingface.co/{model}/resolve/{revision}/"
     assets = {}
     for name in ("config.json", "model.safetensors.index.json", "hf_quant_config.json"):
         with urlopen(base + name, timeout=20) as response:
@@ -219,6 +238,7 @@ def fetch_metadata(revision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path, help="directory with raw metadata and extracted safetensors-header.json")
+    parser.add_argument("--model", choices=(MODEL_ID, BASE_ID), default=MODEL_ID)
     parser.add_argument("--revision", required=True, help="publisher revision used to fetch these inputs")
     parser.add_argument("--fetch", action="store_true", help="download metadata into a new directory")
     args = parser.parse_args()
@@ -227,19 +247,21 @@ def main():
     try:
         if args.fetch and args.snapshot.exists():
             raise ValueError("--fetch requires a new snapshot directory")
-        assets = (fetch_metadata(args.revision) if args.fetch else
+        assets = (fetch_metadata(args.revision, args.model) if args.fetch else
                   {name: (args.snapshot / name).read_bytes() for name in _FILENAMES})
         config, index, header, quant = (
             json.loads(assets[name], object_pairs_hook=_unique_object) for name in _FILENAMES
         )
         report = audit(config, index, header, quant)
+        if report["mtp_configured"] != (args.model == MODEL_ID):
+            raise ValueError("MTP configuration disagrees with selected Inkling variant")
         if args.fetch:
             args.snapshot.mkdir(mode=0o700)
             for name, content in assets.items():
                 (args.snapshot / name).write_bytes(content)
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.error(str(error))
-    report["source_model"] = MODEL_ID
+    report["source_model"] = args.model
     report["source_revision"] = args.revision
     report["source_metadata_sha256"] = {name: hashlib.sha256(content).hexdigest()
                                          for name, content in assets.items()}
