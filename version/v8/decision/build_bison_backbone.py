@@ -16,11 +16,12 @@ class Layer:
 class Backbone:
     """Author operations, buffer dimensions and checkpoint bindings for native lowering."""
 
-    def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False):
+    def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False, projection=None):
         if any(type(n) is not int or n <= 0 for n in (rows, table_rows, width, heads, inner)):
             raise ValueError("positive integer backbone dimensions required")
         self.rows, self.width, self.heads, self.inner, self.epsilon = rows, width, heads, inner, epsilon
         self.blas, self.cblas = blas, cblas
+        self.projection = projection
         self.graph, self.config = ingress(
             rows, table_rows=table_rows, width=width, q_width=heads, kv_width=heads, epsilon=epsilon,
         )
@@ -59,6 +60,8 @@ class Backbone:
         self.ops.append(node)
         return name
 
+    norm_provider = "rmsnorm_rows_weighted_single_round_bf16_checked"
+
     def norm(self, name, source, weight, tiles, width, shape):
         n = tiles * width
         return self.emit(name, "rmsnorm_rows_bf16_checked", {"input": source}, {
@@ -67,7 +70,7 @@ class Backbone:
                                "output_elements": n, "work_elements": n + width,
                                "rows": tiles, "width": width},
         }, shape, weights={"gamma": (weight, [width], "BF16")},
-            provider="rmsnorm_rows_weighted_single_round_bf16_checked")
+            provider=self.norm_provider)
 
     def project(self, name, source, weight, width, channels):
         rows = self.rows
@@ -76,7 +79,7 @@ class Backbone:
             "input_elements": rows * width, "weight_elements": channels * width,
             "output_elements": rows * channels, "staged_elements": rows * channels,
         }
-        provider = None
+        provider = self.projection
         if self.cblas:
             provider = "linear_rows_bf16_cblas_checked"
             constants.pop("staged_elements")
@@ -107,6 +110,20 @@ class Backbone:
         return self.emit(name, op, inputs, {"N": count, "call_constants": constants},
                          [self.rows, width], weights=weights, output="out")
 
+    def attend(self, prefix, q, k, v, dim, kv, visibility, scale):
+        rows, heads = self.rows, self.heads
+        qwidth, kvwidth = heads * dim, kv * dim
+        return self.emit(prefix + "context", "attention_ranges_checked", {
+            "query": q, "key": k, "value": v, "ranges": f"external:{visibility}_ranges",
+        }, {"Q": rows, "S": rows, "H": heads, "G": kv, "D": dim,
+            "X": rows * qwidth + rows, "scale": scale, "call_constants": {
+                "query_elements": rows * qwidth, "key_elements": rows * kvwidth,
+                "value_elements": rows * kvwidth, "output_elements": rows * qwidth,
+                "scratch_elements": rows * qwidth + rows, "range_elements": rows * 4,
+                "query_tokens": rows, "memory_tokens": rows, "heads": heads,
+                "kv_heads": kv, "head_dim": dim,
+            }}, [rows, qwidth], provider="attention_ranges_checked_bf16")
+
     def layer(self, index, layer, source, *, moe=None):
         if (layer.visibility not in {"sliding", "full"} or type(layer.kv_heads) is not int or
             layer.kv_heads < 1 or self.heads % layer.kv_heads or type(layer.head_dim) is not int or
@@ -131,16 +148,7 @@ class Backbone:
         v = self.norm(prefix + "vnorm", v, f"unit.{dim}", rows * kv, dim, [rows, kvwidth])
         q = self.rotate(prefix + "qrope", q, heads, dim, layer.visibility)
         k = self.rotate(prefix + "krope", k, kv, dim, layer.visibility)
-        attention = self.emit(prefix + "context", "attention_ranges_checked", {
-            "query": q, "key": k, "value": v, "ranges": f"external:{layer.visibility}_ranges",
-        }, {"Q": rows, "S": rows, "H": heads, "G": kv, "D": dim,
-            "X": rows * qwidth + rows, "scale": 1.0, "call_constants": {
-                "query_elements": rows * qwidth, "key_elements": rows * kvwidth,
-                "value_elements": rows * kvwidth, "output_elements": rows * qwidth,
-                "scratch_elements": rows * qwidth + rows, "range_elements": rows * 4,
-                "query_tokens": rows, "memory_tokens": rows, "heads": heads,
-                "kv_heads": kv, "head_dim": dim,
-            }}, [rows, qwidth], provider="attention_ranges_checked_bf16")
+        attention = self.attend(prefix, q, k, v, dim, kv, layer.visibility, 1.0)
         attention = self.project(prefix + "attn_out", attention, weight + "self_attn.o_proj.weight", qwidth, width)
         attention = hidden_norm("attn_norm", attention, "post_attention_layernorm.weight")
         residual = self.pointwise(prefix + "residual", "add_bf16_checked",
@@ -163,13 +171,15 @@ class Backbone:
         return self.pointwise(prefix + "output", "scale_bf16_checked", {"input": result}, width,
                               weights={"weight": (weight + "layer_scalar", [1], "BF16")})
 
-    def readout(self, source, questions, labels):
-        norm = self.norm("final_hidden", source, "model.language_model.norm.weight",
+    def readout(self, source, questions, labels, *, norm_weight="model.language_model.norm.weight"):
+        norm = self.norm("final_hidden", source, norm_weight,
                          self.rows, self.width, [self.rows, self.width])
         readout = option_readout_graph(self.rows, questions, self.width, labels)
         for name, dtype in (("answer_rows", "i32"), ("selected", "bf16"), ("scores", "bf16")):
             self.buffer(name, readout["activation_buffers"][name]["shape"], dtype)
         ops = readout["block_types"]["block"]["body"]["ops"]
         ops[0]["graph_slots"]["inputs"]["input"] = norm
+        if self.projection:
+            ops[1]["kernel"] = self.projection
         self.ops.extend(ops)
         self.weights["option.weight"] = ([labels, self.width], "BF16")

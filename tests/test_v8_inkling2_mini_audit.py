@@ -7,7 +7,7 @@ import struct
 import unittest
 from unittest.mock import patch
 
-from version.v8.scripts.audit_inkling2_mini_v8 import audit, fetch_metadata, text_schedule
+from version.v8.scripts.audit_inkling2_mini_v8 import BASE_ID, audit, fetch_metadata, text_schedule
 
 
 class InklingAuditTests(unittest.TestCase):
@@ -50,6 +50,16 @@ class InklingAuditTests(unittest.TestCase):
             self.assertEqual(fetch_metadata("a" * 40)["safetensors-header.json"], b"{}")
             ranges = [c.args[0].get_header("Range") for c in http.call_args_list[3:]]
             self.assertEqual(ranges, ["bytes=0-7", "bytes=8-9"])
+        with patch("version.v8.scripts.audit_inkling2_mini_v8.urlopen", side_effect=replies) as http:
+            # Fresh responses because each body is consumed exactly once.
+            http.side_effect = metadata() + [
+                Response(struct.pack("<Q", 2), 206, "bytes 0-7/11"),
+                Response(b"{}", 206, "bytes 8-9/11"),
+            ]
+            fetch_metadata("b" * 40, BASE_ID)
+            for call in http.call_args_list:
+                url = call.args[0]
+                self.assertIn(BASE_ID + "/resolve/" + "b" * 40, getattr(url, "full_url", url))
         with patch("version.v8.scripts.audit_inkling2_mini_v8.urlopen",
                    side_effect=metadata() + [Response(b"")]):
             with self.assertRaisesRegex(ValueError, "honor.*byte range"):
@@ -95,10 +105,22 @@ class InklingAuditTests(unittest.TestCase):
                  tensors=formats["mxfp8"], required_activation_quantization={
                      "block_size": 32, "format": "mxfp8_e4m3", "rounding": "nearest", "scale_dtype": "ue8m0"}),
         ]
-        config = {"model_type": "inkling2_loop", "text_config": self.text}
+        add("model.visual.backbone.embeddings.patch_embedding.weight", "BF16", [8, 12])
+        add("model.visual.proj_in.weight", "BF16", [16, 32])
+        add("model.visual.proj_out.weight", "BF16", [32, 16])
+        vision = dict(hidden_size=8, native_patch_size=2, adapter_merge_size=2,
+                      projection_hidden_dim=16, text_hidden_size=32, projector_bias=False)
+        config = {"model_type": "inkling2_loop", "text_config": self.text, "vision_config": vision}
         quant = {"quant_method": "inkling2", "model": {"parameter_groups": params}}
         index = {"metadata": {"total_size": offset}, "weight_map": dict.fromkeys(header, "shard")}
         result = audit(config, index, header, quant)
+        self.assertFalse(result["mtp_configured"])
+        self.assertTrue(result["vision_configured"])
+        self.assertTrue(audit(dict(config, mtp_config={"block_size": 8}), index, header, quant)["mtp_configured"])
+        with self.assertRaisesRegex(ValueError, "vision bridge"):
+            audit(dict(config, vision_config=dict(vision, text_hidden_size=64)), index, header, quant)
+        with self.assertRaisesRegex(ValueError, "proj_in"):
+            audit(dict(config, vision_config=dict(vision, adapter_merge_size=1)), index, header, quant)
         self.assertEqual(result["execution"], "NOT_TESTED")
         self.assertEqual(result["executed_expert_layers_by_format"], {"nvfp4": 7, "mxfp8": 1})
 
